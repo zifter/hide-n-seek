@@ -2,7 +2,7 @@
 // module"). Times are in milliseconds, distances in meters, angles in degrees unless named *Rad.
 // Score values are provisional and tuned after playtests (design D19).
 
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 2;
 
 // ---- Rooms ---------------------------------------------------------------------------------
 export const ROOM = {
@@ -57,18 +57,16 @@ export const SCORE = {
 export interface BodyDims {
   radius: number;
   height: number;
-  crouchHeight: number;
 }
 
 export const BODY = {
-  hider: { radius: 0.16, height: 0.36, crouchHeight: 0.22 } satisfies BodyDims,
-  seeker: { radius: 0.25, height: 1.0, crouchHeight: 0.6 } satisfies BodyDims,
+  hider: { radius: 0.16, height: 0.36 } satisfies BodyDims,
+  seeker: { radius: 0.25, height: 1.0 } satisfies BodyDims,
   ghostRadius: 0.2,
 } as const;
 
 export const MOVE = {
   walkSpeed: 3.0,
-  crouchSpeed: 1.6,
   gravity: 15,
   jumpSpeed: 4.6,
   stepUp: 0.3,
@@ -82,7 +80,8 @@ export const MOVE = {
   uploadIntervalMs: 100,
 } as const;
 
-export const Posture = { standing: 0, crouching: 1, airborne: 2 } as const;
+/** Wire values; 1 was "crouching" before remove-crouch and is never sent any more. */
+export const Posture = { standing: 0, airborne: 2 } as const;
 export type Posture = (typeof Posture)[keyof typeof Posture];
 
 // ---- Net (seeker-tagging, design D6) -----------------------------------------------------------
@@ -244,7 +243,6 @@ export const BOTS = {
   trackMatchM: 1,
   trackDropMs: 500,
   mouseFreeLookRange: 15,
-  crouchedSizeFactor: 0.7,
   /** Seeker first-person camera (matches the client camera). */
   cameraFovDeg: 70,
   eyeFraction: 0.9,

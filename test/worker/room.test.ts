@@ -76,7 +76,7 @@ describe("Room storage and the single alarm (design D2)", () => {
       const start = room.engine.vol.pos[hider]!.pos;
       for (let i = 0; i < 1000; i++) {
         T += 10;
-        room.engine.handle(T, hider, { v: 1, t: "move", p: [start[0], start[1], start[2] + (i % 2 ? 0.02 : 0)], yaw: 0, pitch: 0, posture: 0 });
+        room.engine.handle(T, hider, { v: 2, t: "move", p: [start[0], start[1], start[2] + (i % 2 ? 0.02 : 0)], yaw: 0, pitch: 0, posture: 0 });
         await room.commit(T);
         if (i % 10 === 0) await room.onTick();
       }
@@ -126,6 +126,29 @@ describe("sessions over real sockets", () => {
     const c = await connect(code);
     c.ws.send(JSON.stringify({ v: 9, t: "join", name: "x", color: 0 }));
     expect(await c.waitClosed()).toEqual({ code: 4002, reason: "reload" });
+  });
+
+  it("an already open socket of a protocol v1 client is closed on its first move during seeking; the legal move is not applied", async () => {
+    const { code, players } = await lobby(2);
+    players[0]!.c.send({ t: "start" });
+    await players[1]!.c.wait("phase");
+    const s0 = (await stored(code))!;
+    T = s0.phaseEndsAt!;
+    await runDurableObjectAlarm(stubFor(code));
+    expect((await stored(code))!.phase).toBe("seeking"); // the seeker is free to move
+    const stale = players.find((p) => p.id === s0.round!.seekerId)!;
+    const posOf = () => inRoom(code, (r) => structuredClone(r.engine.vol.pos[stale.id]?.pos ?? null));
+    const start = (await posOf())!;
+    // Control: a v2 standing step of 5 cm is applied.
+    T += 100;
+    const step1: [number, number, number] = [start[0], start[1], start[2] + 0.05];
+    stale.c.ws.send(JSON.stringify({ v: 2, t: "move", p: step1, yaw: 0, pitch: 0, posture: 0 }));
+    await expect.poll(posOf).toEqual(step1);
+    // The same kind of step from a v1 client (before remove-crouch) closes the socket and is not applied.
+    T += 100;
+    stale.c.ws.send(JSON.stringify({ v: 1, t: "move", p: [start[0], start[1], start[2] + 0.1], yaw: 0, pitch: 0, posture: 0 }));
+    expect(await stale.c.waitClosed()).toEqual({ code: 4002, reason: "reload" });
+    expect(await posOf()).toEqual(step1);
   });
 
   it("exactly one snapshot loop after start, wake and rejoin", async () => {

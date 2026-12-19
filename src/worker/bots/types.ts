@@ -60,8 +60,6 @@ export interface Percept {
 export interface BrainOutput {
   /** Where to go (null: stay). */
   goal: Vec3 | null;
-  /** Stop at the goal crouched. */
-  crouch: boolean;
   /** Facing when standing still (radians). */
   face?: number;
   /** Carrier routing (no jumps). */

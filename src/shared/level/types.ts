@@ -14,7 +14,7 @@ export type TierId = "S" | "M" | "L" | "LG";
 /** Zone class; gates are named after the class behind them. */
 export type ZoneTier = "core" | "upper" | "upper-west" | "attic" | "garden";
 export type Body = "mouse" | "seeker";
-export type Move = "walk" | "crouch" | "jump" | "drop";
+export type Move = "walk" | "jump" | "drop";
 export type SpotTag = "under" | "behind" | "inside" | "high" | "dark" | "prop-cluster";
 export type SpotKind = "hide" | "cheese" | "hole" | "hiderSpawn" | "seekerSpawn";
 export type SpotQuality = "obvious" | "clever" | "risky";
@@ -24,7 +24,7 @@ export type OpeningKind = "door" | "arch" | "mouseGap" | "floorSlot" | "chute" |
 
 export const TIER_IDS: readonly TierId[] = ["S", "M", "L", "LG"];
 export const SPOT_TAGS: readonly SpotTag[] = ["under", "behind", "inside", "high", "dark", "prop-cluster"];
-export const MOVES: readonly Move[] = ["walk", "crouch", "jump", "drop"];
+export const MOVES: readonly Move[] = ["walk", "jump", "drop"];
 
 export interface Roof {
   ridgeZ: number;

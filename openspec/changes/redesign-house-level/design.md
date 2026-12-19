@@ -5,10 +5,14 @@
 - The runtime map is a list of axis-aligned boxes shared by client collision, the client net
   preview and server line of sight (`add-playable-mvp` design D7). That stays: boxes remain the
   gameplay source of truth, and art is visual only.
-- Bodies and movement (shared constants, unchanged): mouse radius 0.16 m, height 0.36 m,
-  **crouched 0.22 m**; seeker radius 0.25 m, height 1.0 m, crouched 0.6 m; both walk at 3.0 m/s
+- Bodies and movement (shared constants): mouse radius 0.16 m, height 0.36 m; seeker radius
+  0.25 m, height 1.0 m. **There is no crouching** (owner decision of 2026-12-19, change
+  `remove-crouch`): the crouched heights below in this design (0.22 m mouse, 0.6 m seeker, chest
+  0.42 m), the `crouch` nav move and the crouch notes in `zones.md`, `layout/` and `maps/` are
+  historical. The validator now rejects `crouch` moves and checks every spot at full height; the
+  full house layout must be re-checked against it when it is built. Both walk at 3.0 m/s
   and jump with 4.6 m/s against 15 m/s² (apex about 0.70 m), with a 0.3 m automatic step-up.
-  Carriers move at 75% and cannot jump; disguised hiders move at 40% with the crouched body and
+  Carriers move at 75% and cannot jump; disguised hiders move at 40% with the mouse body and
   no jump, and the net tests the prop box instead of the mouse capsule.
 - Net: reach 1.8 m (+0.3 m), 90° (+20°), sample points between 0.2 m below and 1.0 m above the
   seeker's feet, clear line of sight from the chest (70% of body height: 0.70 m standing,

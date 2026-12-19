@@ -34,7 +34,7 @@ dresses any level described in that format.
   merging and instancing), emissive lamps with light pools, real
   point lights only on high quality, blob shadows under characters, tone mapping and fog per zone.
 - **Characters**: a cute low-poly mouse (big ears, tail, player color on a scarf and ears, not on
-  the whole body) with idle, run, crouch, crouch-walk, jump, carry, caught and ghost animations; a
+  the whole body) with idle, run, jump, carry, caught and ghost animations (crouch clips removed by `remove-crouch`); a
   seeker character with a butterfly net and a swing animation; a ghost mouse look. Characters are
   generated in the repository from code (procedural mesh plus a small bone rig), so there are no
   license questions.

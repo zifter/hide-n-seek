@@ -102,7 +102,6 @@ export const en = {
   "pause.mouseSensitivity": "Mouse sensitivity",
   "pause.touchSensitivity": "Touch sensitivity",
   "pause.invertY": "Invert vertical look",
-  "pause.toggleCrouch": "Crouch button toggles",
   "pause.language": "Language",
   "pause.showFps": "Show FPS",
 
@@ -117,7 +116,6 @@ export const en = {
   "conn.toStart": "To start",
 
   "touch.jump": "Jump",
-  "touch.crouch": "Crouch",
   "touch.net": "Net",
   "touch.transform": "Hide",
   "touch.back": "Mouse",
@@ -143,7 +141,7 @@ export const en = {
   "hint.takeFailed": "Couldn't take it",
   "hint.notAllowed": "Not now",
   "hint.keysSeeker": "WASD move · Mouse look · Click/E net · Esc pause",
-  "hint.keysHider": "WASD move · Space jump · Shift crouch · Q hide · E cheese · Esc pause",
+  "hint.keysHider": "WASD move · Space jump · Q hide · E cheese · Esc pause",
   "hint.keysGhost": "WASD fly · Space up · Shift down · Click/E prank · Esc pause",
 
   "prop.mug": "mug",

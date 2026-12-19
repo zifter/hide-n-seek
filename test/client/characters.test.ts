@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
-import { NET, Posture } from "../../src/shared/constants";
+import { NET } from "../../src/shared/constants";
 import { clipFor, makeGhost, makeMouse, makeNet, makeSeeker, type CharacterRig } from "../../src/client/art/characters";
 import { Avatar } from "../../src/client/game/avatar";
 import { netTriangles } from "../../src/client/game/net";
@@ -128,7 +128,7 @@ describe("avatar events drive the one-shots", () => {
 
   it("a swing plays the seeker's catch clip", () => {
     const av = new Avatar("s1", "Cat", 0, "seeker", kit);
-    av.setPose(0, 0, 0, 0, Posture.standing);
+    av.setPose(0, 0, 0, 0);
     av.animate(0.016);
     av.swingStartAt = 1234;
     av.animate(0.016);
@@ -137,7 +137,7 @@ describe("avatar events drive the one-shots", () => {
 
   it("taking a disguise plays the poof, then hides the mouse; dropping it brings the mouse back", () => {
     const av = new Avatar("h1", "Mouse", 1, "mouse", kit);
-    av.setPose(0, 0, 0, 0, Posture.standing);
+    av.setPose(0, 0, 0, 0);
     av.animate(0.016);
     // Seen plain in the previous update: the disguise is a transition this client observed.
     av.setDisguise(null, 0, false);
@@ -161,7 +161,7 @@ describe("avatar events drive the one-shots", () => {
     const scene = new THREE.Scene();
     const av = new Avatar("h2", "Mouse", 2, "mouse", kit);
     scene.add(av.root);
-    av.setPose(0, 0, 0, 0, Posture.standing);
+    av.setPose(0, 0, 0, 0);
     av.animate(0.016);
     const mouseBody = av.rig!.root;
     av.setKind("ghost");

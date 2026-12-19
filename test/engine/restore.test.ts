@@ -1,4 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { BODY, Posture } from "../../src/shared/constants";
+import { HOUSE } from "../../src/shared/map";
+import { bodyBlocked } from "../../src/shared/physics";
+import { fitPose, normalizePosture } from "../../src/shared/pose";
 import { Harness } from "./harness";
 
 const names = (h: Harness, seeker: string) => [...h.ids.keys()].filter((n) => n !== seeker);
@@ -201,13 +205,13 @@ describe("stale checkpoint carriers (review: cheese trapped forever)", () => {
   it("drops cheese of a carrier who disconnected after the checkpoint, at the newer disconnect position", () => {
     const { h, b, stale } = setup();
     h.t += 2000;
-    h.place(b, [1, 0, 1]);
-    h.drop(b); // disconnect writes lastPos (1, 0, 1), newer than the checkpoint
+    h.place(b, [0.5, 0, 1]);
+    h.drop(b); // disconnect writes lastPos (0.5, 0, 1), newer than the checkpoint
     h.t += 1000;
     h.e.restore(structuredClone(h.e.state!), stale, new Map(), h.t);
     const piece = h.e.vol.pieces.find((p) => p.carrier === null && p.id === stale.pieces[0]!.id)!;
     expect(piece.state).toBe("dropped");
-    expect(piece.pos).toEqual([1, 0, 1]);
+    expect(piece.pos).toEqual([0.5, 0, 1]);
     expect(piece.returnAt).toBe(h.t + 20_000);
   });
 
@@ -254,5 +258,60 @@ describe("restored drops keep the carrier id (re-review)", () => {
     h.send(seeker, { t: "swingStart", yaw: 0 });
     h.run(200);
     expect(h.e.state!.round!.catches[0]).toMatchObject({ id: h.id(b!), carrier: true });
+  });
+});
+
+describe("state from before remove-crouch", () => {
+  it("restore normalizes the old crouching posture and moves a body that no longer fits to a free standing place", () => {
+    const h = new Harness();
+    const seeker = h.startWith(["a", "b", "c"]);
+    const [b] = names(h, seeker);
+    h.toSeeking();
+    const sid = h.id(seeker);
+    const bid = h.id(b!);
+    const ck = h.e.checkpoint(h.t);
+    // An old (v1) seeker crouched under the MVP kitchen table (top 0.77 m, x -6..-4, z -6..-5):
+    // the 1.0 m seeker body does not fit there.
+    ck.pos[sid] = [-5, 0, -5.5, 0, 1 as never];
+    ck.pos[bid] = [2.6, 0, -1.2, 0, 1 as never];
+    const state = structuredClone(h.e.state!);
+    const p = state.players.find((x) => x.id === bid)!;
+    p.lastPosture = 1 as never;
+    // Hibernation wake: every socket is live, so snapshots go out afterwards.
+    const live = new Map(state.players.map((x) => [x.id, { epoch: x.epoch, pos: [2.6, 0, -1.2] as [number, number, number], at: 0, yaw: 0, posture: 1 as never }]));
+    h.e.restore(state, ck, live, h.t);
+    for (const ps of Object.values(h.e.vol.pos)) expect([Posture.standing, Posture.airborne]).toContain(ps.posture);
+    for (const pl of h.e.state!.players) expect([Posture.standing, Posture.airborne]).toContain(pl.lastPosture);
+    const sp = h.e.vol.pos[sid]!.pos;
+    expect(bodyBlocked(HOUSE.boxes, sp, BODY.seeker.radius, BODY.seeker.height)).toBe(false);
+    expect(Math.hypot(sp[0] + 5, sp[2] + 5.5)).toBeLessThan(1.5); // nearest free place, not the spawn
+    expect(h.e.vol.pos[bid]!.pos).toEqual([2.6, 0, -1.2]); // a fitting pose is kept
+    // Snapshots never carry the old value.
+    h.clear();
+    h.run(500);
+    const snaps = [...h.inbox.values()].flat().flatMap((m) => (m.t === "snapshot" ? m.players : []));
+    expect(snaps.length).toBeGreaterThan(0);
+    for (const sp2 of snaps) expect(sp2[6]).not.toBe(1);
+  });
+
+  it("fitPose keeps a fitting position and finds the nearest free one otherwise; normalizePosture maps 1 to standing", () => {
+    expect(normalizePosture(1)).toBe(Posture.standing);
+    expect(normalizePosture(2)).toBe(Posture.airborne);
+    expect(normalizePosture("x")).toBe(Posture.standing);
+    expect(fitPose(HOUSE, BODY.hider, [2.6, 0, -1.2])).toEqual([2.6, 0, -1.2]);
+    const out = fitPose(HOUSE, BODY.seeker, [-5, 0, -5.5])!;
+    expect(bodyBlocked(HOUSE.boxes, out, BODY.seeker.radius, BODY.seeker.height)).toBe(false);
+    expect(out[1]).toBeCloseTo(0, 3);
+  });
+
+  it("fitPose ranks free spots by settled 3D distance: a v1 mouse under the attic rail stays in the attic", () => {
+    // A v1 mouse walked crouched under the MVP attic stair rail. The nearest free column horizontally
+    // drops to the stairs 2.6 m below; a standing spot on the attic floor is 0.19 m away.
+    const at: [number, number, number] = [-4.63, 3, -0.62];
+    expect(bodyBlocked(HOUSE.boxes, at, BODY.hider.radius, BODY.hider.height)).toBe(true);
+    const out = fitPose(HOUSE, BODY.hider, at)!;
+    expect(bodyBlocked(HOUSE.boxes, out, BODY.hider.radius, BODY.hider.height)).toBe(false);
+    expect(out[1]).toBeCloseTo(3, 3);
+    expect(Math.hypot(out[0] - at[0], out[1] - at[1], out[2] - at[2])).toBeLessThan(0.25);
   });
 });

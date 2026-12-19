@@ -49,7 +49,7 @@ Groups 2-6 start only after the pilot gate (1.9).
 ## 4. Brains
 
 - [ ] 4.1 Seeker brain at all difficulties: spot priority and memory, checking spots, observable clues only, chase and swing with aim error; verify seeded tests on the full level: an easy and a hard seeker each catch a static exposed mouse, neither reacts to a hider behind a wall or a prank out of view, and the hard seeker finds more of 5 scripted hidden mice within the seeking time from the shared table for 6 players on average over 20 seeds than the easy one
-- [ ] 4.2 Mouse brain at all difficulties: spot claiming, crouch and disguise, stillness, flee, cheese runs with drop on danger; verify seeded tests: 5 mice pick 5 distinct spots, a mouse flees from an approaching scripted seeker, a mouse completes a cheese run when the seeker is far, a carrier only uses `carrierOk` moves
+- [ ] 4.2 Mouse brain at all difficulties: spot claiming, disguise (no crouch since `remove-crouch`), stillness, flee, cheese runs with drop on danger; verify seeded tests: 5 mice pick 5 distinct spots, a mouse flees from an approaching scripted seeker, a mouse completes a cheese run when the seeker is far, a carrier only uses `carrierOk` moves
 - [ ] 4.3 Ghost brain; verify a test that a ghost bot's pranks respect both cooldowns and that it never stays within 1 m of a hiding hider for more than 2 s
 - [ ] 4.4 Golden runs: one seeded round per role and difficulty on the full level with pinned final hashes; verify they pass in CI and replay identically
 - [ ] 4.5 Rerun the full-loop cost test (1.8) on the full level with 9 bots; verify whole tick at most 5 ms median and 12 ms p99, bots at most 3 ms median, writes no more than for humans

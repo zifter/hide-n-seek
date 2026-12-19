@@ -293,7 +293,7 @@ export class RoomSession {
     if (room.phase === "lobby") {
       this.panel.hidden = false;
       renderLobby(this.panel, room, {
-        start: () => this.socket.send({ v: 1, t: "start" }),
+        start: () => this.socket.send({ v: 2, t: "start" }),
         copyLink: async () => {
           try {
             await navigator.clipboard.writeText(`${location.origin}/${room.code}`);
@@ -312,8 +312,8 @@ export class RoomSession {
     } else if (room.phase === "results") {
       this.panel.hidden = false;
       const handlers: ResultsHandlers = {
-        next: () => this.socket.send({ v: 1, t: "nextRound" }),
-        lobby: () => this.socket.send({ v: 1, t: "toLobby" }),
+        next: () => this.socket.send({ v: 2, t: "nextRound" }),
+        lobby: () => this.socket.send({ v: 2, t: "toLobby" }),
         ...(this.opts.resultsExtra ? { extra: (r: RoomView) => this.opts.resultsExtra!(r, (m) => this.socket.send(m)) } : {}),
       };
       renderResults(this.panel, room, handlers);

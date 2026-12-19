@@ -249,7 +249,7 @@ describe("cheese heist in the room", () => {
     expect(h.s.round!.deliveries).toHaveLength(1);
     expect(h.s.round!.hiders[h.id(b)]!.charges).toBe(1);
     expect(h.last(c, "cheeseEvent")).toMatchObject({ kind: "deliver", delivered: 1 });
-    expect(h.last("late", "notice")).toEqual({ v: 1, t: "notice", code: "deliveredAnon", params: { n: 1, of: 3 } }); // no courier name
+    expect(h.last("late", "notice")).toEqual({ v: 2, t: "notice", code: "deliveredAnon", params: { n: 1, of: 3 } }); // no courier name
   });
 
   it("third delivery: cheese victory", () => {

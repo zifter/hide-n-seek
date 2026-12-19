@@ -14,6 +14,7 @@ import { capsuleSamples, firstHitFraction, netOrigin, sweep, type SweepTarget } 
 import { HOUSE, type GameMap, type Vec3 } from "../shared/map";
 import { checkMove, walkerMaxSpeed } from "../shared/movement";
 import { bodyHeight, forward } from "../shared/physics";
+import { fitPose, normalizePosture } from "../shared/pose";
 import { activeObjects, tryPrank } from "../shared/prank";
 import { CLOSE, r3v, type ClientMsg, type ErrorCode, type ServerMsg } from "../shared/protocol";
 import { mulberry32, pickDistinct } from "../shared/rng";
@@ -248,7 +249,7 @@ export class RoomEngine {
     this.clearRoundVolatile();
     const s = this.state!;
     if (s.results) {
-      for (const p of this.connected()) this.send(p.id, { v: 1, t: "results", results: s.results, outcome });
+      for (const p of this.connected()) this.send(p.id, { v: 2, t: "results", results: s.results, outcome });
     }
     this.broadcastPhase(s.results?.endedAt ?? 0);
   }
@@ -297,7 +298,7 @@ export class RoomEngine {
       const snaps = this.time("snapshotBuild", () =>
         this.connected()
           .filter((p) => !p.bot)
-          .map((p) => ({ id: p.id, msg: { v: 1, t: "snapshot", at: now, players: viewPlayers(live, this.vol, p.id, now), cheese: viewCheese(live, this.vol, p.id) } as ServerMsg })),
+          .map((p) => ({ id: p.id, msg: { v: 2, t: "snapshot", at: now, players: viewPlayers(live, this.vol, p.id, now), cheese: viewCheese(live, this.vol, p.id) } as ServerMsg })),
       );
       for (const x of snaps) this.send(x.id, x.msg);
     }
@@ -412,7 +413,7 @@ export class RoomEngine {
           : null
       : null;
     this.send(id, {
-      v: 1,
+      v: 2,
       t: "welcome",
       you: { id, token: "" }, // the Room fills in the raw token for fresh joins
       now,
@@ -422,14 +423,14 @@ export class RoomEngine {
       cheese: viewCheese(s, this.vol, id),
       traps: viewTraps(this.vol),
     });
-    if (rejoin && isActive(s.phase)) this.send(id, { v: 1, t: "resync" });
+    if (rejoin && isActive(s.phase)) this.send(id, { v: 2, t: "resync" });
   }
 
   /** Called after a hibernation wake or cold restart: ask live clients for their state. */
   requestResync(): void {
     const s = this.live();
     if (!s || !isActive(s.phase)) return;
-    for (const p of this.connected()) this.send(p.id, { v: 1, t: "resync" });
+    for (const p of this.connected()) this.send(p.id, { v: 2, t: "resync" });
   }
 
   // ---- Messages ----------------------------------------------------------------------------
@@ -536,7 +537,7 @@ export class RoomEngine {
     this.broadcastPhase(now);
     for (const id of [r.seekerId, ...r.hiderOrder]) {
       const ps = this.vol.pos[id]!;
-      this.send(id, { v: 1, t: "correction", p: ps.pos, yaw: ps.yaw, posture: ps.posture, reason: "spawn" });
+      this.send(id, { v: 2, t: "correction", p: ps.pos, yaw: ps.yaw, posture: ps.posture, reason: "spawn" });
     }
   }
 
@@ -552,7 +553,7 @@ export class RoomEngine {
     const r = s.round;
     const h = r.hiders[id];
     const correct = (reason: string) =>
-      this.send(id, { v: 1, t: "correction", p: r3v(prev.pos), yaw: prev.yaw, posture: prev.posture, reason });
+      this.send(id, { v: 2, t: "correction", p: r3v(prev.pos), yaw: prev.yaw, posture: prev.posture, reason });
 
     if (role === "seeker" && s.phase === "hiding") {
       if (dist3(msg.p, prev.pos) > 0.05) return correct("frozen");
@@ -579,7 +580,7 @@ export class RoomEngine {
     } else {
       if ((disguised || carrying) && msg.p[1] > prev.pos[1] + MOVE.stepUp + 0.05 && posture === Posture.airborne) return correct("no_jump");
       if (disguised) posture = Posture.standing;
-      const maxSpeed = walkerMaxSpeed({ posture, prevPosture: prev.posture, disguised, carrying, held: false });
+      const maxSpeed = walkerMaxSpeed({ disguised, carrying, held: false });
       const v = checkMove(this.map, prev.pos, prev.at, msg.p, now, { maxSpeed }, prev.tol ?? MOVE.tolerance);
       if (!v.ok) return correct(v.reason);
       if (disguised && h?.disguise && disguiseOverlaps(this.map, h.disguise.prop, msg.p, h.disguise.yaw, this.otherDisguises(id))) return correct("overlap");
@@ -619,7 +620,7 @@ export class RoomEngine {
     const resolveAt = now + NET.windUpMs;
     this.vol.swing.pending = { startAt: now, resolveAt, roundId: r.id, yaw };
     for (const p of this.connected()) {
-      if (canSee(s, p.id, id)) this.send(p.id, { v: 1, t: "swing", seeker: id, startAt: now, yaw, resolveAt });
+      if (canSee(s, p.id, id)) this.send(p.id, { v: 2, t: "swing", seeker: id, startAt: now, yaw, resolveAt });
     }
   }
 
@@ -641,10 +642,10 @@ export class RoomEngine {
       const d = r.hiders[hid]!.disguise;
       targets.push({
         id: hid,
-        samples: d ? disguiseSamples(d, ps.pos) : capsuleSamples(ps.pos, BODY.hider.radius, bodyHeight(BODY.hider, ps.posture), seekerPos.pos),
+        samples: d ? disguiseSamples(d, ps.pos) : capsuleSamples(ps.pos, BODY.hider.radius, bodyHeight(BODY.hider), seekerPos.pos),
       });
     }
-    const caught = sweep({ pos: seekerPos.pos, yaw: seekerPos.yaw, dims: BODY.seeker, posture: seekerPos.posture }, targets, this.map.grid ?? this.map.boxes);
+    const caught = sweep({ pos: seekerPos.pos, yaw: seekerPos.yaw, dims: BODY.seeker }, targets, this.map.grid ?? this.map.boxes);
     this.vol.swing.nextAllowedAt = caught.length ? pending.resolveAt + NET.swingMs : pending.resolveAt + NET.missCooldownMs;
     // The cooldown is volatile (no state write, so no roomState broadcast): tell the seeker directly.
     this.sendRoomState(r.seekerId, now);
@@ -672,7 +673,7 @@ export class RoomEngine {
     for (const p of this.connected()) {
       // Whether a catch recovered cheese tells who carried it: only for those who may see hiders.
       const full = seesHiders(s, p.id);
-      this.send(p.id, { v: 1, t: "caught", ids: caught, names, remaining, pos: catchPositionsFor(s, p.id, positions), carrier: full && anyCarrier });
+      this.send(p.id, { v: 2, t: "caught", ids: caught, names, remaining, pos: catchPositionsFor(s, p.id, positions), carrier: full && anyCarrier });
     }
     checkEnd(s, now) && this.onRoundEnd(s.results!.outcome);
   }
@@ -705,7 +706,7 @@ export class RoomEngine {
     const s = this.state!;
     const ps = this.vol.pos[id];
     if (!ps) return;
-    for (const p of this.connected()) if (canSee(s, p.id, id)) this.send(p.id, { v: 1, t: "poof", id, pos: r3v(ps.pos), into });
+    for (const p of this.connected()) if (canSee(s, p.id, id)) this.send(p.id, { v: 2, t: "poof", id, pos: r3v(ps.pos), into });
   }
 
   // ---- Ghost pranks ------------------------------------------------------------------------------
@@ -723,12 +724,12 @@ export class RoomEngine {
     if (res.prank.kind === "trap") {
       const trap = this.vol.traps.find((t) => t.id === res.prank.id);
       this.vol.traps = this.vol.traps.filter((t) => t.id !== res.prank.id);
-      for (const p of this.connected()) this.send(p.id, { v: 1, t: "itemEvent", kind: "trapDisarmed", id: res.prank.id, pos: trap?.pos ?? null, at: now });
-      this.send(id, { v: 1, t: "roomState", now, room: roomView(s, this.vol, id, now) });
+      for (const p of this.connected()) this.send(p.id, { v: 2, t: "itemEvent", kind: "trapDisarmed", id: res.prank.id, pos: trap?.pos ?? null, at: now });
+      this.send(id, { v: 2, t: "roomState", now, room: roomView(s, this.vol, id, now) });
       return;
     }
-    for (const p of this.connected()) this.send(p.id, { v: 1, t: "objectEvent", id: res.prank.id, anim: res.prank.anim, startAt: res.prank.startAt });
-    this.send(id, { v: 1, t: "roomState", now, room: roomView(s, this.vol, id, now) });
+    for (const p of this.connected()) this.send(p.id, { v: 2, t: "objectEvent", id: res.prank.id, anim: res.prank.anim, startAt: res.prank.startAt });
+    this.send(id, { v: 2, t: "roomState", now, room: roomView(s, this.vol, id, now) });
   }
 
   // ---- Cheese ------------------------------------------------------------------------------------
@@ -788,8 +789,8 @@ export class RoomEngine {
     const name = s.players.find((p) => p.id === id)?.name ?? "?";
     // The courier's name tells a restricted spectator who carried cheese: they get the count only.
     for (const p of this.connected()) {
-      if (seesHiders(s, p.id)) this.send(p.id, { v: 1, t: "notice", code: "delivered", params: { name, n: r.deliveries.length, of: CHEESE.pieces } });
-      else this.send(p.id, { v: 1, t: "notice", code: "deliveredAnon", params: { n: r.deliveries.length, of: CHEESE.pieces } });
+      if (seesHiders(s, p.id)) this.send(p.id, { v: 2, t: "notice", code: "delivered", params: { name, n: r.deliveries.length, of: CHEESE.pieces } });
+      else this.send(p.id, { v: 2, t: "notice", code: "deliveredAnon", params: { n: r.deliveries.length, of: CHEESE.pieces } });
     }
     if (checkEnd(s, now)) this.onRoundEnd(s.results!.outcome);
   }
@@ -805,12 +806,12 @@ export class RoomEngine {
     const delivered = s.round?.deliveries.length ?? 0;
     for (const p of this.connected()) {
       if (seesHiders(s, p.id)) {
-        this.send(p.id, { v: 1, t: "cheeseEvent", kind, piece, by, pos: pos ? r3v(pos) : null, delivered });
+        this.send(p.id, { v: 2, t: "cheeseEvent", kind, piece, by, pos: pos ? r3v(pos) : null, delivered });
         continue;
       }
       const publicEvent = kind === "deliver" || kind === "return" || (kind === "pickup" && fromHome);
       if (!publicEvent) continue;
-      this.send(p.id, { v: 1, t: "cheeseEvent", kind, piece, by: null, pos: kind === "return" && pos ? r3v(pos) : null, delivered });
+      this.send(p.id, { v: 2, t: "cheeseEvent", kind, piece, by: null, pos: kind === "return" && pos ? r3v(pos) : null, delivered });
     }
   }
 
@@ -841,12 +842,12 @@ export class RoomEngine {
       r.items.used.mousetrap++;
       const trap = { id: `trap${++this.vol.seq}`, pos: at, placedAt: now };
       this.vol.traps.push(trap);
-      for (const p of this.connected()) this.send(p.id, { v: 1, t: "itemEvent", kind: "trapPlaced", id: trap.id, pos: r3v(at), at: now });
+      for (const p of this.connected()) this.send(p.id, { v: 2, t: "itemEvent", kind: "trapPlaced", id: trap.id, pos: r3v(at), at: now });
       return;
     }
     // Popper: straight throw along the facing to the first box hit or 10 m, landing on the floor below.
     r.items.used.popper++;
-    const origin = netOrigin(ps.pos, BODY.seeker, ps.posture);
+    const origin = netOrigin(ps.pos, BODY.seeker);
     const [fx, fz] = forward(yaw);
     const cp = Math.cos(pitch);
     const dir: Vec3 = [fx * cp, Math.sin(pitch), fz * cp];
@@ -857,7 +858,7 @@ export class RoomEngine {
     const landAt = now + ECONOMY.popperFlightMs;
     const popper = { id: `popper${++this.vol.seq}`, from: origin, to, thrownAt: now, landAt, popAt: landAt + ECONOMY.popperFuseMs, roundId: r.id };
     this.vol.poppers.push(popper);
-    for (const p of this.connected()) this.send(p.id, { v: 1, t: "itemEvent", kind: "popperThrown", id: popper.id, pos: r3v(origin), to: r3v(to), at: now, landAt });
+    for (const p of this.connected()) this.send(p.id, { v: 2, t: "itemEvent", kind: "popperThrown", id: popper.id, pos: r3v(origin), to: r3v(to), at: now, landAt });
   }
 
   private popPopper(popperId: string, now: number): void {
@@ -877,8 +878,8 @@ export class RoomEngine {
         pos.push(r3v(ps.pos));
       }
     }
-    for (const p of this.connected()) this.send(p.id, { v: 1, t: "itemEvent", kind: "popperPopped", id: popper.id, pos: r3v(popper.to), at: now });
-    this.send(s.round.seekerId, { v: 1, t: "reveal", ids, pos, until: now + ECONOMY.revealMs });
+    for (const p of this.connected()) this.send(p.id, { v: 2, t: "itemEvent", kind: "popperPopped", id: popper.id, pos: r3v(popper.to), at: now });
+    this.send(s.round.seekerId, { v: 2, t: "reveal", ids, pos, until: now + ECONOMY.revealMs });
   }
 
   private checkTraps(now: number, id: string, from: Vec3, to: Vec3): void {
@@ -898,7 +899,7 @@ export class RoomEngine {
       }
       delete this.vol.takes[id];
       for (const p of this.connected()) {
-        this.send(p.id, { v: 1, t: "itemEvent", kind: "trapTriggered", id: trap.id, pos: r3v(trap.pos), at: now, ...(p.id === s.round!.seekerId || p.id === id ? { target: id } : {}) });
+        this.send(p.id, { v: 2, t: "itemEvent", kind: "trapTriggered", id: trap.id, pos: r3v(trap.pos), at: now, ...(p.id === s.round!.seekerId || p.id === id ? { target: id } : {}) });
       }
       return;
     }
@@ -926,6 +927,21 @@ export class RoomEngine {
    * Cold restart and wake reconcile (design D4). `live` maps player id → epoch of each open socket.
    * `attachments` carry the last accepted positions of live sockets (hibernation wake).
    */
+  /**
+   * A restored position where the player's body fits (remove-crouch: state from before the update may
+   * hold a crouched body under furniture the one body height no longer fits under). Ghosts fly
+   * through geometry and keep their position; a body with no free place within 3 m goes to its spawn.
+   */
+  private repairPose(s: RoomState, id: string, pos: Vec3): Vec3 {
+    const role = roleOf(s, id);
+    if (role !== "seeker" && role !== "hider") return [...pos] as Vec3;
+    const dims = role === "seeker" ? BODY.seeker : BODY.hider;
+    const fixed = fitPose(this.map, dims, pos);
+    if (fixed) return fixed;
+    const spawn = role === "seeker" ? this.map.seekerSpawn.pos : (this.map.hiderSpawns[0] ?? this.map.seekerSpawn.pos);
+    return [...spawn] as Vec3;
+  }
+
   restore(state: RoomState, ckpt: Checkpoint | null, live: Map<string, { epoch: number; pos?: Vec3; at?: number; yaw?: number; posture?: Posture }>, now: number): void {
     this.state = state;
     this.vol = newVolatile();
@@ -935,7 +951,8 @@ export class RoomEngine {
     const ckptUsable = !!ckpt && !!round && ckpt.roundId === round.id && now - ckpt.at <= ROUND.checkpointMaxAgeMs;
     if (round && isActive(s.phase)) {
       if (ckpt && ckpt.roundId === round.id) {
-        for (const [id, [x, y, z, yaw, posture]] of Object.entries(ckpt.pos)) {
+        for (const [id, [x, y, z, yaw, raw]] of Object.entries(ckpt.pos)) {
+          const posture = normalizePosture(raw);
           this.vol.pos[id] = { pos: [x, y, z], yaw, pitch: 0, posture, at: ckpt.at, prevPosture: posture };
         }
         this.vol.pieces = structuredClone(ckpt.pieces);
@@ -952,6 +969,9 @@ export class RoomEngine {
     // Newest known position per player: checkpoint, disconnect position or live attachment.
     const active = !!round && isActive(s.phase);
     for (const p of s.players) {
+      // State from before remove-crouch may hold the old crouching posture and a crouched pose.
+      p.lastPosture = normalizePosture(p.lastPosture);
+      if (p.lastPos) p.lastPos = this.repairPose(s, p.id, p.lastPos);
       const cands: { pos: Vec3; at: number; yaw: number; posture: Posture }[] = [];
       const ck = this.vol.pos[p.id];
       if (ck) cands.push({ pos: ck.pos, at: ck.at, yaw: ck.yaw, posture: ck.posture });
@@ -959,7 +979,8 @@ export class RoomEngine {
       const a = live.get(p.id);
       if (a?.pos && a.epoch === p.epoch) cands.push({ pos: a.pos, at: a.at ?? 0, yaw: a.yaw ?? 0, posture: a.posture ?? Posture.standing });
       if (!cands.length) continue;
-      const best = cands.reduce((x, y) => (y.at > x.at ? y : x));
+      const newest = cands.reduce((x, y) => (y.at > x.at ? y : x));
+      const best = { ...newest, posture: normalizePosture(newest.posture), pos: this.repairPose(s, p.id, newest.pos) };
       if (active) this.vol.pos[p.id] = { pos: [...best.pos] as Vec3, yaw: best.yaw, pitch: 0, posture: best.posture, at: best.at, prevPosture: best.posture };
       // Reconcile every session without a live socket of its current epoch into grace (bots have none).
       const isLive = (!!a && a.epoch === p.epoch) || !!p.bot;
@@ -1032,34 +1053,34 @@ export class RoomEngine {
   }
 
   error(to: string, code: ErrorCode, params?: Record<string, unknown>): void {
-    this.send(to, { v: 1, t: "error", code, ...(params ? { params } : {}) });
+    this.send(to, { v: 2, t: "error", code, ...(params ? { params } : {}) });
   }
 
   /** Notice to all connected players (or one, or all but one). */
   notice(code: string, params: Record<string, string | number>, except?: string, only?: string): void {
     for (const p of this.connected()) {
       if (p.id === except || (only && p.id !== only)) continue;
-      this.send(p.id, { v: 1, t: "notice", code, params });
+      this.send(p.id, { v: 2, t: "notice", code, params });
     }
   }
 
   broadcastPhase(now: number): void {
     const s = this.live();
     if (!s) return;
-    for (const p of this.connected()) this.send(p.id, { v: 1, t: "phase", phase: s.phase, endsAt: s.phaseEndsAt, roundId: s.round?.id ?? null, now });
+    for (const p of this.connected()) this.send(p.id, { v: 2, t: "phase", phase: s.phase, endsAt: s.phaseEndsAt, roundId: s.round?.id ?? null, now });
   }
 
   /** roomState for one player (volatile deadlines that cause no persisted change). */
   sendRoomState(id: string, now: number): void {
     const s = this.live();
-    if (s) this.send(id, { v: 1, t: "roomState", now, room: roomView(s, this.vol, id, now) });
+    if (s) this.send(id, { v: 2, t: "roomState", now, room: roomView(s, this.vol, id, now) });
   }
 
   /** Sends roomState to every connected player (after a persisted change). */
   broadcastRoom(now: number): void {
     const s = this.live();
     if (!s) return;
-    for (const p of this.connected()) this.send(p.id, { v: 1, t: "roomState", now, room: roomView(s, this.vol, p.id, now) });
+    for (const p of this.connected()) this.send(p.id, { v: 2, t: "roomState", now, room: roomView(s, this.vol, p.id, now) });
   }
 
   private newId(): string {

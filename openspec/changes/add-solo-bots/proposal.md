@@ -25,7 +25,7 @@ met by bot players that run inside the room server and follow the same rules as 
   priority and memory. It sees a hider only inside its view cone, range and line of sight, after a
   reaction delay. It reacts to crumb trails, carried cheese and ghost pranks, and may notice a
   disguised hider by its flaw. It swings with an aim error.
-- **Mouse bots**: pick distinct hiding spots during hiding, crouch or disguise, flee along mouse
+- **Mouse bots**: pick distinct hiding spots during hiding, disguise where they can, flee along mouse
   routes when they see the seeker coming, and run cheese to a mouse hole when it looks safe. Caught
   bots become ghost bots that wander and sometimes prank near the seeker.
 - **Difficulty** (easy / normal / hard) is one setting per room. It sets reaction time, view range,

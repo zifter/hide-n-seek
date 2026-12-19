@@ -73,7 +73,7 @@ export function surfaceHeights(map: Pick<GameMap, "boxes">): number[] {
 }
 
 /**
- * Free space of a body with height `h` (standing or crouched) over the whole map. Only cells
+ * Free space of a body with height `h` over the whole map. Only cells
  * whose centre is free and supported are kept.
  */
 export function freeSpace(map: Pick<GameMap, "boxes" | "bounds">, dims: BodyDims, h: number): FreeSpace {
@@ -281,7 +281,7 @@ export function shortest(fs: FreeSpace, adj: Adjacency, sources: Map<number, num
 }
 
 /**
- * Carrier moves between cells, verified with the shared physics (no jumps, crouched, carrier
+ * Carrier moves between cells, verified with the shared physics (no jumps, carrier
  * speed): same-height cells that share an edge, plus every step up (at most 0.3 m) or drop to a
  * touching cell that a simulated carrier actually completes. A drop edge leads to the cell the body
  * really lands in, so nothing is bridged that the physics does not do.

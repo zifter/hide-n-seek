@@ -7,7 +7,6 @@ export interface InputState {
   lookYaw: number;
   lookPitch: number;
   jump: boolean;
-  crouch: boolean;
   up: boolean;
   down: boolean;
   /** Held: the hider cheese control. */
@@ -21,7 +20,7 @@ export interface InputState {
 export type Edge = "net" | "transform" | "prank" | "pause" | "itemUse" | "cheeseDown" | "cheeseUp";
 
 export function newInput(): InputState {
-  return { moveX: 0, moveZ: 0, lookYaw: 0, lookPitch: 0, jump: false, crouch: false, up: false, down: false, cheese: false, edges: new Set(), itemSelect: null };
+  return { moveX: 0, moveZ: 0, lookYaw: 0, lookPitch: 0, jump: false, up: false, down: false, cheese: false, edges: new Set(), itemSelect: null };
 }
 
 /** Clears everything held (interruptions: blur, hidden page, cancelled touch). */
@@ -30,7 +29,6 @@ export function releaseAll(s: InputState): void {
   s.moveX = 0;
   s.moveZ = 0;
   s.jump = false;
-  s.crouch = false;
   s.up = false;
   s.down = false;
   s.cheese = false;

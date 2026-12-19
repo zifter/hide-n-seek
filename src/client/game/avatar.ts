@@ -2,7 +2,7 @@
 // ghost, and disguises with the flaw (hider-disguise): a wobble at random 3-7 s intervals seeded
 // by the player id, a mouse tail tip peeking out, and a slight hue shift.
 import * as THREE from "three";
-import { BODY, DISGUISE, NET, PALETTE, PROP_SIZE, Posture, type PropKind } from "../../shared/constants";
+import { BODY, DISGUISE, NET, PALETTE, PROP_SIZE, type PropKind } from "../../shared/constants";
 import { wobbleTilt as sharedWobbleTilt } from "../../shared/flaw";
 import { hashString, mulberry32 } from "../../shared/rng";
 import type { CharacterRig } from "../art/characters";
@@ -114,7 +114,6 @@ export class Avatar {
   private bot: boolean;
   private last: { x: number; z: number } | null = null;
   private speed = 0;
-  private posture: Posture = Posture.standing;
   private lastSwing: number | null = null;
   /** Seconds left of the disguise poof (the mouse spins into the prop). */
   private poof = 0;
@@ -226,14 +225,9 @@ export class Avatar {
     (this.label.material as THREE.SpriteMaterial).depthTest = !throughWalls;
   }
 
-  setPose(x: number, y: number, z: number, yaw: number, posture: Posture = Posture.standing): void {
+  setPose(x: number, y: number, z: number, yaw: number): void {
     this.root.position.set(x, y, z);
     this.root.rotation.y = yaw;
-    this.posture = posture;
-    if (this.rig) return; // the rig's clips pose the body
-    const crouch = posture === Posture.crouching;
-    const base = this.kind === "seeker" ? BODY.seeker : BODY.hider;
-    this.body.scale.y = crouch ? base.crouchHeight / base.height : 1;
   }
 
   /** Advances the character's clips from its movement (half rate beyond 15 m is the caller's choice). */
@@ -248,7 +242,7 @@ export class Avatar {
     // Airborne from the interpolated height (no posture needed: remove-crouch drops it from setPose).
     if (this.lastY !== null) this.vy = this.vy * 0.5 + ((p.y - this.lastY) / dt) * 0.5;
     this.lastY = p.y;
-    const airborne = this.posture === Posture.airborne || Math.abs(this.vy) > AIRBORNE_VY;
+    const airborne = Math.abs(this.vy) > AIRBORNE_VY;
     if (this.swingStartAt !== this.lastSwing) {
       this.lastSwing = this.swingStartAt;
       if (this.swingStartAt !== null) this.rig.play("catch");

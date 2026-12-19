@@ -103,7 +103,6 @@ export const ru: Record<MessageKey, string> = {
   "pause.mouseSensitivity": "Чувствительность мыши",
   "pause.touchSensitivity": "Чувствительность касаний",
   "pause.invertY": "Инвертировать взгляд по вертикали",
-  "pause.toggleCrouch": "Кнопка приседания переключает",
   "pause.language": "Язык",
   "pause.showFps": "Показывать к/с",
 
@@ -118,7 +117,6 @@ export const ru: Record<MessageKey, string> = {
   "conn.toStart": "На главную",
 
   "touch.jump": "Прыжок",
-  "touch.crouch": "Присесть",
   "touch.net": "Сачок",
   "touch.transform": "Спрятаться",
   "touch.back": "В мышь",
@@ -144,7 +142,7 @@ export const ru: Record<MessageKey, string> = {
   "hint.takeFailed": "Не получилось взять",
   "hint.notAllowed": "Сейчас нельзя",
   "hint.keysSeeker": "WASD — ходить · Мышь — смотреть · Клик/E — сачок · Esc — пауза",
-  "hint.keysHider": "WASD — ходить · Пробел — прыжок · Shift — присесть · Q — спрятаться · E — сыр · Esc — пауза",
+  "hint.keysHider": "WASD — ходить · Пробел — прыжок · Q — спрятаться · E — сыр · Esc — пауза",
   "hint.keysGhost": "WASD — лететь · Пробел — вверх · Shift — вниз · Клик/E — шалость · Esc — пауза",
 
   "prop.mug": "кружку",

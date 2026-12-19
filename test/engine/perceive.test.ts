@@ -41,7 +41,7 @@ describe("perception (add-solo-bots 1.6)", () => {
   it("does not see a mouse behind a wall (the icebox)", () => {
     const b = new PerceptBuilder();
     const self = seeker([-9.5, 0, -1.5], 0); // facing north along the west wall
-    run(b, self, [mouse("m", [-9.6, 0, -3.6], Posture.crouching)], 0, 2000);
+    run(b, self, [mouse("m", [-9.6, 0, -3.6], Posture.standing)], 0, 2000);
     expect(b.observations(2000, normal.reactionMs).filter((o) => o.kind === "mouse")).toHaveLength(0);
   });
 
@@ -121,11 +121,11 @@ describe("perception (add-solo-bots 1.6)", () => {
     expect(see(dark)).toBe(0);
   });
 
-  it("a crouched disguised slipper is observed with exactly the values of a real slipper", () => {
+  it("an airborne disguised slipper is observed with exactly the values of a real slipper", () => {
     const b = new PerceptBuilder();
     const self = seeker([-3.7, 0, -4.8], 0);
-    const crouched: SnapPlayer = ["d", -3.7, 0, -6.2, 0, 0, Posture.crouching, "slipper", 0.123, "", 0, "a", 9];
-    run(b, self, [crouched], 0, 1500);
+    const airborne: SnapPlayer = ["d", -3.7, 0, -6.2, 0, 0, Posture.airborne, "slipper", 0.123, "", 0, "a", 9];
+    run(b, self, [airborne], 0, 1500);
     const props = b.observations(1500, normal.reactionMs).filter((o) => o.kind === "prop" && o.propKind === "slipper");
     expect(props.length).toBeGreaterThanOrEqual(3);
     for (const o of props) {

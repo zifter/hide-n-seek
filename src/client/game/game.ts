@@ -466,7 +466,7 @@ export class Game {
     if (force) this.uploader.force();
     if (!this.hasPosition && !force) return;
     if (this.uploader.shouldSend(now, key)) {
-      this.deps.send({ v: 1, t: "move", p: [s.pos[0], s.pos[1], s.pos[2]], yaw: this.me.yaw, pitch: this.me.pitch, posture: s.posture, ...(force ? { resync: true } : {}) });
+      this.deps.send({ v: 2, t: "move", p: [s.pos[0], s.pos[1], s.pos[2]], yaw: this.me.yaw, pitch: this.me.pitch, posture: s.posture, ...(force ? { resync: true } : {}) });
     }
   }
 
@@ -511,7 +511,7 @@ export class Game {
         this.map,
         mode,
         { seekerBody: role === "seeker", disguised, carrying, held },
-        { moveX: this.input.moveX, moveZ: this.input.moveZ, jump: this.input.jump, crouch: this.input.crouch, up: this.input.up, down: this.input.down },
+        { moveX: this.input.moveX, moveZ: this.input.moveZ, jump: this.input.jump, up: this.input.up, down: this.input.down },
         dt,
         disguised ? this.disguiseObstacles() : [],
       );
@@ -522,19 +522,19 @@ export class Game {
     if (!this.paused && this.isPlaying()) {
       if (edges.has("net") && role === "seeker" && this.room?.phase === "seeking" && now - this.lastSwingAt > 300 && serverNow >= (self?.swingReadyAt ?? 0)) {
         this.lastSwingAt = now;
-        this.deps.send({ v: 1, t: "swingStart", yaw: this.me.yaw });
+        this.deps.send({ v: 2, t: "swingStart", yaw: this.me.yaw });
       }
       if (edges.has("transform") && role === "hider") {
-        if (disguised) this.deps.send({ v: 1, t: "undisguise" });
+        if (disguised) this.deps.send({ v: 2, t: "undisguise" });
         else {
           const prop = nearestProp(this.map, this.me.state.pos);
           if (!prop) this.showHint(t("hint.nothingNear"));
           else if (carrying) this.showHint(t("hint.carrying"));
           else if (disguiseOverlaps(this.map, prop.kind, this.me.state.pos, this.me.yaw, [])) this.showHint(t("hint.noRoom"));
-          else this.deps.send({ v: 1, t: "disguise" });
+          else this.deps.send({ v: 2, t: "disguise" });
         }
       }
-      if (edges.has("prank") && role === "ghost") this.deps.send({ v: 1, t: "prank" });
+      if (edges.has("prank") && role === "ghost") this.deps.send({ v: 2, t: "prank" });
     }
     this.contextHint = "";
     for (const p of this.deps.plugins ?? []) p.frame?.(dt, edges as Set<string>, itemSelect);
@@ -542,7 +542,7 @@ export class Game {
     // Local avatar and camera
     const pos = this.me.state.pos;
     if (this.myAvatar) {
-      this.myAvatar.setPose(pos[0], pos[1], pos[2], this.me.yaw, this.me.state.posture);
+      this.myAvatar.setPose(pos[0], pos[1], pos[2], this.me.yaw);
       this.myAvatar.animate(dt);
       const mine = this.map.props.find((p) => p.kind === this.myDisguise() && Math.hypot(p.pos[0] - pos[0], p.pos[2] - pos[2]) < 3.2);
       this.myAvatar.setDisguise(this.myDisguise(), this.me.yaw, true, this.myVariant ?? mine?.variant ?? "a");
@@ -557,14 +557,14 @@ export class Game {
       this.camera.lookAt(...this.photo.target);
     } else if (role === "spectator") this.spectatorCamera();
     else if (mode === "none" && !this.isPlaying()) this.overviewCamera(now);
-    else placeCamera(this.camera, role === "hider" ? "third" : role === "ghost" ? "free" : "first", pos, this.me.yaw, this.me.pitch, this.me.state.posture, role === "seeker", this.map.boxes);
+    else placeCamera(this.camera, role === "hider" ? "third" : role === "ghost" ? "free" : "first", pos, this.me.yaw, this.me.pitch, role === "seeker", this.map.boxes);
 
     // Remote avatars
     for (const r of this.remotes.values()) {
       const st = r.buf.sample(serverNow);
       if (!st) continue;
       const sp = r.last;
-      r.avatar.setPose(st.x, st.y, st.z, st.yaw, sp[6]);
+      r.avatar.setPose(st.x, st.y, st.z, st.yaw);
       // Remote characters beyond 15 m animate at half rate (D6).
       const far = Math.hypot(st.x - this.camera.position.x, st.z - this.camera.position.z) > 15;
       if (!far || (this.frameNo & 1) === 0) r.avatar.animate(far ? dt * 2 : dt);
@@ -649,7 +649,7 @@ export class Game {
     const st = r?.buf.sample(this.deps.serverNow());
     const p: Vec3 = st ? [st.x, st.y, st.z] : this.map.seekerSpawn.pos;
     const yaw = st?.yaw ?? this.map.seekerSpawn.yaw;
-    placeCamera(this.camera, "third", [p[0], p[1] + 0.6, p[2]], yaw + this.me.yaw, 0.35 + this.me.pitch * 0.3, Posture.standing, false, this.map.boxes);
+    placeCamera(this.camera, "third", [p[0], p[1] + 0.6, p[2]], yaw + this.me.yaw, 0.35 + this.me.pitch * 0.3, false, this.map.boxes);
   }
 
   private overviewCamera(now: number): void {

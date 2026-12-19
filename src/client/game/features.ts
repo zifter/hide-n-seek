@@ -127,17 +127,17 @@ export class CheesePlugin implements GamePlugin {
       if (edges.has("cheeseDown")) {
         const a = this.hold.press(now, g.carrying, g.myDisguise() ? null : this.pieceInRange());
         if (a) {
-          g.send({ v: 1, ...a } as never);
+          g.send({ v: 2, ...a } as never);
           if (a.t === "takeStart") this.holdStart = [...g.me.state.pos] as Vec3;
         }
       }
       if (edges.has("cheeseUp")) {
         const a = this.hold.release();
-        if (a) g.send({ v: 1, ...a } as never);
+        if (a) g.send({ v: 2, ...a } as never);
       }
       const moved = this.holdStart ? Math.hypot(g.me.state.pos[0] - this.holdStart[0], g.me.state.pos[2] - this.holdStart[2]) > CHEESE.stillness : false;
       const a = this.hold.update(now, g.input.cheese, moved);
-      if (a) g.send({ v: 1, ...a } as never);
+      if (a) g.send({ v: 2, ...a } as never);
       g.touch.setButtonLabel("cheese", g.carrying ? t("touch.drop") : t("touch.cheese"));
       g.touch.setButtonState("cheese", { progress: this.hold.progress(now), disabled: !g.carrying && !this.pieceInRange() });
       if (!g.touchMode) {
@@ -146,7 +146,7 @@ export class CheesePlugin implements GamePlugin {
       }
     } else if (this.hold.taking) {
       const a = this.hold.release();
-      if (a) g.send({ v: 1, ...a } as never);
+      if (a) g.send({ v: 2, ...a } as never);
     }
     // Spin the pieces a little so they catch the eye.
     for (const m of this.meshes.values()) m.rotation.y += dt * 0.8;
@@ -403,7 +403,7 @@ export class ItemsPlugin implements GamePlugin {
       }
     }
     if (seeker && edges.has("itemUse") && avail.length && !g.paused) {
-      g.send({ v: 1, t: "useItem", item: this.selected, yaw: g.me.yaw, pitch: g.me.pitch });
+      g.send({ v: 2, t: "useItem", item: this.selected, yaw: g.me.yaw, pitch: g.me.pitch });
     }
     g.touch.setItemVisible(seeker && avail.length > 0);
     if (seeker && avail.length) {

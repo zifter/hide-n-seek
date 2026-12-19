@@ -29,8 +29,8 @@ describe("compiler subset (redesign-house-level 1.3)", () => {
     const r = (a: number, b: number) => a + (b - a) * rng();
     for (let i = 0; i < 3000; i++) {
       const pos: Vec3 = [r(-10, -1), r(0, 1.4), r(-8, -1)];
-      const s = { pos, vy: r(-3, 3), posture: rng() < 0.3 ? Posture.crouching : Posture.standing, onGround: rng() < 0.5 };
-      const input = { vx: r(-3, 3), vz: r(-3, 3), jump: rng() < 0.2, crouch: rng() < 0.2 };
+      const s = { pos, vy: r(-3, 3), posture: rng() < 0.3 ? Posture.airborne : Posture.standing, onGround: rng() < 0.5 };
+      const input = { vx: r(-3, 3), vz: r(-3, 3), jump: rng() < 0.2 };
       const dims = rng() < 0.5 ? BODY.hider : BODY.seeker;
       expect(stepWalker(map, dims, s, input, 1 / 30)).toEqual(stepWalker(brute, dims, s, input, 1 / 30));
     }

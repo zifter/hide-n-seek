@@ -1,6 +1,6 @@
 // Server sanity check for client-reported movement (design D5): speed with elapsed-time credit
 // capped at 0.5 s, plus bounds. Walls are not checked on the server.
-import { DISGUISE, CHEESE, MOVE, Posture } from "./constants";
+import { DISGUISE, CHEESE, MOVE } from "./constants";
 import { inBounds, type GameMap, type Vec3 } from "./map";
 
 export interface MoveLimits {
@@ -54,8 +54,6 @@ export function checkMove(
 }
 
 export interface SpeedContext {
-  posture: Posture;
-  prevPosture: Posture;
   disguised: boolean;
   carrying: boolean;
   held: boolean;
@@ -65,7 +63,5 @@ export interface SpeedContext {
 export function walkerMaxSpeed(c: SpeedContext): number {
   if (c.held) return 0;
   if (c.disguised) return MOVE.walkSpeed * DISGUISE.speedFactor;
-  const crouchOnly = c.posture === Posture.crouching && c.prevPosture === Posture.crouching;
-  const base = crouchOnly ? MOVE.crouchSpeed : MOVE.walkSpeed;
-  return c.carrying ? base * CHEESE.carrySpeedFactor : base;
+  return c.carrying ? MOVE.walkSpeed * CHEESE.carrySpeedFactor : MOVE.walkSpeed;
 }

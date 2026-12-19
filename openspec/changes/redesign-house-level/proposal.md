@@ -32,10 +32,10 @@ approves the layout before implementation starts.
   100/100/110), 150 s for 6 (was 145), 200 s for 9 (was 195), others unchanged, so that a seeker
   who walks continuously to every open hiding spot still keeps 26-36% of the time.
 - **Fairness and traversal rules** the level must pass, checked by an automated level
-  validator in CI that uses exact geometry and the shared physics: everything a standing,
-  crouched or disguised hider can reach is catchable by the net from somewhere the seeker can
-  stand; under-furniture gaps are either at most 0.20 m (below the 0.22 m crouched mouse) or at
-  least 0.45 m (a crouched seeker sweeps under them); mouse-only gaps are 0.40-0.44 m wide; carrier routes need no
+  validator in CI that uses exact geometry and the shared physics: everything a mouse or a
+  disguised hider can reach is catchable by the net from somewhere the seeker can stand (there is
+  no crouching since `remove-crouch`); under-furniture gaps are either lower than the 0.36 m
+  mouse or at least 0.45 m; mouse-only gaps are 0.40-0.44 m wide; carrier routes need no
   jumps; required hops are at most 0.5 m; no area traps a hider.
 - **Cheese and holes**: 8 cheese spots in exposed but varied places (counter, flour sacks,
   hearth, kitchen table, coal bin, nightstand, potting bench, attic trunk) and 2 mouse holes

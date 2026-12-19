@@ -51,9 +51,9 @@ export function astar(level: LevelAdapter, req: Omit<PathRequest, "bot">, cap: n
     for (const m of level.movesFrom(id, req.body, req.carrier)) {
       if (req.blocked.has(moveKey(m)) || closed.has(m.to)) continue;
       const to = level.nodes.get(m.to)!;
-      // Seconds, roughly: walking 3 m/s, crouching and jumps cost more.
+      // Seconds, roughly: walking 3 m/s, jumps cost more.
       const len = Math.hypot(to.pos[0] - from.pos[0], to.pos[2] - from.pos[2]) + Math.abs(to.pos[1] - from.pos[1]);
-      const cost = len / (m.move === "crouch" ? 1.6 : 3) + (m.move === "jump" ? 0.4 : 0);
+      const cost = len / 3 + (m.move === "jump" ? 0.4 : 0);
       const ng = g.get(id)! + cost;
       if (ng < (g.get(m.to) ?? Infinity)) {
         g.set(m.to, ng);

@@ -32,13 +32,13 @@ function runOnce(kind: "mouse" | "seeker" | "humans", seed: number): Run {
   if (kind === "humans") {
     e.create("BNCH", t, "th", { level: "kitchen-pilot" });
     for (let i = 0; i < 10; i++) {
-      const j = e.join(t, { v: 1, t: "join", name: `h${i}`, color: i }, `tok${i}`, i === 0 ? "th" : null);
+      const j = e.join(t, { v: 2, t: "join", name: `h${i}`, color: i }, `tok${i}`, i === 0 ? "th" : null);
       if (j.ok) humans.push(j.playerId);
     }
-    e.handle(t, humans[0]!, { v: 1, t: "start" });
+    e.handle(t, humans[0]!, { v: 2, t: "start" });
   } else {
     e.create("BNCH", t, "th", { level: "kitchen-pilot", setup: { bots: 9, difficulty: "normal", role: kind, start: true } });
-    const j = e.join(t, { v: 1, t: "join", name: "Human", color: 0 }, "tok", "th");
+    const j = e.join(t, { v: 2, t: "join", name: "Human", color: 0 }, "tok", "th");
     if (j.ok) humans.push(j.playerId);
   }
   e.drain();
@@ -53,7 +53,7 @@ function runOnce(kind: "mouse" | "seeker" | "humans", seed: number): Run {
     const t0 = performance.now();
     for (const id of humans) {
       const ps = e.vol.pos[id];
-      if (ps) e.handle(t - 30, id, { v: 1, t: "move", p: [ps.pos[0] + (ticks % 2 ? 0.05 : -0.05), ps.pos[1], ps.pos[2]], yaw: ps.yaw, pitch: 0, posture: ps.posture });
+      if (ps) e.handle(t - 30, id, { v: 2, t: "move", p: [ps.pos[0] + (ticks % 2 ? 0.05 : -0.05), ps.pos[1], ps.pos[2]], yaw: ps.yaw, pitch: 0, posture: ps.posture });
     }
     const due = e.nextTimerAt();
     if (due !== null && due <= t) e.runTimers(due);

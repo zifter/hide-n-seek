@@ -26,18 +26,17 @@ export function placeCamera(
   pos: Vec3,
   yaw: number,
   pitch: number,
-  posture: Posture,
   seekerBody: boolean,
   boxes: readonly Box[],
 ): void {
   if (mode === "third") {
-    const head: Vec3 = [pos[0], pos[1] + bodyHeight(BODY.hider, posture) + THIRD_PERSON.height * 0.5, pos[2]];
+    const head: Vec3 = [pos[0], pos[1] + bodyHeight(BODY.hider) + THIRD_PERSON.height * 0.5, pos[2]];
     const p = thirdPersonPosition(head, yaw, pitch, boxes);
     camera.position.set(p[0], p[1], p[2]);
     camera.lookAt(head[0], head[1], head[2]);
     return;
   }
-  const eye = mode === "free" ? 0.35 : (seekerBody ? bodyHeight(BODY.seeker, posture) : bodyHeight(BODY.hider, posture)) * 0.9;
+  const eye = mode === "free" ? 0.35 : (seekerBody ? bodyHeight(BODY.seeker) : bodyHeight(BODY.hider)) * 0.9;
   camera.position.set(pos[0], pos[1] + eye, pos[2]);
   camera.rotation.set(pitch, yaw, 0, "YXZ");
 }

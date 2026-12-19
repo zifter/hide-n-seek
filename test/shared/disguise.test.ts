@@ -5,7 +5,6 @@ import { capsuleSamples, sweep } from "../../src/shared/los";
 import { HOUSE, type Box, type GameMap, type Vec3 } from "../../src/shared/map";
 import { bodyBlocked } from "../../src/shared/physics";
 import { newHiderRound } from "../../src/shared/rules";
-import { Posture } from "../../src/shared/constants";
 import { walkRoute } from "./walk";
 
 const mugMap: Pick<GameMap, "props"> = { props: [{ id: "m1", kind: "mug", pos: [0, 0, 0], yaw: 0 }] };
@@ -96,7 +95,7 @@ describe("disguise placement", () => {
 });
 
 describe("disguised body and duration", () => {
-  it("a disguised slipper cannot enter a gap lower than a crouched mouse", () => {
+  it("a disguised slipper cannot enter a gap lower than the mouse", () => {
     const ground: Box = { tag: "ground", min: [-10, -0.2, -10], max: [10, 0, 10] };
     const shelf: Box = { tag: "furniture", min: [1, 0.2, -2], max: [3, 0.9, 2] };
     const map: GameMap = { ...HOUSE, bounds: { min: [-10, -1, -10], max: [10, 5, 10] }, boxes: [ground, shelf] };
@@ -104,10 +103,15 @@ describe("disguised body and duration", () => {
     expect(r.ok).toBe(false);
   });
 
-  it("returning under a low shelf gives a crouched mouse", () => {
-    const shelf: Box = { tag: "furniture", min: [-1, 0.25, -1], max: [1, 0.9, 1] };
-    expect(bodyBlocked([shelf], [0, 0, 0], BODY.hider.radius, BODY.hider.height)).toBe(true);
-    expect(bodyBlocked([shelf], [0, 0, 0], BODY.hider.radius, BODY.hider.crouchHeight)).toBe(false);
+  it("the disguised body is the mouse body, so returning always fits where the disguise went", () => {
+    expect(DISGUISED_DIMS).toEqual({ radius: BODY.hider.radius, height: BODY.hider.height });
+    const ground: Box = { tag: "ground", min: [-10, -0.2, -10], max: [10, 0, 10] };
+    // 0.3 m gap: lower than the mouse, so the disguise cannot slide under it either.
+    const shelf: Box = { tag: "furniture", min: [1, 0.3, -2], max: [3, 0.9, 2] };
+    const map: GameMap = { ...HOUSE, bounds: { min: [-10, -1, -10], max: [10, 5, 10] }, boxes: [ground, shelf] };
+    const r = walkRoute(map, [0, 0, 0], [[2, 0]], { dims: DISGUISED_DIMS, speed: MOVE.walkSpeed * DISGUISE.speedFactor });
+    expect(r.ok).toBe(false);
+    expect(bodyBlocked([shelf], r.state.pos, BODY.hider.radius, BODY.hider.height)).toBe(false);
   });
 
   it("auto-return after 45 s", () => {
@@ -119,7 +123,7 @@ describe("disguised body and duration", () => {
   });
 
   it("the net catches a disguised cactus but not a real one", () => {
-    const seeker = { pos: [0, 0, 0] as Vec3, yaw: 0, dims: BODY.seeker, posture: Posture.standing };
+    const seeker = { pos: [0, 0, 0] as Vec3, yaw: 0, dims: BODY.seeker };
     const h = newHiderRound();
     const cactusMap: Pick<GameMap, "props"> = { props: [{ id: "c", kind: "cactus", pos: [0, 0, -2.5], yaw: 0 }] };
     const r = tryDisguise(cactusMap, req(h, [0, 0, -1.2]));

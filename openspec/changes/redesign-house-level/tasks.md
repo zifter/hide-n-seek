@@ -22,7 +22,7 @@
 
 ## 2. Level data and compiler
 
-- [ ] 2.1 Port the remaining zones from the layout, with props expanded per instance; verify the same structural tests as 1.2 on the whole level and the contract stamp (level hash + physics hash + contract version) generated and checked in CI
+- [ ] 2.1 Port the remaining zones from the layout, with props expanded per instance. The layout (`layout/level-layout.json`, `zones.md`, `maps/`) predates `remove-crouch`: it has 28 `crouch` moves and spots planned for a crouched mouse and a crouched seeker, so before porting each zone, revalidate it standing (every crouch move becomes a walk only if a 0.36 m mouse fits, otherwise the spot or route is redesigned; under-furniture spots are re-checked for a standing seeker's net) and record the changes; verify the same structural tests as 1.2 on the whole level, `level:check` green with no `crouch` moves and the contract stamp (level hash + physics hash + contract version) generated and checked in CI
 - [ ] 2.2 Complete `compileLevel(def, tier)`: floors and ceilings with stair holes, stair steps, enclosed stairs, the attic roof as stepped boxes, closed gates per tier; verify unit tests: a mouse walks through every door and mouse gap, the seeker is stopped by every mouse gap, gates are solid only in tiers that close them, compiled boxes per tier are at most 1,500
 - [ ] 2.3 Replace the six-name `AreaName` with `ZoneId` and `GameMap.areas` with zones built from `bounds`; keep map version 1 available and add `MAP_VERSION = 2` to the protocol; verify existing map, physics and sweep tests pass on version 1 and a protocol test rejects a version mismatch
 
@@ -30,7 +30,7 @@
 
 - [ ] 3.1 Catchability over the whole level per tier for the three hider bodies, including jump-reachable surfaces up to 1.0 m above a neighbour and thin rails; verify it passes on the level and fails on a deliberately broken fixture per rule
 - [ ] 3.2 Physics edge walk of every nav move for each allowed body (bots D4) and stair-side probes: hops from every surface adjacent to a stair or gate must not enter a gated or one-way volume; verify a fixture with an open stair side fails
-- [ ] 3.3 Carry routes per tier from every legal pickup position within the 0.7 m pickup range and every drop edge to both holes, 10-40 m to the nearest; verify the results are within 20% of `layout/metrics.md` or the layout is updated
+- [ ] 3.3 Carry routes per tier from every legal pickup position within the 0.7 m pickup range and every drop edge to both holes, 10-40 m to the nearest; verify the results are within 20% of `layout/metrics.md` or the layout is updated (`metrics.md` was computed with a crouched 0.22 m carrier and a crouched 0.6 m seeker before `remove-crouch`: regenerate it with the standing bodies before comparing)
 - [ ] 3.4 Clearance, reach and traversal rules (0.20 / 0.45 m gaps, tops more than 1.05 m above neighbours, rises and gaps, 0.40-0.44 m mouse gaps with 0.8 m mouths, 0.40 m landings, 0.8 m stair-foot landings); verify fixtures
 - [ ] 3.5 Connectivity, counts and spacing: hider graph strongly connected per tier, ≥ 2 exits per zone, drops land where a carrier walks out, ≥ 4 props per kind in tier S and ≥ 9 overall, props ≥ 0.5 m apart and ≥ 6 m from the seeker spawn, ≥ 12 hider spawns in tier S zones, ≥ 12 doors and lamps, ≥ 5 cheese spots per tier, every room with a landmark and ≥ 3 hiding spots; verify unit tests
 

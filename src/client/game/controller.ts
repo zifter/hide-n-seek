@@ -18,7 +18,6 @@ export interface FrameInput {
   moveX: number;
   moveZ: number;
   jump: boolean;
-  crouch: boolean;
   up: boolean;
   down: boolean;
 }
@@ -55,14 +54,12 @@ export class LocalPlayer {
     }
     if (flags.held) return;
     const dims = flags.disguised ? DISGUISED_DIMS : flags.seekerBody ? BODY.seeker : BODY.hider;
-    const crouching = !flags.disguised && input.crouch;
-    let speed = crouching ? MOVE.crouchSpeed : MOVE.walkSpeed;
+    let speed: number = MOVE.walkSpeed;
     if (flags.disguised) speed = MOVE.walkSpeed * DISGUISE.speedFactor;
     else if (flags.carrying) speed *= CHEESE.carrySpeedFactor;
-    this.state = stepWalker(map, dims, this.state, { vx: dirX * speed, vz: dirZ * speed, jump: input.jump, crouch: crouching }, dt, {
+    this.state = stepWalker(map, dims, this.state, { vx: dirX * speed, vz: dirZ * speed, jump: input.jump }, dt, {
       extra,
       noJump: flags.disguised || flags.carrying,
-      forceCrouch: flags.disguised,
     });
     if (flags.disguised) this.state.posture = Posture.standing;
   }
