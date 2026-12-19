@@ -13,7 +13,7 @@ const map = mapFor("kitchen-pilot", "S");
 const level = new LevelAdapter(KITCHEN_PILOT, "S");
 const normal = BOTS.difficulty.normal;
 
-const seeker = (pos: Vec3, yaw: number): SelfView => ({ role: "seeker", pos, yaw, posture: Posture.standing, carrying: false, disguised: null, charges: 0, swingReadyAt: 0, heldUntil: 0 });
+const seeker = (pos: Vec3, yaw: number): SelfView => ({ role: "seeker", pos, yaw, posture: Posture.standing, carrying: false, disguised: null, charges: 0, swingReadyAt: 0, heldUntil: 0, prankReadyAt: 0 });
 const mouse = (id: string, p: Vec3, posture: Posture = Posture.standing): SnapPlayer => [id, p[0], p[1], p[2], 0, 0, posture, "", 0, "", 0];
 const disguised = (id: string, p: Vec3, kind: PropKind, flaw: number, variant = "a"): SnapPlayer => [id, p[0], p[1], p[2], 0, 0, Posture.standing, kind, 0, "", 0, variant, flaw];
 
@@ -158,5 +158,60 @@ describe("perception (add-solo-bots 1.6)", () => {
     const far = new PerceptBuilder();
     run(far, eyeSelf, [mouse("m", [-4.5 - 2.5, 0, -2.4 - 0.8])], 0, 2000);
     expect(far.observations(2000, normal.reactionMs).filter((o) => o.kind === "mouse")).toHaveLength(1);
+  });
+});
+
+describe("observable clues (add-solo-bots D3, 4.1)", () => {
+  const eyeSelf = seeker([-4.5, 0, -2.4], Math.PI / 2); // open kitchen, facing west
+  const step = (b: PerceptBuilder, self: SelfView, players: SnapPlayer[], now: number, cheese: import("../../src/shared/protocol").CheeseView[] = []) =>
+    b.update({ now, self, players, cheese, selfId: "me", map, level, budget: new LosBudget(1e9), windows: new Map(), difficulty: normal });
+
+  it("a prank on an object in view is a clue; a prank out of view is not", () => {
+    const b = new PerceptBuilder();
+    b.notePrank([-7.5, 0.4, -2.4], 1000); // in front
+    step(b, eyeSelf, [], 1000);
+    expect(b.takeClues().map((c) => c.kind)).toEqual(["prank"]);
+    b.notePrank([-1.5, 0.4, -2.4], 1100); // behind the seeker
+    step(b, eyeSelf, [], 1100);
+    expect(b.takeClues()).toEqual([]);
+  });
+
+  it("a crumb trail is a clue only when a crumb is on screen", () => {
+    const carrier: SnapPlayer = ["c", -1.5, 0, -2.4, 0, 0, Posture.standing, "", 0, "p1", 0];
+    const b = new PerceptBuilder();
+    for (let now = 0; now <= 1200; now += 100) step(b, eyeSelf, [carrier], now);
+    expect(b.takeClues().filter((c) => c.kind === "crumb")).toEqual([]);
+    const ahead: SnapPlayer = ["c", -7, 0, -2.4, 0, 0, Posture.standing, "", 0, "p1", 0];
+    for (let now = 1300; now <= 2500; now += 100) step(b, eyeSelf, [ahead], now);
+    expect(b.takeClues().some((c) => c.kind === "crumb")).toBe(true);
+  });
+
+  it("Missing cheese not yet seen: no clue until the bot sees the empty spot", () => {
+    const spot: Vec3 = [-7.5, 0, -2.4];
+    const piece = { id: "p1", state: "home" as const, pos: spot, carrier: null };
+    const b = new PerceptBuilder();
+    // Seen at home while facing it, then taken while the seeker looks the other way.
+    for (let now = 0; now <= 1200; now += 100) step(b, eyeSelf, [], now, [piece]);
+    const away = seeker([-4.5, 0, -2.4], -Math.PI / 2);
+    for (let now = 1300; now <= 3000; now += 100) step(b, away, [], now, [{ ...piece, state: "carried", pos: null, carrier: "x" }]);
+    expect(b.takeClues().filter((c) => c.kind === "cheeseGone")).toEqual([]);
+    for (let now = 3100; now <= 4000; now += 100) step(b, eyeSelf, [], now, [{ ...piece, state: "carried", pos: null, carrier: "x" }]);
+    expect(b.takeClues().filter((c) => c.kind === "cheeseGone")).toHaveLength(1);
+  });
+
+  it("a cheese spot the bot never saw occupied gives no clue when seen empty", () => {
+    const b = new PerceptBuilder();
+    for (let now = 0; now <= 2000; now += 100) step(b, eyeSelf, [], now, [{ id: "p1", state: "carried", pos: null, carrier: "x" }]);
+    expect(b.takeClues()).toEqual([]);
+  });
+
+  it("the seeker's facing is observed (a human sees where the cat looks)", () => {
+    const b = new PerceptBuilder();
+    b.setSeekerId("s");
+    const self: SelfView = { ...eyeSelf, role: "hider" };
+    const cat: SnapPlayer = ["s", -7, 0, -2.4, 1.2, 0, Posture.standing, "", 0, "", 0];
+    for (let now = 0; now <= 1200; now += 100) step(b, self, [cat], now);
+    const o = b.observations(1200, normal.reactionMs).find((x) => x.kind === "seeker");
+    expect(o?.yaw).toBe(1.2);
   });
 });

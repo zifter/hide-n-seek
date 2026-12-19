@@ -17,7 +17,7 @@ import { bodyHeight, forward } from "../shared/physics";
 import { fitPose, normalizePosture } from "../shared/pose";
 import { activeObjects, tryPrank } from "../shared/prank";
 import { CLOSE, r3v, type BotsView, type ClientMsg, type ErrorCode, type RoomView, type ServerMsg } from "../shared/protocol";
-import { mulberry32, pickDistinct } from "../shared/rng";
+import { hashString, mulberry32, pickDistinct } from "../shared/rng";
 import { checkEnd, endRound, isCarrierCatch, recordDelivery, startRound } from "../shared/rules";
 import { buy } from "../shared/shop";
 import {
@@ -909,7 +909,10 @@ export class RoomEngine {
     if (!isActive(s.phase) || roleOf(s, id) !== "ghost") return;
     const ps = this.vol.pos[id];
     if (!ps) return;
-    const res = tryPrank(this.map, this.vol, id, ps.pos, now, this.random, s.economy ? this.vol.traps : []);
+    // The target is drawn from the round seed, the ghost and the time (not the room RNG), so the
+    // same prank message gives the same result in a replay or a twin room (add-solo-bots D10).
+    const rng = mulberry32(hashString(`${s.round?.seed ?? 0}:${id}:${now}`));
+    const res = tryPrank(this.map, this.vol, id, ps.pos, now, rng, s.economy ? this.vol.traps : []);
     if (!res.ok) {
       const code: ErrorCode = res.error === "cooldown" ? "prank_cooldown" : res.error === "room_cooldown" ? "prank_room_cooldown" : "prank_nothing_near";
       return this.error(id, code, res.retryAt !== undefined ? { retryAt: res.retryAt } : undefined);

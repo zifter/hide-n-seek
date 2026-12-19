@@ -29,7 +29,7 @@ export function step(e: RoomEngine, t: number): void {
  * A bot seeker against `mice` scripted human mice that stand still at distinct hiding spots
  * (one per spot), chosen by `seed`. Returns how many were caught within the seeking time.
  */
-export function seekerVsStillMice(level: string, difficulty: BotDifficulty, mice: number, seed: number): { caught: number; seekingMs: number; tier: string } {
+export function seekerVsStillMice(level: string, difficulty: BotDifficulty, mice: number, seed: number, limitMs = Infinity): { caught: number; seekingMs: number; tier: string } {
   const e = new RoomEngine({ random: mulberry32(seed) });
   let t = T0;
   e.create("SEEK", t, "th", { level });
@@ -58,12 +58,12 @@ export function seekerVsStillMice(level: string, difficulty: BotDifficulty, mice
     e.vol.pos[id] = { pos: [...p] as Vec3, yaw: 0, pitch: 0, posture: Posture.standing, at: t, prevPosture: Posture.standing };
   });
   e.drain();
-  const end = r.seekingAt + r.seekingMs;
+  const end = r.seekingAt + Math.min(r.seekingMs, limitMs);
   while (t < end && e.state!.phase !== "results") {
     t += 100;
     step(e, t);
   }
   const res = e.state!.results;
-  const caught = res ? res.entries.filter((x) => x.role === "hider" && x.status === "caught").length : 0;
+  const caught = res ? res.entries.filter((x) => x.role === "hider" && x.status === "caught").length : (e.state!.round?.catches.length ?? 0);
   return { caught, seekingMs: r.seekingMs, tier: r.tier ?? "?" };
 }

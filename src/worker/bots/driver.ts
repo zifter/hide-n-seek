@@ -417,11 +417,11 @@ export class BotDriver {
   }
 
   /** Debug view of a bot (tests and the dev endpoint). */
-  debug(id: string): { role: SelfRole; mode: string; path: string[]; pos: Vec3 } | null {
+  debug(id: string): { role: SelfRole; mode: string; path: string[]; moves: NavMove[]; goal: Vec3 | null; pos: Vec3 } | null {
     const r = this.rt.get(id);
     if (!r) return null;
     const mode = r.brain instanceof MouseBrain ? r.brain.mode : r.brain instanceof SeekerBrain ? r.brain.state : r.brain instanceof GhostBrain ? r.brain.mode : "none";
-    return { role: r.role, mode, path: r.path.map((m) => m.to), pos: r.walker.pos };
+    return { role: r.role, mode, path: r.path.map((m) => m.to), moves: [...r.path], goal: r.goal, pos: r.walker.pos };
   }
 
   get planned(): { solved: number; expansions: number } {

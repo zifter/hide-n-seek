@@ -203,10 +203,13 @@ describe("full-loop DO benchmark (add-solo-bots 1.8, review findings 7 and 4)", 
       expect(r.openAtEnd).toBe(r === people ? 10 : 1);
       expect(r.handled).toBe(r.sent);
     }
-    // The same actions by humans: the same round, outcome and storage writes, write for write.
+    // The same actions by humans: the same round and outcome, and no more storage writes with bots
+    // (D7). Bot actions of one tick commit together, while each human message commits on its own,
+    // so two state changes in one tick are one write with bots and two with humans.
     expect(script.intents.flat().length).toBeGreaterThan(1000);
     expect(people.ticks).toBe(bots.ticks);
     expect(people.outcome).toBe(bots.outcome);
-    expect(bots.writes).toEqual(people.writes);
+    for (const k of new Set([...Object.keys(bots.writes), ...Object.keys(people.writes)])) expect(bots.writes[k] ?? 0, k).toBeLessThanOrEqual(people.writes[k] ?? 0);
+    expect(bots.writes.ckpt).toBe(people.writes.ckpt);
   }, 240_000);
 });

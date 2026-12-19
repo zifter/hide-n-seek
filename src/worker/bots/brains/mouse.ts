@@ -44,6 +44,7 @@ export class MouseBrain {
   /** Cheese spots already looked at (map knowledge says where they may be). */
   private scouted = new Set<string>();
   private scoutTo: SpotDef | null = null;
+  private scoutedAt = 0;
   private noDisguise = new Set<string>();
   mode: Mode = "hide";
 
@@ -62,9 +63,14 @@ export class MouseBrain {
       return null;
     };
     const spots = this.level.spotsOf("hide").filter((s) => !this.noGo.has(s.id));
-    let free = spots.filter((s) => (mine(s.id) || freePlace(s)) && (!avoid || flat(s.pos, avoid) > 3)).map((s) => ({ s, d: flat(s.pos, me) + Math.abs(s.pos[1] - me[1]) }));
-    // More mice than places: share the least crowded spots.
-    if (!free.length) free = spots.map((s) => ({ s, d: flat(s.pos, me) }));
+    const empty = (s: SpotDef) => mine(s.id) || ![...ctx.claims.keys()].some((k) => k.startsWith(`${s.id}#`));
+    const away = (s: SpotDef) => !avoid || flat(s.pos, avoid) > 3;
+    const score = (s: SpotDef) => ({ s, d: flat(s.pos, me) + Math.abs(s.pos[1] - me[1]) });
+    // Spots nobody claimed first (mice spread out), then free places of shared spots, then any.
+    let free = spots.filter((s) => empty(s) && away(s)).map(score);
+    if (!free.length) free = spots.filter((s) => freePlace(s) && away(s)).map(score);
+    if (!free.length) free = spots.filter((s) => empty(s) || freePlace(s)).map(score);
+    if (!free.length) free = spots.map(score);
     if (!free.length) return null;
     const pick = this.choose(free, ctx);
     if (mine(pick.id)) return pick;
@@ -122,15 +128,29 @@ export class MouseBrain {
     if (p.self.role !== "hider") return out;
     // Cheese knowledge: pieces seen at home; a scout of a spot marks it seen.
     for (const c of p.cheese) this.knownCheese.set(c.id, c.pos);
-    for (const [id, pos] of this.knownCheese) {
-      // Seen the spot (within free look) without the piece: it is gone.
-      if (flat(pos, me) < 4 && !p.cheese.some((c) => c.id === id)) this.knownCheese.delete(id);
+    // A spot seen empty after it was seen occupied (the same clue a seeker gets): the piece is gone.
+    for (const c of p.clues) {
+      if (c.kind !== "cheeseGone" || !c.pos) continue;
+      for (const [id, pos] of this.knownCheese) if (dist3(pos, c.pos) < 0.2) this.knownCheese.delete(id);
+    }
+    // Nothing known and every spot looked at: pieces may be back home, look again later.
+    if (!this.knownCheese.size && this.scouted.size >= this.level.spotsOf("cheese").length && p.now - this.scoutedAt > 30_000) {
+      this.scouted.clear();
+      this.scoutedAt = p.now;
     }
     for (const s of this.level.spotsOf("cheese")) if (dist3(s.pos, me) < 2.5) this.scouted.add(s.id);
     if (!this.spot) this.spot = this.claim(p, ctx);
     const seeker = p.observations.find((o: Observation) => o.kind === "seeker" && p.now - o.lastSeenAt < 1_000);
     const sd = seeker ? flat(seeker.pos, me) : Infinity;
-    const approaching = !!seeker && !!this.seekerSeen && p.now - this.seekerSeen.at < 1_500 && sd < this.seekerSeen.d - 0.15;
+    // Approaching: the seeker itself moved this way since it was last seen (not this mouse moving).
+    let approaching = false;
+    if (seeker && this.seekerSeen && p.now - this.seekerSeen.at < 1_500) {
+      const mx = seeker.pos[0] - this.seekerSeen.pos[0];
+      const mz = seeker.pos[2] - this.seekerSeen.pos[2];
+      const tx = me[0] - seeker.pos[0];
+      const tz = me[2] - seeker.pos[2];
+      approaching = (mx * tx + mz * tz) / (Math.hypot(tx, tz) || 1) > 0.1;
+    }
     if (seeker) this.seekerSeen = { pos: seeker.pos, d: sd, at: p.now };
     // Whether the seeker looks this way (within 60 degrees), as a human sees the cat's facing.
     const facing = !!seeker && seeker.yaw !== undefined && facesTo(seeker.pos, seeker.yaw, me) > 0.5;
