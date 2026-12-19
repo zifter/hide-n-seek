@@ -107,7 +107,7 @@ Gates (design D16), checked before the task starts and recorded in its PR:
   intersecting a control
 - [ ] 3.3 Role reveal (dismissable, non-blocking) and hiding screens; verify tests that input passes
   through during the reveal and the countdown milestones fire once
-- [ ] 3.4 Catch starburst (one, two and three names, carrier flag with «…и сыр выпал!», no points,
+- [ ] 3.4 Catch starburst (one, two and three names, carrier flag with «…С СЫРОМ!» (never a claim of a fresh drop), no points,
   10 confetti, overlapping catches merged into one starburst), caught freeze and ghost transition,
   round-end banner for every outcome, terminal precedence; verify tests with a fake clock that the
   freeze ends by 0.3 s, ghost controls are live by 1.6 s, a tap makes them live at once, results
@@ -117,10 +117,12 @@ Gates (design D16), checked before the task starts and recorded in its PR:
 - [ ] 3.4a Catch replay from the local ring buffer (D17): buffer keyed by seat and round with the
   permission of each sample, the cat's own camera pose and swings, cheese events, the catch and
   delivery cameras, the caught player's replay (0.6 s at 0.5x) and the round-end «ФИНАЛЬНЫЙ
-  МОМЕНТ» (0.68 s at 0.5x) from a copy frozen when results arrive; verify unit tests: only rendered
-  entities and their rendered look (a disguised hider is replayed as its prop), 2.5 s window and at
-  most 32 KB, no interpolation across a gap over 150 ms and no replay under 0.4 s of continuous
-  data, the buffer cleared on rejoin, seat change, round start and role `none`, a spectator who
+  МОМЕНТ» (sized by the D4.16 formula) from a copy frozen when results arrive; verify unit tests:
+  only rendered entities and their rendered look (a disguised hider is replayed as its prop), 2.5 s
+  window and at most 32 KB, a gap detected from the source snapshot times (a dropped snapshot that
+  the 20 Hz resampling would smooth over, a held or extrapolated sample, a hidden tab) cuts the
+  replay, no replay under 0.4 s of continuous data, the final moment shortened to 590 ms when a
+  caught freeze finishes first (results still open by 1.6 s, with the 120 ms wipe), the buffer cleared on rejoin, seat change, round start and role `none`, a spectator who
   becomes a player next round has an empty buffer, no samples from another round or seat, the
   frozen copy surviving avatar disposal, tap and reduced-motion skip, no replay for restricted
   spectators or players still in control; and a protocol test that no message type was added
@@ -173,19 +175,24 @@ Gates (design D16), checked before the task starts and recorded in its PR:
 Kept by the owner's decision of 2026-12-19, on the condition of no extra storage writes and no
 new messages (verified in 5.2).
 
-- [ ] 5.1 Count per round in the engine's volatile state (`vol.stats`, never the round state): ghost
-  `pranks` and `disguisedMs` per hider, `swings` and `hits` for the seeker; carry them in the
-  existing checkpoint and restore them on a warm restart, marking them partial on a cold restart;
-  verify engine tests for each counter, a multi-catch swing counting one hit, and a warm restart
-  continuing from the checkpoint
+- [ ] 5.1 Count per round in the engine's memory only (`vol.stats`, never the round state or the
+  checkpoint): ghost `pranks` and `disguisedMs` per hider, `swings` and `hits` for the seeker; any
+  `restore()` of an active round marks the round's counters partial; verify engine tests for each
+  counter, a multi-catch swing counting one hit, a prank followed by a restart before the next
+  checkpoint giving `statsPartial` and no counter awards, and a round with no restart not partial
 - [ ] 5.2 DO tests on a real Room: a missed swing and, separately, a prank each cause no room
   state write and no room state broadcast (write and broadcast counters unchanged against the
   same messages with the counters disabled), and the checkpoint count per round is unchanged
-- [ ] 5.3 Fold the counters into the results at `endRound()`: optional `ResultEntry.stats`,
-  `Results.elapsedMs` (actual seeking time, also after an early win) and `Results.statsPartial`;
-  verify unit tests for `elapsedMs` after a cheese victory at 60 s and an all-caught end, a DO test
-  that no new message type appears and storage writes per round equal those of a round without
-  the fields, and that an old client fixture parses the results
+- [ ] 5.3 Compute `Results.elapsedMs` and `ResultEntry.ghostMs` in milliseconds in the shared
+  `endRound()` from the round state, and fold the counters into the results in the engine's
+  `onRoundEnd()` before `clearRoundVolatile()` on every end path; verify unit tests: `elapsedMs`
+  after a cheese victory at 60 s and an all-caught end, `ghostMs` of 5,000 ms for a catch at 55 s of
+  a 60 s phase, engine tests that the counters reach the results on the seeking deadline
+  (`hiders`), the seeker's grace expiry (`abandoned`), a forfeit that ends the round, the last
+  catch and the third delivery, with open disguise intervals closed, a DO test that no new message
+  type appears and storage writes per round equal those of a round without the fields, and that
+  an old client fixture parses the results
 - [ ] 5.4 Enable the awards that need them (D18) when the fields are present and not partial;
-  verify the awards tests with and without them, with `statsPartial`, and that "Retired Cat" and
-  "Most Useless Ghost" are never given from `seekingMs`
+  verify the awards tests with and without them, with `statsPartial`, the 45 s boundary of "Most
+  Useless Ghost" (44,999 ms no award, 45,000 ms award), and that "Retired Cat" and "Most Useless
+  Ghost" are never computed from `seekingMs` or from the seconds field `at`

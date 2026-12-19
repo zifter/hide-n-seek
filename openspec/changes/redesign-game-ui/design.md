@@ -253,8 +253,9 @@ Every screen lists its states; strings are in RU/EN dictionaries (D8).
 14. **Catch moment** (everyone still playing, including the cat): a lemon starburst pops at the
     upper center for 0.9 s with «В САЧКЕ!» and the names caught by that swing, from the server's
     `caught` message: one name («ПУГОВКА ВЫБЫВАЕТ»), two («ПУГОВКА И MAX ВЫБЫВАЮТ»), or more («В
-    САЧКЕ СРАЗУ ТРОЕ!»), plus «…и сыр выпал!» when the message says a carrier was caught (the server
-    drops the carried piece where the mouse was caught). A
+    САЧКЕ СРАЗУ ТРОЕ!»), plus «…С СЫРОМ!» when the message's carrier flag is set. The flag means the
+    mouse carried a piece or had dropped one within the last second (`isCarrierCatch`), so the
+    copy claims only that the mouse was caught with cheese, not that a piece fell just now. A
     bottom bug shows the audience («ЗАЛ: «ОООО!» · ОСТАЛОСЬ 3»). It shows no points: catch and
     carrier points are credited only at the round end. The starburst sits in the upper third, away
     from the reticle and the controls, and never takes input. 10 confetti pieces burst from the
@@ -271,14 +272,20 @@ Every screen lists its states; strings are in RU/EN dictionaries (D8).
     opens) ends the round, the ghost entry is cancelled: the freeze may finish, the replay and the
     ghost panel are skipped, and the round-end banner and results follow at once. Any phase
     moment still running when results arrive is finished in its final state and removed.
-16. **Round end**: the world freezes, a striped wipe (240 ms) brings in a banner with the outcome,
-    and the results open 1.6 s after the round end at the latest (any tap opens them at once).
+16. **Round end**: the world freezes, a striped wipe brings in a banner with the outcome, and the
+    results open 1.6 s after the round end at the latest (any tap opens them at once). Budget:
+    when the round end interrupts a caught player's freeze, the freeze finishes first (at most
+    300 ms) and the wipe is shortened to 120 ms; otherwise the wipe takes 240 ms. The rest of the
+    1.6 s is the banner hold, and an optional replay is fitted inside it (below).
     Outcomes (shared `Outcome`): `seeker` «ЧЕМПИОН СОХРАНЯЕТ ПОЯС!», `hiders` «МЫШИ ПОБЕДИЛИ!»,
     `cheese` «СЫРНАЯ ПОБЕДА!», `none` «ВСЕ УЧАСТНИКИ СБЕЖАЛИ. ПОБЕДИТЕЛЯ НЕТ», `abandoned`
     «ЧЕМПИОН УШЁЛ СО СЦЕНЫ. ПОБЕДИТЕЛЯ НЕТ», `cold` «ТЕХНИЧЕСКИЙ ПЕРЕРЫВ: РАУНД ПРЕРВАН» (no
     points and no coins). If the last catch or the last delivery ended the round and this client
-    has replay data for it (D17), the banner sits over «▶ ФИНАЛЬНЫЙ МОМЕНТ»: the last 0.68 s of
-    the buffer at 0.5x, filling the 1.36 s after the wipe; otherwise the banner just holds.
+    has replay data for it (D17), the banner sits over «▶ ФИНАЛЬНЫЙ МОМЕНТ», played at 0.5x and
+    sized to the time left: `replay = (1600 - freeze - wipe) / 2` ms of buffer, so 680 ms after a
+    plain end (1600 - 240 = 1360 ms of wall time) and 590 ms after a finished freeze
+    (1600 - 300 - 120 = 1180 ms); if less than 400 ms of continuous data fits, no replay.
+    Otherwise the banner just holds.
     Restricted spectators always get the banner without a replay (owner decision).
 17. **Results («Табло» and «Церемония»)**: the outcome title in the wordmark style with
     confetti; on the left the scoreboard panel «ТАБЛО · РАУНД 3»: my row first and highlighted
@@ -665,9 +672,15 @@ Implemented in four PRs after approval, each green in CI and reviewable alone:
     (`roleOf()` resets roles to none outside active phases);
   - the buffer is frozen the moment results arrive, before the game disposes remote avatars
     (`Game.setRoom()` clears them when play stops), so the final moment reads the frozen copy;
-  - no interpolation across gaps: if two consecutive samples are more than 150 ms apart (a
-    missed snapshot, a hidden tab), the replay cuts at the gap and shows only the later part;
-    if less than 0.4 s of continuous data remains, there is no replay.
+  - no interpolation across gaps, detected at the source: each 20 Hz sample records, for every
+    remote avatar, the server times of the two snapshots it was interpolated between (or that it
+    was held or extrapolated, the `stale` case of `Interpolator.sample()`) and the frame time of
+    the local sample. A sample is continuous only if its source snapshots are at most 150 ms apart
+    (snapshots come every 100 ms), it was not held or extrapolated, and it follows the previous
+    sample by at most 100 ms of local time (a hidden tab or a long frame breaks it). The replay
+    cuts at any break and shows only the later part; resampling never hides a gap because the
+    check uses the source times, not the 20 Hz sample spacing. If less than 0.4 s of continuous
+    data remains, there is no replay.
 - Cost: about 10 avatars x 50 samples x 48 bytes = 24 KB of memory (capped at 32 KB), a few array
   writes per frame; no server work, no protocol change, no extra bandwidth. Rendering a replay
   frame costs the same as a normal frame (same scene, a different camera, avatars posed from the
@@ -677,10 +690,10 @@ Implemented in four PRs after approval, each green in CI and reviewable alone:
   sideways; for the cat's own view the cat's recorded camera pose is used instead of an avatar.
 - Delivery camera (cheese victory final moment): 1.5 m behind the courier's last recorded
   position along its approach direction to the hole and 0.8 m up, looking at the hole; used only
-  if the courier was rendered by this client in the last 0.68 s, otherwise no replay.
+  if the courier was rendered by this client for the whole replay window, otherwise no replay.
 - Timing: the caught player's replay plays the last 0.6 s before the catch at 0.5x, 0.3-1.5 s
-  after the catch (D4.15); the final moment plays the last 0.68 s at 0.5x under the round-end
-  banner (D4.16). It never plays for anyone still in control during a round; restricted
+  after the catch (D4.15); the final moment plays 590-680 ms of buffer at 0.5x under the round-end
+  banner, sized by the formula in D4.16. It never plays for anyone still in control during a round; restricted
   spectators never get one (owner decision of 2026-12-19). Skipped with reduced motion, on a tap,
   and when no data exists.
 
@@ -698,31 +711,46 @@ restricted spectators, never for a forfeit (it may be a lost connection). Bots c
 | «Пояс остаётся у чемпиона» / "Belt Stays Home" | praise | the cat, outcome `seeker` | existing |
 | «Первый в сачке» / "First in the Net" | tease | earliest catch time | existing (`at`) |
 | «Кот-пенсионер» / "Retired Cat" | tease | the cat, no catches, actual seeking time at least 60 s | new: `elapsedMs`; suppressed without it |
-| «Самый бесполезный призрак» / "Most Useless Ghost" | tease | a ghost for at least 45 s of actual time with 0 pranks | new: `pranks`, `elapsedMs`; suppressed without them |
-| «Мастер тапка» / "Slipper Master" | praise | longest measured time disguised, at least 20 s | new: `disguisedMs` |
-| «Сачок-мазила» / "Butterfingers" | tease | the cat with at least 5 swings and under 30% hits | new: `swings`, `hits` |
+| «Самый бесполезный призрак» / "Most Useless Ghost" | tease | a ghost for at least 45,000 ms with 0 pranks | new: `ghostMs`, `pranks`; suppressed without them or when partial |
+| «Мастер тапка» / "Slipper Master" | praise | longest measured time disguised, at least 20,000 ms | new: `disguisedMs`; suppressed when partial |
+| «Сачок-мазила» / "Butterfingers" | tease | the cat with at least 5 swings and under 30% hits | new: `swings`, `hits`; suppressed when partial |
 
-Time-based awards use only measured times, never the scheduled seeking length: `Results.seekingMs`
-is the planned length (`seekingMsFor`), which is wrong after an early win, so the rules use the new
-`elapsedMs` (actual seeking time, from seeking start to the round end) and a ghost's time is
-`elapsedMs - at`. Without it those awards are not given; a rule whose inputs are missing or
-marked partial gives no award, rather than a guess.
+Time-based awards use only measured times in milliseconds, never the scheduled seeking length and
+never the display field `ResultEntry.at` (seconds into seeking, rounded to 0.1 s). Both times are
+computed exactly in the shared `endRound()` from the round state, which survives restarts:
+- `Results.elapsedMs = min(endedAt, seekingAt + seekingMs) - seekingAt` (the actual seeking time,
+  also after an early win; `Results.seekingMs` stays the planned length);
+- `ResultEntry.ghostMs = min(endedAt, seekingAt + seekingMs) - caughtAt` for a caught mouse, with
+  `caughtAt` the catch time in milliseconds the round state already stores (`hiders[id].at`).
+  Example: a catch at 55 s of a 60 s seeking phase that runs to its end gives 5,000 ms.
 
 New statistics (task group 5, a small server change; owner decision: kept, with no extra storage
 writes and no new messages):
-- The counters live in the engine's volatile state (`vol.stats`), not in the round state, so a
-  missed swing or a prank changes nothing that the Room compares and writes after each message
-  (`room.ts` writes and rebroadcasts the room state only when its JSON changed). Counters: per
-  hider `pranks` and `disguisedMs` (accumulated when a disguise ends and closed at the round end),
-  for the seeker `swings` and `hits` (a swing that catches one or more mice is one hit).
-- They ride along in the existing checkpoint (written every 5 s and on phase changes while a
-  human is connected), and a warm restart restores them; a cold restart, or a restore from a
-  checkpoint older than the last counted event, marks them `partial`.
-- At the round end `endRound()` copies them into the results, which are written anyway: optional
-  `ResultEntry.stats?: { pranks?, disguisedMs?, swings?, hits? }` and `Results.elapsedMs` plus
-  `Results.statsPartial?`. The results message grows by at most about 40 bytes per player once
-  per round. No other message changes; no write is added. Old clients ignore the fields; without
-  them, the awards that need them are not given. The spec delta adds this to `round-lifecycle`.
+- The counters live only in the engine's memory (`vol.stats`), not in the round state and not in
+  checkpoints, so a missed swing or a prank changes nothing that the Room compares and writes
+  after each message (`room.ts` writes and rebroadcasts the room state only when its JSON
+  changed). Counters: per hider `pranks` and `disguisedMs` (accumulated when a disguise ends and
+  closed at the round end), for the seeker `swings` and `hits` (a swing that catches one or more
+  mice is one hit).
+- Completeness: the counters are complete only if this engine instance saw the whole round. A
+  restart cannot prove that no prank or miss was lost after the last checkpoint, so any
+  `restore()` of an active round (cold restart or hibernation wake) marks the round's counters
+  `partial`, and the counter awards are not given for it. The round itself, `elapsedMs` and
+  `ghostMs` are unaffected because they come from the round state.
+- Finalization on every end path: the outcome is decided in shared code (`endRound()` via
+  `checkEnd()` after a catch or delivery, the seeking deadline and grace expiries in
+  `advanceState()`), which has no access to the engine's memory. So the engine folds the
+  counters into `state.results` in `onRoundEnd()`, which every path reaches (the swing and
+  delivery handlers call it after `checkEnd()`, and `advance()` calls it for each `roundEnd`
+  event, including `hiders` at the deadline and `abandoned` when the seeker's grace expires),
+  before `clearRoundVolatile()` and before the Room writes the state. Open disguise intervals are
+  closed at that moment. When the last human leaves, the round ends with no results, so there is
+  nothing to fold; a `cold` end folds nothing and is `partial`.
+- Results fields: optional `ResultEntry.stats?: { pranks?, disguisedMs?, swings?, hits? }`,
+  `ResultEntry.ghostMs?`, `Results.elapsedMs?` and `Results.statsPartial?`. The results message
+  grows by at most about 50 bytes per player once per round. No other message changes; no write
+  is added and checkpoints are unchanged. Old clients ignore the fields; without them, the
+  awards that need them are not given. The spec delta adds this to `round-lifecycle`.
 
 ### D19. Copy deck (RU first, EN mirror)
 
@@ -738,7 +766,7 @@ or addressed to the player.
 | Hiding | ПРЯЧЬСЯ! · КОТ ПРОСНУЛСЯ! · Чемпион за кулисами · ИЩИ! | HIDE! · THE CAT IS AWAKE! · The champion is backstage · SEEK! |
 | Hints | Держи E! Зал замер! · Неси сыр в норку! Зал не дышит · Мышь-тапок чуть-чуть дрожит — присмотрись | Hold E! The crowd gasps! · Get the cheese home! Nobody's breathing · A slipper that shivers is no slipper |
 | Cat warning | Ещё один сыр — и чемпион теряет пояс! | One more cheese and the champ loses the belt! |
-| Catch | В САЧКЕ! ПУГОВКА ВЫБЫВАЕТ · В САЧКЕ СРАЗУ ТРОЕ! · …и сыр выпал! · ЗАЛ: «ОООО!» | IN THE NET! BUTTON IS OUT · THREE IN ONE SWING! · …and the cheese hits the floor! · CROWD: "OOOOH!" |
+| Catch | В САЧКЕ! ПУГОВКА ВЫБЫВАЕТ · В САЧКЕ СРАЗУ ТРОЕ! · …С СЫРОМ! · ЗАЛ: «ОООО!» | IN THE NET! BUTTON IS OUT · THREE IN ONE SWING! · …WITH THE CHEESE!  · CROWD: "OOOOH!" |
 | Caught | ▶ ПОВТОР · Ты выбываешь — но не из шоу | ▶ REPLAY · You're out, but not off the show |
 | Ghost | ВНЕ ИГРЫ: ПРИЗРАК · Шали рядом с котом — зал любит хаос | OUT: GHOST · Prank near the cat, the crowd loves chaos |
 | Outcomes | ЧЕМПИОН СОХРАНЯЕТ ПОЯС! · МЫШИ ПОБЕДИЛИ! · СЫРНАЯ ПОБЕДА! · ВСЕ УЧАСТНИКИ СБЕЖАЛИ · ЧЕМПИОН УШЁЛ СО СЦЕНЫ · ТЕХНИЧЕСКИЙ ПЕРЕРЫВ | THE CHAMP KEEPS THE BELT! · THE MICE WIN! · CHEESE VICTORY! · ALL CONTESTANTS FLED · THE CHAMP LEFT THE STAGE · TECHNICAL BREAK |

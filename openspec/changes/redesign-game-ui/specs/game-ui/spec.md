@@ -192,7 +192,7 @@ Every touch target SHALL be at least 48 by 48 CSS pixels and the main action of 
 
 ### Requirement: Catch and ghost moments
 When the cat catches mice, every player still in play SHALL see a short starburst naming everyone
-caught by that swing and whether a carrier dropped cheese, without points, away from the reticle
+caught by that swing and whether it was a catch with cheese, without points, away from the reticle
 and controls, and the mice-left count SHALL drop. The caught player, who has no mouse body from the
 catch on, SHALL see a freeze of at most 0.3 seconds, a replay and then the ghost view; ghost
 controls SHALL be live within 1.6 seconds of the catch, and a tap SHALL make them live at once.
@@ -203,16 +203,21 @@ controls SHALL be live within 1.6 seconds of the catch, and a tap SHALL make the
 
 #### Scenario: Two mice in one swing
 - **WHEN** one swing catches Pugovka and Max, and Max carried cheese
-- **THEN** the starburst names both and says the cheese was dropped, no points are shown, and the mice-left count drops by two
+- **THEN** the starburst names both and says the catch was with cheese, no points are shown, and the mice-left count drops by two
 
 #### Scenario: Catches overlap
 - **WHEN** a second swing catches another mouse while the first starburst is still showing
 - **THEN** the same starburst restarts with the merged names and no extra confetti
 
+#### Scenario: Catch with cheese
+- **WHEN** the server marks a catch as one with cheese because the mouse dropped a piece a moment earlier
+- **THEN** the starburst says the mouse was caught with cheese and does not claim that a piece just fell
+
 ### Requirement: Catch replay from local data
 The catch replay SHALL be built only from what this client rendered for its current seat and round,
 under the permissions it had then, before results arrived, without interpolating across gaps in
-the data and with disguised hiders shown as rendered. It SHALL use no extra server data or
+the data (detected from the received snapshots, not the resampled frames) and with disguised
+hiders shown as rendered. It SHALL use no extra server data or
 messages, and SHALL be cleared on rejoin, seat change, round start and when the role ends.
 
 #### Scenario: Cat keeps playing
@@ -235,6 +240,10 @@ messages, and SHALL be cleared on rejoin, seat change, round start and when the 
 The results SHALL open at most 1.6 seconds after the round ends, or at once on a tap. A final
 moment replay SHALL play under the round-end banner within that time only when this client has
 data for the deciding catch or delivery.
+
+#### Scenario: Last catch during a freeze
+- **WHEN** the catch that ends the round is the caught player's own catch
+- **THEN** the freeze finishes, a shortened wipe and a shortened replay follow, and the results still open within 1.6 seconds of the round end
 
 #### Scenario: Cheese victory replay
 - **WHEN** the third piece is delivered and this client rendered the courier

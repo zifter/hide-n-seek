@@ -3,11 +3,11 @@
 ## ADDED Requirements
 
 ### Requirement: Round statistics for awards
-The room SHALL count per round, for each hider, the pranks made as a ghost and the total time
-disguised, and for the seeker the net swings and the swings that caught someone, outside the
-stored room state. The counters SHALL travel in the existing checkpoints and be added to the
-results with the actual seeking time when the round ends, without new messages and without extra
-storage writes.
+The room SHALL count per round, in memory only, the pranks and the time disguised of each hider,
+and the net swings and hits of the seeker. On every round end with results it SHALL add them to
+the results, with the actual seeking time and each caught mouse's ghost time in milliseconds,
+without new messages or extra storage writes. Counters of a round restored after a restart SHALL
+be marked partial.
 
 #### Scenario: Missed swing
 - **WHEN** the seeker swings and catches nobody
@@ -17,10 +17,18 @@ storage writes.
 - **WHEN** a ghost pranks
 - **THEN** the prank is counted without any room state write caused by the count
 
-#### Scenario: Results after an early win
+#### Scenario: Early win
 - **WHEN** the mice win by cheese 60 seconds into seeking, after 6 swings with 2 hits
-- **THEN** the results carry 6 swings, 2 hits and an actual seeking time of 60 seconds
+- **THEN** the results carry 6 swings, 2 hits and an actual seeking time of 60,000 ms
 
-#### Scenario: Restart
-- **WHEN** the room restarts from a checkpoint during seeking
-- **THEN** the counters continue from the checkpoint, and after a cold restart the results mark them partial
+#### Scenario: Ghost time
+- **WHEN** a mouse is caught 55 seconds into a 60-second seeking phase that runs to its end
+- **THEN** that mouse's ghost time in the results is 5,000 ms
+
+#### Scenario: Deadline and grace endings
+- **WHEN** a round ends at the seeking deadline, or because the seeker's grace expired
+- **THEN** the results carry the counters of that round
+
+#### Scenario: Restart after a prank
+- **WHEN** a ghost pranks and the room restarts before the next checkpoint
+- **THEN** the round continues and its results mark the counters partial
