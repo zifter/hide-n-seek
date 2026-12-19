@@ -450,7 +450,7 @@ md.push("");
 const hides = spotsOf("hide");
 const spawn = L.spots.find((s) => s.kind === "seekerSpawn");
 md.push("## Seeker tour of every hiding spot (grid router)\n");
-md.push(`Seeker grid 0.1 m (r 0.25 m, height 1.0 m, no crouching, no mouse gaps). A spot counts as checked from any seeker cell in the same room within 1.0 m (1.5 m for under and inside spots swept from the edge, 1.6 m for high spots checked from a perch), plus ${INSPECT.obvious} / ${INSPECT.clever} / ${INSPECT.risky} s per obvious / clever / risky spot. Tour: a continuous walk (the seeker really stands at one cell near each spot and walks on from there), the shorter of the nearest-neighbour/2-opt order walked continuously and a continuous greedy tour. "Spare" is the seeking time left after visiting every spot once, for the current D19 table and the proposed one (design D4); the target is at least ${SPARE_TARGET * 100}% of the seeking time, so the seeker can revisit, chase and react to pranks.\n`);
+md.push(`Seeker grid 0.1 m (r 0.25 m, height 1.0 m, no crouching, no mouse gaps). A spot counts as checked from any seeker cell in the same room within 1.0 m (1.5 m for under and inside spots swept from the edge, 1.6 m for high spots checked from a perch), plus ${INSPECT.obvious} / ${INSPECT.clever} / ${INSPECT.risky} s per obvious / clever / risky spot. Tour: a continuous walk (the seeker really stands at one cell near each spot and walks on from there), the shortest of the 6 best planned orders (nearest neighbour from every first spot, improved by 2-opt and Or-opt on the set-to-set distances) walked continuously and a continuous greedy tour. "Spare" is the seeking time left after visiting every spot once, for the current D19 table and the proposed one (design D4); the target is at least ${SPARE_TARGET * 100}% of the seeking time, so the seeker can revisit, chase and react to pranks.\n`);
 if (!FAST) {
   const tourByTier = {};
   const tourLines = [];
@@ -497,7 +497,7 @@ if (!FAST) {
           if (len(o2) < len(order) - 1e-6) ((order = o2), (improved = true));
         }
     }
-    const walkOrder = (o) => {
+    const walkOrder = (o, log) => {
       let cur = approach[0][0], total = 0;
       for (const j of o.slice(1)) {
         const f = dijkstra(g, [[cur, 0]]);
@@ -506,10 +506,57 @@ if (!FAST) {
         if (bk < 0) { total += 60; continue; }
         total += bd;
         cur = bk;
+        if (log) log.push(`${pts[j].id} +${bd.toFixed(1)} = ${total.toFixed(1)}`);
       }
       return total;
     };
-    const continuousOrdered = walkOrder(order);
+    // TOUR_DEBUG=<tier>: print the walked order with the length of every leg.
+    if (process.env.TOUR_DEBUG === t) {
+      const log = [];
+      walkOrder(order, log);
+      console.log(`tour ${t}:\n  ` + log.join("\n  "));
+    }
+    // More candidate orders (the seeker plans a good route): nearest neighbour from every first
+    // spot, improved by 2-opt and Or-opt (move a run of 1-3 spots elsewhere) on the set-to-set
+    // distances; the 6 shortest are walked continuously as well.
+    const improve = (o) => {
+      for (let improved = true; improved; ) {
+        improved = false;
+        for (let i = 1; i < o.length - 1; i++)
+          for (let j = i + 1; j < o.length; j++) {
+            const o2 = o.slice(0, i).concat(o.slice(i, j + 1).reverse(), o.slice(j + 1));
+            if (len(o2) < len(o) - 1e-6) ((o = o2), (improved = true));
+          }
+        for (let seg = 1; seg <= 3; seg++)
+          for (let i = 1; i + seg <= o.length; i++) {
+            const run = o.slice(i, i + seg);
+            const rest = o.slice(0, i).concat(o.slice(i + seg));
+            for (let k = 1; k <= rest.length; k++) {
+              if (k === i) continue;
+              const o2 = rest.slice(0, k).concat(run, rest.slice(k));
+              if (len(o2) < len(o) - 1e-6) ((o = o2), (improved = true));
+            }
+          }
+      }
+      return o;
+    };
+    const candidates = [order];
+    for (let first = 1; first < pts.length; first++) {
+      const o = [0, first];
+      const lf = new Set(pts.map((_, i) => i).slice(1));
+      lf.delete(first);
+      while (lf.size) {
+        const c = o[o.length - 1];
+        let b = null;
+        for (const j of lf) if (b === null || cost(c, j) < cost(c, b)) b = j;
+        o.push(b);
+        lf.delete(b);
+      }
+      candidates.push(improve(o));
+    }
+    candidates.sort((p, q) => len(p) - len(q));
+    order = candidates[0];
+    const continuousOrdered = Math.min(...candidates.slice(0, 6).map((o) => walkOrder(o)));
     // Greedy continuous tour: always walk to the nearest unvisited spot from the current cell.
     let cur = approach[0][0], greedy = 0;
     const rest = new Set(pts.map((_, i) => i).slice(1));

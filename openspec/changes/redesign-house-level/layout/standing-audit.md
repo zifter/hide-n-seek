@@ -12,7 +12,7 @@ Every hiding spot of `level-layout.json` re-checked without crouching (`remove-c
 | h-cellar-east-2 | cellar | yes | 221 | 0 | - | Under the workbench by paint cans |
 | h-cellar-east-3 | cellar | yes | 41 | 0 | - | On the workbench |
 | h-kitchen-1 | ground | yes | 7834 | 0 | - | Under the kitchen table |
-| h-kitchen-2 | ground | yes | 381 | 0 | - | Behind the bin |
+| h-kitchen-2 | ground | yes | 401 | 0 | - | Behind the bin |
 | h-kitchen-3 | ground | yes | 45 | 0 | jump k_crack -> s:h-kitchen-3; drop s:h-kitchen-3 -> k_crack | Dresser plate rack (mug disguise) |
 | h-kitchen-4 | ground | yes | 725 | 0 | - | Behind the onion sack |
 | h-kitchen-5 | ground | **no** | 87 | 0 | - | Spice shelf |
@@ -28,35 +28,35 @@ Every hiding spot of `level-layout.json` re-checked without crouching (`remove-c
 | h-hall-1 | ground | **no** | 1946 | 0 | - | Under the console table |
 | h-hall-2 | ground | yes | 1191 | 0 | walk h_front -> s:h-hall-2; walk s:h-hall-2 -> h_front | Among boots in the shoe rack |
 | h-hall-3 | ground | **no** | 121 | 0 | jump h_foot -> s:h-hall-3 | On the console table by the telephone |
-| h-living-1 | ground | yes | 6486 | 0 | - | Under the sofa |
-| h-living-2 | ground | yes | 3867 | 0 | - | Behind the rocker |
-| h-living-3 | ground | yes | 985 | 0 | - | Bookcase among books (book disguise) |
-| h-living-4 | ground | yes | 562 | 0 | walk lr_w -> s:h-living-4 | In the yarn basket |
-| h-living-5 | ground | yes | 1021 | 0 | - | Crack behind the piano (to kitchen) |
+| h-living-1 | ground | yes | 5612 | 0 | - | Under the sofa |
+| h-living-2 | ground | yes | 2816 | 0 | - | Behind the rocker |
+| h-living-3 | ground | yes | 65 | 0 | - | Bookcase among books (book disguise) |
+| h-living-4 | ground | yes | 417 | 0 | walk lr_w -> s:h-living-4 | In the yarn basket |
+| h-living-5 | ground | yes | 840 | 0 | - | Crack behind the piano (to kitchen) |
 | h-living-6 | ground | yes | 51 | 0 | jump lr_crack -> s:h-living-6 | On the piano |
 | h-living-7 | ground | **no** | 106 | 0 | jump lr_hearth -> s:h-living-7 | Mantel among frames |
-| h-dining-1 | ground | yes | 16130 | 0 | walk dr_table -> s:h-dining-1; walk s:h-dining-1 -> dr_table | Under the dining table |
-| h-dining-2 | ground | yes | 151 | 0 | - | Sideboard teacups (mug disguise) |
-| h-dining-3 | ground | yes | 855 | 0 | jump dr_dH -> s:h-dining-3; drop s:h-dining-3 -> dr_dH | Tea trolley lower tray |
+| h-dining-1 | ground | yes | 14499 | 0 | walk dr_table -> s:h-dining-1; walk s:h-dining-1 -> dr_table | Under the dining table |
+| h-dining-2 | ground | yes | 95 | 0 | - | Sideboard teacups (mug disguise) |
+| h-dining-3 | ground | yes | 347 | 0 | jump dr_dH -> s:h-dining-3; drop s:h-dining-3 -> dr_dH | Tea trolley lower tray |
 | h-dining-4 | ground | yes | 253 | 0 | - | On the table among cups |
-| h-sunroom-1 | ground | yes | 984 | 0 | - | Behind the lemon pot |
-| h-sunroom-2 | ground | yes | 1627 | 0 | - | Plant theatre among cacti |
-| h-sunroom-3 | ground | yes | 1930 | 0 | - | Behind the watering cans |
-| h-sunroom-4 | ground | yes | 848 | 0 | - | On the wicker table, middle of the glass room |
+| h-sunroom-1 | ground | yes | 838 | 0 | - | Behind the lemon pot |
+| h-sunroom-2 | ground | yes | 1465 | 0 | - | Plant theatre among cacti |
+| h-sunroom-3 | ground | yes | 1709 | 0 | - | Behind the watering cans |
+| h-sunroom-4 | ground | yes | 630 | 0 | - | On the wicker table, middle of the glass room |
 | h-garden-1 | ground | yes | 696 | 0 | - | Behind the rain barrel |
-| h-garden-2 | ground | yes | 324 | 0 | - | Among the cabbages |
+| h-garden-2 | ground | yes | 294 | 0 | - | Among the cabbages |
 | h-garden-3 | ground | yes | 160 | 0 | - | Woodpile tunnels |
-| h-garden-4 | ground | yes | 563 | 0 | jump g_porch -> s:h-garden-4; drop s:h-garden-4 -> g_porch | Cactus pots on the porch |
+| h-garden-4 | ground | yes | 477 | 0 | jump g_porch -> s:h-garden-4; drop s:h-garden-4 -> g_porch | Cactus pots on the porch |
 | h-garden-5 | ground | yes | 814 | 0 | - | Behind the hanging sheets |
-| h-garden-6 | ground | yes | 2119 | 0 | - | Under the wheelbarrow |
+| h-garden-6 | ground | yes | 1988 | 0 | - | Under the wheelbarrow |
 | h-garden-7 | ground | yes | 56 | 0 | - | Birdbath rim |
 | h-shed-1 | ground | yes | 126 | 0 | walk sh_gap -> s:h-shed-1; walk s:h-shed-1 -> sh_gap | Behind the mower |
-| h-shed-2 | ground | yes | 288 | 0 | - | Seed jars on the shelf |
+| h-shed-2 | ground | yes | 330 | 0 | - | Seed jars on the shelf |
 | h-shed-3 | ground | yes | 243 | 0 | - | Back gap (escape) |
-| h-shed-4 | ground | yes | 145 | 0 | - | On the potting bench |
+| h-shed-4 | ground | yes | 105 | 0 | - | On the potting bench |
 | h-landing-1 | upper | yes | 497 | 0 | - | Behind the linen chest |
 | h-landing-2 | upper | yes | 90 | 0 | jump u_afoot -> s:h-landing-2 | Photo table |
-| h-bathroom-1 | upper | yes | 161 | 0 | - | Behind the WC |
+| h-bathroom-1 | upper | yes | 209 | 0 | - | Behind the WC |
 | h-bathroom-2 | upper | yes | 20 | 0 | - | Bath-salt shelf (jar disguise) |
 | h-bathroom-3 | upper | yes | 532 | 0 | - | Under the pedestal sink |
 | h-bathroom-4 | upper | yes | 332 | 0 | - | On the tub rim |
@@ -68,8 +68,8 @@ Every hiding spot of `level-layout.json` re-checked without crouching (`remove-c
 | h-bedroom-2 | upper | yes | 583 | 0 | - | Slippers by the bed (slipper disguise) |
 | h-bedroom-3 | upper | yes | 54 | 0 | - | Hat-box stack |
 | h-bedroom-4 | upper | yes | 389 | 0 | - | Among the pillows |
-| h-spare-1 | upper | yes | 986 | 0 | - | Under the narrow bed |
-| h-spare-2 | upper | yes | 472 | 0 | - | Inside the dollhouse |
+| h-spare-1 | upper | yes | 1046 | 0 | - | Under the narrow bed |
+| h-spare-2 | upper | yes | 422 | 0 | - | Inside the dollhouse |
 | h-spare-3 | upper | yes | 380 | 0 | - | Rocking horse saddle |
 | h-landing-3 | upper | yes | 772 | 0 | - | Behind the fern stand in the corner |
 | h-attic-1 | attic | yes | 95 | 0 | - | Behind the trunks |
@@ -80,5 +80,20 @@ Every hiding spot of `level-layout.json` re-checked without crouching (`remove-c
 Whole-floor check (every mouse cell centre, not only near spots) for the floors under the roof:
 
 - attic: 9590 positions, 0 uncaught
+
+Seeker tours with the standing seeker (copied from `metrics.md`, which `gen-maps.mjs` writes; search times 120 / 150 / 200 s as approved, target spare at least 25%). Without crouching the seeker cannot walk under the 0.7 m tables, so the layout was changed to bring the spare back: a 0.4 m deep tea trolley against the dining-room wall (the 0.28 m gap beside the west chairs sent the seeker round the table) and a second door from the south end of the landing to the spare room by the dollhouse (the upper floor is a loop; the pram moved 1.2 m north). The tour planner also tries more orders (nearest neighbour from every first spot with 2-opt and Or-opt).
+
+| Players | Tier | Spots | Tour (m) | Walk (s) | Checks (s) | Seeking D19 (s) | Spare D19 | Seeking proposed (s) | Spare proposed |
+| 2 | S | 39 | 102 | 34 | 48 | 100 | 19 s (19%) | 120 | 39 s (32%) |
+| 3 | S | 39 | 102 | 34 | 48 | 100 | 19 s (19%) | 120 | 39 s (32%) |
+| 4 | S | 39 | 102 | 34 | 48 | 110 | 29 s (26%) | 120 | 39 s (32%) |
+| 5 | S | 39 | 102 | 34 | 48 | 125 | 44 s (35%) | 125 | 44 s (35%) |
+| 6 | M | 49 | 156 | 52 | 60 | 145 | 34 s (23%) | 150 | 39 s (26%) |
+| 7 | M | 49 | 156 | 52 | 60 | 160 | 49 s (30%) | 160 | 49 s (30%) |
+| 8 | M | 49 | 156 | 52 | 60 | 175 | 64 s (36%) | 175 | 64 s (36%) |
+| 9 | L | 61 | 207 | 69 | 75 | 195 | 51 s (26%) | 200 | 56 s (28%) |
+| 9 | LG | 60 | 211 | 70 | 73 | 195 | 52 s (27%) | 200 | 57 s (28%) |
+| 10 | L | 61 | 207 | 69 | 75 | 210 | 66 s (32%) | 210 | 66 s (32%) |
+| 10 | LG | 60 | 211 | 70 | 73 | 210 | 67 s (32%) | 210 | 67 s (32%) |
 
 Result: 18 spot(s) fail: h-cellar-west-3, h-cellar-east-1, h-kitchen-3, h-kitchen-5, h-pantry-2, h-pantry-4, h-mudroom-3, h-hall-1, h-hall-2, h-hall-3, h-living-4, h-living-6, h-living-7, h-dining-1, h-dining-3, h-garden-4, h-shed-1, h-landing-2.

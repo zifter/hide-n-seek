@@ -318,8 +318,10 @@ const DINING_ROWS: InstanceRow[] = [
   ["dr-sideboard", "dining/sideboard", [1, 5.4, 3.5, 5.9], [0, 0.9], "block", { label: "Sideboard" }],
   ["dr-clock", "dining/clock", [4.4, 4.8, 4.9, 5.3], [0, 2.1], "block", { tags: ["landmark"], label: "Grandfather clock" }],
   ["dr-plant", "dining/plant", [4.4, -0.8, 4.9, -0.3], [0, 0.6], "table", { label: "Fern stand" }],
-  // East fix (no crouch): top 0.7 -> 0.8, so the 0.36 m mouse fits on the lower tray (0.32 m before).
-  ["dr-trolley", "dining/trolley", [-0.8, 1, -0.2, 1.8], [0, 0.8], "shelves", { levels: [0.35], label: "Tea trolley" }],
+  // East fix (no crouch): top 0.7 -> 0.8, so the 0.36 m mouse fits on the lower tray (0.32 m before);
+  // 0.4 m deep against the wall (was 0.6 m), so the seeker passes between it and the west chairs
+  // (the 0.28 m gap sent the seeker round the table: tours, D16).
+  ["dr-trolley", "dining/trolley", [-0.9, 1, -0.5, 1.8], [0, 0.8], "shelves", { levels: [0.35], label: "Tea trolley" }],
   // East fix: a pouffe as the step to the sideboard top (0.9 m is above the 0.55 m rise budget).
   ["dr-pouffe", "dining/pouffe", [0.5, 5.4, 0.95, 5.85], [0, 0.45], "block", { tags: ["step"], label: "Pouffe" }],
 ];
@@ -438,7 +440,7 @@ export const EAST_SPOTS: SpotDef[] = [
   hide("h-living-7", "living", [2.8, 1.2, -7.72], "risky", ["high"], ["lr-fireplace", "lr-hearth"], "Mantel among the photo frames"),
   hide("h-dining-1", "dining", [2, 0, 2.5], "obvious", ["dark", "under"], ["dr-table"], "Under the dining table"),
   hide("h-dining-2", "dining", [1.5, 0.9, 5.65], "clever", ["high", "prop-cluster"], ["dr-sideboard"], "Sideboard teacups (mug disguise)"),
-  hide("h-dining-3", "dining", [-0.5, 0.35, 1.4], "clever", ["behind"], ["dr-trolley"], "Tea trolley lower tray"),
+  hide("h-dining-3", "dining", [-0.7, 0.35, 1.4], "clever", ["behind"], ["dr-trolley"], "Tea trolley lower tray"),
   hide("h-dining-4", "dining", [2.8, 0.75, 2], "risky", ["high", "prop-cluster"], ["dr-table"], "On the table among cups"),
   hide("h-sunroom-1", "sunroom", [5.75, 0, 4.6], "obvious", ["behind"], ["sr-lemon"], "Behind the lemon pot"),
   hide("h-sunroom-2", "sunroom", [9.22, 0.3, 2.4], "clever", ["prop-cluster"], ["sr-theatre"], "Plant theatre among cacti"),
@@ -495,7 +497,7 @@ export const EAST_NODES: NavNode[] = [
   node("dr_chair5", "dining", [2, 0.45, 1.05]),
   node("dr_sp9", "dining", [0.2, 0, 4.6]),
   node("dr_w", "dining", [-0.1, 0, 2.5]),
-  node("dr_trol", "dining", [0.15, 0, 1.4]),
+  node("dr_trol", "dining", [-0.1, 0, 1.4]),
   node("dr_pouffe", "dining", [0.72, 0.45, 5.6]),
   node("sr_n", "sunroom", [7.8, 0, -0.4]),
   // East fix: z 3 -> 2.7 (birdcage stand leg); the north door joins over sr_w, west of the table.

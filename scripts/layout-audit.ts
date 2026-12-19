@@ -166,6 +166,12 @@ function main(): void {
     "",
     ...floors.map((f) => `- ${f.floor}: ${f.samples} positions, ${f.uncaught.length} uncaught${f.uncaught.length ? ` e.g. ${f.uncaught.slice(0, 6).map((p) => `(${p.map((v) => v.toFixed(2)).join(", ")})`).join(" ")}` : ""}`),
     "",
+    "Seeker tours with the standing seeker (copied from `metrics.md`, which `gen-maps.mjs` writes; search times 120 / 150 / 200 s as approved, target spare at least 25%). Without crouching the seeker cannot walk under the 0.7 m tables, so the layout was changed to bring the spare back: a 0.4 m deep tea trolley against the dining-room wall (the 0.28 m gap beside the west chairs sent the seeker round the table) and a second door from the south end of the landing to the spare room by the dollhouse (the upper floor is a loop; the pram moved 1.2 m north). The tour planner also tries more orders (nearest neighbour from every first spot with 2-opt and Or-opt).",
+    "",
+    ...readFileSync(ROOT + DIR + "metrics.md", "utf8")
+      .split("\n")
+      .filter((l) => /^\| (Players|---|\d+ \|)/.test(l)),
+    "",
     `Result: ${failed.length ? `${failed.length} spot(s) fail: ${failed.map((r) => r.id).join(", ")}` : "every spot passes"}${floorFails.length ? `; uncaught positions on ${floorFails.map((f) => f.floor).join(", ")}` : ""}.`,
     "",
   ].join("\n");

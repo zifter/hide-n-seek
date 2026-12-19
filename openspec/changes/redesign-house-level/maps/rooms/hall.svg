@@ -9,7 +9,7 @@
 <rect x="372.0" y="72.0" width="360.0" height="420.0" fill="#eeeeee"/>
 <text x="408.0" y="282.0" font-size="12" fill="#999" text-anchor="middle">Dining room</text>
 <rect x="228.0" y="75.0" width="24.0" height="21.0" fill="#e9dfc9" stroke="#5c4a2e" stroke-width="0.5"/>
-<rect x="384.0" y="192.0" width="36.0" height="48.0" fill="#d9c7a0" fill-opacity="0.55" stroke="#5c4a2e" stroke-width="0.5"/>
+<rect x="378.0" y="192.0" width="24.0" height="48.0" fill="#d9c7a0" fill-opacity="0.55" stroke="#5c4a2e" stroke-width="0.5"/>
 <rect x="336.0" y="30.0" width="24.0" height="24.0" fill="#d9c7a0" stroke="#5c4a2e" stroke-width="0.5"/>
 <rect x="78.0" y="276.0" width="4.2" height="4.2" fill="#d9c7a0" stroke="#5c4a2e" stroke-width="0.5"/>
 <rect x="97.8" y="276.0" width="4.2" height="4.2" fill="#d9c7a0" stroke="#5c4a2e" stroke-width="0.5"/>
@@ -29,10 +29,10 @@
 <rect x="75.0" y="223.8" width="4.2" height="4.2" fill="#c2a46c" stroke="#5c4a2e" stroke-width="0.5"/>
 <rect x="94.8" y="223.8" width="4.2" height="4.2" fill="#c2a46c" stroke="#5c4a2e" stroke-width="0.5"/>
 <rect x="75.0" y="144.0" width="24.0" height="84.0" fill="#c2a46c" fill-opacity="0.55" stroke="#5c4a2e" stroke-width="0.5"/>
-<rect x="384.0" y="192.0" width="1.8" height="48.0" fill="#c2a46c" stroke="#5c4a2e" stroke-width="0.5"/>
-<rect x="384.0" y="192.0" width="36.0" height="1.8" fill="#c2a46c" stroke="#5c4a2e" stroke-width="0.5"/>
-<rect x="384.0" y="238.2" width="36.0" height="1.8" fill="#c2a46c" stroke="#5c4a2e" stroke-width="0.5"/>
-<rect x="384.0" y="192.0" width="36.0" height="48.0" fill="#c2a46c" fill-opacity="0.55" stroke="#5c4a2e" stroke-width="0.5"/>
+<rect x="378.0" y="192.0" width="1.8" height="48.0" fill="#c2a46c" stroke="#5c4a2e" stroke-width="0.5"/>
+<rect x="378.0" y="192.0" width="24.0" height="1.8" fill="#c2a46c" stroke="#5c4a2e" stroke-width="0.5"/>
+<rect x="378.0" y="238.2" width="24.0" height="1.8" fill="#c2a46c" stroke="#5c4a2e" stroke-width="0.5"/>
+<rect x="378.0" y="192.0" width="24.0" height="48.0" fill="#c2a46c" fill-opacity="0.55" stroke="#5c4a2e" stroke-width="0.5"/>
 <rect x="219.0" y="168.0" width="3.0" height="234.0" fill="#9c7a43" stroke="#5c4a2e" stroke-width="0.5"/>
 <rect x="78.0" y="450.0" width="24.0" height="24.0" fill="#6b5230" stroke="#5c4a2e" stroke-width="0.5"/>
 <rect x="378.0" y="360.0" width="30.0" height="108.0" fill="#6b5230" stroke="#5c4a2e" stroke-width="0.5"/>

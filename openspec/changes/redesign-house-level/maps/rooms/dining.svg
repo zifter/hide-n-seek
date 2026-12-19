@@ -10,7 +10,7 @@
 <rect x="72.0" y="72.0" width="360.0" height="420.0" fill="#fff6e0"/>
 <rect x="432.0" y="72.0" width="300.0" height="420.0" fill="#eeeeee"/>
 <text x="468.0" y="282.0" font-size="12" fill="#999" text-anchor="middle">Sunroom</text>
-<rect x="84.0" y="192.0" width="36.0" height="48.0" fill="#d9c7a0" fill-opacity="0.55" stroke="#5c4a2e" stroke-width="0.5"/>
+<rect x="78.0" y="192.0" width="24.0" height="48.0" fill="#d9c7a0" fill-opacity="0.55" stroke="#5c4a2e" stroke-width="0.5"/>
 <rect x="444.0" y="204.0" width="24.0" height="36.0" fill="#d9c7a0" stroke="#5c4a2e" stroke-width="0.5"/>
 <rect x="36.0" y="30.0" width="24.0" height="24.0" fill="#d9c7a0" stroke="#5c4a2e" stroke-width="0.5"/>
 <rect x="136.5" y="238.5" width="2.4" height="2.4" fill="#d9c7a0" stroke="#5c4a2e" stroke-width="0.5"/>
@@ -58,10 +58,10 @@
 <rect x="168.0" y="343.8" width="4.2" height="4.2" fill="#c2a46c" stroke="#5c4a2e" stroke-width="0.5"/>
 <rect x="331.8" y="343.8" width="4.2" height="4.2" fill="#c2a46c" stroke="#5c4a2e" stroke-width="0.5"/>
 <rect x="168.0" y="216.0" width="168.0" height="132.0" fill="#c2a46c" fill-opacity="0.55" stroke="#5c4a2e" stroke-width="0.5"/>
-<rect x="84.0" y="192.0" width="1.8" height="48.0" fill="#c2a46c" stroke="#5c4a2e" stroke-width="0.5"/>
-<rect x="84.0" y="192.0" width="36.0" height="1.8" fill="#c2a46c" stroke="#5c4a2e" stroke-width="0.5"/>
-<rect x="84.0" y="238.2" width="36.0" height="1.8" fill="#c2a46c" stroke="#5c4a2e" stroke-width="0.5"/>
-<rect x="84.0" y="192.0" width="36.0" height="48.0" fill="#c2a46c" fill-opacity="0.55" stroke="#5c4a2e" stroke-width="0.5"/>
+<rect x="78.0" y="192.0" width="1.8" height="48.0" fill="#c2a46c" stroke="#5c4a2e" stroke-width="0.5"/>
+<rect x="78.0" y="192.0" width="24.0" height="1.8" fill="#c2a46c" stroke="#5c4a2e" stroke-width="0.5"/>
+<rect x="78.0" y="238.2" width="24.0" height="1.8" fill="#c2a46c" stroke="#5c4a2e" stroke-width="0.5"/>
+<rect x="78.0" y="192.0" width="24.0" height="48.0" fill="#c2a46c" fill-opacity="0.55" stroke="#5c4a2e" stroke-width="0.5"/>
 <rect x="192.0" y="456.0" width="150.0" height="30.0" fill="#c2a46c" stroke="#5c4a2e" stroke-width="0.5"/>
 <rect x="312.0" y="-6.0" width="180.0" height="12.0" fill="#9c7a43" fill-opacity="0.55" stroke="#5c4a2e" stroke-width="0.5"/>
 <rect x="78.0" y="360.0" width="30.0" height="108.0" fill="#6b5230" stroke="#5c4a2e" stroke-width="0.5"/>
@@ -88,7 +88,7 @@
 <text x="267.0" y="471.0" font-size="9" text-anchor="middle" fill="#222">Sideboard 0.9</text>
 <text x="411.0" y="435.0" font-size="9" text-anchor="middle" fill="#222">Grandfather clock 2.1</text>
 <text x="411.0" y="99.0" font-size="9" text-anchor="middle" fill="#222">Fern stand 0.6</text>
-<text x="102.0" y="216.0" font-size="9" text-anchor="middle" fill="#222">Tea trolley 0.8</text>
+<text x="90.0" y="216.0" font-size="9" text-anchor="middle" fill="#222">Tea trolley 0.8</text>
 <text x="175.5" y="469.5" font-size="9" text-anchor="middle" fill="#222">Pouffe 0.45</text>
 <line x1="72.0" y1="-15.0" x2="72.0" y2="9.0" stroke="#e03131" stroke-width="7"/>
 <line x1="162.0" y1="72.0" x2="342.0" y2="72.0" stroke="#ffffff" stroke-width="7"/>
@@ -106,8 +106,8 @@
 <line x1="126.0" y1="282.0" x2="252.0" y2="282.0" stroke="#0c8599" stroke-width="1.5" opacity="0.8" stroke-dasharray="4 3"/>
 <line x1="252.0" y1="420.0" x2="175.2" y2="468.0" stroke="#7048e8" stroke-width="1.5" opacity="0.8" stroke-dasharray="4 3"/>
 <line x1="175.2" y1="468.0" x2="222.0" y2="471.0" stroke="#7048e8" stroke-width="1.5" opacity="0.8" stroke-dasharray="4 3"/>
-<line x1="252.0" y1="156.0" x2="141.0" y2="216.0" stroke="#2b8a3e" stroke-width="1.5" opacity="0.8"/>
-<line x1="141.0" y1="216.0" x2="102.0" y2="216.0" stroke="#7048e8" stroke-width="1.5" opacity="0.8" stroke-dasharray="4 3"/>
+<line x1="252.0" y1="156.0" x2="126.0" y2="216.0" stroke="#2b8a3e" stroke-width="1.5" opacity="0.8"/>
+<line x1="126.0" y1="216.0" x2="90.0" y2="216.0" stroke="#7048e8" stroke-width="1.5" opacity="0.8" stroke-dasharray="4 3"/>
 <line x1="252.0" y1="282.0" x2="300.0" y2="252.0" stroke="#0c8599" stroke-width="1.5" opacity="0.8" stroke-dasharray="4 3"/>
 <line x1="144.0" y1="408.0" x2="252.0" y2="420.0" stroke="#2b8a3e" stroke-width="1.5" opacity="0.8"/>
 <line x1="534.0" y1="228.0" x2="417.0" y2="294.0" stroke="#2b8a3e" stroke-width="1.5" opacity="0.8"/>
@@ -119,11 +119,11 @@
 <circle cx="252.0" cy="195.0" r="2.5" fill="#2b8a3e"/>
 <circle cx="144.0" cy="408.0" r="2.5" fill="#2b8a3e"/>
 <circle cx="126.0" cy="282.0" r="2.5" fill="#2b8a3e"/>
-<circle cx="141.0" cy="216.0" r="2.5" fill="#2b8a3e"/>
+<circle cx="126.0" cy="216.0" r="2.5" fill="#2b8a3e"/>
 <circle cx="175.2" cy="468.0" r="2.5" fill="#2b8a3e"/>
 <circle cx="252.0" cy="282.0" r="8" fill="#f08c00" stroke="#fff" stroke-width="1.5"/><text x="262.0" y="276.0" font-size="10" font-weight="bold" fill="#f08c00">dining-1 0</text>
 <circle cx="222.0" cy="471.0" r="8" fill="#1971c2" stroke="#fff" stroke-width="1.5"/><text x="232.0" y="465.0" font-size="10" font-weight="bold" fill="#1971c2">dining-2 0.9</text>
-<circle cx="102.0" cy="216.0" r="8" fill="#1971c2" stroke="#fff" stroke-width="1.5"/><text x="112.0" y="210.0" font-size="10" font-weight="bold" fill="#1971c2">dining-3 0.35</text>
+<circle cx="90.0" cy="216.0" r="8" fill="#1971c2" stroke="#fff" stroke-width="1.5"/><text x="100.0" y="210.0" font-size="10" font-weight="bold" fill="#1971c2">dining-3 0.35</text>
 <circle cx="300.0" cy="252.0" r="8" fill="#c2255c" stroke="#fff" stroke-width="1.5"/><text x="310.0" y="246.0" font-size="10" font-weight="bold" fill="#c2255c">dining-4 0.75</text>
 <rect x="139.0" y="403.0" width="10" height="10" fill="#37b24d" stroke="#fff"/>
 <circle cx="252.0" cy="471.0" r="3.5" fill="#ae3ec9" stroke="#fff" stroke-width="0.8"><title>dining-mug-1 (mug a) at 0.9</title></circle>

@@ -48,17 +48,17 @@ Disguise props (art D7: identical to the disguise models):
 
 | artId | Variant | Count | Size (w × h × d) | Shape | Collider the art must match | In catalog | Instances | Changed since layout v1 |
 |---|---|---|---|---|---|---|---|---|
-| `hall/banister` | a | 1 | 0.05 × 1.1 × 3.9 | block | solid box: the art fills it (±5 cm) | **no** | h-banister | - |
-| `hall/coatstand` | a | 1 | 0.4 × 1.7 × 0.4 | block | solid box: the art fills it (±5 cm) | **no** | h-coatstand | - |
-| `hall/console` | a | 1 | 0.4 × 0.8 × 1.4 | table | top 4-5 cm and four corner legs 4-7 cm; open underneath (mice hide there and the net sees under it) | **no** | h-console | - |
-| `hall/papers` | a | 1 | 0.4 × 0.3 × 0.35 | block | solid box: the art fills it (±5 cm) | **no** | h-papers | - |
-| `hall/radiator` | a | 1 | 0.15 × 0.55 × 0.7 | raised | one box from its bottom height; open below it; bottom at 0.15 | **no** | h-radiator | - |
-| `hall/shoerack` | a | 1 | 0.4 × 0.45 × 0.7 | table | top 4-5 cm and four corner legs 4-7 cm; open underneath (mice hide there and the net sees under it) | **no** | h-shoerack | - |
-| `hall/stairwall` | a | 1 | 0.1 × 2.8 × 4.5 | block | solid box: the art fills it (±5 cm) | **no** | h-stairwall | - |
-| `hall/umbrella` | a | 1 | 0.3 × 0.6 × 0.3 | block | solid box: the art fills it (±5 cm) | **no** | h-umbrella | - |
+| `hall/banister` | a | 1 | 0.05 × 1.1 × 3.9 | block | solid box: the art fills it (±5 cm) | yes | h-banister | - |
+| `hall/coatstand` | a | 1 | 0.4 × 1.7 × 0.4 | block | solid box: the art fills it (±5 cm) | yes | h-coatstand | - |
+| `hall/console` | a | 1 | 0.4 × 0.8 × 1.4 | table | top 4-5 cm and four corner legs 4-7 cm; open underneath (mice hide there and the net sees under it) | yes | h-console | - |
+| `hall/papers` | a | 1 | 0.4 × 0.3 × 0.35 | block | solid box: the art fills it (±5 cm) | yes | h-papers | - |
+| `hall/radiator` | a | 1 | 0.15 × 0.55 × 0.7 | raised | one box from its bottom height; open below it; bottom at 0.15 | yes | h-radiator | - |
+| `hall/shoerack` | a | 1 | 0.4 × 0.45 × 0.7 | table | top 4-5 cm and four corner legs 4-7 cm; open underneath (mice hide there and the net sees under it) | yes | h-shoerack | - |
+| `hall/stairwall` | a | 1 | 0.1 × 2.8 × 4.5 | block | solid box: the art fills it (±5 cm) | yes | h-stairwall | - |
+| `hall/umbrella` | a | 1 | 0.3 × 0.6 × 0.3 | block | solid box: the art fills it (±5 cm) | yes | h-umbrella | - |
 | `slice/seal` | a | 2 | 0.17 × 2.8 × 1; 1.2 × 2.8 × 0.17 | block | *slice*: solid box: the art fills it (±5 cm) | not needed | slice-seal-mudroom, slice-seal-front | - |
 | `slice/stairwell` | a | 2 | 1.2 × 2.8 × 4.5; 1.2 × 2.8 × 3.9 | block | *slice*: solid box: the art fills it (±5 cm) | not needed | slice-stair-main, slice-stair-cellar | - |
-- Lamp `lamp/hall` at (-5.75, 0.95, 0.9) — **not in the catalog**
+- Lamp `lamp/hall` at (-5.75, 0.95, 0.9)
 - Window `w-dining-s`: wall z = 6, span 1..3.5, sill 0.95, top 2.2 (art opening; the collision stays solid)
 - Window `w-hall-front`: wall z = 6, span -5.2..-4, sill 1, top 2 (art opening; the collision stays solid)
 - Window `w-sunroom-s`: wall z = 6, span 5.2..9.8, sill 0.3, top 2.6 (art opening; the collision stays solid)
@@ -67,41 +67,41 @@ Disguise props (art D7: identical to the disguise models):
 
 | artId | Variant | Count | Size (w × h × d) | Shape | Collider the art must match | In catalog | Instances | Changed since layout v1 |
 |---|---|---|---|---|---|---|---|---|
-| `living/armchair` | a | 1 | 0.65 × 0.45 × 0.8 | block | solid box: the art fills it (±5 cm) | **no** | lr-armchair | **now the seat only (0.65 m wide); the back is the new `lr-armchair-back`** |
+| `living/armchair` | a | 1 | 0.65 × 0.45 × 0.8 | block | solid box: the art fills it (±5 cm) | yes | lr-armchair | **now the seat only (0.65 m wide); the back is the new `lr-armchair-back`** |
 | `living/armchair-back` | a | 1 | 0.15 × 0.95 × 0.8 | block | solid box: the art fills it (±5 cm) | **no** | lr-armchair-back | **new: the armchair's back to 0.95 m on its east side** |
-| `living/basket` | a | 1 | 0.5 × 0.3 × 0.5 | block | solid box: the art fills it (±5 cm) | **no** | lr-basket | - |
-| `living/bench` | a | 1 | 0.5 × 0.55 × 1.3 | table | top 4-5 cm and four corner legs 4-7 cm; open underneath (mice hide there and the net sees under it) | **no** | lr-bench | - |
-| `living/bookcase` | a | 1 | 0.5 × 2.3 × 1.8 | shelves | back panel on the wall side, two side panels and shelf boards at the listed heights; open front; levels 0.3 / 0.8 / 1.2 | **no** | lr-bookcase | **shelves at 0.3 / 0.8 / 1.2 (were 0.4 / 0.8 / 1.2)** |
-| `living/coffee` | a | 1 | 2 × 0.45 × 0.8 | table | top 4-5 cm and four corner legs 4-7 cm; open underneath (mice hide there and the net sees under it) | **no** | lr-coffee | - |
-| `living/curtains` | a | 1 | 2 × 2.35 × 0.18 | hang | hangs from its bottom height; open below it; bottom at 0.05 | **no** | lr-curtains | - |
-| `living/cushion` | a | 1 | 0.5 × 0.3 × 0.4 | block | solid box: the art fills it (±5 cm) | **no** | lr-cushion | - |
-| `living/fireplace` | a | 1 | 1.6 × 1.2 × 0.5 | block | solid box: the art fills it (±5 cm) | **no** | lr-fireplace | - |
-| `living/footstool` | a | 1 | 0.5 × 0.4 × 0.5 | block | solid box: the art fills it (±5 cm) | **no** | lr-footstool | - |
-| `living/hearth` | a | 1 | 2 × 0.1 × 0.6 | block | solid box: the art fills it (±5 cm) | **no** | lr-hearth | - |
-| `living/keys` | a | 1 | 0.25 × 0.15 × 1.3 | raised | one box from its bottom height; open below it; bottom at 0.6 | **no** | lr-keys | - |
-| `living/lamp` | a | 1 | 0.3 × 1.6 × 0.3 | block | solid box: the art fills it (±5 cm) | **no** | lr-lamp | - |
-| `living/logs` | a | 1 | 0.45 × 0.75 × 0.5 | block | solid box: the art fills it (±5 cm) | **no** | lr-logs | - |
-| `living/music` | a | 1 | 0.35 × 0.3 × 0.35 | block | solid box: the art fills it (±5 cm) | **no** | lr-music | - |
-| `living/piano` | a | 1 | 0.6 × 1.2 × 1.7 | block | solid box: the art fills it (±5 cm) | **no** | lr-piano | - |
-| `living/radio` | a | 1 | 1.7 × 0.9 × 0.5 | block | solid box: the art fills it (±5 cm) | **no** | lr-radio | **a radiogram to the east wall, 1.7 m long (was 1.0 m)** |
-| `living/rocker` | a | 1 | 0.8 × 0.45 × 0.7 | table | top 4-5 cm and four corner legs 4-7 cm; open underneath (mice hide there and the net sees under it) | **no** | lr-rocker | **now a 0.45 m seat on legs (table shape), 0.7 m deep; the back is the new `lr-rocker-back`** |
+| `living/basket` | a | 1 | 0.5 × 0.3 × 0.5 | block | solid box: the art fills it (±5 cm) | yes | lr-basket | - |
+| `living/bench` | a | 1 | 0.5 × 0.55 × 1.3 | table | top 4-5 cm and four corner legs 4-7 cm; open underneath (mice hide there and the net sees under it) | yes | lr-bench | - |
+| `living/bookcase` | a | 1 | 0.5 × 2.3 × 1.8 | shelves | back panel on the wall side, two side panels and shelf boards at the listed heights; open front; levels 0.3 / 0.8 / 1.2 | yes | lr-bookcase | **shelves at 0.3 / 0.8 / 1.2 (were 0.4 / 0.8 / 1.2)** |
+| `living/coffee` | a | 1 | 2 × 0.45 × 0.8 | table | top 4-5 cm and four corner legs 4-7 cm; open underneath (mice hide there and the net sees under it) | yes | lr-coffee | - |
+| `living/curtains` | a | 1 | 2 × 2.35 × 0.18 | hang | hangs from its bottom height; open below it; bottom at 0.05 | yes | lr-curtains | - |
+| `living/cushion` | a | 1 | 0.5 × 0.3 × 0.4 | block | solid box: the art fills it (±5 cm) | yes | lr-cushion | - |
+| `living/fireplace` | a | 1 | 1.6 × 1.2 × 0.5 | block | solid box: the art fills it (±5 cm) | yes | lr-fireplace | - |
+| `living/footstool` | a | 1 | 0.5 × 0.4 × 0.5 | block | solid box: the art fills it (±5 cm) | yes | lr-footstool | - |
+| `living/hearth` | a | 1 | 2 × 0.1 × 0.6 | block | solid box: the art fills it (±5 cm) | yes | lr-hearth | - |
+| `living/keys` | a | 1 | 0.25 × 0.15 × 1.3 | raised | one box from its bottom height; open below it; bottom at 0.6 | yes | lr-keys | - |
+| `living/lamp` | a | 1 | 0.3 × 1.6 × 0.3 | block | solid box: the art fills it (±5 cm) | yes | lr-lamp | - |
+| `living/logs` | a | 1 | 0.45 × 0.75 × 0.5 | block | solid box: the art fills it (±5 cm) | yes | lr-logs | - |
+| `living/music` | a | 1 | 0.35 × 0.3 × 0.35 | block | solid box: the art fills it (±5 cm) | yes | lr-music | - |
+| `living/piano` | a | 1 | 0.6 × 1.2 × 1.7 | block | solid box: the art fills it (±5 cm) | yes | lr-piano | - |
+| `living/radio` | a | 1 | 1.7 × 0.9 × 0.5 | block | solid box: the art fills it (±5 cm) | yes | lr-radio | **a radiogram to the east wall, 1.7 m long (was 1.0 m)** |
+| `living/rocker` | a | 1 | 0.8 × 0.45 × 0.7 | table | top 4-5 cm and four corner legs 4-7 cm; open underneath (mice hide there and the net sees under it) | yes | lr-rocker | **now a 0.45 m seat on legs (table shape), 0.7 m deep; the back is the new `lr-rocker-back`** |
 | `living/rocker-back` | a | 1 | 0.8 × 0.55 × 0.1 | raised | one box from its bottom height; open below it; bottom at 0.45 | **no** | lr-rocker-back | **new: the rocker's back, 0.45-1.0 m on its north side** |
-| `living/side` | a | 1 | 0.5 × 0.6 × 0.5 | table | top 4-5 cm and four corner legs 4-7 cm; open underneath (mice hide there and the net sees under it) | **no** | lr-side | - |
-| `living/sofa` | a | 1 | 3 × 0.25 × 0.6 | raised | one box from its bottom height; open below it; bottom at 0.45 | **no** | lr-sofa | - |
-| `living/sofa-back` | a | 1 | 3 × 0.55 × 0.2 | raised | one box from its bottom height; open below it; bottom at 0.45 | **no** | lr-sofa-back | - |
-| `living/sofa-legs` | a | 4 | 0.06 × 0.45 × 0.06 | block | solid box: the art fills it (±5 cm) | **no** | lr-sofa-leg-1, lr-sofa-leg-2, lr-sofa-leg-3, lr-sofa-leg-4 | **new: sofa leg colliders for `living/sofa-legs`** |
-| `living/stepstool` | a | 1 | 0.45 × 0.45 × 0.45 | table | top 4-5 cm and four corner legs 4-7 cm; open underneath (mice hide there and the net sees under it) | **no** | lr-stepstool | **0.45 m square and 0.45 m high (was 0.4 m square, 0.6 m high)** |
+| `living/side` | a | 1 | 0.5 × 0.6 × 0.5 | table | top 4-5 cm and four corner legs 4-7 cm; open underneath (mice hide there and the net sees under it) | yes | lr-side | - |
+| `living/sofa` | a | 1 | 3 × 0.25 × 0.6 | raised | one box from its bottom height; open below it; bottom at 0.45 | yes | lr-sofa | - |
+| `living/sofa-back` | a | 1 | 3 × 0.55 × 0.2 | raised | one box from its bottom height; open below it; bottom at 0.45 | yes | lr-sofa-back | - |
+| `living/sofa-legs` | a | 4 | 0.06 × 0.45 × 0.06 | block | solid box: the art fills it (±5 cm) | yes | lr-sofa-leg-1, lr-sofa-leg-2, lr-sofa-leg-3, lr-sofa-leg-4 | **new: sofa leg colliders for `living/sofa-legs`** |
+| `living/stepstool` | a | 1 | 0.45 × 0.45 × 0.45 | table | top 4-5 cm and four corner legs 4-7 cm; open underneath (mice hide there and the net sees under it) | yes | lr-stepstool | **0.45 m square and 0.45 m high (was 0.4 m square, 0.6 m high)** |
 
 Disguise props (art D7: identical to the disguise models):
 
 - `prop/book` variant a × 3 (0.22 × 0.05 × 0.16 m)
-- `prop/book` variant b × 2 (0.22 × 0.05 × 0.16 m) — **variant not in the catalog**
+- `prop/book` variant b × 2 (0.22 × 0.05 × 0.16 m)
 - `prop/cactus` variant a × 1 (0.14 × 0.3 × 0.14 m)
 - `prop/mug` variant a × 1 (0.1 × 0.12 × 0.1 m)
 - `prop/mug` variant c × 1 (0.1 × 0.12 × 0.1 m)
 - `prop/slipper` variant a × 1 (0.28 × 0.08 × 0.11 m)
 - `prop/slipper` variant b × 1 (0.28 × 0.08 × 0.11 m)
-- Lamp `lamp/living` at (8.75, 1.6, -2.85) — **not in the catalog**
+- Lamp `lamp/living` at (8.75, 1.6, -2.85)
 - Window `w-kitchen-n`: wall z = -8, span -8.6..-6.6, sill 0.95, top 2.2 (art opening; the collision stays solid)
 - Window `w-living-n`: wall z = -8, span 5..7, sill 0.9, top 2.4 (art opening; the collision stays solid)
 - Window `w-living-e`: wall x = 10, span -3.5..-2, sill 0.9, top 2.2 (art opening; the collision stays solid)
@@ -118,7 +118,7 @@ Disguise props (art D7: identical to the disguise models):
 | `dining/pouffe` | a | 1 | 0.45 × 0.45 × 0.45 | block | solid box: the art fills it (±5 cm) | **no** | dr-pouffe | **new: a pouffe, the step to the sideboard** |
 | `dining/sideboard` | a | 1 | 2.5 × 0.9 × 0.5 | block | solid box: the art fills it (±5 cm) | **no** | dr-sideboard | - |
 | `dining/table` | a | 1 | 2.8 × 0.75 × 2.2 | table | top 4-5 cm and four corner legs 4-7 cm; open underneath (mice hide there and the net sees under it) | **no** | dr-table | - |
-| `dining/trolley` | a | 1 | 0.6 × 0.8 × 0.8 | shelves | back panel on the wall side, two side panels and shelf boards at the listed heights; open front; levels 0.35 | **no** | dr-trolley | **top 0.8 m (was 0.7 m); lower tray still 0.35 m** |
+| `dining/trolley` | a | 1 | 0.4 × 0.8 × 0.8 | shelves | back panel on the wall side, two side panels and shelf boards at the listed heights; open front; levels 0.35 | **no** | dr-trolley | **0.4 m deep against the wall (was 0.6 m), top 0.8 m (was 0.7 m); lower tray still 0.35 m** |
 
 Disguise props (art D7: identical to the disguise models):
 

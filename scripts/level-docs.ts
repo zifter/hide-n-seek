@@ -46,7 +46,7 @@ export const CHANGED_SINCE_LAYOUT: Record<string, string> = {
   "lr-bookcase": "shelves at 0.3 / 0.8 / 1.2 (were 0.4 / 0.8 / 1.2)",
   "lr-stepstool": "0.45 m square and 0.45 m high (was 0.4 m square, 0.6 m high)",
   "lr-radio": "a radiogram to the east wall, 1.7 m long (was 1.0 m)",
-  "dr-trolley": "top 0.8 m (was 0.7 m); lower tray still 0.35 m",
+  "dr-trolley": "0.4 m deep against the wall (was 0.6 m), top 0.8 m (was 0.7 m); lower tray still 0.35 m",
   "dr-pouffe": "new: a pouffe, the step to the sideboard",
   "dr-chair-1": "0.45 m square (was 0.40 m)",
 };

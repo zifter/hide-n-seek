@@ -108,8 +108,8 @@ L (attic round: bathroom, sewing room, attic) and LG (garden round: garden and s
 ### Dining room (x -1..5, z -1..6)
 - **Landmarks**: long table with a lace tablecloth (it hangs no lower than 0.6 m, so the net sees under the table); grandfather clock; china cabinet.
 - **Clutter**: table 0.75, 6 chairs 0.45 (0.45 m square, so a mouse walks between the legs), china cabinet 1.9,
-  sideboard 0.9 with a pouffe 0.45 as its step, clock 2.1, fern stand 0.6, tea trolley 0.8
-  (lower tray 0.35, 0.42 m under the top: a standing mouse fits). Soft: candlesticks, fruit bowl, napkin rings,
+  sideboard 0.9 with a pouffe 0.45 as its step, clock 2.1, fern stand 0.6, tea trolley 0.8, 0.4 m deep against the
+  wall (lower tray 0.35, 0.42 m under the top: a standing mouse fits; the seeker passes beside it). Soft: candlesticks, fruit bowl, napkin rings,
   a fallen napkin on the floor.
 - **Hiding**: O under the dining table (the seeker sweeps under it from the edge, cannot walk in). C
   sideboard teacups (mug disguise); C tea trolley lower tray. R on the table among cups.
@@ -172,7 +172,8 @@ L (attic round: bathroom, sewing room, attic) and LG (garden round: garden and s
 - **Clutter**: linen chest 0.5, fern stand 0.6, hall chair 0.45, photo table 0.7, railing 1.1,
   attic stair wall. Soft: runner, family photos, a basket of clothes pegs.
 - **Hiding**: O behind the linen chest. C behind the fern stand in the corner. R on the photo table (chair perch).
-- **Exits**: main stair, bathroom, sewing room, bedroom, spare room, attic stair (attic rounds).
+- **Exits**: main stair, bathroom, sewing room, bedroom, spare room (two doors: by the stair top
+  and at the south end past the stairwell, so the upper floor is a loop), attic stair (attic rounds).
 - **Sightline**: over the stairwell to the hall.
 - **Pranks**: 4-5 doors, sconce.
 
@@ -217,10 +218,10 @@ L (attic round: bathroom, sewing room, attic) and LG (garden round: garden and s
 - **Landmarks**: the dollhouse (a house in the house, open back, two mouse-sized floors);
   rocking horse.
 - **Clutter**: narrow bed (0.45 clearance, top 0.65), dollhouse 0.4/0.8 (roof 1.85), toy box
-  0.4, toy chest 0.5, rocking horse 0.7, blocks 0.35, old pram, toy shelf 0.45/0.9. Soft: tin
+  0.4, toy chest 0.5, rocking horse 0.7, blocks 0.35, old pram (north of the south door), toy shelf 0.45/0.9. Soft: tin
   soldiers, teddy bear, spinning top, marbles.
 - **Hiding**: O under the narrow bed. C inside the dollhouse. R on the rocking horse.
-- **Exits**: landing door, bedroom door.
+- **Exits**: two landing doors (north, and south by the dollhouse), bedroom door.
 - **Disguise props**: book ×2. **Pranks**: 2 doors, night light.
 
 ---

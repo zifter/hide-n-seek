@@ -123,16 +123,17 @@ height layers:
 
 | Tier | Players | Open zones | Spots | Seeker tour (walk + checks) | Seeking (decided) | Spare |
 |---|---|---|---|---|---|---|
-| S | 2-5 | ground floor + cellar | 39 | 116 m: 39 + 48 s | 120-125 s | 28-31% |
-| M | 6-8 | + landing, bedroom, spare room | 49 | 160 m: 53 + 60 s | 150-175 s | 25-36% |
-| L (attic round) | 9-10 | M + bathroom, sewing room, attic | 61 | 206 m: 69 + 75 s | 200-210 s | 28-32% |
-| LG (garden round) | 9-10 | M + garden, shed | 60 | 241 m: 80 + 73 s | 200-210 s | 23-27% |
+| S | 2-5 | ground floor + cellar | 39 | 102 m: 34 + 48 s | 120-125 s | 32-35% |
+| M | 6-8 | + landing, bedroom, spare room | 49 | 156 m: 52 + 60 s | 150-175 s | 26-36% |
+| L (attic round) | 9-10 | M + bathroom, sewing room, attic | 61 | 207 m: 69 + 75 s | 200-210 s | 28-31% |
+| LG (garden round) | 9-10 | M + garden, shed | 60 | 211 m: 70 + 73 s | 200-210 s | 28-32% |
 
-Standing re-run (2026-12-19, D16): without crouching the seeker can no longer walk under the
-0.7 m tables, so the tours are longer (was 118 / 156 / 203 / 225 m). The spare time is 24.7% at 6
-players (tier M, 150 s) and 23% at 9 players in a garden round (LG, 200 s), just under the 25%
-target; the other counts keep 25% or more. This is an open question for the owner (see Open
-Questions); the playtest matrix (7.1) measures it first.
+Standing re-run (2026-12-19, D16): without crouching the seeker cannot walk under the 0.7 m
+tables, and the tours first came out at 116 / 160 / 206 / 241 m, under the 25% target at 6
+players (24.7%) and at 9 players in a garden round (23%). The search times stay as approved; the
+layout was changed instead (D16: a 0.4 m tea trolley that opens the dining room's west side and a
+second landing-to-spare-room door that makes the upper floor a loop), and the tour planner tries
+more orders, as a seeker planning a route would.
 
 - **How the tour is measured** (`layout/metrics.md`): the seeker walks continuously on a 0.1 m
   grid (body radius 0.25 m, height 1.0 m; there is no crouching since `remove-crouch`) from the spawn to a real standing cell near
@@ -412,7 +413,20 @@ floor at a time, plus every mouse position on the attic floor. Results and chang
 - the dining tablecloth hangs no lower than 0.6 m (an art constraint), and the spot is "under the
   dining table";
 - the planning router (`gen-maps.mjs`) uses the standing bodies: carry routes are unchanged, the
-  tours are longer (D4).
+  tours were longer (116 / 160 / 206 / 241 m), leaving 24.7% spare at 6 players and 23% at 9
+  players in a garden round. The search times stay (owner, 2026-12-19); the layout shortens the
+  tours instead: the dining-room tea trolley is 0.4 m deep against the wall (the 0.28 m gap beside
+  the west chairs sent the seeker round the whole table, a 9-14 m detour), and a second door
+  `d-landing-spare-s` joins the south end of the landing (past the stairwell) to the spare room by
+  the dollhouse, so the upper floor is a loop with no walk back along the landing (the pram moved
+  1.2 m north to keep that corner open). The planner also tries more orders (nearest neighbour
+  from every first spot, 2-opt and Or-opt). Result: 102 / 156 / 207 / 211 m, spare 32% (S), 26%
+  (6 players), 28% (9, both rounds); hide spots and qualities are unchanged and the carry routes
+  are the same 11.3-35.9 m.
+- the layout file keeps the living room's v1 colliders (the art set of `living-hall-art` was
+  modelled and is checked against them); the east-fix colliders of the living room (rocker and
+  armchair seats and backs, sofa legs, bookcase shelves, step stool, radiogram) live in the
+  LevelDef, which is the source of truth, and reach the art through `art-needs.md` (art task 3.4).
 
 Remaining audit failures are data slips that the port fixes per room, as the kitchen and the east
 rooms did (spots a centimetre inside a wall, moves from the wrong node).
@@ -439,7 +453,5 @@ rooms did (spots a centimetre inside a wall, moves from the wrong node).
 
 ## Open Questions
 
-The owner decided the tiers, the route rule and the seeking times on 2026-12-19 (see the
-proposal). New since `remove-crouch` (D4, D16): the standing seeker's tours leave 24.7% spare time
-at 6 players and 23% at 9 players in a garden round, under the 25% target. Options: keep the table
-and let the playtest decide (recommended), or raise 6 players to 155 s and 9 players to 205 s.
+None. The owner decided the tiers, the route rule and the seeking times on 2026-12-19 (see the
+proposal); after `remove-crouch` the layout keeps the 25% spare with those times (D16).

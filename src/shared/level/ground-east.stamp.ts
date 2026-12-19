@@ -3,7 +3,7 @@ import type { ContractStamp } from "./hash";
 
 export const GROUND_EAST_STAMP: ContractStamp = {
   contract: 1,
-  level: "9be1ab4cab6e04c05ec0791e07611b1d75c9d28bd785b9f44b5b8254af855331",
+  level: "25cd34ef84ef4f3ee98f6c4be1289991799775900f60647b92f27acefcb3fc1a",
   physics: "5bd23a7a2c20d4433a887e17ca12e6b09f960d413be4ab8dd0ee1f6684be7793",
   sources: "87c4562be201895788f4429c972a7295c89f458d2286b4b68f147dfb91e02e01"
 };
