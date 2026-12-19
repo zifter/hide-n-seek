@@ -1,7 +1,7 @@
 // Golden runs (add-solo-bots 4.4): one seeded round per role and difficulty with pinned final state
 // hashes, each replayed from its recorded inputs. An intentional behaviour change updates the
 // pinned hashes in the same PR (`GOLDEN_PRINT=1 npx vitest run test/engine/golden.test.ts`
-// prints the new ones). Pinned for the kitchen pilot; levels that ship later replay-check only
+// prints the new ones; run it on Node 22 too: `npx -p node@22 ...`). Pinned for the kitchen pilot; levels that ship later replay-check only
 // until their hashes are pinned.
 import { describe, expect, it } from "vitest";
 import { nextAlarmAt } from "../../src/shared/advance";
@@ -13,15 +13,30 @@ import { RoomEngine } from "../../src/worker/engine";
 
 const T0 = 1_000_000;
 
-/** The pinned final state hashes on the kitchen pilot: `${role}/${difficulty}` -> hash. */
-const PINNED: Record<string, string> = {
-  "seeker/easy": "9e3e7db3:10f1",
-  "seeker/normal": "d0da7340:e96",
-  "seeker/hard": "eeaae143:106c",
-  "mouse/easy": "11e0ce06:e45",
-  "mouse/normal": "81e2ea6a:e50",
-  "mouse/hard": "973f6981:e40",
+/**
+ * The pinned final state hashes on the kitchen pilot: `${role}/${difficulty}` -> hash, per Node
+ * major version (V8's Math functions may differ in the last bit between versions, and a chase
+ * amplifies it). 22 is the CI runtime (.nvmrc). On other versions the runs are replay-checked only.
+ */
+const PINNED: Record<string, Record<string, string>> = {
+  "22": {
+    "seeker/easy": "9e3e7db3:10f1",
+    "seeker/normal": "d0da7340:e96",
+    "seeker/hard": "5dc3e874:f4e",
+    "mouse/easy": "11e0ce06:e45",
+    "mouse/normal": "81e2ea6a:e50",
+    "mouse/hard": "973f6981:e40",
+  },
+  "26": {
+    "seeker/easy": "9e3e7db3:10f1",
+    "seeker/normal": "d0da7340:e96",
+    "seeker/hard": "eeaae143:106c",
+    "mouse/easy": "11e0ce06:e45",
+    "mouse/normal": "81e2ea6a:e50",
+    "mouse/hard": "973f6981:e40",
+  },
 };
+const PINS = PINNED[process.versions.node.split(".")[0]!];
 
 /**
  * A full solo round recorded like the Room drives it. `role` is the bot role under test: "seeker"
@@ -67,7 +82,7 @@ describe("golden runs (4.4)", () => {
           if (process.env.GOLDEN_PRINT) console.log(`"${role}/${d}": "${g.hash}", // ${level} ${g.outcome}`);
           expect(g.outcome).toBeDefined();
           expect(replay(g.rec, g.make)).toEqual({ ok: true, ticks: g.rec.expected.length });
-          if (level === "kitchen-pilot" && !process.env.GOLDEN_PRINT) expect(g.hash).toBe(PINNED[`${role}/${d}`]);
+          if (level === "kitchen-pilot" && PINS && !process.env.GOLDEN_PRINT) expect(g.hash).toBe(PINS[`${role}/${d}`]);
         }, 60_000);
       }
     }
