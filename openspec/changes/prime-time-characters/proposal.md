@@ -8,7 +8,7 @@ The seeker has to telegraph a dangerous swing and still get a laugh when it miss
 
 - Give the mouse, ginger seeker and caught spirit distinct silhouettes, expressions and timed performances. Keep player colours, antenna and the existing butterfly net.
 - Author poses and contacts in TypeScript. Drive movement from displayed travel and resolve action timing against the existing game clock, including the first-person view.
-- Gate production on stills, motion comparisons and phone measurements. This draft contains an isolated seeker study for review only.
+- Gate production on stills, motion comparisons and phone measurements. The approved study is followed by the production rigs and their review tools.
 
 ## Capabilities
 
@@ -22,4 +22,4 @@ None. This adds detail to the pending house-art baseline in rich-house-art and l
 
 ## Impact
 
-Future work touches client art generation, Avatar, first-person presentation, preview and tests. Character meshes, rigs, clips and attachment points belong here. PR #12 retains props and its review fixes. Reconcile overlapping draft files before applying. Out of scope are deployment, gameplay, authority, controls, replication, collision, room art, new emote messages and crouch.
+This change touches client art generation, Avatar, first-person presentation, preview and tests. Character meshes, rigs, clips and attachment points belong here. PR #12 retains props and its review fixes. Reconcile overlapping draft files before applying. Out of scope are deployment, gameplay, authority, controls, replication, collision, room art, new emote messages and crouch.

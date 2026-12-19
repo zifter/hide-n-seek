@@ -119,6 +119,7 @@ describe("the butterfly net (living-hall-art D7)", () => {
       holder.updateMatrixWorld(true);
       netSwingPose(net, -1, (now += 16));
     }
+    expect(st(net).bagBone.rotation.z).toBeLessThan(0);
     const moving = st(net).sway.length();
     expect(moving).toBeGreaterThan(0.05);
     for (let i = 0; i < 200; i++) netSwingPose(net, -1, (now += 16));

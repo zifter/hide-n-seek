@@ -2,7 +2,7 @@
 // ghost, and disguises with the flaw (hider-disguise): a wobble at random 3-7 s intervals seeded
 // by the player id, a mouse tail tip peeking out, and a slight hue shift.
 import * as THREE from "three";
-import { BODY, DISGUISE, NET, PALETTE, PROP_SIZE, type PropKind } from "../../shared/constants";
+import { BODY, DISGUISE, MOVE, NET, PALETTE, PROP_SIZE, type PropKind } from "../../shared/constants";
 import { wobbleTilt as sharedWobbleTilt } from "../../shared/flaw";
 import { hashString, mulberry32 } from "../../shared/rng";
 import type { CharacterRig } from "../art/characters";
@@ -123,6 +123,7 @@ export class Avatar {
   clock: () => number = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
   /** Vertical speed estimate for the airborne clip (m/s), from the interpolated height. */
   private vy = 0;
+  private apexTime = 0;
   private lastY: number | null = null;
   /** The caught mouse's body playing its last clip while the ghost appears. */
   private leaving: { rig: CharacterRig; body: THREE.Object3D; left: number } | null = null;
@@ -152,6 +153,7 @@ export class Avatar {
     if (this.kit) {
       this.rig = kind === "seeker" ? this.kit.seeker(color, this.bot, null) : kind === "ghost" ? this.kit.ghost(color, this.bot) : this.kit.mouse(color, this.bot);
       this.net = this.rig.net;
+      if (kind === "ghost") this.rig.play("arrival");
       return this.rig.root;
     }
     if (kind === "seeker") {
@@ -177,6 +179,13 @@ export class Avatar {
   setKind(kind: AvatarKind): void {
     if (kind === this.kind) return;
     this.dropLeaving();
+    this.setCarrying(false);
+    this.last = null;
+    this.lastY = null;
+    this.speed = 0;
+    this.vy = 0;
+    this.apexTime = 0;
+    this.lastSwing = this.swingStartAt = null;
     // A caught mouse plays its "caught" clip while its ghost appears (rich-house-art D6), but only
     // for an observer who could see the mouse (its avatar was shown). The body moves out of the
     // avatar into the scene, so hiding the ghost from this observer does not hide the clip; a
@@ -230,29 +239,49 @@ export class Avatar {
     this.root.rotation.y = yaw;
   }
 
-  /** Advances the character's clips from its movement (half rate beyond 15 m is the caller's choice). */
-  animate(dt: number): void {
+  startSwing(startAt: number) {
+    this.lastSwing = this.swingStartAt = startAt;
+    this.rig?.play("catch");
+  }
+
+  /** Apply displayed travel every frame, even when secondary animation is sampled at a lower rate. */
+  animate(dt: number, distance = 0, now?: number, localAirborne?: boolean): void {
     if (!this.rig || dt <= 0) return;
     const p = this.root.position;
     if (this.last) {
       const v = Math.hypot(p.x - this.last.x, p.z - this.last.z) / dt;
-      this.speed = this.speed * 0.7 + v * 0.3;
+      this.speed = Math.min(v, 6);
     }
     this.last = { x: p.x, z: p.z };
     // Airborne from the interpolated height (no posture needed: remove-crouch drops it from setPose).
     if (this.lastY !== null) this.vy = this.vy * 0.5 + ((p.y - this.lastY) / dt) * 0.5;
     this.lastY = p.y;
-    const airborne = Math.abs(this.vy) > AIRBORNE_VY;
+    // Interpolated samples may straddle the apex for an entire upload interval.
+    // Bridge the low-velocity interval on ascent only (2 × 0.6 m/s ÷ 15 m/s²).
+    this.apexTime = this.vy > AIRBORNE_VY ? (2 * AIRBORNE_VY) / MOVE.gravity : Math.max(0, this.apexTime - dt);
+    const airborne = localAirborne ?? (this.apexTime > 0 || this.vy < -AIRBORNE_VY);
     if (this.swingStartAt !== this.lastSwing) {
-      this.lastSwing = this.swingStartAt;
-      if (this.swingStartAt !== null) this.rig.play("catch");
+      if (this.swingStartAt !== null) this.startSwing(this.swingStartAt);
+      else this.lastSwing = null;
     }
     if (this.poof > 0) {
       this.poof = Math.max(0, this.poof - dt);
       if (this.disguise) this.disguise.mesh.scale.setScalar(Math.min(1, 1 - this.poof / POOF_S + 0.05));
       this.body.visible = this.poof > 0 || !this.disguise;
     }
-    this.rig.update(dt, { speed: this.speed, airborne, carrying: !!this.cheese });
+    this.rig.update(dt, {
+      speed: this.speed,
+      airborne,
+      carrying: !!this.cheese,
+      vertical: this.vy,
+      world: true,
+      distance,
+      swingMs: this.swingStartAt !== null && now !== undefined ? Math.max(0, now - this.swingStartAt) : undefined,
+    });
+    if (this.cheese) {
+      const socket = this.rig.root.getObjectByName("load");
+      if (socket) this.root.worldToLocal(socket.getWorldPosition(this.cheese.position));
+    }
     if (this.leaving) {
       this.leaving.rig.update(dt, { speed: 0, airborne: false });
       this.leaving.left -= dt;
@@ -280,7 +309,7 @@ export class Avatar {
         this.root.remove(this.disguise.mesh);
         this.disguise = null;
         this.poof = 0;
-        this.rig?.settle();
+        this.rig?.play("reveal");
       }
       if (this.outline) {
         this.root.remove(this.outline);

@@ -39,6 +39,14 @@ The client SHALL use the existing action clock for third-person and first-person
 - **WHEN** a sweep finishes without a confirmed catch
 - **THEN** the seeker recovers without a success pose and first-person arms leave the centre clear at rest
 
+#### Scenario: Interrupted miss
+- **WHEN** new action input arrives during the nominal 250 ms miss hold
+- **THEN** the presentation releases without adding any gameplay cooldown or moving the catch window
+
+#### Scenario: Existing disguise
+- **WHEN** an already disguised player first becomes visible or reconnects
+- **THEN** the prop appears at full size without any visible mouse or entry animation
+
 #### Scenario: Disguise interrupted
 - **WHEN** an accepted disguise ends during entry
 - **THEN** the mouse returns continuously from its current pose and no duplicate prop, pack or tail remains

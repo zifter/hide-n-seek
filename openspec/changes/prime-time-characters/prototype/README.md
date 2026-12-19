@@ -1,6 +1,6 @@
 # Seeker motion study
 
-This is a review attachment. Nothing in the shipped app imports this directory. The old panel calls the branch's real makeSeeker, makeNet and netSwingPose. The right panel uses original scripted geometry with the same net. The capture baseline was f7ea30e. Both panels share the camera, light and grid. The grid moves at 3 m/s in run. Fifteen warm-up frames let the old mixer settle. Swing begins at F9, wind-up ends at F13.5, sweep ends at F21.
+This historical review attachment uses the pre-production character factory. Run it at commit 95a5f5e. For the shipped rigs use [the production comparison](../review/README.md). Nothing in the shipped app imports this directory. The old panel calls the branch's real makeSeeker, makeNet and netSwingPose. The right panel uses original scripted geometry with the same net. The capture baseline was f7ea30e. Both panels share the camera, light and grid. The grid moves at 3 m/s in run. Fifteen warm-up frames let the old mixer settle. Swing begins at F9, wind-up ends at F13.5, sweep ends at F21.
 
 From the repo root after npm ci, serve the study without the Worker plugin.
 

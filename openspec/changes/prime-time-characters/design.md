@@ -53,7 +53,7 @@ Build indexed elliptical sections, wedge accents and tapered tubes in determinis
 | M / C land | 6 / 8 | Ground edge 0 plant, 2 absorb, 4/5 rebound, 6/8 return. Skip unfinished phases on early contact. |
 | M carry | 6 + gait + 5 | 0 pickup, 3 elbows flare, 6 overhead. Lock paws to two sockets on the load, lower chest at down key, pack follows two frames later. At rest use breathing only. On drop release immediately, elbows down 3, neutral 5. |
 | M disguise in / out | 10.5 / 8 | In 0 glance, 3 squash, 7 half spin, 10.5 vanish as prop grows over existing 350 ms. Out 0 remove prop on state edge, 2 stretch up, 5 overshoot ears, 8 settle. Interrupt from sampled pose. Only existing flaw may persist. |
-| C swing / miss | 22 | 0 eye lock, 3 hips load, 4.5 coil extreme, 6 elbow leads, 8.25 cross centre, 12 opposite reach, 14 overbalance, 17 dead stare, 22 recover. Derive fractional keys from shared wind-up and sweep (currently 150 + 250 ms). No rounding the active window. |
+| C swing / miss | 24.9 | 0 eye lock, 3 hips load, 4.5 coil extreme, 6 elbow leads, 8.25 cross centre, 12 opposite reach, 14 overbalance, 17 dead stare, hold until 19.5 unless interrupted, 24.9 recover. Derive fractional keys from shared wind-up and sweep (currently 150 + 250 ms). No rounding the active window. |
 | C confirmed catch | 16 | Overlay after confirmed hit and sweep end. 0 check bag, 3 lift, 7 smug brow, 12 hold, 16 reset. Never put a visible player in the bag. Cancel on next attack. |
 | M / C emote | 30 / 36 | Round result only. 0 spot audience, 4 wind-up, 8 mouse tips ear or cat salutes with free paw, 20/25 hold, 30/36 exit. |
 | M caught → G arrival | 24 | 0 stop, 3 pop, 8 half turn, 13 full turn, 17 flop, 24 ears settle. Leave mouse at catch point. For eligible viewers start ghost at 0, rise at 6, blink 14, float 24. |
@@ -86,6 +86,6 @@ Record deterministic 30 and 60 Hz runs, front/side/back and chase views, floor g
 
 The review study uses adjustable limb lengths, separate parts, a keyed bag and a scrolling floor at one speed. It tests silhouette and timing only. Production needs weighted joints, bounded reach, actual world anchors, camera arms, trail, LODs and device evidence. A flat rim can disappear edge-on, so preserve the dark band. Keep the old factory selectable during review and revert the factory and camera rig together on regression. No new protocol or persistent state to migrate.
 
-## Owner review
+## Approved direction
 
-Does the suspicious, sleep-deprived host read clearly enough, or should the miss get a longer deadpan hold? Is the folded cap low enough to expose both ears while still reading as a nightcap? The default keeps the current action window and reserves any extra hold for interruptible recovery.
+Owner delegation, 2026-12-19. Keep the low folded nightcap and suspicious expression. Use a tunable 250 ms miss hold after the active window. This is interruptible local presentation only. New input can release the hold and a new attack always supersedes recovery. Never change server timing or input acceptance. Proceed to production for all three roles. Use the existing visibility rules and silently initialize existing disguises.

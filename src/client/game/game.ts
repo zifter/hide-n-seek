@@ -1,7 +1,7 @@
 // The in-room 3D game: renderer, local player, remote avatars, role cameras, input, HUD and
 // per-message effects. The RoomApp feeds it server messages and the current RoomView.
 import * as THREE from "three";
-import { BODY, NET, PALETTE, Posture, type PropKind } from "../../shared/constants";
+import { BODY, NET, PALETTE, PRANK, Posture, type PropKind } from "../../shared/constants";
 import { disguiseOverlaps, nearestProp, propAabb } from "../../shared/disguise";
 import { HOUSE, type Box, type GameMap, type Vec3 } from "../../shared/map";
 import { LEVELS, mapFor } from "../../shared/level/levels";
@@ -19,7 +19,10 @@ import { moveKey, Uploader } from "../net/upload";
 import type { Settings } from "../settings";
 import { h } from "../ui/dom";
 import { displayName } from "../ui/panels";
-import { Avatar, netModel, netSwingPose } from "./avatar";
+import type { PrankAnim } from "../../shared/volatile";
+import { ViewPaws } from "./view-paws";
+import type { CharacterRig } from "../art/characters";
+import { Avatar, netSwingPose } from "./avatar";
 import { placeCamera } from "./camera";
 import { LocalPlayer, type ControlMode } from "./controller";
 import { Effects } from "./effects";
@@ -74,7 +77,13 @@ export class Game {
   paused = false;
   private remotes = new Map<string, Remote>();
   private myAvatar: Avatar | null = null;
-  private fpNet: THREE.Group;
+  private hands = new ViewPaws();
+  private confirmed = false;
+  private prankAt = -Infinity;
+  private prankPending = false;
+  private prankEvent: { at: number; anim: PrankAnim } | null = null;
+  private celebration: CharacterRig | null = null;
+  private retiring = new Map<Avatar, number>();
   private uploader = new Uploader();
   private notices: { text: string; until: number }[] = [];
   private hint = "";
@@ -104,10 +113,7 @@ export class Game {
     root.appendChild(this.renderer.domElement);
     this.parts = buildScene(HOUSE);
     this.effects = new Effects(this.parts.scene);
-    this.fpNet = netModel();
-    this.fpNet.position.set(0.28, -0.32, -0.1);
-    this.fpNet.scale.setScalar(0.8);
-    this.camera.add(this.fpNet);
+    this.camera.add(this.hands.root);
     this.parts.scene.add(this.camera);
 
     this.hud = h("div", { class: "hud" });
@@ -264,6 +270,12 @@ export class Game {
     window.removeEventListener("touchend", this.onTouchEnd);
     this.keyboard.destroy();
     this.touch.destroy();
+    this.hands.dispose();
+    this.celebration?.dispose();
+    this.myAvatar?.dispose();
+    for (const remote of this.remotes.values()) remote.avatar.dispose();
+    for (const avatar of this.retiring.keys()) avatar.dispose();
+    this.retiring.clear();
     this.parts.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();
@@ -292,6 +304,22 @@ export class Game {
   setRoom(room: RoomView): void {
     const prevRole = this.role;
     const prevPhase = this.room?.phase;
+    if (this.prankPending && prevRole === "ghost" && room.self.role === "ghost" && room.self.prankReadyAt > (this.room?.self.prankReadyAt ?? 0)) {
+      this.prankAt = performance.now();
+      // No actor identifier is broadcast. Only pair an effect with our own confirmed cooldown.
+      this.hands.gesture = this.prankEvent?.at === room.self.prankReadyAt - PRANK.ghostCooldownMs ? this.prankEvent.anim : "wobble";
+      this.myAvatar?.rig?.play("prank");
+      this.prankPending = false;
+    }
+    if (prevRole !== room.self.role) {
+      this.prankPending = false;
+      this.prankAt = -Infinity;
+      this.confirmed = false;
+    }
+    if (room.phase !== "results" && this.celebration) {
+      this.celebration.dispose();
+      this.celebration = null;
+    }
     this.room = room;
     if ((room.level ?? null) !== this.levelId) this.setLevel(room.level ?? null, room.tier);
     const role = room.self.role;
@@ -367,13 +395,63 @@ export class Game {
       case "swing": {
         if (msg.seeker === this.room?.self.id) break;
         const r = this.remotes.get(msg.seeker);
-        if (r) r.avatar.swingStartAt = performance.now(); // play at once, outside the interpolation delay
+        if (r) r.avatar.startSwing(performance.now() - Math.max(0, this.serverNow() - msg.startAt));
         break;
       }
-      case "caught":
-        for (const p of msg.pos ?? []) this.effects.poof(p);
-        if (!msg.ids.includes(this.room?.self.id ?? "")) this.addNotice(tNotice("caught", { names: msg.ids.map((id, i) => displayName(this.room?.players.find((p) => p.id === id), msg.names[i])).join(", "), n: msg.remaining }));
+      case "objectEvent":
+        if (this.prankPending) this.prankEvent = { at: msg.startAt, anim: msg.anim };
         break;
+      case "itemEvent":
+        if (this.prankPending && msg.kind === "trapDisarmed") this.prankEvent = { at: msg.at, anim: "snap" };
+        break;
+      case "results": {
+        const kit = this.kit();
+        if (!kit || !["seeker", "hiders", "cheese"].includes(msg.outcome)) break;
+        this.celebration?.dispose();
+        // Generic winning mascot, unrelated to any hidden player's location or identity.
+        const cat = msg.outcome === "seeker";
+        const actor = cat ? kit.seeker(0xd72551, false, null) : kit.mouse(0xd72551, false);
+        actor.play("emote");
+        actor.root.getObjectByName("blob")!.visible = false;
+        actor.root.position.set(-0.48, -0.51, -1);
+        actor.root.rotation.y = Math.PI - 0.38;
+        actor.root.scale.setScalar(cat ? 0.42 : 1.04);
+        this.camera.add(actor.root);
+        this.celebration = actor;
+        break;
+      }
+      case "caught": {
+        this.confirmed = true;
+        const seeker = this.remotes.get(this.room?.seekerId ?? "")?.avatar;
+        if (seeker?.swingStartAt != null) seeker.rig?.play("success");
+        // Active observers no longer receive this mouse in the next snapshot. Retain
+        // only its departing body at the last visible transform, never a visible ghost.
+        if (this.role !== "ghost")
+          for (const id of msg.ids) {
+            const remote = this.remotes.get(id);
+            if (remote?.avatar.kind !== "mouse") continue;
+            remote.avatar.setKind("ghost");
+            remote.avatar.setVisible(false);
+            this.remotes.delete(id);
+            this.retiring.set(remote.avatar, performance.now() + 1050);
+          }
+        for (const p of msg.pos ?? []) this.effects.poof(p);
+        if (!msg.ids.includes(this.room?.self.id ?? ""))
+          this.addNotice(
+            tNotice("caught", {
+              names: msg.ids
+                .map((id, i) =>
+                  displayName(
+                    this.room?.players.find((p) => p.id === id),
+                    msg.names[i],
+                  ),
+                )
+                .join(", "),
+              n: msg.remaining,
+            }),
+          );
+        break;
+      }
       case "poof":
         this.effects.poof(msg.pos);
         break;
@@ -383,6 +461,7 @@ export class Game {
         break;
       }
       case "error":
+        if (msg.code.startsWith("prank_")) this.prankPending = false;
         this.onError(msg.code, msg.params);
         break;
       default:
@@ -522,6 +601,7 @@ export class Game {
     if (!this.paused && this.isPlaying()) {
       if (edges.has("net") && role === "seeker" && this.room?.phase === "seeking" && now - this.lastSwingAt > 300 && serverNow >= (self?.swingReadyAt ?? 0)) {
         this.lastSwingAt = now;
+        this.confirmed = false;
         this.deps.send({ v: 2, t: "swingStart", yaw: this.me.yaw });
       }
       if (edges.has("transform") && role === "hider") {
@@ -534,7 +614,10 @@ export class Game {
           else this.deps.send({ v: 2, t: "disguise" });
         }
       }
-      if (edges.has("prank") && role === "ghost") this.deps.send({ v: 2, t: "prank" });
+      if (edges.has("prank") && role === "ghost") {
+        this.prankPending = true;
+        this.deps.send({ v: 2, t: "prank" });
+      }
     }
     this.contextHint = "";
     for (const p of this.deps.plugins ?? []) p.frame?.(dt, edges as Set<string>, itemSelect);
@@ -543,14 +626,13 @@ export class Game {
     const pos = this.me.state.pos;
     if (this.myAvatar) {
       this.myAvatar.setPose(pos[0], pos[1], pos[2], this.me.yaw);
-      this.myAvatar.animate(dt);
       const mine = this.map.props.find((p) => p.kind === this.myDisguise() && Math.hypot(p.pos[0] - pos[0], p.pos[2] - pos[2]) < 3.2);
       this.myAvatar.setDisguise(this.myDisguise(), this.me.yaw, true, this.myVariant ?? mine?.variant ?? "a");
       this.myAvatar.setCarrying(carrying);
+      this.myAvatar.animate(dt, 0, now, this.me.state.posture === Posture.airborne);
       this.myAvatar.animateFlaw(serverNow);
     }
-    this.fpNet.visible = role === "seeker" && this.isPlaying();
-    netSwingPose(this.fpNet, now - this.lastSwingAt);
+
     if (this.photo) {
       // Dev-only fixed camera for style screenshots (window.__nooks; never set in production).
       this.camera.position.set(...this.photo.pos);
@@ -559,23 +641,40 @@ export class Game {
     else if (mode === "none" && !this.isPlaying()) this.overviewCamera(now);
     else placeCamera(this.camera, role === "hider" ? "third" : role === "ghost" ? "free" : "first", pos, this.me.yaw, this.me.pitch, role === "seeker", this.map.boxes);
 
+    const prankMs = role === "ghost" ? now - this.prankAt : -1;
+    this.hands.root.visible = this.isPlaying() && (role === "seeker" || (prankMs >= 0 && prankMs < 600));
+    if (this.hands.root.visible)
+      this.hands.update(
+        now,
+        now - this.lastSwingAt,
+        this.confirmed,
+        edges.size > 0 || !!this.input.moveX || !!this.input.moveZ || this.input.jump || !!lookYaw || !!lookPitch,
+        this.camera.aspect,
+        prankMs,
+      );
+    this.celebration?.update(dt, { speed: 0, airborne: false });
+    for (const [avatar, until] of this.retiring) {
+      avatar.animate(dt);
+      if (now >= until) {
+        avatar.dispose();
+        this.retiring.delete(avatar);
+      }
+    }
     // Remote avatars
     for (const r of this.remotes.values()) {
       const st = r.buf.sample(serverNow);
       if (!st) continue;
       const sp = r.last;
       r.avatar.setPose(st.x, st.y, st.z, st.yaw);
-      // Remote characters beyond 15 m animate at half rate (D6).
-      const far = Math.hypot(st.x - this.camera.position.x, st.z - this.camera.position.z) > 15;
-      if (!far || (this.frameNo & 1) === 0) r.avatar.animate(far ? dt * 2 : dt);
       const outline = (sp[10] & SNAP_FLAG.outline) !== 0;
       r.avatar.flaw = sp[12] ?? 0;
       r.avatar.setDisguise(sp[7] || null, sp[8], outline, sp[11] || "a", r.lastAt);
       r.avatar.animateFlaw(serverNow);
       r.avatar.setCarrying(!!sp[9]);
+      r.avatar.animate(dt, r.avatar.root.position.distanceTo(this.camera.position), now);
       const disguisedRemote = !!sp[7];
       r.avatar.setLabelVisible(!disguisedRemote || outline, role === "ghost");
-      if (r.avatar.net) netSwingPose(r.avatar.net, r.avatar.swingStartAt === null ? -1 : now - r.avatar.swingStartAt);
+      if (r.avatar.net && !r.avatar.rig) netSwingPose(r.avatar.net, r.avatar.swingStartAt === null ? -1 : now - r.avatar.swingStartAt);
     }
     this.effects.update(now, dt);
     this.updateHud(now, serverNow);
@@ -590,13 +689,12 @@ export class Game {
         d.visible = Math.hypot(px - this.camera.position.x, pz - this.camera.position.z) <= lim;
       }
     }
-    this.frameNo++;
+
     this.renderer.info.reset();
     if (this.fxaa) this.fxaa.draw();
     else this.renderer.render(this.parts.scene, this.camera);
   }
 
-  private frameNo = 0;
   /** Dev-only photo camera (screenshots for the art gate). */
   photo: { pos: Vec3; target: Vec3 } | null = null;
   /** Variant of the prop this player copied (from the snapshot of a disguised self, if any). */
@@ -607,7 +705,13 @@ export class Game {
     const info = this.renderer.info;
     const size = this.renderer.getDrawingBufferSize(new THREE.Vector2());
     const q = QUALITY[this.quality];
-    const mem = gpuMemory(this.parts.scene, { width: size.x, height: size.y, samples: q.aa === "msaa" ? 4 : 1, extraTargets: this.fxaa ? 2 : 0, shadowMapSize: this.renderer.shadowMap.enabled ? q.shadowMapSize : 0 });
+    const mem = gpuMemory(this.parts.scene, {
+      width: size.x,
+      height: size.y,
+      samples: q.aa === "msaa" ? 4 : 1,
+      extraTargets: this.fxaa ? 2 : 0,
+      shadowMapSize: this.renderer.shadowMap.enabled ? q.shadowMapSize : 0,
+    });
     const ft = [...this.frameTimes].sort((a, b) => a - b);
     return {
       quality: this.quality,
@@ -737,7 +841,10 @@ export class Game {
     if (this.deps.settings().showStats && now - this.statsAt > 500) {
       this.statsAt = now;
       const st = this.stats();
-      set("stats", `${st.quality} · ${st.art} · ${st.drawCalls} calls · ${Math.round(Number(st.triangles) / 1000)}k tris · tex ${mb(Number(st.gpuTextures))} · geo ${mb(Number(st.gpuGeometry))} · rt ${mb(Number(st.gpuRenderTargets))} · shadow ${mb(Number(st.gpuShadow))}`);
+      set(
+        "stats",
+        `${st.quality} · ${st.art} · ${st.drawCalls} calls · ${Math.round(Number(st.triangles) / 1000)}k tris · tex ${mb(Number(st.gpuTextures))} · geo ${mb(Number(st.gpuGeometry))} · rt ${mb(Number(st.gpuRenderTargets))} · shadow ${mb(Number(st.gpuShadow))}`,
+      );
     } else if (!this.deps.settings().showStats) set("stats", "");
   }
 }

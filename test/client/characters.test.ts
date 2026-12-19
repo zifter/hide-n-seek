@@ -9,7 +9,7 @@ import type { AvatarKit } from "../../src/client/art/dress";
 const drawCalls = (r: CharacterRig) => (r as unknown as { drawCalls(): number }).drawCalls();
 const parts = (r: CharacterRig) => r.root.getObjectByName("body")!.userData.parts as string[];
 
-/** World position of a bone after the mixer has advanced to time t of the current clip. */
+/** World position of a bone after the rig has advanced to time t of the current clip. */
 function boneAt(r: CharacterRig, bone: string): THREE.Vector3 {
   r.root.updateMatrixWorld(true);
   return r.root.getObjectByName(bone)!.getWorldPosition(new THREE.Vector3());
@@ -18,14 +18,15 @@ function boneAt(r: CharacterRig, bone: string): THREE.Vector3 {
 describe("characters (rich-house-art D6, living-hall-art D5)", () => {
   it("the mouse has idle, run, jump, carry, caught and disguise clips, no crouch, under 3k triangles", () => {
     const m = makeMouse(0xe6194b);
-    expect(m.clipNames.sort()).toEqual(["carry", "caught", "disguise", "idle", "jump", "run"]);
+    expect(m.clipNames.sort()).toEqual(["air", "carry", "caught", "disguise", "emote", "fidget", "idle", "jump", "land", "reveal", "run", "walk"]);
     expect(m.clipNames.some((c) => /crouch/i.test(c))).toBe(false);
     expect(m.triangles()).toBeLessThanOrEqual(3000);
     expect(parts(m)).toContain("scarf");
     expect(parts(m)).toContain("backpack");
     // One skinned mesh plus the blob shadow: two draw calls per mouse.
     expect(drawCalls(m)).toBe(2);
-    for (const bone of ["pose", "torso", "head", "tail", "tailTip", "earL", "earR", "armL", "armR", "legL", "legR", "scarfEnd", "backpack"]) expect(m.root.getObjectByName(bone), bone).toBeDefined();
+    for (const bone of ["pose", "torso", "head", "tail", "tailTip", "earL", "earR", "armL", "armR", "legL", "legR", "scarfEnd", "backpack"])
+      expect(m.root.getObjectByName(bone), bone).toBeDefined();
     expect(m.root.getObjectByName("botMarker")).toBeUndefined();
     expect(makeMouse(0x3cb44b, true).root.getObjectByName("botMarker")).toBeDefined();
   });
@@ -43,7 +44,7 @@ describe("characters (rich-house-art D6, living-hall-art D5)", () => {
 
   it("the seeker is a cat in a nightcap with a net: idle, run, jump and catch, under 3k triangles", () => {
     const s = makeSeeker(0x4363d8, false, makeNet());
-    expect(s.clipNames.sort()).toEqual(["catch", "idle", "jump", "run"]);
+    expect(s.clipNames.sort()).toEqual(["air", "catch", "emote", "fidget", "idle", "jump", "land", "run", "success", "walk"]);
     // The 3k character budget covers the cat with its net.
     expect(s.triangles() + netTriangles(s.net!)).toBeLessThanOrEqual(3000);
     expect(parts(s)).toContain("nightcap");
@@ -58,7 +59,7 @@ describe("characters (rich-house-art D6, living-hall-art D5)", () => {
 
   it("the ghost is a translucent mouse spirit with the scarf, idle and run, under 3k triangles", () => {
     const g = makeGhost(0xf58231);
-    expect(g.clipNames.sort()).toEqual(["idle", "run"]);
+    expect(g.clipNames.sort()).toEqual(["arrival", "drift", "float", "idle", "prank", "run"]);
     expect(g.triangles()).toBeLessThanOrEqual(3000);
     expect(parts(g)).toContain("scarf");
     const body = g.root.getObjectByName("body") as THREE.SkinnedMesh;
@@ -78,7 +79,7 @@ describe("characters (rich-house-art D6, living-hall-art D5)", () => {
     expect(clipFor({ speed: 0, airborne: true }, "ghost")).toBe("idle");
   });
 
-  it("switches clips and advances the mixer; the run clip moves the legs", () => {
+  it("switches clips and advances the gait; the run clip moves the legs", () => {
     const m = makeMouse(0xffe119);
     m.update(0.1, { speed: 3, airborne: false });
     expect(m.current).toBe("run");
