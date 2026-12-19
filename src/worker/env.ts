@@ -13,4 +13,8 @@ export interface Env {
   DEV?: string;
   /** Comma-separated development origins (localhost, LAN, tunnel). */
   DEV_ORIGINS?: string;
+  /** "1" enables bots: solo rooms and the dev bot room option (add-solo-bots 6.1; off in production). */
+  BOTS_ENABLED?: string;
+  /** "1" enables dev-only endpoints such as the tick timings (never set in production). */
+  DEV_TOOLS?: string;
 }

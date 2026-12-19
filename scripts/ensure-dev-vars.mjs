@@ -14,6 +14,6 @@ if (!existsSync(path)) {
     .filter((i) => i && i.family === "IPv4" && !i.internal)
     .map((i) => `http://${i.address}:${port}`);
   const origins = [`http://localhost:${port}`, `http://127.0.0.1:${port}`, ...lan];
-  writeFileSync(path, `DEV=1\nDEV_ORIGINS=${origins.join(",")}\n`);
+  writeFileSync(path, `DEV=1\nDEV_ORIGINS=${origins.join(",")}\nBOTS_ENABLED=1\nDEV_TOOLS=1\n`);
   console.log(`Created .dev.vars with development origins:\n  ${origins.join("\n  ")}`);
 }

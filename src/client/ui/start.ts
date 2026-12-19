@@ -22,6 +22,87 @@ export function langSwitch(): HTMLElement {
 export interface StartHandlers {
   create(): Promise<string | null>; // returns an error message key or null
   join(code: string): Promise<string | null>;
+  /** Present when the server has bots: opens the solo panel. */
+  solo?: () => void;
+}
+
+export interface SoloHandlers {
+  start(role: "seeker" | "mouse", bots: number): Promise<string | null>;
+  back(): void;
+  /** Subscribes to art loading progress (0-1); returns an unsubscribe. */
+  progress(cb: (f: number) => void): () => void;
+}
+
+const SOLO_KEY = "nooks:solo";
+
+/** The solo panel (add-solo-bots 5.1, pilot subset): role and number of bots, remembered. */
+export function soloPanel(root: HTMLElement, handlers: SoloHandlers): () => void {
+  let saved: { role?: string; bots?: number } = {};
+  try {
+    saved = JSON.parse(localStorage.getItem(SOLO_KEY) ?? "{}") as typeof saved;
+  } catch {
+    // ignore
+  }
+  let role: "seeker" | "mouse" = saved.role === "seeker" ? "seeker" : "mouse";
+  let bots = typeof saved.bots === "number" && saved.bots >= 1 && saved.bots <= 9 ? saved.bots : 5;
+  let busy = false;
+  let error = "";
+  let progress = 0;
+  const render = () => {
+    clear(root);
+    const roleBtn = (r: "seeker" | "mouse", key: "solo.roleMouse" | "solo.roleSeeker") =>
+      h("button", { type: "button", class: `choice${role === r ? " on" : ""}`, "aria-pressed": role === r ? "true" : "false", text: t(key), onclick: () => ((role = r), render()) });
+    const slider = h("input", { type: "range", min: 1, max: 9, step: 1, value: bots, "aria-label": t("solo.bots", { n: bots }) }) as HTMLInputElement;
+    slider.addEventListener("input", () => {
+      bots = Number(slider.value);
+      label.textContent = t("solo.bots", { n: bots });
+    });
+    const label = h("span", { text: t("solo.bots", { n: bots }) });
+    root.append(
+      h(
+        "div",
+        { class: "screen start solo" },
+        langSwitch(),
+        h("h2", { text: t("solo.title") }),
+        h("p", { class: "muted", text: t("solo.pilot") }),
+        h("div", { class: "setting" }, h("span", { text: t("solo.role") }), h("div", { class: "row" }, roleBtn("mouse", "solo.roleMouse"), roleBtn("seeker", "solo.roleSeeker"))),
+        h("label", { class: "setting" }, label, slider),
+        h("button", {
+          type: "button",
+          class: "primary big",
+          disabled: busy,
+          text: busy ? t("solo.loading", { p: Math.round(progress * 100) }) : t("solo.start"),
+          onclick: async () => {
+            try {
+              localStorage.setItem(SOLO_KEY, JSON.stringify({ role, bots }));
+            } catch {
+              // ignore
+            }
+            busy = true;
+            render();
+            const err = await handlers.start(role, bots);
+            busy = false;
+            error = err ?? "";
+            if (err) render();
+          },
+        }),
+        progress > 0 && progress < 1 ? h("p", { class: "muted", text: t("solo.loading", { p: Math.round(progress * 100) }) }) : null,
+        h("button", { type: "button", class: "link", text: t("solo.back"), onclick: handlers.back }),
+        error ? h("p", { class: "error", role: "alert", text: error }) : null,
+      ),
+    );
+  };
+  const unsub = handlers.progress((f) => {
+    const before = Math.round(progress * 20);
+    progress = f;
+    if (Math.round(f * 20) !== before) render();
+  });
+  render();
+  const off = onLangChange(render);
+  return () => {
+    unsub();
+    off();
+  };
 }
 
 export function startScreen(root: HTMLElement, handlers: StartHandlers): () => void {
@@ -71,6 +152,7 @@ export function startScreen(root: HTMLElement, handlers: StartHandlers): () => v
           },
         }),
         h("form", { class: "join-code", onsubmit: submitJoin }, h("label", { text: t("start.joinByCode") }), code, h("button", { type: "submit", disabled: busy, text: t("start.join") })),
+        handlers.solo ? h("button", { type: "button", class: "big solo-entry", disabled: busy, text: t("start.solo"), onclick: handlers.solo }) : null,
         error ? h("p", { class: "error", role: "alert", text: error }) : null,
       ),
     );

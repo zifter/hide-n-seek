@@ -1,0 +1,1143 @@
+{
+ "version": 1,
+ "level": {
+  "id": "kitchen-pilot",
+  "hash": "386b324541daeabf2d34de3552a125a6826b7b7335d3d1e51b3767fd4626def6"
+ },
+ "catalogHash": "9fe090373f763e205a7081425a30d3209d87b09594f154720e8d0ea1eb998db8",
+ "glb": {
+  "file": "kitchen.54b2f57adf.glb",
+  "bytes": 206228
+ },
+ "ao": {
+  "file": "kitchen-ao.f66f0e5889.bin",
+  "bytes": 14695,
+  "items": {
+   "k-counter#0": {
+    "offset": 0,
+    "count": 231
+   },
+   "k-counter#1": {
+    "offset": 231,
+    "count": 231
+   },
+   "k-counter#2": {
+    "offset": 462,
+    "count": 787
+   },
+   "k-counter#3": {
+    "offset": 1249,
+    "count": 231
+   },
+   "k-counter#4": {
+    "offset": 1480,
+    "count": 231
+   },
+   "k-counter#5": {
+    "offset": 1711,
+    "count": 231
+   },
+   "k-stove#0": {
+    "offset": 1942,
+    "count": 292
+   },
+   "k-counter-e#0": {
+    "offset": 2234,
+    "count": 220
+   },
+   "k-counter-e#1": {
+    "offset": 2454,
+    "count": 220
+   },
+   "k-spice#0": {
+    "offset": 2674,
+    "count": 24
+   },
+   "k-cupboards#0": {
+    "offset": 2698,
+    "count": 202
+   },
+   "k-cupboards#1": {
+    "offset": 2900,
+    "count": 202
+   },
+   "k-cupboards#2": {
+    "offset": 3102,
+    "count": 202
+   },
+   "k-cupboards#3": {
+    "offset": 3304,
+    "count": 202
+   },
+   "k-crate#0": {
+    "offset": 3506,
+    "count": 2692
+   },
+   "k-icebox#0": {
+    "offset": 6198,
+    "count": 144
+   },
+   "k-dresser#0": {
+    "offset": 6342,
+    "count": 384
+   },
+   "k-scuttle#0": {
+    "offset": 6726,
+    "count": 736
+   },
+   "k-table#0": {
+    "offset": 7462,
+    "count": 168
+   },
+   "k-chair-1#0": {
+    "offset": 7630,
+    "count": 120
+   },
+   "k-chair-2#0": {
+    "offset": 7750,
+    "count": 120
+   },
+   "k-chair-3#0": {
+    "offset": 7870,
+    "count": 120
+   },
+   "k-chair-4#0": {
+    "offset": 7990,
+    "count": 120
+   },
+   "k-stool#0": {
+    "offset": 8110,
+    "count": 120
+   },
+   "k-bin#0": {
+    "offset": 8230,
+    "count": 284
+   },
+   "k-onions#0": {
+    "offset": 8514,
+    "count": 1586
+   },
+   "k-radiator#0": {
+    "offset": 10100,
+    "count": 264
+   },
+   "k-mop#0": {
+    "offset": 10364,
+    "count": 240
+   },
+   "k-rug#0": {
+    "offset": 10604,
+    "count": 72
+   },
+   "k-picture#0": {
+    "offset": 10676,
+    "count": 88
+   }
+  },
+  "panels": {
+   "kitchen:floor": {
+    "offset": 10764,
+    "count": 1073
+   },
+   "kitchen:ceiling": {
+    "offset": 11837,
+    "count": 1073
+   },
+   "kitchen:wall-n": {
+    "offset": 12910,
+    "count": 545
+   },
+   "kitchen:wall-s": {
+    "offset": 13455,
+    "count": 474
+   },
+   "kitchen:wall-w": {
+    "offset": 13929,
+    "count": 377
+   },
+   "kitchen:wall-e": {
+    "offset": 14306,
+    "count": 389
+   }
+  }
+ },
+ "textures": [
+  {
+   "name": "furniturebits_texture",
+   "width": 256,
+   "height": 256,
+   "bytes": 6413,
+   "gpuBytes": 349525
+  },
+  {
+   "name": "restaurantbits_texture",
+   "width": 256,
+   "height": 256,
+   "bytes": 8150,
+   "gpuBytes": 349525
+  }
+ ],
+ "parts": {
+  "f:book_single": {
+   "bounds": {
+    "min": [
+     -0.1299926958527735,
+     -0.2499997317790985,
+     -0.1774425403831676
+    ],
+    "max": [
+     0.129994424387472,
+     0.25000014901161194,
+     0.18752822742445024
+    ]
+   },
+   "triangles": 68,
+   "vertices": 112,
+   "primitives": [
+    112
+   ]
+  },
+  "f:cactus_small_A": {
+   "bounds": {
+    "min": [
+     -0.25000299525423775,
+     -3.6954881466044753e-7,
+     -0.25000903767510185
+    ],
+    "max": [
+     0.25001823914213905,
+     0.5516003370285034,
+     0.25001219672127495
+    ]
+   },
+   "triangles": 252,
+   "vertices": 244,
+   "primitives": [
+    244
+   ]
+  },
+  "f:cactus_small_B": {
+   "bounds": {
+    "min": [
+     -0.25000299525423775,
+     -3.6954881466044753e-7,
+     -0.25000903767510185
+    ],
+    "max": [
+     0.25001823914213905,
+     0.5516003370285034,
+     0.25001219672127495
+    ]
+   },
+   "triangles": 252,
+   "vertices": 244,
+   "primitives": [
+    244
+   ]
+  },
+  "f:pictureframe_medium": {
+   "bounds": {
+    "min": [
+     -0.35002140004623145,
+     -0.4500000476837158,
+     0.000021357394133031393
+    ],
+    "max": [
+     0.35002140004623145,
+     0.4500000476837158,
+     0.19997865266910184
+    ]
+   },
+   "triangles": 60,
+   "vertices": 88,
+   "primitives": [
+    88
+   ]
+  },
+  "f:rug_rectangle_stripes_A": {
+   "bounds": {
+    "min": [
+     -1.5,
+     0.00001066359692315777,
+     -1.000061037018952
+    ],
+    "max": [
+     1.5,
+     0.09998930064028998,
+     1.000061037018952
+    ]
+   },
+   "triangles": 68,
+   "vertices": 72,
+   "primitives": [
+    72
+   ]
+  },
+  "gen:bin": {
+   "bounds": {
+    "min": [
+     -0.2437437055574206,
+     0,
+     -0.25
+    ],
+    "max": [
+     0.2437437055574206,
+     0.5,
+     0.25
+    ]
+   },
+   "triangles": 208,
+   "vertices": 284,
+   "primitives": [
+    284
+   ]
+  },
+  "gen:dresser": {
+   "bounds": {
+    "min": [
+     -1.000042765651394,
+     0,
+     -0.2499099803275758
+    ],
+    "max": [
+     1.000042765651394,
+     2.4000000953674316,
+     0.2499099803275758
+    ]
+   },
+   "triangles": 192,
+   "vertices": 384,
+   "primitives": [
+    384
+   ]
+  },
+  "gen:icebox": {
+   "bounds": {
+    "min": [
+     -0.3599505504792154,
+     0,
+     -0.4099937374803491
+    ],
+    "max": [
+     0.3599505504792154,
+     1.7999999523162842,
+     0.41999372794360595
+    ]
+   },
+   "triangles": 72,
+   "vertices": 144,
+   "primitives": [
+    144
+   ]
+  },
+  "gen:kitchen_chair": {
+   "bounds": {
+    "min": [
+     -0.22499999403953552,
+     0,
+     -0.22499999403953552
+    ],
+    "max": [
+     0.22499999403953552,
+     0.44999998807907104,
+     0.22499999403953552
+    ]
+   },
+   "triangles": 60,
+   "vertices": 120,
+   "primitives": [
+    120
+   ]
+  },
+  "gen:kitchen_stool": {
+   "bounds": {
+    "min": [
+     -0.20001221535156147,
+     0,
+     -0.20001221535156147
+    ],
+    "max": [
+     0.20001221535156147,
+     0.6000000238418579,
+     0.20001221535156147
+    ]
+   },
+   "triangles": 60,
+   "vertices": 120,
+   "primitives": [
+    120
+   ]
+  },
+  "gen:kitchen_table": {
+   "bounds": {
+    "min": [
+     -1.100000023841858,
+     0.00005263630208102166,
+     -0.6999420300028302
+    ],
+    "max": [
+     1.100000023841858,
+     0.749947363697919,
+     0.6999420300028302
+    ]
+   },
+   "triangles": 84,
+   "vertices": 168,
+   "primitives": [
+    168
+   ]
+  },
+  "gen:lamp_pendant": {
+   "bounds": {
+    "min": [
+     -0.2400082394473429,
+     0.03999786132011905,
+     -0.2400082394473429
+    ],
+    "max": [
+     0.2400082394473429,
+     0.75,
+     0.2400082394473429
+    ]
+   },
+   "triangles": 180,
+   "vertices": 252,
+   "primitives": [
+    188,
+    64
+   ]
+  },
+  "gen:mop_bucket": {
+   "bounds": {
+    "min": [
+     -0.20000000298023224,
+     0,
+     -0.20000000298023224
+    ],
+    "max": [
+     0.20000000298023224,
+     0.4000000059604645,
+     0.20000000298023224
+    ]
+   },
+   "triangles": 160,
+   "vertices": 240,
+   "primitives": [
+    240
+   ]
+  },
+  "gen:mouse_hole": {
+   "bounds": {
+    "min": [
+     -0.23999999463558197,
+     -0.000018311105276308526,
+     0.0009892098570690733
+    ],
+    "max": [
+     0.23999999463558197,
+     0.24001830574085828,
+     0.2600107806536852
+    ]
+   },
+   "triangles": 48,
+   "vertices": 64,
+   "primitives": [
+    64
+   ]
+  },
+  "gen:mug_a": {
+   "bounds": {
+    "min": [
+     -0.05000213517802848,
+     0,
+     -0.04200201328280724
+    ],
+    "max": [
+     0.05000213517802848,
+     0.11999999731779099,
+     0.04200201328280724
+    ]
+   },
+   "triangles": 252,
+   "vertices": 328,
+   "primitives": [
+    328
+   ]
+  },
+  "gen:mug_b": {
+   "bounds": {
+    "min": [
+     -0.05000213517802848,
+     0,
+     -0.04200201328280724
+    ],
+    "max": [
+     0.05000213517802848,
+     0.11999999731779099,
+     0.04200201328280724
+    ]
+   },
+   "triangles": 252,
+   "vertices": 376,
+   "primitives": [
+    376
+   ]
+  },
+  "gen:mug_c": {
+   "bounds": {
+    "min": [
+     -0.05000213517802848,
+     0,
+     -0.04200201328280724
+    ],
+    "max": [
+     0.05000213517802848,
+     0.11999999731779099,
+     0.04200201328280724
+    ]
+   },
+   "triangles": 252,
+   "vertices": 352,
+   "primitives": [
+    352
+   ]
+  },
+  "gen:plank": {
+   "bounds": {
+    "min": [
+     -0.5,
+     -0.000015106997466745459,
+     -0.1499832148197882
+    ],
+    "max": [
+     0.5,
+     0.030015106326914492,
+     0.1499832148197882
+    ]
+   },
+   "triangles": 12,
+   "vertices": 24,
+   "primitives": [
+    24
+   ]
+  },
+  "gen:radiator": {
+   "bounds": {
+    "min": [
+     -0.5,
+     -0.000004114656862841404,
+     -0.060022735616246964
+    ],
+    "max": [
+     0.5600000023841858,
+     0.5500041265777917,
+     0.0700227372553747
+    ]
+   },
+   "triangles": 132,
+   "vertices": 264,
+   "primitives": [
+    264
+   ]
+  },
+  "gen:slipper_a": {
+   "bounds": {
+    "min": [
+     -0.14000000059604645,
+     0.000004271526976178108,
+     -0.05500106838199731
+    ],
+    "max": [
+     0.14000000059604645,
+     0.07999572668488447,
+     0.05500106838199731
+    ]
+   },
+   "triangles": 48,
+   "vertices": 96,
+   "primitives": [
+    96
+   ]
+  },
+  "gen:slipper_b": {
+   "bounds": {
+    "min": [
+     -0.14000000059604645,
+     0.000004271526976178108,
+     -0.05500106838199731
+    ],
+    "max": [
+     0.14000000059604645,
+     0.07999572668488447,
+     0.05500106838199731
+    ]
+   },
+   "triangles": 48,
+   "vertices": 96,
+   "primitives": [
+    96
+   ]
+  },
+  "gen:wood_stove": {
+   "bounds": {
+    "min": [
+     -0.5199999809265137,
+     -0.00002235251488486023,
+     -0.35996962546443656
+    ],
+    "max": [
+     0.5199999809265137,
+     0.9050223239046553,
+     0.3699696159276934
+    ]
+   },
+   "triangles": 168,
+   "vertices": 292,
+   "primitives": [
+    292
+   ]
+  },
+  "r:crate_buns": {
+   "bounds": {
+    "min": [
+     -1.0000024437904358,
+     0.000022110798377328322,
+     -1.0000025033950806
+    ],
+    "max": [
+     1.0000022053718567,
+     0.8023555900072867,
+     1.000002145767212
+    ]
+   },
+   "triangles": 2772,
+   "vertices": 2692,
+   "primitives": [
+    2692
+   ]
+  },
+  "r:crate_onions": {
+   "bounds": {
+    "min": [
+     -1.0000024437904358,
+     -0.000003987831232177275,
+     -1.0000025033950806
+    ],
+    "max": [
+     1.0000022053718567,
+     0.9234272184792729,
+     1.000002145767212
+    ]
+   },
+   "triangles": 1652,
+   "vertices": 1586,
+   "primitives": [
+    1586
+   ]
+  },
+  "r:crate_potatoes": {
+   "bounds": {
+    "min": [
+     -1.0000024437904358,
+     -0.00004259398175859852,
+     -1.0000025033950806
+    ],
+    "max": [
+     1.0000022053718567,
+     0.965870476271645,
+     1.000002145767212
+    ]
+   },
+   "triangles": 1068,
+   "vertices": 736,
+   "primitives": [
+    736
+   ]
+  },
+  "r:door_A": {
+   "bounds": {
+    "min": [
+     -0.0000856136163894794,
+     0,
+     -0.3857722971609406
+    ],
+    "max": [
+     1.6000853990396684,
+     2.8000001907348633,
+     0.3857722971609406
+    ]
+   },
+   "triangles": 188,
+   "vertices": 332,
+   "primitives": [
+    332
+   ]
+  },
+  "r:food_ingredient_cheese": {
+   "bounds": {
+    "min": [
+     -0.3350338935852051,
+     -0.000029872547218284806,
+     -0.35892813353088915
+    ],
+    "max": [
+     0.6415698528289795,
+     0.5000298722367774,
+     0.3629962399437767
+    ]
+   },
+   "triangles": 258,
+   "vertices": 266,
+   "primitives": [
+    266
+   ]
+  },
+  "r:jar_A_small": {
+   "bounds": {
+    "min": [
+     -0.2830103039741516,
+     0.00000467295574102522,
+     -0.28301048278808594
+    ],
+    "max": [
+     0.28301072120666504,
+     0.5499953166134461,
+     0.2830105423927307
+    ]
+   },
+   "triangles": 192,
+   "vertices": 182,
+   "primitives": [
+    182
+   ]
+  },
+  "r:jar_B_small": {
+   "bounds": {
+    "min": [
+     -0.2830103039741516,
+     0.00000467295574102522,
+     -0.28301048278808594
+    ],
+    "max": [
+     0.28301072120666504,
+     0.5499953166134461,
+     0.2830105423927307
+    ]
+   },
+   "triangles": 192,
+   "vertices": 182,
+   "primitives": [
+    182
+   ]
+  },
+  "r:jar_C_small": {
+   "bounds": {
+    "min": [
+     -0.2830103039741516,
+     0.00000467295574102522,
+     -0.28301048278808594
+    ],
+    "max": [
+     0.28301072120666504,
+     0.5499953166134461,
+     0.2830105423927307
+    ]
+   },
+   "triangles": 192,
+   "vertices": 182,
+   "primitives": [
+    182
+   ]
+  },
+  "r:kitchencabinet": {
+   "bounds": {
+    "min": [
+     -1,
+     2,
+     5.52720435975651e-7
+    ],
+    "max": [
+     1,
+     4,
+     1.04190246623098
+    ]
+   },
+   "triangles": 156,
+   "vertices": 202,
+   "primitives": [
+    202
+   ]
+  },
+  "r:kitchencounter_sink": {
+   "bounds": {
+    "min": [
+     -1.0000133883670415,
+     0.000006466670115945483,
+     -1
+    ],
+    "max": [
+     1.0000133883670415,
+     1.8016196195649306,
+     1.041903018951416
+    ]
+   },
+   "triangles": 674,
+   "vertices": 787,
+   "primitives": [
+    787
+   ]
+  },
+  "r:kitchencounter_straight_A": {
+   "bounds": {
+    "min": [
+     -1.0000133883670415,
+     0.00007120061227039454,
+     -1
+    ],
+    "max": [
+     1.0000133883670415,
+     0.9999287993877296,
+     1.041903018951416
+    ]
+   },
+   "triangles": 168,
+   "vertices": 231,
+   "primitives": [
+    231
+   ]
+  },
+  "r:kitchencounter_straight_B": {
+   "bounds": {
+    "min": [
+     -1.0000133883670415,
+     0.00007120061227039454,
+     -1
+    ],
+    "max": [
+     1.0000133883670415,
+     0.9999287993877296,
+     1.041903018951416
+    ]
+   },
+   "triangles": 168,
+   "vertices": 220,
+   "primitives": [
+    220
+   ]
+  }
+ },
+ "items": {
+  "kitchen/counter": {
+   "layout": "tile",
+   "module": 0.95,
+   "accent": {
+    "part": "r:kitchencounter_sink",
+    "index": 2
+   },
+   "variants": {
+    "a": {
+     "parts": [
+      "r:kitchencounter_straight_A"
+     ]
+    }
+   }
+  },
+  "kitchen/stove": {
+   "layout": "fit",
+   "variants": {
+    "a": {
+     "parts": [
+      "gen:wood_stove"
+     ]
+    }
+   }
+  },
+  "kitchen/counter-e": {
+   "layout": "tile",
+   "module": 1.05,
+   "variants": {
+    "a": {
+     "parts": [
+      "r:kitchencounter_straight_B"
+     ]
+    }
+   }
+  },
+  "kitchen/spice": {
+   "layout": "fit",
+   "variants": {
+    "a": {
+     "parts": [
+      "gen:plank"
+     ]
+    }
+   }
+  },
+  "kitchen/cupboards": {
+   "layout": "tile",
+   "module": 0.98,
+   "variants": {
+    "a": {
+     "parts": [
+      "r:kitchencabinet"
+     ]
+    }
+   }
+  },
+  "kitchen/crate": {
+   "layout": "fit",
+   "variants": {
+    "a": {
+     "parts": [
+      "r:crate_buns"
+     ]
+    }
+   }
+  },
+  "kitchen/icebox": {
+   "layout": "fit",
+   "variants": {
+    "a": {
+     "parts": [
+      "gen:icebox"
+     ]
+    }
+   }
+  },
+  "kitchen/dresser": {
+   "layout": "fit",
+   "variants": {
+    "a": {
+     "parts": [
+      "gen:dresser"
+     ]
+    }
+   }
+  },
+  "kitchen/scuttle": {
+   "layout": "fit",
+   "variants": {
+    "a": {
+     "parts": [
+      "r:crate_potatoes"
+     ]
+    }
+   }
+  },
+  "kitchen/table": {
+   "layout": "fit",
+   "variants": {
+    "a": {
+     "parts": [
+      "gen:kitchen_table"
+     ]
+    }
+   }
+  },
+  "kitchen/chair": {
+   "layout": "fit",
+   "variants": {
+    "a": {
+     "parts": [
+      "gen:kitchen_chair"
+     ]
+    }
+   }
+  },
+  "kitchen/stool": {
+   "layout": "fit",
+   "variants": {
+    "a": {
+     "parts": [
+      "gen:kitchen_stool"
+     ]
+    }
+   }
+  },
+  "kitchen/bin": {
+   "layout": "fit",
+   "variants": {
+    "a": {
+     "parts": [
+      "gen:bin"
+     ]
+    }
+   }
+  },
+  "kitchen/onions": {
+   "layout": "fit",
+   "variants": {
+    "a": {
+     "parts": [
+      "r:crate_onions"
+     ]
+    }
+   }
+  },
+  "kitchen/radiator": {
+   "layout": "fit",
+   "variants": {
+    "a": {
+     "parts": [
+      "gen:radiator"
+     ]
+    }
+   }
+  },
+  "kitchen/mop": {
+   "layout": "fit",
+   "variants": {
+    "a": {
+     "parts": [
+      "gen:mop_bucket"
+     ]
+    }
+   }
+  },
+  "prop/mug": {
+   "layout": "fit",
+   "variants": {
+    "a": {
+     "parts": [
+      "gen:mug_a"
+     ]
+    },
+    "b": {
+     "parts": [
+      "gen:mug_b"
+     ]
+    },
+    "c": {
+     "parts": [
+      "gen:mug_c"
+     ]
+    }
+   }
+  },
+  "prop/jar": {
+   "layout": "fit",
+   "variants": {
+    "a": {
+     "parts": [
+      "r:jar_A_small"
+     ]
+    },
+    "b": {
+     "parts": [
+      "r:jar_B_small"
+     ]
+    },
+    "c": {
+     "parts": [
+      "r:jar_C_small"
+     ]
+    }
+   }
+  },
+  "prop/slipper": {
+   "layout": "fit",
+   "variants": {
+    "a": {
+     "parts": [
+      "gen:slipper_a"
+     ]
+    },
+    "b": {
+     "parts": [
+      "gen:slipper_b"
+     ]
+    }
+   }
+  },
+  "prop/cactus": {
+   "layout": "fit",
+   "variants": {
+    "a": {
+     "parts": [
+      "f:cactus_small_A"
+     ]
+    },
+    "b": {
+     "parts": [
+      "f:cactus_small_B"
+     ]
+    }
+   }
+  },
+  "prop/book": {
+   "layout": "fit",
+   "variants": {
+    "a": {
+     "parts": [
+      "f:book_single"
+     ]
+    }
+   }
+  },
+  "lamp/kitchen": {
+   "layout": "fit",
+   "variants": {
+    "a": {
+     "parts": [
+      "gen:lamp_pendant"
+     ]
+    }
+   }
+  },
+  "cheese": {
+   "layout": "fit",
+   "variants": {
+    "a": {
+     "parts": [
+      "r:food_ingredient_cheese"
+     ]
+    }
+   }
+  },
+  "door": {
+   "layout": "fit",
+   "variants": {
+    "a": {
+     "parts": [
+      "r:door_A"
+     ]
+    }
+   }
+  },
+  "hole": {
+   "layout": "fit",
+   "variants": {
+    "a": {
+     "parts": [
+      "gen:mouse_hole"
+     ]
+    }
+   }
+  },
+  "decor/rug": {
+   "layout": "fit",
+   "variants": {
+    "a": {
+     "parts": [
+      "f:rug_rectangle_stripes_A"
+     ]
+    }
+   }
+  },
+  "decor/picture": {
+   "layout": "fit",
+   "variants": {
+    "a": {
+     "parts": [
+      "f:pictureframe_medium"
+     ]
+    }
+   }
+  }
+ },
+ "totals": {
+  "triangles": 10608,
+  "geometryBytes": 255040,
+  "textureGpuBytes": 699050
+ }
+}

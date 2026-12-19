@@ -1,0 +1,504 @@
+// Dressing a compiled level with the art pack (rich-house-art D4, D5): architecture panels with
+// baked AO, the level's instances placed from the catalog and merged per material (static batch),
+// interactive props, doors and lamps kept separate for pranks, the mouse hole, warm late-afternoon
+// light through the window with a static shadow map, a lamp pool, fog.
+import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { archPanels } from "../../shared/art/arch";
+import { KITCHEN_DECOR } from "../../shared/art/decor";
+import { backSide, fitMatrix, placeItem, type Mat4, type PartBounds } from "../../shared/art/placement";
+import { PROP_SIZE, type PropKind } from "../../shared/constants";
+import type { LevelDef } from "../../shared/level/types";
+import type { GameMap, Vec3 } from "../../shared/map";
+import type { SceneParts } from "../game/scene";
+import type { ArtPack } from "./assets";
+import { makeMouse, makeSeeker, type CharacterRig } from "./characters";
+import type { QualityParams } from "./quality";
+
+export interface AvatarKit {
+  mouse(color: number, bot: boolean): CharacterRig;
+  seeker(color: number, bot: boolean, net: THREE.Group | null): CharacterRig;
+  /** The same model, variant, scale and material as a real prop of that kind (D7). */
+  prop(kind: PropKind, variant: string): THREE.Object3D;
+  cheese(): THREE.Object3D;
+}
+
+export interface DressedParts extends SceneParts {
+  kit: AvatarKit;
+  sun: THREE.DirectionalLight;
+  /** Decor-only objects culled beyond the quality's clutter distance. */
+  decor: THREE.Object3D[];
+  /** Triangles in the static batch (for the stats overlay). */
+  staticTriangles: number;
+}
+
+const matCache = new Map<string, THREE.Material>();
+const whiteCache = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
+
+/** The art's material for a source material: Lambert on Low/Medium, Standard on High; vertex colors carry the AO. */
+function convert(src: THREE.Material, high: boolean): THREE.Material {
+  const key = `${src.uuid}|${high}`;
+  const hit = matCache.get(key);
+  if (hit) return hit;
+  const s = src as THREE.MeshStandardMaterial;
+  let m: THREE.Material;
+  if (s.emissive && s.emissive.getHex() !== 0) m = new THREE.MeshBasicMaterial({ color: 0xfff1c4 });
+  else if (high) m = new THREE.MeshStandardMaterial({ map: s.map ?? null, color: s.color?.clone() ?? new THREE.Color(1, 1, 1), roughness: 0.85, metalness: 0, vertexColors: true });
+  else m = new THREE.MeshLambertMaterial({ map: s.map ?? null, color: s.color?.clone() ?? new THREE.Color(1, 1, 1), vertexColors: true });
+  m.name = src.name;
+  matCache.set(key, m);
+  return m;
+}
+
+/** Float copies of every attribute (quantized glTF attributes cannot be merged or transformed). */
+function floatGeometry(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  const out = new THREE.BufferGeometry();
+  for (const [name, attr] of Object.entries(g.attributes)) {
+    const a = attr as THREE.BufferAttribute;
+    const arr = new Float32Array(a.count * a.itemSize);
+    for (let i = 0; i < a.count; i++) for (let k = 0; k < a.itemSize; k++) arr[i * a.itemSize + k] = a.getComponent(i, k);
+    out.setAttribute(name, new THREE.BufferAttribute(arr, a.itemSize));
+  }
+  if (g.index) out.setIndex(Array.from(g.index.array as ArrayLike<number>));
+  return out;
+}
+
+/** Applies baked AO (0-255) to a geometry's vertex colors (multiplying existing colors). */
+function applyAo(g: THREE.BufferGeometry, ao: Uint8Array | null): void {
+  const n = g.getAttribute("position").count;
+  const old = g.getAttribute("color") as THREE.BufferAttribute | undefined;
+  const col = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const a = ao ? ao[i]! / 255 : 1;
+    for (let k = 0; k < 3; k++) col[i * 3 + k] = (old ? old.getComponent(i, k) : 1) * a;
+  }
+  g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+}
+
+function meshesInOrder(o: THREE.Object3D): THREE.Mesh[] {
+  const out: THREE.Mesh[] = [];
+  o.traverse((x) => {
+    if (x instanceof THREE.Mesh) out.push(x);
+  });
+  return out;
+}
+
+function canvasTexture(w: number, h: number, draw: (ctx: CanvasRenderingContext2D) => void): THREE.Texture {
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  draw(c.getContext("2d")!);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 4;
+  return t;
+}
+
+/** Honey wood planks, 2 m tile. */
+function woodTexture(): THREE.Texture {
+  return canvasTexture(256, 256, (ctx) => {
+    const tones = ["#b98352", "#c48d5a", "#ae7a4b", "#bf8a57"];
+    for (let i = 0; i < 8; i++) {
+      ctx.fillStyle = tones[i % 4]!;
+      ctx.fillRect(0, i * 32, 256, 32);
+      ctx.fillStyle = "rgba(60,35,15,0.55)";
+      ctx.fillRect(0, i * 32, 256, 2);
+      ctx.fillRect(((i * 97) % 200) + 20, i * 32, 2, 32);
+      for (let k = 0; k < 6; k++) {
+        ctx.fillStyle = "rgba(90,55,25,0.12)";
+        ctx.fillRect((k * 53 + i * 31) % 256, i * 32 + 8 + (k % 3) * 6, 40, 1);
+      }
+    }
+  });
+}
+
+/** Wall: sage wainscot to 0.9 m, a rail, cream wallpaper with small sprigs above. 1 m x 2.8 m tile. */
+function wallTexture(): THREE.Texture {
+  return canvasTexture(128, 358, (ctx) => {
+    const H = 358;
+    const y = (m: number) => H - (m / 2.8) * H;
+    ctx.fillStyle = "#f1e4c8";
+    ctx.fillRect(0, 0, 128, H);
+    ctx.fillStyle = "rgba(140,160,120,0.35)";
+    for (let r = 0; r < 12; r++) for (let c = 0; c < 4; c++) ctx.fillRect(c * 32 + (r % 2) * 16 + 6, r * 22 + 4, 4, 7);
+    ctx.fillStyle = "#9db08c";
+    ctx.fillRect(0, y(0.9), 128, H - y(0.9));
+    ctx.fillStyle = "rgba(60,80,50,0.25)";
+    for (let c = 0; c < 4; c++) ctx.fillRect(c * 32, y(0.9), 2, H - y(0.9));
+    ctx.fillStyle = "#e9dbbd";
+    ctx.fillRect(0, y(0.95), 128, y(0.9) - y(0.95));
+    ctx.fillStyle = "#7a5a3a";
+    ctx.fillRect(0, y(0.1), 128, H - y(0.1));
+  });
+}
+
+function radial(inner: string, outer: string): THREE.Texture {
+  return canvasTexture(128, 128, (ctx) => {
+    const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+    g.addColorStop(0, inner);
+    g.addColorStop(1, outer);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 128, 128);
+  });
+}
+
+/** Highest collider top under (x, z) below `y`. */
+function surfaceBelow(map: GameMap, x: number, z: number, y: number): number {
+  let best = map.bounds.min[1];
+  for (const b of map.boxes) if (b.max[1] <= y && x >= b.min[0] && x <= b.max[0] && z >= b.min[2] && z <= b.max[2] && b.max[1] > best) best = b.max[1];
+  return best;
+}
+
+/** A clone of an art part with the art's materials (vertex colors carry the AO). */
+export function clonePartOf(pack: Pick<ArtPack, "parts">, part: string, high: boolean): THREE.Object3D {
+  const src = pack.parts.get(part);
+  if (!src) throw new Error(`art: no part ${part}`);
+  const c = src.clone(true);
+  c.position.set(0, 0, 0);
+  c.rotation.set(0, 0, 0);
+  c.scale.set(1, 1, 1);
+  c.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    o.material = convert(o.material as THREE.Material, high);
+    // Materials use vertex colors (the AO channel): give uncolored geometry white colors once.
+    const g = o.geometry as THREE.BufferGeometry;
+    if (!g.getAttribute("color")) {
+      let w = whiteCache.get(g);
+      if (!w) {
+        w = floatGeometry(g);
+        applyAo(w, null);
+        whiteCache.set(g, w);
+      }
+      o.geometry = w;
+    }
+  });
+  return c;
+}
+
+/**
+ * A disguise prop model of a kind and variant at the gameplay prop size, bottom centre at the
+ * origin. Real props and disguises both use this, so they share model, variant, scale and
+ * material (rich-house-art D7); a disguise only adds the flaw.
+ */
+export function makePropModel(pack: Pick<ArtPack, "parts" | "manifest">, kind: PropKind, variant: string, high: boolean, castShadow = false): THREE.Object3D {
+  const item = pack.manifest.items[`prop/${kind}`];
+  const [sx, sy, sz] = PROP_SIZE[kind];
+  const g = new THREE.Group();
+  g.name = `prop:${kind}:${variant}`;
+  if (!item) return g;
+  const parts = placeItem(item, variant, { min: [-sx / 2, 0, -sz / 2], max: [sx / 2, sy, sz / 2] }, null, (part) => pack.manifest.parts[part]!.bounds);
+  for (const pp of parts) {
+    const holder = new THREE.Group();
+    holder.matrixAutoUpdate = false;
+    holder.matrix.fromArray(pp.matrix);
+    const obj = clonePartOf(pack, pp.part, high);
+    obj.traverse((o) => {
+      if (o instanceof THREE.Mesh) o.castShadow = castShadow;
+    });
+    holder.add(obj);
+    g.add(holder);
+  }
+  return g;
+}
+
+export function dressLevel(def: LevelDef, map: GameMap, pack: ArtPack, q: QualityParams): DressedParts {
+  const high = q.standardMaterials;
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x2a2420);
+  scene.fog = new THREE.Fog(0xe9dcc4, 14, 34);
+  const bounds = (part: string): PartBounds => {
+    const b = pack.manifest.parts[part];
+    if (!b) throw new Error(`art: no part ${part}`);
+    return b.bounds;
+  };
+  const clonePart = (part: string): THREE.Object3D => clonePartOf(pack, part, high);
+  const place = (obj: THREE.Object3D, m: Mat4) => {
+    const holder = new THREE.Group();
+    holder.matrixAutoUpdate = false;
+    holder.matrix.fromArray(m);
+    holder.add(obj);
+    return holder;
+  };
+
+  // ---- Lights ----------------------------------------------------------------------------------
+  scene.add(new THREE.HemisphereLight(0xfff1dc, 0x9a7b5c, 1.5));
+  const zone = def.zones[0]!;
+  const win = def.openings.find((o) => o.kind === "window" && o.span && o.at !== undefined);
+  const sun = new THREE.DirectionalLight(0xffd59a, 2.4);
+  const wx = win ? (win.span![0] + win.span![1]) / 2 : (zone.rect[0] + zone.rect[2]) / 2;
+  const wz = win?.at ?? zone.rect[1];
+  sun.position.set(wx - 2.5, 4.2, wz - 3.2);
+  sun.target.position.set(wx + 0.5, 0, wz + 3.6);
+  scene.add(sun, sun.target);
+  if (q.shadows !== "none") {
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(q.shadowMapSize, q.shadowMapSize);
+    const cam = sun.shadow.camera;
+    cam.left = -7;
+    cam.right = 7;
+    cam.top = 7;
+    cam.bottom = -7;
+    cam.near = 0.5;
+    cam.far = 16;
+    sun.shadow.bias = -0.0006;
+    sun.shadow.normalBias = 0.02;
+  }
+  const fill = new THREE.DirectionalLight(0xbcd0ff, 0.35);
+  fill.position.set(zone.rect[2] + 3, 3, zone.rect[3] + 2);
+  scene.add(fill);
+
+  // ---- Architecture -------------------------------------------------------------------------------
+  const wood = woodTexture();
+  wood.repeat.set(0.5, 0.5);
+  const wallTex = wallTexture();
+  wallTex.repeat.set(1, 1 / 2.8);
+  const mk = (map2: THREE.Texture | null, color: number) => (high ? new THREE.MeshStandardMaterial({ map: map2, color, roughness: 0.9, metalness: 0, vertexColors: true }) : new THREE.MeshLambertMaterial({ map: map2, color, vertexColors: true }));
+  const floorMat = mk(wood, 0xffffff);
+  const wallMat = mk(wallTex, 0xffffff);
+  const ceilMat = mk(null, 0xfffaf0);
+  for (const panel of archPanels(def, map)) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(panel.positions.flat(), 3));
+    g.setAttribute("normal", new THREE.Float32BufferAttribute(panel.positions.flatMap(() => panel.normal), 3));
+    g.setAttribute("uv", new THREE.Float32BufferAttribute(panel.uvs.flatMap(([u, v]) => [u, panel.kind === "wall" ? v : v]), 2));
+    g.setIndex(panel.indices);
+    const e = pack.manifest.ao.panels[panel.id];
+    applyAo(g, e && e.count === panel.positions.length ? pack.ao.subarray(e.offset, e.offset + e.count) : null);
+    const m = new THREE.Mesh(g, panel.kind === "floor" ? floorMat : panel.kind === "wall" ? wallMat : ceilMat);
+    m.receiveShadow = true;
+    m.castShadow = panel.kind !== "floor";
+    m.matrixAutoUpdate = false;
+    m.userData.levelPart = true;
+    scene.add(m);
+  }
+  // Window: frame, glass and the evening garden behind it.
+  if (win && win.span && win.at !== undefined) {
+    const [a, b] = win.span;
+    const sill = win.sill ?? 0.95;
+    const top = win.top ?? 2.2;
+    const frameMat = mk(null, 0xf6f1e6);
+    const g = new THREE.Group();
+    const bar = (x0: number, y0: number, x1: number, y1: number, d = 0.22) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, d), frameMat);
+      m.position.set((x0 + x1) / 2, (y0 + y1) / 2, win.at!);
+      m.castShadow = true;
+      applyAo(m.geometry, null);
+      g.add(m);
+    };
+    bar(a - 0.06, sill - 0.06, b + 0.06, sill); // sill
+    bar(a - 0.06, top, b + 0.06, top + 0.06);
+    bar(a - 0.06, sill, a, top);
+    bar(b, sill, b + 0.06, top);
+    bar((a + b) / 2 - 0.025, sill, (a + b) / 2 + 0.025, top, 0.06);
+    bar(a, (sill + top) / 2 - 0.025, b, (sill + top) / 2 + 0.025, 0.06);
+    const sky = canvasTexture(64, 128, (ctx) => {
+      const gr = ctx.createLinearGradient(0, 0, 0, 128);
+      gr.addColorStop(0, "#f7c98a");
+      gr.addColorStop(0.55, "#f9e2b3");
+      gr.addColorStop(0.56, "#7f9a5c");
+      gr.addColorStop(1, "#56703f");
+      ctx.fillStyle = gr;
+      ctx.fillRect(0, 0, 64, 128);
+    });
+    const outside = new THREE.Mesh(new THREE.PlaneGeometry(b - a + 1.5, top - sill + 1.2), new THREE.MeshBasicMaterial({ map: sky, fog: false }));
+    outside.position.set((a + b) / 2, (sill + top) / 2, win.at - 0.8);
+    const glass = new THREE.Mesh(new THREE.PlaneGeometry(b - a, top - sill), new THREE.MeshBasicMaterial({ color: 0xcfe6ff, transparent: true, opacity: 0.12, depthWrite: false }));
+    glass.position.set((a + b) / 2, (sill + top) / 2, win.at);
+    g.add(outside, glass);
+    g.traverse((o) => (o.userData.levelPart = true));
+    scene.add(g);
+  }
+
+  // ---- Instances (static batch) ---------------------------------------------------------------------
+  const batches = new Map<THREE.Material, THREE.BufferGeometry[]>();
+  const decorObjs: THREE.Object3D[] = [];
+  let staticTriangles = 0;
+  const addStatic = (obj: THREE.Object3D, aoKey: string | null) => {
+    obj.updateMatrixWorld(true);
+    const meshes = meshesInOrder(obj);
+    const e = aoKey ? pack.manifest.ao.items[aoKey] : undefined;
+    const total = meshes.reduce((n, m) => n + (m.geometry as THREE.BufferGeometry).getAttribute("position").count, 0);
+    let off = e && e.count === total ? e.offset : -1;
+    for (const m of meshes) {
+      const g = floatGeometry(m.geometry as THREE.BufferGeometry);
+      const n = g.getAttribute("position").count;
+      applyAo(g, off >= 0 ? pack.ao.subarray(off, off + n) : null);
+      if (off >= 0) off += n;
+      g.applyMatrix4(m.matrixWorld);
+      if (!g.getAttribute("uv")) g.setAttribute("uv", new THREE.Float32BufferAttribute(new Float32Array(n * 2), 2));
+      for (const k of Object.keys(g.attributes)) if (!["position", "normal", "uv", "color"].includes(k)) g.deleteAttribute(k);
+      const mat = m.material as THREE.Material;
+      (batches.get(mat) ?? batches.set(mat, []).get(mat)!).push(g.index ? g.toNonIndexed() : g);
+      staticTriangles += n / 3;
+    }
+  };
+  const zoneOf = new Map(def.zones.map((z) => [z.id, z]));
+  for (const inst of def.instances) {
+    const item = pack.manifest.items[inst.artId];
+    const z = zoneOf.get(inst.zone);
+    if (!item || !z) continue;
+    const fy = def.floors.find((f) => f.id === z.floor)?.y ?? 0;
+    const box = { min: [inst.rect[0], fy + inst.y[0], inst.rect[1]] as Vec3, max: [inst.rect[2], fy + inst.y[1], inst.rect[3]] as Vec3 };
+    placeItem(item, inst.variant, box, backSide(inst.rect, z.rect), bounds).forEach((pp, k) => addStatic(place(clonePart(pp.part), pp.matrix), `${inst.id}#${k}`));
+  }
+  for (const inst of KITCHEN_DECOR) {
+    const item = pack.manifest.items[inst.artId];
+    const z = zoneOf.get(inst.zone);
+    if (!item || !z) continue;
+    const box = { min: [inst.rect[0], inst.y[0], inst.rect[1]] as Vec3, max: [inst.rect[2], inst.y[1], inst.rect[3]] as Vec3 };
+    for (const pp of placeItem(item, inst.variant, box, backSide(inst.rect, z.rect), bounds)) {
+      const obj = place(clonePart(pp.part), pp.matrix);
+      obj.traverse((o) => {
+        if (o instanceof THREE.Mesh) {
+          const g = floatGeometry(o.geometry as THREE.BufferGeometry);
+          applyAo(g, null);
+          o.geometry = g;
+          o.receiveShadow = true;
+        }
+      });
+      obj.userData.levelPart = true;
+      obj.userData.decor = true;
+      scene.add(obj);
+      decorObjs.push(obj);
+    }
+  }
+  for (const [mat, geos] of batches) {
+    const merged = mergeGeometries(geos, false);
+    for (const g of geos) g.dispose();
+    if (!merged) continue;
+    const m = new THREE.Mesh(merged, mat);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    m.matrixAutoUpdate = false;
+    m.userData.levelPart = true;
+    scene.add(m);
+  }
+
+  // ---- Interactive: props, doors, lamps, holes ---------------------------------------------------------
+  const propModel = (kind: PropKind, variant: string): THREE.Object3D => makePropModel(pack, kind, variant, high, q.shadows === "dynamic");
+  const props = new Map<string, THREE.Object3D>();
+  for (const p of map.props) {
+    const pivot = new THREE.Group();
+    pivot.position.set(p.pos[0], p.pos[1], p.pos[2]);
+    pivot.rotation.y = p.yaw;
+    const wobble = new THREE.Group();
+    wobble.add(propModel(p.kind, p.variant ?? "a"));
+    pivot.add(wobble);
+    pivot.userData.levelPart = true;
+    scene.add(pivot);
+    props.set(p.id, pivot);
+  }
+  const doors = new Map<string, THREE.Object3D>();
+  const doorItem = pack.manifest.items["door"];
+  for (const d of map.doors) {
+    const hinge = new THREE.Group();
+    hinge.position.set(d.hinge[0], d.hinge[1], d.hinge[2]);
+    hinge.rotation.y = d.closed ? (d.closedYaw ?? 0) : d.openYaw;
+    if (doorItem) for (const pp of placeItem(doorItem, "a", { min: [0, 0, -0.05], max: [d.width, d.height, 0.05] }, null, bounds)) hinge.add(place(clonePart(pp.part), pp.matrix));
+    hinge.traverse((o) => {
+      if (o instanceof THREE.Mesh) {
+        const fg = floatGeometry(o.geometry as THREE.BufferGeometry);
+        applyAo(fg, null);
+        o.geometry = fg;
+        o.castShadow = true;
+      }
+    });
+    hinge.userData.levelPart = true;
+    scene.add(hinge);
+    doors.set(d.id, hinge);
+  }
+  const lamps = new Map<string, { mesh: THREE.Mesh; light: THREE.Object3D | null }>();
+  const lampItem = pack.manifest.items["lamp/kitchen"];
+  const poolTex = radial("rgba(255,214,150,0.55)", "rgba(255,214,150,0)");
+  for (const l of map.lamps) {
+    const ceiling = l.pos[1] + 0.2;
+    const g = new THREE.Group();
+    let bulb: THREE.Mesh | null = null;
+    if (lampItem) {
+      const b = bounds(lampItem.variants.a!.parts[0]!);
+      const h = b.max[1] - b.min[1];
+      const w = b.max[0] - b.min[0];
+      for (const pp of placeItem(lampItem, "a", { min: [l.pos[0] - w / 2, ceiling - h, l.pos[2] - w / 2], max: [l.pos[0] + w / 2, ceiling, l.pos[2] + w / 2] }, null, bounds)) g.add(place(clonePart(pp.part), pp.matrix));
+      g.traverse((o) => {
+        if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshBasicMaterial) {
+          o.material = new THREE.MeshBasicMaterial({ color: 0xfff2c0 });
+          bulb = o;
+        }
+      });
+    }
+    const surf = surfaceBelow(map, l.pos[0], l.pos[2], l.pos[1]);
+    const pool = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.6), new THREE.MeshBasicMaterial({ map: poolTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 1 }));
+    pool.rotation.x = -Math.PI / 2;
+    pool.position.set(l.pos[0], surf + 0.004, l.pos[2]);
+    pool.renderOrder = 2;
+    g.add(pool);
+    let light: THREE.Object3D = pool;
+    if (q.pointLights > 0) {
+      const pl = new THREE.PointLight(0xffd8a0, 2.2, 5, 1.6);
+      pl.position.set(l.pos[0], ceiling - 0.6, l.pos[2]);
+      g.add(pl);
+      light = pool;
+    }
+    g.userData.levelPart = true;
+    scene.add(g);
+    lamps.set(l.id, { mesh: bulb ?? new THREE.Mesh(), light });
+  }
+  const holes: THREE.Object3D[] = [];
+  const holeItem = pack.manifest.items["hole"];
+  for (const h of map.mouseHoles) {
+    const z = def.zones.find((zz) => zz.id === h.area) ?? zone;
+    const d = { n: h.pos[2] - z.rect[1], s: z.rect[3] - h.pos[2], w: h.pos[0] - z.rect[0], e: z.rect[2] - h.pos[0] };
+    const side = (Object.entries(d) as ["n" | "s" | "w" | "e", number][]).sort((a, b) => a[1] - b[1])[0]![0];
+    const face: Vec3 = side === "n" ? [h.pos[0], h.pos[1], z.rect[1] + 0.1] : side === "s" ? [h.pos[0], h.pos[1], z.rect[3] - 0.1] : side === "w" ? [z.rect[0] + 0.1, h.pos[1], h.pos[2]] : [z.rect[2] - 0.1, h.pos[1], h.pos[2]];
+    const yaw = side === "n" ? 0 : side === "s" ? Math.PI : side === "w" ? Math.PI / 2 : -Math.PI / 2;
+    const g = new THREE.Group();
+    g.position.set(face[0], face[1], face[2]);
+    g.rotation.y = yaw;
+    if (holeItem) {
+      const b = bounds(holeItem.variants.a!.parts[0]!);
+      g.add(place(clonePart(holeItem.variants.a!.parts[0]!), fitMatrix(b, 0, [b.min[0], 0, 0], [b.max[0], b.max[1] - b.min[1], b.max[2] - b.min[2]])));
+    }
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.5, 24), new THREE.MeshBasicMaterial({ color: 0xffd34d, transparent: true, opacity: 0.3, depthWrite: false }));
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(h.pos[0], h.pos[1] + 0.01, h.pos[2]);
+    ring.userData.levelPart = true;
+    g.userData.levelPart = true;
+    scene.add(g, ring);
+    holes.push(g, ring);
+  }
+
+  const cheeseItem = pack.manifest.items["cheese"];
+  const kit: AvatarKit = {
+    mouse: (color, bot) => makeMouse(color, bot),
+    seeker: (color, bot, net) => makeSeeker(color, bot, net),
+    prop: (kind, variant) => propModel(kind, variant),
+    cheese: () => {
+      const g = new THREE.Group();
+      if (!cheeseItem) return g;
+      const part = cheeseItem.variants.a!.parts[0]!;
+      const b = bounds(part);
+      const s = 0.22 / Math.max(b.max[0] - b.min[0], b.max[2] - b.min[2]);
+      const h = (b.max[1] - b.min[1]) * s;
+      g.add(place(clonePart(part), fitMatrix(b, 0, [-(b.max[0] - b.min[0]) * s / 2, 0, -(b.max[2] - b.min[2]) * s / 2], [((b.max[0] - b.min[0]) * s) / 2, h, ((b.max[2] - b.min[2]) * s) / 2])));
+      return g;
+    },
+  };
+
+  return {
+    scene,
+    props,
+    doors,
+    lamps,
+    holes,
+    kit,
+    sun,
+    decor: decorObjs,
+    staticTriangles: Math.round(staticTriangles),
+    dispose() {
+      scene.traverse((o) => {
+        if (o instanceof THREE.Mesh && o.userData.levelPart) o.geometry.dispose();
+      });
+    },
+  };
+}

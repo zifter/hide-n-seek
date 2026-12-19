@@ -15,7 +15,7 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -28,10 +28,22 @@ jobs:
         run: npm run config:check
       - name: Typecheck
         run: npm run typecheck
+      - name: Asset sources (locked CC0 packs, verified hashes)
+        run: npm run assets:fetch
+      - name: Asset license evidence chain
+        run: npm run assets:check
+      - name: Asset rebuild check (identical to the committed outputs)
+        run: npm run assets:rebuild-check
+      - name: Level validator and contract stamp
+        run: npm run level:check
+      - name: Art against collision (gaps, false gaps, sightlines)
+        run: npm run assets:check-level
       - name: Test
         run: npm test
       - name: Build
         run: npm run build
+      - name: Download size budget
+        run: npm run size:check -- --no-build
       - name: Deploy dry run (rendered config, no Cloudflare credentials needed)
         run: npx wrangler deploy --dry-run --outdir dist/dry-run
         env:

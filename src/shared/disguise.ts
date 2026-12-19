@@ -77,6 +77,8 @@ export interface DisguiseRequest {
   now: number;
   carrying: boolean;
   others: readonly OtherDisguise[];
+  /** Per-disguise flaw seed (from the round seed). */
+  flawSeed?: number;
 }
 
 /**
@@ -94,7 +96,7 @@ export function tryDisguise(map: Pick<GameMap, "props">, req: DisguiseRequest): 
   if (disguiseOverlaps(map, prop.kind, pos, req.yaw, req.others)) return { ok: false, error: "no_room" };
   spendCharge(h, now);
   h.changingUntil = now + DISGUISE.changeLockMs;
-  h.disguise = { prop: prop.kind, source: prop.id, since: now, yaw: req.yaw };
+  h.disguise = { prop: prop.kind, source: prop.id, since: now, yaw: req.yaw, ...(prop.variant ? { variant: prop.variant } : {}), ...(req.flawSeed !== undefined ? { flaw: req.flawSeed } : {}) };
   return { ok: true, disguise: h.disguise };
 }
 

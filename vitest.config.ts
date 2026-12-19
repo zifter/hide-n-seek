@@ -16,7 +16,7 @@ export default defineConfig({
           cloudflareTest({
             wrangler: { configPath: "./wrangler.jsonc" },
             miniflare: {
-              bindings: { DEV: "1", DEV_ORIGINS: "http://localhost:5173" },
+              bindings: { DEV: "1", DEV_ORIGINS: "http://localhost:5173", BOTS_ENABLED: "1", DEV_TOOLS: "1" },
               ratelimits: { CREATE_LIMITER: { namespace_id: "1001", simple: { limit: 10_000, period: 60 } } },
             },
           }),

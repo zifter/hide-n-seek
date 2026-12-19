@@ -12,18 +12,38 @@ import {
   type RoundState,
 } from "./state";
 
-/** Next seeker: the connected player with the fewest seeker turns, ties by join order. */
-export function pickSeeker(players: readonly PlayerRec[]): PlayerRec | null {
+/**
+ * Next seeker: the connected player with the fewest seeker turns, ties by join order. Bots take
+ * part only when `botsSeek` is on, and then after the humans of the same turn count.
+ */
+export function pickSeeker(players: readonly PlayerRec[], botsSeek = false): PlayerRec | null {
   let best: PlayerRec | null = null;
+  const key = (p: PlayerRec): [number, number, number] => [p.seekerTurns, p.bot ? 1 : 0, p.joinSeq];
   for (const p of players) {
-    if (!p.connected) continue;
-    if (!best || p.seekerTurns < best.seekerTurns || (p.seekerTurns === best.seekerTurns && p.joinSeq < best.joinSeq)) best = p;
+    if (!p.connected || (p.bot && !botsSeek)) continue;
+    if (!best) {
+      best = p;
+      continue;
+    }
+    const a = key(p);
+    const b = key(best);
+    if (a[0] < b[0] || (a[0] === b[0] && (a[1] < b[1] || (a[1] === b[1] && a[2] < b[2])))) best = p;
   }
   return best;
 }
 
+/** Seeker by the room's seeker mode (add-solo-bots D9). */
+export function chooseSeeker(state: RoomState): PlayerRec | null {
+  const mode = state.seekerMode ?? "rotate";
+  const host = state.players.find((p) => p.id === state.hostId && p.connected) ?? null;
+  if (mode === "me" && host) return host;
+  if (mode === "notMe") return pickSeeker(state.players.filter((p) => p.id !== state.hostId), true);
+  return pickSeeker(state.players, !!state.botsSeek);
+}
+
+/** At least 2 connected players, at least one of them a human. */
 export function canStart(state: RoomState): boolean {
-  return state.players.filter((p) => p.connected).length >= 2;
+  return state.players.filter((p) => p.connected).length >= 2 && state.players.some((p) => p.connected && !p.bot);
 }
 
 /** Survival points for time survived in seeking: 1 per full sixth, max 6. */
@@ -53,7 +73,8 @@ export function newHiderRound(): HiderRound {
  */
 export function startRound(state: RoomState, now: number, seed: number): { refunds: Record<string, number> } | null {
   if (!canStart(state)) return null;
-  const seeker = pickSeeker(state.players)!;
+  const seeker = chooseSeeker(state);
+  if (!seeker) return null;
   const hiders = state.players.filter((p) => p.connected && p.id !== seeker.id).sort((a, b) => a.joinSeq - b.joinSeq);
   const spectators = state.players.filter((p) => !p.connected).map((p) => p.id);
   seeker.seekerTurns++;

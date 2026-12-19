@@ -8,6 +8,12 @@ import type { Settings } from "../settings";
 import { clear, colorHex, h } from "./dom";
 import { PALETTE } from "../../shared/constants";
 
+/** A player's display name: bots get their localized cute name (owner decision). */
+export function displayName(p: { name: string; bot?: string } | undefined, fallback = "?"): string {
+  if (!p) return fallback;
+  return p.bot ? t(p.bot as MessageKey) : p.name;
+}
+
 export interface LobbyHandlers {
   start(): void;
   copyLink(): Promise<boolean>;
@@ -43,7 +49,8 @@ export function playerList(room: RoomView, scores = false): HTMLElement {
         "li",
         { class: p.connected ? "" : "offline" },
         h("span", { class: "dot", style: `background:${colorHex(PALETTE[p.color] ?? 0xffffff)}` }),
-        h("span", { class: "pname", text: p.name }),
+        h("span", { class: "pname", text: displayName(p) }),
+        p.bot ? h("span", { class: "badge bot", text: t("bot.badge") }) : null,
         p.id === room.self.id ? h("span", { class: "badge", text: t("lobby.you") }) : null,
         p.host ? h("span", { class: "badge host", text: t("lobby.host") }) : null,
         p.leader ? h("span", { class: "badge", text: t("lobby.leader") }) : null,
@@ -94,7 +101,7 @@ export function renderResults(root: HTMLElement, room: RoomView, handlers: Resul
       h(
         "tr",
         { class: e.id === room.self.id ? "me" : "" },
-        h("td", { text: e.name }),
+        h("td", { text: displayName(room.players.find((p) => p.id === e.id), e.name) }),
         h("td", { class: "muted" }, status, e.cheese ? ` · ${t("results.cheeseCount", { n: e.cheese })}` : ""),
         h("td", { class: "num", text: `+${e.points}` }),
         h("td", { class: "num", text: total === undefined ? "–" : String(total) }),
@@ -141,7 +148,13 @@ export function renderPause(root: HTMLElement, settings: Settings, handlers: Pau
     });
     return h("label", { class: "setting" }, h("span", { text: t(label) }), input);
   };
-  const check = (key: "invertY" | "toggleCrouch" | "showFps", label: MessageKey) => {
+  const quality = h("select", { "aria-label": t("settings.quality") }) as HTMLSelectElement;
+  for (const q of ["auto", "low", "medium", "high"] as const) quality.append(h("option", { value: q, text: t(`settings.quality.${q}`), selected: s.quality === q }));
+  quality.addEventListener("change", () => {
+    s.quality = quality.value as Settings["quality"];
+    handlers.change({ ...s });
+  });
+  const check = (key: "invertY" | "toggleCrouch" | "showFps" | "showStats", label: MessageKey) => {
     const input = h("input", { type: "checkbox", checked: s[key] }) as HTMLInputElement;
     input.addEventListener("change", () => {
       s[key] = input.checked;
@@ -158,7 +171,9 @@ export function renderPause(root: HTMLElement, settings: Settings, handlers: Pau
       touch ? slider("touchSensitivity", "pause.touchSensitivity") : slider("mouseSensitivity", "pause.mouseSensitivity"),
       check("invertY", "pause.invertY"),
       touch ? check("toggleCrouch", "pause.toggleCrouch") : null,
+      h("label", { class: "setting" }, h("span", { text: t("settings.quality") }), quality),
       check("showFps", "pause.showFps"),
+      check("showStats", "pause.showStats"),
       h("div", { class: "setting" }, h("span", { text: t("pause.language") }), lang),
       h("div", { class: "row" }, h("button", { type: "button", class: "primary big", onclick: handlers.resume, text: t("pause.resume") }), h("button", { type: "button", class: "danger", onclick: handlers.leave, text: t("pause.leave") })),
     ),

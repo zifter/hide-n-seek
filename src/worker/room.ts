@@ -5,7 +5,7 @@ import type { Vec3 } from "../shared/map";
 import { CLOSE, parseClientMsg, type ServerMsg } from "../shared/protocol";
 import { isActive, type RoomState } from "../shared/state";
 import type { Checkpoint } from "../shared/volatile";
-import { RoomEngine, type Out } from "./engine";
+import { RoomEngine, type CreateOptions, type Out } from "./engine";
 import type { Env } from "./env";
 
 /** Per-socket data that survives hibernation (design D4). */
@@ -16,6 +16,19 @@ export interface Attachment {
   at?: number;
   yaw?: number;
   posture?: Posture;
+}
+
+export interface RoomTimings {
+  ticks: number;
+  tickMedianMs: number;
+  tickP99Ms: number;
+  /** Whole onTick (engine + commit + sends) and socket message handling. */
+  onTick: { count: number; medianMs: number; p99Ms: number; totalMs: number };
+  messages: { count: number; medianMs: number; p99Ms: number; totalMs: number };
+  stages: Record<string, { totalMs: number; count: number; maxMs: number; avgMs: number }>;
+  bots: number;
+  writes: Record<string, number>;
+  planner: { solved: number; expansions: number };
 }
 
 /** Clock used by every Room; DO tests replace `clock.now` to drive deadlines. */
@@ -73,23 +86,44 @@ export class Room extends DurableObject<Env> {
       const a = ws.deserializeAttachment() as Attachment | null;
       if (a?.playerId) live.set(a.playerId, { epoch: a.epoch, ...(a.pos ? { pos: a.pos, at: a.at ?? 0, yaw: a.yaw ?? 0, posture: a.posture ?? 0 } : {}) });
     }
-    this.engine.restore(structuredClone(state), ckpt, live, now);
-    this.engine.advance(now);
-    this.engine.requestResync();
+    this.engine.wake(structuredClone(state), ckpt, live, now);
     if (ckpt && this.engine.state?.round && ckpt.roundId === this.engine.state.round.id) this.lastCkptAt = ckpt.at;
     await this.commit(now);
   }
 
   // ---- RPC (called by the Worker) ---------------------------------------------------------------
 
-  async create(code: string, ticket: string): Promise<boolean> {
+  async create(code: string, ticket: string, opts: CreateOptions = {}): Promise<boolean> {
     const now = this.now();
-    const ok = this.engine.create(code, now, await sha256(ticket));
+    const ok = this.engine.create(code, now, await sha256(ticket), opts);
     await this.commit(now);
     return ok;
   }
 
-  async lookup(): Promise<{ exists: boolean; phase: string | null; playerCount: number; takenColors: number[] }> {
+  /** Tick timings (dev endpoint and tests; add-solo-bots 1.5). */
+  async timings(): Promise<RoomTimings> {
+    const e = this.engine;
+    const pct = (a: number[], f: number) => {
+      const s2 = [...a].sort((x, y) => x - y);
+      return s2.length ? s2[Math.min(s2.length - 1, Math.floor(s2.length * f))]! : 0;
+    };
+    const sorted = [...e.tickMs].sort((a, b) => a - b);
+    const q = (f: number) => pct(sorted, f);
+    return {
+      ticks: sorted.length,
+      tickMedianMs: q(0.5),
+      tickP99Ms: q(0.99),
+      // Counts and totals are cumulative; percentiles come from the last 10,000 samples.
+      onTick: { count: this.onTickStats.count, totalMs: this.onTickStats.totalMs, medianMs: pct(this.onTickMs, 0.5), p99Ms: pct(this.onTickMs, 0.99) },
+      messages: { count: this.messageStats.count, totalMs: this.messageStats.totalMs, medianMs: pct(this.messageMs, 0.5), p99Ms: pct(this.messageMs, 0.99) },
+      stages: Object.fromEntries([...e.timings].map(([k, v]) => [k, { ...v, avgMs: v.count ? v.totalMs / v.count : 0 }])),
+      bots: e.state?.players.filter((p) => p.bot).length ?? 0,
+      writes: { ...this.writes },
+      planner: e.bots.planned,
+    };
+  }
+
+  async lookup(): Promise<{ exists: boolean; phase: string | null; playerCount: number; takenColors: number[]; level?: string }> {
     const now = this.now();
     const r = this.engine.lookup(now);
     await this.commit(now);
@@ -108,6 +142,19 @@ export class Room extends DurableObject<Env> {
   }
 
   override async webSocketMessage(ws: WebSocket, data: string | ArrayBuffer): Promise<void> {
+    const t0 = performance.now();
+    try {
+      await this.onMessage(ws, data);
+    } finally {
+      const ms = performance.now() - t0;
+      this.messageStats.count++;
+      this.messageStats.totalMs += ms;
+      this.messageMs.push(ms);
+      if (this.messageMs.length > 10_000) this.messageMs.splice(0, this.messageMs.length - 10_000);
+    }
+  }
+
+  private async onMessage(ws: WebSocket, data: string | ArrayBuffer): Promise<void> {
     const now = this.now();
     if (!this.allowRate(ws, now)) {
       ws.close(CLOSE.rateLimit, "rate limit");
@@ -170,7 +217,7 @@ export class Room extends DurableObject<Env> {
   override async alarm(): Promise<void> {
     this.armedAt = null; // a fired alarm is consumed by the platform
     const now = this.now();
-    this.engine.advance(now);
+    this.engine.alarm(now);
     await this.commit(now);
   }
 
@@ -192,9 +239,31 @@ export class Room extends DurableObject<Env> {
   }
 
   async onTick(): Promise<void> {
+    const t0 = performance.now();
     const now = this.now();
     this.engine.tick(now);
     await this.commit(now);
+    // The whole tick as the platform runs it: engine, storage, alarm and every socket send.
+    const ms = performance.now() - t0;
+    this.onTickStats.count++;
+    this.onTickStats.totalMs += ms;
+    this.onTickMs.push(ms);
+    if (this.onTickMs.length > 10_000) this.onTickMs.splice(0, this.onTickMs.length - 10_000);
+  }
+
+  /** Whole onTick durations (ms) and socket message handling durations (instrumentation). */
+  onTickMs: number[] = [];
+  messageMs: number[] = [];
+  /** Cumulative counters (never truncated). */
+  onTickStats = { count: 0, totalMs: 0 };
+  messageStats = { count: 0, totalMs: 0 };
+
+  /** Clears the instrumentation (benchmarks). */
+  resetInstrumentation(): void {
+    this.onTickMs = [];
+    this.messageMs = [];
+    this.onTickStats = { count: 0, totalMs: 0 };
+    this.messageStats = { count: 0, totalMs: 0 };
   }
 
   private armTimer(now: number): void {
@@ -246,7 +315,11 @@ export class Room extends DurableObject<Env> {
       this.lastWritten = json;
       this.engine.broadcastRoom(now);
     }
-    if (isActive(s.phase) && s.round) {
+    // The 10 Hz loop and checkpoints run only while a human is connected. In the last human's
+    // grace nothing moves (bots freeze, nobody receives snapshots); the alarm still applies the
+    // deadlines, and a pending phase-change checkpoint is written when a human is back.
+    const humanConnected = s.players.some((p) => p.connected && !p.bot);
+    if (isActive(s.phase) && s.round && humanConnected) {
       if (this.engine.checkpointNow || now - this.lastCkptAt >= ROUND.checkpointMs) {
         this.engine.checkpointNow = false;
         this.lastCkptAt = now;

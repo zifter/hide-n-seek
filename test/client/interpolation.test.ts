@@ -31,10 +31,11 @@ describe("InterpolationBuffer", () => {
 });
 
 import { wobbleTilt } from "../../src/client/game/avatar";
+import { wobbleWindows } from "../../src/shared/flaw";
 
 describe("disguise wobble (the flaw)", () => {
   it("wobbles at least once in any 10 s, with 3-7 s between wobbles, the same on every client", () => {
-    for (const id of ["a", "player-2", "xyz123"]) {
+    for (const id of [1, 77, 0xdeadbeef]) {
       const starts: number[] = [];
       let prev = 0;
       for (let t = 0; t < 120_000; t += 10) {
@@ -48,6 +49,15 @@ describe("disguise wobble (the flaw)", () => {
         expect(gap).toBeLessThanOrEqual(7_010);
       }
       expect(wobbleTilt(id, starts[3]! + 50)).toBe(wobbleTilt(id, starts[3]! + 50));
+    }
+  });
+
+  it("animates exactly inside the shared flaw windows the bots use", () => {
+    const seed = 4242;
+    const windows = wobbleWindows(seed, 0, 60_000);
+    for (let t = 0; t <= 60_000; t += 10) {
+      const inside = windows.some((w) => t > w.start && t < w.end);
+      expect(wobbleTilt(seed, t) !== 0, `t=${t}`).toBe(inside);
     }
   });
 });

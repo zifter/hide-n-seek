@@ -3,14 +3,19 @@
 // by the player id, a mouse tail tip peeking out, and a slight hue shift.
 import * as THREE from "three";
 import { BODY, DISGUISE, NET, PALETTE, PROP_SIZE, Posture, type PropKind } from "../../shared/constants";
+import { wobbleTilt as sharedWobbleTilt } from "../../shared/flaw";
 import { hashString, mulberry32 } from "../../shared/rng";
+import type { CharacterRig } from "../art/characters";
+import type { AvatarKit } from "../art/dress";
 import { cheeseMesh, propMesh } from "./scene";
 
 export type AvatarKind = "mouse" | "seeker" | "ghost";
 
 function labelSprite(text: string, color: number): THREE.Sprite {
+  if (typeof document === "undefined") return new THREE.Sprite();
   const canvas = document.createElement("canvas");
-  const ctx = canvas.getContext("2d")!;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return new THREE.Sprite();
   const font = "600 40px system-ui, sans-serif";
   ctx.font = font;
   const w = Math.ceil(ctx.measureText(text).width) + 28;
@@ -115,18 +120,32 @@ export class Avatar {
   net: THREE.Group | null = null;
   private label: THREE.Sprite;
   private disguise: { kind: PropKind; mesh: THREE.Object3D; tail: THREE.Mesh } | null = null;
+  private disguiseVariant = "a";
   private outline: THREE.Mesh | null = null;
   private cheese: THREE.Mesh | null = null;
   private wobbleTimes: number[] = [];
   private rng: () => number;
   swingStartAt: number | null = null;
+  /** Flaw seed of the current disguise (from the snapshot; 0 = unknown). */
+  flaw = 0;
+  /** Art rig (new art); null on the gray-box fallback. */
+  rig: CharacterRig | null = null;
+  private kit: AvatarKit | null;
+  private bot: boolean;
+  private last: { x: number; z: number } | null = null;
+  private speed = 0;
+  private posture: Posture = Posture.standing;
 
   constructor(
     readonly id: string,
     readonly name: string,
     readonly colorIndex: number,
     kind: AvatarKind,
+    kit: AvatarKit | null = null,
+    bot = false,
   ) {
+    this.kit = kit;
+    this.bot = bot;
     this.kind = kind;
     this.rng = mulberry32(hashString(id));
     const color = PALETTE[colorIndex] ?? 0xffffff;
@@ -138,6 +157,14 @@ export class Avatar {
   }
 
   private makeBody(kind: AvatarKind, color: number): THREE.Object3D {
+    this.rig?.dispose();
+    this.rig = null;
+    if (this.kit && kind !== "ghost") {
+      const net = kind === "seeker" ? netModel() : null;
+      this.rig = kind === "seeker" ? this.kit.seeker(color, this.bot, net) : this.kit.mouse(color, this.bot);
+      this.net = this.rig.net;
+      return this.rig.root;
+    }
     if (kind === "seeker") {
       const { body, net } = seekerBody(color);
       this.net = net;
@@ -180,13 +207,27 @@ export class Avatar {
   setPose(x: number, y: number, z: number, yaw: number, posture: Posture): void {
     this.root.position.set(x, y, z);
     this.root.rotation.y = yaw;
+    this.posture = posture;
+    if (this.rig) return; // the rig's clips crouch the body
     const crouch = posture === Posture.crouching;
     const base = this.kind === "seeker" ? BODY.seeker : BODY.hider;
     this.body.scale.y = crouch ? base.crouchHeight / base.height : 1;
   }
 
+  /** Advances the character's clips from its movement (half rate beyond 15 m is the caller's choice). */
+  animate(dt: number): void {
+    if (!this.rig || dt <= 0) return;
+    const p = this.root.position;
+    if (this.last) {
+      const v = Math.hypot(p.x - this.last.x, p.z - this.last.z) / dt;
+      this.speed = this.speed * 0.7 + v * 0.3;
+    }
+    this.last = { x: p.x, z: p.z };
+    this.rig.update(dt, this.speed, this.posture);
+  }
+
   /** Disguise rendering; `outline` adds the faint mouse outline and name (hiders and ghosts). */
-  setDisguise(kind: PropKind | null, propYaw: number, outline: boolean): void {
+  setDisguise(kind: PropKind | null, propYaw: number, outline: boolean, variant = "a"): void {
     if (!kind) {
       if (this.disguise) {
         this.root.remove(this.disguise.mesh);
@@ -199,18 +240,27 @@ export class Avatar {
       this.body.visible = true;
       return;
     }
-    if (!this.disguise || this.disguise.kind !== kind) {
+    if (!this.disguise || this.disguise.kind !== kind || this.disguiseVariant !== variant) {
       if (this.disguise) this.root.remove(this.disguise.mesh);
       const pivot = new THREE.Group();
-      const mesh = propMesh(kind);
-      // The flaw: a slight hue offset (+8..12 degrees), seeded by the player id.
-      const mat = (mesh.material as THREE.MeshLambertMaterial).clone();
-      const hsl = { h: 0, s: 0, l: 0 };
-      mat.color.getHSL(hsl);
+      // The same model, variant, scale and material as the real prop (rich-house-art D7); only the
+      // flaw differs: a slight hue offset (+8..12 degrees) as a tint, the wobble and the tail tip.
       const shift = (DISGUISE.tintHueMinDeg + this.rng() * (DISGUISE.tintHueMaxDeg - DISGUISE.tintHueMinDeg)) / 360;
-      mat.color.setHSL((hsl.h + shift) % 1, hsl.s, hsl.l);
-      mesh.material = mat;
-      pivot.add(mesh);
+      if (this.kit) {
+        const model = this.kit.prop(kind, variant);
+        model.name = "disguiseModel";
+        applyFlawTint(model, shift);
+        pivot.add(model);
+      } else {
+        const mesh = propMesh(kind);
+        const mat = (mesh.material as THREE.MeshLambertMaterial).clone();
+        const hsl = { h: 0, s: 0, l: 0 };
+        mat.color.getHSL(hsl);
+        mat.color.setHSL((hsl.h + shift) % 1, hsl.s, hsl.l);
+        mesh.material = mat;
+        pivot.add(mesh);
+      }
+      this.disguiseVariant = variant;
       // The tail tip peeking out from under the object.
       const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.004, 0.08, 5), new THREE.MeshLambertMaterial({ color: 0xf3b6c4 }));
       tail.rotation.z = Math.PI / 2.3;
@@ -240,12 +290,12 @@ export class Avatar {
   /** Wobble every 3-7 s (seeded so all clients agree on the rhythm). */
   animateFlaw(serverNow: number): void {
     if (!this.disguise) return;
-    this.disguise.mesh.rotation.z = wobbleTilt(this.id, serverNow);
+    this.disguise.mesh.rotation.z = wobbleTilt(this.flaw || hashString(this.id), serverNow);
   }
 
   setCarrying(v: boolean): void {
     if (v && !this.cheese) {
-      this.cheese = cheeseMesh();
+      this.cheese = (this.kit ? this.kit.cheese() : cheeseMesh()) as THREE.Mesh;
       this.cheese.position.y = (this.kind === "seeker" ? BODY.seeker.height : BODY.hider.height) + 0.08;
       this.root.add(this.cheese);
     } else if (!v && this.cheese) {
@@ -259,6 +309,7 @@ export class Avatar {
   }
 
   dispose(): void {
+    this.rig?.dispose();
     this.root.traverse((o) => {
       if (o instanceof THREE.Mesh || o instanceof THREE.Sprite) {
         (o.geometry as THREE.BufferGeometry | undefined)?.dispose?.();
@@ -268,18 +319,23 @@ export class Avatar {
   }
 }
 
+/** Wobble tilt at a server time from the disguise's flaw seed (shared with the bots, src/shared/flaw.ts). */
+export function wobbleTilt(seed: number, serverNow: number): number {
+  return sharedWobbleTilt(seed, serverNow);
+}
+
 /**
- * Wobble tilt in radians at a server time. Wobbles sit in 5 s slots with a seeded jitter of
- * +-1 s, so consecutive wobbles are 3-7 s apart and every client sees the same rhythm.
+ * The flaw tint: every material of the disguise model is cloned once with its color hue shifted.
+ * Geometry and the source material settings stay those of the real prop (identity test, D7).
  */
-export function wobbleTilt(id: string, serverNow: number): number {
-  const mid = (DISGUISE.wobbleMinIntervalMs + DISGUISE.wobbleMaxIntervalMs) / 2;
-  const jitter = (DISGUISE.wobbleMaxIntervalMs - DISGUISE.wobbleMinIntervalMs) / 4;
-  const slot = Math.round(serverNow / mid);
-  for (const k of [slot - 1, slot]) {
-    const at = k * mid + (mulberry32(hashString(id) ^ k)() * 2 - 1) * jitter;
-    const dt = serverNow - at;
-    if (dt >= 0 && dt <= DISGUISE.wobbleMs) return Math.sin((dt / DISGUISE.wobbleMs) * Math.PI) * ((DISGUISE.wobbleTiltDeg * Math.PI) / 180);
-  }
-  return 0;
+export function applyFlawTint(model: THREE.Object3D, hueShift: number): void {
+  model.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    const m = (o.material as THREE.MeshLambertMaterial).clone();
+    m.userData.flawTint = hueShift;
+    // Vertex-colored and textured materials: tint through the material color.
+    const c = new THREE.Color(1, 0.86, 0.86).offsetHSL(hueShift, 0, 0);
+    m.color = m.color ? m.color.clone().multiply(c) : c;
+    o.material = m;
+  });
 }

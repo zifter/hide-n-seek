@@ -3,6 +3,7 @@
 // (`pos`) up to the current height. Boxes are axis-aligned. Pure and deterministic.
 import { MOVE, Posture, type BodyDims } from "./constants";
 import type { Box, GameMap, Vec3 } from "./map";
+import type { Broadphase } from "./level/broadphase";
 
 export interface WalkerState {
   pos: Vec3;
@@ -99,16 +100,25 @@ function clampBounds(map: Pick<GameMap, "bounds">, p: Vec3, r: number): void {
 }
 
 /** Advances a walking player by dt seconds. Returns a new state. */
+/**
+ * Boxes that can touch a body moving by up to `reach` from `pos`: every box with the brute-force
+ * list, or the broadphase candidates (same order) when the map has a grid.
+ */
+function walkerBoxes(map: Pick<GameMap, "boxes"> & { grid?: Broadphase }, pos: Vec3, reach: number, extra?: readonly Box[]): readonly Box[] {
+  const base = map.grid ? map.grid.near(pos[0] - reach, pos[2] - reach, pos[0] + reach, pos[2] + reach) : map.boxes;
+  return extra && extra.length ? [...base, ...extra] : base;
+}
+
 export function stepWalker(
-  map: Pick<GameMap, "boxes" | "bounds">,
+  map: Pick<GameMap, "boxes" | "bounds"> & { grid?: Broadphase },
   dims: BodyDims,
   s: WalkerState,
   input: WalkInput,
   dt: number,
   opts: WalkOptions = {},
 ): WalkerState {
-  const boxes = opts.extra && opts.extra.length ? [...map.boxes, ...opts.extra] : map.boxes;
   const r = dims.radius;
+  const boxes = walkerBoxes(map, s.pos, Math.hypot(input.vx, input.vz) * dt + r * 2 + 0.05, opts.extra);
   const pos: Vec3 = [s.pos[0], s.pos[1], s.pos[2]];
   let vy = s.vy;
   let onGround = s.onGround;

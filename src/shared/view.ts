@@ -57,7 +57,10 @@ function snapFor(state: RoomState, vol: Volatile, recipient: string, subject: st
   const pl = state.players.find((p) => p.id === subject);
   if (pl && !pl.connected) flags |= SNAP_FLAG.grace;
   const carry = carriedBy(vol.pieces, subject)?.id ?? "";
-  return [subject, r2(ps.pos[0]), r2(ps.pos[1]), r2(ps.pos[2]), r2(ps.yaw), r2(ps.pitch), ps.posture, prop, propYaw, carry, flags];
+  const snap: SnapPlayer = [subject, r2(ps.pos[0]), r2(ps.pos[1]), r2(ps.pos[2]), r2(ps.yaw), r2(ps.pitch), ps.posture, prop, propYaw, carry, flags];
+  // Only recipients that render this disguise get here (canSee); they get its variant and flaw seed.
+  if (prop && h?.disguise) snap.push(h.disguise.variant ?? "", h.disguise.flaw ?? 0);
+  return snap;
 }
 
 /** Player states for a snapshot or welcome, filtered for the recipient. */
@@ -112,6 +115,8 @@ export function roomView(state: RoomState, vol: Volatile, recipient: string, now
   const prices = Object.fromEntries(ITEM_KINDS.map((k) => [k, priceFor(state, recipient, k)])) as Record<ItemKind, number>;
   return {
     code: state.code,
+    ...(state.level ? { level: state.level } : {}),
+    ...(r?.tier ? { tier: r.tier } : {}),
     phase: state.phase,
     phaseEndsAt: state.phaseEndsAt,
     roundId: r?.id ?? null,
@@ -132,6 +137,7 @@ export function roomView(state: RoomState, vol: Volatile, recipient: string, now
       score: p.score,
       role: visibleRole(state, recipient, p.id),
       leader: state.leaders.includes(p.id),
+      ...(p.bot ? { bot: p.bot.nameKey } : {}),
     })),
     self: {
       id: recipient,

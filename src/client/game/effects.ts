@@ -13,7 +13,11 @@ export class Effects {
   private puffs: Puff[] = [];
   private material = new THREE.PointsMaterial({ color: 0xffffff, size: 0.06, transparent: true, depthWrite: false });
 
-  constructor(private readonly scene: THREE.Scene) {}
+  constructor(private scene: THREE.Scene) {}
+
+  setScene(scene: THREE.Scene): void {
+    this.scene = scene;
+  }
 
   poof(at: Vec3, count = 24, life = 450): void {
     const pos = new Float32Array(count * 3);

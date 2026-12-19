@@ -1,6 +1,14 @@
 // Line of sight and the net sweep (design D6).
 import { NET, PROP_SIZE, type BodyDims, type PropKind } from "./constants";
 import type { Box, Vec3 } from "./map";
+import { Broadphase } from "./level/broadphase";
+
+/** Brute-force box list or a broadphase grid (redesign-house-level D12). */
+export type Colliders = readonly Box[] | Broadphase;
+
+function along(a: Vec3, b: Vec3, src: Colliders): readonly Box[] {
+  return src instanceof Broadphase ? src.alongSegment(a, b) : src;
+}
 import { bodyHeight, forward } from "./physics";
 import type { Posture } from "./constants";
 
@@ -28,15 +36,15 @@ export function segmentHitsBox(a: Vec3, b: Vec3, box: Box): boolean {
   return tmax - tmin > EPS;
 }
 
-export function segmentBlocked(a: Vec3, b: Vec3, boxes: readonly Box[]): boolean {
-  for (const box of boxes) if (segmentHitsBox(a, b, box)) return true;
+export function segmentBlocked(a: Vec3, b: Vec3, src: Colliders): boolean {
+  for (const box of along(a, b, src)) if (segmentHitsBox(a, b, box)) return true;
   return false;
 }
 
 /** Distance along a→b to the first box hit, as a fraction in [0, 1], or 1 if clear. */
-export function firstHitFraction(a: Vec3, b: Vec3, boxes: readonly Box[]): number {
+export function firstHitFraction(a: Vec3, b: Vec3, src: Colliders): number {
   let best = 1;
-  for (const box of boxes) {
+  for (const box of along(a, b, src)) {
     let tmin = 0;
     let tmax = 1;
     let ok = true;
@@ -134,7 +142,7 @@ export function inSweptVolume(seeker: SweepSeeker, p: Vec3, tolerance = true): b
  * Returns ids of every target with at least one sample inside the swept volume and a clear line
  * from the net origin to that same sample.
  */
-export function sweep(seeker: SweepSeeker, targets: readonly SweepTarget[], boxes: readonly Box[]): string[] {
+export function sweep(seeker: SweepSeeker, targets: readonly SweepTarget[], boxes: Colliders): string[] {
   const origin = netOrigin(seeker.pos, seeker.dims, seeker.posture);
   const caught: string[] = [];
   for (const t of targets) {

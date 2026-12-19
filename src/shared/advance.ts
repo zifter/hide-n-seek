@@ -1,7 +1,7 @@
 // One idempotent path for all time-based logic (design D2). Deadlines are derived from state
 // fields; applying a deadline clears or changes the field in the same state update, so a late,
 // early or duplicate call finds nothing to do.
-import { CHEESE } from "./constants";
+import { CHEESE, ROOM } from "./constants";
 import { HOUSE, type GameMap } from "./map";
 import { mulberry32, pickDistinct } from "./rng";
 import { checkEnd, endRound } from "./rules";
@@ -55,7 +55,7 @@ export interface AdvanceResult {
 
 /** Earliest-joined connected player, or null. */
 export function successor(state: RoomState): string | null {
-  const c = state.players.filter((p) => p.connected).sort((a, b) => a.joinSeq - b.joinSeq);
+  const c = state.players.filter((p) => p.connected && !p.bot).sort((a, b) => a.joinSeq - b.joinSeq);
   return c[0]?.id ?? null;
 }
 
@@ -94,6 +94,16 @@ function applyGrace(state: RoomState, id: string, at: number, events: AdvanceEve
   if (state.hostId === id) {
     state.hostId = successor(state);
     events.push({ type: "host", id: state.hostId });
+  }
+  // The last human left: bots never keep a room alive (add-solo-bots D8, minimal pilot rule:
+  // the bots leave with no scores, the room waits empty and expires).
+  if (state.players.length && state.players.every((x) => x.bot)) {
+    state.players = [];
+    if (state.round) events.push({ type: "roundEnd", outcome: "none", at });
+    state.round = null;
+    state.phaseEndsAt = null;
+    state.results = null;
+    state.emptyExpiresAt ??= at + ROOM.emptyRoomExpiryMs;
   }
   if (!state.players.length && state.phase !== "lobby") {
     state.phase = "lobby";
