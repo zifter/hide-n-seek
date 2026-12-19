@@ -5,7 +5,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { archPanels } from "../../shared/art/arch";
-import { KITCHEN_DECOR } from "../../shared/art/decor";
+import { KITCHEN_DECOR, LIVING_HALL_DECOR } from "../../shared/art/decor";
 import { backSide, fitMatrix, placeItem, type Mat4, type PartBounds } from "../../shared/art/placement";
 import { PROP_SIZE, type PropKind } from "../../shared/constants";
 import type { LevelDef } from "../../shared/level/types";
@@ -345,11 +345,13 @@ export function dressLevel(def: LevelDef, map: GameMap, pack: ArtPack, q: Qualit
     const box = { min: [inst.rect[0], fy + inst.y[0], inst.rect[1]] as Vec3, max: [inst.rect[2], fy + inst.y[1], inst.rect[3]] as Vec3 };
     placeItem(item, inst.variant, box, backSide(inst.rect, z.rect), bounds).forEach((pp, k) => addStatic(place(clonePart(pp.part), pp.matrix), `${inst.id}#${k}`));
   }
-  for (const inst of KITCHEN_DECOR) {
+  // Soft decor of every zone present in the level (zones not compiled are skipped below).
+  for (const inst of [...KITCHEN_DECOR, ...LIVING_HALL_DECOR]) {
     const item = pack.manifest.items[inst.artId];
     const z = zoneOf.get(inst.zone);
     if (!item || !z) continue;
-    const box = { min: [inst.rect[0], inst.y[0], inst.rect[1]] as Vec3, max: [inst.rect[2], inst.y[1], inst.rect[3]] as Vec3 };
+    const dfy = def.floors.find((f) => f.id === z.floor)?.y ?? 0;
+    const box = { min: [inst.rect[0], dfy + inst.y[0], inst.rect[1]] as Vec3, max: [inst.rect[2], dfy + inst.y[1], inst.rect[3]] as Vec3 };
     for (const pp of placeItem(item, inst.variant, box, backSide(inst.rect, z.rect), bounds)) {
       const obj = place(clonePart(pp.part), pp.matrix);
       obj.traverse((o) => {

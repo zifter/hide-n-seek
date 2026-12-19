@@ -166,6 +166,26 @@ async function main(): Promise<void> {
         }
       }
     }
+    // Measurements: the dressed living room and hall at phone resolution (draw calls, triangles,
+    // GPU bytes) and the net's occlusion of a mouse behind it and of the screen centre.
+    if (!only || "measure".includes(only)) {
+      const results: unknown[] = [];
+      for (const quality of ["low", "medium"]) {
+        for (const view of ["living-seeker", "living-seeker-east", "hall-seeker"]) {
+          await open(c, `${base}/art-preview.html?mode=dressed&view=${view}&quality=${quality}&w=844&h=390`, 844, 390);
+          await shot(c, `${OUT}/dressed-${view}-${quality}.png`);
+          results.push(await evaluate(c, "window.__result"));
+        }
+        const whiches = existsSync(`${ROOT}src/client/dev/legacy-net.ts`) ? ["before", "after"] : ["after"];
+        for (const which of whiches) {
+          await open(c, `${base}/art-preview.html?mode=netvis&which=${which}&quality=${quality}&w=844&h=390`, 844, 390);
+          await shot(c, `${OUT}/netvis-${which}-${quality}.png`);
+          results.push(await evaluate(c, "window.__result"));
+        }
+      }
+      writeFileSync(`${OUT}/measurements.json`, JSON.stringify(results, null, 1));
+      console.log("measurements.json");
+    }
     // Character clips: a frame sequence and a still.
     if (!only || "characters".includes(only)) {
       const w = 1800;

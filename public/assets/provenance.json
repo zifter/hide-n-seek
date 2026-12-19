@@ -1,8 +1,8 @@
 {
  "version": 1,
  "files": {
-  "kitchen.c8b2aaa9fb.glb": {
-   "sha256": "c8b2aaa9fbca8b1c0e2f52a9cce8b38d75ed6399daab994b1c346f5dead0351e",
+  "kitchen.01698e6994.glb": {
+   "sha256": "01698e6994acfdeb6a38b24b87abd42eaaf130488678e35071c5df228999969e",
    "inputs": [
     {
      "pack": "kaykit-furniture",
@@ -323,7 +323,7 @@
     },
     {
      "generator": "scripts/assets/generate-house.ts",
-     "gitBlob": "36e336e81ad7b90d4814bffda95c4290399aaf92",
+     "gitBlob": "d9894484cb5c13459815e2f8a94e39680e65bc96",
      "license": "MIT (own work)"
     },
     {
@@ -369,7 +369,7 @@
      "sha256": "a370cdd05b7c779a2f9a40e151920c8a2183fdbc3939330d0c07d9b54fe0603e"
     },
     {
-     "derivedFrom": "kitchen.c8b2aaa9fb.glb"
+     "derivedFrom": "kitchen.01698e6994.glb"
     },
     {
      "generator": "scripts/assets/ao.ts",
@@ -388,7 +388,7 @@
    "license": "MIT (own work, derived data)"
   },
   "manifest.json": {
-   "sha256": "d991ab39a4f1eb0bd9252ebca471f152a923d185af5fdf416ffae18265521d21",
+   "sha256": "80cb662bb05c940c31c9fe8938c2661447ae67c87e241cb0c834d3800b98bbfd",
    "inputs": [
     {
      "generator": "scripts/assets/generate.ts",
@@ -397,7 +397,7 @@
     },
     {
      "generator": "scripts/assets/generate-house.ts",
-     "gitBlob": "36e336e81ad7b90d4814bffda95c4290399aaf92",
+     "gitBlob": "d9894484cb5c13459815e2f8a94e39680e65bc96",
      "license": "MIT (own work)"
     },
     {

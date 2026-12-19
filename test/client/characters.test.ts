@@ -139,6 +139,8 @@ describe("avatar events drive the one-shots", () => {
     const av = new Avatar("h1", "Mouse", 1, "mouse", kit);
     av.setPose(0, 0, 0, 0, Posture.standing);
     av.animate(0.016);
+    // Seen plain in the previous update: the disguise is a transition this client observed.
+    av.setDisguise(null, 0, false);
     av.setDisguise("mug", 0, false, "a");
     expect(av.rig!.current).toBe("disguise");
     const body = av.rig!.root;
@@ -156,14 +158,125 @@ describe("avatar events drive the one-shots", () => {
   });
 
   it("a caught mouse plays its caught clip while the ghost appears", () => {
+    const scene = new THREE.Scene();
     const av = new Avatar("h2", "Mouse", 2, "mouse", kit);
+    scene.add(av.root);
     av.setPose(0, 0, 0, 0, Posture.standing);
     av.animate(0.016);
     const mouseBody = av.rig!.root;
     av.setKind("ghost");
     expect(av.rig!.kind).toBe("ghost");
-    expect(mouseBody.parent).toBe(av.root);
+    const holder = mouseBody.parent!;
+    expect(holder.parent).toBe(scene);
     for (let t = 0; t < 1.5; t += 0.1) av.animate(0.1);
-    expect(mouseBody.parent).toBeNull();
+    expect(holder.parent).toBeNull();
+  });
+});
+
+describe("review fixes: disguise reveal, caught body, airborne (living-hall-art)", () => {
+  const kit: AvatarKit = {
+    mouse: (c, b) => makeMouse(c, b),
+    seeker: (c, b, n) => makeSeeker(c, b, n ?? makeNet()),
+    ghost: (c, b) => makeGhost(c, b),
+    prop: () => {
+      const g = new THREE.Group();
+      g.add(new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.1), new THREE.MeshLambertMaterial()));
+      return g;
+    },
+    cheese: () => new THREE.Group(),
+  };
+  const scene = () => new THREE.Scene();
+
+  it("a disguise that already exists on the first snapshot is shown silently: no mouse, full-size prop", () => {
+    const s = scene();
+    const av = new Avatar("h9", "Mouse", 3, "mouse", kit);
+    s.add(av.root);
+    av.setPose(0, 0, 0, 0);
+    av.setDisguise("mug", 0, false, "a");
+    expect(av.rig!.root.visible).toBe(false);
+    expect(av.rig!.current).not.toBe("disguise");
+    expect(av.root.getObjectByName("disguiseModel")!.parent!.scale.x).toBe(1);
+    for (let t = 0; t < 0.4; t += 0.05) {
+      av.animate(0.05);
+      av.setDisguise("mug", 0, false, "a");
+      expect(av.rig!.root.visible).toBe(false);
+    }
+  });
+
+  it("a disguise seen long after the mouse was last seen plain is also silent (hidden in between)", () => {
+    let now = 0;
+    const av = new Avatar("h10", "Mouse", 3, "mouse", kit);
+    av.clock = () => now;
+    av.setDisguise(null, 0, false);
+    now = 5000;
+    av.setDisguise("jar", 0, false, "a");
+    expect(av.rig!.root.visible).toBe(false);
+  });
+
+  it("a rebuilt body under an existing disguise stays hidden", () => {
+    const av = new Avatar("h11", "Mouse", 3, "mouse", kit);
+    av.setDisguise("book", 0, false, "a");
+    av.setKind("seeker");
+    av.setKind("mouse");
+    expect(av.rig!.root.visible).toBe(false);
+  });
+
+  it("a caught disguised mouse is revealed for an observer who could see it, outside the avatar", () => {
+    const s = scene();
+    const av = new Avatar("h12", "Mouse", 3, "mouse", kit);
+    s.add(av.root);
+    av.setDisguise("mug", 0, false, "a");
+    const mouse = av.rig!.root;
+    av.setKind("ghost");
+    // The caught body plays in the scene, visible, the prop gone, even if the ghost is hidden.
+    const holder = mouse.parent!;
+    expect(holder.parent).toBe(s);
+    expect(mouse.visible).toBe(true);
+    expect(av.root.getObjectByName("disguiseModel")).toBeUndefined();
+    av.setVisible(false);
+    expect(holder.visible).toBe(true);
+    for (let t = 0; t < 1.5; t += 0.1) av.animate(0.1);
+    expect(holder.parent).toBeNull();
+  });
+
+  it("a mouse caught right after an observed disguise is shown at full size", () => {
+    const s = scene();
+    const av = new Avatar("h15", "Mouse", 3, "mouse", kit);
+    s.add(av.root);
+    av.setDisguise(null, 0, false);
+    av.setDisguise("mug", 0, false, "a");
+    for (let t = 0; t < 0.5; t += 0.05) av.animate(0.05);
+    const mouse = av.rig!.root;
+    expect(mouse.getObjectByName("pose")!.scale.x).toBeLessThan(0.2);
+    av.setKind("ghost");
+    for (let t = 0; t < 0.3; t += 0.05) av.animate(0.05);
+    expect(mouse.getObjectByName("pose")!.scale.x).toBeGreaterThan(0.95);
+  });
+
+  it("an observer who could not see the mouse gets no caught body", () => {
+    const s = scene();
+    const av = new Avatar("h13", "Mouse", 3, "mouse", kit);
+    s.add(av.root);
+    av.setVisible(false);
+    const mouse = av.rig!.root;
+    av.setKind("ghost");
+    expect(mouse.parent).toBeNull();
+    expect(s.children.length).toBe(1);
+  });
+
+  it("plays the jump clip from vertical motion, without a posture argument", () => {
+    const av = new Avatar("h14", "Mouse", 3, "mouse", kit);
+    av.setPose(0, 0, 0, 0);
+    av.animate(0.016);
+    for (let i = 1; i <= 5; i++) {
+      av.setPose(0, i * 0.06, 0, 0);
+      av.animate(0.016);
+    }
+    expect(av.rig!.current).toBe("jump");
+    for (let i = 0; i < 20; i++) {
+      av.setPose(0, 0.3, 0, 0);
+      av.animate(0.016);
+    }
+    expect(av.rig!.current).toBe("idle");
   });
 });

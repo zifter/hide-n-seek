@@ -14,6 +14,10 @@ export type AvatarKind = "mouse" | "seeker" | "ghost";
 
 /** Length of the disguise poof in seconds (the mouse's "disguise" clip). */
 const POOF_S = 0.35;
+/** A disguise counts as observed when the mouse was seen undisguised at most this long before. */
+const OBSERVED_MS = 250;
+/** Vertical speed above which a character plays its jump clip. */
+const AIRBORNE_VY = 0.6;
 
 function labelSprite(text: string, color: number): THREE.Sprite {
   if (typeof document === "undefined") return new THREE.Sprite();
@@ -114,6 +118,13 @@ export class Avatar {
   private lastSwing: number | null = null;
   /** Seconds left of the disguise poof (the mouse spins into the prop). */
   private poof = 0;
+  /** When this client last saw the mouse undisguised (ms, `clock`). */
+  private plainSeenAt = -Infinity;
+  /** Page clock (tests replace it). */
+  clock: () => number = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
+  /** Vertical speed estimate for the airborne clip (m/s), from the interpolated height. */
+  private vy = 0;
+  private lastY: number | null = null;
   /** The caught mouse's body playing its last clip while the ghost appears. */
   private leaving: { rig: CharacterRig; body: THREE.Object3D; left: number } | null = null;
 
@@ -166,18 +177,36 @@ export class Avatar {
 
   setKind(kind: AvatarKind): void {
     if (kind === this.kind) return;
-    // A caught mouse plays its "caught" clip while its ghost rises (rich-house-art D6).
     this.dropLeaving();
-    if (kind === "ghost" && this.kind === "mouse" && this.rig?.play("caught")) {
-      this.leaving = { rig: this.rig, body: this.body, left: this.rig.duration("caught") + 0.25 };
-      this.rig = null;
+    // A caught mouse plays its "caught" clip while its ghost appears (rich-house-art D6), but only
+    // for an observer who could see the mouse (its avatar was shown). The body moves out of the
+    // avatar into the scene, so hiding the ghost from this observer does not hide the clip; a
+    // disguised mouse is revealed for it (the prop drops), since the catch exposes it.
+    const canSee = this.root.visible && !!this.root.parent;
+    if (kind === "ghost" && this.kind === "mouse" && canSee && this.rig?.play("caught")) {
+      const holder = new THREE.Group();
+      this.root.updateMatrixWorld(true);
+      holder.matrixAutoUpdate = false;
+      holder.matrix.copy(this.root.matrixWorld);
+      holder.add(this.body);
+      this.body.visible = true;
+      this.root.parent!.add(holder);
+      this.leaving = { rig: this.rig, body: holder, left: this.rig.duration("caught") + 0.25 };
+      if (this.disguise) {
+        this.root.remove(this.disguise.mesh);
+        this.disguise = null;
+        this.poof = 0;
+      }
     } else {
       this.rig?.dispose();
       this.root.remove(this.body);
     }
     this.rig = null;
     this.kind = kind;
+    this.plainSeenAt = -Infinity;
     this.body = this.makeBody(kind, PALETTE[this.colorIndex] ?? 0xffffff);
+    // A rebuilt body under an existing disguise stays hidden (no one-frame reveal).
+    this.body.visible = !this.disguise;
     this.root.add(this.body);
     this.placeLabel();
   }
@@ -192,7 +221,7 @@ export class Avatar {
     (this.label.material as THREE.SpriteMaterial).depthTest = !throughWalls;
   }
 
-  setPose(x: number, y: number, z: number, yaw: number, posture: Posture): void {
+  setPose(x: number, y: number, z: number, yaw: number, posture: Posture = Posture.standing): void {
     this.root.position.set(x, y, z);
     this.root.rotation.y = yaw;
     this.posture = posture;
@@ -211,6 +240,10 @@ export class Avatar {
       this.speed = this.speed * 0.7 + v * 0.3;
     }
     this.last = { x: p.x, z: p.z };
+    // Airborne from the interpolated height (no posture needed: remove-crouch drops it from setPose).
+    if (this.lastY !== null) this.vy = this.vy * 0.5 + ((p.y - this.lastY) / dt) * 0.5;
+    this.lastY = p.y;
+    const airborne = this.posture === Posture.airborne || Math.abs(this.vy) > AIRBORNE_VY;
     if (this.swingStartAt !== this.lastSwing) {
       this.lastSwing = this.swingStartAt;
       if (this.swingStartAt !== null) this.rig.play("catch");
@@ -220,7 +253,7 @@ export class Avatar {
       if (this.disguise) this.disguise.mesh.scale.setScalar(Math.min(1, 1 - this.poof / POOF_S + 0.05));
       this.body.visible = this.poof > 0 || !this.disguise;
     }
-    this.rig.update(dt, { speed: this.speed, airborne: this.posture === Posture.airborne, carrying: !!this.cheese });
+    this.rig.update(dt, { speed: this.speed, airborne, carrying: !!this.cheese });
     if (this.leaving) {
       this.leaving.rig.update(dt, { speed: 0, airborne: false });
       this.leaving.left -= dt;
@@ -230,7 +263,7 @@ export class Avatar {
 
   private dropLeaving(): void {
     if (!this.leaving) return;
-    this.root.remove(this.leaving.body);
+    this.leaving.body.removeFromParent();
     this.leaving.rig.dispose();
     this.leaving = null;
   }
@@ -249,6 +282,9 @@ export class Avatar {
         this.outline = null;
       }
       this.body.visible = true;
+      // This client saw the mouse undisguised just now: a disguise that follows is a transition it
+      // observed (and may animate).
+      this.plainSeenAt = this.clock();
       return;
     }
     if (!this.disguise || this.disguise.kind !== kind || this.disguiseVariant !== variant) {
@@ -279,11 +315,15 @@ export class Avatar {
       tail.position.set(sx / 2 + 0.03, 0.012, 0);
       pivot.add(tail);
       this.root.add(pivot);
-      const fresh = !this.disguise;
+      // Animate only a transition this client observed: the mouse was seen undisguised in the
+      // previous update. A disguise that already exists when the avatar first appears (the
+      // seeker's first snapshot in the seeking phase, a rebuilt avatar) is shown silently, so the
+      // mouse is never revealed by the animation.
+      const observed = !this.disguise && this.clock() - this.plainSeenAt <= OBSERVED_MS;
       this.disguise = { kind, mesh: pivot, tail };
       this.wobbleTimes = [];
       // Taking a disguise: the mouse spins and shrinks while the prop grows in its place.
-      if (fresh && this.rig?.play("disguise")) {
+      if (observed && this.rig?.play("disguise")) {
         this.poof = POOF_S;
         pivot.scale.setScalar(0.05);
       }

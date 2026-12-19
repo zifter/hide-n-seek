@@ -9,12 +9,16 @@
 import * as THREE from "three";
 import { LIVING_HALL_DECOR } from "../../shared/art/decor";
 import { backSide, placeItem, type PartBounds } from "../../shared/art/placement";
-import type { InstanceDef, ZoneDef } from "../../shared/level/types";
+import { compileLevel } from "../../shared/level/compile";
+import type { InstanceDef, LevelDef, PropDef, ZoneDef } from "../../shared/level/types";
+import { QUALITY, type QualityLevel } from "../art/quality";
+import { gpuMemory } from "../art/stats";
+import { Fxaa } from "../art/post";
 import { PROP_SIZE, type PropKind } from "../../shared/constants";
 import { loadArt, type ArtPack } from "../art/assets";
 import { makeGhost, makeMouse, makeNet, makeSeeker, type CharacterRig, type ClipName } from "../art/characters";
 import { netSwingPose } from "../game/net";
-import { clonePartOf } from "../art/dress";
+import { clonePartOf, dressLevel } from "../art/dress";
 
 const q = new URLSearchParams(location.search);
 const mode = q.get("mode") ?? "sheet";
@@ -225,6 +229,16 @@ async function main(): Promise<void> {
   }
   if (mode === "net") {
     await netShots(pack);
+    w.__ready = true;
+    return;
+  }
+  if (mode === "netvis") {
+    await netOcclusion();
+    w.__ready = true;
+    return;
+  }
+  if (mode === "dressed") {
+    await dressedRoom(pack);
     w.__ready = true;
     return;
   }
@@ -453,6 +467,201 @@ async function netShots(pack: ArtPack): Promise<void> {
     renderer.render(scene, camera);
   };
   ((window as unknown as Record<string, unknown>).__time as (ms: number) => void)(-1);
+}
+
+/**
+ * How much the first-person net hides (?mode=netvis&which=after|before&quality=low|medium): a mouse
+ * stands on the floor right behind the bag at rest; for every 20 ms of a swing, the share of the
+ * mouse's pixels still visible with the net drawn, and the share of the screen centre (the middle
+ * 10% x 10%, where the seeker aims) the net covers. window.__result has the series and extremes.
+ */
+async function netOcclusion(): Promise<void> {
+  const which = q.get("which") ?? "after";
+  const ql = (q.get("quality") ?? "medium") as QualityLevel;
+  const qp = QUALITY[ql];
+  const legacyPath = "./legacy-net.ts";
+  const legacy = which === "before" ? ((await import(/* @vite-ignore */ legacyPath)) as { netModel(): THREE.Group; netSwingPose(n: THREE.Object3D, ms: number): void }) : null;
+  const net = legacy ? legacy.netModel() : makeNet();
+  const pose = (ms: number, now: number) => (legacy ? legacy.netSwingPose(net, ms) : netSwingPose(net, ms, now));
+  const dpr = Math.min(3, qp.maxDpr) * qp.renderScale;
+  renderer.setPixelRatio(dpr);
+  renderer.setSize(W, H);
+  renderer.setScissorTest(false);
+  renderer.setViewport(0, 0, W, H);
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x000000);
+  lights(scene);
+  const camera = new THREE.PerspectiveCamera(70, W / H, 0.05, 60);
+  camera.position.set(0, 0.9, 0);
+  camera.rotation.set(-0.12, 0, 0);
+  net.position.set(0.28, -0.32, -0.1);
+  net.scale.setScalar(0.8);
+  camera.add(net);
+  scene.add(camera);
+  pose(-1, 0);
+  camera.updateMatrixWorld(true);
+  // The bag's middle at rest, and the floor point straight behind it from the eye.
+  // (The old net's bag points forward from its hoop; the new one hangs under the hoop.)
+  const bagMid = (legacy ? new THREE.Vector3(0, 0, -1.2) : new THREE.Vector3(0, -0.22, -1.1)).applyMatrix4(net.matrixWorld);
+  const dir = bagMid.clone().sub(camera.position).normalize();
+  const tFloor = -camera.position.y / dir.y;
+  const mouse = makeMouse(0xff00ff);
+  const body = mouse.root.getObjectByName("body") as THREE.SkinnedMesh;
+  body.material = new THREE.MeshBasicMaterial({ color: 0xff00ff, toneMapped: false });
+  mouse.root.getObjectByName("blob")!.visible = false;
+  mouse.root.position.copy(camera.position.clone().addScaledVector(dir, tFloor));
+  mouse.root.position.y = 0;
+  mouse.update(0.3, { speed: 0, airborne: false });
+  scene.add(mouse.root);
+  const gl = renderer.getContext();
+  const size = renderer.getDrawingBufferSize(new THREE.Vector2());
+  const buf = new Uint8Array(size.x * size.y * 4);
+  const read = () => {
+    gl.readPixels(0, 0, size.x, size.y, gl.RGBA, gl.UNSIGNED_BYTE, buf);
+  };
+  const magenta = () => {
+    read();
+    let n = 0;
+    // Magenta, or magenta seen through a translucent veil (the old bag): still a readable mouse.
+    for (let i = 0; i < buf.length; i += 4) if (buf[i]! > 180 && buf[i + 2]! > 180 && buf[i + 1]! < Math.min(buf[i]!, buf[i + 2]!) * 0.62) n++;
+    return n;
+  };
+  const centre = () => {
+    read();
+    const x0 = Math.floor(size.x * 0.45), x1 = Math.ceil(size.x * 0.55), y0 = Math.floor(size.y * 0.45), y1 = Math.ceil(size.y * 0.55);
+    let n = 0;
+    let tot = 0;
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+      const i = (y * size.x + x) * 4;
+      tot++;
+      if (buf[i]! + buf[i + 1]! + buf[i + 2]! > 12) n++;
+    }
+    return n / tot;
+  };
+  const series: { ms: number; visible: number; centre: number }[] = [];
+  let now = 1000;
+  for (let ms = -100; ms <= 700; ms += 20) {
+    pose(ms, (now += 20));
+    net.visible = false;
+    mouse.root.visible = true;
+    renderer.render(scene, camera);
+    const all = magenta();
+    net.visible = true;
+    renderer.render(scene, camera);
+    const seen = magenta();
+    mouse.root.visible = false;
+    renderer.render(scene, camera);
+    const c = centre();
+    mouse.root.visible = true;
+    series.push({ ms, visible: all ? +(seen / all).toFixed(3) : 1, centre: +c.toFixed(3) });
+  }
+  pose(-1, (now += 20));
+  renderer.render(scene, camera);
+  const result = { which, quality: ql, mousePixels: series[0] ? magenta() : 0, minVisible: Math.min(...series.map((x) => x.visible)), restVisible: series[0]!.visible, maxCentre: Math.max(...series.map((x) => x.centre)), series };
+  (window as unknown as Record<string, unknown>).__result = result;
+  title.textContent = `Net occlusion (${which}, ${ql}): mouse behind the bag min ${Math.round(result.minVisible * 100)}% visible, centre covered at most ${Math.round(result.maxCentre * 100)}%`;
+}
+
+/** The living room and hall as a LevelDef (as in test/scripts/living-hall-art.test.ts), with props. */
+async function livingHallDef(): Promise<LevelDef> {
+  type Cluster = { id: string; zone: string; kind: PropKind; n: number; pos: [number, number, number]; artId: string; variants: string[] };
+  const L = (await (await fetch("/openspec/changes/redesign-house-level/layout/level-layout.json")).json()) as Omit<LevelDef, "props"> & { props: Cluster[] };
+  const Z = ["living", "hall"];
+  const zones = L.zones.filter((z) => Z.includes(z.id)).map((z) => ({ ...z, neighbours: z.neighbours.filter((n) => Z.includes(n)) }));
+  const onWall = (o: LevelDef["openings"][number]) => zones.some((z) => (o.wall === "x" ? (o.at === z.rect[0] || o.at === z.rect[2]) && o.span![1] > z.rect[1] && o.span![0] < z.rect[3] : (o.at === z.rect[1] || o.at === z.rect[3]) && o.span![1] > z.rect[0] && o.span![0] < z.rect[2]));
+  const nodes = L.nav.nodes.filter((n) => Z.includes(n.zone));
+  const ids = new Set(nodes.map((n) => n.id));
+  const props: PropDef[] = [];
+  for (const pc of L.props.filter((p) => Z.includes(p.zone))) {
+    for (let k = 0; k < pc.n; k++) {
+      const stack = pc.kind === "book" && pc.n > 2;
+      props.push({ id: `${pc.id}-${k}`, zone: pc.zone, kind: pc.kind, artId: pc.artId, variant: pc.variants[k % pc.variants.length]!, pos: stack ? [pc.pos[0], pc.pos[1] + k * 0.4, pc.pos[2]] : [pc.pos[0] + (k - (pc.n - 1) / 2) * 0.3, pc.pos[1], pc.pos[2]], yaw: 0 });
+    }
+  }
+  return {
+    id: "living-hall-preview",
+    version: 1,
+    formatVersion: 1,
+    floors: L.floors,
+    tiers: L.tiers,
+    zones,
+    instances: L.instances.filter((i) => Z.includes(i.zone)),
+    openings: L.openings.filter((o) => o.kind === "window" && o.floor === "ground" && o.span && onWall(o)),
+    stairs: L.stairs.filter((st) => st.floor === "ground" && zones.some((z) => (st.rect[0] + st.rect[2]) / 2 >= z.rect[0] && (st.rect[0] + st.rect[2]) / 2 <= z.rect[2] && (st.rect[1] + st.rect[3]) / 2 >= z.rect[1] && (st.rect[1] + st.rect[3]) / 2 <= z.rect[3])),
+    props,
+    lamps: [],
+    spots: L.spots.filter((sp) => Z.includes(sp.zone)),
+    nav: { nodes, moves: L.nav.moves.filter((m) => ids.has(m.from) && ids.has(m.to)) },
+  };
+}
+
+/** Phone views of the dressed rooms (seeker first person). */
+const PHONE_VIEWS: Record<string, { eye: [number, number, number]; at: [number, number, number] }> = {
+  "living-seeker": { eye: [0.4, 0.9, -1.6], at: [5.5, 0.5, -6.0] },
+  "living-seeker-east": { eye: [9.0, 0.9, -1.8], at: [2.0, 0.6, -6.5] },
+  "hall-seeker": { eye: [-4.6, 0.9, 3.0], at: [-4.6, 0.6, -0.6] },
+};
+
+/**
+ * The living room and hall dressed by the game's own dresser (dressLevel: static batches, props,
+ * decor, lights, quality settings) with 10 players (9 mice and the seeker's first-person net), at
+ * a phone's resolution (844 x 390 CSS px, device pixel ratio 3 capped by the quality), measured
+ * with the renderer's counters and the stats overlay's GPU accounting. window.__result has them.
+ */
+async function dressedRoom(pack: ArtPack): Promise<void> {
+  const ql = (q.get("quality") ?? "medium") as QualityLevel;
+  const qp = QUALITY[ql];
+  const def = await livingHallDef();
+  const map = compileLevel(def, "S");
+  const parts = dressLevel(def, map, pack, qp);
+  const scene = parts.scene;
+  const view = PHONE_VIEWS[q.get("view") ?? "living-seeker"]!;
+  const camera = new THREE.PerspectiveCamera(70, W / H, 0.05, 60);
+  camera.position.set(...view.eye);
+  camera.lookAt(...view.at);
+  const net = makeNet();
+  net.position.set(0.28, -0.32, -0.1);
+  net.scale.setScalar(0.8);
+  camera.add(net);
+  scene.add(camera);
+  // Nine mice spread over both rooms (two disguised as mugs, one carrying nothing special).
+  const spots: [number, number][] = [[2.4, -6.6], [4.6, -3.5], [6.9, -4.6], [1.3, -5.0], [8.0, -2.0], [5.0, -6.2], [-4.9, 1.6], [-3.6, 4.4], [-5.2, 4.6]];
+  spots.forEach(([x, z], i) => {
+    const m = parts.kit.mouse([0xe6194b, 0x3cb44b, 0xffe119, 0x4363d8, 0xf58231, 0x911eb4, 0x46f0f0, 0xf032e6, 0xbcf60c][i]!, i % 3 === 0);
+    m.root.position.set(x, 0, z);
+    m.root.rotation.y = i;
+    m.update(0.3, { speed: i % 2 ? 2.5 : 0, airborne: false });
+    scene.add(m.root);
+  });
+  const dpr = Math.min(3, qp.maxDpr) * qp.renderScale;
+  renderer.setPixelRatio(dpr);
+  renderer.setSize(W, H);
+  renderer.setScissorTest(false);
+  renderer.setViewport(0, 0, W, H);
+  renderer.shadowMap.enabled = qp.shadows !== "none";
+  renderer.shadowMap.autoUpdate = qp.shadows === "dynamic";
+  renderer.shadowMap.needsUpdate = true;
+  renderer.info.autoReset = false;
+  const fxaa = qp.aa === "fxaa" ? new Fxaa(renderer, scene, camera) : null;
+  const draw = () => (fxaa ? fxaa.draw() : renderer.render(scene, camera));
+  draw(); // the static shadow map renders once here
+  renderer.info.reset();
+  draw();
+  const size = renderer.getDrawingBufferSize(new THREE.Vector2());
+  const mem = gpuMemory(scene, { width: size.x, height: size.y, samples: qp.aa === "msaa" ? 4 : 1, extraTargets: fxaa ? 2 : 0, shadowMapSize: renderer.shadowMap.enabled ? qp.shadowMapSize : 0 });
+  const mb = (b: number) => +(b / (1024 * 1024)).toFixed(2);
+  const result = {
+    view: q.get("view") ?? "living-seeker",
+    quality: ql,
+    drawingBuffer: `${size.x}x${size.y}`,
+    drawCalls: renderer.info.render.calls,
+    triangles: renderer.info.render.triangles,
+    staticTriangles: parts.staticTriangles,
+    gpuMB: { textures: mb(mem.textures), geometry: mb(mem.geometry), renderTargets: mb(mem.renderTargets), shadow: mb(mem.shadow), total: mb(mem.total) },
+    counts: mem.counts,
+  };
+  (window as unknown as Record<string, unknown>).__result = result;
+  title.textContent = `Dressed ${result.view}, phone ${ql}: ${result.drawCalls} calls, ${Math.round(result.triangles / 1000)}k tris, GPU ${result.gpuMB.total} MB`;
 }
 
 void main().catch((e) => {

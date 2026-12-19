@@ -6,8 +6,8 @@
  },
  "catalogHash": "a370cdd05b7c779a2f9a40e151920c8a2183fdbc3939330d0c07d9b54fe0603e",
  "glb": {
-  "file": "kitchen.c8b2aaa9fb.glb",
-  "bytes": 528884
+  "file": "kitchen.01698e6994.glb",
+  "bytes": 516760
  },
  "ao": {
   "file": "kitchen-ao.f66f0e5889.bin",
@@ -449,18 +449,18 @@
     "min": [
      -1.9500000476837158,
      0.00005798364109810272,
-     -0.024994659872040793
+     -0.029517503086981506
     ],
     "max": [
      1.9500000476837158,
      1.0999420402007598,
-     0.024994659872040793
+     0.029517503086981506
     ]
    },
-   "triangles": 1332,
-   "vertices": 2630,
+   "triangles": 1008,
+   "vertices": 1982,
    "primitives": [
-    2630
+    1982
    ]
   },
   "gen:bin": {
@@ -609,10 +609,10 @@
      0.3999450666829432
     ]
    },
-   "triangles": 312,
-   "vertices": 492,
+   "triangles": 184,
+   "vertices": 300,
    "primitives": [
-    492
+    300
    ]
   },
   "gen:console_table": {
@@ -1237,10 +1237,10 @@
      0.20002135955028968
     ]
    },
-   "triangles": 324,
-   "vertices": 538,
+   "triangles": 196,
+   "vertices": 346,
    "primitives": [
-    538
+    346
    ]
   },
   "gen:shoes_black": {
@@ -1446,10 +1446,10 @@
      0.20001724926368228
     ]
    },
-   "triangles": 312,
-   "vertices": 492,
+   "triangles": 184,
+   "vertices": 300,
    "primitives": [
-    492
+    300
    ]
   },
   "gen:succulent": {
@@ -1542,10 +1542,10 @@
      0.15101048371980802
     ]
    },
-   "triangles": 424,
-   "vertices": 777,
+   "triangles": 412,
+   "vertices": 698,
    "primitives": [
-    777
+    698
    ]
   },
   "gen:wellies": {
@@ -2634,8 +2634,8 @@
   }
  },
  "totals": {
-  "triangles": 29044,
-  "geometryBytes": 887432,
+  "triangles": 28324,
+  "geometryBytes": 862264,
   "textureGpuBytes": 699050
  }
 }

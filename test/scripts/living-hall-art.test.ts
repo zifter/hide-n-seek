@@ -24,7 +24,7 @@ function layoutPath(): string {
   throw new Error("level-layout.json of redesign-house-level not found");
 }
 
-interface Layout extends Omit<LevelDef, "props" | "nav"> {
+interface Layout extends Omit<LevelDef, "props"> {
   props: { zone: string; kind: PropKind; artId: string; variants: string[] }[];
 }
 
@@ -32,9 +32,18 @@ const ZONES = ["living", "hall"];
 const layout = JSON.parse(readFileSync(layoutPath(), "utf8")) as Layout;
 const manifest = JSON.parse(readFileSync(ROOT + "public/assets/manifest.json", "utf8")) as Manifest;
 
-/** A level of just the living room and the hall: their zones and instances, no nav or spots. */
+/**
+ * A level of just the living room and the hall: their zones, instances, stairs, windows, hide and
+ * spawn spots, and the navigation between their nodes (52 moves). Doors and gaps to zones outside
+ * the fixture stay walls, so the collision and the drawn art agree about them.
+ */
 function livingHall(): LevelDef {
   const zones = layout.zones.filter((z) => ZONES.includes(z.id)).map((z) => ({ ...z, neighbours: z.neighbours.filter((n) => ZONES.includes(n)) }));
+  const onZoneWall = (o: LevelDef["openings"][number]) =>
+    zones.some((z) => (o.wall === "x" ? (o.at === z.rect[0] || o.at === z.rect[2]) && o.span![1] > z.rect[1] && o.span![0] < z.rect[3] : (o.at === z.rect[1] || o.at === z.rect[3]) && o.span![1] > z.rect[0] && o.span![0] < z.rect[2]));
+  const inZone = (x: number, z: number) => zones.some((zz) => x >= zz.rect[0] && x <= zz.rect[2] && z >= zz.rect[1] && z <= zz.rect[3]);
+  const nodes = layout.nav.nodes.filter((n) => ZONES.includes(n.zone));
+  const ids = new Set(nodes.map((n) => n.id));
   return {
     id: "living-hall-art",
     version: 1,
@@ -43,12 +52,12 @@ function livingHall(): LevelDef {
     tiers: layout.tiers,
     zones,
     instances: layout.instances.filter((i) => ZONES.includes(i.zone)),
-    openings: [],
-    stairs: [],
+    openings: layout.openings.filter((o) => o.kind === "window" && o.floor === "ground" && o.span && onZoneWall(o)),
+    stairs: layout.stairs.filter((st) => st.floor === "ground" && inZone((st.rect[0] + st.rect[2]) / 2, (st.rect[1] + st.rect[3]) / 2)),
     props: [],
     lamps: [],
-    spots: layout.spots.filter((s) => ZONES.includes(s.zone) && (s.kind === "seekerSpawn" || s.kind === "hiderSpawn")),
-    nav: { nodes: [], moves: [] },
+    spots: layout.spots.filter((sp) => ZONES.includes(sp.zone)),
+    nav: { nodes, moves: layout.nav.moves.filter((m) => ids.has(m.from) && ids.has(m.to)) },
   };
 }
 
@@ -59,11 +68,23 @@ describe("living room and hall art (living-hall-art)", () => {
     for (const d of LIVING_HALL_DECOR) expect(manifest.items[d.artId]?.variants[d.variant], d.id).toBeDefined();
   });
 
-  it("matches the layout's collision: bounds, decor rules and no false openings", async () => {
-    const scene = await levelArtScene(livingHall(), LIVING_HALL_DECOR);
-    expect(scene.items.length).toBe(livingHall().instances.length + LIVING_HALL_DECOR.length);
-    const { issues } = checkLevelArt(scene, ["medium"]);
+  it("matches the layout's collision at every quality: bounds, decor, gaps on every move, false openings, sightlines", async () => {
+    const def = livingHall();
+    expect(def.nav.moves.length).toBeGreaterThan(40);
+    expect(def.spots.filter((sp) => sp.kind === "hide").length).toBe(10);
+    expect(def.openings.length).toBe(3);
+    const scene = await levelArtScene(def, LIVING_HALL_DECOR);
+    expect(scene.items.filter((i) => i.kind === "solid" || i.kind === "decor").length).toBe(def.instances.length + LIVING_HALL_DECOR.length);
+    expect(scene.items.some((i) => i.kind === "arch")).toBe(true);
+    const { issues, sight } = checkLevelArt(scene, ["low", "medium", "high"]);
     expect(issues).toEqual([]);
+    for (const q of ["low", "medium", "high"]) expect(sight[q]!.segments).toBeGreaterThan(1000);
+  });
+
+  it("a soft decor item on a hide spot's sightlines fails the check (a clock moved onto the mantel spot)", async () => {
+    const decor = LIVING_HALL_DECOR.map((d) => (d.id === "lr-clock" ? { ...d, rect: [2.65, -7.92, 2.95, -7.8] as [number, number, number, number] } : d));
+    const { issues } = checkLevelArt(await levelArtScene(livingHall(), decor), ["medium"]);
+    expect(issues.some((i) => i.message.includes("lr-clock"))).toBe(true);
   });
 
   it("a deliberately wrong model fails the check (a sofa back stretched over the seat box)", async () => {

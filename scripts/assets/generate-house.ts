@@ -69,7 +69,7 @@ function tableLike(size: [number, number, number], top: number, leg: number, o: 
     if (o.turned) {
       const hgt = y1 - y0;
       b.lathe(cx, cz, [[r * 0.7, y0], [r * 0.85, y0 + 0.03], [r * 0.55, y0 + hgt * 0.35], [r * 0.95, y0 + hgt * 0.55], [r * 0.6, y0 + hgt * 0.75], [r, y0 + hgt * 0.88], [r, y1]], 6, leg);
-    } else b.softBox(cx, cz, r * 2, r * 2, y0, y1, leg, { corner: r * 0.4, bevel: 0 });
+    } else b.softBox(cx, cz, r * 2, r * 2, y0, y1, leg, { corner: r * 0.15, bevel: 0 });
   }
   if (o.apron) {
     // A thin apron under the top, inside the footprint and above mouse height (decor only).
@@ -365,8 +365,9 @@ function musicStack(): GenMesh[] {
 
 /**
  * The tall bookcase: back panel, two sides, boards at 0.4, 0.8, 1.2 and the top at 2.3, exactly
- * where the compiler puts them; slim books lean on the back panel and the side panels so the
- * shelves stay open for mice and the book disguise. 1.8 x 2.3 x 0.5 (local x along, back at -z).
+ * where the compiler puts them; books stand spine-out against the back panel, at most 4.5 cm deep,
+ * so every vertex stays within 5 cm of a collider and the shelves stay open for mice and the book
+ * disguise. 1.8 x 2.3 x 0.5 (local x along, back at -z).
  */
 function bookcase(): GenMesh[] {
   const b = new Builder();
@@ -392,12 +393,12 @@ function bookcase(): GenMesh[] {
     for (let i = 0; i < n; i++) {
       const th = 0.025 + rnd() * 0.02;
       const h = Math.min(0.24 + rnd() * 0.08, (lv === 1.2 ? 0.45 : 0.36) - 0.01);
-      const dd = 0.16 + rnd() * 0.04;
+      const dd = 0.035 + rnd() * 0.01;
       box(b, [x, lv, -D + t], [x + th, lv + h, -D + t + dd], cols[(i + Math.round(lv * 10)) % cols.length]!);
       x += th + 0.002;
     }
     // A short stack lying on its side at the right end.
-    for (let k = 0; k < 3; k++) box(b, [W - t - 0.24, lv + k * 0.035, -D + t], [W - t - 0.02, lv + (k + 1) * 0.035 - 0.002, -D + t + 0.17], cols[(k + 3) % cols.length]!);
+    for (let k = 0; k < 3; k++) box(b, [W - t - 0.24, lv + k * 0.035, -D + t], [W - t - 0.02, lv + (k + 1) * 0.035 - 0.002, -D + t + 0.045], cols[(k + 3) % cols.length]!);
   }
   return [b.m];
 }
@@ -505,16 +506,16 @@ function curtains(): GenMesh[] {
 /** Console table with turned legs and a drawer apron. 1.4 x 0.8 x 0.4 (table shape). */
 function consoleTable(): GenMesh[] {
   const b = tableLike([1.4, 0.8, 0.4], PAL.honey, PAL.darkWood, { turned: true, apron: PAL.wood });
-  for (const x of [-0.3, 0.3]) b.ball([x, 0.715, 0.165], [0.015, 0.015, 0.01], PAL.brass, 5, 3);
+  for (const x of [-0.3, 0.3]) b.ball([x, 0.728, 0.165], [0.012, 0.012, 0.01], PAL.brass, 5, 3);
   return [b.m];
 }
 
-/** Ceramic umbrella stand with two umbrellas and a cane. 0.3 x 0.6 x 0.3. */
+/** Glazed square umbrella stand with two umbrellas and a cane. 0.3 x 0.6 x 0.3. */
 function umbrellaStand(): GenMesh[] {
   const b = new Builder();
-  b.lathe(0, 0, [[0.13, 0], [0.15, 0.03], [0.15, 0.4], [0.14, 0.44], [0.145, 0.46]], 12, (i) => (i === 1 ? PAL.dustyBlue : PAL.cream), { capTop: false });
-  b.lathe(0, 0, [[0.145, 0.46], [0.13, 0.46], [0.13, 0.05]], 12, PAL.navy, { capTop: false, capBottom: false });
-  for (let k = 0; k < 3; k++) b.lathe(0, 0, [[0.151, 0.14 + k * 0.1], [0.151, 0.16 + k * 0.1]], 12, PAL.navy, { capTop: false, capBottom: false });
+  // A square glazed stand (it fills its square collider, so its corners hide what the server hides).
+  b.softBox(0, 0, 0.3, 0.3, 0, 0.46, PAL.cream, { corner: 0.03, bevel: 0.012, top: PAL.navy });
+  for (let k = 0; k < 3; k++) b.softBox(0, 0, 0.302, 0.302, 0.14 + k * 0.1, 0.16 + k * 0.1, PAL.dustyBlue, { corner: 0.03, bevel: 0 });
   // A furled red umbrella and a green one, crook handles, and a walking cane (all within 0.65).
   b.lathe(-0.04, 0.02, [[0.0, 0.3], [0.045, 0.38], [0.03, 0.5], [0.012, 0.56]], 8, PAL.terracotta, { capTop: true, capBottom: false });
   b.rod([-0.04, 0.56, 0.02], [-0.04, 0.6, 0.02], 0.008, 0.008, 5, PAL.darkWood);
@@ -554,13 +555,26 @@ function shoeRack(): GenMesh[] {
   return [b.m];
 }
 
-/** Banister: a solid string board to 0.3 (so the collider face reads solid), balusters, a rail. 3.9 long. */
+/**
+ * Banister: a closed, panelled balustrade (the collider is a solid 1.1 m block, so the art is solid
+ * too: no gaps between balusters that would show a mouse the server hides): a plinth, raised
+ * panels with turned-baluster reliefs, newel posts and a honey handrail. 3.9 long, 5 cm deep.
+ */
 function banister(): GenMesh[] {
   const b = new Builder();
   const L = 1.95;
-  box(b, [-L, 0, -0.025], [L, 0.3, 0.025], PAL.darkWood);
+  box(b, [-L, 0, -0.025], [L, 1.04, 0.025], PAL.cream);
+  box(b, [-L, 0, -0.027], [L, 0.12, 0.027], PAL.darkWood);
   b.softBox(0, 0, 3.9, 0.05, 1.04, 1.1, PAL.honey, { corner: 0.02, bevel: 0.015 });
-  for (let x = -L + 0.06; x < L - 0.02; x += 0.13) b.lathe(x, 0, [[0.015, 0.3], [0.02, 0.36], [0.012, 0.6], [0.02, 0.85], [0.014, 1.04]], 5, PAL.cream, { capTop: false, capBottom: false });
+  // Raised panels on both faces, 4 mm proud, with a relief of slim balusters.
+  for (const sz of [-1, 1]) {
+    const z0 = sz * 0.025;
+    const z1 = sz * 0.029;
+    for (let x = -L + 0.08; x < L - 0.3; x += 0.42) {
+      box(b, [x, 0.2, Math.min(z0, z1)], [x + 0.36, 0.95, Math.max(z0, z1)], PAL.paper);
+      for (const dx of [0.09, 0.18, 0.27]) box(b, [x + dx - 0.012, 0.26, Math.min(z0, z1) + sz * 0.0005], [x + dx + 0.012, 0.9, Math.max(z0, z1) + sz * 0.0005], PAL.wood);
+    }
+  }
   for (const s of [-1, 1]) b.softBox(s * (L - 0.025), 0, 0.05, 0.05, 0, 1.1, PAL.walnut, { corner: 0.005, bevel: 0.01 });
   return [b.m];
 }

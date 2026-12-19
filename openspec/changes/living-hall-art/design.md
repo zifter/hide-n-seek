@@ -90,36 +90,68 @@ and tone mapping. `npm run art:shots -- --out <dir>` drives it in headless Chrom
 GIF and MP4 (ffmpeg) to a folder outside the repository.
 
 ### D7. The net
-One SkinnedMesh with an alpha-tested material, so one draw call and no transparency sorting: a
-wooden handle (2.1 cm radius) with a striped grip wrap and a brass ferrule, a flat navy hoop (0.24
-m) that reads from above in first person and from the side in third person, a cloth rim band,
-and a deep bag (0.5 m) with a woven pattern from a 32 x 32 generated texture (lines alpha 1,
-cells alpha 0; the mipmaps average about 0.44, above the 0.3 alpha test, so from 8 m the bag
-reads as a solid pale shape instead of vanishing). The bag has its own bone with skin weights
-from 0 at the rim to 1 at the tip; a damped spring drives it from the hoop's world velocity, so it
-trails when the cat runs or swings and settles at rest. The swing: wind-up (raise and pull, ease
-out, `NET.windUpMs`), the sweep (down and across with a wrist roll, ease in-out, `NET.swingMs`),
-and a 180 ms follow-through; a pale alpha-blended whoosh ribbon follows the hoop during the sweep
-and fades in 140 ms. The same net is used in first person, by the fallback and by the cat rig.
-480 triangles.
+One SkinnedMesh with an alpha-tested, single-sided material, so one draw call, no transparency
+sorting and one weave layer between the eye and what is behind the bag: a wooden handle (2.1 cm
+radius) with a striped grip wrap and a brass ferrule, a flat navy hoop (0.24 m) that reads from
+above in first person and from the side in third person, a cloth rim band, and a deep bag (0.5 m)
+with a woven pattern from a 32 x 32 generated texture (one-texel threads, alpha 1, on 7 x 7 empty
+cells; nearest filtering when magnified keeps threads thin up close; the mipmaps average about
+0.23, above the 0.15 alpha test, so from 8 m the bag reads as a solid pale shape instead of
+vanishing). The bag has its own bone with skin weights from 0 at the rim to 1 at the tip; a damped
+spring drives it from the hoop's world velocity, so it trails when the cat runs or swings and
+settles at rest. The swing: wind-up (raise and pull, ease out, `NET.windUpMs`), the sweep (down
+and across with a wrist roll, ease in-out, `NET.swingMs`), and a 180 ms follow-through; a pale
+alpha-blended whoosh ribbon follows the hoop during the sweep and fades in 140 ms. The same net is
+used in first person, by the fallback and by the cat rig. 480 triangles. The net is client art
+only: the server's reach and line of sight (`seeker-tagging`, `src/shared/los.ts`) do not change.
+
+### D8. Review fixes (Astra, PR #12 at f7ea30e)
+- **Disguise reveal**: a disguise animates (the mouse spins into the prop) only when this client
+  saw the mouse undisguised in the previous 250 ms; a disguise that already exists when an avatar
+  first appears (the seeker's first snapshot in the seeking phase, `src/shared/view.ts`) or after
+  a rebuild is shown silently, and a rebuilt body under a disguise stays hidden.
+- **Caught body**: the caught clip plays only for an observer whose avatar of that mouse was
+  shown; the body moves into the scene, so hiding the ghost from that observer does not hide the
+  clip, and a disguised mouse is revealed for it (the prop drops).
+- **Airborne** comes from the interpolated vertical speed, so the jump clip keeps working when
+  `remove-crouch` drops the posture argument of `setPose`.
+- **Bounds against the union of colliders**: `assets:check-level` now checks every art vertex
+  against the nearest collider (5 cm), not only the enclosing box; the bookcase books stand at
+  most 4.5 cm deep against the back panel.
+- **The living room and hall with navigation**: the test fixture has the layout's 52 moves,
+  windows, stairs and hide spots; the art scene of the checks now includes doors and the inner
+  wall faces as the client draws them. This found and fixed decor on a hide spot and a drop (the
+  mantel clock), decor in front of cover (books, wellies), and two collider mismatches (the
+  banister is now a closed panelled balustrade, the umbrella stand square).
 
 ## Measurements
 
 | | Before (main) | After |
 |---|---|---|
-| Art pack GLB | 206 KB | 529 KB |
-| Pack triangles (all parts) | 10.6k | 29.0k |
-| Decoded geometry on the GPU | 255 KB | 887 KB |
-| Palette textures (GPU) | 699 KB | 699 KB |
-| Living room placed triangles | n/a | 11.4k (21 instances, 8 decor, 10 props) |
-| Hall placed triangles | n/a | 5.6k (8 instances, 6 decor) |
+| Art pack GLB | 206 KB | 517 KB |
+| Pack triangles (all parts) | 10.6k | 28.3k |
+| Living room / hall placed triangles | n/a | 11.4k / 4.9k |
 | Mouse / cat + net / ghost triangles | 1.0k / 2.2k + net / capsule | 1.9k / 2.9k / 1.3k |
 | Net draw calls | 3 | 1 (+1 trail only during the sweep) |
 
-Against the budgets of `rich-house-art` D9: per-file 2 MB and first-visit 8 MB hold (the size
-check passes); 150 draw calls and 300k visible triangles on Medium leave ample room (a room plus
-its neighbour is about 30k triangles); every character stays under 3k triangles. Device frame
-times are not measured here (`rich-house-art` 1.7 and 5.3 need the phones).
+Living room and hall dressed by the game's dresser (`dressLevel`), 9 mice and the seeker's
+first-person net, phone landscape 844 x 390 CSS px (`npm run art:shots`, `measurements.json`):
+
+| View | Quality | Buffer | Draw calls | Triangles | GPU textures / geometry / targets / shadow |
+|---|---|---|---|---|---|
+| living room, west | Low | 633 x 292 | 50 | 41k | 1.0 / 5.2 / 1.4 / 0 MB |
+| living room, east | Low | 633 x 292 | 55 | 46k | 1.0 / 5.2 / 1.4 / 0 MB |
+| hall | Low | 633 x 292 | 51 | 45k | 1.0 / 5.2 / 1.4 / 0 MB |
+| living room, west | Medium | 1266 x 585 | 52 | 41k | 1.0 / 5.2 / 11.3 / 4.0 MB |
+| living room, east | Medium | 1266 x 585 | 57 | 46k | 1.0 / 5.2 / 11.3 / 4.0 MB |
+| hall | Medium | 1266 x 585 | 53 | 45k | 1.0 / 5.2 / 11.3 / 4.0 MB |
+
+All well inside D9 of `rich-house-art` (150 draw calls, 300k triangles, 48 / 40 / 24 MB). The net
+in first person, with a mouse standing right behind the bag: before, 56-58% of the mouse visible
+(through a translucent veil), the screen centre up to 24-26% covered during the swing; after,
+51% visible at rest and at least 42% through the swing (behind the hoop and handle as well), the
+centre at most 7-9% covered. Frame times on the reference phones are still not measured
+(`rich-house-art` 1.7 and 5.3 need the devices).
 
 ## Risks / Trade-offs
 

@@ -1,6 +1,6 @@
 // The seeker's butterfly net (seeker-tagging; rich-house-art D6; living-hall-art D7), used in first
 // person, by the gray-box fallback and by the cat rig. One draw call: a SkinnedMesh with an
-// alpha-tested material: a wooden handle with a grip wrap and a brass ferrule, a round navy hoop lying
+// alpha-tested, single-sided material (one weave layer between the eye and what is behind): a wooden handle with a grip wrap and a brass ferrule, a round navy hoop lying
 // flat (opening up, readable from above in first person and from the side in third person) and a
 // deep soft bag hanging under it with a woven mesh pattern. The bag has its own bone and sways
 // with a damped spring when the net moves; a short whoosh trail follows the hoop during the sweep.
@@ -19,17 +19,18 @@ export const NET_SHAPE = {
 const HOOP_C = new THREE.Vector3(0, 0, -(NET_SHAPE.handle + NET_SHAPE.hoopR));
 
 /**
- * The weave: a tileable 32 x 32 RGBA texture, cream lines (alpha 1) on empty cells (alpha 0).
- * Mipmaps average it to about 0.4 alpha, above the 0.3 alpha test, so the bag reads as a solid
- * pale shape from far away (8 m and more) instead of vanishing. Texel (0..1, 0..1) is a line
- * crossing: the solid parts map their UVs there and get their colour from vertex colours.
+ * The weave: a tileable 32 x 32 RGBA texture, one-texel cream lines (alpha 1) on empty 7 x 7 cells
+ * (alpha 0), so up close about three quarters of the bag is see-through (a mouse behind it in
+ * first person stays visible). Mipmaps average it to about 0.23 alpha, above the 0.15 alpha test,
+ * so from far away (8 m and more) the bag reads as a solid pale shape instead of vanishing. Texel
+ * (0, 0) is a line crossing: the solid parts map their UVs there and take vertex colours.
  */
 let weave: THREE.DataTexture | null = null;
 export function weaveTexture(): THREE.DataTexture {
   if (weave) return weave;
   const n = 32;
   const cell = 8;
-  const line = 2;
+  const line = 1;
   const data = new Uint8Array(n * n * 4);
   for (let y = 0; y < n; y++)
     for (let x = 0; x < n; x++) {
@@ -42,15 +43,21 @@ export function weaveTexture(): THREE.DataTexture {
     }
   weave = new THREE.DataTexture(data, n, n, THREE.RGBAFormat);
   weave.wrapS = weave.wrapT = THREE.RepeatWrapping;
-  weave.magFilter = THREE.LinearFilter;
+  // Nearest when magnified keeps each thread one texel wide (a linear filter with the low alpha
+  // test would fatten threads up close and hide what is behind the bag).
+  weave.magFilter = THREE.NearestFilter;
   weave.minFilter = THREE.LinearMipmapLinearFilter;
   weave.generateMipmaps = true;
+  // Keeps the threads thin at grazing angles (three clamps it to what the GPU supports).
+  weave.anisotropy = 4;
   weave.colorSpace = THREE.SRGBColorSpace;
   weave.needsUpdate = true;
   return weave;
 }
 
 const SOLID_UV = 0.5 / 32;
+/** Alpha test of the net material (below the weave's mean alpha of about 0.23). */
+export const NET_ALPHA_TEST = 0.15;
 
 interface Part {
   geo: THREE.BufferGeometry;
@@ -81,7 +88,7 @@ function bagGeometry(): THREE.BufferGeometry {
     const y = pos.getY(i);
     const t = -y / d;
     pos.setZ(i, pos.getZ(i) + t * t * 0.12);
-    uv.setXY(i, uv.getX(i) * 4, uv.getY(i) * 2);
+    uv.setXY(i, uv.getX(i) * 3, uv.getY(i) * 1.5);
   }
   g.translate(HOOP_C.x, HOOP_C.y, HOOP_C.z);
   g.computeVertexNormals();
@@ -141,7 +148,7 @@ export function makeNet(): THREE.Group {
     geos.push(g);
   }
   const merged = mergeAll(geos);
-  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, map: weaveTexture(), alphaTest: 0.3, side: THREE.DoubleSide });
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, map: weaveTexture(), alphaTest: NET_ALPHA_TEST, side: THREE.FrontSide });
   const mesh = new THREE.SkinnedMesh(merged, mat);
   mesh.name = "netMesh";
   mesh.frustumCulled = false;

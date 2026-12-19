@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { NET } from "../../src/shared/constants";
-import { NET_SHAPE, makeNet, netSwingPose, netTriangles, swingAngles, weaveTexture } from "../../src/client/game/net";
+import { NET_ALPHA_TEST, NET_SHAPE, makeNet, netSwingPose, netTriangles, swingAngles, weaveTexture } from "../../src/client/game/net";
 
 const st = (net: THREE.Object3D) => net.userData.net as { pivot: THREE.Group; bagBone: THREE.Bone; trail: THREE.Mesh; sway: THREE.Vector2 };
 const meshes = (o: THREE.Object3D) => {
@@ -45,14 +45,15 @@ describe("the butterfly net (living-hall-art D7)", () => {
     expect(rimW).toBeGreaterThan(0.95);
   });
 
-  it("the weave stays visible from far away: its mean alpha is above the alpha test", () => {
+  it("the weave is mostly open up close and stays visible from far away (mean alpha above the alpha test)", () => {
     const t = weaveTexture();
     const d = t.image.data as Uint8Array;
     let a = 0;
     for (let i = 3; i < d.length; i += 4) a += d[i]!;
     const mean = a / (d.length / 4) / 255;
-    expect(mean).toBeGreaterThan(0.3);
-    expect(mean).toBeLessThan(0.7);
+    expect(mean).toBeGreaterThan(NET_ALPHA_TEST);
+    // At least 70% of the texels are empty: a mouse behind the bag shows through.
+    expect(mean).toBeLessThan(0.3);
   });
 
   it("swing: wind-up, sweep and follow-through, then rest; the trail shows only during the sweep", () => {

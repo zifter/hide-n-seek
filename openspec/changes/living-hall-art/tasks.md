@@ -19,3 +19,11 @@
 ## 4. Review media
 
 - [x] 4.1 Dev preview page and `npm run art:shots`: contact sheets of every catalog group, turntables, the character clip video and room mock-ups at mouse and seeker height, written outside the repository
+
+## 5. Review fixes (Astra, PR #12 at f7ea30e)
+
+- [x] 5.1 Disguise transitions animate only when observed; existing disguises and rebuilt bodies stay hidden; verify the regression tests in `test/client/characters.test.ts`
+- [x] 5.2 Caught body for observers who could see the mouse, revealed if disguised, outside the avatar; airborne from vertical speed without the posture argument; verify the avatar tests
+- [x] 5.3 Bounds check against the union of colliders (fixture: books between shelves) and the bookcase books recessed; verify `test/scripts/check-level.test.ts` and `assets:check-level`
+- [x] 5.4 Living room and hall fixture with navigation, windows, stairs and hide spots; doors and wall faces in the art scene; verify `test/scripts/living-hall-art.test.ts` at Low, Medium and High
+- [x] 5.5 Phone measurements in the dressed rooms and the first-person net occlusion probe; verify `measurements.json` in the review media and the numbers in design Measurements
