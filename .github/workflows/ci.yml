@@ -36,6 +36,8 @@ jobs:
         run: npm ci
       - name: Level validator and contract stamp
         if: steps.level-cache.outputs.cache-hit != 'true' || github.ref == 'refs/heads/main'
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
         run: npm run level:check && echo ok > .level-check-ok
       - name: Level validator skipped (no level input changed since a green run)
         if: steps.level-cache.outputs.cache-hit == 'true' && github.ref != 'refs/heads/main'
