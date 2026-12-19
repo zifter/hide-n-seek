@@ -185,16 +185,18 @@ Every screen lists its states; strings are in RU/EN dictionaries (D8).
    «Войти». States: creating, not found, rate limited, network error.
 5. **Contestant card** (join form, also reached by a link): the room code, a live contestant
    card that shows the chosen color dot and name, name field ("Как тебя зовут?", max 16), 12 scarf swatches, "Войти в комнату". Errors
-   inline under the field. Color rules follow `add-solo-bots` (game-rooms "Player colors with
-   bots"): only colors held by humans are locked (crossed, with the owner's name); a color held
-   only by a bot stays selectable and shows a small bot mark with the note "бот возьмёт другой
-   цвет". Swatches are 6 per row from 420 px of width and 4 per row below, each at least 48 px,
-   so the form fits a 360 px phone. States from the room lookup and the join answer:
-   - round running: "Идёт раунд — посмотришь его и сыграешь со следующего";
-   - room full only because of bots, between rounds: "Один бот уступит тебе место";
-   - room full only because of bots, mid-round: "Ты займёшь место бота после раунда" (restricted
-     spectator with a reservation);
-   - room full (10 humans, or 3 reservations already): the "room full" error card (D4.21);
+   inline under the field. Color rules: the form locks exactly the colors the room lookup
+   reports as taken (`takenColors`); which colors count as taken, including the human-only rule of
+   `add-solo-bots`, is the server's decision, so the form needs no bot or owner data. Swatches are
+   6 per row from 420 px of width and 4 per row below, each at least 48 px, so the form fits a
+   360 px phone. States from the room lookup and the join answer:
+   - round running: "Идёт выпуск — посмотришь из зала и сыграешь в следующем";
+   - room full: the "room full" error card (D4.21) from the join answer, whatever the reason;
+   - a join into a room that was full only because of bots needs nothing before the join: the
+     lobby feed shows the bot leaving (D4.6), and mid-round the player is a restricted spectator
+     (D4.23) like any late joiner. The lookup has no bot, owner or reservation fields today
+     (`engine.lookup()` returns phase, player count, taken colors and level), and this change adds
+     none;
    - direct link: the art starts loading here (house-art "Loading with a fallback"), shown as a
      thin LED bar under the card with the percentage, "Пробуем ещё раз (1/2)" on a retry
      and, after the second failed retry, "Мебель не загрузилась — сыграем в коробках" without
@@ -210,8 +212,8 @@ Every screen lists its states; strings are in RU/EN dictionaries (D8).
      with "боты тоже ищут". While reservations exist, "+" is disabled with "Сначала зайдут
      ждущие игроки". Controls are drawn only for the host; a request the server ignores leaves
      the shown value unchanged at the next room state.
-   - **Bot replacement**: when a human takes a bot's place, the feed shows "Пуговка уступает
-     место: Саша"; when a human takes a bot's color, the bot's stripe changes color in place.
+   - **Bot replacement**: the UI infers nothing; it shows the existing leave and join notices
+     (the bot leaving, the human joining) and redraws colors from the next room state.
    - **Host migration**: when the host changes (grace expired, `advance` host event), the panel
      and the start/next buttons appear for the new host and disappear for the old one at the
      next room state, open host menus close, and the feed shows "Теперь хозяин: Саша".
@@ -245,34 +247,39 @@ Every screen lists its states; strings are in RU/EN dictionaries (D8).
     magenta warning bug at 2/3 cheese («Ещё один сыр — и чемпион теряет пояс!»); item buttons at
     the bottom (desktop: «1-5 выбрать · Q/ПКМ применить», count badge; touch: item button above
     the net button, swipe to switch).
-13. **HUD, ghost**: the role bug «ВЫБЫЛ: ПРИЗРАК» in ghost blue, a light blue edge tint, the hint
+13. **HUD, ghost**: the role bug «ВНЕ ИГРЫ: ПРИЗРАК» in ghost blue, a light blue edge tint, the hint
     bug «Шали рядом с котом — зал любит хаос», prank button with a cooldown ring, up/down on touch;
     the top bar stays so ghosts can follow the score.
 14. **Catch moment** (everyone still playing, including the cat): a lemon starburst pops at the
     upper center for 0.9 s with «В САЧКЕ!» and the names caught by that swing, from the server's
     `caught` message: one name («ПУГОВКА ВЫБЫВАЕТ»), two («ПУГОВКА И MAX ВЫБЫВАЮТ»), or more («В
-    САЧКЕ СРАЗУ ТРОЕ!»), plus «…и сыр вернулся!» when the message says a carrier was caught. A
+    САЧКЕ СРАЗУ ТРОЕ!»), plus «…и сыр выпал!» when the message says a carrier was caught (the server
+    drops the carried piece where the mouse was caught). A
     bottom bug shows the audience («ЗАЛ: «ОООО!» · ОСТАЛОСЬ 3»). It shows no points: catch and
     carrier points are credited only at the round end. The starburst sits in the upper third, away
-    from the reticle and the controls, and never takes input. 12 confetti pieces burst from the
+    from the reticle and the controls, and never takes input. 10 confetti pieces burst from the
     starburst (D7). The cat also gets a 40 ms vibration. The mice-left count drops per caught mouse.
-15. **Caught, mouse → ghost («ПОВТОР»)**: input stops; the view freezes for 0.3 s with a «В
-    САЧКЕ!» starburst; then the local catch replay plays (D17) under the «▶ ПОВТОР» bug: 1.2 s of
-    the last moments before the catch, at 0.5x speed, from a broadcast camera; then a wipe opens
-    the ghost view with a panel «ТЫ ВЫБЫВАЕШЬ — НО НЕ ИЗ ШОУ: летай сквозь стены и шали рядом с
-    котом» for 2 s. Ghost controls are live 1.6 s after the catch at the latest: the replay is cut
-    short if needed, and any tap skips it. Reduced motion: no replay and no starburst motion; one
-    150 ms crossfade to the ghost view with the panel.
+15. **Caught, mouse → ghost («ПОВТОР»)**: from the catch the player has no mouse body (the server
+    made them a ghost), and ghost controls go live at 1.6 s at the latest. Timeline: 0-0.3 s freeze
+    with the «В САЧКЕ!» starburst; 0.3-1.5 s the local catch replay (D17) under the «▶ ПОВТОР»
+    bug: the last 0.6 s before the catch played at 0.5x (1.2 s of wall time) from a broadcast
+    camera; 1.5-1.6 s a wipe opens the ghost view, and ghost controls are live; then a panel «ТЫ
+    ВЫБЫВАЕШЬ — НО НЕ ИЗ ШОУ: летай сквозь стены и шали рядом с котом» shows for 2 s without
+    blocking input. Any tap skips straight to the ghost view with controls live. Reduced motion:
+    no replay and no starburst motion; one 150 ms crossfade to the ghost view at 0.3 s.
     **Terminal results win**: if the same server update (or one arriving before the ghost view
     opens) ends the round, the ghost entry is cancelled: the freeze may finish, the replay and the
     ghost panel are skipped, and the round-end banner and results follow at once. Any phase
     moment still running when results arrive is finished in its final state and removed.
-16. **Round end**: the world freezes, a striped wipe brings in a banner with the outcome, 1.2 s,
-    then the results. Outcomes (shared `Outcome`): `seeker` «ЧЕМПИОН СОХРАНЯЕТ ПОЯС!», `hiders`
-    «МЫШИ ПОБЕДИЛИ!», `cheese` «СЫРНАЯ ПОБЕДА!», `none` «ВСЕ УЧАСТНИКИ СБЕЖАЛИ. ПОБЕДИТЕЛЯ НЕТ»,
-    `abandoned` «ЧЕМПИОН УШЁЛ СО СЦЕНЫ. ПОБЕДИТЕЛЯ НЕТ», `cold` «ТЕХНИЧЕСКИЙ ПЕРЕРЫВ: РАУНД
-    ПРЕРВАН» (no points and no coins). If the last catch ended the round, its replay (D17) plays
-    in the banner as «▶ ФИНАЛЬНЫЙ МОМЕНТ» for every player who has the data, 1.5 s, skippable.
+16. **Round end**: the world freezes, a striped wipe (240 ms) brings in a banner with the outcome,
+    and the results open 1.6 s after the round end at the latest (any tap opens them at once).
+    Outcomes (shared `Outcome`): `seeker` «ЧЕМПИОН СОХРАНЯЕТ ПОЯС!», `hiders` «МЫШИ ПОБЕДИЛИ!»,
+    `cheese` «СЫРНАЯ ПОБЕДА!», `none` «ВСЕ УЧАСТНИКИ СБЕЖАЛИ. ПОБЕДИТЕЛЯ НЕТ», `abandoned`
+    «ЧЕМПИОН УШЁЛ СО СЦЕНЫ. ПОБЕДИТЕЛЯ НЕТ», `cold` «ТЕХНИЧЕСКИЙ ПЕРЕРЫВ: РАУНД ПРЕРВАН» (no
+    points and no coins). If the last catch or the last delivery ended the round and this client
+    has replay data for it (D17), the banner sits over «▶ ФИНАЛЬНЫЙ МОМЕНТ»: the last 0.68 s of
+    the buffer at 0.5x, filling the 1.36 s after the wipe; otherwise the banner just holds.
+    Restricted spectators always get the banner without a replay (owner decision).
 17. **Results («Табло» and «Церемония»)**: the outcome title in the wordmark style with
     confetti; on the left the scoreboard panel «ТАБЛО · РАУНД 3»: my row first and highlighted
     (lemon) with my round total only («+10»), then all players sorted by round points with color
@@ -369,8 +376,10 @@ Every screen lists its states; strings are in RU/EN dictionaries (D8).
 On by default (owner decision), with a «Вибрация» switch in settings. It uses the Vibration API
 where it exists (Android browsers; iOS Safari has none, so the switch is hidden there). Patterns:
 button press 8 ms, last 5 seconds of hiding 10 ms per tick, own catch as the cat 40 ms, being
-caught 20-40-20 ms, round win 30-60-30 ms. At most one pattern per 250 ms. Haptics are independent
-of reduced motion, and never carry information that is not also shown.
+caught 20-40-20 ms, round win 30-60-30 ms. At most one pattern per 250 ms. Decision: haptics are controlled
+only by the «Вибрация» switch and are not suppressed by reduced motion (vibration is not on-screen
+motion; players who want neither turn both off). They never carry information that is not also
+shown.
 
 ### D7. Motion system
 
@@ -387,7 +396,7 @@ of reduced motion, and never carry information that is not also shown.
     in 240 ms; the new screen is revealed behind it. Used between menu screens, at «ИЩИ!» and at
     the round end. One layer, transform only.
   - Starburst: one SVG polygon, scale 0.4 → 1 with a 6° turn in 200 ms, hold, fade out 150 ms.
-  - Confetti: at most 12 DOM pieces for a catch and 36 for results, each a small rotated
+  - Confetti: at most 10 DOM pieces for a catch and 24 for results (D7 slots), each a small rotated
     rectangle animated with one WAAPI keyframe set (fall and spin), 900 ms, removed at the end.
     No canvas, no physics.
   - LED flip: digits change with a 100 ms vertical squash.
@@ -396,14 +405,29 @@ of reduced motion, and never carry information that is not also shown.
   finishes all running transitions at once and starts from the final state, so double taps never
   stack.
 - Phase moments (reveal, «КОТ ПРОСНУЛСЯ!», «ИЩИ!», catch, caught → ghost, round end) are timed
-  overlays that never take input away from the game except during the caught freeze and replay
-  (input stopped at most 0.7 s for the freeze; the replay only plays for a player who has already
-  lost control of the body, and ghost controls are live within 1.6 s).
+  overlays that never take input away from a player who controls a body. The caught player has no
+  body from the catch on; their freeze is at most 0.3 s and ghost controls are live within 1.6 s
+  (D4.15). The round end opens the results within 1.6 s (D4.16).
+- Animation slots (a fixed pool; a request beyond its slot reuses or skips, never queues):
+
+  | Context | Slots | Use |
+  |---|---|---|
+  | Round, HUD | 3 | LED flip, one ring pulse, one feed bug entering |
+  | Round, moment | 13 | starburst 1, crowd bug 1, confetti 10, banner or wipe 1 |
+  | Results | 36 | title 1, rows 5 (staggered), award cards 3, confetti 24, jolt 1, buttons 2 |
+  | Title and menus | 20 | wordmark punch 1, bulb chase 1 (one background animation), screen wipe 1, buttons 2, confetti 15 on «В эфир» |
+
+  Overlapping catches share the moment slots: a new `caught` message while a starburst is up
+  restarts the same starburst with the merged names («В САЧКЕ СРАЗУ ТРОЕ!»), keeps its confetti
+  running and adds none. A phase moment that starts during another one finishes the older one in
+  its final state first. The HUD slots are never taken by moments, so the timer keeps flipping.
 - Per-frame budget on the reference phone (Galaxy A52 class): during a phase moment the
   interface's own work (animation setup, style changes, confetti) stays under 1.0 ms per frame
-  median and never adds a long frame over 50 ms; at most 16 animated elements at once during a
-  round (36 on results, when the 3D view is static and dimmed). Measured with `__nooksDebug`
-  (D14) and in the browser test with CPU throttling 4x.
+  median, its 95th percentile under 2.0 ms, and it never adds a frame over 50 ms; at most 16
+  animated elements at once during a round (3 + 13 slots). Measured per moment, not as a rolling
+  average: the probe tags every frame with the moment that is running and reports, per moment
+  kind, the sample count, median, p95 and maximum interface time and the maximum whole-frame time
+  (D14), plus the same for frames without a moment.
 - No camera shake during play for anyone still in control; a 2-frame screen jolt only on the
   results title.
 - Reduced motion: when `prefers-reduced-motion: reduce` or the setting says so, every movement
@@ -518,19 +542,21 @@ Dedicated CI limits (enforced by `npm run size:check`, which CI already runs):
 | HTML with boot splash (Brotli) | ≤ 3.5 KB | 0.2 KB | `size:check` category `html` lowered (CI) |
 | Fonts | 0 bytes | 0 | category `fonts` (CI) |
 | Title stills (WebP) | ≤ 130 KB | none | `size:check` category `ui-images` (CI) |
-| Interface work during a phase moment (reference phone) | ≤ 1.0 ms per frame median, no frame over 50 ms added | none | `__nooksDebug.hudStats()` on phones; browser test with 4x CPU throttling (CI) |
-| Animated elements at once | ≤ 16 in a round, ≤ 36 on results | none | motion inventory test and browser test counting `document.getAnimations()` (CI) |
+| Interface work during a phase moment (reference phone) | ≤ 1.0 ms median and ≤ 2.0 ms p95 per frame over moment-tagged frames only, no frame over 50 ms added (maximum reported) | none | `__nooksDebug.hudStats()` on phones; browser test with 4x CPU throttling (CI) |
+| Animated elements at once | ≤ 16 in a round (3 HUD + 13 moment), ≤ 36 on results, ≤ 20 on the title | none | motion inventory test and browser test counting `document.getAnimations()` (CI) |
 | Replay buffer | ≤ 2.5 s, ≤ 32 KB | none | unit test |
 | HUD work per frame on the reference phone | ≤ 0.5 ms median | not measured (text HUD) | production build with `?debug=1`: `window.__nooksDebug.hudStats()` over a 3-minute round; playtest table |
 | DOM writes per second in a round (no input) | ≤ 30 | not measured | unit test with a fake clock over a simulated round view (CI) |
 | Screen transition | ≤ 240 ms | none | unit test over the motion inventory (CI) |
-| Phase moments | ≤ 1.6 s each, input never blocked over 0.7 s | none | unit test over the motion inventory (CI) |
+| Phase moments | ≤ 1.6 s each; caught freeze ≤ 0.3 s, ghost controls ≤ 1.6 s; results ≤ 1.6 s after the round end | none | unit test over the motion inventory (CI) |
 | Touch targets | ≥ 48 px, primary ≥ 76 px | 48-92 px | browser test on real layout (CI, D15) |
 | Text contrast | ≥ 4.5:1 | ~12:1 (light on dark) | token contrast test (CI) |
 
 `window.__nooks` stays development-only (`main.ts`). For measurements on phones with production
 builds, the debug flag (D11) exposes a small read-only probe `window.__nooksDebug` with
-`hudStats()` (median and p95 HUD time and DOM writes over the last 600 frames) and the existing
+`hudStats()` (per tag: no moment, catch, caught, round end, results, title; for each the frame
+count, median, p95 and maximum interface time, the maximum whole-frame time and DOM writes per
+second, kept for the whole session, not a rolling window) and the existing
 graphics `stats()`. Without the flag it does not exist (tested on the production build).
 
 The phone reference devices are the ones in `docs/playtest.md` (Galaxy A52 class, iPhone 11).
@@ -559,8 +585,9 @@ Unit tests (Vitest, happy-dom, in CI):
     ghost view; results arriving during any phase moment finish it;
   - results for every `Outcome` including `none`, `abandoned`, `cold`; coin chips only for
     eligible players; aggregate totals only;
-  - join form: human-held colors locked, bot-held colors selectable, full-with-bots notes,
-    3-reservations rejection, direct-link art progress, retry and fallback with a failing loader.
+  - join form: exactly the lookup's `takenColors` locked, the "room full" card for any full
+    rejection (including 3 reservations), direct-link art progress, retry and fallback with a
+    failing loader.
 - Replay: the buffer stores only rendered entities and drops samples older than 2.5 s; a catch
   with no samples for the caught mouse shows the banner only; the replay is cut at the 1.6 s
   hand-over, skipped by a tap and with reduced motion; restricted spectators never get one.
@@ -602,8 +629,8 @@ Dependencies (checked before each group starts, recorded in its PR):
 - **`add-solo-bots` tasks 2.2 and 3.1-3.3** (room state fields for bots, protocol messages
   `setBots`, `setSeekerMode` and `nextRound { settings? }`, bots in rooms with colors and
   replacement, solo setup, seeker modes) must be merged before the UI for the solo setup with
-  difficulty and take turns (2.4), host room controls in the lobby (2.6) and on results (4.1),
-  bot color marks and full-room notes on the join form (2.5). Today `shared/protocol.ts` has no
+  difficulty and take turns (2.4), and host room controls in the lobby (2.6) and on results (4.1).
+  The join form needs no G2 data (D4.5). Today `shared/protocol.ts` has no
   bot commands. Parts of those screens that do not need them (layout, code, players, start)
   may ship first behind the absence of the fields.
 
@@ -620,25 +647,42 @@ Implemented in four PRs after approval, each green in CI and reviewable alone:
 
 ### D17. Catch replay (client-side, no new server data)
 
-- Source: every client keeps a ring buffer of the last 2.5 s of the render states it already
-  draws, sampled at 20 Hz after interpolation: for each avatar it renders, position, yaw, pitch,
-  animation state, disguise prop and variant, and carried cheese; plus local net swing and catch
-  events. Only data this client already received is stored, so the replay can never show
-  something the player was not allowed to see (restricted spectators have no hider states and get
-  no replay; the cat's client has only what the cat's view received).
-- Cost: about 10 avatars x 50 samples x 48 bytes = 24 KB of memory, a few array writes per frame;
-  no server work, no protocol change, no extra bandwidth. Rendering a replay frame costs the same
-  as a normal frame (same scene, a different camera, avatars posed from the buffer while live
-  snapshots keep being applied to the hidden live state).
-- Camera: a broadcast camera at a fixed offset (2.2 m back, 1.4 m up) from the midpoint between the
-  cat and the caught mouse, using the same wall collision as the hider camera, moving slowly
-  sideways. 1.2 s of buffer at 0.5x speed fills about 1.2 s after the freeze.
-- Where it plays: (1) for the caught player, between the freeze and the ghost view (D4.15), since
-  that player has no control of the body anyway; (2) for every player at the round end when the
-  last catch or the last delivery ended the round («ФИНАЛЬНЫЙ МОМЕНТ», D4.16). It never plays for
-  anyone still in control during a round; others get only the starburst.
-- Limits: replay is skipped with reduced motion, on a tap, when the ghost hand-over deadline
-  (1.6 s) arrives, or when the buffer has no data for the caught mouse (then the banner only).
+- Source: every client keeps a ring buffer of the render states it already draws, sampled at
+  20 Hz after interpolation, for the last 2.5 s: for each avatar it renders, position, yaw, pitch,
+  animation state, and exactly the look it rendered (a disguised hider is stored as its prop and
+  variant with the shared wobble seed, never as the mouse underneath), and carried cheese; plus
+  this client's own camera-only data (the cat's own first-person pose, its net swing and catch
+  feedback, which are local and not avatars) and the cheese events it received (`pickup`,
+  `drop`, `deliver`, with the hole of a delivery taken from the map).
+- Scope, so a replay never shows more than the player was allowed to see at the time:
+  - every buffer is keyed by seat (the player id of this tab's join) and round id; samples from
+    another seat or round are never used;
+  - each sample records the permission it was drawn under (the role and phase of this client at
+    that moment); a replay uses only samples drawn under the permissions of the current round
+    before results arrived, and nothing the results reveal is ever added to it;
+  - the buffer is cleared on rejoin (a new `welcome`), on a seat change (replacing a bot, an
+    expired token), at every round start and whenever this client's role goes to `none`
+    (`roleOf()` resets roles to none outside active phases);
+  - the buffer is frozen the moment results arrive, before the game disposes remote avatars
+    (`Game.setRoom()` clears them when play stops), so the final moment reads the frozen copy;
+  - no interpolation across gaps: if two consecutive samples are more than 150 ms apart (a
+    missed snapshot, a hidden tab), the replay cuts at the gap and shows only the later part;
+    if less than 0.4 s of continuous data remains, there is no replay.
+- Cost: about 10 avatars x 50 samples x 48 bytes = 24 KB of memory (capped at 32 KB), a few array
+  writes per frame; no server work, no protocol change, no extra bandwidth. Rendering a replay
+  frame costs the same as a normal frame (same scene, a different camera, avatars posed from the
+  buffer while live snapshots keep being applied to the hidden live state).
+- Catch camera: a broadcast camera at a fixed offset (2.2 m back, 1.4 m up) from the midpoint
+  between the cat and the caught mouse, with the hider camera's wall collision, drifting slowly
+  sideways; for the cat's own view the cat's recorded camera pose is used instead of an avatar.
+- Delivery camera (cheese victory final moment): 1.5 m behind the courier's last recorded
+  position along its approach direction to the hole and 0.8 m up, looking at the hole; used only
+  if the courier was rendered by this client in the last 0.68 s, otherwise no replay.
+- Timing: the caught player's replay plays the last 0.6 s before the catch at 0.5x, 0.3-1.5 s
+  after the catch (D4.15); the final moment plays the last 0.68 s at 0.5x under the round-end
+  banner (D4.16). It never plays for anyone still in control during a round; restricted
+  spectators never get one (owner decision of 2026-12-19). Skipped with reduced motion, on a tap,
+  and when no data exists.
 
 ### D18. Trophy ceremony and awards
 
@@ -653,18 +697,32 @@ restricted spectators, never for a forfeit (it may be a lost connection). Bots c
 | «Неуловимые» / "Untouchables" | praise | mice not caught, outcome `hiders` or `cheese` | existing (`status`) |
 | «Пояс остаётся у чемпиона» / "Belt Stays Home" | praise | the cat, outcome `seeker` | existing |
 | «Первый в сачке» / "First in the Net" | tease | earliest catch time | existing (`at`) |
-| «Кот-пенсионер» / "Retired Cat" | tease | the cat, no catches, seeking ran at least 60 s | existing (entries) |
-| «Самый бесполезный призрак» / "Most Useless Ghost" | tease | a ghost for at least 45 s with 0 pranks | new: `pranks` |
-| «Мастер тапка» / "Slipper Master" | praise | longest total time disguised, at least 20 s | new: `disguisedMs` |
+| «Кот-пенсионер» / "Retired Cat" | tease | the cat, no catches, actual seeking time at least 60 s | new: `elapsedMs`; suppressed without it |
+| «Самый бесполезный призрак» / "Most Useless Ghost" | tease | a ghost for at least 45 s of actual time with 0 pranks | new: `pranks`, `elapsedMs`; suppressed without them |
+| «Мастер тапка» / "Slipper Master" | praise | longest measured time disguised, at least 20 s | new: `disguisedMs` |
 | «Сачок-мазила» / "Butterfingers" | tease | the cat with at least 5 swings and under 30% hits | new: `swings`, `hits` |
 
-New statistics (task group 5, a small server change): the room engine counts per hider `pranks`
-and `disguisedMs` and for the seeker `swings` and `hits` in the round state (a few integers, so
-checkpoints carry them and a warm restart keeps them), and adds an optional
-`stats?: { pranks?, disguisedMs?, swings?, hits? }` to each `ResultEntry` when the round ends. No
-message during the round changes; the results message grows by at most about 40 bytes per player
-once per round; no extra storage writes. Old clients ignore the field; without it, the three
-awards are simply not given. The spec delta adds this to `round-lifecycle`.
+Time-based awards use only measured times, never the scheduled seeking length: `Results.seekingMs`
+is the planned length (`seekingMsFor`), which is wrong after an early win, so the rules use the new
+`elapsedMs` (actual seeking time, from seeking start to the round end) and a ghost's time is
+`elapsedMs - at`. Without it those awards are not given; a rule whose inputs are missing or
+marked partial gives no award, rather than a guess.
+
+New statistics (task group 5, a small server change; owner decision: kept, with no extra storage
+writes and no new messages):
+- The counters live in the engine's volatile state (`vol.stats`), not in the round state, so a
+  missed swing or a prank changes nothing that the Room compares and writes after each message
+  (`room.ts` writes and rebroadcasts the room state only when its JSON changed). Counters: per
+  hider `pranks` and `disguisedMs` (accumulated when a disguise ends and closed at the round end),
+  for the seeker `swings` and `hits` (a swing that catches one or more mice is one hit).
+- They ride along in the existing checkpoint (written every 5 s and on phase changes while a
+  human is connected), and a warm restart restores them; a cold restart, or a restore from a
+  checkpoint older than the last counted event, marks them `partial`.
+- At the round end `endRound()` copies them into the results, which are written anyway: optional
+  `ResultEntry.stats?: { pranks?, disguisedMs?, swings?, hits? }` and `Results.elapsedMs` plus
+  `Results.statsPartial?`. The results message grows by at most about 40 bytes per player once
+  per round. No other message changes; no write is added. Old clients ignore the fields; without
+  them, the awards that need them are not given. The spec delta adds this to `round-lifecycle`.
 
 ### D19. Copy deck (RU first, EN mirror)
 
@@ -680,9 +738,9 @@ or addressed to the player.
 | Hiding | ПРЯЧЬСЯ! · КОТ ПРОСНУЛСЯ! · Чемпион за кулисами · ИЩИ! | HIDE! · THE CAT IS AWAKE! · The champion is backstage · SEEK! |
 | Hints | Держи E! Зал замер! · Неси сыр в норку! Зал не дышит · Мышь-тапок чуть-чуть дрожит — присмотрись | Hold E! The crowd gasps! · Get the cheese home! Nobody's breathing · A slipper that shivers is no slipper |
 | Cat warning | Ещё один сыр — и чемпион теряет пояс! | One more cheese and the champ loses the belt! |
-| Catch | В САЧКЕ! ПУГОВКА ВЫБЫВАЕТ · В САЧКЕ СРАЗУ ТРОЕ! · …и сыр вернулся! · ЗАЛ: «ОООО!» | IN THE NET! BUTTON IS OUT · THREE IN ONE SWING! · …and the cheese is back! · CROWD: "OOOOH!" |
+| Catch | В САЧКЕ! ПУГОВКА ВЫБЫВАЕТ · В САЧКЕ СРАЗУ ТРОЕ! · …и сыр выпал! · ЗАЛ: «ОООО!» | IN THE NET! BUTTON IS OUT · THREE IN ONE SWING! · …and the cheese hits the floor! · CROWD: "OOOOH!" |
 | Caught | ▶ ПОВТОР · Ты выбываешь — но не из шоу | ▶ REPLAY · You're out, but not off the show |
-| Ghost | ВЫБЫЛ: ПРИЗРАК · Шали рядом с котом — зал любит хаос | OUT: GHOST · Prank near the cat, the crowd loves chaos |
+| Ghost | ВНЕ ИГРЫ: ПРИЗРАК · Шали рядом с котом — зал любит хаос | OUT: GHOST · Prank near the cat, the crowd loves chaos |
 | Outcomes | ЧЕМПИОН СОХРАНЯЕТ ПОЯС! · МЫШИ ПОБЕДИЛИ! · СЫРНАЯ ПОБЕДА! · ВСЕ УЧАСТНИКИ СБЕЖАЛИ · ЧЕМПИОН УШЁЛ СО СЦЕНЫ · ТЕХНИЧЕСКИЙ ПЕРЕРЫВ | THE CHAMP KEEPS THE BELT! · THE MICE WIN! · CHEESE VICTORY! · ALL CONTESTANTS FLED · THE CHAMP LEFT THE STAGE · TECHNICAL BREAK |
 | Results | ТАБЛО · НАГРАДЫ · Следующий выпуск! · В лобби · ★ +2 за участие | SCOREBOARD · AWARDS · Next episode! · Lobby · ★ +2 for playing |
 | Statuses | НЕ ПОЙМАЛИ · В САЧКЕ НА 1:12 · ВНЕ ИГРЫ С 1:40 · В ЗАЛЕ | NOT CAUGHT · NETTED AT 1:12 · OUT SINCE 1:40 · IN THE AUDIENCE |
@@ -701,8 +759,9 @@ or addressed to the player.
   the playtest. If it fails, rings switch to a single canvas.
 - **Coordination with crouch removal and bots.** Groups that touch crouch or bot protocol wait for
   PR #10 and `add-solo-bots` (D16). The plan PR changes no code.
-- **Transitions vs. latency.** Phase moments overlap with gameplay; the caught freeze is the only
-  input stop (≤ 0.7 s) and happens when the server already made the player a ghost.
+- **Transitions vs. latency.** Phase moments overlap with gameplay; the caught freeze (≤ 0.3 s) and
+  replay happen only after the server made the player a ghost, and ghost controls are live within
+  1.6 s.
 - **Copy for gendered Russian.** Neutral constructions read slightly formal in places; accepted to
   avoid misgendering players.
 

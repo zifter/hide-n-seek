@@ -4,18 +4,23 @@
 
 ### Requirement: Round statistics for awards
 The room SHALL count per round, for each hider, the pranks made as a ghost and the total time
-disguised, and for the seeker the net swings and the swings that caught someone. It SHALL keep the
-counters with the round state and add them to each player's results entry when the round ends,
-without new messages during the round and without extra storage writes.
+disguised, and for the seeker the net swings and the swings that caught someone, outside the
+stored room state. The counters SHALL travel in the existing checkpoints and be added to the
+results with the actual seeking time when the round ends, without new messages and without extra
+storage writes.
 
-#### Scenario: Ghost pranks counted
-- **WHEN** a ghost pranks 3 times and the round ends
-- **THEN** that player's results entry says 3 pranks
+#### Scenario: Missed swing
+- **WHEN** the seeker swings and catches nobody
+- **THEN** the swing is counted and the room state is neither written nor broadcast because of it
 
-#### Scenario: Seeker swings
-- **WHEN** the seeker swings 6 times and catches with 2 of them
-- **THEN** the seeker's results entry says 6 swings and 2 hits
+#### Scenario: Prank
+- **WHEN** a ghost pranks
+- **THEN** the prank is counted without any room state write caused by the count
 
-#### Scenario: Warm restart
-- **WHEN** the room restarts from a recent checkpoint during seeking
-- **THEN** the counters continue from the checkpoint values
+#### Scenario: Results after an early win
+- **WHEN** the mice win by cheese 60 seconds into seeking, after 6 swings with 2 hits
+- **THEN** the results carry 6 swings, 2 hits and an actual seeking time of 60 seconds
+
+#### Scenario: Restart
+- **WHEN** the room restarts from a checkpoint during seeking
+- **THEN** the counters continue from the checkpoint, and after a cold restart the results mark them partial

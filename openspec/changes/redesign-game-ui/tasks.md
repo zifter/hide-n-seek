@@ -78,12 +78,13 @@ Gates (design D16), checked before the task starts and recorded in its PR:
 - [ ] 2.4 (G2) Solo setup with role, take turns, bot count and difficulty, art progress on the start
   button; verify unit tests for remembered settings and the progress label
 - [ ] 2.5 Join form: name, scarf swatches (6 per row from 420 px, 4 below, at least 48 px), live
-  preview, running-round note, direct-link art progress, retries and box fallback; (G2) bot-held
-  colors selectable with a mark, human-held colors locked, full-with-bots notes, rejection with 3
-  reservations; verify unit tests with a failing art loader and for each lookup state, and a
+  preview, running-round note, direct-link art progress, retries and box fallback, the lookup's
+  `takenColors` locked and nothing else, the "room full" card for any full rejection (no G2 data
+  needed, design D4.5); verify unit tests with a failing art loader and for each lookup and join
+  error state, and a
   browser test at 360x640 that the swatches fit without horizontal scroll
 - [ ] 2.6 Lobby: code tiles, copy and share, player list with markers, start reason, art bar, host
-  migration; (G2) host room controls and bot replacement feed lines; verify unit tests for host and
+  migration; (G2) host room controls; bot replacement shown through the existing leave and join notices; verify unit tests for host and
   guest, alone, 3 players, offline, bot and reservation markers, and host migration (controls move,
   open host menus close, feed line)
 - [ ] 2.7 Settings sheet and error cards; rejoin card and expired-seat join form; verify unit tests
@@ -106,18 +107,26 @@ Gates (design D16), checked before the task starts and recorded in its PR:
   intersecting a control
 - [ ] 3.3 Role reveal (dismissable, non-blocking) and hiding screens; verify tests that input passes
   through during the reveal and the countdown milestones fire once
-- [ ] 3.4 Catch starburst (one, two and three names, carrier flag, no points, 12 confetti), caught
-  freeze and ghost transition, round-end banner for every outcome, terminal precedence; verify tests
-  that input stops at most 0.7 s, ghost controls are live within 1.6 s, a catch that ends the round
-  goes to results without the ghost view, results arriving during any phase moment finish it, and
-  the reduced-motion variants
-- [ ] 3.4a Catch replay from the local ring buffer (D17): buffer, broadcast camera with wall
-  collision, the caught player's replay and the round-end «ФИНАЛЬНЫЙ МОМЕНТ»; verify unit tests
-  (only rendered entities, 2.5 s window, at most 32 KB, cut at 1.6 s, tap skip, reduced-motion skip,
-  no replay for restricted spectators or players still in control) and a protocol test that no
-  message type was added
-- [ ] 3.4b Haptics (D6): patterns, 250 ms rate limit, settings switch hidden without the API;
-  verify unit tests with a fake `navigator.vibrate`
+- [ ] 3.4 Catch starburst (one, two and three names, carrier flag with «…и сыр выпал!», no points,
+  10 confetti, overlapping catches merged into one starburst), caught freeze and ghost transition,
+  round-end banner for every outcome, terminal precedence; verify tests with a fake clock that the
+  freeze ends by 0.3 s, ghost controls are live by 1.6 s, a tap makes them live at once, results
+  open by 1.6 s after the round end, a second `caught` during a starburst restarts it with merged
+  names and adds no confetti, a catch that ends the round goes to results without the ghost view,
+  results arriving during any phase moment finish it, and the reduced-motion variants
+- [ ] 3.4a Catch replay from the local ring buffer (D17): buffer keyed by seat and round with the
+  permission of each sample, the cat's own camera pose and swings, cheese events, the catch and
+  delivery cameras, the caught player's replay (0.6 s at 0.5x) and the round-end «ФИНАЛЬНЫЙ
+  МОМЕНТ» (0.68 s at 0.5x) from a copy frozen when results arrive; verify unit tests: only rendered
+  entities and their rendered look (a disguised hider is replayed as its prop), 2.5 s window and at
+  most 32 KB, no interpolation across a gap over 150 ms and no replay under 0.4 s of continuous
+  data, the buffer cleared on rejoin, seat change, round start and role `none`, a spectator who
+  becomes a player next round has an empty buffer, no samples from another round or seat, the
+  frozen copy surviving avatar disposal, tap and reduced-motion skip, no replay for restricted
+  spectators or players still in control; and a protocol test that no message type was added
+- [ ] 3.4b Haptics (D6): patterns, 250 ms rate limit, settings switch hidden without the API, not
+  suppressed by reduced motion; verify unit tests with a fake `navigator.vibrate`, including
+  reduced motion on with the switch on (vibrates) and the switch off (does not)
 - [ ] 3.5 Pause (live timer, settings, controls card, leave confirmation), input reset on role and
   phase changes, and the rotate card; verify tests that hiding → seeking, caught → ghost and round
   end each clear held input with pause open (no movement after resume), pause shows the new
@@ -126,13 +135,17 @@ Gates (design D16), checked before the task starts and recorded in its PR:
   with a fake audio context (mute plays nothing, cues map to events)
 - [ ] 3.7 Loading notice in rounds and the art-failed toast; verify a unit test with a failing art
   loader
-- [ ] 3.8 Browser tests for rounds: a catch starburst with confetti under 4x CPU throttling adds at
-  most 1.0 ms of interface work per frame median and no long frame; reduced motion through `emulateMedia` and through the setting
+- [ ] 3.8 Browser tests for rounds: a catch starburst with confetti and two overlapping catches
+  under 4x CPU throttling, measured over moment-tagged frames only: interface work at most 1.0 ms
+  median and 2.0 ms p95, maximum frame time reported and no added frame over 50 ms; at most 16
+  animations at once in a round and 20 on the title; reduced motion through `emulateMedia` and through the setting
   (only opacity keyframes of at most 150 ms in `document.getAnimations()`), long names in pills and
   the feed; verify the `test:ui` job
 - [ ] 3.9 HUD and phase-moment frame cost on the reference phones with a production build and
-  `?debug=1` over a 3-minute round with catches; verify at most 0.5 ms median HUD time and 1.0 ms
-  during moments from `__nooksDebug.hudStats()`, recorded in `docs/playtest.md` and the PR
+  `?debug=1` over a 3-minute round with catches; verify from `__nooksDebug.hudStats()` per tag
+  (no moment, catch, caught, round end): HUD at most 0.5 ms median, moments at most 1.0 ms median
+  and 2.0 ms p95 over moment-tagged frames, with sample counts and maximum frame times, recorded in
+  `docs/playtest.md` and the PR
 
 ## 4. Results, shop and polish (PR 4)
 
@@ -143,7 +156,7 @@ Gates (design D16), checked before the task starts and recorded in its PR:
   languages, coin eligibility (forfeited, spectator, cold), and host migration on results
 - [ ] 4.1a Trophy ceremony: `src/shared/awards.ts` (`awardsFor()`, D18) and the award cards; verify
   unit tests for every rule, ties, the 3-award cap, one tease per player, no awards for forfeits and
-  spectators, and no new-stat awards when `stats` is absent
+  spectators, and no time-based or new-stat awards when `elapsedMs` or `stats` is absent
 - [ ] 4.2 Shop redesign (coins, role line, item cards with reasons, leader price, cap meter,
   reserved stickers) in results and the cat's nap; verify unit tests for every disabled reason
 - [ ] 4.3 Screenshot script (`scripts/ui-shots.ts`, not in CI) on the UI harness capturing every
@@ -160,11 +173,19 @@ Gates (design D16), checked before the task starts and recorded in its PR:
 Kept by the owner's decision of 2026-12-19, on the condition of no extra storage writes and no
 new messages (verified in 5.2).
 
-- [ ] 5.1 Count per round in the room engine: ghost `pranks` and `disguisedMs` per hider, `swings`
-  and `hits` for the seeker, kept in the round state; verify engine tests for each counter, a
-  multi-catch swing counting one hit, and a warm restart continuing from the checkpoint
-- [ ] 5.2 Add optional `stats` to `ResultEntry` at the round end; verify a DO test that the results
-  carry the counters, that no new message type or extra storage write appears (write counts equal
-  to a round without the field), and that an old client fixture parses the results
-- [ ] 5.3 Enable the three awards that use them (D18) when `stats` is present; verify the awards
-  tests with and without `stats`
+- [ ] 5.1 Count per round in the engine's volatile state (`vol.stats`, never the round state): ghost
+  `pranks` and `disguisedMs` per hider, `swings` and `hits` for the seeker; carry them in the
+  existing checkpoint and restore them on a warm restart, marking them partial on a cold restart;
+  verify engine tests for each counter, a multi-catch swing counting one hit, and a warm restart
+  continuing from the checkpoint
+- [ ] 5.2 DO tests on a real Room: a missed swing and, separately, a prank each cause no room
+  state write and no room state broadcast (write and broadcast counters unchanged against the
+  same messages with the counters disabled), and the checkpoint count per round is unchanged
+- [ ] 5.3 Fold the counters into the results at `endRound()`: optional `ResultEntry.stats`,
+  `Results.elapsedMs` (actual seeking time, also after an early win) and `Results.statsPartial`;
+  verify unit tests for `elapsedMs` after a cheese victory at 60 s and an all-caught end, a DO test
+  that no new message type appears and storage writes per round equal those of a round without
+  the fields, and that an old client fixture parses the results
+- [ ] 5.4 Enable the awards that need them (D18) when the fields are present and not partial;
+  verify the awards tests with and without them, with `statsPartial`, and that "Retired Cat" and
+  "Most Useless Ghost" are never given from `seekingMs`

@@ -47,19 +47,15 @@ overlay first, then return to the previous menu screen, and inside a room SHALL 
 - **WHEN** the server reports that bots are unavailable
 - **THEN** the title screen shows only "Play with friends" as the primary action
 
-### Requirement: Join form with name and scarf color
+### Requirement: Join form with name and color
 The join form SHALL show the room code, the number of players, a name field, the 12 player colors
-as swatches and a contestant card preview in the chosen color. Only colors held by humans SHALL be
-locked; a color held only by a bot SHALL stay selectable with a note that the bot will change
-color. When a round is running the form SHALL say that the player will watch until the next round.
+as swatches and a contestant card preview in the chosen color. It SHALL lock exactly the colors
+the room lookup reports as taken and SHALL need no bot or owner data. When a round is running the
+form SHALL say that the player will watch until the next round.
 
 #### Scenario: Color taken meanwhile
-- **WHEN** a player submits a color that another human took a moment earlier
+- **WHEN** a player submits a color that another player took a moment earlier
 - **THEN** the form stays open, marks that color as taken, selects a free one and says so
-
-#### Scenario: Color held by a bot
-- **WHEN** the only holder of the blue color is a bot
-- **THEN** blue is selectable with a bot mark, and after the join the bot shows another color
 
 #### Scenario: Small phone
 - **WHEN** the join form opens on a 360-pixel-wide phone
@@ -94,17 +90,17 @@ be disabled with a reason while human reservations exist. Other players SHALL no
 - **THEN** the host's add-bot control is disabled with the text that waiting players come first
 
 ### Requirement: Joining a room full of bots
-When a room is full only because of bots, the join form SHALL say that a bot gives up its place:
-at once between rounds, or after the round when a round is running. When the room is full of
-humans or already holds the maximum of reservations, the "room is full" message SHALL be shown.
-
-#### Scenario: Full room mid-round
-- **WHEN** a human opens the link of a room with 1 human and 9 bots during seeking
-- **THEN** the form says the player takes a bot's place after the round, and the lobby list later shows the bot leaving
+A join that the server rejects as full, for any reason, SHALL show the "room is full" message. A
+join that replaces a bot SHALL need no special form: the lobby shows the existing leave and join
+notices, and a join during a round shows the restricted spectator view.
 
 #### Scenario: Too many waiting
-- **WHEN** 3 humans already wait for bot places and a fifth human opens the link
+- **WHEN** 3 humans already wait for bot places and a fifth human tries to join
 - **THEN** the "room is full" message is shown
+
+#### Scenario: Full room in the lobby
+- **WHEN** a human joins a lobby with 2 humans and 8 bots
+- **THEN** the lobby shows the newest bot leaving and the new human joining
 
 ### Requirement: Host migration in the interface
 When the host changes, the host controls and the start and next-round buttons SHALL move to the new
@@ -196,10 +192,10 @@ Every touch target SHALL be at least 48 by 48 CSS pixels and the main action of 
 
 ### Requirement: Catch and ghost moments
 When the cat catches mice, every player still in play SHALL see a short starburst naming everyone
-caught by that swing and whether carried cheese came back, without points, away from the reticle
-and controls, and the mice-left count SHALL drop. The caught player SHALL see a short freeze, a
-replay and then the ghost view with an explanation of ghosts. Input SHALL stop for at most 0.7
-seconds of freeze, ghost controls SHALL be live within 1.6 seconds, and a tap SHALL skip.
+caught by that swing and whether a carrier dropped cheese, without points, away from the reticle
+and controls, and the mice-left count SHALL drop. The caught player, who has no mouse body from the
+catch on, SHALL see a freeze of at most 0.3 seconds, a replay and then the ghost view; ghost
+controls SHALL be live within 1.6 seconds of the catch, and a tap SHALL make them live at once.
 
 #### Scenario: Caught mouse becomes a ghost
 - **WHEN** a mouse is caught and the round goes on
@@ -207,13 +203,17 @@ seconds of freeze, ghost controls SHALL be live within 1.6 seconds, and a tap SH
 
 #### Scenario: Two mice in one swing
 - **WHEN** one swing catches Pugovka and Max, and Max carried cheese
-- **THEN** the starburst names both and says the cheese came back, no points are shown, and the mice-left count drops by two
+- **THEN** the starburst names both and says the cheese was dropped, no points are shown, and the mice-left count drops by two
+
+#### Scenario: Catches overlap
+- **WHEN** a second swing catches another mouse while the first starburst is still showing
+- **THEN** the same starburst restarts with the merged names and no extra confetti
 
 ### Requirement: Catch replay from local data
-The catch replay SHALL be built only from render states this client already received in the last
-2.5 seconds, with no extra server data or messages. It SHALL play only for the caught player before
-the ghost view and for everyone at a round end decided by the last catch or delivery, never for a
-player still in control, and SHALL be skipped with reduced motion or when no data exists.
+The catch replay SHALL be built only from what this client rendered for its current seat and round,
+under the permissions it had then, before results arrived, without interpolating across gaps in
+the data and with disguised hiders shown as rendered. It SHALL use no extra server data or
+messages, and SHALL be cleared on rejoin, seat change, round start and when the role ends.
 
 #### Scenario: Cat keeps playing
 - **WHEN** the cat catches a mouse and the round goes on
@@ -221,7 +221,24 @@ player still in control, and SHALL be skipped with reduced motion or when no dat
 
 #### Scenario: Restricted spectator at the round end
 - **WHEN** the last catch ends the round and a late joiner watched it
-- **THEN** the late joiner sees the round-end banner without a replay
+- **THEN** the late joiner sees the round-end banner without a replay (owner decision)
+
+#### Scenario: Disguised mouse in a replay
+- **WHEN** the replay shows a mouse that was disguised as a mug at that moment
+- **THEN** the replay shows the mug, never the mouse underneath
+
+#### Scenario: Former spectator
+- **WHEN** a late joiner who watched a round plays the next round and is caught
+- **THEN** the replay contains only samples from the new round
+
+### Requirement: Round end timing
+The results SHALL open at most 1.6 seconds after the round ends, or at once on a tap. A final
+moment replay SHALL play under the round-end banner within that time only when this client has
+data for the deciding catch or delivery.
+
+#### Scenario: Cheese victory replay
+- **WHEN** the third piece is delivered and this client rendered the courier
+- **THEN** the banner plays over the delivery replay and the results open within 1.6 seconds
 
 ### Requirement: Results take precedence over phase moments
 When the round ends, the round end and results SHALL replace any phase moment in progress. A catch
@@ -245,7 +262,7 @@ Participation coins SHALL be shown only to players who earned them.
 
 #### Scenario: Results on a phone
 - **WHEN** the results open on a phone
-- **THEN** results and shop are two tabs, and the primary button is in reach of the thumb
+- **THEN** the scoreboard, the awards and the shop are three tabs, and the primary button is in reach of the thumb
 
 #### Scenario: Interrupted round
 - **WHEN** a round ends as interrupted after a server restart
@@ -258,12 +275,16 @@ Participation coins SHALL be shown only to players who earned them.
 ### Requirement: Trophy ceremony
 The results SHALL show up to 3 awards computed by one shared rule set from the round results, the
 same on every client: praise before teasing, at most one teasing award per player, none for
-restricted spectators or forfeits. Awards that need statistics the results do not contain SHALL
-not be given.
+restricted spectators or forfeits. Awards that need statistics or measured times the results do not
+contain, or that are marked partial, SHALL not be given.
 
 #### Scenario: Cheese victory
 - **WHEN** Sasha delivered 2 pieces and Max was the first caught
 - **THEN** every client shows "Cheese Tycoon" for Sasha and "First in the Net" for Max
+
+#### Scenario: Early win
+- **WHEN** the mice win by cheese 60 seconds into a 150-second seeking phase and the cat caught nobody
+- **THEN** "Retired Cat" is given only from the measured 60 seconds, and is not given when the measured time is missing
 
 #### Scenario: Old results without statistics
 - **WHEN** the results carry no per-player statistics
@@ -373,7 +394,8 @@ final state. Transitions SHALL NOT block input except the caught moment.
 
 ### Requirement: Reduced motion
 When the system or the game setting asks for reduced motion, transitions SHALL be crossfades of at
-most 150 ms without movement, shaking, pulsing, counting up or vibration.
+most 150 ms without movement, shaking, pulsing or counting up. Vibration is controlled only by
+the haptics setting.
 
 #### Scenario: Reduced motion
 - **WHEN** the device asks for reduced motion and a round ends
