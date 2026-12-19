@@ -156,7 +156,8 @@ export class RoomEngine {
 
   /** Most bots the room can hold now: 10 places minus humans and an unused host ticket's place. */
   botRoom(s: RoomState): number {
-    const humans = s.players.filter((p) => !p.bot && !s.players.some((b) => b.bot?.reservedBy === p.id)).length;
+    // Waiting humans count: they take their reserved bots' places at the round end.
+    const humans = s.players.filter((p) => !p.bot).length;
     return Math.max(0, Math.min(BOTS.maxBots, ROOM.maxPlayers - humans - (s.ticket ? 1 : 0)));
   }
 
@@ -171,7 +172,7 @@ export class RoomEngine {
       seekerMode: s.seekerMode ?? "rotate",
       botsSeek: !!s.botsSeek,
       reservations: reservationCount(s),
-      readyAt: this.botSettingAt + BOTS.settingIntervalMs,
+      readyAt: Math.max(0, this.botSettingAt + BOTS.settingIntervalMs),
     };
   }
 
@@ -269,12 +270,12 @@ export class RoomEngine {
    */
   private botRequestError(s: RoomState, now: number, change: BotSettings): { code: ErrorCode; params?: Record<string, unknown> } | null {
     const count = s.players.filter((p) => p.bot).length;
-    const wantsBots = change.bots !== undefined && change.bots > 0;
-    if ((wantsBots || change.difficulty !== undefined) && !this.botsAvailable()) return { code: "bots_unavailable" };
+    // With bots off (flag or level), every bot setting is refused, seeker modes included.
+    if (!this.botsAvailable()) return { code: "bots_unavailable" };
     if (now - this.botSettingAt < BOTS.settingIntervalMs) return { code: "rate_limited", params: { retryAt: this.botSettingAt + BOTS.settingIntervalMs } };
+    if (change.bots !== undefined && change.bots > count && reservationCount(s) > 0) return { code: "bots_reserved" };
     const roster = change.bots !== undefined && Math.min(change.bots, this.botRoom(s)) !== count;
     if (roster) {
-      if (change.bots! > count && reservationCount(s) > 0) return { code: "bots_reserved" };
       const recent = this.rosterAt.filter((t) => now - t < 60_000);
       if (recent.length >= BOTS.rosterChangesPerMinute) return { code: "rate_limited", params: { retryAt: recent[0]! + 60_000 } };
     }
@@ -418,11 +419,18 @@ export class RoomEngine {
     }
   }
 
+  /**
+   * Every round end (also the cold abort): reserved bots played and scored (their points are in the
+   * results), then leave (D8, D11); with bots switched off, every bot leaves (migration plan).
+   */
+  private afterRound(s: RoomState): void {
+    for (const b of s.players.filter((p) => p.bot && (p.bot.reservedBy || !this.botsAvailable()))) this.removeBot(s, b, true);
+  }
+
   private onRoundEnd(outcome: Outcome): void {
     this.clearRoundVolatile();
     const s = this.state!;
-    // Reserved bots played and scored (their points are in these results), then leave (D8, D11).
-    for (const b of s.players.filter((p) => p.bot?.reservedBy)) this.removeBot(s, b, true);
+    this.afterRound(s);
     if (s.results) {
       for (const p of this.connected()) this.send(p.id, { v: 2, t: "results", results: s.results, outcome });
     }
@@ -466,7 +474,8 @@ export class RoomEngine {
       for (const [id, t] of Object.entries(this.vol.takes)) if (now > t.expiresAt) delete this.vol.takes[id];
     });
     // Bots act through the human handlers, after advance and settling (D2).
-    if (s.players.some((p) => p.bot)) this.bots.step(now);
+    // Restored bots stay still while bots are switched off; they leave at the round end.
+    if (s.players.some((p) => p.bot) && this.botsAvailable()) this.bots.step(now);
     const live = this.live();
     if (live && isActive(live.phase) && live.round) {
       // Snapshots go to humans only; bots read their own view in the percept builder.
@@ -708,6 +717,13 @@ export class RoomEngine {
 
   private startRound(now: number): void {
     const s = this.state!;
+    // Never more than 10 active players: stale reservations leave, then the newest bots (D11).
+    this.afterRound(s);
+    while (s.players.length > ROOM.maxPlayers) {
+      const b = s.players.filter((p) => p.bot).reduce<PlayerRec | null>((a, p) => (!a || p.joinSeq > a.joinSeq ? p : a), null);
+      if (!b) break;
+      this.removeBot(s, b, true);
+    }
     const seed = Math.floor(this.random() * 2 ** 31);
     const res = startRound(s, now, seed);
     if (!res) return;
@@ -1224,6 +1240,7 @@ export class RoomEngine {
     if (round && isActive(s.phase) && !ckptUsable && live.size === 0) {
       endRound(s, "cold", now);
       this.clearRoundVolatile();
+      this.afterRound(s);
     }
     // Positions were accepted before the restart; give movement checks a fresh credit window.
     for (const ps of Object.values(this.vol.pos)) ps.at = Math.max(ps.at, now - MOVE.maxCreditMs);

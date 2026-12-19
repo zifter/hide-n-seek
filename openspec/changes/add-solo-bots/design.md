@@ -278,8 +278,10 @@ orders, and exact ties) and check that the result does not depend on when the ad
 ### D9. Seeker choice with bots
 `RoomState.seekerMode`: `rotate` (default), `me` (the host always seeks), `notMe` (the host never
 seeks). In `rotate`, bots join the rotation after the humans only when `botsSeek` is on (host
-toggle, default off; solo "take turns" sets it on). In `notMe`, the seeker rotates among the other
-players. Late-join and grace rules are unchanged.
+toggle, default off; solo "take turns" and solo "mouse" set it on). In `notMe`, the seeker rotates
+among the other humans, and among the bots too only when `botsSeek` is on; with nobody else
+allowed, the host seeks. A bot never seeks while `botsSeek` is off, in any mode (owner decision:
+bots do not seek with friends by default). Late-join and grace rules are unchanged.
 
 ### D10. Determinism and replay
 - Each bot has an RNG seeded from `(roomCode, roundCounter, botId)`; the percept builder uses no
@@ -396,6 +398,13 @@ one gate. The rest of this change is gated on reviewing the pilot and its number
   search order (obvious spots first, any, clever spots first). Mice reset their calm time and flee
   only when the seeker is close and looking or coming their way (its facing and its own movement),
   never because they themselves walk toward it.
+- Review fixes (Astra, at 84e02c3): every round end, the cold abort included, removes reserved
+  bots, and a round start drops stale reservations and the newest bots above 10 active players; a
+  waiting human's grace expiry releases the reservation only while the round is still running (in a
+  delayed batch where the round ended first, the bot leaves at that end); wobble checks use the
+  disguise's current snapshot position and only inside the window; with bots off, every bot
+  setting is refused, restored bots stay still and leave at the round end; `max` counts waiting
+  humans; golden runs pin the intent trace with its per-tick state hashes as well as the final state.
 - When the driver cannot reach a goal (no path within the expansion cap, or stuck twice on the way),
   it tells the brain, which picks another known goal (D5 fallback).
 - Ghost bots float 1.6 m above the floor near objects close to the seeker, keep more than 1 m from

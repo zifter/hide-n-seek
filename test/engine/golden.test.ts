@@ -6,7 +6,7 @@
 import { describe, expect, it } from "vitest";
 import { nextAlarmAt } from "../../src/shared/advance";
 import { LEVELS } from "../../src/shared/level/levels";
-import { mulberry32 } from "../../src/shared/rng";
+import { hashString, mulberry32 } from "../../src/shared/rng";
 import type { BotDifficulty } from "../../src/shared/state";
 import { Recorder, replay, stateHash } from "../../src/worker/bots/replay";
 import { RoomEngine } from "../../src/worker/engine";
@@ -14,26 +14,26 @@ import { RoomEngine } from "../../src/worker/engine";
 const T0 = 1_000_000;
 
 /**
- * The pinned final state hashes on the kitchen pilot: `${role}/${difficulty}` -> hash, per Node
+ * The pinned hashes (final state / intent trace) on the kitchen pilot: `${role}/${difficulty}` -> hash, per Node
  * major version (V8's Math functions may differ in the last bit between versions, and a chase
  * amplifies it). 22 is the CI runtime (.nvmrc). On other versions the runs are replay-checked only.
  */
 const PINNED: Record<string, Record<string, string>> = {
   "22": {
-    "seeker/easy": "e6eb68c9:10f1",
-    "seeker/normal": "77fe692a:e96",
-    "seeker/hard": "4345beb6:f4e",
-    "mouse/easy": "df808267:e51",
-    "mouse/normal": "036750f3:e5c",
-    "mouse/hard": "420faa15:e43",
+    "seeker/easy": "e6eb68c9:10f1/ac19a586",
+    "seeker/normal": "77fe692a:e96/08953f6b",
+    "seeker/hard": "4345beb6:f4e/e3339758",
+    "mouse/easy": "df808267:e51/427ac3df",
+    "mouse/normal": "036750f3:e5c/dbfce35b",
+    "mouse/hard": "420faa15:e43/e8143699",
   },
   "26": {
-    "seeker/easy": "e6eb68c9:10f1",
-    "seeker/normal": "77fe692a:e96",
-    "seeker/hard": "c2226239:106c",
-    "mouse/easy": "df808267:e51",
-    "mouse/normal": "036750f3:e5c",
-    "mouse/hard": "420faa15:e43",
+    "seeker/easy": "e6eb68c9:10f1/ac19a586",
+    "seeker/normal": "77fe692a:e96/08953f6b",
+    "seeker/hard": "c2226239:106c/c351cb9e",
+    "mouse/easy": "df808267:e51/427ac3df",
+    "mouse/normal": "036750f3:e5c/dbfce35b",
+    "mouse/hard": "420faa15:e43/e8143699",
   },
 };
 const PINS = PINNED[process.versions.node.split(".")[0]!];
@@ -70,7 +70,10 @@ function golden(level: string, role: "seeker" | "mouse", difficulty: BotDifficul
     e.tick(t);
     e.drain();
   }
-  return { rec: rec.rec, make, hash: stateHash(e), outcome: e.state!.results?.outcome, e };
+  // The pin covers the final state and the whole intent trace with its per-tick state hashes, so a
+  // change to any bot decision fails even when the round ends the same way.
+  const trace = (hashString(JSON.stringify(rec.rec.expected)) >>> 0).toString(16).padStart(8, "0");
+  return { rec: rec.rec, make, hash: `${stateHash(e)}/${trace}`, outcome: e.state!.results?.outcome, e };
 }
 
 describe("golden runs (4.4)", () => {

@@ -90,8 +90,10 @@ function applyGrace(state: RoomState, id: string, at: number, events: AdvanceEve
     }
   }
   state.players.splice(idx, 1);
-  // A waiting human's reservation is released when their grace expires first: the bot stays (D11).
-  for (const b of state.players) if (b.bot?.reservedBy === id) delete b.bot.reservedBy;
+  // A waiting human's reservation is released when their grace expires before the round ends: the
+  // bot stays (D11). If the round already ended earlier in this batch, the bot's place was given
+  // at that end: the reservation stays and the engine removes the bot with the round end.
+  if (isActive(state.phase) && state.round) for (const b of state.players) if (b.bot?.reservedBy === id) delete b.bot.reservedBy;
   events.push({ type: "left", id, name: p.name, at });
   if (state.hostId === id) {
     state.hostId = successor(state);

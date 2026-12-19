@@ -261,9 +261,15 @@ export class PerceptBuilder {
     for (const t of this.tracks) {
       if (t.kind !== "prop" || !t.flaw) continue;
       for (const w of inp.windows.get(t.flaw) ?? []) {
-        if (now < w.start || now > w.end + 50 || this.seenWindows.has(w.id)) continue;
+        // Only while the window lasts (a 150 ms window always holds one 100 ms tick).
+        if (now < w.start || now > w.end || this.seenWindows.has(w.id)) continue;
+        // Where the disguise is now (its snapshot entry), not where the track last saw it.
+        const sp = inp.players.find((x) => x[12] === t.flaw && x[7]);
+        if (!sp) continue;
         this.seenWindows.set(w.id, w.end);
-        const c: Candidate = { kind: "prop", pos: t.pos, posture: Posture.standing, carrying: false, height: PROP_SIZE[t.propKind!][1], samples: propSamples(t.pos, t.propKind!, t.propYaw ?? 0) };
+        const pos: Vec3 = [r2(sp[1]), r2(sp[2]), r2(sp[3])];
+        const kind = sp[7] as PropKind;
+        const c: Candidate = { kind: "prop", pos, posture: Posture.standing, carrying: false, height: PROP_SIZE[kind][1], samples: propSamples(pos, kind, sp[8]) };
         if (this.visible(c, cam.eye, cam.onScreen, cam.range, inp)) this.pending.push({ kind: "wobble", track: t.track, at: now });
       }
     }

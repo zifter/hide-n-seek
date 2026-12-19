@@ -73,7 +73,7 @@ describe("perception (add-solo-bots 1.6)", () => {
     // Exactly one event per window, inside it.
     const counted = events.filter((at) => at > 500);
     expect(counted.length).toBe(windows.length);
-    for (const at of counted) expect(windows.some((w) => at >= w.start && at <= w.end + 50)).toBe(true);
+    for (const at of counted) expect(windows.some((w) => at >= w.start && at <= w.end)).toBe(true);
   });
 
   it("emits no wobble event for a disguise out of view", () => {
@@ -86,6 +86,30 @@ describe("perception (add-solo-bots 1.6)", () => {
       b.update({ now, self: eyeSelf, players: [back], cheese: [], selfId: "me", map, level, budget: new LosBudget(1e9), windows: cache, difficulty: normal });
     }
     expect(b.takeEvents()).toEqual([]);
+  });
+
+  it("checks a wobble where the disguise is now, and never after its window (review fix)", () => {
+    const seed = 778;
+    const cache: WindowCache = new Map();
+    const front = disguised("d", [-7.5, 0, -2.4], "slipper", seed);
+    const back = disguised("d", [-2, 0, -2.4], "slipper", seed);
+    const all = wobbleWindows(seed, 0, 30_000);
+    const first = all.find((w) => w.start > 1_000)!;
+    // Tracked in front; the disguise is behind the seeker during the window: no event.
+    const b = new PerceptBuilder();
+    for (let now = 0; now <= first.end + 200; now += 100) {
+      cache.set(seed, wobbleWindows(seed, now - 100, now + 300));
+      const at = now >= first.start - 100 ? back : front;
+      b.update({ now, self: eyeSelf, players: [at], cheese: [], selfId: "me", map, level, budget: new LosBudget(1e9), windows: cache, difficulty: normal });
+    }
+    expect(b.takeEvents().filter((e) => e.at >= first.start)).toEqual([]);
+    // A window that already ended gives nothing, even if the tick runs just after it.
+    const c = new PerceptBuilder();
+    for (let now = 0; now <= 30_000; now += 100) {
+      cache.set(seed, wobbleWindows(seed, now - 100, now + 300));
+      c.update({ now, self: eyeSelf, players: [front], cheese: [], selfId: "me", map, level, budget: new LosBudget(1e9), windows: cache, difficulty: normal });
+    }
+    for (const e of c.takeEvents()) expect(all.some((w) => e.at >= w.start && e.at <= w.end)).toBe(true);
   });
 
   it("a disguised hider is observed exactly like a real prop of that kind", () => {

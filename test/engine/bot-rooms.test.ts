@@ -528,13 +528,13 @@ describe("seeker modes and bot rotation (3.3, round-lifecycle)", () => {
     expect(rounds(r, 3)).toEqual(["A", "A", "A"]);
   });
 
-  it("Never the host with other humans present: never the host, other humans and bots in join order", () => {
+  it("Never the host with bots allowed to seek: never the host, other humans and bots in join order", () => {
     const r = new Room();
     r.join("A", 0, true);
     r.join("B", 1);
     r.send("A", { t: "setBots", count: 2 });
     r.t += 2_000;
-    r.send("A", { t: "setSeekerMode", mode: "notMe" });
+    r.send("A", { t: "setSeekerMode", mode: "notMe", botsSeek: true });
     const names = rounds(r, 6);
     expect(names).not.toContain("A");
     expect(names[0]).toBe("B");
@@ -546,10 +546,27 @@ describe("seeker modes and bot rotation (3.3, round-lifecycle)", () => {
     r.join("A", 0, true);
     r.send("A", { t: "setBots", count: 3 });
     r.t += 2_000;
-    r.send("A", { t: "setSeekerMode", mode: "notMe" });
+    r.send("A", { t: "setSeekerMode", mode: "notMe", botsSeek: true });
     const names = rounds(r, 3);
     expect(new Set(names).size).toBe(3);
     expect(names).not.toContain("A");
+  });
+
+  it("bots never seek while not allowed, also in never-the-host mode (owner decision, D9)", () => {
+    const r = new Room();
+    r.join("A", 0, true);
+    r.join("B", 1);
+    r.send("A", { t: "setBots", count: 3 });
+    r.t += 2_000;
+    r.send("A", { t: "setSeekerMode", mode: "notMe" });
+    expect(rounds(r, 4)).toEqual(["B", "B", "B", "B"]);
+    // Alone with bots that may not seek: the host seeks rather than a bot.
+    const solo = new Room();
+    solo.join("A", 0, true);
+    solo.send("A", { t: "setBots", count: 3 });
+    solo.t += 2_000;
+    solo.send("A", { t: "setSeekerMode", mode: "notMe", botsSeek: false });
+    expect(rounds(solo, 2)).toEqual(["A", "A"]);
   });
 
   it("Next seeker disconnected: skipped", () => {
@@ -656,5 +673,102 @@ describe("precedence with bots (3.5, design D8)", () => {
     e.tick(e.state!.round!.seekingAt + 1000);
     expect(e.state!.phase).toBe("seeking");
     expect(e.view(j.playerId, T0).self.role).toBe("ghost");
+  });
+});
+
+describe("review fixes (PR #15, Astra)", () => {
+  /** Host + 9 bots in seeking, and a waiting human who reserved the newest bot. */
+  function fullWithWaiter() {
+    const r = new Room();
+    r.join("A", 0, true);
+    r.send("A", { t: "setBots", count: 9 });
+    r.send("A", { t: "start" });
+    r.wait(31_000);
+    expect(r.join("W", 1).ok).toBe(true);
+    return r;
+  }
+
+  it("a cold abort ends the round like any other end: the reserved bot leaves, and no round starts with more than 10", () => {
+    const r = fullWithWaiter();
+    const reserved = r.bots().find((b) => b.bot!.reservedBy)!.id;
+    // A restart with no checkpoint and no live sockets: cold abort.
+    const stored = structuredClone(r.s);
+    r.e.restore(stored, null, new Map(), r.t + 60_000);
+    expect(r.e.state!.phase).toBe("results");
+    expect(r.e.state!.results!.outcome).toBe("cold");
+    expect(r.e.state!.players.some((p) => p.id === reserved)).toBe(false);
+    expect(r.e.state!.players).toHaveLength(10);
+    // Both humans reconnect and the host starts: 10 active players at most.
+    r.t += 60_000;
+    expect(r.e.rejoin(r.t, "tok-A").ok).toBe(true);
+    expect(r.e.rejoin(r.t, "tok-W").ok).toBe(true);
+    r.send("A", { t: "nextRound" });
+    expect(r.s.phase).toBe("hiding");
+    expect(r.s.round!.hiderOrder.length + 1).toBe(10);
+    expect(r.s.players).toHaveLength(10);
+  });
+
+  it("a round start never takes more than 10 active players, even from a stale stored state", () => {
+    const r = fullWithWaiter();
+    r.endRound();
+    // A stale reservation that survived (state stored by an older server): it is dropped at start.
+    const b = r.bots()[0]!;
+    b.bot!.reservedBy = r.id("W");
+    r.e.join(r.t, { v: 2, t: "join", name: "X", color: 5 }, "tok-x", null);
+    r.send("A", { t: "nextRound" });
+    expect(r.s.round!.hiderOrder.length + 1).toBeLessThanOrEqual(10);
+    expect(r.s.players.length).toBeLessThanOrEqual(10);
+  });
+
+  it("the round ends on time before a waiting human's grace in the same delayed batch: the reserved bot leaves", () => {
+    const late = fullWithWaiter();
+    const onTime = fullWithWaiter();
+    for (const r of [late, onTime]) {
+      const deadline = r.s.phaseEndsAt!;
+      // The waiting human's grace ends 400 ms after the seeking deadline.
+      r.e.disconnect(deadline + 400 - ROOM.graceMs, r.id("W"), 1);
+    }
+    const deadline = late.s.phaseEndsAt!;
+    late.e.advance(deadline + 5_000);
+    onTime.e.advance(deadline);
+    onTime.e.advance(deadline + 400);
+    onTime.e.advance(deadline + 5_000);
+    for (const r of [late, onTime]) {
+      expect(r.e.state!.phase).toBe("results");
+      expect(r.e.state!.players.filter((p) => p.bot)).toHaveLength(8);
+      expect(r.e.state!.players.some((p) => p.name === "W")).toBe(false);
+    }
+  });
+
+  it("with bots switched off: seeker settings are refused, restored bots stay still and leave at the round end", () => {
+    const r = new Room();
+    r.join("A", 0, true);
+    r.send("A", { t: "setBots", count: 3 });
+    r.send("A", { t: "start" });
+    r.wait(31_000);
+    r.e.botsEnabled = false;
+    r.e.bots.trace = [];
+    const before = JSON.stringify(r.bots().map((b) => r.e.vol.pos[b.id]!.pos));
+    for (let i = 0; i < 30; i++) {
+      r.t += 100;
+      r.e.tick(r.t);
+    }
+    expect(r.e.bots.trace).toEqual([]);
+    expect(JSON.stringify(r.bots().map((b) => r.e.vol.pos[b.id]!.pos))).toBe(before);
+    r.endRound();
+    expect(r.bots()).toHaveLength(0);
+    r.t += 3_000;
+    r.send("A", { t: "setSeekerMode", mode: "me" });
+    expect(r.s.seekerMode).toBeUndefined();
+    expect(r.errors("A")).toContain("bots_unavailable");
+  });
+
+  it("max counts waiting humans, and readyAt is a number from the start", () => {
+    const r = fullWithWaiter();
+    expect(r.e.botsView(r.s).max).toBe(8);
+    const fresh = new Room();
+    fresh.join("A", 0, true);
+    const v = JSON.parse(JSON.stringify(fresh.e.view(fresh.id("A"), fresh.t))) as { bots: { readyAt: unknown } };
+    expect(v.bots.readyAt).toBe(0);
   });
 });
