@@ -97,3 +97,58 @@ Record findings; change constants only with the owner's sign-off.
 
 - What gets bought? Do mousetraps decide rounds? Mousetraps near cheese runs?
 - Do trailing players catch up (rotation-based leader surcharge, participation coins)?
+
+## Kitchen pilot (shared task group 1)
+
+The pilot of `redesign-house-level`, `add-solo-bots` and `rich-house-art`: the kitchen of the
+redesigned house as a standalone level, dressed with the new art, playable solo with bots.
+
+```sh
+npm ci && npm run assets:fetch    # the locked CC0 sources (only needed to rebuild the art)
+npm run dev -- --host             # .dev.vars gets BOTS_ENABLED=1 and DEV_TOOLS=1
+```
+
+- Start screen → **Play solo / Играть одному** → role and number of bots → Start. The art starts
+  loading when the panel opens.
+- Pause → **Graphics** (Auto, Low, Medium, High) and **Show graphics stats** (draw calls,
+  triangles, GPU memory by category: textures, geometry, render targets, shadow map).
+- Dev-only tick timings of a room: `GET /api/dev/timings/<CODE>` (needs `DEV_TOOLS=1`).
+- Checks: `npm run level:check`, `npm run assets:check`, `npm run assets:check-level`,
+  `npm run size:check`, `npm run bench:bots`.
+
+### Gray-box kitchen playtest (redesign-house-level 1.5)
+
+Two desktop players and one phone in a kitchen room (create a solo room with 1 bot, then share the
+link; the friends join as players from the next round). Play three rounds. Record:
+
+- hiding spots used, found or never found; jumps that felt fiddly on the phone (the counter 0.9 m,
+  the plate rack from the scuttle, the spice shelf from the counter front);
+- time to first and last catch; whether the closed doors read as closed;
+- whether the mouse hole behind the dresser reads as a hole from 3 m.
+
+### Bots in the kitchen (add-solo-bots 1.9)
+
+One round as the mouse (bot seeker) and one as the seeker (bot mice), on desktop and on a phone:
+stuck bots, bots that see through walls, bots that never move, fun.
+
+### Reference phone measurement (rich-house-art 1.7)
+
+On a Galaxy A52-class Android (Chrome, remote debugging: `chrome://inspect`) and an iPhone 11
+(Safari, Web Inspector → Timelines → Memory):
+
+1. Solo, mouse, 9 bots (10 characters), quality Medium, Show graphics stats on.
+2. Play at least 190 s from the round start. Every 10 s note the frame time (Show FPS), draw calls,
+   triangles, GPU bytes by category (stats overlay) and the total tab memory (Android: Memory panel
+   or `performance.measureUserAgentSpecificMemory()`; iPhone: Memory timeline).
+3. Minute-1 sample: median of 50-70 s; minute-3 sample: median of 170-190 s; growth at most 10%.
+4. Repeat at Low.
+
+| Device | Quality | Frame median / >50 ms | Draw calls | Triangles | GPU tex / geo / RT / shadow | Tab memory min-1 / min-3 |
+|---|---|---|---|---|---|---|
+| Galaxy A52 class | Medium | _to measure_ | | | | |
+| Galaxy A52 class | Low | _to measure_ | | | | |
+| iPhone 11 | Medium | _to measure_ | | | | |
+| iPhone 11 | Low | _to measure_ | | | | |
+
+Desktop Chrome in Pixel 7 emulation (not a phone GPU; numbers for comparison only) are in the
+pilot PR description.

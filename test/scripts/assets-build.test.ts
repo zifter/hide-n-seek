@@ -14,7 +14,9 @@ import { KITCHEN_PILOT } from "../../src/shared/level/kitchen-pilot";
 import type { Vec3 } from "../../src/shared/map";
 
 const sha = (b: Uint8Array | string) => createHash("sha256").update(b).digest("hex");
-const haveSources = existsSync(p("assets/src/kaykit-restaurant/LICENSE.txt"));
+// Byte-identical builds need the pinned Node major (zlib output differs between majors).
+const pinnedNode = readFileSync(p(".nvmrc"), "utf8").trim() === process.versions.node.split(".")[0];
+const haveSources = existsSync(p("assets/src/kaykit-restaurant/LICENSE.txt")) && pinnedNode;
 
 describe("asset pipeline (rich-house-art 1.3)", () => {
   it.skipIf(!haveSources)("two clean builds give identical outputs, equal to the committed files", async () => {

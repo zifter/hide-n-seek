@@ -53,6 +53,7 @@ export interface Manifest {
 
 const OUT = p("public/assets/");
 const VERSIONS = {
+  node: process.versions.node.split(".")[0]!,
   "@gltf-transform/core": JSON.parse(readFileSync(p("node_modules/@gltf-transform/core/package.json"), "utf8")).version as string,
   meshoptimizer: JSON.parse(readFileSync(p("node_modules/meshoptimizer/package.json"), "utf8")).version as string,
 };
@@ -279,6 +280,13 @@ export async function buildArt(): Promise<{ glb: Uint8Array; ao: Uint8Array; man
 
 async function main(): Promise<void> {
   const check = process.argv.includes("--check");
+  // Byte-identical outputs need the pinned toolchain: zlib (PNG) output differs between Node majors.
+  const pinned = readFileSync(p(".nvmrc"), "utf8").trim().replace(/^v/, "").split(".")[0];
+  const major = process.versions.node.split(".")[0];
+  if (pinned && major !== pinned && !process.argv.includes("--any-node")) {
+    console.error(`assets:build needs Node ${pinned} (.nvmrc) for byte-identical outputs; this is Node ${process.versions.node}. Use \`npx -p node@${pinned} node --import tsx scripts/assets/build.ts\`.`);
+    process.exit(1);
+  }
   const out = await buildArt();
   const files: Record<string, Uint8Array | string> = {
     [out.manifest.glb.file]: out.glb,
