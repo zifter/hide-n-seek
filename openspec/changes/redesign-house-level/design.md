@@ -123,10 +123,10 @@ height layers:
 
 | Tier | Players | Open zones | Spots | Seeker tour (walk + checks) | Seeking (decided) | Spare |
 |---|---|---|---|---|---|---|
-| S | 2-5 | ground floor + cellar | 39 | 118 m: 39 + 48 s | 120-125 s | 28-31% |
-| M | 6-8 | + landing, bedroom, spare room | 49 | 156 m: 52 + 60 s | 150-175 s | 26-36% |
-| L (attic round) | 9-10 | M + bathroom, sewing room, attic | 61 | 203 m: 68 + 75 s | 200-210 s | 29-32% |
-| LG (garden round) | 9-10 | M + garden, shed | 60 | 225 m: 75 + 73 s | 200-210 s | 26-30% |
+| S | 2-5 | ground floor + cellar | 39 | 118 m: 39 + 48 s | 120 s | 28% |
+| M | 6-8 | + landing, bedroom, spare room | 49 | 156 m: 52 + 60 s | 150 s | 26% |
+| L (attic round) | 9-10 | M + bathroom, sewing room, attic | 61 | 203 m: 68 + 75 s | 200 s | 29% |
+| LG (garden round) | 9-10 | M + garden, shed | 60 | 225 m: 75 + 73 s | 200 s | 26% |
 
 - **How the tour is measured** (`layout/metrics.md`): the seeker walks continuously on a 0.1 m
   grid (body radius 0.25 m, crouched height 0.6 m) from the spawn to a real standing cell near
@@ -144,9 +144,10 @@ height layers:
      number between an **attic round** (L: bathroom, sewing room, attic) and a **garden round**
      (LG: garden and shed). Both wings get played and each round stays searchable.
   2. Seeking times (modifies the `round-lifecycle` requirement from `add-playable-mvp`
-     D19; decided by the owner on 2026-12-19): 120 s for 2-4 players (was 100/100/110), 150 s for 6 (was 145), 200 s
-     for 9 (was 195); 5, 7, 8 and 10 unchanged. With D19 unchanged, the spare time would be
-     13-21% at 2-4 players, 23% at 6 and 24% at 9 (garden round).
+     D19; decided by the owner on 2026-12-19): one time per house size, **120 s for S (2-5
+     players), 150 s for M (6-8) and 200 s for L and LG (9-10)** (was 100-210 s by player count).
+     With D19 unchanged, the spare time would be 13-21% at 2-4 players, 23% at 6 and 24% at 9
+     (garden round).
   3. The playtest matrix (task 7.1) checks the margins at 2, 4, 5, 6, 7, 8, 9 and 10 players.
      Tune tier boundaries first and seeking times second.
 - **Gates** are named after the zone class behind them and open when the tier opens that class:

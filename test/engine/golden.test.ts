@@ -20,20 +20,20 @@ const T0 = 1_000_000;
  */
 const PINNED: Record<string, Record<string, string>> = {
   "22": {
-    "seeker/easy": "9e3e7db3:10f1",
-    "seeker/normal": "d0da7340:e96",
-    "seeker/hard": "5dc3e874:f4e",
-    "mouse/easy": "11e0ce06:e45",
-    "mouse/normal": "81e2ea6a:e50",
-    "mouse/hard": "973f6981:e40",
+    "seeker/easy": "e6eb68c9:10f1",
+    "seeker/normal": "77fe692a:e96",
+    "seeker/hard": "4345beb6:f4e",
+    "mouse/easy": "df808267:e51",
+    "mouse/normal": "036750f3:e5c",
+    "mouse/hard": "420faa15:e43",
   },
   "26": {
-    "seeker/easy": "9e3e7db3:10f1",
-    "seeker/normal": "d0da7340:e96",
-    "seeker/hard": "eeaae143:106c",
-    "mouse/easy": "11e0ce06:e45",
-    "mouse/normal": "81e2ea6a:e50",
-    "mouse/hard": "973f6981:e40",
+    "seeker/easy": "e6eb68c9:10f1",
+    "seeker/normal": "77fe692a:e96",
+    "seeker/hard": "c2226239:106c",
+    "mouse/easy": "df808267:e51",
+    "mouse/normal": "036750f3:e5c",
+    "mouse/hard": "420faa15:e43",
   },
 };
 const PINS = PINNED[process.versions.node.split(".")[0]!];

@@ -5,6 +5,8 @@ import { newRoomState, type RoomState } from "../../src/shared/state";
 import { drop, mkRoom } from "./fixtures";
 
 const H = 30_000;
+/** Seeking length with 3 players (house size S). */
+const S = 120_000;
 
 /** Round with players in join order; `seeker` is made next in rotation. 3 players → 100 s seeking. */
 function seekingRoom(ids: string[], seeker: string): RoomState {
@@ -25,7 +27,7 @@ describe("advance(): deadlines fire in order and only once", () => {
     expect(advance(s, H - 1).changed).toBe(false);
     const r = advance(s, H);
     expect(r.state.phase).toBe("seeking");
-    expect(r.state.phaseEndsAt).toBe(H + 100_000);
+    expect(r.state.phaseEndsAt).toBe(H + S);
     expect(r.state.round!.cheeseSpots).toHaveLength(3);
     expect(new Set(r.state.round!.cheeseSpots).size).toBe(3);
     expect(s.phase).toBe("hiding"); // input not mutated
@@ -33,20 +35,20 @@ describe("advance(): deadlines fire in order and only once", () => {
 
   it("nobody sends anything when seeking time runs out: the round ends at the deadline", () => {
     const s = seekingRoom(["A", "B", "C"], "A");
-    const r = advance(s, H + 100_000);
+    const r = advance(s, H + S);
     expect(r.state.phase).toBe("results");
     expect(r.state.results!.outcome).toBe("hiders");
   });
 
   it("a duplicate or late alarm is a no-op; replaying gives the same result", () => {
     const s = seekingRoom(["A", "B", "C"], "A");
-    const once = advance(s, H + 100_000);
-    const twice = advance(once.state, H + 100_000);
+    const once = advance(s, H + S);
+    const twice = advance(once.state, H + S);
     expect(twice.changed).toBe(false);
     expect(twice.state).toBe(once.state);
     const late = advance(once.state, H + 500_000);
     expect(late.changed).toBe(false);
-    expect(advance(s, H + 100_000).state).toEqual(once.state);
+    expect(advance(s, H + S).state).toEqual(once.state);
     // Scores counted once
     expect(once.state.players.map((p) => p.score)).toEqual([0, 8, 8]);
   });
@@ -54,7 +56,7 @@ describe("advance(): deadlines fire in order and only once", () => {
   it("an overdue check applies deadlines by their own timestamps", () => {
     const s = mkRoom(["A", "B", "C"]);
     startRound(s, 0, 1);
-    const r = advance(s, H + 100_000 + 5_000);
+    const r = advance(s, H + S + 5_000);
     expect(r.state.results!.outcome).toBe("hiders");
     expect(r.events.map((e) => e.type)).toEqual(["seeking", "roundEnd"]);
   });
@@ -63,17 +65,17 @@ describe("advance(): deadlines fire in order and only once", () => {
 describe("simultaneous outcomes (round-lifecycle)", () => {
   it("seeker grace and seeking deadline at the same moment: grace first, round aborted", () => {
     const s = seekingRoom(["A", "B", "C"], "A");
-    drop(s, "A", H + 70_000); // grace ends at H + 100 s = seeking deadline
+    drop(s, "A", H + S - 30_000); // grace ends at H + S = seeking deadline
     expect(deadlines(s)[0]!.kind).toBe("grace");
-    const r = advance(s, H + 100_000);
+    const r = advance(s, H + S);
     expect(r.state.results!.outcome).toBe("abandoned");
     expect(points(r.state).A).toBe(0);
   });
 
-  it("deadlines checked late: the seeker's grace at 99 s applies before the deadline at 100 s", () => {
+  it("deadlines checked late: the seeker's grace 1 s before the deadline applies first", () => {
     const s = seekingRoom(["A", "B", "C"], "A");
-    drop(s, "A", H + 69_000);
-    const r = advance(s, H + 101_000);
+    drop(s, "A", H + S - 31_000);
+    const r = advance(s, H + S + 1_000);
     expect(r.state.results!.outcome).toBe("abandoned");
   });
 
@@ -83,16 +85,16 @@ describe("simultaneous outcomes (round-lifecycle)", () => {
     rd.hiders.B!.status = "caught";
     rd.hiders.B!.at = H + 10_000;
     rd.catches.push({ id: "B", at: H + 10_000, carrier: false });
-    drop(s, "C", H + 70_000);
-    const r = advance(s, H + 100_000);
+    drop(s, "C", H + S - 30_000);
+    const r = advance(s, H + S);
     expect(r.state.results!.outcome).toBe("seeker");
     expect(points(r.state).A).toBe(3);
   });
 
   it("everyone offline when time runs out: hider win with survival points", () => {
     const s = seekingRoom(["A", "B", "C"], "A");
-    for (const id of ["A", "B", "C"]) drop(s, id, H + 90_000);
-    const r = advance(s, H + 100_000);
+    for (const id of ["A", "B", "C"]) drop(s, id, H + S - 10_000);
+    const r = advance(s, H + S);
     expect(r.state.results!.outcome).toBe("hiders");
     expect(points(r.state)).toMatchObject({ B: 8, C: 8 });
   });

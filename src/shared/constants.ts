@@ -27,8 +27,11 @@ export const PALETTE = [
 // ---- Rounds --------------------------------------------------------------------------------
 export const ROUND = {
   hidingMs: 30_000,
-  /** Seeking length by player count in the round (seeker + hiders), design D19. */
-  seekingMsByPlayers: { 2: 100_000, 3: 100_000, 4: 110_000, 5: 125_000, 6: 145_000, 7: 160_000, 8: 175_000, 9: 195_000, 10: 210_000 } as Record<number, number>,
+  /**
+   * Seeking length by house size (redesign-house-level D4; owner decision 2026-12-19): S for 2-5
+   * players in the round, M for 6-8, and L or LG (alternating) for 9-10.
+   */
+  seekingMsBySize: { S: 120_000, M: 150_000, L: 200_000 } as const,
   checkpointMs: 5_000,
   /** A checkpoint up to this old is used after a cold restart; older aborts the round. */
   checkpointMaxAgeMs: 15_000,
@@ -37,9 +40,10 @@ export const ROUND = {
   attachmentIntervalMs: 1_000,
 } as const;
 
+/** Seeking length for the players in the round (seeker + hiders): 120 s, 150 s or 200 s by house size. */
 export function seekingMsFor(playersInRound: number): number {
   const n = Math.max(2, Math.min(10, Math.floor(playersInRound)));
-  return ROUND.seekingMsByPlayers[n]!;
+  return n <= 5 ? ROUND.seekingMsBySize.S : n <= 8 ? ROUND.seekingMsBySize.M : ROUND.seekingMsBySize.L;
 }
 
 export const SCORE = {

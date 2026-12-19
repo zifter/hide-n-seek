@@ -150,8 +150,8 @@ players L (attic round) and LG (garden round), which alternate by round number. 
 the tier does not open, and moves whose `gate` names such a zone class, do not exist for bots that
 round.
 
-Seeking times: `redesign-house-level` proposes 120 s for 2-4 players, 150 s for 6 and 200 s for 9
-(the other counts unchanged), approved by the owner on 2026-12-19. Bots and their tests take the
+Seeking times: one time per house size, 120 s for S (2-5 players), 150 s for M (6-8) and 200 s
+for L and LG (9-10), approved by the owner on 2026-12-19 (`redesign-house-level` D4). Bots and their tests take the
 seeking time from the shared table for the round's player count and never hard-code it.
 
 | Field | Check |
