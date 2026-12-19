@@ -81,7 +81,7 @@ player's screen:
 - an object is visible when a line of sight from the camera to at least one of its sample points
   (five for bodies, four corners and center for props) is free in the shared map, and its
   projected height at the reference resolution (1280x720) is at least 6 px;
-- range scaling by the zone's lighting mood from the level data (`dark` zones halve the range) and
+- range scaling by the zone's `mood` from the level data (`dark` moods halve the range) and
   by posture (crouched bodies count at 0.7 of their height);
 - a reaction delay: an object must stay visible for the difficulty's reaction time before it
   enters the percept.
@@ -143,17 +143,22 @@ Other clues are limited to what is observable:
 Bots read level data only through `LevelAdapter`, and only after the data passes
 `validateBotLevel(level)` (shared module, pure, run in CI and at Worker start). The contract:
 
-| Field (placeholder name, aligned in task 1.1) | Check |
-|---|---|
-| `nav.nodes`: id, pos, zone | every node is inside bounds, on walkable ground for the bodies of its edges (a body of that kind placed at the node does not intersect colliders and stands on a floor within 0.05 m) |
-| `nav.edges`: from, to, move (`walk`, `crouch`, `jump`, `drop`, `climb`), bodies (`mouse`, `seeker`), carrier-ok | every edge is traversed by a simulated body of each allowed kind using the shared physics and a scripted input for its move type within 3 s; `carrier-ok` edges need no jump |
-| connectivity | from every hider spawn, every hiding spot and every cheese spot are reachable for a mouse; from every cheese spot a mouse hole is reachable by carrier-ok edges; the seeker spawn reaches every zone the seeker can enter |
-| `spots`: id, pos, zone, tags, exposure, capacity, node | tags are from the closed list (`under`, `behind`, `inside`, `high`, `dark`, `prop-cluster`); exposure is in [0, 1]; capacity is 1-3; the spot's node is within 0.5 m; a crouched mouse fits at the spot |
-| `props` original places | every real prop is in a zone and at least 0.5 m from the next one (already in `game-map`) |
-| `zones`: id, bounds, neighbours, lighting mood | neighbours are symmetric; every node and spot is in exactly one zone |
-| `version`, `hash` | the bot tests pin the hash; a change of level data re-runs the bot suites |
+Field names follow the `LevelDef` format of `redesign-house-level` (aligned at its commit
+350872a). Bots read the level compiled for the round's tier (S 2-5, M 6-8, L 9-10 players): zones
+closed in that tier, and moves gated to a larger tier, do not exist for them that round.
 
-**Where each check runs.** The physics sweeps (edge traversal and the walkable-node check) are too
+| Field | Check |
+|---|---|
+| `nav.nodes`: id, pos, zone | every node lies in exactly one zone, on walkable ground for the bodies of its moves (a body of that kind placed at the node does not intersect colliders and stands on a floor within 0.05 m) |
+| `nav.moves` (directed): from, to, move (`walk`, `crouch`, `jump`, `drop`), bodies (`mouse`, `seeker`), `carrierOk`, optional `gate` (tier) | every move is traversed, per tier in which it is open, by a simulated body of each allowed kind using the shared physics and a scripted input for its move type within 3 s; `carrierOk` moves need no jump. There is no climbing: vertical routes are walks on steps, jumps and drops |
+| connectivity, per tier | from every hider spawn, every hide spot and every cheese spot are reachable for a mouse; from every cheese spot a hole is reachable by `carrierOk` moves; the seeker spawn reaches every zone open to the seeker |
+| `spots`: id, `kind` (`hide`, `cheese`, `hole`, `hiderSpawn`, `seekerSpawn`), zone, pos, node | every spot lies in exactly one zone and has a node within 0.5 m (for hides, the spot's own node) |
+| hide spots: tags, exposure, capacity, `quality` (`obvious`, `clever`, `risky`), `cover` (instance ids) | tags are from the closed list (`under`, `behind`, `inside`, `high`, `dark`, `prop-cluster`); exposure is in [0, 1]; capacity is 1-3; quality is set; every `cover` id names an existing instance; a crouched mouse fits at the spot |
+| `props`: id, zone, kind, pos, yaw | every real prop is in a zone and at least 0.5 m from the next one (already in `game-map`) |
+| `zones`: id, tier, `bounds` (a list of disjoint boxes), neighbours, `mood` | neighbours are symmetric; the boxes of a zone do not overlap; every node and spot is in exactly one zone |
+| `version`, `hash`, `stamp` | the bot tests pin the hash; the stamp is checked as below |
+
+**Where each check runs.** The physics sweeps (move traversal and the walkable-node check) are too
 slow for a Worker start, so they run in CI:
 - CI runs the full contract, including all physics sweeps, and writes a **contract stamp**:
   `sha256(level data) + sha256(shared physics and body constants) + contract version`. The stamp is
@@ -181,7 +186,7 @@ data.
 - Bot memory is bounded: at most 64 remembered spots, 32 tracks and 16 crumbs per bot, oldest
   first out.
 - Stuck handling: no progress toward the next node for 1.5 s, then replan from the nearest node.
-  After 3 failures on one edge, that edge is blocked for that bot for 10 s.
+  After 3 failures on one move, that move is blocked for that bot for 10 s.
 
 ### D6. Role behaviour and difficulty
 Brains are small hand-written state machines, as described in the proposal: the seeker searches by
@@ -200,7 +205,7 @@ All numbers live in `BOTS` in `src/shared/constants.ts` and are playtest-tuned:
 | Checked-spot memory | 20 s | 45 s | 90 s |
 | Notice chance per visible wobble | 10% | 35% | 70% |
 | Notice chance per second for a misplaced prop | 2% | 6% | 12% |
-| Mouse spot choice | random of nearest 5 | weighted by exposure | best free by exposure and distance |
+| Mouse spot choice | random of the nearest 5, mostly `obvious` | weighted by exposure, any quality | best free by exposure and distance, prefers `clever` and `risky` |
 | Mouse flee distance | 3 m | 5 m | 7 m |
 | Calm time before a cheese run | 40 s | 25 s | 12 s |
 
@@ -329,11 +334,11 @@ among humans:
   room. Requests over these limits are rejected with `rate_limited`, and the room state does not
   change.
 
-### D13. Kitchen prototype first
-Before the full implementation, a kitchen prototype checks the hard parts and gives measured
+### D13. Kitchen pilot first (shared)
+Before the full implementation, the kitchen pilot checks the hard parts and gives measured
 numbers for the estimate. Its contents, in order:
-1. the kitchen zone of the level data (or the current gray-box kitchen if the new level is not
-   ready) with its navigation graph passing the D4 contract and stamp;
+1. the kitchen of the `redesign-house-level` kitchen pilot (its task group 1), with its
+   navigation graph passing the D4 contract and stamp;
 2. **minimal room integration**: bots as room players, driven from the real `tick()` through the
    human handlers, with the freeze rule; created through a dev-only room option (the solo UI comes
    later);
@@ -346,12 +351,13 @@ numbers for the estimate. Its contents, in order:
 5. a normal seeker bot and three normal mouse bots;
 6. the replay harness (D10);
 7. only then, the full-loop DO benchmark (D7) using the instrumentation.
-The art side of the same prototype is in `rich-house-art` (task group 1). The rest of this change
-is gated on reviewing the prototype and its numbers.
+The kitchen pilot is task group 1 in all three changes (`redesign-house-level` for the level data,
+compiler and validator core; this change for bots; `rich-house-art` for the art), and they share
+one gate. The rest of this change is gated on reviewing the pilot and its numbers.
 
 ## Risks / Trade-offs
 
-- Bots that feel stupid (stuck, staring at walls). Mitigation: the edge-walk contract, stuck
+- Bots that feel stupid (stuck, staring at walls). Mitigation: the move-walk contract, stuck
   handling, and a dev-only debug overlay with paths, percepts and states.
 - Bots that feel unfair. Mitigation: anonymous screen-filtered perception, import restriction,
   perception tests, reaction delay and aim error.

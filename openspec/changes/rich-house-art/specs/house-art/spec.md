@@ -61,7 +61,8 @@ can animate. Only the current zone and its neighbours SHALL be drawn.
 - **THEN** zones that are neither that zone nor its neighbours in the level data are not drawn
 
 ### Requirement: Art agrees with collision
-For every solid item, the visible model SHALL lie within 5 cm of its collision boxes. Decor-only
+For every item marked solid in the level data, the visible model SHALL lie within 5 cm of its
+listed colliders, and nothing that looks solid SHALL lack a collider. Decor-only
 items SHALL not look like cover. A check SHALL compare the art bounds with the level's collision
 data and fail on a mismatch.
 
@@ -74,13 +75,13 @@ data and fail on a mismatch.
 - **THEN** the art-collision check fails and names the item
 
 ### Requirement: Gap validation against the level data
-A tool SHALL sweep a body of each allowed kind along every navigation edge against the art meshes
+A tool SHALL sweep a body of each allowed kind along every navigation move against the art meshes
 and fail when art blocks a passage that the collision allows. It SHALL also fail when the art shows
 an opening at mouse height where the collision is solid.
 
 #### Scenario: Art blocks a crouch passage
-- **WHEN** a dressing item's tablecloth hangs into a crouch edge under a table
-- **THEN** the gap check fails and names the edge and the item
+- **WHEN** a dressing item's tablecloth hangs into a crouch move under a table
+- **THEN** the gap check fails and names the move and the item
 
 #### Scenario: Painted hole in a solid wall
 - **WHEN** a decor item shows a mouse-sized opening on a wall whose collision is solid
@@ -89,17 +90,23 @@ an opening at mouse height where the collision is solid.
 ### Requirement: Sightline validation against the level data
 A tool SHALL compare line of sight through collision boxes (what the server uses) with line of sight
 through art meshes (what players see), from the body points of every hiding spot to the seeker eye
-at every navigation node within 16 m. Each zone SHALL have at most 2% mismatching segments and each
-hiding spot at most 10%, and the report SHALL list the worst spots and items.
+at every navigation node within 16 m. Segments through window openings SHALL be skipped, because
+glass is visible but blocks the net by design. Each zone SHALL have at most 2% mismatching segments
+and each hiding spot at most 10%, and the report SHALL list the worst spots and items.
 
 #### Scenario: Catchable but invisible
 - **WHEN** a dense plant model hides a hiding spot from the seeker while the server's line of sight is free
 - **THEN** the segments count as mismatches and the spot appears in the report, failing CI if over the limit
 
+#### Scenario: Window between seeker and spot
+- **WHEN** a hiding spot in the garden is seen from the kitchen only through a window
+- **THEN** those segments are skipped and do not count as mismatches
+
 ### Requirement: Visibility survives culling and LODs
 The sightline check SHALL use what a player at the viewer position actually draws at each quality
 level: only the viewer's zone and its neighbours, each item at the LOD for its distance, and clutter
-within the draw distance. Solid items and cover for hiding spots SHALL never be distance-culled. A
+within the draw distance. Solid items and the instances listed as a hide spot's cover SHALL never be
+distance-culled. A
 hiding spot or cover item within 16 m and in line of sight SHALL never sit in a zone that is not
 drawn.
 
@@ -112,8 +119,8 @@ drawn.
 - **THEN** the check fails for that LOD and names the item
 
 #### Scenario: Distance-culled cover
-- **WHEN** a basket that covers a hiding spot is marked as decor and would be culled at 8 m on Low
-- **THEN** the check fails and requires it to be marked as cover or solid
+- **WHEN** a decor basket listed in a hide spot's cover would be culled at 8 m on Low
+- **THEN** the renderer keeps it, and the check fails if any build culls it
 
 ### Requirement: Lighting and shadows
 The level SHALL be lit by an ambient light, a warm sun with shadows (static shadow map on Medium,

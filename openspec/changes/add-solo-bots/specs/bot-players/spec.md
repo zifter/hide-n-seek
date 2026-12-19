@@ -118,14 +118,14 @@ objects visible at the time of the prank.
 
 ### Requirement: Bots run only on a validated level
 Bots SHALL read level data only after it passes the bot level contract: navigation nodes on
-walkable ground, every navigation edge traversed by a simulated body of each allowed kind with the
+walkable ground, every navigation move traversed by a simulated body of each allowed kind with the
 shared physics, reachability of hiding spots, cheese spots and mouse holes (carrier routes without
 jumps), hiding spots with known tags, exposure, capacity and a nearby node, and symmetric zone
 neighbours. If the contract fails, bots SHALL be unavailable and the UI SHALL say so.
 
-#### Scenario: Broken edge
-- **WHEN** the level data contains a mouse edge that a simulated mouse cannot traverse
-- **THEN** the contract check fails in CI and names the edge
+#### Scenario: Broken move
+- **WHEN** the level data contains a mouse move that a simulated mouse cannot traverse
+- **THEN** the contract check fails in CI and names the move
 
 #### Scenario: Invalid level at start
 - **WHEN** the Worker starts with level data that fails the contract

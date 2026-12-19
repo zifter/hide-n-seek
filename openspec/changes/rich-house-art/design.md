@@ -112,10 +112,23 @@ The build pins tool versions. CI rebuilds from the locked sources and fails if a
 differs from the committed manifest.
 
 ### D4. Dressing a level, with gap and sightline validation
-The level data format (owned by `redesign-house-level`) supplies, per dressing item: art id,
-variant, transform, zone, and whether it is solid (linked to collision boxes) or decor only. It
-also supplies zones (bounds, neighbours, lighting mood), lamp anchors, window openings, the
-navigation graph and tagged hiding spots. Field names are aligned in task 1.1.
+The level data is the `LevelDef` of `redesign-house-level` (aligned at its commit 350872a). The art
+reads:
+- `instances[]`: `id`, `zone`, `artId`, `variant`, `transform` (bottom-centre `pos`, `yaw`, `size`),
+  `solid` (false means decor only, no collider) and `colliders` (`"auto"`, compiled from the shape,
+  or explicit collider ids). The art-to-collision checks compare an item's art with exactly those
+  colliders;
+- `zones[]`: `bounds` (a list of disjoint boxes), `neighbours` and `mood` (the lighting mood);
+- `openings[]` with `kind: "window"` and their `sill` and `top` heights for windows (glass, frames
+  and window light); other opening kinds (doors, arches, mouse gaps, floor slots, chutes, gates)
+  give the door, gap and gate art. Gates render as closed doors;
+- `lamps[]` with `artId` for lamp models and light pools;
+- `props[]` with one `artId` and one `variant` per instance (D7);
+- `spots[]`: hide spots and their `cover` list (instance ids that make the cover), plus cheese, hole
+  and spawn spots;
+- `nav.nodes` and `nav.moves` for the gap and sightline checks.
+The art dresses the level compiled for the round's tier (S 2-5, M 6-8, L 9-10 players); zones closed
+in that tier are not drawn except through their gates.
 
 The client builds:
 - **static batches**: per zone and material, static items merged into one mesh;
@@ -127,11 +140,12 @@ The client builds:
 
 **Validation tooling** `npm run assets:check-level` (Node, three-mesh-bvh, no rendering). It loads
 the level data, the manifest and the built meshes, places every item, and runs four checks:
-1. **Bounds**: the art bounds of every solid item lie within 5 cm of the union of its collision
-   boxes; decor-only items are below the mouse step height or attached to a wall.
-2. **Gaps**: for every navigation edge, a capsule of each allowed body (crouched for `crouch`
-   edges) is swept along the edge against the *art* triangles. Art may not block a passage that
-   the collision allows. Any hit is an error naming the edge and the item.
+1. **Bounds**: the art bounds of every item with `solid: true` lie within 5 cm of the union of its
+   `colliders`; nothing that looks solid lacks a collider; items with `solid: false` are below the
+   mouse step height or attached to a wall.
+2. **Gaps**: for every navigation move, a capsule of each allowed body (crouched for `crouch`
+   moves) is swept along the move against the *art* triangles. Art may not block a passage that
+   the collision allows. Any hit is an error naming the move and the item.
 3. **False gaps**: for every collision box that blocks the mouse, rays from the box's sides at
    mouse height must hit art within 5 cm. Art may not show an opening where the collision is
    solid.
@@ -142,7 +156,9 @@ the level data, the manifest and the built meshes, places every item, and runs f
    segment that is free for the server but blocked by art means a mouse there is "catchable but
    invisible"; one blocked by the server but free in art means "visible but uncatchable". Each zone
    may have at most 2% mismatching segments, and no hiding spot may have more than 10%. The report
-   lists the worst spots with the items involved.
+   lists the worst spots with the items involved. Segments that pass through a window opening
+   (`openings` with `kind: "window"`, between its `sill` and `top`) are skipped: glass is visible
+   to players but blocks the net by design, so a mismatch there is intended.
 5. **What is actually drawn**: the art side of check 4 uses the scene a player at that node would
    really render, not the full-detail level:
    - **zone culling**: only the viewer node's zone and its neighbours are drawn, so the check also
@@ -152,8 +168,8 @@ the level data, the manifest and the built meshes, places every item, and runs f
    - **LODs**: each item is tested with the LOD it would show at that distance, at every quality
      level's LOD bias; a lower LOD may not open or close a sightline that the full model does not;
    - **draw distance**: clutter beyond a quality level's draw distance is removed for that quality.
-     Items tagged as cover for a hiding spot, and every solid item, are never distance-culled; only
-     decor-only items may be;
+     Instances listed in any hide spot's `cover`, and every item with `solid: true`, are never
+     distance-culled; only other decor-only items may be;
    - **instancing and batching** do not change geometry, so they are covered by testing the placed
      meshes.
 The checks run in CI on the shipped level for Low, Medium and High, and on fixtures with one
@@ -202,7 +218,7 @@ code, exported to glTF.
 ### D7. Props and variant identity
 - The five disguise props are generated to the exact `PROP_SIZE` boxes, each with 2-3 **variants**
   (for example mug: cream, blue stripe, red dots). A variant id names a model and a palette entry.
-- Every real prop in the level data carries `artId` and `variant`. The disguise state already
+- Every real prop in the level data carries exactly one `artId` and one `variant`. The disguise state already
   records the source prop instance it copies. The snapshot for a disguised hider adds the source
   prop's variant, so every client renders the disguise with **the same model, variant, scale and
   material** as the real prop it copied. Only the flaw differs (wobble, tail tip, slight hue
@@ -284,12 +300,13 @@ points never load twice, and the progress shows in the solo panel, the join form
 starts first, the client draws the collision boxes with a neutral material and swaps in the art
 when ready. Failed downloads retry twice and then keep the fallback.
 
-### D11. Kitchen prototype first
-The first task group builds a kitchen prototype together with the bots change
-(`add-solo-bots` group 1). Its purpose is to replace guesses with measurements:
+### D11. Kitchen pilot first (shared)
+The kitchen pilot is task group 1 in all three changes: `redesign-house-level` (level data,
+compiler subset and validator core for the kitchen), `add-solo-bots` (bots in the kitchen) and this
+change (art). They share one gate. Its purpose is to replace guesses with measurements:
 - the pipeline end to end (fetch, lock, build, provenance, size check) for the kitchen's assets;
-- the kitchen zone dressed from level data (the redesigned kitchen if ready, otherwise the
-  current gray-box kitchen with a dressing fixture), with lighting, AO and the mouse character;
+- the pilot kitchen from the `redesign-house-level` data dressed with lighting, AO and the mouse
+  character;
 - the gap and sightline checks on the kitchen;
 - measured frame time, draw calls, triangles and memory on both reference phones;
 - bots navigating the kitchen (from `add-solo-bots`).

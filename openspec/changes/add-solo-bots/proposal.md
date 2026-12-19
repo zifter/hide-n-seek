@@ -18,7 +18,7 @@ met by bot players that run inside the room server and follow the same rules as 
   bots react only to observable clues. Every simplification is listed in design D3.
 - **Navigation from validated level data.** Bots walk on the navigation graph and pick tagged
   hiding spots from the level data format owned by `redesign-house-level`. They only run on level
-  data that passes an executable bot level contract (edges traversed with the shared physics,
+  data that passes an executable bot level contract (moves traversed with the shared physics,
   reachability, carrier routes, spot tags). Bots get no hand-written per-map scripts, and their
   searches and memories have fixed caps.
 - **Seeker bot**: waits blind and frozen during hiding like a human, then searches hiding spots by
@@ -44,8 +44,11 @@ met by bot players that run inside the room server and follow the same rules as 
   and aborts work on humans only, with an explicit precedence of grace, deadlines and rewards.
 - **Deterministic and measured**: seeded bots, input-log replay tests with per-tick state hashes,
   and a full-loop cost test on a real room Durable Object.
-- **Kitchen prototype first**: a kitchen navigation and bot prototype (with the art prototype of
-  `rich-house-art`) measures cost and feel; the rest of the work and the estimate are gated on it.
+- **Kitchen pilot first**: the kitchen pilot is task group 1 in this change, `redesign-house-level`
+  and `rich-house-art`; it measures cost and feel, and the rest of the work and the estimate are
+  gated on it.
+- **Tiers**: bots play on the level compiled for the round's tier (S 2-5, M 6-8, L 9-10 players),
+  using only the zones and moves open in it.
 - UI: bot badge and localized bot names, solo panel and lobby bot controls (RU/EN).
 
 ## Capabilities

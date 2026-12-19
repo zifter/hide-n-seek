@@ -1,19 +1,19 @@
 # Tasks
 
 Implementation starts only after Codex Astra's plan review and the owner's approval of the design.
-Group 1 is the kitchen prototype (design D11), built together with group 1 of `add-solo-bots`.
-Groups 2-6 start only after the prototype gate (1.8), with the estimate revised there.
+Group 1 is the kitchen pilot (design D11), shared as group 1 with `redesign-house-level` and
+`add-solo-bots`. Groups 2-6 start only after the pilot gate (1.8), with the estimate revised there.
 
-## 1. Kitchen prototype (gate)
+## 1. Kitchen pilot (shared gate)
 
-- [ ] 1.1 Align the level data fields this change reads (dressing entries with art id, variant, transform, solid or decor, zone; zones with neighbours and lighting mood; lamp and window anchors; navigation edges and hiding spots for the checks) with `redesign-house-level` and update design D4; verify by a review comment from the level-design worker and `openspec validate rich-house-art --strict`
+- [ ] 1.1 Read the `LevelDef` of `redesign-house-level` (350872a): `instances` with `artId`, `variant`, `transform`, `solid` and `colliders`; zones with `bounds` as box lists, neighbours and `mood`; `openings` (windows with `sill` and `top`, doors, gaps, gates); `lamps` with `artId`; `props` with one `artId` and one `variant`; hide spots with `cover`; `nav.nodes` and `nav.moves`; the tier compiled for the round; verify loader unit tests on the pilot kitchen data and `openspec validate rich-house-art --strict`
 - [ ] 1.2 Source lock and evidence chain for the packs the kitchen uses: `assets:fetch` with `sources.lock.json`, license texts in `assets/licenses/`, `assets:build` writing `provenance.json`, and `assets:check` in CI; verify the check fails on fixtures with a missing provenance record, a changed archive hash, a changed license text and a non-CC0 license, and passes on the kitchen set
 - [ ] 1.3 Minimal pipeline for the kitchen (catalog, gltf-transform steps, hashed output, manifest with byte counts) and the CI rebuild check; verify two clean builds give identical hashes
-- [ ] 1.4 Kitchen dressing from level data (the redesigned kitchen if ready, otherwise a dressing fixture over the gray-box kitchen) with world-space AO per placed item, static sun shadow, lamp pools, the procedural mouse with idle, run and crouch clips, and the five props with variants; verify screenshots at mouse and seeker height at Low and Medium attached to the PR, and the AO seam test
-- [ ] 1.5 Gap and sightline checks (`assets:check-level`) on the kitchen, with sightlines to 16 m evaluated against what is drawn at each quality level (zone culling, LOD per distance, draw distance, cover never culled); verify each check fails on a fixture with one deliberate error (art blocking a crouch edge, a false opening, a catchable-but-invisible spot, cover in a culled zone, a LOD that opens a gap, distance-culled cover) and the kitchen report is attached to the PR
+- [ ] 1.4 Dressing of the pilot kitchen from the `redesign-house-level` data with world-space AO per placed item, static sun shadow, lamp pools, the procedural mouse with idle, run and crouch clips, and the five props with variants; verify screenshots at mouse and seeker height at Low and Medium attached to the PR, and the AO seam test
+- [ ] 1.5 Gap and sightline checks (`assets:check-level`) on the kitchen, with sightlines to 16 m evaluated against what is drawn at each quality level (zone culling, LOD per distance, draw distance, cover never culled); verify each check fails on a fixture with one deliberate error (art blocking a crouch move, a solid item without colliders, a window segment wrongly counted, a false opening, a catchable-but-invisible spot, cover in a culled zone, a LOD that opens a gap, distance-culled cover) and the kitchen report is attached to the PR
 - [ ] 1.6 Size check (`size:check`) covering bundles, fonts, decoders, manifest and kitchen assets, with `size-budget.json`; verify it fails when the budget is lowered below the current total and prints the per-category table
 - [ ] 1.7 GPU memory accounting in the stats overlay and the build (textures by uploaded format with mipmaps and fallback to RGBA8, geometry after decoding with instance and AO attributes, render targets, shadow maps, skinning) and device measurement on the reference phones (Galaxy A52 class, iPhone 11) with 10 characters in the kitchen (bots from `add-solo-bots` 1.6 or `npm run bots`): frame time, draw calls, triangles, GPU bytes by category, total tab memory sampled every 10 s over a run of at least 190 s with the minute-1 (50-70 s) and minute-3 (170-190 s) medians; verify the overlay's numbers match the build's per-zone totals within 5% and the device numbers are recorded in `docs/playtest.md` and the PR
-- [ ] 1.8 Prototype gate: the owner approves the style (palette, materials, light, mouse look, seeker identity) and the coordinator receives the measurements, any budget changes, and a revised estimate for groups 2-6; continue only after both approvals, recorded in the PR
+- [ ] 1.8 Pilot gate (shared with `redesign-house-level` and `add-solo-bots`): the owner approves the style (palette, materials, light, mouse look, seeker identity) and the coordinator receives the measurements, any budget changes, and a revised estimate for groups 2-6; continue only after both approvals, recorded in the PR
 
 ## 2. Pipeline completion
 
@@ -24,7 +24,7 @@ Groups 2-6 start only after the prototype gate (1.8), with the estimate revised 
 
 - [ ] 3.1 Complete the mouse clips (crouch walk, jump, carry, caught, ghost), the seeker character with the net (idle, walk, wind-up, swing) and the bot marker (antenna on the ear band and the seeker's hat); verify a unit test checks triangle counts (each at most 3k) and clip names, and a screenshot of two bots sharing a color shows both markers
 - [ ] 3.2 Client character controller: clip selection from interpolated state and swing events, player color on accessories, blob shadows, half-rate animation beyond 15 m; verify unit tests for clip selection and a manual check with bots in a room
-- [ ] 3.3 Variant identity: props carry variants in level data, snapshots of disguised hiders carry the copied prop's variant (optional field), and disguises render the same model, variant, scale and material; verify the identity test (D7) and the `hider-disguise` "Variant copied" scenario in a DO plus client test
+- [ ] 3.3 Variant identity: props carry one `artId` and one `variant` each in level data, snapshots of disguised hiders carry the copied prop's variant (optional field), and disguises render the same model, variant, scale and material; verify the identity test (D7) and the `hider-disguise` "Variant copied" scenario in a DO plus client test
 - [ ] 3.4 Final art for cheese, holes, crumbs, doors, lamps, traps and poppers; verify each model's bounds against its gameplay size in a unit test and a screenshot set in the PR
 
 ## 4. Level dressing

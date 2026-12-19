@@ -27,7 +27,7 @@ dresses any level described in that format.
 - **Level dressing**: the client builds the scene from the level data's dressing entries (art id,
   transform, color variant) and zones. Static dressing is merged per zone and material; repeated
   clutter is instanced. Validation tooling checks the art against the level data: bounds against
-  collision, gaps along navigation edges, false openings, and sightlines from hiding spots, so the
+  collision, gaps along navigation moves, false openings, and sightlines from hiding spots, so the
   art never hides a mouse the server can see or shows cover that is not there.
 - **Lighting and shadows**: hemisphere plus a warm sun with a static shadow map baked once per
   level load, ambient occlusion baked in world space per placed item (so it stays the same with
@@ -48,9 +48,9 @@ dresses any level described in that format.
 - **Budgets** for the reference phones: frame (draw calls, triangles, lights), memory measured on
   the devices (GPU textures, geometry, tab total, leak check), and a CI gate on every byte of the
   first visit (bundles, decoders, manifest, level assets).
-- **Kitchen prototype first**: the first task group dresses the kitchen end to end with bots
-  navigating it (shared with `add-solo-bots`), measures it on phones, and gates the remaining work
-  and a new estimate.
+- **Kitchen pilot first**: task group 1 in this change, `redesign-house-level` and `add-solo-bots`;
+  it dresses the pilot kitchen end to end with bots navigating it, measures it on phones, and
+  gates the remaining work and a new estimate.
 
 ## Capabilities
 

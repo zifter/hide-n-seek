@@ -4,7 +4,7 @@
 
 ### Requirement: The disguise is slightly wrong
 A disguised hider SHALL look almost, but not exactly, like the real object: it SHALL use the same
-model, color variant, scale and material as the real prop instance it copied, so that the only
+model (`artId`), single `variant`, scale and material as the real prop instance it copied, so that the only
 differences are the flaw. The main clue SHALL not depend on color: a short wobble every few seconds at random intervals
 and the tip of a mouse tail peeking out, using the mouse character's tail. A slight tint is only an
 extra hint. An attentive seeker can spot the difference.
