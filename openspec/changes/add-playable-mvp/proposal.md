@@ -117,11 +117,11 @@ None (no existing specs).
 - Hiding phase 30 s. Seeking scales with player count, from 100-110 s (2-4 players) to 210 s
   (10), with survival points normalized to 6 for a full survival (design D19).
 - Disguise and ghost pranks are part of the first playable version (owner decision).
-- Cheese heist is in the first playable version. The owner has **not yet decided** whether the
-  basic economy (wallet, shop, mousetrap, popper, spare charge) ships now or in v1.1. It is a
-  separable capability (`room-economy`) with its own task group (tasks group 9). To defer it,
-  move `specs/room-economy` and group 9 into a new change; other capabilities only have hooks
-  that default to off.
+- Cheese heist is in the first playable version.
+- The basic room economy (wallet, shop, mousetrap, popper, spare charge) is in the first
+  playable version (owner decision). It stays a separable capability (`room-economy`, tasks
+  group 9) behind one room flag that is on in the MVP; the other capabilities work unchanged
+  with the flag off.
 
 - Stay on the Workers Free plan.
 - Minimum 2 players per round (for testing); 4 or more recommended for normal play.
@@ -130,9 +130,6 @@ None (no existing specs).
 - Client-authoritative movement with server speed and bounds checks is acceptable.
 
 ## Open Questions (owner)
-
-- MVP scope for the economy: ship `room-economy` (tasks group 9) now, or move it to v1.1.
-
 
 - Cloudflare secrets setup for the deploy job: a dedicated API token for this Worker (Workers
   Scripts, Durable Objects and custom domain edit on zifter.dev), or reuse of the newsfeed

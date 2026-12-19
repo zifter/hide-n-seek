@@ -3,8 +3,8 @@
 ## Purpose
 
 Turns points into an evening currency: players spend coins on one-round items, with limits and
-catch-up rules that keep the game fun instead of letting the leader run away. This capability is
-separable: the rest of the game works without it.
+catch-up rules that keep the game fun instead of letting the leader run away. This capability ships
+in the first playable version and is separable: the rest of the game works without it.
 
 ## ADDED Requirements
 

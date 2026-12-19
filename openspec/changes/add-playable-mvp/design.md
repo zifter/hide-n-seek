@@ -490,15 +490,17 @@ Pure rules live in the shared module (`disguise.ts`), and the room server is aut
   drop positions go only to recipients who may see hiders (`viewFor()`), never to restricted
   spectators.
 
-### D18. Room economy and items (separable)
-This is a separate capability (`room-economy`) with its own task group (tasks group 9). The
-other capabilities only expose hooks that default to "off":
+### D18. Room economy and items (in the MVP, separable)
+This is a separate capability (`room-economy`) with its own task group (tasks group 9), and it
+ships in the first playable version (owner decision). It is switched by one room flag
+(`economy`), which is on in the MVP. The other capabilities only expose hooks that are inert
+when the flag is off:
 - the disguise charge cap (default 1);
 - prank targets (traps join the candidate set only when they exist);
 - `viewFor()` item events;
 - the results screen sections.
-Moving the economy to a later change (v1.1) means moving `specs/room-economy` and task group 9.
-Nothing else needs to change.
+Turning the flag off removes the economy without touching anything else; DO tests run with the
+flag on and off (task 9.4).
 
 - **State:** per player `score`, `wallet` (≤ 15) and `reservations` (items reserved for the next
   round, already paid). Purchases and wallet changes are written on change (a few per round).
