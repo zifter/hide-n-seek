@@ -244,7 +244,54 @@ export class RoomEngine {
     }
   }
 
+  // ---- Award statistics (redesign-game-ui D18, task group 5) ------------------------------------
+  // Memory only: never in the round state (a miss or a prank must not cause a state write) and
+  // never in checkpoints. A restore of an active round cannot prove they are complete: partial.
+  private stats: { roundId: number; partial: boolean; swings: number; hits: number; pranks: Record<string, number>; disguisedMs: Record<string, number>; open: Record<string, number> } | null = null;
+
+  private roundStats(): NonNullable<RoomEngine["stats"]> | null {
+    const r = this.state?.round;
+    if (!r) return null;
+    if (!this.stats || this.stats.roundId !== r.id) this.stats = { roundId: r.id, partial: false, swings: 0, hits: 0, pranks: {}, disguisedMs: {}, open: {} };
+    return this.stats;
+  }
+
+  /** Accumulates disguise time from the authoritative disguise state (called each tick and at the end). */
+  private trackDisguises(now: number): void {
+    const r = this.state?.round;
+    const st = this.roundStats();
+    if (!r || !st) return;
+    for (const [id, h] of Object.entries(r.hiders)) {
+      const open = st.open[id];
+      if (h.disguise && open === undefined) st.open[id] = now;
+      else if (!h.disguise && open !== undefined) {
+        st.disguisedMs[id] = (st.disguisedMs[id] ?? 0) + (now - open);
+        delete st.open[id];
+      }
+    }
+  }
+
+  /** Folds the counters into the results, on every end path that has results (D18). */
+  private foldStats(now: number): void {
+    const res = this.state?.results;
+    const st = this.stats;
+    if (!res || !st || st.roundId !== res.roundId) return;
+    for (const id of Object.keys(st.open)) {
+      st.disguisedMs[id] = (st.disguisedMs[id] ?? 0) + (now - st.open[id]!);
+      delete st.open[id];
+    }
+    for (const e of res.entries) {
+      if (e.role === "seeker") e.stats = { swings: st.swings, hits: st.hits };
+      else if (e.role === "hider") e.stats = { pranks: st.pranks[e.id] ?? 0, disguisedMs: Math.round(st.disguisedMs[e.id] ?? 0) };
+    }
+    if (st.partial) res.statsPartial = true;
+    this.stats = null;
+  }
+
   private onRoundEnd(outcome: Outcome): void {
+    const endAt = this.state?.results?.endedAt ?? 0;
+    // The round is already gone from the state here; disguise intervals close at the end time.
+    this.foldStats(endAt);
     this.clearRoundVolatile();
     const s = this.state!;
     if (s.results) {
@@ -280,6 +327,7 @@ export class RoomEngine {
 
   /** Snapshot loop tick (10 Hz in active phases). */
   tick(now: number): void {
+    this.trackDisguises(now);
     const t0 = this.perf();
     this.time("advance", () => this.advance(now));
     const s = this.live();
@@ -618,6 +666,8 @@ export class RoomEngine {
     ps.yaw = yaw;
     const resolveAt = now + NET.windUpMs;
     this.vol.swing.pending = { startAt: now, resolveAt, roundId: r.id, yaw };
+    const st = this.roundStats();
+    if (st) st.swings++;
     for (const p of this.connected()) {
       if (canSee(s, p.id, id)) this.send(p.id, { v: 1, t: "swing", seeker: id, startAt: now, yaw, resolveAt });
     }
@@ -649,6 +699,9 @@ export class RoomEngine {
     // The cooldown is volatile (no state write, so no roomState broadcast): tell the seeker directly.
     this.sendRoomState(r.seekerId, now);
     if (!caught.length) return;
+    const stc = this.roundStats();
+    if (stc) stc.hits++; // one swing that catches one or more mice is one hit
+    this.trackDisguises(now);
     const positions: Vec3[] = [];
     let anyCarrier = false;
     for (const hid of caught) {
@@ -720,6 +773,8 @@ export class RoomEngine {
       const code: ErrorCode = res.error === "cooldown" ? "prank_cooldown" : res.error === "room_cooldown" ? "prank_room_cooldown" : "prank_nothing_near";
       return this.error(id, code, res.retryAt !== undefined ? { retryAt: res.retryAt } : undefined);
     }
+    const sp = this.roundStats();
+    if (sp) sp.pranks[id] = (sp.pranks[id] ?? 0) + 1;
     if (res.prank.kind === "trap") {
       const trap = this.vol.traps.find((t) => t.id === res.prank.id);
       this.vol.traps = this.vol.traps.filter((t) => t.id !== res.prank.id);
@@ -1003,9 +1058,18 @@ export class RoomEngine {
     if (s.hostId && !s.players.some((p) => p.id === s.hostId)) s.hostId = successor(s);
     if (!s.players.some((p) => p.connected && !p.bot)) s.emptyExpiresAt ??= now + ROOM.emptyRoomExpiryMs;
     this.bots.reset();
-    // Cold abort: an active round without a usable checkpoint.
+    // Restored active round: the memory counters cannot be proven complete (D18).
+    this.stats = null;
+    if (round && isActive(s.phase)) {
+      const st = this.roundStats();
+      if (st) st.partial = true;
+    }
+    // Cold abort: an active round without a usable checkpoint. It does not pass through
+    // onRoundEnd, so the results are marked partial here and carry no counters (no awards).
     if (round && isActive(s.phase) && !ckptUsable && live.size === 0) {
       endRound(s, "cold", now);
+      if (s.results) s.results.statsPartial = true;
+      this.stats = null;
       this.clearRoundVolatile();
     }
     // Positions were accepted before the restart; give movement checks a fresh credit window.

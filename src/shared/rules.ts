@@ -149,6 +149,10 @@ export function endRound(state: RoomState, outcome: Outcome, now: number): void 
   const entries: ResultEntry[] = [];
   const nameOf = (id: string) => state.players.find((p) => p.id === id)?.name ?? "?";
   const seekSec = (t: number | null) => (t === null ? null : Math.max(0, Math.round((t - r.seekingAt) / 100) / 10));
+  // Measured times in ms for awards (redesign-game-ui D18), clamped at 0: a cold abort during
+  // hiding has seekingAt in the future.
+  const seekEnd = Math.min(now, r.seekingAt + r.seekingMs);
+  const elapsedMs = Math.max(0, seekEnd - r.seekingAt);
   entries.push({ id: r.seekerId, name: nameOf(r.seekerId), role: "seeker", points: pts[r.seekerId] ?? 0, cheese: 0 });
   for (const id of r.hiderOrder) {
     const h = r.hiders[id]!;
@@ -160,6 +164,7 @@ export function endRound(state: RoomState, outcome: Outcome, now: number): void 
       at: seekSec(h.at),
       points: pts[id] ?? 0,
       cheese: r.deliveries.filter((d) => d.courier === id).length,
+      ...(h.status === "caught" && h.at !== null ? { ghostMs: Math.max(0, seekEnd - h.at) } : {}),
     });
   }
   for (const id of r.spectators) {
@@ -173,6 +178,7 @@ export function endRound(state: RoomState, outcome: Outcome, now: number): void 
     delivered: r.deliveries.length,
     entries,
     coins,
+    elapsedMs,
   };
   state.round = null;
   state.phaseEndsAt = null;

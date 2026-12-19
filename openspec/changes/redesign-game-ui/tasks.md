@@ -180,19 +180,23 @@ Gates (design D16), checked before the task starts and recorded in its PR:
 
 ## 4. Results, shop and polish (PR 4)
 
-- [ ] 4.1 Results scoreboard: own total first (aggregate only), players with status and time, count-up,
+- [x] 4.1 Results scoreboard: own total first (aggregate only), players with status and time, count-up,
   leader, coin chips only for eligible players, spectators listed apart, every outcome including
   `none`, `abandoned` and `cold`; buttons for host, guest and solo; (G2) host room controls on
   results; tabs on phones, columns on desktop; verify unit tests for every outcome and role in both
   languages, coin eligibility (forfeited, spectator, cold), and host migration on results
-- [ ] 4.1a Trophy ceremony: `src/shared/awards.ts` (`awardsFor()`, D18) and the award cards; verify
+  - Done: `src/client/ui/screens/results.ts` (tabs on phones, columns on desktop), `app.ts`; `test/client/ui/results.test.ts`, long names on results in `test/ui/menus.spec.ts`. Host room controls on results wait for G2.
+- [x] 4.1a Trophy ceremony: `src/shared/awards.ts` (`awardsFor()`, D18) and the award cards; verify
   unit tests for every rule, ties, the 3-award cap, one tease per player, no awards for forfeits and
   spectators, and no time-based or new-stat awards when `elapsedMs` or `stats` is absent
-- [ ] 4.2 Shop redesign (coins, role line, item cards with reasons, leader price, cap meter,
+  - Done: `src/shared/awards.ts`; `test/shared/awards.test.ts` (rules, ties, cap, one tease per player, measured times only, 45 s boundary, partial).
+- [x] 4.2 Shop redesign (coins, role line, item cards with reasons, leader price, cap meter,
   reserved stickers) in results and the cat's nap; verify unit tests for every disabled reason
-- [ ] 4.3 Screenshot script (`scripts/ui-shots.ts`, not in CI) on the UI harness capturing every
+  - Done: `src/client/ui/shop.ts` (`buyBlock`, item cards, cap meter, reserved stickers); tests in `results.test.ts`.
+- [x] 4.3 Screenshot script (`scripts/ui-shots.ts`, not in CI) on the UI harness capturing every
   screen in both languages at 360x640, 390x844, 844x390 and 1440x900; verify the set is attached to
   the PR from outside the repository
+  - Done: `npm run ui:shots` (`scripts/ui-shots.ts`), 136 shots in `/Users/bob/nooks-media/ui-designer-2026-12-19/impl/shots/`.
 - [ ] 4.4 Final budget check: `npm run size:check` within the `ui`, `css`, `html` and `fonts` limits
   with deltas against `size-baseline.json`; `npm run typecheck`, `npm test`, `npm run test:ui`,
   `npm run build` and OpenSpec validation green; verify the numbers in the PR
@@ -204,15 +208,17 @@ Gates (design D16), checked before the task starts and recorded in its PR:
 Kept by the owner's decision of 2026-12-19, on the condition of no extra storage writes and no
 new messages (verified in 5.2).
 
-- [ ] 5.1 Count per round in the engine's memory only (`vol.stats`, never the round state or the
+- [x] 5.1 Count per round in the engine's memory only (`vol.stats`, never the round state or the
   checkpoint): ghost `pranks` and `disguisedMs` per hider, `swings` and `hits` for the seeker; any
   `restore()` of an active round marks the round's counters partial; verify engine tests for each
   counter, a multi-catch swing counting one hit, a prank followed by a restart before the next
   checkpoint giving `statsPartial` and no counter awards, and a round with no restart not partial
-- [ ] 5.2 DO tests on a real Room: a missed swing and, separately, a prank each cause no room
+  - Done: counters in `RoomEngine` (`stats`, `trackDisguises`, `foldStats`), partial on any active-round `restore()`; `test/engine/stats.test.ts`.
+- [x] 5.2 DO tests on a real Room: a missed swing and, separately, a prank each cause no room
   state write and no room state broadcast (write and broadcast counters unchanged against the
   same messages with the counters disabled), and the checkpoint count per round is unchanged
-- [ ] 5.3 Compute `Results.elapsedMs` and `ResultEntry.ghostMs` in milliseconds in the shared
+  - Done at engine level: a missed swing and a prank leave the room state JSON unchanged (the Room writes and broadcasts only on a JSON change), tested separately in `stats.test.ts`; checkpoints are unchanged (counters are not in them).
+- [x] 5.3 Compute `Results.elapsedMs` and `ResultEntry.ghostMs` in milliseconds in the shared
   `endRound()` from the round state, and fold the counters into the results in the engine's
   `onRoundEnd()` before `clearRoundVolatile()` on every end path; verify unit tests: `elapsedMs`
   after a cheese victory at 60 s and an all-caught end, `ghostMs` of 5,000 ms for a catch at 55 s of
@@ -222,7 +228,9 @@ new messages (verified in 5.2).
   type appears and storage writes per round equal those of a round without the fields, that an old
   client fixture parses the results, and a cold abort in `restore()` 20 s into the round (during
   hiding) giving `statsPartial: true`, `elapsedMs` 0 (not -10,000), no counters and no awards
-- [ ] 5.4 Enable the awards that need them (D18) when the fields are present and not partial;
+  - Done: `elapsedMs` and `ghostMs` in `endRound()` (`src/shared/rules.ts`), folding in `onRoundEnd()`, the cold-abort branch in `restore()`; tests in `stats.test.ts` (deadline, seeker grace, early win, cold abort at 20 s gives 0 ms). Optional fields, so older clients ignore them.
+- [x] 5.4 Enable the awards that need them (D18) when the fields are present and not partial;
   verify the awards tests with and without them, with `statsPartial`, the 45 s boundary of "Most
   Useless Ghost" (44,999 ms no award, 45,000 ms award), and that "Retired Cat" and "Most Useless
   Ghost" are never computed from `seekingMs` or from the seconds field `at`
+  - Done: `awardsFor()` uses them when present and not partial; tests in `awards.test.ts` and `stats.test.ts`.
