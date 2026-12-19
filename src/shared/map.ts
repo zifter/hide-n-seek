@@ -5,7 +5,7 @@ import type { PropKind } from "./constants";
 
 export type Vec3 = [number, number, number];
 
-export type BoxTag = "ground" | "floor" | "wall" | "furniture" | "stairs" | "bush" | "fence";
+export type BoxTag = "ground" | "floor" | "wall" | "furniture" | "stairs" | "bush" | "fence" | "ceiling" | "door";
 
 export interface Box {
   min: Vec3;
@@ -16,7 +16,8 @@ export interface Box {
 export type AreaName = "kitchen" | "pantry" | "hall" | "living" | "attic" | "garden";
 
 export interface Area {
-  name: AreaName;
+  /** A zone id of a compiled level, or one of the six MVP area names. */
+  name: AreaName | (string & {});
   min: Vec3;
   max: Vec3;
 }
@@ -27,6 +28,9 @@ export interface PropInstance {
   kind: PropKind;
   pos: Vec3;
   yaw: number;
+  /** Art identity (rich-house-art D7); absent on the MVP map. */
+  artId?: string;
+  variant?: string;
 }
 
 export interface DoorInstance {
@@ -39,6 +43,10 @@ export interface DoorInstance {
   openYaw: number;
   /** Direction of the prank swing (+1 or -1). */
   swingSign: 1 | -1;
+  /** A closed door (a gate, or a door to a zone outside the compiled level): solid, drawn shut. */
+  closed?: boolean;
+  /** Yaw of the panel when shut across the doorway. */
+  closedYaw?: number;
 }
 
 export interface LampInstance {
@@ -48,7 +56,7 @@ export interface LampInstance {
 
 export interface Spot {
   id: string;
-  area: AreaName;
+  area: AreaName | (string & {});
   pos: Vec3;
 }
 
@@ -64,6 +72,10 @@ export interface GameMap {
   mouseHoles: Spot[];
   seekerSpawn: { pos: Vec3; yaw: number };
   hiderSpawns: Vec3[];
+  /** Compiled levels: the LevelDef id and tier this map was compiled from. */
+  level?: { id: string; tier: string };
+  /** Compiled levels: uniform grid broadphase over `boxes` (redesign-house-level D12). */
+  grid?: import("./level/broadphase").Broadphase;
 }
 
 // ---- Builders ---------------------------------------------------------------------------------
@@ -304,7 +316,7 @@ export const HOUSE: GameMap = {
   ],
 };
 
-export function areaAt(map: GameMap, p: Vec3): AreaName | null {
+export function areaAt(map: GameMap, p: Vec3): Area["name"] | null {
   for (const a of map.areas) {
     if (p[0] >= a.min[0] && p[0] <= a.max[0] && p[1] >= a.min[1] - 0.01 && p[1] <= a.max[1] && p[2] >= a.min[2] && p[2] <= a.max[2]) return a.name;
   }

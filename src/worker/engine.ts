@@ -503,7 +503,7 @@ export class RoomEngine {
         samples: d ? disguiseSamples(d, ps.pos) : capsuleSamples(ps.pos, BODY.hider.radius, bodyHeight(BODY.hider, ps.posture), seekerPos.pos),
       });
     }
-    const caught = sweep({ pos: seekerPos.pos, yaw: seekerPos.yaw, dims: BODY.seeker, posture: seekerPos.posture }, targets, this.map.boxes);
+    const caught = sweep({ pos: seekerPos.pos, yaw: seekerPos.yaw, dims: BODY.seeker, posture: seekerPos.posture }, targets, this.map.grid ?? this.map.boxes);
     this.vol.swing.nextAllowedAt = caught.length ? pending.resolveAt + NET.swingMs : pending.resolveAt + NET.missCooldownMs;
     // The cooldown is volatile (no state write, so no roomState broadcast): tell the seeker directly.
     this.sendRoomState(r.seekerId, now);
@@ -710,7 +710,7 @@ export class RoomEngine {
     const cp = Math.cos(pitch);
     const dir: Vec3 = [fx * cp, Math.sin(pitch), fz * cp];
     const far: Vec3 = [origin[0] + dir[0] * ECONOMY.popperRange, origin[1] + dir[1] * ECONOMY.popperRange, origin[2] + dir[2] * ECONOMY.popperRange];
-    const f = Math.max(0, firstHitFraction(origin, far, this.map.boxes) - 0.02);
+    const f = Math.max(0, firstHitFraction(origin, far, this.map.grid ?? this.map.boxes) - 0.02);
     const hit: Vec3 = [origin[0] + (far[0] - origin[0]) * f, origin[1] + (far[1] - origin[1]) * f, origin[2] + (far[2] - origin[2]) * f];
     const to: Vec3 = [hit[0], this.floorBelow(hit, hit[1]), hit[2]];
     const landAt = now + ECONOMY.popperFlightMs;

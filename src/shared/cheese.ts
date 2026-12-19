@@ -14,10 +14,10 @@ export function initPieces(map: GameMap, spotIds: readonly string[]): Piece[] {
 const dist = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
 /** Line of sight from the hider's chest to the piece. */
-export function cheeseVisible(map: Pick<GameMap, "boxes">, hiderPos: Vec3, piecePos: Vec3): boolean {
+export function cheeseVisible(map: Pick<GameMap, "boxes" | "grid">, hiderPos: Vec3, piecePos: Vec3): boolean {
   const chest: Vec3 = [hiderPos[0], hiderPos[1] + BODY.hider.height * 0.5, hiderPos[2]];
   const target: Vec3 = [piecePos[0], piecePos[1] + 0.05, piecePos[2]];
-  return !segmentBlocked(chest, target, map.boxes);
+  return !segmentBlocked(chest, target, map.grid ?? map.boxes);
 }
 
 export function isFree(p: Piece): boolean {

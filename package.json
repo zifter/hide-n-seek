@@ -20,7 +20,9 @@
     "tunnel": "node scripts/tunnel.mjs",
     "bots": "tsx scripts/bots.ts",
     "cf-typegen": "wrangler types src/worker/worker-configuration.d.ts",
-    "predev": "node scripts/ensure-dev-vars.mjs"
+    "predev": "node scripts/ensure-dev-vars.mjs",
+    "level:check": "tsx scripts/level-check.ts",
+    "level:stamp": "tsx scripts/level-check.ts --write"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "^1.72.3",

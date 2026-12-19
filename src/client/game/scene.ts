@@ -14,6 +14,8 @@ export const TAG_COLOR: Record<BoxTag, number> = {
   stairs: 0xb39a78,
   bush: 0x4b8a45,
   fence: 0x8a7a63,
+  ceiling: 0xefe8da,
+  door: 0x7b5b3e,
 };
 
 const matCache = new Map<number, THREE.MeshLambertMaterial>();
