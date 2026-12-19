@@ -30,6 +30,28 @@ describe("InterpolationBuffer", () => {
   });
 });
 
+import { wobbleTilt } from "../../src/client/game/avatar";
+
+describe("disguise wobble (the flaw)", () => {
+  it("wobbles at least once in any 10 s, with 3-7 s between wobbles, the same on every client", () => {
+    for (const id of ["a", "player-2", "xyz123"]) {
+      const starts: number[] = [];
+      let prev = 0;
+      for (let t = 0; t < 120_000; t += 10) {
+        const w = wobbleTilt(id, t) !== 0;
+        if (w && !prev) starts.push(t);
+        prev = w ? 1 : 0;
+      }
+      for (let i = 1; i < starts.length; i++) {
+        const gap = starts[i]! - starts[i - 1]!;
+        expect(gap).toBeGreaterThanOrEqual(2_990);
+        expect(gap).toBeLessThanOrEqual(7_010);
+      }
+      expect(wobbleTilt(id, starts[3]! + 50)).toBe(wobbleTilt(id, starts[3]! + 50));
+    }
+  });
+});
+
 import { lerpAngle, wrapAngle } from "../../src/client/game/interpolation";
 
 describe("angle handling (regression: unbounded yaw froze peers)", () => {

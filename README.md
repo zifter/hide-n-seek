@@ -31,11 +31,24 @@ Phones on mobile data: `npm run tunnel` (needs
 starts a Cloudflare quick tunnel, prints a temporary `https://*.trycloudflare.com` URL and adds it
 to `DEV_ORIGINS`. Restart `npm run dev -- --host` afterwards and open that URL on the phone.
 
+Open http://localhost:5173, press **Create room**, and share the room link (`/ABCD`) with a
+second browser window or a phone. The host starts the round from the lobby.
+
+Controls (desktop): WASD/arrows move, mouse looks (click the game to lock the pointer), Space
+jumps, Shift crouches, Esc pauses. Seeker: left click or E swings the net, 1-5 or the wheel pick
+an item, Q or right click uses it. Hider: Q turns into the nearest object and back, hold E to
+take cheese, E again drops it. Ghost: Space/Shift fly up/down, left click or E pranks.
+On phones the same actions are on-screen buttons with a joystick on the left and drag-to-look on
+the right.
+
 Load test with headless bots (walk, crouch on scripted paths at the real upload rate):
 
 ```sh
-npm run bots -- --room ABCD --count 9 --minutes 5
+npm run bots -- --room ABCD --count 9 --minutes 5   # join an existing room
+npm run bots -- --count 9 --start                   # create a room and auto-start rounds
 ```
+
+In development, `window.__nooks` exposes the app for scripted browser checks (never in builds).
 
 ## Scripts
 
