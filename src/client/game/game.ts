@@ -13,6 +13,7 @@ import { gpuMemory, mb } from "../art/stats";
 import { debugState, FrameProbe } from "../ui/debug";
 import { Hud } from "../ui/hud/hud";
 import { buildHudView } from "../ui/hud/view";
+import { Moments } from "../ui/hud/moments";
 import { SNAP_FLAG, type ClientMsg, type RoomView, type ServerMsg, type SnapPlayer } from "../../shared/protocol";
 import { t, tNotice, type MessageKey } from "../i18n";
 import { KeyboardInput, prefersTouch } from "../input/keyboard";
@@ -88,6 +89,8 @@ export class Game {
   /** Interface cost per frame, tagged by phase moment (redesign-game-ui D14; read via __nooksDebug). */
   readonly probe = new FrameProbe();
   private hudView: Hud;
+  /** Phase moments: reveal, banners, catch starburst, caught, round end (redesign-game-ui D4). */
+  readonly moments: Moments;
   /** Filled each frame by the cheese and item plugins for the desktop action bar (redesign-game-ui D5). */
   hudCheese: { carrying: boolean; inRange: boolean; progress: number } | undefined;
   hudItem: { kind: string; left: number } | null = null;
@@ -121,6 +124,8 @@ export class Game {
     this.hudView = new Hud(() => this.probe.write());
     this.hud = this.hudView.el;
     root.appendChild(this.hud);
+    this.moments = new Moments();
+    root.appendChild(this.moments.el);
 
     this.keyboard = new KeyboardInput(this.renderer.domElement, this.input, deps.settings);
     this.keyboard.onPointerLockLost = () => {
@@ -273,6 +278,13 @@ export class Game {
     this.renderer.dispose();
     this.renderer.domElement.remove();
     this.hud.remove();
+    this.moments.destroy();
+  }
+
+  /** Clears every held key, touch and button (phase change while paused, caught → ghost). */
+  resetInput(): void {
+    this.keyboard.reset();
+    this.touch.resetAll();
   }
 
   // ---- State ----------------------------------------------------------------------------------
@@ -306,6 +318,15 @@ export class Game {
     if (role !== prevRole) {
       this.keyboard.setRole(touchRole);
       this.touch.setRole(touchRole);
+    } else if (this.paused && prevPhase !== undefined && room.phase !== prevPhase) {
+      // A phase change while paused clears held input, so nothing moves on resume (D4.20).
+      this.resetInput();
+    }
+    // Phase moments, only for transitions seen live (a rejoin mid-round replays nothing).
+    if ((prevPhase === "lobby" || prevPhase === "results") && room.phase === "hiding" && (role === "seeker" || role === "hider")) this.moments.reveal(role, this.touchMode);
+    if (prevPhase === "hiding" && room.phase === "seeking") {
+      if (role === "hider") this.moments.banner("moment.catAwake", "cyan");
+      else if (role === "seeker") this.moments.banner("moment.seek", "magenta", true);
     }
     this.touch.setVisible(this.touchMode && this.isPlaying());
     if (role !== prevRole || room.phase !== prevPhase) {
@@ -375,10 +396,15 @@ export class Game {
         if (r) r.avatar.swingStartAt = performance.now(); // play at once, outside the interpolation delay
         break;
       }
-      case "caught":
+      case "caught": {
         for (const p of msg.pos ?? []) this.effects.poof(p);
-        if (!msg.ids.includes(this.room?.self.id ?? "")) this.addNotice(tNotice("caught", { names: msg.ids.map((id, i) => displayName(this.room?.players.find((p) => p.id === id), msg.names[i])).join(", "), n: msg.remaining }));
+        const names = msg.ids.map((id, i) => displayName(this.room?.players.find((p) => p.id === id), msg.names[i]));
+        const me = this.room?.self.id ?? "";
+        if (msg.ids.includes(me)) this.moments.caught(() => this.resetInput());
+        else if (this.role === "seeker" || this.role === "hider" || this.role === "ghost") this.moments.starburst(names, !!msg.carrier);
+        if (!msg.ids.includes(me)) this.addNotice(tNotice("caught", { names: names.join(", "), n: msg.remaining }));
         break;
+      }
       case "poof":
         this.effects.poof(msg.pos);
         break;
@@ -585,7 +611,7 @@ export class Game {
     this.effects.update(now, dt);
     const hudStart = performance.now();
     this.updateHud(now, serverNow);
-    this.probe.frame("none", performance.now() - hudStart, this.frameTimes[this.frameTimes.length - 1] ?? 0);
+    this.probe.frame(this.moments.tag, performance.now() - hudStart, this.frameTimes[this.frameTimes.length - 1] ?? 0);
     // Clutter draw distance per quality (decor only; cover and solid items are never culled).
     const decor = (this.parts as Partial<DressedParts>).decor;
     if (decor) {

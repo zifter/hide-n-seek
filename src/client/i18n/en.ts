@@ -245,6 +245,21 @@ export const en = {
   "key.lmb": "LMB",
   "hint.carry": "Get the cheese home! Nobody is breathing",
   "hud.soon": "Before the show",
+  "reveal.cat": "You are the cat!",
+  "reveal.mouse": "You are a mouse!",
+  "reveal.catGoal": "Find and net every mouse. The champion belt is on the line",
+  "reveal.mouseGoal": "Hide while the cat is backstage. Then haul cheese to the hole: three pieces and you win",
+  "reveal.items": "Items",
+  "moment.catAwake": "The cat is awake!",
+  "moment.seek": "Seek!",
+  "catch.title": "In the net!",
+  "catch.one": "{name} is out",
+  "catch.two": "{a} and {b} are out",
+  "catch.many": "{n} in one swing!",
+  "catch.withCheese": "…with the cheese!",
+  "catch.replay": "Replay",
+  "ghost.title": "You are out, but not off the show",
+  "ghost.body": "Fly through walls and prank near the cat. You cannot give mice away",
 } as const;
 
 export type MessageKey = keyof typeof en;

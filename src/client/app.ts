@@ -242,6 +242,15 @@ export class App {
 }
 
 /** One joined room: socket, lobby/results panels, the 3D game, pause and connection overlays. */
+const OUTCOME_KEY: Record<NonNullable<RoomView["results"]>["outcome"], MessageKey> = {
+  seeker: "results.seeker",
+  hiders: "results.hiders",
+  cheese: "results.cheese",
+  none: "results.none",
+  abandoned: "results.abandoned",
+  cold: "results.cold",
+};
+
 export class RoomSession {
   socket: GameSocket;
   game: Game | null = null;
@@ -348,8 +357,24 @@ export class RoomSession {
     const g = this.ensureGame();
     g.setRoom(room);
     if (room.phase === "hiding" && prevPhase !== "hiding") g.wantImmersive = true;
+    // Round end (D4.16): the outcome banner first, then the results within 1.6 s or on a tap.
+    // Results win over any moment running, and close pause.
+    if ((prevPhase === "hiding" || prevPhase === "seeking") && room.phase === "results" && room.results) {
+      this.holdResults = true;
+      if (!this.pause.hidden) {
+        this.pause.hidden = true;
+        g.paused = false;
+      }
+      g.moments.roundEnd(OUTCOME_KEY[room.results.outcome], () => {
+        this.holdResults = false;
+        this.renderPanels();
+      });
+    }
     this.renderPanels();
   }
+
+  /** True while the round-end banner plays before the results (D4.16). */
+  private holdResults = false;
 
   private renderPanels(): void {
     const room = this.room;
@@ -389,6 +414,8 @@ export class RoomSession {
           }
         },
       }, this.copied, this.art);
+    } else if (room.phase === "results" && this.holdResults) {
+      this.panel.hidden = true;
     } else if (room.phase === "results") {
       this.panel.hidden = false;
       const handlers: ResultsHandlers = {
