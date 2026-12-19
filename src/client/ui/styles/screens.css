@@ -86,3 +86,12 @@ button > svg.i + span { margin-left: 8px; }
 .title-still.loaded { opacity: 1; }
 .title-beams { position: fixed; inset: 0; pointer-events: none; background: conic-gradient(from 200deg at 50% -10%, transparent 0 8deg, rgba(255, 225, 77, 0.16) 8deg 16deg, transparent 16deg 30deg, rgba(34, 211, 238, 0.13) 30deg 38deg, transparent 38deg 52deg, rgba(255, 46, 136, 0.13) 52deg 60deg, transparent 60deg), radial-gradient(ellipse at 50% 120%, transparent 40%, rgba(20, 16, 28, 0.8) 100%); }
 @media (prefers-reduced-motion: reduce) { .title-still { transition: none; } }
+
+/* Pause */
+.panel.pause { max-width: 440px; }
+.pause-timer { font-size: var(--fs-20); background: var(--stage); padding: 0 10px; border-radius: 8px; }
+.pause .row button, .pause > button { display: flex; align-items: center; justify-content: center; }
+.pause-row button { flex: 1 1 0; }
+.rules { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; text-transform: none; }
+.rules li { display: flex; align-items: center; gap: 10px; }
+.keycap { background: var(--stage); color: var(--lemon); font-family: var(--font-led); padding: 2px 8px; border-radius: 6px; min-width: 3.5em; text-align: center; }

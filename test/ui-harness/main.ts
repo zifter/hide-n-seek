@@ -9,7 +9,8 @@ import "../../src/client/ui/styles/screens.css";
 import { setLang } from "../../src/client/i18n";
 import { injectSprite } from "../../src/client/ui/icons";
 import { setReduceMotion } from "../../src/client/ui/motion";
-import { rejoinCard, renderConn, renderPause, renderResults } from "../../src/client/ui/panels";
+import { rejoinCard, renderConn, renderResults } from "../../src/client/ui/panels";
+import { renderPause } from "../../src/client/ui/screens/pause";
 import { Router } from "../../src/client/ui/router";
 import { Hud } from "../../src/client/ui/hud/hud";
 import { buildHudView } from "../../src/client/ui/hud/view";
@@ -81,7 +82,7 @@ const SCREENS: Record<string, () => void> = {
   results: () => renderResults(layer(), room("results", { host, long, lang }), { next: noop, lobby: noop, extra: (r) => shopPanel(r, noop) }),
   pause: () => {
     const l = layer("pause-layer");
-    renderPause(l, DEFAULT_SETTINGS, { resume: noop, leave: noop, change: noop }, q.get("touch") === "1");
+    renderPause(l, { resume: noop, leave: noop, settings: noop, secondsLeft: () => 98, role: () => (q.get("role") ?? "hider") as "hider", touch: q.get("touch") === "1" });
   },
   reconnecting: () => renderConn(layer("conn"), "reconnecting", { playHere: noop, reload: noop, toStart: noop }),
   hud: () => {

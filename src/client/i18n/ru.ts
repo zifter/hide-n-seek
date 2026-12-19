@@ -97,7 +97,7 @@ export const ru: Record<MessageKey, string> = {
   "results.waitHost": "Ждём хозяина…",
   "results.coins": "★ +{n} за участие",
 
-  "pause.title": "Пауза — эфир идёт",
+  "pause.title": "Пауза",
   "pause.resume": "Продолжить",
   "pause.leave": "Покинуть студию",
   "pause.mouseSensitivity": "Чувствительность мыши",
@@ -261,4 +261,11 @@ export const ru: Record<MessageKey, string> = {
   "catch.replay": "Повтор",
   "ghost.title": "Ты выбываешь — но не из шоу",
   "ghost.body": "Летай сквозь стены и шали рядом с котом. Мышей ты не выдашь",
+  "rules.move": "ходить",
+  "rules.fly": "лететь",
+  "pause.rules": "Правила шоу",
+  "pause.leaveConfirm": "Точно уйти? Выпуск продолжится без тебя",
+  "pause.leaveYes": "Уйти",
+  "pause.stay": "Остаться",
+  "pause.live": "Эфир идёт — кот не ждёт!",
 };

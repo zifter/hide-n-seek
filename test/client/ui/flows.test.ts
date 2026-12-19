@@ -84,6 +84,20 @@ describe("rejoin and expired seats (D4.21)", () => {
     expect(document.querySelectorAll(".swatch")[5]!.classList.contains("on")).toBe(true);
   });
 
+  it("the browser Back button inside a room asks before leaving and keeps the room", async () => {
+    sessionStorage.setItem("nooks:token:KRQV", "tok");
+    history.replaceState(null, "", "/KRQV");
+    const app = new App(document.getElementById("app")!);
+    app.route();
+    await flush();
+    window.dispatchEvent(new PopStateEvent("popstate", { state: null }));
+    await flush();
+    expect(document.querySelector(".pause")!.textContent).toContain("Точно уйти?");
+    expect(app.current).not.toBeNull();
+    expect(location.pathname).toBe("/KRQV");
+    app.current?.destroy();
+  });
+
   it("the rejoin card names the room", () => {
     expect(rejoinCard("KRQV").textContent).toContain("Студия KRQV");
   });

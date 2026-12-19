@@ -11,7 +11,8 @@ import { Session } from "./net/session";
 import { GameSocket, type ConnState } from "./net/socket";
 import { loadSettings, saveSettings, type Settings } from "./settings";
 import { clear, h } from "./ui/dom";
-import { rejoinCard, renderConn, renderPause, renderResults, type ResultsHandlers } from "./ui/panels";
+import { rejoinCard, renderConn, renderResults, type ResultsHandlers } from "./ui/panels";
+import { confirmLeave, renderPause } from "./ui/screens/pause";
 import { renderLobby } from "./ui/screens/lobby";
 import { soloPanel } from "./ui/start";
 import { joinForm } from "./ui/screens/join";
@@ -41,6 +42,12 @@ export class App {
   ) {
     this.router = new Router(root);
     window.addEventListener("popstate", (e) => {
+      // Back inside a room asks before leaving (D2): put the guard back and show the confirmation.
+      if (this.current && this.roomGuard && DEEP_LINK_PATH.test(location.pathname)) {
+        history.pushState({ roomGuard: true }, "", location.pathname);
+        this.current.openPause(true);
+        return;
+      }
       // Back inside the menus goes back a menu screen; anything else re-routes by the URL.
       if ((e.state as { menu?: string } | null)?.menu === undefined && this.router.screenName === "friends" && !DEEP_LINK_PATH.test(location.pathname)) {
         this.router.back();
@@ -115,9 +122,14 @@ export class App {
     );
   }
 
-  /** Settings from the title (redesign-game-ui D4.19); the pause overlay has its own entry. */
+  /** Settings from the title (redesign-game-ui D4.19). */
   openSettings(): void {
-    this.router.open("settings", () => settingsSheet(this.settings, { change: (s) => this.saveSettings(s), close: () => this.router.close("settings") }));
+    this.openSettingsFor(undefined, (s) => this.saveSettings(s));
+  }
+
+  /** Settings as a sheet over anything, also from pause. */
+  openSettingsFor(touch: boolean | undefined, change: (s: Settings) => void): void {
+    this.router.open("settings", () => settingsSheet(this.settings, { change, close: () => this.router.close("settings") }, touch === undefined ? {} : { touch }));
   }
 
   /** Solo (add-solo-bots, kitchen pilot): the art starts loading when the panel opens (D10). */
@@ -227,6 +239,9 @@ export class App {
   private enterRoom(code: string, join: { name: string; color: number } | null, cb: { onJoined?: () => void; onJoinError?: (code: string, params?: Record<string, unknown>) => void } = {}): RoomSession {
     const rs = new RoomSession(this, this.root, code, this.session, join, cb, this.opts);
     this.current = rs;
+    // A guard entry so the browser Back button asks before leaving the room.
+    history.pushState({ roomGuard: true }, "", location.pathname);
+    this.roomGuard = true;
     this.cleanup = () => rs.destroy();
     return rs;
   }
@@ -236,7 +251,12 @@ export class App {
     saveSettings(s);
   }
 
+  /** True while a Back guard entry sits on top of a room (D2). */
+  private roomGuard = false;
+
   toStart(): void {
+    this.roomGuard = false;
+    this.current = null;
     this.go("/");
   }
 }
@@ -361,10 +381,7 @@ export class RoomSession {
     // Results win over any moment running, and close pause.
     if ((prevPhase === "hiding" || prevPhase === "seeking") && room.phase === "results" && room.results) {
       this.holdResults = true;
-      if (!this.pause.hidden) {
-        this.pause.hidden = true;
-        g.paused = false;
-      }
+      if (!this.pause.hidden) this.closePause();
       g.moments.roundEnd(OUTCOME_KEY[room.results.outcome], () => {
         this.holdResults = false;
         this.renderPanels();
@@ -431,30 +448,44 @@ export class RoomSession {
     }
   }
 
-  private openPause(): void {
+  private stopPause: (() => void) | null = null;
+
+  /** Pause (D4.20): the round keeps running; settings open as a sheet over it. */
+  openPause(confirm = false): void {
     const g = this.game;
     if (g) g.paused = true;
     document.exitPointerLock?.();
     this.pause.hidden = false;
-    renderPause(this.pause, this.app.settings, {
-      resume: () => {
-        this.pause.hidden = true;
-        if (g) {
-          g.paused = false;
-          if (!g.touchMode && g.isPlaying()) g.keyboard.requestLock();
-        }
-      },
+    this.stopPause?.();
+    this.stopPause = renderPause(this.pause, {
+      touch: g?.touchMode ?? false,
+      role: () => this.room?.self.role ?? "none",
+      secondsLeft: () => (this.room?.phaseEndsAt ? Math.max(0, Math.ceil((this.room.phaseEndsAt - this.socket.clock.serverNow()) / 1000)) : null),
+      resume: () => this.closePause(true),
+      settings: () => this.app.openSettingsFor(g?.touchMode ?? false, (s) => {
+        const before = this.app.settings.quality;
+        this.app.saveSettings(s);
+        if (g && s.quality !== before) g.setQuality(initialLevel(s.quality, g.touchMode), s.quality !== "auto");
+      }),
       leave: () => {
         this.socket.leave();
         this.app.toStart();
       },
-      change: (s) => {
-        const before = this.app.settings.quality;
-        this.app.saveSettings(s);
-        if (g && s.quality !== before) g.setQuality(initialLevel(s.quality, g.touchMode), s.quality !== "auto");
-      },
-    }, g?.touchMode ?? false);
+    });
+    if (confirm) confirmLeave(this.pause);
   }
+
+  closePause(relock = false): void {
+    this.stopPause?.();
+    this.stopPause = null;
+    this.pause.hidden = true;
+    const g = this.game;
+    if (g) {
+      g.paused = false;
+      if (relock && !g.touchMode && g.isPlaying()) g.keyboard.requestLock();
+    }
+  }
+
 
   private onConn(state: ConnState): void {
     if (state === "failed" && !this.joined) {

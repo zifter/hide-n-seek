@@ -106,60 +106,6 @@ export function renderResults(root: HTMLElement, room: RoomView, handlers: Resul
   );
 }
 
-export interface PauseHandlers {
-  resume(): void;
-  leave(): void;
-  change(s: Settings): void;
-}
-
-export function renderPause(root: HTMLElement, settings: Settings, handlers: PauseHandlers, touch: boolean): void {
-  clear(root);
-  const s = { ...settings };
-  const slider = (key: "mouseSensitivity" | "touchSensitivity", label: MessageKey) => {
-    const input = h("input", { type: "range", min: 0.2, max: 3, step: 0.1, value: s[key] }) as HTMLInputElement;
-    input.addEventListener("input", () => {
-      s[key] = Number(input.value);
-      handlers.change({ ...s });
-    });
-    return h("label", { class: "setting" }, h("span", { text: t(label) }), input);
-  };
-  const quality = h("select", { "aria-label": t("settings.quality") }) as HTMLSelectElement;
-  for (const q of ["auto", "low", "medium", "high"] as const) quality.append(h("option", { value: q, text: t(`settings.quality.${q}`), selected: s.quality === q }));
-  quality.addEventListener("change", () => {
-    s.quality = quality.value as Settings["quality"];
-    handlers.change({ ...s });
-  });
-  const devCheck = (key: "fps" | "stats", label: MessageKey) => {
-    const input = h("input", { type: "checkbox", checked: debugState()[key] }) as HTMLInputElement;
-    input.addEventListener("change", () => setDebugToggle(key, input.checked));
-    return h("label", { class: "setting check" }, input, h("span", { text: t(label) }));
-  };
-  const check = (key: "invertY" | "toggleCrouch", label: MessageKey) => {
-    const input = h("input", { type: "checkbox", checked: s[key] }) as HTMLInputElement;
-    input.addEventListener("change", () => {
-      s[key] = input.checked;
-      handlers.change({ ...s });
-    });
-    return h("label", { class: "setting check" }, input, h("span", { text: t(label) }));
-  };
-  const lang = h("div", { class: "lang" }, ...LANGS.map((l) => h("button", { type: "button", class: l === getLang() ? "on" : "", onclick: () => setLang(l), text: t(`lang.${l}`) })));
-  root.append(
-    h(
-      "div",
-      { class: "panel pause" },
-      h("h2", { text: t("pause.title") }),
-      touch ? slider("touchSensitivity", "pause.touchSensitivity") : slider("mouseSensitivity", "pause.mouseSensitivity"),
-      check("invertY", "pause.invertY"),
-      touch ? check("toggleCrouch", "pause.toggleCrouch") : null,
-      h("label", { class: "setting" }, h("span", { text: t("settings.quality") }), quality),
-      // Developer toggles only with the debug flag (redesign-game-ui D11).
-      debugState().enabled ? h("div", { class: "dev-settings" }, h("h3", { text: t("settings.developer") }), devCheck("fps", "pause.showFps"), devCheck("stats", "pause.showStats")) : null,
-      h("div", { class: "setting" }, h("span", { text: t("pause.language") }), lang),
-      h("div", { class: "row" }, h("button", { type: "button", class: "primary big", onclick: handlers.resume, text: t("pause.resume") }), h("button", { type: "button", class: "danger", onclick: handlers.leave, text: t("pause.leave") })),
-    ),
-  );
-}
-
 export interface ConnHandlers {
   playHere(): void;
   reload(): void;

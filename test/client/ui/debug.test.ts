@@ -2,7 +2,7 @@
 // Debug flag and frame probe (redesign-game-ui 1.5, D11, D14).
 import { describe, expect, it } from "vitest";
 import { debugState, FrameProbe, initDebug, setDebugToggle } from "../../../src/client/ui/debug";
-import { renderPause } from "../../../src/client/ui/panels";
+import { settingsSheet } from "../../../src/client/ui/screens/settings";
 import { DEFAULT_SETTINGS } from "../../../src/client/settings";
 
 class Mem {
@@ -18,11 +18,7 @@ class Mem {
   }
 }
 
-const pause = () => {
-  const root = document.createElement("div");
-  renderPause(root, { ...DEFAULT_SETTINGS, showFps: true, showStats: true }, { resume() {}, leave() {}, change() {} }, false);
-  return root;
-};
+const pause = () => settingsSheet({ ...DEFAULT_SETTINGS, showFps: true, showStats: true }, { change() {}, close() {} }, { touch: false, vibrate: false }).el;
 
 describe("debug flag (D11)", () => {
   it("is off without the URL flag in a production build, even if old settings asked for overlays", () => {
@@ -30,7 +26,7 @@ describe("debug flag (D11)", () => {
     expect(initDebug("", false, st)).toEqual({ enabled: false, fps: false, stats: false });
     setDebugToggle("fps", true, st);
     expect(debugState().fps).toBe(false);
-    expect(pause().querySelector(".dev-settings")).toBeNull();
+    expect(pause().textContent).not.toContain("debug=1");
   });
 
   it("?debug=1 turns it on for the tab and ?debug=0 turns it off", () => {
@@ -39,7 +35,7 @@ describe("debug flag (D11)", () => {
     expect(initDebug("", false, st).enabled).toBe(true);
     setDebugToggle("stats", true, st);
     expect(initDebug("", false, st).stats).toBe(true);
-    expect(pause().querySelector(".dev-settings")).not.toBeNull();
+    expect(pause().textContent).toContain("debug=1");
     expect(initDebug("?debug=0", false, st)).toEqual({ enabled: false, fps: false, stats: false });
   });
 

@@ -96,7 +96,7 @@ export const en = {
   "results.waitHost": "Waiting for the host…",
   "results.coins": "★ +{n} for playing",
 
-  "pause.title": "Paused: we're still live",
+  "pause.title": "Paused",
   "pause.resume": "Resume",
   "pause.leave": "Leave the studio",
   "pause.mouseSensitivity": "Mouse sensitivity",
@@ -260,6 +260,13 @@ export const en = {
   "catch.replay": "Replay",
   "ghost.title": "You are out, but not off the show",
   "ghost.body": "Fly through walls and prank near the cat. You cannot give mice away",
+  "rules.move": "move",
+  "rules.fly": "fly",
+  "pause.rules": "Show rules",
+  "pause.leaveConfirm": "Leave for real? The episode goes on without you",
+  "pause.leaveYes": "Leave",
+  "pause.stay": "Stay",
+  "pause.live": "We are still live: the cat will not wait!",
 } as const;
 
 export type MessageKey = keyof typeof en;
