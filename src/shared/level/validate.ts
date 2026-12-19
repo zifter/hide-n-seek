@@ -12,7 +12,7 @@ import type { Box, GameMap, Vec3 } from "../map";
 import { forward } from "../physics";
 import { cheeseVisible } from "../cheese";
 import { compileLevel, openZones, tierDef, zonesAt } from "./compile";
-import { adjacency, CellIndex, freeSpace, reachable, shortest, standsAt, type FreeSpace } from "./freespace";
+import { adjacency, carrierAdjacency, CellIndex, freeSpace, reachable, reverseAdjacency, shortest, standsAt, type FreeSpace } from "./freespace";
 import { dimsOf, runMove, settle } from "./walk";
 import { MOVES, SPOT_TAGS, TIER_IDS, type Body, type LevelDef, type NavMove, type TierId, type ZoneTier } from "./types";
 
@@ -243,13 +243,18 @@ export interface RuleMetrics {
   seekerSamples: number;
   sweepsTested: number;
   /** Shortest carry route per cheese spot to the nearest hole (metres), and per hole. */
-  carry: Record<string, { nearest: number; perHole: Record<string, number> }>;
+  carry: Record<string, { nearest: number; worst: number; perHole: Record<string, number> }>;
 }
 
 interface HiderSample {
   pos: Vec3;
   body: "standing" | "crouched" | `prop:${string}`;
+  /** Disguise yaw (radians) for prop bodies. */
+  yaw?: number;
 }
+
+/** Disguise yaws swept for catchability: every 45 degrees (a box repeats after 180). */
+export const DISGUISE_YAWS = [0, Math.PI / 4, Math.PI / 2, (3 * Math.PI) / 4];
 
 /** Reachable cells of a body (crouched space) from start points, plus the standing samples inside them. */
 function reachableSpace(map: GameMap, dims: BodyDims, starts: Vec3[], maxRise: number, gap: number) {
@@ -281,16 +286,19 @@ export function levelRules(def: LevelDef, tier: TierId, map: GameMap, limits: Le
   for (const c of mouse.crouched.cells) if (mouse.reach.has(c.id)) for (const p of c.samples) hiderSamples.push({ pos: p, body: "crouched" });
   for (const c of mouse.standing.cells) for (const p of c.samples) if (mouse.inReach(p)) hiderSamples.push({ pos: p, body: "standing" });
   // Disguised hiders move with the crouched body; the net tests the prop box.
-  const propBoxesBlocked = (kind: (typeof PROP_KINDS)[number], p: Vec3) => {
-    const b = propAabb(kind, p, 0);
+  const propBoxesBlocked = (kind: (typeof PROP_KINDS)[number], p: Vec3, yaw: number) => {
+    const b = propAabb(kind, p, yaw);
     const shrunk: Box = { tag: b.tag, min: [b.min[0] + 1e-3, b.min[1] + 1e-3, b.min[2] + 1e-3], max: [b.max[0] - 1e-3, b.max[1] - 1e-3, b.max[2] - 1e-3] };
     return map.boxes.some((x) => boxesOverlap(x, shrunk));
   };
+  // Every legal disguise pose: each free sample of the cell (centre and inset corners) at every
+  // swept yaw where the prop box does not overlap a collider.
   for (const c of mouse.crouched.cells) {
     if (!mouse.reach.has(c.id)) continue;
     for (const kind of PROP_KINDS) {
-      const p = c.samples[0]!;
-      if (!propBoxesBlocked(kind, p)) hiderSamples.push({ pos: p, body: `prop:${kind}` });
+      for (const p of c.samples) {
+        for (const yaw of DISGUISE_YAWS) if (!propBoxesBlocked(kind, p, yaw)) hiderSamples.push({ pos: p, body: `prop:${kind}`, yaw });
+      }
     }
   }
 
@@ -298,13 +306,13 @@ export function levelRules(def: LevelDef, tier: TierId, map: GameMap, limits: Le
     // Coincident samples (shared cell corners) are tested once.
     const seen = new Set<string>();
     const kept = hiderSamples.filter((h) => {
-      const k = `${h.body}|${Math.round(h.pos[0] * 200)}|${Math.round(h.pos[1] * 200)}|${Math.round(h.pos[2] * 200)}`;
+      const k = `${h.body}|${Math.round((h.yaw ?? 0) * 100)}|${Math.round(h.pos[0] * 200)}|${Math.round(h.pos[1] * 200)}|${Math.round(h.pos[2] * 200)}`;
       if (seen.has(k)) return false;
       seen.add(k);
       return true;
     });
     hiderSamples.length = 0;
-    hiderSamples.push(...kept);
+    for (const k of kept) hiderSamples.push(k);
   }
   const seekerSamples: { pos: Vec3; posture: Posture }[] = [];
   for (const c of seeker.crouched.cells) if (seeker.reach.has(c.id)) for (const p of c.samples) seekerSamples.push({ pos: p, posture: Posture.crouching });
@@ -349,7 +357,7 @@ export function levelRules(def: LevelDef, tier: TierId, map: GameMap, limits: Le
         const dx = hs.pos[0] - sp.pos[0];
         const dz = hs.pos[2] - sp.pos[2];
         const yaw = Math.hypot(dx, dz) < 1e-6 ? 0 : Math.atan2(-dx, -dz);
-        const target: SweepTarget = { id: "h", samples: kind ? propSamples(hs.pos, kind, 0) : capsuleSamples(hs.pos, BODY.hider.radius, h, sp.pos) };
+        const target: SweepTarget = { id: "h", samples: kind ? propSamples(hs.pos, kind, hs.yaw ?? 0) : capsuleSamples(hs.pos, BODY.hider.radius, h, sp.pos) };
         sweepsTested++;
         if (sweep({ pos: sp.pos, yaw, dims: BODY.seeker, posture: sp.posture }, [target], colliders).length) {
           caught = true;
@@ -360,8 +368,11 @@ export function levelRules(def: LevelDef, tier: TierId, map: GameMap, limits: Le
     if (!caught) uncaught.push(hs);
   }
   if (uncaught.length) {
-    const show = uncaught.slice(0, 5).map((u) => `${u.body} at (${u.pos.map((v) => v.toFixed(2)).join(", ")})`).join("; ");
-    issues.push({ check: "catchability", tier, message: `${uncaught.length} reachable hider positions cannot be caught by the net: ${show}` });
+    const label = (u: HiderSample) => (u.yaw !== undefined ? `${u.body}@${Math.round((u.yaw * 180) / Math.PI)}` : u.body);
+    const byBody = new Map<string, number>();
+    for (const u of uncaught) byBody.set(label(u), (byBody.get(label(u)) ?? 0) + 1);
+    const show = uncaught.slice(0, 5).map((u) => `${label(u)} at (${u.pos.map((v) => v.toFixed(2)).join(", ")})`).join("; ");
+    issues.push({ check: "catchability", tier, message: `${uncaught.length} reachable hider positions cannot be caught by the net (${[...byBody].map(([b, n]) => `${b} ${n}`).join(", ")}): ${show}` });
   }
 
   // Clearance rule: gaps of 0.21-0.44 m only where every point under them is within 0.6 m of an open edge.
@@ -402,13 +413,36 @@ export function levelRules(def: LevelDef, tier: TierId, map: GameMap, limits: Le
     }
   }
 
-  // Carry routes: from every legal pickup position, walking, crouching, stepping up at most 0.3 m
-  // and dropping, to each hole; the nearest hole within the limits.
+  // Carry routes (D6): the carrier graph has only physics-verified moves (walk, crouch, step up
+  // at most 0.3 m, drop). Distances to each hole are searched backwards from the hole, so every
+  // legal pickup position is checked on its own, and every cell a carrier can reach from a pickup
+  // (every edge it may drop from) must still reach a hole: nothing strands a carrier.
   const carry: RuleMetrics["carry"] = {};
   {
     const holes = spots.filter((s) => s.kind === "hole");
-    const allowCarrier = (rise: number) => rise <= 0.3 + 1e-6;
     const fs: FreeSpace = mouse.crouched;
+    const carrierAdj = carrierAdjacency(map, fs, (from, to) => {
+      const r = runMove(map, "mouse", from, to, { move: "crouch", carrier: true }, 2);
+      let length = 0;
+      for (let i = 1; i < r.trace.length; i++) length += Math.hypot(r.trace[i]![0] - r.trace[i - 1]![0], r.trace[i]![2] - r.trace[i - 1]![2]);
+      return { end: r.end, length };
+    });
+    const back = reverseAdjacency(carrierAdj);
+    const toHole = new Map<string, Float64Array>();
+    for (const h of holes) {
+      const src = new Map<number, number>();
+      for (const cell of fs.cells) {
+        const cx = (cell.x0 + cell.x1) / 2;
+        const cz = (cell.z0 + cell.z1) / 2;
+        if (Math.hypot(cx - h.pos[0], cz - h.pos[2]) <= CHEESE.holeZone && Math.abs(cell.y - h.pos[1]) <= 0.5) src.set(cell.id, 0);
+      }
+      toHole.set(h.id, shortest(fs, back, src, () => true));
+    }
+    const nearestFrom = (cell: number) => Math.min(...holes.map((h) => toHole.get(h.id)![cell]!));
+    const where = (id: number) => {
+      const c = fs.cells[id]!;
+      return `(${((c.x0 + c.x1) / 2).toFixed(2)}, ${c.y.toFixed(2)}, ${((c.z0 + c.z1) / 2).toFixed(2)})`;
+    };
     for (const c of spots.filter((x) => x.kind === "cheese")) {
       const pickups = new Map<number, number>();
       for (const cell of fs.cells) {
@@ -425,24 +459,32 @@ export function levelRules(def: LevelDef, tier: TierId, map: GameMap, limits: Le
         issues.push({ check: "carry", tier, message: `${c.id}: no legal pickup position` });
         continue;
       }
-      // Shortest route from any pickup (multi-source), to each hole.
-      const dist = shortest(fs, mouse.adj, pickups, allowCarrier);
       const perHole: Record<string, number> = {};
       for (const h of holes) {
-        let best = Infinity;
-        for (const cell of fs.cells) {
-          const cx = (cell.x0 + cell.x1) / 2;
-          const cz = (cell.z0 + cell.z1) / 2;
-          if (Math.hypot(cx - h.pos[0], cz - h.pos[2]) <= CHEESE.holeZone && Math.abs(cell.y - h.pos[1]) <= 0.5) best = Math.min(best, dist[cell.id]!);
-        }
+        const best = Math.min(...[...pickups].map(([id, off]) => toHole.get(h.id)![id]! + off));
         perHole[h.id] = Math.round(best * 10) / 10;
         if (!Number.isFinite(best)) issues.push({ check: "carry", tier, message: `${c.id}: no carrier route to ${h.id}` });
       }
-      const nearest = Math.min(...Object.values(perHole));
-      carry[c.id] = { nearest, perHole };
-      if (Number.isFinite(nearest) && (nearest < limits.carryRoute[0] || nearest > limits.carryRoute[1])) {
-        issues.push({ check: "carry", tier, message: `${c.id}: carry route to the nearest hole is ${nearest.toFixed(1)} m (allowed ${limits.carryRoute[0]}-${limits.carryRoute[1]} m)` });
+      // Every pickup on its own.
+      let nearest = Infinity;
+      let worst = -Infinity;
+      for (const [id, off] of pickups) {
+        const d = nearestFrom(id) + off;
+        if (!Number.isFinite(d)) {
+          issues.push({ check: "carry", tier, message: `${c.id}: a carrier picking up at ${where(id)} cannot reach any hole` });
+          continue;
+        }
+        nearest = Math.min(nearest, d);
+        worst = Math.max(worst, d);
+        if (d < limits.carryRoute[0] || d > limits.carryRoute[1]) issues.push({ check: "carry", tier, message: `${c.id}: carry route from the pickup at ${where(id)} to the nearest hole is ${d.toFixed(1)} m (allowed ${limits.carryRoute[0]}-${limits.carryRoute[1]} m)` });
       }
+      // Every cell a carrier can reach from a pickup (drops included) must still reach a hole.
+      const reach = new Set<number>(pickups.keys());
+      const q = [...pickups.keys()];
+      while (q.length) for (const e of carrierAdj.out[q.pop()!]!) if (!reach.has(e.to)) reach.add(e.to), q.push(e.to);
+      const stranded = [...reach].filter((id) => !Number.isFinite(nearestFrom(id)));
+      if (stranded.length) issues.push({ check: "carry", tier, message: `${c.id}: ${stranded.length} cells a carrier can reach (by walking or dropping) strand it with no route to a hole, e.g. ${where(stranded[0]!)}` });
+      carry[c.id] = { nearest: Math.round(nearest * 10) / 10, worst: Math.round(worst * 10) / 10, perHole };
     }
   }
 

@@ -40,7 +40,7 @@ describe("validator core (redesign-house-level 1.4, add-solo-bots 1.2)", () => {
 
   it("fails a carry route shorter than 10 m", () => {
     const issues = rules(baseLevel(), FULL_LEVEL_LIMITS);
-    expect(issues.some((i) => i.check === "carry" && /c1: carry route to the nearest hole is \d\.\d m/.test(i.message))).toBe(true);
+    expect(issues.some((i) => i.check === "carry" && /c1: carry route from the pickup at .* to the nearest hole is \d\.\d m/.test(i.message))).toBe(true);
   });
 
   it("fails a tall top that is reachable but not catchable (the icebox finding)", () => {
@@ -56,6 +56,45 @@ describe("validator core (redesign-house-level 1.4, add-solo-bots 1.2)", () => {
     def.spots.find((s) => s.id === "h1")!.pos = [7, 0.9, 4];
     def.nav.nodes.find((n) => n.id === "n_h1")!.pos = [7, 0.9, 4];
     expect(checks(rules(def))).toContain("traversal");
+  });
+
+  it("checks every pickup on its own: a pickup in a pen a carrier cannot leave fails even though others pass", () => {
+    const def = baseLevel();
+    // Cheese on the edge of a 0.45 m block; a pen of 0.35 m fences west of it: a mouse jumps in and
+    // can pick up over the edge, but a carrier (no jumps) can never step out.
+    def.instances.push(block("block", [4.6, 5.6, 5.4, 6.4], [0, 0.45]));
+    def.instances.push(block("fence-w", [3.8, 5.6, 3.85, 6.4], [0, 0.35]), block("fence-n", [3.8, 5.55, 4.6, 5.6], [0, 0.35]), block("fence-s", [3.8, 6.4, 4.6, 6.45], [0, 0.35]));
+    const c = def.spots.find((x) => x.id === "c1")!;
+    c.pos = [4.62, 0.45, 6];
+    def.nav.nodes.find((n) => n.id === "n_c")!.pos = [4.62, 0.45, 6];
+    const issues = rules(def).filter((i) => i.check === "carry");
+    expect(issues.some((i) => /c1: a carrier picking up at \(4\.\d+, 0\.00, 6\.\d+\) cannot reach any hole/.test(i.message))).toBe(true);
+    expect(issues.some((i) => /c1: \d+ cells a carrier can reach .* strand it/.test(i.message))).toBe(true);
+  });
+
+  it("does not bridge a gap without physics: a carrier cannot drop across 0.6 m onto a higher hole platform", () => {
+    const def = baseLevel();
+    // Cheese on platform A (0.6 m); the hole on platform C (0.4 m, too high to step onto) 0.6 m away.
+    def.instances.push(block("A", [2, 2, 3, 3], [0, 0.6]), block("C", [3.6, 2, 5, 3], [0, 0.4]));
+    const c = def.spots.find((x) => x.id === "c1")!;
+    c.pos = [2.5, 0.6, 2.5];
+    def.nav.nodes.find((n) => n.id === "n_c")!.pos = [2.5, 0.6, 2.5];
+    const hole = def.spots.find((x) => x.id === "hole")!;
+    hole.pos = [4.5, 0.4, 2.5];
+    def.nav.nodes.find((n) => n.id === "n_hole")!.pos = [4.5, 0.4, 2.5];
+    expect(rules(def).some((i) => i.check === "carry" && /c1: no carrier route to hole/.test(i.message))).toBe(true);
+  });
+
+  it("sweeps every disguise pose (all samples, yaws every 45 degrees), not only the cell centre at yaw 0", () => {
+    const def = baseLevel();
+    // A 0.36 m slot along z between the west wall and a tall block, 4 m deep; the seeker cannot enter.
+    def.instances.push(block("tall", [0.46, 0.1, 1.2, 4.5], [0, 1.4]));
+    const issues = rules(def).filter((i) => i.check === "catchability");
+    expect(issues.length).toBe(1);
+    for (const yaw of [0, 45, 90, 135]) expect(issues[0]!.message).toMatch(new RegExp(`prop:slipper@${yaw} \\d+`));
+    const n = (yaw: number) => Number(new RegExp(`prop:slipper@${yaw} (\\d+)`).exec(issues[0]!.message)![1]);
+    // More slipper poses than cells: the inset corners are swept too.
+    expect(n(0) + n(45) + n(90) + n(135)).toBeGreaterThan(Number(/prop:jar@0 (\d+)/.exec(issues[0]!.message)![1]) * 4 - 1);
   });
 
   describe("bot contract checks, one broken fixture per check (add-solo-bots D4)", () => {

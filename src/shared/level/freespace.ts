@@ -279,3 +279,42 @@ export function shortest(fs: FreeSpace, adj: Adjacency, sources: Map<number, num
   }
   return dist;
 }
+
+/**
+ * Carrier moves between cells, verified with the shared physics (no jumps, crouched, carrier
+ * speed): same-height cells that share an edge, plus every step up (at most 0.3 m) or drop to a
+ * touching cell that a simulated carrier actually completes. A drop edge leads to the cell the body
+ * really lands in, so nothing is bridged that the physics does not do.
+ */
+export function carrierAdjacency(map: Pick<GameMap, "boxes" | "bounds">, fs: FreeSpace, walk: (from: Vec3, to: Vec3) => { end: Vec3; length: number }): Adjacency {
+  const touching = adjacency(fs, 0);
+  const idx = new CellIndex(fs.cells);
+  const out: Adjacency["out"] = fs.cells.map(() => []);
+  for (const a of fs.cells) {
+    const seen = new Set<number>();
+    for (const e of touching.out[a.id]!) {
+      if (Math.abs(e.rise) <= 1e-6) {
+        out[a.id]!.push(e);
+        continue;
+      }
+      if (e.rise > 0.3 + 1e-6) continue;
+      const b = fs.cells[e.to]!;
+      const r = walk(a.samples[0]!, b.samples[0]!);
+      const end = idx.at(r.end);
+      if (!end || end.id === a.id || seen.has(end.id)) continue;
+      seen.add(end.id);
+      out[a.id]!.push({ to: end.id, rise: end.y - a.y, d: r.length });
+    }
+  }
+  void map;
+  return { out };
+}
+
+/** Reversed adjacency (to search backwards from targets). */
+export function reverseAdjacency(adj: Adjacency): Adjacency {
+  const out: Adjacency["out"] = adj.out.map(() => []);
+  adj.out.forEach((list, from) => {
+    for (const e of list) out[e.to]!.push({ to: from, rise: -e.rise, d: e.d });
+  });
+  return { out };
+}

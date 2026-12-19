@@ -38,6 +38,11 @@ export type WindowCache = Map<number, FlawWindow[]>;
 
 const H_FOV_HALF = Math.atan(Math.tan(((BOTS.cameraFovDeg / 2) * Math.PI) / 180) * (16 / 9));
 const V_FOV_HALF = ((BOTS.cameraFovDeg / 2) * Math.PI) / 180;
+const TAN_H = Math.tan(H_FOV_HALF);
+const TAN_V = Math.tan(V_FOV_HALF);
+/** The client camera's near plane (game.ts PerspectiveCamera). */
+const CAMERA_NEAR = 0.03;
+const r2 = (n: number) => Math.round(n * 100) / 100;
 
 interface Candidate {
   kind: ObsKind;
@@ -74,6 +79,7 @@ export class PerceptBuilder {
   private tracks: Track[] = [];
   private nextTrack = 1;
   private lastRefresh = -Infinity;
+  private prevRefresh = -Infinity;
   /** Window ids already reported (until the window ends). */
   private seenWindows = new Map<string, number>();
   private pending: FlawEvent[] = [];
@@ -90,14 +96,15 @@ export class PerceptBuilder {
       return {
         eye,
         range: Infinity,
+        // Camera space (pitch 0): depth along the view axis, then the frustum slopes. Points
+        // overhead, underfoot or behind the near plane are off screen.
         onScreen: (p) => {
           const dx = p[0] - eye[0];
           const dz = p[2] - eye[2];
-          const d = Math.hypot(dx, dz);
-          if (d < 0.05) return true;
-          const ang = Math.acos(Math.max(-1, Math.min(1, (dx * fx + dz * fz) / d)));
-          if (ang > H_FOV_HALF) return false;
-          return Math.abs(Math.atan2(p[1] - eye[1], d)) <= V_FOV_HALF;
+          const depth = dx * fx + dz * fz;
+          if (depth <= CAMERA_NEAR) return false;
+          const side = dx * -fz + dz * fx;
+          return Math.abs(side) <= depth * TAN_H && Math.abs(p[1] - eye[1]) <= depth * TAN_V;
         },
       };
     }
@@ -117,9 +124,12 @@ export class PerceptBuilder {
       const ghost = (sp[10] & 4) !== 0;
       if (ghost) continue; // ghosts are not something a bot reacts to in the pilot
       if (prop) {
+        // A disguise must look exactly like a real prop: normalized pose and values (a disguised
+        // hider may still carry its crouched posture in the snapshot; real props have none).
         const [, sy] = PROP_SIZE[prop];
         const flaw = sp[12];
-        out.push({ kind: "prop", pos, posture, carrying: false, propKind: prop, propYaw: sp[8], ...(flaw ? { flaw } : {}), height: sy, samples: propSamples(pos, prop, sp[8]) });
+        const p2: Vec3 = [r2(pos[0]), r2(pos[1]), r2(pos[2])];
+        out.push({ kind: "prop", pos: p2, posture: Posture.standing, carrying: false, propKind: prop, propYaw: r2(sp[8]), ...(flaw ? { flaw } : {}), height: sy, samples: propSamples(p2, prop, sp[8]) });
         continue;
       }
       // The seeker is drawn as the seeker (the room view names it); everyone else is a mouse.
@@ -134,7 +144,8 @@ export class PerceptBuilder {
     if (seekerView) {
       for (const p of inp.map.props) {
         const [, sy] = PROP_SIZE[p.kind];
-        out.push({ kind: "prop", pos: p.pos, posture: Posture.standing, carrying: false, propKind: p.kind, propYaw: p.yaw, height: sy, samples: propSamples(p.pos, p.kind, p.yaw) });
+        const p2: Vec3 = [r2(p.pos[0]), r2(p.pos[1]), r2(p.pos[2])];
+        out.push({ kind: "prop", pos: p2, posture: Posture.standing, carrying: false, propKind: p.kind, propYaw: r2(p.yaw), height: sy, samples: propSamples(p2, p.kind, p.yaw) });
       }
     }
     for (const c of inp.cheese) {
@@ -179,6 +190,9 @@ export class PerceptBuilder {
     if (!best) {
       best = { track: this.nextTrack++, kind: c.kind, pos: c.pos, posture: c.posture, carrying: c.carrying, firstSeenAt: now, lastSeenAt: now, visible: true };
       this.tracks.push(best);
+    } else if (best.lastSeenAt < this.prevRefresh) {
+      // Missed at the previous refresh: the reaction time counts again from this sighting.
+      best.firstSeenAt = now;
     }
     best.pos = [...c.pos] as Vec3;
     best.posture = c.posture;
@@ -204,8 +218,11 @@ export class PerceptBuilder {
     // Staggered refreshes: bot k first refreshes k x 100 ms later.
     if (this.lastRefresh === -Infinity) this.lastRefresh = now - BOTS.perceptRefreshMs + this.phaseOffsetMs;
     if (now - this.lastRefresh >= BOTS.perceptRefreshMs - 1) {
+      this.prevRefresh = this.refreshes ? this.lastRefresh : -Infinity;
       this.lastRefresh = now;
       this.refreshes++;
+      // Expire tracks out of view for more than 0.5 s before matching new sightings to them.
+      this.tracks = this.tracks.filter((t) => now - t.lastSeenAt <= BOTS.trackDropMs);
       for (const t of this.tracks) t.visible = false;
       for (const c of this.candidates(inp)) {
         if (!this.visible(c, cam.eye, cam.onScreen, cam.range, inp)) continue;

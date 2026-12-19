@@ -120,4 +120,43 @@ describe("perception (add-solo-bots 1.6)", () => {
     expect(see(level)).toBe(1);
     expect(see(dark)).toBe(0);
   });
+
+  it("a crouched disguised slipper is observed with exactly the values of a real slipper", () => {
+    const b = new PerceptBuilder();
+    const self = seeker([-3.7, 0, -4.8], 0);
+    const crouched: SnapPlayer = ["d", -3.7, 0, -6.2, 0, 0, Posture.crouching, "slipper", 0.123, "", 0, "a", 9];
+    run(b, self, [crouched], 0, 1500);
+    const props = b.observations(1500, normal.reactionMs).filter((o) => o.kind === "prop" && o.propKind === "slipper");
+    expect(props.length).toBeGreaterThanOrEqual(3);
+    for (const o of props) {
+      expect(o.posture).toBe(Posture.standing);
+      expect(o.carrying).toBe(false);
+      for (const v of [...o.pos, o.propYaw!]) expect(Math.round(v * 100) / 100).toBe(v);
+    }
+  });
+
+  it("a sighting, an absence and a second sighting do not add up to the reaction time", () => {
+    const b = new PerceptBuilder();
+    run(b, eyeSelf, [mouse("m", [-7.5, 0, -2.4])], 0, 0);
+    run(b, eyeSelf, [], 100, 500);
+    run(b, eyeSelf, [mouse("m", [-7.5, 0, -2.4])], 600, 900);
+    expect(b.observations(900, normal.reactionMs).filter((o) => o.kind === "mouse")).toEqual([]);
+    run(b, eyeSelf, [mouse("m", [-7.5, 0, -2.4])], 1000, 1500);
+    expect(b.observations(1500, normal.reactionMs).filter((o) => o.kind === "mouse")).toHaveLength(1);
+  });
+
+  it("uses camera-space depth: nothing directly underfoot, and nothing above the vertical frustum off the view axis", () => {
+    // Facing -x (yaw pi/2); a mouse 1 m away at 45 degrees to the side: inside the horizontal field
+    // of view, but below the vertical one in camera space (the old check used horizontal distance).
+    const side = new PerceptBuilder();
+    run(side, eyeSelf, [mouse("m", [-4.5 - Math.SQRT1_2, 0, -2.4 - Math.SQRT1_2])], 0, 2000);
+    expect(side.observations(2000, normal.reactionMs).filter((o) => o.kind === "mouse")).toEqual([]);
+    const under = new PerceptBuilder();
+    run(under, eyeSelf, [mouse("m", [-4.52, 0, -2.4])], 0, 2000);
+    expect(under.observations(2000, normal.reactionMs).filter((o) => o.kind === "mouse")).toEqual([]);
+    // Farther along the same bearing it is on screen.
+    const far = new PerceptBuilder();
+    run(far, eyeSelf, [mouse("m", [-4.5 - 2.5, 0, -2.4 - 0.8])], 0, 2000);
+    expect(far.observations(2000, normal.reactionMs).filter((o) => o.kind === "mouse")).toHaveLength(1);
+  });
 });
