@@ -42,12 +42,12 @@ player's name shown above the avatar. Other ghosts are drawn semi-transparent.
 
 ### Requirement: Ghosts cannot affect the round
 Ghosts SHALL be invisible to the seeker and to hiders still in play, SHALL NOT block movement
-or catch rays, and SHALL NOT be able to catch anyone.
+or the net, and SHALL NOT be able to catch anyone.
 
 #### Scenario: Ghost in front of the seeker
-- **WHEN** a ghost floats between the seeker and a hider and the seeker tries a catch
-- **THEN** the catch ray ignores the ghost and the server validates only the hider
+- **WHEN** a ghost floats between the seeker and a hider and the seeker swings the net
+- **THEN** the net passes through the ghost and the server checks only the hider
 
 #### Scenario: Ghost tries to catch
-- **WHEN** a ghost client sends a catch attempt
+- **WHEN** a ghost client sends a swing
 - **THEN** the server ignores it

@@ -16,7 +16,7 @@ one-use host ticket that reserves the host role for them.
 - **WHEN** a visitor presses "Create room" on the start screen
 - **THEN** the system creates a room with a 4-letter code not used by any active room
 - **AND** the visitor gets a host ticket and is taken to that room's join form
-- **AND** the lobby shows the code and a copyable link `https://game.zifter.dev/<CODE>`
+- **AND** the lobby shows the code and a copyable link `https://<name>.zifter.dev/<CODE>`
 
 #### Scenario: Generated code collides with an active room
 - **WHEN** a generated code belongs to a room that still has players or unexpired state
@@ -46,7 +46,7 @@ client SHALL look up the room and get whether it exists, its player count, phase
 colors already taken.
 
 #### Scenario: Join by link
-- **WHEN** a visitor opens `https://game.zifter.dev/abcd` and room `ABCD` exists
+- **WHEN** a visitor opens `https://<name>.zifter.dev/abcd` and room `ABCD` exists
 - **THEN** the visitor sees the join form for room `ABCD` with taken colors marked unavailable
 
 #### Scenario: Unknown code
@@ -72,12 +72,17 @@ colors are unique within a room; the server decides on conflicts at join time.
 - **AND** the client asks the player to pick another color without losing the entered name
 
 ### Requirement: Room capacity
-A room SHALL hold at most 10 players. A round SHALL need at least 2 connected players. With
+A room SHALL hold at most 10 players. Until the host ticket is used or expires, one of the 10
+places SHALL stay reserved for the creator. A round SHALL need at least 2 connected players. With
 fewer than 4 connected players, the lobby SHALL show a hint that 4 or more are recommended.
 
 #### Scenario: Room is full
 - **WHEN** an 11th player tries to join
 - **THEN** the system rejects the join with a "room is full" message
+
+#### Scenario: Room fills before the creator joins
+- **WHEN** 9 friends join a new room before the creator and a 10th friend tries to join
+- **THEN** the 10th friend is rejected as "room is full" and the creator can still join with the ticket
 
 #### Scenario: Host tries to start alone
 - **WHEN** the host is the only connected player
@@ -135,9 +140,13 @@ period expires, the player is removed from the room and the others are told.
 - **WHEN** a disconnected player does not return within 30 seconds
 - **THEN** the system removes the player from the room and announces their departure to others
 
-#### Scenario: Second tab with the same token
+#### Scenario: Fresh join from a new tab
+- **WHEN** someone opens the room link in a new tab that has no reconnect token for the room
+- **THEN** they join as a new player, never as an existing one
+
+#### Scenario: Takeover with the same token
 - **WHEN** a player's reconnect token is used from a new connection while the old one is still open
-- **THEN** the new connection takes over and the old connection is closed and ignored from then on
+- **THEN** the new connection takes over and the old connection is closed as "replaced" and ignored from then on
 
 ### Requirement: Room expiry
 A room with no connected players SHALL be deleted 10 minutes after the last player disconnects,

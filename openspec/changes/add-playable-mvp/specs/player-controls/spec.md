@@ -10,7 +10,7 @@ or tablets (touch), with cameras suited to each role.
 ### Requirement: Keyboard and mouse controls
 On devices with a fine pointer, the game SHALL use WASD or arrow keys to move, the mouse to look
 (with pointer lock after a click on the game view), Space to jump, Shift to crouch, and left
-click to catch when the player is the seeker. Ghosts fly up with Space and down with Shift. Esc SHALL release pointer lock and open a pause
+mouse button or E to swing the net when the player is the seeker. Ghosts fly up with Space and down with Shift. Esc SHALL release pointer lock and open a pause
 overlay without pausing the round.
 
 #### Scenario: Enter the game view
@@ -25,7 +25,7 @@ overlay without pausing the round.
 ### Requirement: Touch controls
 On touch devices, the game SHALL show a virtual joystick on the left side for movement, use
 drags on the right side to turn the camera, and show a pause button and buttons for jump and
-crouch, plus "Catch" for the seeker and "Up"/"Down" for ghosts. Touch controls SHALL ship in the
+crouch, plus a large net button for the seeker and "Up"/"Down" for ghosts. Touch controls SHALL ship in the
 same release as keyboard controls.
 
 #### Scenario: Phone player moves and looks
@@ -41,8 +41,8 @@ same release as keyboard controls.
 - **THEN** the ghost flies up or down
 
 #### Scenario: Seeker on a phone
-- **WHEN** the seeker presses the "Catch" button
-- **THEN** a catch attempt is made from the center crosshair, the same as a desktop click
+- **WHEN** the seeker presses the net button
+- **THEN** the seeker swings the net in their facing direction, the same as a desktop swing
 
 ### Requirement: Touch interruptions do not leave stuck input
 When a touch is cancelled by the system (incoming call, notification, system gesture, app
@@ -88,7 +88,7 @@ stop page scrolling, zooming and text selection on the game view.
 
 ### Requirement: Role cameras
 Hiders SHALL use a third-person camera that does not pass through walls. The seeker SHALL use a
-first-person camera with a center crosshair. Ghosts SHALL use a free-fly first-person camera.
+first-person camera that shows the net in front of them. Ghosts SHALL use a free-fly first-person camera.
 
 #### Scenario: Hider backs into a corner
 - **WHEN** a hider's third-person camera would end up inside a wall

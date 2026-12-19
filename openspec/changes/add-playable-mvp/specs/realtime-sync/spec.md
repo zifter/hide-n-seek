@@ -33,6 +33,20 @@ that still arrives from it, including after the room wakes from hibernation.
 - **WHEN** the replaced connection's close event arrives after the new connection is active
 - **THEN** the player stays connected and no grace period starts
 
+### Requirement: Replaced connections do not fight back
+A client whose connection the server closed as "replaced" SHALL NOT reconnect automatically. It
+SHALL show that the game is open elsewhere and offer "Play here", which takes the slot back
+with the reconnect token. A join without a token is always a fresh join as a new player.
+
+#### Scenario: Two tabs with the same token
+- **WHEN** a duplicated tab takes over a player's slot and the original tab is closed as "replaced"
+- **THEN** the original tab stops retrying and shows "Open in another tab" with a "Play here" button
+- **AND** the two tabs do not take the slot from each other in a loop
+
+#### Scenario: Play here
+- **WHEN** the player presses "Play here" in the replaced tab
+- **THEN** that tab takes over the slot and the other tab is closed as "replaced"
+
 ### Requirement: Movement state upload
 While a round is in progress, each client SHALL send its own position, facing, and posture
 (standing, crouching, airborne) to the server at most 10 times per second, and only when the
@@ -47,13 +61,27 @@ state has changed or the server asks for a resync.
 - **THEN** the client sends movement messages no more often than 10 per second
 
 ### Requirement: Position resync
-After the room server restarts or wakes from hibernation during a round, and after every
-rejoin, the server SHALL ask the client for a resync. The client SHALL then send its full
-movement state at once, even if it is standing still.
+After the room server wakes from hibernation during a round, and after every rejoin, the server
+SHALL ask the client for a resync. The client SHALL then send its full movement state at once,
+even if it is standing still.
 
 #### Scenario: Room wakes while a hider stands still
 - **WHEN** the room wakes during the seeking phase and a hider has not moved for a minute
 - **THEN** the server asks for a resync and the hider's client sends its current position immediately
+
+### Requirement: Cold restart recovery
+The server SHALL save every player's last accepted position when they disconnect and as a
+checkpoint at least every 5 seconds during a round. After a restart that lost all connections,
+players in the round go into their grace period at their last saved positions.
+
+#### Scenario: Restart with no connections left
+- **WHEN** the room server restarts mid-round with no open connections and no in-memory state
+- **THEN** every player of the round is in their grace period at a saved position no older than 5 seconds
+- **AND** hiders who do not return stay catchable there until their grace period ends
+
+#### Scenario: Saved positions missing
+- **WHEN** the room server restarts mid-round and has no position checkpoint for the round
+- **THEN** the round is aborted with no winner and no points, and players who return see the results screen
 
 ### Requirement: Server snapshots
 During the hiding and seeking phases, the server SHALL broadcast a snapshot of player states at

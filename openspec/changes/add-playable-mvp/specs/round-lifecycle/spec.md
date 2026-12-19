@@ -30,9 +30,36 @@ extra effect.
 - **WHEN** a catch attempt is processed after the seeking deadline has passed but before the round end was applied
 - **THEN** the server ends the round first and rejects the catch
 
+#### Scenario: Deadlines that do not change the alarm
+- **WHEN** players send movement and the earliest deadline stays the same
+- **THEN** the server does not re-schedule its alarm or write storage for those messages
+
 #### Scenario: Deadline handled twice
 - **WHEN** the same phase deadline is triggered twice
 - **THEN** the phase advances once and scores are counted once
+
+### Requirement: Simultaneous outcomes
+When several deadlines are due at once, the server SHALL apply them in time order. Equal times
+SHALL go in this order: grace expiries by join order, then the phase end. After each one it
+checks the end conditions. The first condition met ends the round, and the rest of the batch
+does not apply to that round.
+
+#### Scenario: Seeker grace and seeking deadline at the same moment
+- **WHEN** the seeker's grace period and the seeking deadline expire in the same batch
+- **THEN** the round is aborted with no winner and no points
+
+#### Scenario: Last hider's grace and seeking deadline at the same moment
+- **WHEN** the last uncaught hider's grace period and the seeking deadline expire in the same batch, and one hider was caught earlier
+- **THEN** the hider forfeits first and the round ends as a seeker win without the all-caught bonus
+
+#### Scenario: Everyone offline when time runs out
+- **WHEN** all players are offline but still within their grace periods when the seeking deadline passes
+- **THEN** the round ends as a hider win and the hiders still in play get their survival points
+
+#### Scenario: Everyone offline and graces expire together
+- **WHEN** players A (hider), B (seeker) and C (hider), joined in that order, are all offline with nobody caught, and all three grace periods expire in the same batch
+- **THEN** A forfeits first, then B's expiry aborts the round with no winner and no points, and C's expiry only removes C from the room
+- **AND** replaying the same batch gives the same result
 
 ### Requirement: Seeker rotation
 At the start of each round, the server SHALL choose the seeker by rotating through connected

@@ -1,7 +1,7 @@
 # hide-n-seek
 
 Browser 3D multiplayer hide-and-seek for an evening with friends.
-Working title: «Тише, мыши» ("Hush, Mice"). Planned home: https://game.zifter.dev
+Working title: «Тише, мыши» ("Hush, Mice"). Planned home: https://<name>.zifter.dev (name not decided yet)
 
 Stack: Cloudflare Worker + one Durable Object per room (WebSockets), client in vanilla
 three.js + Vite + TypeScript. UI in Russian and English.

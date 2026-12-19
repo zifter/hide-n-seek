@@ -42,16 +42,26 @@ host-ticket and unjoined-room expiry, and the empty-room expiry. They are all st
 state, and the DO keeps **one** storage alarm set to the earliest of them.
 
 All time-based logic goes through one pure function, `advance(state, now)`. It applies every
-deadline with `at <= now` in deadline order (ties: grace expiries, then phase end, then room
-expiry) and returns the new state plus the events to send. It is called:
+deadline with `at <= now` in deadline order (ties: grace expiries by join order, then phase end,
+then room expiry). It checks the round end conditions after each one. Once the round has ended,
+the remaining deadlines in the batch that belong to that round are dropped. It returns the new
+state plus the events to send. It is called:
 1. in `alarm()`;
 2. at the start of every `webSocketMessage`, `webSocketClose` and RPC (`create`, `lookup`),
    before the input is handled, so an overdue phase is always closed first (a catch after
    the seeking deadline is rejected even if the alarm has not fired yet);
 3. once when the object starts or wakes.
 
-After each call the room writes the state (if changed) and re-arms the alarm to the new
-earliest deadline (`deleteAlarm` when none). Idempotency: each deadline is keyed by
+**Write budget guard.** Every `setAlarm` and every `put` is billed as a SQLite row write. A
+naive re-arm after every input (~100 moves/s plus 10 ticks/s) would cost ~396k writes per hour
+and use up the Free plan's 100k/day in about 15 minutes. So the room keeps `armedAt` (the
+alarm time it last set) in memory, restored with `getAlarm()` on start. After `advance()` or any
+input that changes state, it computes `nextAt = earliest deadline` and calls `setAlarm` or
+`deleteAlarm` only if `nextAt !== armedAt`. Movement and ticks normally change no deadline, so
+they cause no writes. The state itself is written only when the persisted part changes (D9).
+A DO test counts storage writes through a wrapped storage object. It asserts zero writes for
+1,000 movement messages and 100 ticks with unchanged deadlines, and at most 2 writes per phase
+change. Idempotency: each deadline is keyed by
 `(roundId, kind, subject)`. Applying a deadline removes it from state in the same write that
 records its effect. A late, early, or duplicate `alarm()` therefore finds nothing to do or
 only the real remaining deadlines. An alarm that fires early just re-arms.
@@ -71,25 +81,42 @@ loop, whatever path woke the object. Each tick also calls `advance(now)` first, 
 that passes between alarms is applied at tick resolution.
 
 ### D4. Wake and restart protocol
-In-memory state is lost on hibernation and eviction. On start or wake, the constructor (inside
-`blockConcurrencyWhile`) does the following:
-1. Load room state from storage.
+There are two cases. **Hibernation wake**: sockets are still open, and their attachments survive.
+**Cold restart** (eviction, deploy, crash): every socket is closed, and attachments and memory
+are gone. On start, the constructor (inside `blockConcurrencyWhile`) does the following:
+1. Load room state, the position checkpoint and `armedAt = getAlarm()` from storage.
 2. Rebuild the connection table from `ctx.getWebSockets()` and each socket's
    `deserializeAttachment()`: `{ playerId, epoch, lastPos, lastPosAt, posture }`.
-3. Run `advance(now)`, then `ensureLoop()` if the phase is active.
-4. Send every current socket a `resync` request. Clients answer at once with a full movement
-   state, even when standing still. Until the answer arrives, the server uses `lastPos` from the
-   attachment. A disconnected hider in grace keeps the position from their last attachment
-   update.
+3. Reconcile. Every round player marked connected in state but with no live socket of the
+   current epoch is moved into grace (deadline `now + 30 s`), at the newest of their
+   checkpoint or disconnect position. If the round is active and the checkpoint is missing or
+   older than 15 s, the round is aborted ("cold abort": no winner, no points, results).
+4. Run `advance(now)`, re-arm if needed (D2), then `ensureLoop()` if the phase is active.
+5. Send every live socket a `resync` request. Clients answer at once with a full movement state,
+   even when standing still. Until the answer arrives, the server uses the attachment or
+   checkpoint position.
 
-Attachments are updated with the last accepted position at most once per second per player.
-That is an in-memory write, not a storage write. Positions are never written to storage (D13).
+**Durable positions.** Attachments hold the last accepted position. They are updated at most
+once per second per player, in memory only, and they cover hibernation wake. For cold restarts
+the room stores positions durably in two ways:
+- on `webSocketClose`, the leaving player's position (one write per disconnect);
+- during active phases, one checkpoint row with all players' positions every 5 s (720
+  writes/hour).
+A grace-period hider is therefore always catchable at a position no older than 5 s. A DO test
+starts a room from stored state only (no sockets, no memory) and checks reconcile, grace,
+catchability and cold abort.
 
 **Fencing stale sockets.** Each join or rejoin increments the player's `epoch` in room state and
 stores it in the new socket's attachment. The old socket is closed with code 4001 "replaced".
 Any message or close event from a socket whose attachment epoch is not the player's current
 epoch is ignored. A late close of a replaced socket therefore never starts a grace period, and
 a second tab cannot move the player.
+
+**Fresh join vs takeover.** `join` without a token always creates a new player. A new tab has
+empty sessionStorage, so it joins fresh, as a restricted spectator if a round is running. `rejoin`
+with a token takes over the slot. A client closed with 4001 does not auto-reconnect; it shows
+"Open in another tab" with "Play here" (an explicit `rejoin`). This prevents two duplicated tabs
+(duplicated tabs copy sessionStorage) from stealing the slot from each other in a loop.
 
 ### D5. Client-authoritative movement with server sanity checks
 Each client simulates its own avatar locally (instant response, no rubber-banding on mobile
@@ -101,17 +128,30 @@ checked on the server.
 - Alternative: server-authoritative inputs with client prediction and reconciliation (needs a
   server physics step and reconciliation code; too much for a friends game MVP).
 
-### D6. Catch validation uses shared eye points and line of sight
-`eyePoint(pos, posture)` lives in the shared module (standing and crouched eye heights). In the
-seeker's first-person view the camera sits exactly at `eyePoint`, and the catch ray starts at
-the camera, so the client and server use the same origin. The client sends
-`catch { targetId | null }`. The server re-checks:
-- phase, role and cooldown;
-- that the target is a hider in play (connected or in grace);
-- that the distance from the seeker's eye point to the target capsule is at most 4 m + 0.75 m;
-- that the segment from the seeker's eye point to the target's head point or capsule center is
-  not blocked by the map boxes (slab test over a few hundred boxes).
-No history rewind: the tolerance covers about 100 ms of latency at walking speed.
+### D6. Net swing and server-side sweep
+Catching is a close-range net swing, not aiming. Values live in shared constants and are tuned
+at the playtest: reach 1.8 m, half-angle 45°, wind-up 0.15 s, swing 0.25 s, miss cooldown 1 s,
+reach height from feet −0.2 m to +1.0 m. Latency tolerance: +0.3 m reach and +10° angle.
+- Client: on press it plays the wind-up and swing animations (also broadcast to others as a
+  `swing` event). When the wind-up ends it sends `swing { yaw }` with the current facing. The
+  client shows a predicted net hit locally only as an animation; the server's `caught` event
+  decides the outcome.
+- Server: `sweep(seeker, yaw, hiders, map)` in the shared module. For each hider in play
+  (connected or in grace) it tests five body sample points (head, center, left, right, feet) of
+  the hider's capsule at their last accepted position. A hider is caught if any sample point is
+  inside the sector (reach, angle and height band, with tolerance) **and** the segment from the
+  seeker's net origin (chest height, slightly in front) to that same point is not blocked by map
+  boxes. This handles partial cover: a hider half behind a chair leg is caught through the
+  uncovered half, and a point visible only outside the sector does not count. All hiders that
+  match are caught by one swing.
+- Checks before the sweep: phase is seeking, sender is the seeker, cooldown has passed. A miss
+  starts the cooldown. A hit only waits for the swing animation to finish.
+- The server uses the received `yaw`, not the last snapshot yaw: the seeker owns their facing,
+  just like their position (D5).
+- No history rewind. The tolerance covers about 100 ms of latency at walking speed, and close
+  range makes a "but I was right there" miss rare.
+- Alternative: the earlier crosshair ray at 4 m. The owner rejected it because catching should
+  feel physical and close up.
 
 ### D7. Map as shared data: axis-aligned boxes only
 The map is a TypeScript data module: a list of AABBs (walls, floors, furniture, stair steps)
@@ -129,8 +169,10 @@ compact arrays with positions rounded to centimeters (~6 KB/s per client at 10 p
 User-visible server events are message codes plus params (spec: game-localization).
 
 Main messages: client → server `join`, `rejoin`, `setProfile`, `start`, `nextRound`,
-`toLobby`, `move`, `catch`; server → client `welcome`, `roomState`, `phase`, `snapshot`,
-`resync`, `caught`, `correction`, `results`, `error`.
+`toLobby`, `move`, `swing`; server → client `welcome`, `roomState`, `phase`, `snapshot`,
+`resync`, `swing`, `caught`, `correction`, `results`, `error`. Swing animations and the
+catch position or effect inside `caught` also go through `viewFor()`. Restricted spectators get
+only the caught player's name and the remaining count.
 
 Every message that carries player states (`welcome`, rejoin `welcome`, `roomState`, `snapshot`)
 is built by one function, `viewFor(state, recipient)`, so the filtering rules in
@@ -145,10 +187,12 @@ realtime-sync are written once and tested once:
 ### D9. Room state persistence
 Room state is stored as one JSON value in the DO's SQLite-backed storage: players, profiles,
 scores, rotation index, phase, the deadline table, the caught and forfeited lists, reconnect
-token hashes, epochs and the host ticket hash. It is written only when something changes,
-never for movement. After an eviction or deploy, all sockets are gone. Clients rejoin with their
-tokens, `advance()` applies anything that went overdue, and the resync request (D4) restores
-positions.
+token hashes, epochs and the host ticket hash. It is written only when the persisted part
+changes, never for a movement message. Positions are stored separately, as one checkpoint row
+(every 5 s in active phases) plus per-player disconnect positions (D4). After an eviction or
+deploy, all sockets are gone: the room reconciles players into grace (D4), clients rejoin with
+their tokens, `advance()` applies anything that went overdue, and the resync request restores
+live positions.
 
 ### D10. Room creation, host ticket and lookup
 - `POST /api/rooms`: rate-limited per IP with the Workers Rate Limiting binding. It generates a
@@ -157,6 +201,8 @@ positions.
   random one-use host ticket with a 2-minute deadline and returns `{ code, hostTicket }`. The
   client keeps the ticket in sessionStorage for that code and sends it in `join`. The first
   `join` with a matching ticket becomes host, and the ticket hash is deleted in the same write.
+  While the ticket is unused and unexpired, capacity for others is 9, so the creator always
+  fits.
 - `POST /api/rooms/lookup` with `{ code }` returns `{ exists, phase, playerCount,
   takenColors }`. It is a POST because browsers may omit `Origin` on same-origin GETs, so the
   Origin check would not be reliable. The join form uses `takenColors`; the server still
@@ -184,7 +230,7 @@ returns 404 otherwise. Vite emits hashed files under `/assets/`, served with
 - Client modules, no framework:
   - `net/`: socket, reconnect, clock offset, resync reply.
   - `game/`: scene from map data, avatars, interpolation, local controller, role cameras,
-    catch ray.
+    net swing animation.
   - `input/`: keyboard/mouse with Pointer Lock, and touch as a DOM overlay with Pointer Events
     and `touch-action: none`. It resets all input on `pointercancel`, `blur`,
     `visibilitychange` and `pagehide`. Both produce one `InputState` per frame.
@@ -193,12 +239,14 @@ returns 404 otherwise. Vite emits hashed files under `/assets/`, served with
 - Phone rendering: no shadows, `devicePixelRatio` capped at 2, instanced furniture boxes. The
   reference device for the 30 fps target is a mid-range Android phone of the Snapdragon
   720G / Galaxy A52 class. An iPhone 11 is the iOS check. Performance is measured early, with
-  10 simulated avatars, before gameplay work builds on the renderer.
+  10 simulated avatars, before gameplay work builds on the renderer. A headless bot client
+  (`scripts/bots.ts`, Node WebSocket clients that walk, crouch and swing on scripted paths)
+  provides real network load for the phone tests and the end-to-end playtest.
 - Layout: `src/shared/` (protocol, constants, map, physics, los, rules, roomCode, view),
   `src/worker/` (`index.ts` routing, `room.ts`), `src/client/`, `test/`,
   `.github/workflows/ci.yml`, and `.github/workflows/deploy.yml`.
-- `wrangler.jsonc`: name `hide-n-seek`, `workers_dev: false`, `preview_urls: false`,
-  `routes: [{ pattern: "game.zifter.dev", custom_domain: true }]`, DO binding `ROOMS` → class
+- `wrangler.jsonc`: name `hide-n-seek`, `workers_dev: false`, `preview_urls: false`, the
+  custom-domain route and `vars.GAME_HOST` from D14, DO binding `ROOMS` → class
   `Room` with migration `new_sqlite_classes: ["Room"]`, a rate-limit binding and an assets
   binding. The deploy job runs in the GitHub environment `production`, which needs owner
   approval.
@@ -210,13 +258,29 @@ The Workers Free plan limits are separate counters. All of them must hold:
 |---|---|---|
 | 100k Worker + DO requests | 10 × 10 uploads/s × 3600 = 360k WS messages ÷ 20 = **18k** requests | ~5.5 |
 | 13,000 GB-s DO duration | 128 MB × 3600 s = **450 GB-s** (the snapshot loop keeps the object awake) | ~28 |
-| 100k SQLite rows written | about 5-10 rows per state change × a few hundred changes/h = **≤ 3k** | > 30 |
+| 100k SQLite rows written (each `put` and each `setAlarm`/`deleteAlarm` counts) | position checkpoints 720 + disconnects + state changes and alarm re-arms only when the deadline changes (D2), a few hundred = **≈ 1-1.5k** | ~65 |
 | 5M SQLite rows read | state loaded on wake only | not a limit |
 
-Uploads happen only on change, so real use is lower than this worst case. Lobby and results time
+Without the D2 re-arm guard, writes would be ~396k/hour (Free exhausted in ~15 minutes), so the
+guard and its write-count test are required. Uploads happen only on change, so real request
+use is lower than this worst case. Lobby and results time
 is almost free (hibernation). Requests are the binding limit: about 5 hours of a full room per
 day. Static assets do not count (D11). Owner decision: stay on Free. If a session hits the limit,
 new requests fail until the daily reset (00:00 UTC), and the fix would be the Paid plan.
+
+### D14. Hostname is one config value
+The game name and subdomain are not decided yet. Docs and specs use `<name>.zifter.dev`.
+- `game.config.json` at the repo root holds `{ "host": "<name>.zifter.dev" }`. This is the
+  only place the hostname is written.
+- `npm run config` (`scripts/render-wrangler.mjs`) renders the `routes` custom-domain entry and
+  `vars.GAME_HOST` into `wrangler.jsonc`. CI runs it in check mode and fails if `wrangler.jsonc`
+  is out of sync. Wrangler has no variable interpolation in config, so rendering is the
+  simplest way to keep one source.
+- The Worker builds its allowed Origin from `env.GAME_HOST`, plus `localhost` origins when
+  `env.DEV` is set. The client never hard-codes the host: room links use `location.origin`.
+- Renaming later means editing `game.config.json`, rendering, and deploying. Cloudflare adds
+  the new custom domain. The old one is removed in the dashboard or kept as a redirect in a
+  later change.
 
 ## Risks / Trade-offs
 
@@ -224,8 +288,13 @@ new requests fail until the daily reset (00:00 UTC), and the fix would be the Pa
   and the budget is checked in Workers analytics after the first playtest.
 - [Client-authoritative movement allows wall hacks and small speed hacks] → speed (with capped
   credit) and bounds checks on the server. Accepted for a friends game.
-- [Catches feel unfair under latency] → shared eye point, 0.75 m tolerance, crosshair
-  feedback. Values live in shared constants and are tuned at the playtest.
+- [Net catches feel unfair under latency or partial cover] → +0.3 m / +10° tolerance, five
+  body sample points, swing animation for feedback. Values live in shared constants and are
+  tuned at the playtest.
+- [Seeker spams the net while running through rooms] → 1 s miss cooldown, wind-up, close range.
+  Revisit after the playtest.
+- [Storage writes exhaust the Free plan] → the alarm re-arm guard (D2), the write-count test,
+  and positions only in 5 s checkpoints.
 - [Alarm and wake bugs (double transitions, lost deadlines, two loops)] → all time logic is in
   pure `advance()` with unit tests for duplicate, late and overdue deadlines. DO tests cover
   eviction and wake.
@@ -234,8 +303,9 @@ new requests fail until the daily reset (00:00 UTC), and the fix would be the Pa
   event, and tests on one iOS and one Android device.
 - [10 avatars too heavy for mid-range phones] → measured early with simulated avatars (tasks
   group 4) before features pile on.
-- [DO restart mid-round (deploy) disconnects everyone] → state persisted on every change;
-  clients rejoin, then resync. Deploys are avoided during play.
+- [DO restart mid-round (deploy) disconnects everyone] → state persisted on every change,
+  positions checkpointed, players reconciled into grace, cold abort if the checkpoint is
+  missing; clients rejoin, then resync. Deploys are avoided during play.
 - [Provisional scoring feels off] → values in shared constants; revisit after playtests.
 
 ## Migration Plan
@@ -244,12 +314,14 @@ Greenfield, no data migration. Rollout:
 1. Merge with CI green. The deploy job waits for owner approval in the `production`
    environment.
 2. Owner adds Cloudflare secrets for the deploy job and approves the first deploy. Cloudflare
-   creates the `game.zifter.dev` DNS record from the custom domain route.
+   creates the `<name>.zifter.dev` DNS record from the custom domain route. Before that, the
+   owner picks the name and sets it in `game.config.json`.
 3. Smoke test: create a room on desktop, join from a phone, play one round.
 Rollback: `wrangler rollback` to the previous version, or remove the custom domain route to take
 the game offline. No other site is affected.
 
 ## Open Questions
 
-None that block implementation. Two owner decisions are tracked in the proposal: the license
-for the public repo, and the Cloudflare secrets setup for the deploy job.
+None that block implementation. Owner decisions are tracked in the proposal: the game name and
+subdomain (D14), the license for the public repo, and the Cloudflare secrets setup for the
+deploy job.
