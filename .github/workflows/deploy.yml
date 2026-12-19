@@ -1,17 +1,22 @@
 # Production deploy of Nooks to the custom domain from game.config.json (design D12, D14).
 #
-# Safety gates (all must be set up by the owner; nothing deploys until then):
-#   1. Repository variable DEPLOY_ENABLED = "true" (Settings → Secrets and variables → Actions → Variables).
+# Manual only: Actions → Deploy → Run workflow, on the main branch. It never runs on push.
+#
+# Owner setup (none of this exists yet; the owner creates it, the workflow never does):
+#   1. Repository variable DEPLOY_ENABLED = "true"
+#      (Settings → Secrets and variables → Actions → Variables).
 #   2. GitHub environment "production" with the owner as a required reviewer
-#      (Settings → Environments → production → Required reviewers). Every deploy waits for approval.
+#      (Settings → Environments → New environment "production" → Required reviewers).
+#      Every deploy then waits for the owner's approval.
 #   3. Environment secrets CLOUDFLARE_API_TOKEN (Workers Scripts edit, Durable Objects, custom
 #      domain on the zone) and CLOUDFLARE_ACCOUNT_ID in the "production" environment.
-# Without DEPLOY_ENABLED the job is skipped, so merging to main never deploys by accident.
+#
+# The guard job refuses to continue unless the run is on main and the "production" environment
+# exists with a required-reviewers rule, so a missing or unprotected environment (which GitHub
+# would otherwise create on the fly without protection) can never deploy.
 name: Deploy
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -22,8 +27,33 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
+  guard:
     if: vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Only from main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "Production deploys run only from main (got ${GITHUB_REF})." >&2
+          exit 1
+      - name: Production environment requires the owner's review
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          rules=$(gh api "repos/${GITHUB_REPOSITORY}/environments/production" --jq '[.protection_rules[]?.type] | join(",")' 2>/dev/null || true)
+          echo "production protection rules: ${rules:-none}"
+          case ",${rules}," in
+            *,required_reviewers,*) ;;
+            *) echo "The production environment must exist with required reviewers (owner approval)." >&2; exit 1 ;;
+          esac
+
+  deploy:
+    needs: guard
+    if: vars.DEPLOY_ENABLED == 'true' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment:

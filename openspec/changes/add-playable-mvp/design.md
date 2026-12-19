@@ -301,9 +301,11 @@ returns 404 otherwise. Vite emits hashed files under `/assets/`, served with
 - `wrangler.jsonc`: name `hide-n-seek`, `workers_dev: false`, `preview_urls: false`, the
   custom-domain route and `vars.GAME_HOST` from D14, DO binding `ROOMS` → class
   `Room` with migration `new_sqlite_classes: ["Room"]`, a rate-limit binding and an assets
-  binding. The deploy job runs in the GitHub environment `production`, which needs owner
-  approval, and is skipped unless the repository variable `DEPLOY_ENABLED` is `true`, so a merge
-  to `main` cannot deploy before the owner has set up secrets and approval.
+  binding. Deploys are manual only (`workflow_dispatch`) and only from `main`. The deploy job runs
+  in the GitHub environment `production`, which needs owner approval; it is skipped unless the
+  repository variable `DEPLOY_ENABLED` is `true`, and a guard job fails unless `production`
+  exists with required reviewers. The owner creates the variable, the environment and its
+  secrets.
 
 ### D13. Free-plan budget
 The Workers Free plan limits are separate counters. All of them must hold:

@@ -94,12 +94,17 @@ Device and human checks are listed in [docs/playtest.md](docs/playtest.md).
 
 ## Deploy
 
-`.github/workflows/deploy.yml` deploys `main` to the hostname in `game.config.json` with
-`wrangler deploy`. Nothing deploys until the owner sets up all three gates:
+`.github/workflows/deploy.yml` deploys to the hostname in `game.config.json` with
+`wrangler deploy`. It runs **only manually** (Actions → Deploy → Run workflow) and **only from
+`main`**; it never runs on push. None of the gates exists yet: the owner creates all three
+(the workflow never creates them):
 
 1. the repository variable `DEPLOY_ENABLED=true`;
 2. the GitHub environment `production` with the owner as a required reviewer;
 3. the environment secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
+
+A guard job stops the run unless it is on `main` and `production` exists with a
+required-reviewers rule, so an unprotected environment can never deploy.
 
 CI runs `wrangler deploy --dry-run` on every PR, which needs no credentials. Rollback:
 `npx wrangler rollback`, or remove the custom domain route to take the game offline.
