@@ -2,7 +2,9 @@
 // bot's leave notice with its localized name.
 import { afterEach, describe, expect, it } from "vitest";
 import { dictionaries, setLang, tNotice } from "../../src/client/i18n";
+import { botControls } from "../../src/client/ui/panels";
 import { loadSoloSettings, saveSoloSettings } from "../../src/client/ui/start";
+import type { RoomView } from "../../src/shared/protocol";
 
 class MemStorage {
   m = new Map<string, string>();
@@ -57,5 +59,21 @@ describe("solo client (add-solo-bots 5.1)", () => {
     expect(tNotice("left", { name: "Pugovka", bot: "bot.name.1" })).toContain("Пуговка");
     setLang("en", new MemStorage());
     expect(tNotice("left", { name: "Pugovka", bot: "bot.name.1" })).toContain("Pugovka");
+  });
+});
+
+describe("bot UI with BOTS_ENABLED off (add-solo-bots 6.1)", () => {
+  const room = (available: boolean, host: boolean): RoomView =>
+    ({
+      code: "ABCD",
+      phase: "lobby",
+      players: [{ id: "me", name: "Me", color: 0, host, connected: true, score: 0, role: "none", leader: false }],
+      self: { id: "me" },
+      ...(available !== null ? { bots: { available, solo: false, count: 0, max: 9, difficulty: "normal", seekerMode: "rotate", botsSeek: false, reservations: 0, readyAt: 0 } } : {}),
+    }) as unknown as RoomView;
+  it("shows no host bot controls when bots are unavailable, absent or the player is not the host", () => {
+    expect(botControls(room(false, true), () => {})).toBeNull();
+    expect(botControls({ ...room(true, true), bots: undefined } as RoomView, () => {})).toBeNull();
+    expect(botControls(room(true, false), () => {})).toBeNull();
   });
 });
