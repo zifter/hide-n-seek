@@ -1,7 +1,10 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
-import { NET } from "../../src/shared/constants";
+import { BODY, NET, Posture } from "../../src/shared/constants";
 import { clipFor, makeGhost, makeMouse, makeNet, makeSeeker, type CharacterRig } from "../../src/client/art/characters";
+import { stepWalker, type WalkerState } from "../../src/shared/physics";
+import { HOUSE, type GameMap } from "../../src/shared/map";
+import { InterpolationBuffer } from "../../src/client/game/interpolation";
 import { Avatar } from "../../src/client/game/avatar";
 import { netTriangles } from "../../src/client/game/net";
 import type { AvatarKit } from "../../src/client/art/dress";
@@ -37,7 +40,8 @@ describe("characters (rich-house-art D6, living-hall-art D5)", () => {
     const body = m.root.getObjectByName("body") as THREE.SkinnedMesh;
     const col = body.geometry.getAttribute("color");
     let player = 0;
-    for (let i = 0; i < col.count; i++) if (Math.abs(col.getX(i) - color.r) < 1e-3 && Math.abs(col.getY(i) - color.g) < 1e-3 && Math.abs(col.getZ(i) - color.b) < 1e-3) player++;
+    for (let i = 0; i < col.count; i++)
+      if (Math.abs(col.getX(i) - color.r) < 1e-3 && Math.abs(col.getY(i) - color.g) < 1e-3 && Math.abs(col.getZ(i) - color.b) < 1e-3) player++;
     expect(player / col.count).toBeGreaterThan(0.05);
     expect(player / col.count).toBeLessThan(0.35);
   });
@@ -303,6 +307,34 @@ describe("review fixes: disguise reveal, caught body, airborne (living-hall-art)
     av.setKind("ghost");
     expect(mouse.parent).toBeNull();
     expect(s.children.length).toBe(1);
+  });
+
+  it.each([
+    [30, 1],
+    [30, 2],
+    [30, 3],
+    [60, 1],
+    [60, 2],
+    [60, 3],
+  ] as const)("lands once with 100 ms snapshots at %i Hz, jump at tick %i", (hz, jumpTick) => {
+    const av = new Avatar("h19", "Mouse", 3, "mouse", kit);
+    const map: GameMap = { ...HOUSE, boxes: [{ tag: "furniture", min: [-2, -0.1, -2], max: [2, 0, 2] }] };
+    let walker: WalkerState = { pos: [0, 0, 0], vy: 0, onGround: true, posture: Posture.standing };
+    const buffer = new InterpolationBuffer();
+    const clips: string[] = [];
+    for (let i = 0; i < 1.5 * hz; i++) {
+      if (i % (hz / 30) === 0 && i > 0) walker = stepWalker(map, BODY.hider, walker, { vx: 0, vz: 0, jump: i === (jumpTick * hz) / 30 }, 1 / 30);
+      const now = (i * 1000) / hz;
+      if (i % (hz / 10) === 0) buffer.push({ at: now, x: 0, y: Math.round(walker.pos[1] * 100) / 100, z: 0, yaw: 0 });
+      const { y } = buffer.sample(now)!;
+      av.setPose(0, y, 0, 0);
+      av.animate(1 / hz);
+      const clip = av.rig!.current;
+      if (clips.at(-1) !== clip) clips.push(clip);
+      if (clip === "land") expect(y).toBeCloseTo(0);
+    }
+    expect(clips).toEqual(["idle", "jump", "air", "land", "idle"]);
+    av.dispose();
   });
 
   it("plays the jump clip from vertical motion, without a posture argument", () => {

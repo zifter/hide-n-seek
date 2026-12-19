@@ -123,7 +123,8 @@ export class Avatar {
   clock: () => number = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
   /** Vertical speed estimate for the airborne clip (m/s), from the interpolated height. */
   private vy = 0;
-  private apexTime = 0;
+  private airborne = false;
+  private levelTime = 0;
   private lastY: number | null = null;
   /** The caught mouse's body playing its last clip while the ghost appears. */
   private leaving: { rig: CharacterRig; body: THREE.Object3D; left: number } | null = null;
@@ -184,7 +185,8 @@ export class Avatar {
     this.lastY = null;
     this.speed = 0;
     this.vy = 0;
-    this.apexTime = 0;
+    this.airborne = false;
+    this.levelTime = 0;
     this.lastSwing = this.swingStartAt = null;
     // A caught mouse plays its "caught" clip while its ghost appears (rich-house-art D6), but only
     // for an observer who could see the mouse (its avatar was shown). The body moves out of the
@@ -253,13 +255,16 @@ export class Avatar {
       this.speed = Math.min(v, 6);
     }
     this.last = { x: p.x, z: p.z };
-    // Airborne from the interpolated height (no posture needed: remove-crouch drops it from setPose).
-    if (this.lastY !== null) this.vy = this.vy * 0.5 + ((p.y - this.lastY) / dt) * 0.5;
+    const vertical = this.lastY === null ? 0 : (p.y - this.lastY) / dt;
+    this.vy = this.vy * 0.5 + vertical * 0.5;
     this.lastY = p.y;
-    // Interpolated samples may straddle the apex for an entire upload interval.
-    // Bridge the low-velocity interval on ascent only (2 × 0.6 m/s ÷ 15 m/s²).
-    this.apexTime = this.vy > AIRBORNE_VY ? (2 * AIRBORNE_VY) / MOVE.gravity : Math.max(0, this.apexTime - dt);
-    const airborne = localAirborne ?? (this.apexTime > 0 || this.vy < -AIRBORNE_VY);
+    // A slow or flat interpolated segment can straddle the apex. Enter on clear
+    // motion, then require a level segment after descent or a full upload interval
+    // at rest (e.g. stepping up onto a ledge). Local physics already knows contact.
+    this.levelTime = Math.abs(vertical) < 0.01 ? this.levelTime + dt : 0;
+    if (localAirborne !== undefined) this.airborne = localAirborne;
+    else if (this.levelTime === 0) this.airborne ||= Math.abs(this.vy) > AIRBORNE_VY;
+    else if (this.vy < -AIRBORNE_VY || this.levelTime > MOVE.uploadIntervalMs / 1000) this.airborne = false;
     if (this.swingStartAt !== this.lastSwing) {
       if (this.swingStartAt !== null) this.startSwing(this.swingStartAt);
       else this.lastSwing = null;
@@ -271,7 +276,7 @@ export class Avatar {
     }
     this.rig.update(dt, {
       speed: this.speed,
-      airborne,
+      airborne: this.airborne,
       carrying: !!this.cheese,
       vertical: this.vy,
       world: true,
@@ -309,7 +314,7 @@ export class Avatar {
         this.root.remove(this.disguise.mesh);
         this.disguise = null;
         this.poof = 0;
-        this.rig?.play("reveal");
+        if (!this.rig?.play("reveal")) this.rig?.settle();
       }
       if (this.outline) {
         this.root.remove(this.outline);

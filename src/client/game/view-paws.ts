@@ -33,13 +33,22 @@ export class ViewPaws {
   gesture: PrankAnim = "wobble";
   private released = Infinity;
   private previous = -1;
-  constructor() {
+  constructor(private readonly legacy = false) {
     this.root.add(this.net, this.left, this.right, this.ghost);
     this.net.scale.setScalar(0.8);
+    if (legacy) {
+      this.net.position.set(0.28, -0.32, -0.1);
+      this.left.visible = this.right.visible = this.ghost.visible = false;
+    }
     this.root.visible = false;
   }
   update(now: number, elapsed: number, confirmed: boolean, input: boolean, aspect: number, prankMs = -1) {
     const prank = prankMs >= 0 && prankMs < 600;
+    if (this.legacy) {
+      this.net.visible = !prank;
+      if (!prank) netSwingPose(this.net, elapsed, now);
+      return;
+    }
     this.ghost.visible = prank;
     this.net.visible = this.left.visible = this.right.visible = !prank;
     if (prank) {

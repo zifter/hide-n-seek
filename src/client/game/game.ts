@@ -20,6 +20,7 @@ import type { Settings } from "../settings";
 import { h } from "../ui/dom";
 import { displayName } from "../ui/panels";
 import type { PrankAnim } from "../../shared/volatile";
+import { SWEEP_END, MISS_HOLD_MS, RECOVERY_MS } from "./net";
 import { ViewPaws } from "./view-paws";
 import type { CharacterRig } from "../art/characters";
 import { Avatar, netSwingPose } from "./avatar";
@@ -28,6 +29,9 @@ import { LocalPlayer, type ControlMode } from "./controller";
 import { Effects } from "./effects";
 import { InterpolationBuffer } from "./interpolation";
 import { buildScene, type SceneParts } from "./scene";
+
+// Read before App.route() changes the URL. Roll back the body and camera rig together.
+const legacyCharacters = typeof location !== "undefined" && new URLSearchParams(location.search).get("characters") === "legacy";
 
 export interface GameDeps {
   send(msg: ClientMsg): void;
@@ -77,8 +81,10 @@ export class Game {
   paused = false;
   private remotes = new Map<string, Remote>();
   private myAvatar: Avatar | null = null;
-  private hands = new ViewPaws();
+  private hands = new ViewPaws(legacyCharacters);
   private confirmed = false;
+  // Keep the server clock independent of any particular avatar or art kit.
+  private remoteSwing: { seeker: string; startAt: number; confirmed: boolean } | null = null;
   private prankAt = -Infinity;
   private prankPending = false;
   private prankEvent: { at: number; anim: PrankAnim } | null = null;
@@ -188,7 +194,7 @@ export class Game {
     void loadArt()
       .then((pack) => {
         if (this.levelId !== levelId) return;
-        this.swapParts(dressLevel(def, this.map, pack, QUALITY[this.quality]));
+        this.swapParts(dressLevel(def, this.map, pack, QUALITY[this.quality], legacyCharacters));
         this.artState = "ready";
         this.applyQuality();
         this.auto.reset(performance.now());
@@ -273,9 +279,7 @@ export class Game {
     this.hands.dispose();
     this.celebration?.dispose();
     this.myAvatar?.dispose();
-    for (const remote of this.remotes.values()) remote.avatar.dispose();
-    for (const avatar of this.retiring.keys()) avatar.dispose();
-    this.retiring.clear();
+    this.clearViewerState();
     this.parts.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();
@@ -301,20 +305,42 @@ export class Game {
     return "none";
   }
 
+  /** A snapshot is only authorized for the recipient and round that received it.
+   * Invalidate both visible actors and detached caught bodies before the next draw. */
+  private clearViewerState(): void {
+    for (const remote of this.remotes.values()) remote.avatar.dispose();
+    this.remotes.clear();
+    for (const avatar of this.retiring.keys()) avatar.dispose();
+    this.retiring.clear();
+    this.effects.clear();
+    this.remoteSwing = null;
+    this.lastSwingAt = -1e9;
+    this.confirmed = false;
+    this.prankPending = false;
+    this.prankEvent = null;
+    this.prankAt = -Infinity;
+    this.hands.root.visible = false;
+  }
+
+  private clearRound(): void {
+    this.clearViewerState();
+    this.myAvatar?.dispose();
+    this.myAvatar = null;
+    this.myVariant = null;
+  }
+
   setRoom(room: RoomView): void {
     const prevRole = this.role;
     const prevPhase = this.room?.phase;
+    const newRound = room.roundId !== this.room?.roundId || room.code !== this.room?.code || room.self.id !== this.room?.self.id;
+    if (newRound || (this.isPlaying() && room.phase !== "hiding" && room.phase !== "seeking")) this.clearRound();
+    else if (prevRole !== room.self.role || (prevPhase === "seeking" && room.phase === "hiding")) this.clearViewerState();
     if (this.prankPending && prevRole === "ghost" && room.self.role === "ghost" && room.self.prankReadyAt > (this.room?.self.prankReadyAt ?? 0)) {
       this.prankAt = performance.now();
       // No actor identifier is broadcast. Only pair an effect with our own confirmed cooldown.
       this.hands.gesture = this.prankEvent?.at === room.self.prankReadyAt - PRANK.ghostCooldownMs ? this.prankEvent.anim : "wobble";
       this.myAvatar?.rig?.play("prank");
       this.prankPending = false;
-    }
-    if (prevRole !== room.self.role) {
-      this.prankPending = false;
-      this.prankAt = -Infinity;
-      this.confirmed = false;
     }
     if (room.phase !== "results" && this.celebration) {
       this.celebration.dispose();
@@ -333,13 +359,9 @@ export class Game {
     this.touch.setVisible(this.touchMode && this.isPlaying());
     if (role !== prevRole || room.phase !== prevPhase) {
       this.uploader.force();
-      if (role === "ghost" && prevRole === "hider") this.addNotice(t("notice.caughtYou"));
+      if (!newRound && role === "ghost" && prevRole === "hider") this.addNotice(t("notice.caughtYou"));
     }
-    if (!this.isPlaying()) {
-      for (const r of this.remotes.values()) r.avatar.dispose();
-      this.remotes.clear();
-      this.hasPosition = false;
-    }
+    if (!this.isPlaying()) this.hasPosition = false;
     this.syncMyAvatar();
     for (const p of this.deps.plugins ?? []) p.room?.(room);
   }
@@ -369,7 +391,14 @@ export class Game {
   message(msg: ServerMsg): void {
     switch (msg.t) {
       case "welcome":
-        if (msg.seed) this.pendingSeed = msg.seed;
+        // RoomApp has already applied the room. Even a same-role, same-round
+        // reconnect has no current snapshot until the server supplies a fresh one.
+        this.clearRound();
+        this.syncMyAvatar();
+        this.pendingSeed = msg.seed;
+        break;
+      case "phase":
+        if (msg.roundId !== this.room?.roundId || msg.phase === "results" || msg.phase === "lobby") this.clearRound();
         break;
       case "correction":
         this.me.teleport(msg.p, msg.posture);
@@ -394,8 +423,9 @@ export class Game {
         break;
       case "swing": {
         if (msg.seeker === this.room?.self.id) break;
+        this.remoteSwing = { seeker: msg.seeker, startAt: msg.startAt, confirmed: false };
         const r = this.remotes.get(msg.seeker);
-        if (r) r.avatar.startSwing(performance.now() - Math.max(0, this.serverNow() - msg.startAt));
+        if (r) this.resumeSwing(r.avatar);
         break;
       }
       case "objectEvent":
@@ -406,7 +436,7 @@ export class Game {
         break;
       case "results": {
         const kit = this.kit();
-        if (!kit || !["seeker", "hiders", "cheese"].includes(msg.outcome)) break;
+        if (legacyCharacters || !kit || !["seeker", "hiders", "cheese"].includes(msg.outcome)) break;
         this.celebration?.dispose();
         // Generic winning mascot, unrelated to any hidden player's location or identity.
         const cat = msg.outcome === "seeker";
@@ -422,8 +452,10 @@ export class Game {
       }
       case "caught": {
         this.confirmed = true;
-        const seeker = this.remotes.get(this.room?.seekerId ?? "")?.avatar;
-        if (seeker?.swingStartAt != null) seeker.rig?.play("success");
+        if (this.remoteSwing) {
+          this.remoteSwing.confirmed = true;
+          this.remotes.get(this.remoteSwing.seeker)?.avatar.rig?.play("success");
+        }
         // Active observers no longer receive this mouse in the next snapshot. Retain
         // only its departing body at the last visible transform, never a visible ghost.
         if (this.role !== "ghost")
@@ -501,9 +533,21 @@ export class Game {
     if (this.notices.length > 4) this.notices.shift();
   }
 
+  private resumeSwing(avatar: Avatar): void {
+    const swing = this.remoteSwing;
+    if (!swing || avatar.id !== swing.seeker || avatar.kind !== "seeker" || avatar.swingStartAt === swing.startAt) return;
+    const recovery = swing.confirmed ? (avatar.rig?.duration("success") ?? 0) * 1000 : MISS_HOLD_MS + RECOVERY_MS;
+    if (this.serverNow() - swing.startAt >= SWEEP_END + recovery) {
+      this.remoteSwing = null;
+      return;
+    }
+    avatar.startSwing(swing.startAt);
+    if (swing.confirmed) avatar.rig?.play("success");
+  }
+
   private onSnapshot(msg: Extract<ServerMsg, { t: "snapshot" }>): void {
     const room = this.room;
-    if (!room) return;
+    if (!room || !this.isPlaying()) return;
     const meId = room.self.id;
     const seen = new Set<string>();
     for (const sp of msg.players) {
@@ -520,6 +564,7 @@ export class Game {
         this.remotes.set(id, r);
       }
       r.avatar.setKind(kind);
+      this.resumeSwing(r.avatar);
       r.buf.push({ at: msg.at, x, y, z, yaw });
       r.last = sp;
       r.lastAt = msg.at;
@@ -671,10 +716,10 @@ export class Game {
       r.avatar.setDisguise(sp[7] || null, sp[8], outline, sp[11] || "a", r.lastAt);
       r.avatar.animateFlaw(serverNow);
       r.avatar.setCarrying(!!sp[9]);
-      r.avatar.animate(dt, r.avatar.root.position.distanceTo(this.camera.position), now);
+      r.avatar.animate(dt, r.avatar.root.position.distanceTo(this.camera.position), serverNow);
       const disguisedRemote = !!sp[7];
       r.avatar.setLabelVisible(!disguisedRemote || outline, role === "ghost");
-      if (r.avatar.net && !r.avatar.rig) netSwingPose(r.avatar.net, r.avatar.swingStartAt === null ? -1 : now - r.avatar.swingStartAt);
+      if (r.avatar.net && !r.avatar.rig) netSwingPose(r.avatar.net, r.avatar.swingStartAt === null ? -1 : serverNow - r.avatar.swingStartAt);
     }
     this.effects.update(now, dt);
     this.updateHud(now, serverNow);

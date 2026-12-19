@@ -76,7 +76,23 @@ export function blobShadow(radius: number): THREE.Mesh {
 const { lerp, smoothstep: ease } = THREE.MathUtils;
 const envelope = (f: number, inEnd: number, outStart: number, end: number) => ease(f, 0, inEnd) * (1 - ease(f, outStart, end));
 
-export class CharacterRig {
+/** Public surface shared by the production and PR #12 rollback rigs. */
+export interface CharacterRig {
+  readonly root: THREE.Group;
+  readonly kind: CharacterKind;
+  readonly net: THREE.Group | null;
+  readonly clipNames: ClipName[];
+  current: ClipName;
+  update(dt: number, state: AnimState): void;
+  play(clip: ClipName): boolean;
+  duration(clip: ClipName): number;
+  settle(): void;
+  triangles(): number;
+  drawCalls(): number;
+  dispose(): void;
+}
+
+class PrimeTimeRig implements CharacterRig {
   readonly root = new THREE.Group();
   readonly clipNames: ClipName[];
   current: ClipName = "idle";
@@ -351,6 +367,6 @@ export class CharacterRig {
     this.root.removeFromParent();
   }
 }
-export const makeMouse = (color: number, bot = false) => new CharacterRig("mouse", color, bot, null);
-export const makeGhost = (color: number, bot = false) => new CharacterRig("ghost", color, bot, null);
-export const makeSeeker = (color: number, bot = false, net: THREE.Group | null = null) => new CharacterRig("seeker", color, bot, net);
+export const makeMouse = (color: number, bot = false) => new PrimeTimeRig("mouse", color, bot, null);
+export const makeGhost = (color: number, bot = false) => new PrimeTimeRig("ghost", color, bot, null);
+export const makeSeeker = (color: number, bot = false, net: THREE.Group | null = null) => new PrimeTimeRig("seeker", color, bot, net);

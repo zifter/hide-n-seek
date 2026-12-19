@@ -121,10 +121,10 @@ describe("action contacts", () => {
   });
   it("keeps the paws on the load through takeoff and landing, and visits air only once", () => {
     const r = makeMouse(1);
-    const clips = new Set<string>();
+    const clips: string[] = [];
     for (let i = 0; i < 60; i++) {
       r.update(1 / 60, { speed: 2.25, carrying: true, airborne: i >= 15 && i < 45, vertical: 3 - i / 10 });
-      clips.add(r.current);
+      if (clips.at(-1) !== r.current) clips.push(r.current);
       if (i < 14) continue;
       const load = point(r.root, "load");
       for (const side of ["L", "R"]) {
@@ -133,7 +133,7 @@ describe("action contacts", () => {
         expect(paw.y - load.y).toBeCloseTo(-0.038 * 0.36, 5);
       }
     }
-    expect([...clips]).toEqual(["carry", "jump", "air", "land"]);
+    expect(clips).toEqual(["carry", "jump", "air", "land", "carry"]);
     r.dispose();
   });
   it("keeps the idle hoop inside the frustum and away from the reticle", () => {

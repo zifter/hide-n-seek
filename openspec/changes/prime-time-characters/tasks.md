@@ -13,6 +13,7 @@
 - [x] 2.3 Bind overhead cheese, disguise transitions, caught, ghost and result gestures. Test interruptions, prank rejection and invisible ghosts in two-client role replays.
 - [x] 2.4 Bind the existing net to the grip, add camera arms and align attack clocks. Test local and remote grip alignment, bag clearance, interruption and idle hoop framing at three aspect ratios.
 - [x] 2.5 Integrate with Avatar and the preview, retaining fallback. Exercise role swaps and disposal in the browser replay, test LOD hysteresis and run the ten-actor profile.
+- [x] 2.6 Replay active reconnects and role changes for restricted viewers, ordered jump transitions with 100 ms snapshots at 30 and 60 Hz, swings before and during rebuilds, and the legacy factory and camera flag.
 
 ## 3. Acceptance
 
