@@ -20,20 +20,20 @@ const T0 = 1_000_000;
  */
 const PINNED: Record<string, Record<string, string>> = {
   "22": {
-    "seeker/easy": "e6eb68c9:10f1/be182fee",
-    "seeker/normal": "77fe692a:e96/15ab02c9",
-    "seeker/hard": "4345beb6:f4e/69588de7",
-    "mouse/easy": "df808267:e51/a75a1911",
-    "mouse/normal": "036750f3:e5c/fb4da014",
-    "mouse/hard": "420faa15:e43/3ab45b92",
+    "seeker/easy": "e6eb68c9:10f1/9349a113",
+    "seeker/normal": "77fe692a:e96/097f00f2",
+    "seeker/hard": "4345beb6:f4e/8b64b064",
+    "mouse/easy": "df808267:e51/cc8cf684",
+    "mouse/normal": "036750f3:e5c/e5061d7d",
+    "mouse/hard": "420faa15:e43/a4d2fcd2",
   },
   "26": {
-    "seeker/easy": "e6eb68c9:10f1/be182fee",
-    "seeker/normal": "77fe692a:e96/15ab02c9",
-    "seeker/hard": "c2226239:106c/8bb0b6de",
-    "mouse/easy": "df808267:e51/a75a1911",
-    "mouse/normal": "036750f3:e5c/fb4da014",
-    "mouse/hard": "420faa15:e43/3ab45b92",
+    "seeker/easy": "e6eb68c9:10f1/9349a113",
+    "seeker/normal": "77fe692a:e96/097f00f2",
+    "seeker/hard": "c2226239:106c/e7f09dc7",
+    "mouse/easy": "df808267:e51/cc8cf684",
+    "mouse/normal": "036750f3:e5c/e5061d7d",
+    "mouse/hard": "420faa15:e43/a4d2fcd2",
   },
 };
 const PINS = PINNED[process.versions.node.split(".")[0]!];
@@ -70,12 +70,15 @@ function golden(level: string, role: "seeker" | "mouse", difficulty: BotDifficul
     e.tick(t);
     e.drain();
   }
-  // The pin covers the final state and the whole intent trace with its per-tick state hashes, so a
-  // change to any bot decision fails even when the round ends the same way.
-  // Numbers are rounded to 1e-4 for the hash: the last bits of Math results differ between
-  // platforms (CI runs Linux x64) without changing any decision.
-  const round = (_k: string, v: unknown) => (typeof v === "number" ? Math.round(v * 1e4) / 1e4 : v);
-  const trace = (hashString(JSON.stringify(rec.rec.expected, round)) >>> 0).toString(16).padStart(8, "0");
+  // The pin covers the final state and the whole intent trace, so a change to any bot decision
+  // fails even when the round ends the same way.
+  // The trace pin covers every intent (kind, time, bot, result) with its numbers rounded to 1 mm
+  // or 1 mrad, not the full-precision per-tick state hashes: the last bits of Math results differ
+  // between platforms (CI runs Linux x64) without changing any decision. Replay on one platform
+  // still checks the full-precision hashes tick by tick.
+  const round = (_k: string, v: unknown) => (typeof v === "number" ? Math.round(v * 1e3) / 1e3 : v);
+  const intents = rec.rec.expected.map((t) => t.intents);
+  const trace = (hashString(JSON.stringify(intents, round)) >>> 0).toString(16).padStart(8, "0");
   return { rec: rec.rec, make, hash: `${stateHash(e)}/${trace}`, outcome: e.state!.results?.outcome, e };
 }
 
