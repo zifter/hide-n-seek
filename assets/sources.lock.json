@@ -66,7 +66,23 @@
         "rug_rectangle_stripes_A.bin": "4ce28e95c940d486b3bb94e91b79a8ad9633b3628dbd6f07be03a6ec6b3ac579",
         "pictureframe_medium.gltf": "768ebf5e81d2d4dfe87276e70b7373ee541592ca409a57067e5e76626a010926",
         "pictureframe_medium.bin": "ae120086448ad5f8c8a2e1a360355f9052f4b7848e5b422b00398827b9355e8d",
-        "furniturebits_texture.png": "de62db37a80d1801c3d9eb674890ae04b04469e0c149481a51fa250562c628dc"
+        "furniturebits_texture.png": "de62db37a80d1801c3d9eb674890ae04b04469e0c149481a51fa250562c628dc",
+        "rug_oval_A.gltf": "5d49e065dcb89c0585a17c41823b19788c6e41ab2d8dd45299250241911b1231",
+        "rug_oval_A.bin": "4d55cba0cc3e86c930b320a14a25d2742e8bd214f298bfbf23f73329b0cea32e",
+        "rug_oval_B.gltf": "34e61ec3d96e4af2de6691fa376796469d157f82f91fbc69d69a2e364ce95851",
+        "rug_oval_B.bin": "57804d2de6c6ce964b5e597d288492912d99fc90a311e86ea6e80a6a22087a55",
+        "pillow_A.gltf": "c24247361c709675257b516dfab950708adf8c086710e8a1fc85e572ea5ebb61",
+        "pillow_A.bin": "9a295dd293a96e518b0388d3cfcbc7c0ce491e46cfe2c5e3affa016b99e8c0ff",
+        "pillow_B.gltf": "cf47391e684e93241ba5f9db6bb1e518700fe3a7a79b7f58c40e38ee62e9e36d",
+        "pillow_B.bin": "4cf9482b7fc816e038da3f25a793761b30d60880cb24b4f04ce1aee5f07f9d53",
+        "pictureframe_large_A.gltf": "b12aadc4e0179aa9c27a18cd31f5a980159188a20d11cc62b9c5a97e4381c59f",
+        "pictureframe_large_A.bin": "85368442c0af0cc12cd32fa512284391905219dd7a88e3360d69a1a25db2262c",
+        "pictureframe_standing_A.gltf": "214ae94eacc35984cfec9185ef05e6c930bea45c974b3cec013e991b841fae1b",
+        "pictureframe_standing_A.bin": "5c1f0b5344fea1938b5058bc6f1f5b402593728a6d0b926e3eb542e1de0807d3",
+        "book_set.gltf": "437bfaba3f3413a0b825627a1cb905765a191f4708be51838c9b60c8132cbe61",
+        "book_set.bin": "3aa3fcc774b46c7ffe2b1a3109bf006749163bbb392cfca930b34bfba4b67853",
+        "cactus_medium_A.gltf": "902c48a87bf8e48a2d72055485eaaeae3aefd91224e5af914aeb42fca99759a8",
+        "cactus_medium_A.bin": "be9378a1328b82751ac651de9387d7b20db4ffbb5e1c087b0e634a00ebf7cc0f"
       }
     }
   }

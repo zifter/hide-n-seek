@@ -45,6 +45,8 @@ export interface ArtScene {
   def: LevelDef;
   map: GameMap;
   items: ArtItem[];
+  /** Soft decor placed by the art (defaults to the kitchen's). */
+  decor?: InstanceDef[];
 }
 
 export interface LevelArtIssue {
@@ -206,7 +208,7 @@ export function checkLevelArt(scene: ArtScene, qualities: QualityLevel[] = ["low
   const zoneRect = new Map(def.zones.map((z) => [z.id, z.rect]));
 
   // 1. Bounds.
-  for (const inst of [...def.instances, ...KITCHEN_DECOR.filter((d) => def.zones.some((z) => z.id === d.zone))]) {
+  for (const inst of [...def.instances, ...(scene.decor ?? KITCHEN_DECOR).filter((d) => def.zones.some((z) => z.id === d.zone))]) {
     const art = byId.get(inst.id);
     if (!art) continue;
     if (inst.solid) {
@@ -382,12 +384,16 @@ function dedupe(issues: LevelArtIssue[]): LevelArtIssue[] {
 
 /** The shipped kitchen: placed art from the built GLB and the manifest. */
 export async function kitchenArtScene(): Promise<ArtScene> {
+  return levelArtScene(KITCHEN_PILOT, KITCHEN_DECOR);
+}
+
+/** The art of a level as the client would place it: every instance, soft decor item and prop. */
+export async function levelArtScene(def: LevelDef, decor: InstanceDef[]): Promise<ArtScene> {
   await MeshoptDecoder.ready;
   const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ "meshopt.decoder": MeshoptDecoder });
   const manifest = JSON.parse(readFileSync(p("public/assets/manifest.json"), "utf8")) as Manifest;
   const doc = await io.read(p(`public/assets/${manifest.glb.file}`));
   const parts = new Map(doc.getRoot().listScenes()[0]!.listChildren().map((n) => [n.getName(), n]));
-  const def = KITCHEN_PILOT;
   const map = compileLevel(def, "S");
   const bounds = (part: string): PartBounds => manifest.parts[part]!.bounds;
   const partTris = (part: string, m: Mat4): number[] => {
@@ -407,15 +413,18 @@ export async function kitchenArtScene(): Promise<ArtScene> {
   };
   const items: ArtItem[] = [];
   const zone = def.zones[0]!;
+  const zoneOf = (id: string) => def.zones.find((z) => z.id === id) ?? zone;
   const placeInst = (inst: InstanceDef, kind: ArtItem["kind"]) => {
     const it = manifest.items[inst.artId];
     if (!it) return;
-    const box = { min: [inst.rect[0], inst.y[0], inst.rect[1]] as Vec3, max: [inst.rect[2], inst.y[1], inst.rect[3]] as Vec3 };
-    const tris = placeItem(it, inst.variant, box, backSide(inst.rect, zone.rect), bounds).flatMap((pp) => partTris(pp.part, pp.matrix));
-    items.push(item(inst.id, kind, inst.zone, Float32Array.from(tris), kind === "solid" ? { colliders: instanceBoxes(inst, 0, zone.rect) } : {}));
+    const z = zoneOf(inst.zone);
+    const fy = def.floors.find((f) => f.id === z.floor)?.y ?? 0;
+    const box = { min: [inst.rect[0], fy + inst.y[0], inst.rect[1]] as Vec3, max: [inst.rect[2], fy + inst.y[1], inst.rect[3]] as Vec3 };
+    const tris = placeItem(it, inst.variant, box, backSide(inst.rect, z.rect), bounds).flatMap((pp) => partTris(pp.part, pp.matrix));
+    items.push(item(inst.id, kind, inst.zone, Float32Array.from(tris), kind === "solid" ? { colliders: instanceBoxes(inst, fy, z.rect) } : {}));
   };
   for (const inst of def.instances) placeInst(inst, inst.solid ? "solid" : "decor");
-  for (const inst of KITCHEN_DECOR) placeInst(inst, "decor");
+  for (const inst of decor.filter((d) => def.zones.some((z) => z.id === d.zone))) placeInst(inst, "decor");
   for (const pr of map.props) {
     const it = manifest.items[`prop/${pr.kind}`];
     if (!it) continue;
@@ -425,7 +434,7 @@ export async function kitchenArtScene(): Promise<ArtScene> {
     items.push(item(pr.id, "prop", pr.id.startsWith("kitchen") ? "kitchen" : zone.id, Float32Array.from(placed.flatMap((pp) => partTris(pp.part, multiply(toWorld, pp.matrix))))));
   }
   void fitMatrix;
-  return { def, map, items };
+  return { def, map, items, decor };
 }
 
 async function main(): Promise<void> {
