@@ -115,7 +115,7 @@ export class Room extends DurableObject<Env> {
     };
   }
 
-  async lookup(): Promise<{ exists: boolean; phase: string | null; playerCount: number; takenColors: number[] }> {
+  async lookup(): Promise<{ exists: boolean; phase: string | null; playerCount: number; takenColors: number[]; level?: string }> {
     const now = this.now();
     const r = this.engine.lookup(now);
     await this.commit(now);

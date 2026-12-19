@@ -1,0 +1,316 @@
+{
+  "$comment": "Art catalog (rich-house-art D3): art id -> variants -> model parts. Part names: r: KayKit Restaurant Bits, f: KayKit Furniture Bits, gen: made in this repository (scripts/assets/generate.ts). layout fit = one part stretched to the instance box; tile = parts repeated along the long axis every `module` metres, with an accent part at a module index.",
+  "packs": {
+    "r": "kaykit-restaurant",
+    "f": "kaykit-furniture"
+  },
+  "items": {
+    "kitchen/counter": {
+      "layout": "tile",
+      "module": 0.95,
+      "accent": {
+        "part": "r:kitchencounter_sink",
+        "index": 2
+      },
+      "variants": {
+        "a": {
+          "parts": [
+            "r:kitchencounter_straight_A"
+          ]
+        }
+      }
+    },
+    "kitchen/stove": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "r:stove_single"
+          ]
+        }
+      }
+    },
+    "kitchen/counter-e": {
+      "layout": "tile",
+      "module": 1.05,
+      "variants": {
+        "a": {
+          "parts": [
+            "r:kitchencounter_straight_B"
+          ]
+        }
+      }
+    },
+    "kitchen/spice": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:plank"
+          ]
+        }
+      }
+    },
+    "kitchen/cupboards": {
+      "layout": "tile",
+      "module": 0.98,
+      "variants": {
+        "a": {
+          "parts": [
+            "r:kitchencabinet"
+          ]
+        }
+      }
+    },
+    "kitchen/crate": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "r:crate_buns"
+          ]
+        }
+      }
+    },
+    "kitchen/icebox": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "r:fridge_A"
+          ]
+        }
+      }
+    },
+    "kitchen/dresser": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:dresser"
+          ]
+        }
+      }
+    },
+    "kitchen/scuttle": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "r:crate_potatoes"
+          ]
+        }
+      }
+    },
+    "kitchen/table": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "f:table_medium_long"
+          ]
+        }
+      }
+    },
+    "kitchen/chair": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "f:chair_stool_wood"
+          ]
+        }
+      }
+    },
+    "kitchen/stool": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "f:chair_stool_wood"
+          ]
+        }
+      }
+    },
+    "kitchen/bin": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:bin"
+          ]
+        }
+      }
+    },
+    "kitchen/onions": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "r:crate_onions"
+          ]
+        }
+      }
+    },
+    "kitchen/radiator": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:radiator"
+          ]
+        }
+      }
+    },
+    "kitchen/mop": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:mop_bucket"
+          ]
+        }
+      }
+    },
+    "prop/mug": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:mug_a"
+          ]
+        },
+        "b": {
+          "parts": [
+            "gen:mug_b"
+          ]
+        },
+        "c": {
+          "parts": [
+            "gen:mug_c"
+          ]
+        }
+      }
+    },
+    "prop/jar": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "r:jar_A_small"
+          ]
+        },
+        "b": {
+          "parts": [
+            "r:jar_B_small"
+          ]
+        },
+        "c": {
+          "parts": [
+            "r:jar_C_small"
+          ]
+        }
+      }
+    },
+    "prop/slipper": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:slipper_a"
+          ]
+        },
+        "b": {
+          "parts": [
+            "gen:slipper_b"
+          ]
+        }
+      }
+    },
+    "prop/cactus": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "f:cactus_small_A"
+          ]
+        },
+        "b": {
+          "parts": [
+            "f:cactus_small_B"
+          ]
+        }
+      }
+    },
+    "prop/book": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "f:book_single"
+          ]
+        }
+      }
+    },
+    "lamp/kitchen": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:lamp_pendant"
+          ]
+        }
+      }
+    },
+    "cheese": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "r:food_ingredient_cheese"
+          ]
+        }
+      }
+    },
+    "door": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "r:door_A"
+          ]
+        }
+      }
+    },
+    "hole": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:mouse_hole"
+          ]
+        }
+      }
+    },
+    "decor/rug": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "f:rug_rectangle_stripes_A"
+          ]
+        }
+      }
+    },
+    "decor/picture": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "f:pictureframe_medium"
+          ]
+        }
+      }
+    }
+  }
+}

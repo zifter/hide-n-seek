@@ -4,12 +4,21 @@ export interface LookupResult {
   phase: string | null;
   playerCount: number;
   takenColors: number[];
+  /** Compiled level of the room (art preloads from the join form). */
+  level?: string | null;
 }
 
-export async function createRoom(): Promise<{ code: string; hostTicket: string } | { error: "rate_limited" | "network" | "generic" }> {
+export interface SoloRequest {
+  role: "seeker" | "mouse";
+  bots: number;
+  difficulty?: "easy" | "normal" | "hard";
+}
+
+export async function createRoom(solo?: SoloRequest): Promise<{ code: string; hostTicket: string } | { error: "rate_limited" | "network" | "generic" | "bots_unavailable" }> {
   try {
-    const res = await fetch("/api/rooms", { method: "POST" });
+    const res = solo ? await fetch("/api/rooms", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ solo }) }) : await fetch("/api/rooms", { method: "POST" });
     if (res.status === 429) return { error: "rate_limited" };
+    if (res.status === 403 || res.status === 503) return { error: "bots_unavailable" };
     if (!res.ok) return { error: "generic" };
     return (await res.json()) as { code: string; hostTicket: string };
   } catch {
@@ -24,5 +33,16 @@ export async function lookupRoom(code: string): Promise<LookupResult | null> {
     return (await res.json()) as LookupResult;
   } catch {
     return null;
+  }
+}
+
+/** Server features (bots behind BOTS_ENABLED and a matching level stamp). */
+export async function features(): Promise<{ bots: boolean }> {
+  try {
+    const res = await fetch("/api/features");
+    if (!res.ok) return { bots: false };
+    return (await res.json()) as { bots: boolean };
+  } catch {
+    return { bots: false };
   }
 }

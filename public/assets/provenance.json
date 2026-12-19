@@ -1,0 +1,359 @@
+{
+ "version": 1,
+ "files": {
+  "kitchen.695f2d74cd.glb": {
+   "sha256": "695f2d74cd25e281053a957dcd2b68ff6741dd526ad834a0f09681cd2e2ed55a",
+   "inputs": [
+    {
+     "pack": "kaykit-furniture",
+     "file": "addons/kaykit_furniture_bits/Assets/gltf/book_single.bin",
+     "sha256": "0aa0921f471184039e85488a80041a0b4aee6f68589ad53077eea03f4659d66c",
+     "license": "CC0-1.0"
+    },
+    {
+     "pack": "kaykit-furniture",
+     "file": "addons/kaykit_furniture_bits/Assets/gltf/book_single.gltf",
+     "sha256": "7b86695b060681fc6de8ac70fc1f24b870edcaf84bfe4ed98b7e706ae594d464",
+     "license": "CC0-1.0"
+    },
+    {
+     "pack": "kaykit-furniture",
+     "file": "addons/kaykit_furniture_bits/Assets/gltf/cactus_small_A.bin",
+     "sha256": "43dae3699635f54fb84199b7a998c1144690c3e54d6c3fc3c045c38aa54f7fdc",
+     "license": "CC0-1.0"
+    },
+    {
+     "pack": "kaykit-furniture",
+     "file": "addons/kaykit_furniture_bits/Assets/gltf/cactus_small_A.gltf",
+     "sha256": "4e2d93fb22b7f6097f3726b1fc513647873428224c01b17abdbe79c01c1e959b",
+     "license": "CC0-1.0"
+    },
+    {
+     "pack": "kaykit-furniture",
+     "file": "addons/kaykit_furniture_bits/Assets/gltf/cactus_small_B.bin",
+     "sha256": "84b85293ba5ede54f1c970531e679bb181c584adb65bf96ad94c52122319edb3",
+     "license": "CC0-1.0"
+    },
+    {
+     "pack": "kaykit-furniture",
+     "file": "addons/kaykit_furniture_bits/Assets/gltf/cactus_small_B.gltf",
+     "sha256": "f3f9555486151b309d682a94dc120d893167bd8f506f61c20264a23c8b54d38d",
+     "license": "CC0-1.0"
+    },
+    {
+     "pack": "kaykit-furniture",
+     "file": "addons/kaykit_furniture_bits/Assets/gltf/chair_stool_wood.bin",
+     "sha256": "59ebde1791f6c46b6f3880cbe5632e44b123466a1bc7d2d2f3008da9a2a492ac",
+     "license": "CC0-1.0"
+    },
+    {
+     "pack": "kaykit-furniture",
+     "file": "addons/kaykit_furniture_bits/Assets/gltf/chair_stool_wood.gltf",
+     "sha256": "b1670bee678ab5920ad8ef3a6fb7c6146054bb7b859798f86aaac96be5765f35",
+     "license": "CC0-1.0"
+    },
+    {
+     "pack": "kaykit-furniture",
+     "file": "addons/kaykit_furniture_bits/Assets/gltf/furniturebits_texture.png",
+     "sha256": "de62db37a80d1801c3d9eb674890ae04b04469e0c149481a51fa250562c628dc",
+     "license": "CC0-1.0"
+    },
+    {
+     "pack": "kaykit-furniture",
+     "file": "addons/kaykit_furniture_bits/Assets/gltf/pictureframe_medium.bin",
+     "sha256": "ae120086448ad5f8c8a2e1a360355f9052f4b7848e5b422b00398827b9355e8d",
+     "license": "CC0-1.0"
+    },
+    {
+     "pack": "kaykit-furniture",
+     "file": "addons/kaykit_furniture_bits/Assets/gltf/pictureframe_medium.gltf",
+     "sha256": "768ebf5e81d2d4dfe87276e70b7373ee541592ca409a57067e5e76626a010926",
+     "license": "CC0-1.0"
+    },
+    {
+     "pack": "kaykit-furniture",
+     "file": "addons/kaykit_furniture_bits/Assets/gltf/rug_rectangle_stripes_A.bin",
+     "sha256": "4ce28e95c940d486b3bb94e91b79a8ad9633b3628dbd6f07be03a6ec6b3ac579",
+     "license": "CC0-1.0"
+    },
+    {
+     "pack": "kaykit-furniture",
+     "file": "addons/kaykit_furniture_bits/Assets/gltf/rug_rectangle_stripes_A.gltf",
+     "sha256": "daeafdd3efd5c2d3781426d1bb48ac6dc31893dea30abd3e6f2b22ff70890c55",
+     "license": "CC0-1.0"
+    },
+    {
+     "pack": "kaykit-furniture",
+     "file": "addons/kaykit_furniture_bits/Assets/gltf/table_medium_long.bin",
+     "sha256": "b436c4b982a7defac5310f6ca17bf387f24c8c9b843e035c09d23094ace9b788",
+     "license": "CC0-1.0"
+    },
+    {
+     "pack": "kaykit-furniture",
+     "file": "addons/kaykit_furniture_bits/Assets/gltf/table_medium_long.gltf",
+     "sha256": "e3ba8f08ce5964d602cde13ecba2b837f90b3ed22d092e28fa489f3c216e2488",
+     "license": "CC0-1.0"
+    },
+    {
+     "pack": "kaykit-restaurant",
+     "file": "addons/kaykit_restaurant_bits/Assets/gltf/crate_buns.bin",
+     "sha256": "027f1511a12f4b4bd7926ef592731e2a3f2414e30195f5648f8df016c352781e",
+     "license": "CC0-1.0"
+    },
+    {
+     "pack": "kaykit-restaurant",
+     "file": "addons/kaykit_restaurant_bits/Assets/gltf/crate_buns.gltf",
+     "sha256": "1bf19d10a601dc62820df5c2ccb239cd1fb35f5a5866363810b8c3c33b2a3594",
+     "license": "CC0-1.0"
+    },
+    {
+     "pack": "kaykit-restaurant",
+     "file": "addons/kaykit_restaurant_bits/Assets/gltf/crate_onions.bin",
+     "sha256": "44cad75a538bd9f9d3801df15df9d64ee1b37596aff9d74b72850614e1297510",
+     "license": "CC0-1.0"
+    },
+    {
+     "pack": "kaykit-restaurant",
+     "file": "addons/kaykit_restaurant_bits/Assets/gltf/crate_onions.gltf",
+     "sha256": "ef56ebc45c3607301743205af71b1af7df5840fde234ae5f8cc04ae1834bc757",
+     "license": "CC0-1.0"
+    },
+    {
+     "pack": "kaykit-restaurant",
+     "file": "addons/kaykit_restaurant_bits/Assets/gltf/crate_potatoes.bin",
+     "sha256": "0f77c9bdef536155f586907f3d100d373c8a62a7a017f032e5e623e604794996",
+     "license": "CC0-1.0"
+    },
+    {
+     "pack": "kaykit-restaurant",
+     "file": "addons/kaykit_restaurant_bits/Assets/gltf/crate_potatoes.gltf",
+     "sha256": "4d04acf2bfebdee4d1f3585cf7e0507d50c61b729c255231271416171af564f5",
+     "license": "CC0-1.0"
+    },
+    {
+     "pack": "kaykit-restaurant",
+     "file": "addons/kaykit_restaurant_bits/Assets/gltf/door_A.bin",
+     "sha256": "7db6f8465a5851c7cc38c1c41cf5845a652624f46118e2533847585d06c275b5",
+     "license": "CC0-1.0"
+    },
+    {
+     "pack": "kaykit-restaurant",
+     "file": "addons/kaykit_restaurant_bits/Assets/gltf/door_A.gltf",
+     "sha256": "5bcfe533544343c0dc6e32ce96ee727b2525ca76233c2db560961bc733d78cdc",
+     "license": "CC0-1.0"
+    },
+    {
+     "pack": "kaykit-restaurant",
+     "file": "addons/kaykit_restaurant_bits/Assets/gltf/food_ingredient_cheese.bin",
+     "sha256": "07af05a4bd7e1f117c30cb7367f07e5181469803b16833825bc1c843e69948fd",
+     "license": "CC0-1.0"
+    },
+    {
+     "pack": "kaykit-restaurant",
+     "file": "addons/kaykit_restaurant_bits/Assets/gltf/food_ingredient_cheese.gltf",
+     "sha256": "d229e1ab2c74629c4df80250aced5acbc69e5811d4809ba1e52569ee6c825816",
+     "license": "CC0-1.0"
+    },
+    {
+     "pack": "kaykit-restaurant",
+     "file": "addons/kaykit_restaurant_bits/Assets/gltf/fridge_A.bin",
+     "sha256": "58448d94b0c4799586344b2802fdb2c83dbdd80a350778621b0da096c7c77459",
+     "license": "CC0-1.0"
+    },
+    {
+     "pack": "kaykit-restaurant",
+     "file": "addons/kaykit_restaurant_bits/Assets/gltf/fridge_A.gltf",
+     "sha256": "a1835597180f9636dd23669900c1f07fd38813fc5a50685e1d4a7ac1b988ae62",
+     "license": "CC0-1.0"
+    },
+    {
+     "pack": "kaykit-restaurant",
+     "file": "addons/kaykit_restaurant_bits/Assets/gltf/jar_A_small.bin",
+     "sha256": "cdfb773edad8d9ca4707797aac2c08c1375caef527a478e482408e829e496c42",
+     "license": "CC0-1.0"
+    },
+    {
+     "pack": "kaykit-restaurant",
+     "file": "addons/kaykit_restaurant_bits/Assets/gltf/jar_A_small.gltf",
+     "sha256": "7ad38df33895d9efbe0fee65df87f7920f75abf403ccbbabc116f70f2dfc225b",
+     "license": "CC0-1.0"
+    },
+    {
+     "pack": "kaykit-restaurant",
+     "file": "addons/kaykit_restaurant_bits/Assets/gltf/jar_B_small.bin",
+     "sha256": "a34b6dabb7059a24ebaf31da87a3431c7c907e9f04f8aec58c39b7cd0cb79682",
+     "license": "CC0-1.0"
+    },
+    {
+     "pack": "kaykit-restaurant",
+     "file": "addons/kaykit_restaurant_bits/Assets/gltf/jar_B_small.gltf",
+     "sha256": "fc75158c9904e5b3f6fa45a27f51f839388ea3419a2a3fc2efcc3ff3efe3c539",
+     "license": "CC0-1.0"
+    },
+    {
+     "pack": "kaykit-restaurant",
+     "file": "addons/kaykit_restaurant_bits/Assets/gltf/jar_C_small.bin",
+     "sha256": "863cfbb0041a93d7286160a9ab8d1f22f6d555a58df7e8029ed0fa5620dbe7e0",
+     "license": "CC0-1.0"
+    },
+    {
+     "pack": "kaykit-restaurant",
+     "file": "addons/kaykit_restaurant_bits/Assets/gltf/jar_C_small.gltf",
+     "sha256": "e098bf6baddf81dd3bbdfc24f7268b5f3b90831b0ee87c01ad66d767fed54b5e",
+     "license": "CC0-1.0"
+    },
+    {
+     "pack": "kaykit-restaurant",
+     "file": "addons/kaykit_restaurant_bits/Assets/gltf/kitchencabinet.bin",
+     "sha256": "a25d0ba886e4bf558ea4afc636f1b62cbd0e45ee4c6a7cc3e488022f98dfc136",
+     "license": "CC0-1.0"
+    },
+    {
+     "pack": "kaykit-restaurant",
+     "file": "addons/kaykit_restaurant_bits/Assets/gltf/kitchencabinet.gltf",
+     "sha256": "73969db052be1f37717012874f43c2dace7e011bf9b59179d8e0d3a40f5c24c1",
+     "license": "CC0-1.0"
+    },
+    {
+     "pack": "kaykit-restaurant",
+     "file": "addons/kaykit_restaurant_bits/Assets/gltf/kitchencounter_sink.bin",
+     "sha256": "a0d0ca0667dedccea5af25a4b69c272a4dfdff2b45dc99f3bfe95f512072630f",
+     "license": "CC0-1.0"
+    },
+    {
+     "pack": "kaykit-restaurant",
+     "file": "addons/kaykit_restaurant_bits/Assets/gltf/kitchencounter_sink.gltf",
+     "sha256": "41e576c8211cd3e6a33d8622e195b583795b47c671f13bf636e344f037d0f56c",
+     "license": "CC0-1.0"
+    },
+    {
+     "pack": "kaykit-restaurant",
+     "file": "addons/kaykit_restaurant_bits/Assets/gltf/kitchencounter_straight_A.bin",
+     "sha256": "78e3e82538faf0f03d0799b7980f006f1fe7a45ab7c64ae401d66dee576ebb19",
+     "license": "CC0-1.0"
+    },
+    {
+     "pack": "kaykit-restaurant",
+     "file": "addons/kaykit_restaurant_bits/Assets/gltf/kitchencounter_straight_A.gltf",
+     "sha256": "500afffa4c87a579a046b67f10c8b2b7907a3dd0983544643c581b95153d6008",
+     "license": "CC0-1.0"
+    },
+    {
+     "pack": "kaykit-restaurant",
+     "file": "addons/kaykit_restaurant_bits/Assets/gltf/kitchencounter_straight_B.bin",
+     "sha256": "764bb6b8adc0db05bcff00a665675d3fd0f9ea8344f605b017ade006a335f4f0",
+     "license": "CC0-1.0"
+    },
+    {
+     "pack": "kaykit-restaurant",
+     "file": "addons/kaykit_restaurant_bits/Assets/gltf/kitchencounter_straight_B.gltf",
+     "sha256": "4b5c4f5e6291f0dad714a6101ca6d3d9cd02e4d5b92ae4ad6b908a7bca5bce46",
+     "license": "CC0-1.0"
+    },
+    {
+     "pack": "kaykit-restaurant",
+     "file": "addons/kaykit_restaurant_bits/Assets/gltf/restaurantbits_texture.png",
+     "sha256": "1bfff8f880c5e5e1b793bc46fa1f91149b7f70766174a817b3d5962495c5e40f",
+     "license": "CC0-1.0"
+    },
+    {
+     "pack": "kaykit-restaurant",
+     "file": "addons/kaykit_restaurant_bits/Assets/gltf/stove_single.bin",
+     "sha256": "a388f9f1668f7deec37dedf9b45113e593a4f0876d25454d9c22decd0edbaf28",
+     "license": "CC0-1.0"
+    },
+    {
+     "pack": "kaykit-restaurant",
+     "file": "addons/kaykit_restaurant_bits/Assets/gltf/stove_single.gltf",
+     "sha256": "cce0730ec2025399a68cb6afaa8acb2f54fcb3d70537a26f62564f6f7754f679",
+     "license": "CC0-1.0"
+    },
+    {
+     "generator": "scripts/assets/generate.ts",
+     "gitBlob": "7a602e3ea4161a6b5cd3a56049c7a859005762a1",
+     "license": "MIT (own work)"
+    },
+    {
+     "generator": "scripts/assets/build.ts",
+     "gitBlob": "241d06a6affd7d881d48a34b9fcb45ac35c1d075",
+     "license": "MIT (own work)"
+    },
+    {
+     "generator": "scripts/assets/png.ts",
+     "gitBlob": "bde5f4be4109179aee5dfd1bbcca155aecf63c7b",
+     "license": "MIT (own work)"
+    }
+   ],
+   "steps": [
+    "merge parts (one root node per catalog part)",
+    "palette PNGs downscaled to 256 px (nearest, block centres)",
+    "dedup",
+    "prune",
+    "weld",
+    "meshopt (quantize + EXT_meshopt_compression)"
+   ],
+   "tools": {
+    "@gltf-transform/core": "4.5.1",
+    "meshoptimizer": "1.3.0"
+   },
+   "license": "CC0-1.0 (KayKit parts) AND MIT (generated parts)"
+  },
+  "kitchen-ao.34b4314738.bin": {
+   "sha256": "34b4314738cc001c1a153d794406c61febb43189476ca13706350d8617d40a9f",
+   "inputs": [
+    {
+     "level": "kitchen-pilot",
+     "hash": "e4a39b43e36670215d35688f2518d04c2c249eab5927b3022f5e032d7a4122a7"
+    },
+    {
+     "catalog": "assets/catalog.json",
+     "sha256": "fef84588e8a66e7e14ce29a70be22a5af12da0503ae16c2a8eecd05c2b4b1f17"
+    },
+    {
+     "derivedFrom": "kitchen.695f2d74cd.glb"
+    },
+    {
+     "generator": "scripts/assets/ao.ts",
+     "gitBlob": "a7c407a4e6493859df93afc7e99f2f1538de47a7",
+     "license": "MIT (own work)"
+    }
+   ],
+   "steps": [
+    "world-space AO bake: 32 cosine rays, 0.6 m, collider boxes"
+   ],
+   "tools": {
+    "@gltf-transform/core": "4.5.1",
+    "meshoptimizer": "1.3.0"
+   },
+   "license": "MIT (own work, derived data)"
+  },
+  "manifest.json": {
+   "sha256": "6ea5a175cbc0b7dba1fa9f26b797fe78cd363a9fe133b35dd3f7512d90afb3d4",
+   "inputs": [
+    {
+     "generator": "scripts/assets/generate.ts",
+     "gitBlob": "7a602e3ea4161a6b5cd3a56049c7a859005762a1",
+     "license": "MIT (own work)"
+    },
+    {
+     "generator": "scripts/assets/build.ts",
+     "gitBlob": "241d06a6affd7d881d48a34b9fcb45ac35c1d075",
+     "license": "MIT (own work)"
+    },
+    {
+     "generator": "scripts/assets/png.ts",
+     "gitBlob": "bde5f4be4109179aee5dfd1bbcca155aecf63c7b",
+     "license": "MIT (own work)"
+    }
+   ],
+   "steps": [
+    "generated"
+   ],
+   "tools": {
+    "@gltf-transform/core": "4.5.1",
+    "meshoptimizer": "1.3.0"
+   },
+   "license": "MIT (own work)"
+  }
+ }
+}

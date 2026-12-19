@@ -172,11 +172,11 @@ export class RoomEngine {
     if (setup.start && s.phase === "lobby") this.startRound(now);
   }
 
-  lookup(now: number): { exists: boolean; phase: string | null; playerCount: number; takenColors: number[] } {
+  lookup(now: number): { exists: boolean; phase: string | null; playerCount: number; takenColors: number[]; level?: string } {
     this.advance(now);
     const s = this.live();
     if (!s) return { exists: false, phase: null, playerCount: 0, takenColors: [] };
-    return { exists: true, phase: s.phase, playerCount: s.players.length, takenColors: takenColors(s.players) };
+    return { exists: true, phase: s.phase, playerCount: s.players.length, takenColors: takenColors(s.players), ...(s.level ? { level: s.level } : {}) };
   }
 
   live(): RoomState | null {

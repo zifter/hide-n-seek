@@ -69,6 +69,12 @@ export interface SceneParts {
 }
 
 export function buildScene(map: GameMap): SceneParts {
+  const parts = buildGrayBox(map);
+  parts.scene.traverse((o) => (o.userData.levelPart = true));
+  return parts;
+}
+
+function buildGrayBox(map: GameMap): SceneParts {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xa9c6e3);
   scene.fog = new THREE.Fog(0xa9c6e3, 25, 60);
@@ -111,7 +117,7 @@ export function buildScene(map: GameMap): SceneParts {
   for (const d of map.doors) {
     const hinge = new THREE.Group();
     hinge.position.set(d.hinge[0], d.hinge[1], d.hinge[2]);
-    hinge.rotation.y = d.openYaw;
+    hinge.rotation.y = d.closed ? (d.closedYaw ?? 0) : d.openYaw;
     const panel = new THREE.Mesh(new THREE.BoxGeometry(d.width, d.height, 0.04), doorMat);
     panel.position.set(d.width / 2, d.height / 2, 0);
     hinge.add(panel);

@@ -3,7 +3,13 @@
 import * as THREE from "three";
 import { BODY, NET, PALETTE, Posture, type PropKind } from "../../shared/constants";
 import { disguiseOverlaps, nearestProp, propAabb } from "../../shared/disguise";
-import { HOUSE, type Box, type Vec3 } from "../../shared/map";
+import { HOUSE, type Box, type GameMap, type Vec3 } from "../../shared/map";
+import { LEVELS, mapFor } from "../../shared/level/levels";
+import { loadArt } from "../art/assets";
+import { dressLevel, type AvatarKit, type DressedParts } from "../art/dress";
+import { Fxaa } from "../art/post";
+import { AutoQuality, initialLevel, QUALITY, type QualityLevel } from "../art/quality";
+import { gpuMemory, mb } from "../art/stats";
 import { SNAP_FLAG, type ClientMsg, type RoomView, type ServerMsg, type SnapPlayer } from "../../shared/protocol";
 import { t, tNotice, type MessageKey } from "../i18n";
 import { KeyboardInput, prefersTouch } from "../input/keyboard";
@@ -12,6 +18,7 @@ import { TouchInput, type TouchRole } from "../input/touch";
 import { moveKey, Uploader } from "../net/upload";
 import type { Settings } from "../settings";
 import { h } from "../ui/dom";
+import { displayName } from "../ui/panels";
 import { Avatar, netModel, netSwingPose } from "./avatar";
 import { placeCamera } from "./camera";
 import { LocalPlayer, type ControlMode } from "./controller";
@@ -45,8 +52,16 @@ interface Remote {
 export class Game {
   readonly renderer: THREE.WebGLRenderer;
   readonly camera = new THREE.PerspectiveCamera(70, 1, 0.03, 120);
-  readonly parts: SceneParts;
+  parts: SceneParts;
   readonly effects: Effects;
+  /** The room's map (compiled level or the MVP house). */
+  map: GameMap = HOUSE;
+  levelId: string | null = null;
+  quality: QualityLevel;
+  private auto: AutoQuality;
+  private fxaa: Fxaa | null = null;
+  private artState: "none" | "loading" | "ready" | "failed" = "none";
+  private statsAt = 0;
   readonly me = new LocalPlayer();
   readonly input: InputState = newInput();
   readonly keyboard: KeyboardInput;
@@ -75,9 +90,14 @@ export class Game {
     private readonly root: HTMLElement,
     private readonly deps: GameDeps,
   ) {
-    this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    const phone = prefersTouch();
+    this.quality = initialLevel(deps.settings().quality, phone);
+    this.auto = new AutoQuality(this.quality, performance.now(), deps.settings().quality === "auto");
+    this.renderer = new THREE.WebGLRenderer({ antialias: QUALITY[this.quality].aa === "msaa", powerPreference: "high-performance" });
     this.renderer.shadowMap.enabled = false;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    // Count every pass of a frame (FXAA renders the scene, then a full-screen pass).
+    this.renderer.info.autoReset = false;
     this.renderer.domElement.className = "game-canvas";
     root.appendChild(this.renderer.domElement);
     this.parts = buildScene(HOUSE);
@@ -89,7 +109,7 @@ export class Game {
     this.parts.scene.add(this.camera);
 
     this.hud = h("div", { class: "hud" });
-    for (const k of ["top", "role", "timer", "status", "notices", "hint", "fps", "blackout", "rotate", "center"]) {
+    for (const k of ["top", "role", "timer", "status", "notices", "hint", "fps", "stats", "blackout", "rotate", "center"]) {
       this.els[k] = h("div", { class: `hud-${k}` });
       this.hud.append(this.els[k]!);
     }
@@ -132,10 +152,96 @@ export class Game {
   private resize = () => {
     const w = this.root.clientWidth || window.innerWidth;
     const hgt = this.root.clientHeight || window.innerHeight;
+    const q = QUALITY[this.quality];
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, q.maxDpr) * q.renderScale);
     this.renderer.setSize(w, hgt);
     this.camera.aspect = w / hgt;
     this.camera.updateProjectionMatrix();
+    this.fxaa?.resize();
   };
+
+  // ---- Level and art (redesign-house-level D10, rich-house-art D4, D10) ----------------------------
+
+  /** The avatar kit of the dressed level, or null on the gray-box fallback. */
+  kit(): AvatarKit | null {
+    return (this.parts as Partial<DressedParts>).kit ?? null;
+  }
+
+  /** Switches to the room's level: gray-box boxes at once, the dressed art when it has loaded. */
+  setLevel(levelId: string | null, tier?: string): void {
+    if (levelId === this.levelId) return;
+    this.levelId = levelId;
+    this.map = mapFor(levelId ?? undefined, tier);
+    this.swapParts(buildScene(this.map));
+    this.applyQuality();
+    const def = levelId ? LEVELS[levelId]?.def : undefined;
+    if (!def) return;
+    this.artState = "loading";
+    void loadArt()
+      .then((pack) => {
+        if (this.levelId !== levelId) return;
+        this.swapParts(dressLevel(def, this.map, pack, QUALITY[this.quality]));
+        this.artState = "ready";
+        this.applyQuality();
+        this.auto.reset(performance.now());
+      })
+      .catch((e: unknown) => {
+        console.warn("art load failed; keeping the collision-box fallback", e);
+        this.artState = "failed";
+      });
+  }
+
+  /** Moves dynamic objects (avatars, cheese, traps, effects) to the new scene and disposes the old one. */
+  private swapParts(next: SceneParts): void {
+    const old = this.parts;
+    for (const child of [...old.scene.children]) {
+      if (child.userData.levelPart || child instanceof THREE.Light || child === this.camera) continue;
+      next.scene.add(child);
+    }
+    next.scene.add(this.camera);
+    old.dispose();
+    this.parts = next;
+    this.effects.setScene(next.scene);
+    this.fxaa?.setScene(next.scene);
+    // Avatars are rebuilt with the new kit on the next snapshot.
+    for (const r of this.remotes.values()) r.avatar.dispose();
+    this.remotes.clear();
+    this.myAvatar?.dispose();
+    this.myAvatar = null;
+    this.syncMyAvatar();
+  }
+
+  private applyQuality(): void {
+    const q = QUALITY[this.quality];
+    const dressed = !!this.kit();
+    this.renderer.toneMapping = dressed ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping;
+    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.shadowMap.enabled = dressed && q.shadows !== "none";
+    this.renderer.shadowMap.autoUpdate = q.shadows === "dynamic";
+    this.renderer.shadowMap.needsUpdate = true;
+    const sun = (this.parts as Partial<DressedParts>).sun;
+    if (sun) sun.castShadow = q.shadows !== "none";
+    this.parts.scene.traverse((o) => {
+      if (o instanceof THREE.Mesh && o.material) (o.material as THREE.Material).needsUpdate = true;
+    });
+    if (q.aa === "fxaa" && dressed) this.fxaa ??= new Fxaa(this.renderer, this.parts.scene, this.camera);
+    else if (q.aa !== "fxaa" && this.fxaa) {
+      this.fxaa.dispose();
+      this.fxaa = null;
+    }
+    this.resize();
+  }
+
+  setQuality(level: QualityLevel, manual: boolean): void {
+    this.quality = level;
+    this.auto.reset(performance.now(), level, !manual);
+    if (this.levelId && this.kit()) {
+      // Re-dress with the new material and light settings.
+      const id = this.levelId;
+      this.levelId = null;
+      this.setLevel(id, this.room?.tier);
+    } else this.applyQuality();
+  }
 
   start(): void {
     if (this.running) return;
@@ -185,6 +291,7 @@ export class Game {
     const prevRole = this.role;
     const prevPhase = this.room?.phase;
     this.room = room;
+    if ((room.level ?? null) !== this.levelId) this.setLevel(room.level ?? null, room.tier);
     const role = room.self.role;
     const touchRole: TouchRole = role;
     // Room updates arrive often (scores, timers, other players). Input is reset only when this
@@ -219,7 +326,7 @@ export class Game {
     }
     const kind = role === "ghost" ? "ghost" : "mouse";
     if (!this.myAvatar) {
-      this.myAvatar = new Avatar(meInfo.id, meInfo.name, meInfo.color, kind);
+      this.myAvatar = new Avatar(meInfo.id, displayName(meInfo), meInfo.color, kind, this.kit(), !!meInfo.bot);
       this.myAvatar.setLabelVisible(false);
       this.parts.scene.add(this.myAvatar.root);
     }
@@ -263,7 +370,7 @@ export class Game {
       }
       case "caught":
         for (const p of msg.pos ?? []) this.effects.poof(p);
-        if (!msg.ids.includes(this.room?.self.id ?? "")) this.addNotice(tNotice("caught", { names: msg.names.join(", "), n: msg.remaining }));
+        if (!msg.ids.includes(this.room?.self.id ?? "")) this.addNotice(tNotice("caught", { names: msg.ids.map((id, i) => displayName(this.room?.players.find((p) => p.id === id), msg.names[i])).join(", "), n: msg.remaining }));
         break;
       case "poof":
         this.effects.poof(msg.pos);
@@ -326,7 +433,7 @@ export class Game {
       const info = room.players.find((p) => p.id === id);
       const kind = sp[10] & SNAP_FLAG.ghost ? "ghost" : id === room.seekerId ? "seeker" : "mouse";
       if (!r) {
-        const avatar = new Avatar(id, info?.name ?? "?", info?.color ?? 0, kind);
+        const avatar = new Avatar(id, displayName(info), info?.color ?? 0, kind, this.kit(), !!info?.bot);
         this.parts.scene.add(avatar.root);
         r = { avatar, buf: new InterpolationBuffer(), last: sp };
         this.remotes.set(id, r);
@@ -362,7 +469,7 @@ export class Game {
 
   /** Boxes a disguised local hider collides with: real props and other disguises. */
   private disguiseObstacles(): Box[] {
-    const out: Box[] = HOUSE.props.map((p) => propAabb(p.kind, p.pos, p.yaw));
+    const out: Box[] = this.map.props.map((p) => propAabb(p.kind, p.pos, p.yaw));
     for (const r of this.remotes.values()) {
       const prop = r.last[7];
       if (prop) out.push(propAabb(prop, [r.last[1], r.last[2], r.last[3]], r.last[8]));
@@ -377,6 +484,11 @@ export class Game {
   private frame(): void {
     const now = performance.now();
     const dt = Math.min(0.05, (now - this.lastFrame) / 1000);
+    const step = this.auto.frame(now, now - this.lastFrame);
+    if (step) {
+      this.addNotice(t("notice.qualityDown", { q: t(`settings.quality.${step}` as MessageKey) }));
+      this.setQuality(step, false);
+    }
     this.frameTimes.push(now - this.lastFrame);
     if (this.frameTimes.length > 120) this.frameTimes.shift();
     this.lastFrame = now;
@@ -393,7 +505,7 @@ export class Game {
     const carrying = this.isCarrying();
     if (this.hasPosition && !this.paused) {
       this.me.step(
-        HOUSE,
+        this.map,
         mode,
         { seekerBody: role === "seeker", disguised, carrying, held },
         { moveX: this.input.moveX, moveZ: this.input.moveZ, jump: this.input.jump, crouch: this.input.crouch, up: this.input.up, down: this.input.down },
@@ -412,10 +524,10 @@ export class Game {
       if (edges.has("transform") && role === "hider") {
         if (disguised) this.deps.send({ v: 1, t: "undisguise" });
         else {
-          const prop = nearestProp(HOUSE, this.me.state.pos);
+          const prop = nearestProp(this.map, this.me.state.pos);
           if (!prop) this.showHint(t("hint.nothingNear"));
           else if (carrying) this.showHint(t("hint.carrying"));
-          else if (disguiseOverlaps(HOUSE, prop.kind, this.me.state.pos, this.me.yaw, [])) this.showHint(t("hint.noRoom"));
+          else if (disguiseOverlaps(this.map, prop.kind, this.me.state.pos, this.me.yaw, [])) this.showHint(t("hint.noRoom"));
           else this.deps.send({ v: 1, t: "disguise" });
         }
       }
@@ -428,15 +540,21 @@ export class Game {
     const pos = this.me.state.pos;
     if (this.myAvatar) {
       this.myAvatar.setPose(pos[0], pos[1], pos[2], this.me.yaw, this.me.state.posture);
-      this.myAvatar.setDisguise(this.myDisguise(), this.me.yaw, true);
+      this.myAvatar.animate(dt);
+      const mine = this.map.props.find((p) => p.kind === this.myDisguise() && Math.hypot(p.pos[0] - pos[0], p.pos[2] - pos[2]) < 3.2);
+      this.myAvatar.setDisguise(this.myDisguise(), this.me.yaw, true, this.myVariant ?? mine?.variant ?? "a");
       this.myAvatar.setCarrying(carrying);
       this.myAvatar.animateFlaw(serverNow);
     }
     this.fpNet.visible = role === "seeker" && this.isPlaying();
     netSwingPose(this.fpNet, now - this.lastSwingAt);
-    if (role === "spectator") this.spectatorCamera();
+    if (this.photo) {
+      // Dev-only fixed camera for style screenshots (window.__nooks; never set in production).
+      this.camera.position.set(...this.photo.pos);
+      this.camera.lookAt(...this.photo.target);
+    } else if (role === "spectator") this.spectatorCamera();
     else if (mode === "none" && !this.isPlaying()) this.overviewCamera(now);
-    else placeCamera(this.camera, role === "hider" ? "third" : role === "ghost" ? "free" : "first", pos, this.me.yaw, this.me.pitch, this.me.state.posture, role === "seeker", HOUSE.boxes);
+    else placeCamera(this.camera, role === "hider" ? "third" : role === "ghost" ? "free" : "first", pos, this.me.yaw, this.me.pitch, this.me.state.posture, role === "seeker", this.map.boxes);
 
     // Remote avatars
     for (const r of this.remotes.values()) {
@@ -444,8 +562,12 @@ export class Game {
       if (!st) continue;
       const sp = r.last;
       r.avatar.setPose(st.x, st.y, st.z, st.yaw, sp[6]);
+      // Remote characters beyond 15 m animate at half rate (D6).
+      const far = Math.hypot(st.x - this.camera.position.x, st.z - this.camera.position.z) > 15;
+      if (!far || (this.frameNo & 1) === 0) r.avatar.animate(far ? dt * 2 : dt);
       const outline = (sp[10] & SNAP_FLAG.outline) !== 0;
-      r.avatar.setDisguise(sp[7] || null, sp[8], outline);
+      r.avatar.flaw = sp[12] ?? 0;
+      r.avatar.setDisguise(sp[7] || null, sp[8], outline, sp[11] || "a");
       r.avatar.animateFlaw(serverNow);
       r.avatar.setCarrying(!!sp[9]);
       const disguisedRemote = !!sp[7];
@@ -454,7 +576,51 @@ export class Game {
     }
     this.effects.update(now, dt);
     this.updateHud(now, serverNow);
-    this.renderer.render(this.parts.scene, this.camera);
+    // Clutter draw distance per quality (decor only; cover and solid items are never culled).
+    const decor = (this.parts as Partial<DressedParts>).decor;
+    if (decor) {
+      const lim = QUALITY[this.quality].clutterDistance;
+      for (const d of decor) {
+        const b = d.children[0]?.matrix ?? d.matrix;
+        const px = b.elements[12]!;
+        const pz = b.elements[14]!;
+        d.visible = Math.hypot(px - this.camera.position.x, pz - this.camera.position.z) <= lim;
+      }
+    }
+    this.frameNo++;
+    this.renderer.info.reset();
+    if (this.fxaa) this.fxaa.draw();
+    else this.renderer.render(this.parts.scene, this.camera);
+  }
+
+  private frameNo = 0;
+  /** Dev-only photo camera (screenshots for the art gate). */
+  photo: { pos: Vec3; target: Vec3 } | null = null;
+  /** Variant of the prop this player copied (from the snapshot of a disguised self, if any). */
+  myVariant: string | null = null;
+
+  /** Numbers for the stats overlay and the measurement scripts (window.__nooks.stats()). */
+  stats(): Record<string, number | string> {
+    const info = this.renderer.info;
+    const size = this.renderer.getDrawingBufferSize(new THREE.Vector2());
+    const q = QUALITY[this.quality];
+    const mem = gpuMemory(this.parts.scene, { width: size.x, height: size.y, samples: q.aa === "msaa" ? 4 : 1, extraTargets: this.fxaa ? 2 : 0, shadowMapSize: this.renderer.shadowMap.enabled ? q.shadowMapSize : 0 });
+    const ft = [...this.frameTimes].sort((a, b) => a - b);
+    return {
+      quality: this.quality,
+      art: this.artState,
+      drawCalls: info.render.calls,
+      triangles: info.render.triangles,
+      geometries: info.memory.geometries,
+      textures: info.memory.textures,
+      frameMedianMs: ft.length ? +ft[Math.floor(ft.length / 2)]!.toFixed(2) : 0,
+      gpuTextures: mem.textures,
+      gpuGeometry: mem.geometry,
+      gpuRenderTargets: mem.renderTargets,
+      gpuShadow: mem.shadow,
+      gpuTotal: mem.total,
+      drawingBuffer: `${size.x}x${size.y}`,
+    };
   }
 
   /** Set by the cheese plugin from cheese views. */
@@ -478,15 +644,24 @@ export class Game {
     const seekerId = this.room?.seekerId;
     const r = seekerId ? this.remotes.get(seekerId) : undefined;
     const st = r?.buf.sample(this.deps.serverNow());
-    const p: Vec3 = st ? [st.x, st.y, st.z] : HOUSE.seekerSpawn.pos;
-    const yaw = st?.yaw ?? HOUSE.seekerSpawn.yaw;
-    placeCamera(this.camera, "third", [p[0], p[1] + 0.6, p[2]], yaw + this.me.yaw, 0.35 + this.me.pitch * 0.3, Posture.standing, false, HOUSE.boxes);
+    const p: Vec3 = st ? [st.x, st.y, st.z] : this.map.seekerSpawn.pos;
+    const yaw = st?.yaw ?? this.map.seekerSpawn.yaw;
+    placeCamera(this.camera, "third", [p[0], p[1] + 0.6, p[2]], yaw + this.me.yaw, 0.35 + this.me.pitch * 0.3, Posture.standing, false, this.map.boxes);
   }
 
   private overviewCamera(now: number): void {
     const a = now / 20000;
-    this.camera.position.set(Math.cos(a) * 18, 14, Math.sin(a) * 18 - 2);
-    this.camera.lookAt(0, 0, -2);
+    const { min, max } = this.map.bounds;
+    const cx = (min[0] + max[0]) / 2;
+    const cz = (min[2] + max[2]) / 2;
+    if (this.levelId) {
+      // Inside a room: slowly turn from the middle at seeker eye height.
+      this.camera.position.set(cx, 1.4, cz);
+      this.camera.rotation.set(-0.25, a * 2, 0, "YXZ");
+      return;
+    }
+    this.camera.position.set(cx + Math.cos(a) * 18, 14, cz + Math.sin(a) * 18);
+    this.camera.lookAt(cx, 0, cz);
   }
 
   // ---- HUD ------------------------------------------------------------------------------------
@@ -535,7 +710,7 @@ export class Game {
     // Hints: transient messages, otherwise context hints.
     let hint = this.hintUntil > now ? this.hint : this.contextHint;
     if (!hint && role === "hider" && !this.myDisguise() && !this.touchMode) {
-      const prop = nearestProp(HOUSE, this.me.state.pos);
+      const prop = nearestProp(this.map, this.me.state.pos);
       if (prop && (room.self.charges?.charges ?? 0) > 0) hint = t("hint.transform", { prop: t(`prop.${prop.kind}` as MessageKey) });
     }
     if (!hint && role === "spectator") hint = t("hud.spectator");
@@ -556,6 +731,11 @@ export class Game {
       const slow = this.frameTimes.filter((f) => f > 50).length / this.frameTimes.length;
       set("fps", `${t("hud.fps", { fps: Math.round(1000 / median) })} · ${median.toFixed(1)} ms · >50 ms ${(slow * 100).toFixed(0)}%`);
     } else set("fps", "");
+    if (this.deps.settings().showStats && now - this.statsAt > 500) {
+      this.statsAt = now;
+      const st = this.stats();
+      set("stats", `${st.quality} · ${st.art} · ${st.drawCalls} calls · ${Math.round(Number(st.triangles) / 1000)}k tris · tex ${mb(Number(st.gpuTextures))} · geo ${mb(Number(st.gpuGeometry))} · rt ${mb(Number(st.gpuRenderTargets))} · shadow ${mb(Number(st.gpuShadow))}`);
+    } else if (!this.deps.settings().showStats) set("stats", "");
   }
 }
 

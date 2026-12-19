@@ -1,0 +1,91 @@
+// Architecture panels of a compiled zone (floor, ceiling, inner wall faces with holes for
+// doors and windows) as vertex grids. Shared by the AO bake and the client so the baked per-vertex
+// AO lands on the same vertices (rich-house-art D5).
+import type { GameMap, Vec3 } from "../map";
+import type { LevelDef } from "../level/types";
+import { DOOR_HEIGHT, WALL_HALF } from "../level/compile";
+
+export interface Panel {
+  id: string;
+  kind: "floor" | "ceiling" | "wall";
+  normal: Vec3;
+  positions: Vec3[];
+  /** Triangles (indices into positions). */
+  indices: number[];
+  /** Per-vertex texture coordinates in metres (u along the panel, v up or along z). */
+  uvs: [number, number][];
+}
+
+const GRID = 0.25;
+
+function lines(a: number, b: number, extra: number[]): number[] {
+  const out = new Set<number>();
+  for (let x = a; x < b - 1e-6; x += GRID) out.add(Math.round(x * 1000) / 1000);
+  out.add(b);
+  for (const e of extra) if (e > a && e < b) out.add(Math.round(e * 1000) / 1000);
+  return [...out].sort((p, q) => p - q);
+}
+
+/** A grid panel on a plane; `keep(u, v)` drops cells (holes). */
+function grid(id: string, kind: Panel["kind"], normal: Vec3, us: number[], vs: number[], at: (u: number, v: number) => Vec3, keep: (u: number, v: number) => boolean = () => true, flip = false): Panel {
+  const positions: Vec3[] = [];
+  const uvs: [number, number][] = [];
+  const index = new Map<string, number>();
+  const vert = (i: number, j: number) => {
+    const k = `${i},${j}`;
+    let n = index.get(k);
+    if (n === undefined) {
+      n = positions.length;
+      index.set(k, n);
+      positions.push(at(us[i]!, vs[j]!));
+      uvs.push([us[i]!, vs[j]!]);
+    }
+    return n;
+  };
+  const indices: number[] = [];
+  for (let i = 0; i + 1 < us.length; i++) {
+    for (let j = 0; j + 1 < vs.length; j++) {
+      if (!keep((us[i]! + us[i + 1]!) / 2, (vs[j]! + vs[j + 1]!) / 2)) continue;
+      const a = vert(i, j), b = vert(i + 1, j), c = vert(i + 1, j + 1), d = vert(i, j + 1);
+      if (flip) indices.push(a, c, b, a, d, c);
+      else indices.push(a, b, c, a, c, d);
+    }
+  }
+  return { id, kind, normal, positions, indices, uvs };
+}
+
+/** Panels of every zone in the compiled map. */
+export function archPanels(def: LevelDef, map: GameMap): Panel[] {
+  const out: Panel[] = [];
+  const zones = new Set(map.areas.map((a) => a.name));
+  for (const z of def.zones) {
+    if (!zones.has(z.id)) continue;
+    const floor = def.floors.find((f) => f.id === z.floor)!;
+    const fy = floor.y;
+    const cy = fy + floor.ceiling;
+    const x0 = z.rect[0] + WALL_HALF;
+    const z0 = z.rect[1] + WALL_HALF;
+    const x1 = z.rect[2] - WALL_HALF;
+    const z1 = z.rect[3] - WALL_HALF;
+    out.push(grid(`${z.id}:floor`, "floor", [0, 1, 0], lines(x0, x1, []), lines(z0, z1, []), (u, v) => [u, fy, v], undefined, true));
+    out.push(grid(`${z.id}:ceiling`, "ceiling", [0, -1, 0], lines(x0, x1, []), lines(z0, z1, []), (u, v) => [u, cy, v]));
+    // Openings on each wall line: doors (closed or open) and windows are cut out of the panel.
+    const holes = (axis: "x" | "z", at: number) =>
+      def.openings
+        .filter((o) => o.floor === z.floor && o.wall === axis && o.at === at && o.span)
+        .map((o) => ({ a: o.span![0], b: o.span![1], y0: fy + (o.kind === "window" ? (o.sill ?? 0.9) : 0), y1: fy + (o.kind === "window" ? (o.top ?? 2.1) : o.kind === "mouseGap" ? 0 : DOOR_HEIGHT) }))
+        .filter((h) => h.y1 > h.y0);
+    const wall = (id: string, axis: "x" | "z", at: number, face: number, a: number, b: number, normal: Vec3, flip: boolean) => {
+      const hs = holes(axis, at);
+      const us = lines(a, b, hs.flatMap((h) => [h.a, h.b]));
+      const vs = lines(fy, cy, hs.flatMap((h) => [h.y0, h.y1]));
+      const keep = (u: number, v: number) => !hs.some((h) => u > h.a && u < h.b && v > h.y0 && v < h.y1);
+      out.push(grid(id, "wall", normal, us, vs, (u, v) => (axis === "z" ? [u, v, face] : [face, v, u]), keep, flip));
+    };
+    wall(`${z.id}:wall-n`, "z", z.rect[1], z0, x0, x1, [0, 0, 1], false);
+    wall(`${z.id}:wall-s`, "z", z.rect[3], z1, x0, x1, [0, 0, -1], true);
+    wall(`${z.id}:wall-w`, "x", z.rect[0], x0, z0, z1, [1, 0, 0], true);
+    wall(`${z.id}:wall-e`, "x", z.rect[2], x1, z0, z1, [-1, 0, 0], false);
+  }
+  return out;
+}

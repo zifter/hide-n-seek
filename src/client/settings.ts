@@ -1,13 +1,19 @@
 // Player settings kept in the browser between visits (player-controls).
+import type { QualitySetting } from "./art/quality";
+
 export interface Settings {
   mouseSensitivity: number; // 0.2 .. 3, multiplier
   touchSensitivity: number; // 0.2 .. 3, multiplier
   invertY: boolean;
   toggleCrouch: boolean;
   showFps: boolean;
+  /** Rendering quality (rich-house-art D8). */
+  quality: QualitySetting;
+  /** Dev stats overlay: draw calls, triangles, GPU memory by category. */
+  showStats: boolean;
 }
 
-export const DEFAULT_SETTINGS: Settings = { mouseSensitivity: 1, touchSensitivity: 1, invertY: false, toggleCrouch: false, showFps: false };
+export const DEFAULT_SETTINGS: Settings = { mouseSensitivity: 1, touchSensitivity: 1, invertY: false, toggleCrouch: false, showFps: false, quality: "auto", showStats: false };
 const KEY = "nooks:settings";
 
 export function loadSettings(store: Pick<Storage, "getItem"> | null = safe()): Settings {
@@ -22,6 +28,8 @@ export function loadSettings(store: Pick<Storage, "getItem"> | null = safe()): S
       invertY: o.invertY === true,
       toggleCrouch: o.toggleCrouch === true,
       showFps: o.showFps === true,
+      quality: o.quality === "low" || o.quality === "medium" || o.quality === "high" ? o.quality : "auto",
+      showStats: o.showStats === true,
     };
   } catch {
     return { ...DEFAULT_SETTINGS };

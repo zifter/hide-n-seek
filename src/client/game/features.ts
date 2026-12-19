@@ -50,7 +50,7 @@ export class CheesePlugin implements GamePlugin {
       let m = this.meshes.get(id);
       const show = (c.state === "home" || c.state === "dropped") && !!c.pos;
       if (show && !m) {
-        m = cheeseMesh();
+        m = (this.g.kit()?.cheese() as THREE.Mesh | undefined) ?? cheeseMesh();
         this.g.parts.scene.add(m);
         this.meshes.set(id, m);
       }
@@ -266,11 +266,16 @@ export class PrankPlugin implements GamePlugin {
       }
       const door = parts.doors.get(id);
       if (door) {
-        const d = HOUSE.doors.find((x) => x.id === id)!;
-        door.rotation.y = d.openYaw + d.swingSign * pose.swing;
+        const d = this.g.map.doors.find((x) => x.id === id);
+        // A closed door (gate) only rattles in its frame; an open one swings.
+        if (d) door.rotation.y = d.closed ? (d.closedYaw ?? 0) + d.swingSign * pose.swing * 0.08 : d.openYaw + d.swingSign * pose.swing;
       }
       const lamp = parts.lamps.get(id);
-      if (lamp) (lamp.mesh.material as THREE.MeshBasicMaterial).color.setHex(pose.light > 0.5 ? 0xfff2c0 : 0x4a4636);
+      if (lamp) {
+        (lamp.mesh.material as THREE.MeshBasicMaterial).color?.setHex(pose.light > 0.5 ? 0xfff2c0 : 0x4a4636);
+        const pool = lamp.light as THREE.Mesh | null;
+        if (pool && (pool as THREE.Mesh).isMesh) (pool.material as THREE.MeshBasicMaterial).opacity = pose.light > 0.5 ? 1 : 0.15;
+      }
       if (a && !pose.fallen && serverNow - a.startAt > PRANK.lampFlickerMs + PRANK.propFallMs + PRANK.fallenResetMs) this.anims.delete(id);
     }
   }

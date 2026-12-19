@@ -1,0 +1,124 @@
+// Art placement shared by the asset build (AO bake, level checks) and the client renderer
+// (rich-house-art D4): where each part of an item's model goes for a placed instance. Pure math,
+// no three.js. Matrices are column-major 4x4 arrays (three.js Matrix4.fromArray order).
+import type { Vec3 } from "../map";
+
+export type Mat4 = number[];
+
+export interface PartBounds {
+  min: Vec3;
+  max: Vec3;
+}
+
+export interface CatalogVariant {
+  /** Part names in the asset pack, e.g. "r:kitchencounter_straight_A" or "gen:mug_a". */
+  parts: string[];
+}
+
+export interface CatalogItem {
+  /** "fit": one part stretched to the instance box; "tile": parts repeated along the long axis. */
+  layout: "fit" | "tile";
+  /** Tile: nominal module length in metres, and an accent part at a module index. */
+  module?: number;
+  accent?: { part: string; index: number };
+  variants: Record<string, CatalogVariant>;
+}
+
+export const identity = (): Mat4 => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+
+export function multiply(a: Mat4, b: Mat4): Mat4 {
+  const o = new Array<number>(16).fill(0);
+  for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[c * 4 + r]! += a[k * 4 + r]! * b[c * 4 + k]!;
+  return o;
+}
+
+export const translation = (x: number, y: number, z: number): Mat4 => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1];
+export const scaling = (x: number, y: number, z: number): Mat4 => [x, 0, 0, 0, 0, y, 0, 0, 0, 0, z, 0, 0, 0, 0, 1];
+export function rotationY(t: number): Mat4 {
+  const c = Math.cos(t);
+  const s = Math.sin(t);
+  return [c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1];
+}
+
+export function transformPoint(m: Mat4, p: Vec3): Vec3 {
+  return [m[0]! * p[0] + m[4]! * p[1] + m[8]! * p[2] + m[12]!, m[1]! * p[0] + m[5]! * p[1] + m[9]! * p[2] + m[13]!, m[2]! * p[0] + m[6]! * p[1] + m[10]! * p[2] + m[14]!];
+}
+
+/** Normal transform for a matrix of rotation and non-uniform scale (inverse transpose of the 3x3). */
+export function transformNormal(m: Mat4, n: Vec3): Vec3 {
+  const a = m[0]!, b = m[4]!, c = m[8]!, d = m[1]!, e = m[5]!, f = m[9]!, g = m[2]!, h = m[6]!, i = m[10]!;
+  const A = e * i - f * h, B = -(d * i - f * g), C = d * h - e * g;
+  const D = -(b * i - c * h), E = a * i - c * g, F = -(a * h - b * g);
+  const G = b * f - c * e, H = -(a * f - c * d), I = a * e - b * d;
+  // Inverse transpose (up to the determinant, which normalisation removes).
+  const x = A * n[0] + B * n[1] + C * n[2];
+  const y = D * n[0] + E * n[1] + F * n[2];
+  const z = G * n[0] + H * n[1] + I * n[2];
+  const l = Math.hypot(x, y, z) || 1;
+  return [x / l, y / l, z / l];
+}
+
+/** Which side of the instance rect backs onto a wall of its zone (within 0.45 m), if any. */
+export function backSide(rect: [number, number, number, number], zoneRect: [number, number, number, number]): "n" | "s" | "w" | "e" | null {
+  const d = { n: rect[1] - zoneRect[1], s: zoneRect[3] - rect[3], w: rect[0] - zoneRect[0], e: zoneRect[2] - rect[2] };
+  const best = (Object.entries(d) as ["n" | "s" | "w" | "e", number][]).sort((a, b) => a[1] - b[1])[0]!;
+  return best[1] <= 0.45 ? best[0] : null;
+}
+
+/** Yaw that turns a model's front (+z) away from the wall at `back`. */
+export function yawAway(back: "n" | "s" | "w" | "e" | null): number {
+  switch (back) {
+    case "s":
+      return Math.PI;
+    case "w":
+      return Math.PI / 2;
+    case "e":
+      return -Math.PI / 2;
+    default:
+      return 0;
+  }
+}
+
+/**
+ * A model part fitted into a world box: rotated by `yaw` about its bottom centre, then scaled per
+ * world axis so its rotated bounds fill the box exactly (silhouettes match colliders, D11).
+ */
+export function fitMatrix(b: PartBounds, yaw: number, boxMin: Vec3, boxMax: Vec3): Mat4 {
+  const c: Vec3 = [(b.min[0] + b.max[0]) / 2, b.min[1], (b.min[2] + b.max[2]) / 2];
+  const w = b.max[0] - b.min[0];
+  const h = b.max[1] - b.min[1];
+  const d = b.max[2] - b.min[2];
+  const quarter = Math.abs(Math.round(yaw / (Math.PI / 2))) % 2 === 1;
+  const rw = quarter ? d : w;
+  const rd = quarter ? w : d;
+  const sx = (boxMax[0] - boxMin[0]) / Math.max(rw, 1e-6);
+  const sy = (boxMax[1] - boxMin[1]) / Math.max(h, 1e-6);
+  const sz = (boxMax[2] - boxMin[2]) / Math.max(rd, 1e-6);
+  const pos: Vec3 = [(boxMin[0] + boxMax[0]) / 2, boxMin[1], (boxMin[2] + boxMax[2]) / 2];
+  return multiply(translation(...pos), multiply(scaling(sx, sy, sz), multiply(rotationY(yaw), translation(-c[0], -c[1], -c[2]))));
+}
+
+export interface PlacedPart {
+  part: string;
+  matrix: Mat4;
+}
+
+/** Parts and matrices for a placed instance box. */
+export function placeItem(item: CatalogItem, variant: string, box: { min: Vec3; max: Vec3 }, back: ReturnType<typeof backSide>, bounds: (part: string) => PartBounds): PlacedPart[] {
+  const v = item.variants[variant] ?? Object.values(item.variants)[0]!;
+  const yaw = yawAway(back);
+  if (item.layout === "fit" || !item.module) return v.parts.map((part) => ({ part, matrix: fitMatrix(bounds(part), yaw, box.min, box.max) }));
+  const alongX = box.max[0] - box.min[0] >= box.max[2] - box.min[2];
+  const len = alongX ? box.max[0] - box.min[0] : box.max[2] - box.min[2];
+  const n = Math.max(1, Math.round(len / item.module));
+  const out: PlacedPart[] = [];
+  for (let i = 0; i < n; i++) {
+    const part = item.accent && item.accent.index === i ? item.accent.part : v.parts[i % v.parts.length]!;
+    const a = (len * i) / n;
+    const b2 = (len * (i + 1)) / n;
+    const min: Vec3 = alongX ? [box.min[0] + a, box.min[1], box.min[2]] : [box.min[0], box.min[1], box.min[2] + a];
+    const max: Vec3 = alongX ? [box.min[0] + b2, box.max[1], box.max[2]] : [box.max[0], box.max[1], box.min[2] + b2];
+    out.push({ part, matrix: fitMatrix(bounds(part), yaw, min, max) });
+  }
+  return out;
+}

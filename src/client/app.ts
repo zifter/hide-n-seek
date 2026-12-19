@@ -4,13 +4,15 @@ import type { ServerMsg, RoomView } from "../shared/protocol";
 import { DEEP_LINK_PATH, normalizeRoomCode } from "../shared/roomCode";
 import { Game, type GamePlugin } from "./game/game";
 import { onLangChange, t } from "./i18n";
-import { createRoom, lookupRoom } from "./net/api";
+import { createRoom, features, lookupRoom } from "./net/api";
+import { loadArt } from "./art/assets";
+import { initialLevel } from "./art/quality";
 import { Session } from "./net/session";
 import { GameSocket, type ConnState } from "./net/socket";
 import { loadSettings, saveSettings, type Settings } from "./settings";
 import { clear, h } from "./ui/dom";
 import { renderConn, renderLobby, renderPause, renderResults, type ResultsHandlers } from "./ui/panels";
-import { joinForm, startScreen } from "./ui/start";
+import { joinForm, soloPanel, startScreen } from "./ui/start";
 
 export interface AppOptions {
   plugins?: () => GamePlugin[];
@@ -46,10 +48,20 @@ export class App {
     this.route();
   }
 
+  /** Bots are offered only when the server has them (BOTS_ENABLED and a matching level stamp). */
+  private bots: boolean | null = null;
+
   private showStart(): void {
     const screen = h("div", { class: "screen-wrap" });
     this.root.append(screen);
+    if (this.bots === null) {
+      void features().then((f) => {
+        this.bots = f.bots;
+        if (f.bots && this.root.contains(screen)) this.route();
+      });
+    }
     this.cleanup = startScreen(screen, {
+      ...(this.bots ? { solo: () => this.showSolo() } : {}),
       create: async () => {
         const r = await createRoom();
         if ("error" in r) return r.error === "rate_limited" ? t("error.rateLimited") : r.error === "network" ? t("error.network") : t("error.generic");
@@ -62,6 +74,42 @@ export class App {
         if (!l) return t("error.network");
         if (!l.exists) return t("start.notFound");
         this.go(`/${code}`);
+        return null;
+      },
+    });
+  }
+
+  /** Solo (add-solo-bots, kitchen pilot): the art starts loading when the panel opens (D10). */
+  private showSolo(): void {
+    this.cleanup?.();
+    clear(this.root);
+    const screen = h("div", { class: "screen-wrap" });
+    this.root.append(screen);
+    const art = loadArt();
+    art.catch(() => {});
+    this.cleanup = soloPanel(screen, {
+      back: () => this.route(),
+      progress: (cb) => {
+        let live = true;
+        void loadArt((l, total) => live && cb(total ? l / total : 0)).then(() => live && cb(1), () => {});
+        return () => {
+          live = false;
+        };
+      },
+      start: async (role, bots) => {
+        const r = await createRoom({ role, bots, difficulty: "normal" });
+        if ("error" in r) return r.error === "bots_unavailable" ? t("solo.unavailable") : r.error === "rate_limited" ? t("error.rateLimited") : r.error === "network" ? t("error.network") : t("error.generic");
+        this.session.setTicket(r.code, r.hostTicket);
+        history.pushState(null, "", `/${r.code}`);
+        this.cleanup?.();
+        clear(this.root);
+        let name = t("solo.defaultName");
+        try {
+          name = localStorage.getItem("nooks:name") || name;
+        } catch {
+          // ignore
+        }
+        this.enterRoom(r.code, { name, color: 0 });
         return null;
       },
     });
@@ -80,6 +128,8 @@ export class App {
       this.showStartWithError(l ? t("start.notFound") : t("error.network"));
       return;
     }
+    // A direct link to a room with dressed art: start loading while the player types a name (D10).
+    if (l.level) loadArt().catch(() => {});
     let pending: ((err: string | null) => void) | null = null;
     let room: RoomSession | null = null;
     const form = joinForm(wrap, {
@@ -291,7 +341,11 @@ export class RoomSession {
         this.socket.leave();
         this.app.toStart();
       },
-      change: (s) => this.app.saveSettings(s),
+      change: (s) => {
+        const before = this.app.settings.quality;
+        this.app.saveSettings(s);
+        if (g && s.quality !== before) g.setQuality(initialLevel(s.quality, g.touchMode), s.quality !== "auto");
+      },
     }, g?.touchMode ?? false);
   }
 
