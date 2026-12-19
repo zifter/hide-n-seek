@@ -6,6 +6,7 @@ import { LANGS, getLang, setLang, t, type MessageKey } from "../i18n";
 import type { ConnState } from "../net/socket";
 import type { Settings } from "../settings";
 import { clear, colorHex, h } from "./dom";
+import { debugState, setDebugToggle } from "./debug";
 import { PALETTE } from "../../shared/constants";
 
 /** A player's display name: bots get their localized cute name (owner decision). */
@@ -154,7 +155,12 @@ export function renderPause(root: HTMLElement, settings: Settings, handlers: Pau
     s.quality = quality.value as Settings["quality"];
     handlers.change({ ...s });
   });
-  const check = (key: "invertY" | "toggleCrouch" | "showFps" | "showStats", label: MessageKey) => {
+  const devCheck = (key: "fps" | "stats", label: MessageKey) => {
+    const input = h("input", { type: "checkbox", checked: debugState()[key] }) as HTMLInputElement;
+    input.addEventListener("change", () => setDebugToggle(key, input.checked));
+    return h("label", { class: "setting check" }, input, h("span", { text: t(label) }));
+  };
+  const check = (key: "invertY" | "toggleCrouch", label: MessageKey) => {
     const input = h("input", { type: "checkbox", checked: s[key] }) as HTMLInputElement;
     input.addEventListener("change", () => {
       s[key] = input.checked;
@@ -172,8 +178,8 @@ export function renderPause(root: HTMLElement, settings: Settings, handlers: Pau
       check("invertY", "pause.invertY"),
       touch ? check("toggleCrouch", "pause.toggleCrouch") : null,
       h("label", { class: "setting" }, h("span", { text: t("settings.quality") }), quality),
-      check("showFps", "pause.showFps"),
-      check("showStats", "pause.showStats"),
+      // Developer toggles only with the debug flag (redesign-game-ui D11).
+      debugState().enabled ? h("div", { class: "dev-settings" }, h("h3", { text: t("settings.developer") }), devCheck("fps", "pause.showFps"), devCheck("stats", "pause.showStats")) : null,
       h("div", { class: "setting" }, h("span", { text: t("pause.language") }), lang),
       h("div", { class: "row" }, h("button", { type: "button", class: "primary big", onclick: handlers.resume, text: t("pause.resume") }), h("button", { type: "button", class: "danger", onclick: handlers.leave, text: t("pause.leave") })),
     ),

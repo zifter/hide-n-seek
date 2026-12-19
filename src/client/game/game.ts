@@ -10,6 +10,7 @@ import { dressLevel, type AvatarKit, type DressedParts } from "../art/dress";
 import { Fxaa } from "../art/post";
 import { AutoQuality, initialLevel, QUALITY, type QualityLevel } from "../art/quality";
 import { gpuMemory, mb } from "../art/stats";
+import { debugState, FrameProbe } from "../ui/debug";
 import { SNAP_FLAG, type ClientMsg, type RoomView, type ServerMsg, type SnapPlayer } from "../../shared/protocol";
 import { t, tNotice, type MessageKey } from "../i18n";
 import { KeyboardInput, prefersTouch } from "../input/keyboard";
@@ -80,6 +81,8 @@ export class Game {
   private lastSwingAt = -1e9;
   private lastFrame = performance.now();
   private frameTimes: number[] = [];
+  /** Interface cost per frame, tagged by phase moment (redesign-game-ui D14; read via __nooksDebug). */
+  readonly probe = new FrameProbe();
   private els: Record<string, HTMLElement> = {};
   private running = false;
   private hasPosition = false;
@@ -575,7 +578,9 @@ export class Game {
       if (r.avatar.net) netSwingPose(r.avatar.net, r.avatar.swingStartAt === null ? -1 : now - r.avatar.swingStartAt);
     }
     this.effects.update(now, dt);
+    const hudStart = performance.now();
     this.updateHud(now, serverNow);
+    this.probe.frame("none", performance.now() - hudStart, this.frameTimes[this.frameTimes.length - 1] ?? 0);
     // Clutter draw distance per quality (decor only; cover and solid items are never culled).
     const decor = (this.parts as Partial<DressedParts>).decor;
     if (decor) {
@@ -670,7 +675,10 @@ export class Game {
     const room = this.room;
     const e = this.els;
     const set = (k: string, text: string) => {
-      if (e[k]!.textContent !== text) e[k]!.textContent = text;
+      if (e[k]!.textContent !== text) {
+        e[k]!.textContent = text;
+        this.probe.write();
+      }
     };
     if (!room || !this.isPlaying()) {
       this.hud.hidden = true;
@@ -725,17 +733,18 @@ export class Game {
     const needLock = !this.touchMode && !this.keyboard.locked && !this.paused && (role === "seeker" || role === "hider" || role === "ghost");
     set("center", needLock ? t("hud.clickToPlay") : "");
     e.center!.hidden = !needLock;
-    if (this.deps.settings().showFps && this.frameTimes.length > 10) {
+    const dbg = debugState();
+    if (dbg.fps && this.frameTimes.length > 10) {
       const sorted = [...this.frameTimes].sort((a, b) => a - b);
       const median = sorted[Math.floor(sorted.length / 2)]!;
       const slow = this.frameTimes.filter((f) => f > 50).length / this.frameTimes.length;
       set("fps", `${t("hud.fps", { fps: Math.round(1000 / median) })} · ${median.toFixed(1)} ms · >50 ms ${(slow * 100).toFixed(0)}%`);
     } else set("fps", "");
-    if (this.deps.settings().showStats && now - this.statsAt > 500) {
+    if (dbg.stats && now - this.statsAt > 500) {
       this.statsAt = now;
       const st = this.stats();
       set("stats", `${st.quality} · ${st.art} · ${st.drawCalls} calls · ${Math.round(Number(st.triangles) / 1000)}k tris · tex ${mb(Number(st.gpuTextures))} · geo ${mb(Number(st.gpuGeometry))} · rt ${mb(Number(st.gpuRenderTargets))} · shadow ${mb(Number(st.gpuShadow))}`);
-    } else if (!this.deps.settings().showStats) set("stats", "");
+    } else if (!dbg.stats) set("stats", "");
   }
 }
 

@@ -213,6 +213,7 @@ export const en = {
   "settings.quality.medium": "Medium",
   "settings.quality.high": "High",
   "pause.showStats": "Show graphics stats",
+  "settings.developer": "Developer (?debug=1)",
   "notice.qualityDown": "Graphics lowered to {q} to keep the game smooth",
 } as const;
 

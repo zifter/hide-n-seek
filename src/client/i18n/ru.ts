@@ -214,5 +214,6 @@ export const ru: Record<MessageKey, string> = {
   "settings.quality.medium": "Средняя",
   "settings.quality.high": "Высокая",
   "pause.showStats": "Показывать статистику графики",
+  "settings.developer": "Для разработчика (?debug=1)",
   "notice.qualityDown": "Графика снижена до «{q}», чтобы игра шла плавно",
 };
