@@ -28,7 +28,7 @@ approves the layout before implementation starts.
   between an attic round (L: adds bathroom, sewing room, attic) and a garden round (LG: adds the
   garden and shed). Closed areas are behind solid gates, and gated stairs are enclosed. The tier
   is fixed at round start.
-- **Seeking times (proposed, modifies `round-lifecycle`)**: 120 s for 2-4 players (was
+- **Seeking times (decided, modifies `round-lifecycle`)**: 120 s for 2-4 players (was
   100/100/110), 150 s for 6 (was 145), 200 s for 9 (was 195), others unchanged, so that a seeker
   who walks continuously to every open hiding spot still keeps 26-36% of the time.
 - **Fairness and traversal rules** the level must pass, checked by an automated level
@@ -94,10 +94,15 @@ None.
 - More than one map, map selection or a level editor.
 - Production deploys; any deploy waits for the owner's approval.
 
-## Open Questions (owner)
+## Owner decisions (2026-12-19)
 
-1. Approve the tiers (S 2-5, M 6-8, and alternating attic and garden rounds at 9-10 players),
-   or always open the whole house?
-2. Approve replacing the straight-line 8 m cheese-to-hole rule with the 10-40 m carrier-route
-   rule?
-3. Approve the longer seeking times (120 s at 2-4 players, 150 s at 6, 200 s at 9)?
+The owner approved the plans of PR #7 (`add-solo-bots`, `rich-house-art`) and PR #8 (this change)
+with all their decisions:
+- tiers S 2-5, M 6-8, and L (attic round) and LG (garden round) alternating at 9-10 players;
+- the carrier route rule: 10-40 m from every legal pickup position to the nearest hole, replacing
+  the straight-line 8 m rule;
+- seeking times 120 s at 2-4 players, 150 s at 6 and 200 s at 9 (other counts unchanged);
+- the phone budgets and difficulty tables as planned in `rich-house-art` and `add-solo-bots`;
+- the seeker is a big ginger cat in a nightcap with a butterfly net; the player color is on the
+  mouse's scarf and backpack; bots have cute mouse names and do not seek by default in rooms with
+  friends.

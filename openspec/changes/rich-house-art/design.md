@@ -213,7 +213,7 @@ code, exported to glTF.
 - **Bot marker**: bots wear a small antenna on the mouse's ear band (and on the seeker's hat), so
   bots that share a color are still told apart (`add-solo-bots` D11).
 - **Seeker**: a chunky character of the seeker body size with a butterfly net; idle, walk, wind-up
-  and swing clips. Its identity (proposed: a big ginger cat in a nightcap) is the owner's choice.
+  and swing clips. Its identity is a big ginger cat in a nightcap (owner decision, 2026-12-19).
 - **Net**: wooden handle, metal hoop, cloth bag with a vertex wobble.
 - Animation is chosen on the client from the interpolated state; remote characters beyond 15 m
   update at half rate.
@@ -335,8 +335,9 @@ the owner approves the playtest. The collision-box renderer stays as the loading
 only protocol change is the variant of a disguised hider in snapshots, which is optional, so older
 clients ignore it.
 
-## Open Questions
+## Decisions by the owner (2026-12-19)
 
-- Who is the seeker? Proposed: a big ginger house cat in a nightcap with a butterfly net (fits the
-  1 m seeker body); alternatives: a grandma's grandchild, a toy robot.
-- Should mice wear the player color on a scarf and backpack (proposed) or as body fur tint?
+- The seeker is a big ginger house cat in a nightcap with a butterfly net.
+- Mice wear the player color on a scarf and a small backpack (not as body fur tint).
+- The phone frame, memory and download budgets of D9 are approved as planned, to be revised at the
+  pilot gate if the measurements prove them wrong.

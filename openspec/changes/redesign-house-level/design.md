@@ -117,7 +117,7 @@ height layers:
 
 ### D4. Play area scales with player count
 
-| Tier | Players | Open zones | Spots | Seeker tour (walk + checks) | Seeking (proposed) | Spare |
+| Tier | Players | Open zones | Spots | Seeker tour (walk + checks) | Seeking (decided) | Spare |
 |---|---|---|---|---|---|---|
 | S | 2-5 | ground floor + cellar | 39 | 118 m: 39 + 48 s | 120-125 s | 28-31% |
 | M | 6-8 | + landing, bedroom, spare room | 49 | 156 m: 52 + 60 s | 150-175 s | 26-36% |
@@ -139,8 +139,8 @@ height layers:
   1. For 9-10 players the house no longer opens everything at once. Rounds alternate by round
      number between an **attic round** (L: bathroom, sewing room, attic) and a **garden round**
      (LG: garden and shed). Both wings get played and each round stays searchable.
-  2. Proposed seeking times (modifies the `round-lifecycle` requirement from `add-playable-mvp`
-     D19; owner decision): 120 s for 2-4 players (was 100/100/110), 150 s for 6 (was 145), 200 s
+  2. Seeking times (modifies the `round-lifecycle` requirement from `add-playable-mvp`
+     D19; decided by the owner on 2026-12-19): 120 s for 2-4 players (was 100/100/110), 150 s for 6 (was 145), 200 s
      for 9 (was 195); 5, 7, 8 and 10 unchanged. With D19 unchanged, the spare time would be
      13-21% at 2-4 players, 23% at 6 and 24% at 9 (garden round).
   3. The playtest matrix (task 7.1) checks the margins at 2, 4, 5, 6, 7, 8, 9 and 10 players.
@@ -350,7 +350,7 @@ Level only, excluding art and bots (Astra's review: about 4-6 engineer-weeks):
 ## Risks / Trade-offs
 
 - [Bigger house makes the seeker too weak at 9-10 players] → alternating attic and garden
-  rounds, two holes, sightlines, the proposed seeking table; the playtest matrix tunes tier
+  rounds, two holes, sightlines, the decided seeking table; the playtest matrix tunes tier
   boundaries first and seeking times second.
 - [Rich clutter hurts phone frame rate] → collider budget, merged gray-box meshes; the art
   change owns instancing and LOD.
@@ -361,7 +361,7 @@ Level only, excluding art and bots (Astra's review: about 4-6 engineer-weeks):
 
 ## Migration Plan
 
-1. Owner approves this layout and the open questions; Astra re-reviews.
+1. Owner approved this layout and the open questions on 2026-12-19 (see the proposal).
 2. Kitchen pilot (D13), gated by measurements.
 3. Build the rest behind map version 2; keep the MVP map until version 2 passes the validator
    and the playtest matrix.
@@ -369,4 +369,5 @@ Level only, excluding art and bots (Astra's review: about 4-6 engineer-weeks):
 
 ## Open Questions
 
-See proposal: tiers, route rule, garden tier. None blocks the kitchen pilot.
+None. The owner decided the tiers, the route rule and the seeking times on 2026-12-19 (see the
+proposal).

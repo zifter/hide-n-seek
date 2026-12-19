@@ -4,14 +4,15 @@
 
 ### Requirement: Gray-box house map
 The game SHALL ship one designed house level at mouse scale: a real-size house (rooms about
-2.8 m high) whose furniture is the terrain of a tiny mouse. It SHALL have a cellar (boiler
-room and jam cellar), a ground floor (kitchen, pantry, mudroom, hall with a stair up and a
-stair down, living room, dining room, sunroom), an upper floor (landing, bathroom, sewing
-room, bedroom, spare room), an attic under the roof, and a garden with a shed. Every room
-SHALL have at least one landmark, clutter on three height layers (floor, furniture tops up to
-1.0 m, shelves up to 1.35 m), and at least three hiding spots of which at least one is not
-on the floor. Until the art change lands, the level renders as untextured boxes colored by
-height band.
+2.8 m high) whose furniture is the terrain of a tiny mouse, with a cellar, a ground floor, an
+upper floor, an attic under the roof, and a garden with a shed (zones listed in the design). Every
+room SHALL have at least one landmark, clutter on three height layers (floor, furniture tops up to
+1.0 m, shelves up to 1.35 m), and at least three hiding spots of which at least one is not on the
+floor.
+
+#### Scenario: Gray box until the art lands
+- **WHEN** the level renders without the art change
+- **THEN** it shows untextured boxes colored by height band
 
 #### Scenario: Map loads
 - **WHEN** a round starts
@@ -25,12 +26,15 @@ height band.
 
 ### Requirement: Props and interactive objects
 The map SHALL place real instances of each disguise object (mug, slipper, cactus in a pot,
-book, jar) where they make sense: at least 4 of each kind in the zones open in tier S and at
-least 9 of each kind in the whole level, mostly in clusters on shelves, tables and floors. It
-SHALL mark the interactive objects for ghost pranks: those props, at least 12 doors and at
-least 12 lamps, with at least one door or lamp in every zone. Disguise props SHALL stand at
-least 0.5 m from other decor and at least 6 m from the seeker spawn. These objects are
-decorative: they do not block movement or the net.
+book, jar): at least 4 of each kind in the zones open in tier S and at least 9 of each kind in
+the whole level, mostly in clusters. It SHALL mark the interactive objects for ghost pranks: those
+props, at least 12 doors and at least 12 lamps, with at least one door or lamp in every zone. These
+objects are decorative: they do not block movement or the net.
+
+#### Scenario: Prop spacing
+- **WHEN** the level data is validated
+- **THEN** every disguise prop stands at least 0.5 m from other decor and at least 6 m from the
+  seeker spawn
 
 #### Scenario: Kitchen props
 - **WHEN** a hider looks around the kitchen
@@ -47,11 +51,10 @@ decorative: they do not block movement or the net.
 ### Requirement: Cheese spots and mouse holes
 The map SHALL define 8 cheese spots in exposed, varied places (at least one at floor level,
 at least three on furniture tops, at least one in the garden or shed) and 2 mouse holes on different
-floors, both in zones open in every tier. From every cheese spot, a carrier (no jumping, but
-dropping down and mouse-only gaps allowed) SHALL be able to reach both holes, and the
-shortest such route to the nearest hole SHALL be 10-40 m long. Each tier SHALL have at least
-5 cheese spots in its open zones. Every cheese spot SHALL be visible from at least one doorway
-of its zone.
+floors, both in zones open in every tier. Each tier SHALL have at least 5 cheese spots in its open
+zones. Every cheese spot SHALL be visible from at least one doorway of its zone, and its carrier
+routes SHALL follow the route rule in the scenarios below (both holes reachable, 10-40 m to the
+nearest).
 
 #### Scenario: Carrier route
 - **WHEN** a carrier, who cannot jump, leaves any cheese spot by any edge they can drop from
@@ -63,6 +66,11 @@ of its zone.
 - **THEN** every open cheese spot's shortest carrier route to its nearest hole, over every
   legal pickup position within the pickup range and every exit, checked with the shared
   physics, is between 10 m and 40 m
+
+#### Scenario: Distance check
+- **WHEN** the level data is validated
+- **THEN** the old 8 m straight-line minimum between cheese spots and holes no longer applies
+  (it ignores floors); the route length check above replaces it
 
 #### Scenario: Cheese only in open zones
 - **WHEN** the server places the 3 cheese pieces in a tier S round

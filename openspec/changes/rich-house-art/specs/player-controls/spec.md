@@ -5,12 +5,8 @@
 ### Requirement: Mobile performance
 The game SHALL keep at least 30 frames per second, sustained over a full round, with 10 players
 on a mid-range phone (the reference devices are named in design), on the fully dressed level with
-animated characters at the Medium quality level. On Medium, a frame SHALL stay within the rendering
-budget stated in the `rich-house-art` design: at most 150 draw calls, at most 300,000 visible
-triangles and one shadow-casting light. GPU memory (textures by their uploaded format with mipmaps,
-geometry after decoding, render targets and shadow maps) and total tab memory measured on the
-reference phones SHALL stay within the budget in that design, and the minute-3 sample SHALL be at
-most 10% above the minute-1 sample.
+animated characters at the Medium quality level. On Medium, frames SHALL stay within the rendering
+budget and GPU and tab memory within the memory budget stated in the `rich-house-art` design.
 
 #### Scenario: Full room on the reference phone
 - **WHEN** a 10-player round runs for 3 minutes on the reference phone at Medium quality

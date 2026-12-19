@@ -3,7 +3,7 @@
 ## 0. Approval
 
 - [ ] 0.1 Astra re-reviews the reworked plan (D3, D4, D6, D10, D13, D14, metrics, continuous tours, pickup range); verify every review point is answered in the PR description
-- [ ] 0.2 Owner approves the layout and answers the open questions (tiers, route rule, garden tier); verify the answers are recorded in proposal.md and the PR is marked ready
+- [x] 0.2 Owner approves the layout and answers the open questions (tiers, route rule, garden tier); verify the answers are recorded in proposal.md and the PR is marked ready
 
 ## 1. Kitchen pilot and vertical slice (shared with `add-solo-bots` group 1 and `rich-house-art` group 1)
 
@@ -37,7 +37,7 @@
 ## 5. Tiers in the game
 
 - [ ] 5.1 Pick the tier at the hiding-phase start (S 2-5, M 6-8, and L/LG alternating by round number for 9-10 players), store it in the round and send it in round state; verify DO tests for 2, 5, 6, 8, 9 and 10 players, two consecutive 10-player rounds getting L then LG, and a join mid-round that keeps the tier
-- [ ] 5.4 Apply the seeking-time table from the `round-lifecycle` delta (120 s at 2-4, 150 s at 6, 200 s at 9) after owner approval; verify the constants test and the round-lifecycle scenarios
+- [ ] 5.4 Apply the seeking-time table from the `round-lifecycle` delta (120 s at 2-4, 150 s at 6, 200 s at 9) (approved by the owner on 2026-12-19); verify the constants test and the round-lifecycle scenarios
 - [ ] 5.2 Clients compile the map for the received tier; the server uses the same compiled map for movement checks, sweeps and cheese line of sight; verify a DO test where a move through a closed gate is corrected and a swing through it misses
 - [ ] 5.3 Cheese placement and hider spawns use only open zones; verify seeded tests that tier S rounds never place cheese upstairs or outdoors
 

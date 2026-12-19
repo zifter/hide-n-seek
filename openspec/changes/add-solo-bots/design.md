@@ -150,9 +150,8 @@ the tier does not open, and moves whose `gate` names such a zone class, do not e
 round.
 
 Seeking times: `redesign-house-level` proposes 120 s for 2-4 players, 150 s for 6 and 200 s for 9
-(the other counts unchanged), pending the owner's approval. Bots and their tests take the seeking
-time from the shared table for the round's player count and never hard-code it, so either table
-works.
+(the other counts unchanged), approved by the owner on 2026-12-19. Bots and their tests take the
+seeking time from the shared table for the round's player count and never hard-code it.
 
 | Field | Check |
 |---|---|
@@ -380,7 +379,9 @@ the playtest. No storage migration: new fields are optional and default to "no b
 turn off the flag. Rooms with a round in progress finish it, and bots are removed at the round
 end.
 
-## Open Questions
+## Decisions by the owner (2026-12-19)
 
-- Should bots be allowed to seek by default in mixed rooms? (Proposed: no; the host turns it on.)
-- Bot names: cute mouse names in both languages, or "Bot 1..9"? (Proposed: names.)
+- Bots do not seek by default in rooms with friends; the host turns it on (`botsSeek`).
+- Bots have cute mouse names in both languages (for example "Pugovka" / «Пуговка»), not "Bot 1..9".
+- The difficulty table of D6 and the tiers and seeking times of `redesign-house-level` are approved
+  as planned.

@@ -3,14 +3,21 @@
 ## MODIFIED Requirements
 
 ### Requirement: Seeker rotation
-At the start of each round, the server SHALL choose the seeker by the room's seeker mode:
-- take turns (default): rotate through connected humans in join order, so that every human seeks
-  once before anyone seeks twice; bots join the rotation after the humans only when the host
-  allows bots to seek;
-- always the host: the host seeks every round;
-- never the host: rotate through the other players (bots and other humans) in join order.
-All other players in the round SHALL be hiders. Players in their grace period at round start sit
-the round out as spectators.
+At the start of each round, the server SHALL choose the seeker by the room's seeker mode: take
+turns (the default), always the host, or never the host. All other players in the round SHALL be
+hiders. Players in their grace period at round start sit the round out as spectators.
+
+#### Scenario: Take turns
+- **WHEN** the seeker mode is take turns
+- **THEN** the seeker rotates through connected humans in join order, every human seeks once
+  before anyone seeks twice, and bots join the rotation after the humans only when the host allows
+  bots to seek
+
+#### Scenario: Always or never the host
+- **WHEN** the seeker mode is always the host
+- **THEN** the host seeks every round
+- **WHEN** the seeker mode is never the host
+- **THEN** the seeker rotates through the other players (bots and other humans) in join order
 
 #### Scenario: Three rounds with three players
 - **WHEN** players A, B, C (joined in that order) play three rounds with no bots

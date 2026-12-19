@@ -6,13 +6,7 @@
 A room SHALL hold at most 10 players, counting humans and bots. Until the host ticket is used or
 expires, one of the 10 places SHALL stay reserved for the creator. A round SHALL need at least 2
 players, of which at least one is a connected human. With fewer than 4 players, the lobby SHALL
-show a hint that 4 or more are recommended and offer to add bots. A human who joins a room that is
-not full SHALL join under the normal rules and no bot SHALL leave. A human who joins a room that is
-full only because of bots SHALL take the place of the newest unreserved bot: at once in the lobby
-or on the results screen, or at the end of the current round, joining as a restricted spectator
-until then and reserving that bot. A room SHALL hold at most 3 such reservations at a time; a join
-that would need another one SHALL be rejected as "room is full". A reservation SHALL be released if
-the reserving human's grace expires before the round ends.
+show a hint that 4 or more are recommended and offer to add bots.
 
 #### Scenario: Room is full
 - **WHEN** an 11th human tries to join a room with 10 humans
@@ -29,6 +23,15 @@ the reserving human's grace expires before the round ends.
 #### Scenario: Three players
 - **WHEN** three players are connected in the lobby
 - **THEN** the host can start, and the lobby shows that 4 or more players are recommended
+
+## ADDED Requirements
+
+### Requirement: Humans joining rooms with bots
+A human who joins a room that is not full SHALL join under the normal rules and no bot SHALL leave.
+A human who joins a room that is full only because of bots SHALL take the place of the newest
+unreserved bot: at once in the lobby or on the results screen, or at the end of the current round
+(as a restricted spectator until then, reserving that bot). A room SHALL hold at most 3 such
+reservations; a reservation SHALL be released if the reserving human's grace expires first.
 
 #### Scenario: Human replaces a bot in the lobby
 - **WHEN** a room has 2 humans and 8 bots in the lobby and a third human joins
@@ -49,8 +52,6 @@ the reserving human's grace expires before the round ends.
 #### Scenario: Room with free places and bots
 - **WHEN** a room has 1 human and 5 bots in the lobby and a second human joins
 - **THEN** the second human joins and all 5 bots stay
-
-## ADDED Requirements
 
 ### Requirement: Player colors with bots
 Humans in a room SHALL always have distinct palette colors, and the colors offered as taken to a
