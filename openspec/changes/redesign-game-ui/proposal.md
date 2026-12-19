@@ -7,47 +7,41 @@ big ginger cat in a nightcap with a butterfly net (`rich-house-art`). The interf
 still the developer MVP: dark grey panels, a text-only HUD line ("Мыши: 5/5 · Маскировка ×1"),
 plain round buttons with words on them, no role reveal, no catch moment, no transitions, a crouch
 button the game no longer has (owner decision of 2026-12-19), and debug options mixed into the
-player's pause menu. A first-time player cannot tell at a glance who they are, what to do, how
-much time is left, or what just happened.
-
-This change designs the whole interface as one coherent, cute, cozy style that belongs to the same
-house as the kitchen, for every screen and transition, on phones and on desktop, in Russian first
-and English.
+player's pause menu. A first draft of this plan proposed a cozy, cute style; the owner found it
+"made for little kids" and chose, from three directions, «Прайм-тайм»: the game as a mad evening
+TV show for adults playing with friends.
 
 ## What Changes
 
-- **One visual language, "Норка" (the burrow)**: warm cream paper, cocoa ink, cheese-yellow primary
-  actions, cat-ginger and berry accents, night blue for the cat's nap and ghosts; chunky rounded
-  "cushion" buttons, stitched card edges, a rounded system font stack (zero font bytes), and one
-  inline SVG icon set and mascot set drawn in this repository (MIT). Design tokens in CSS custom
-  properties are the single source.
-- **Every screen and overlay, redesigned**: boot splash and art loading; the title screen with
-  "Играть одному" (Play solo) and "Играть с друзьями" (Play with friends); create a room or join
-  by a 4-letter code or a link; "your mouse" (name and scarf color with a live preview); the lobby
-  (code, copy and share link, players, colors, host, bots); role reveal (cat or mouse); the hiding
-  countdown for mice and the cat's nap screen; the in-game HUD for the mouse, the cat and the ghost
-  (timer, mice left, cheese, disguise charge, coins, items); catch and ghost-transition moments;
-  the round-end banner; results with points; the shop between rounds; settings; pause; reconnect
-  and error states; the rotate-device hint.
-- **Touch controls redesigned per role, without crouch**: floating joystick on the left, icon
-  buttons sized for thumbs on the right with charge, cooldown and hold rings; the seeker's item
-  button; ghost up and down. All screens and overlays work by touch.
-- **Animated transitions** between screens and between round phases: short (screens at most
-  240 ms, phase banners at most 1.6 s), never blocking input, interruptible, composite-only
-  properties, and reduced-motion aware (system setting or an in-game switch).
-- **Settings**: graphics quality (Auto by default, Low, Medium, High), sound (volume and mute),
-  look sensitivity (mouse or touch) and invert, language, reduce motion. The "toggle crouch"
-  option is gone.
-- **UI sound cues** synthesized with Web Audio (no audio files): button taps, countdown ticks,
-  catch, cheese delivered, round end. Controlled by the sound settings.
-- **Debug overlays behind a flag**: the FPS line and the graphics stats line, and their settings,
-  appear only with `?debug=1` (remembered for the tab) or in development builds.
-- **Russian is the main language**: Russian copy is written first with a glossary and a friendly
-  tone, English mirrors it; plural forms use the language's plural rules; every screen is checked
-  with the longest strings in both languages.
-- **Budgets**: at most +30 KB Brotli JavaScript and +8 KB Brotli CSS for the whole interface
-  (icons and mascots included), no fonts, HUD work at most 0.5 ms per frame median on the
-  reference phone, 48 px minimum touch targets, contrast 4.5:1 for text.
+- **One visual language, «Прайм-тайм»**: every round is an episode of the live show «Кто съел
+  сыр?». TV broadcast graphics: "В ЭФИРЕ" bugs, LED timer, scoreboard, bulb marquee logo,
+  starbursts, replay, trophy ceremony. Stage black, magenta, cyan, lemon and orange; white panels
+  with thick outlines, hard shadows and a -6° skew; round arcade buttons; one inline SVG icon set
+  drawn in this repository (MIT); no mascots. No extra font: the heaviest system sans in uppercase.
+- **Every screen and overlay, redesigned**: boot splash and art loading; the title (a
+  pre-rendered still of the kitchen as a TV set) with «В эфир с друзьями» and «Репетиция в
+  одиночку»; create a room or join by a 4-letter code or a link; the contestant card (name and
+  color); the lobby (code, copy and share link, players, colors, host, bots); role reveal; hiding
+  for mice and the cat backstage; the HUD for the mouse, the cat, the ghost and late spectators;
+  catch starburst and the caught player's replay; round-end banner; results scoreboard and trophy
+  ceremony; the shop; settings; pause; reconnect, rejoin and error states; the rotate hint.
+- **Touch controls redesigned per role, without crouch**: floating joystick, arcade buttons with
+  charge, cooldown and hold rings. Haptics on by default with a settings toggle.
+- **Animated transitions**: zoom punches, striped wipes, starbursts, confetti and a client-side
+  catch replay; screens at most 240 ms, phase moments at most 1.6 s, a per-frame budget on the
+  reference phone, interruptible, and plain crossfades with reduced motion.
+- **Awards**: up to 3 cheeky awards per round computed from the results; three of them need small
+  per-round statistics from the server (a new optional field in the results, task group 5).
+- **Settings**: graphics quality (Auto by default), sound (volume and mute), haptics, look
+  sensitivity and invert, language, reduce motion. No crouch option.
+- **UI sound cues** synthesized with Web Audio (no audio files).
+- **Debug overlays behind a flag** (`?debug=1` or development builds).
+- **Russian is the main language**, in the show announcer's voice, with a glossary ("кот"
+  everywhere), plural rules and no gendered forms next to players; English mirrors it.
+- **Budgets, enforced in CI**: the interface in its own script chunk of at most 30 KB Brotli, CSS
+  at most 10 KB, HTML with the boot splash at most 3.5 KB, title stills at most 130 KB, no fonts,
+  against a pinned baseline; HUD work at most 0.5 ms per frame and phase moments at most 1.0 ms per
+  frame median on the reference phone; 48 px minimum touch targets; contrast 4.5:1.
 
 ## Capabilities
 
@@ -59,11 +53,12 @@ and English.
 ### Modified Capabilities
 - `game-localization`: Russian-first copy with a glossary, plural rules, and text that fits in both
   languages.
+- `round-lifecycle`: optional per-round statistics in the results for awards.
 
 ## Impact
 
 - `src/client/ui/`: new screen modules, a small screen router with transitions, design tokens and
-  components (button, card, chip, sheet, ring), the icon and mascot sprite.
+  components (button, panel, bug, sheet, ring), the icon sprite and show graphics.
 - `src/client/style.css`: replaced by token-based styles split per component (still one CSS
   bundle).
 - `src/client/game/game.ts`: HUD extracted into `src/client/ui/hud/` components fed by a view
@@ -74,19 +69,27 @@ and English.
   flags no longer persisted as player settings.
 - `src/client/i18n/`: Russian-first strings, plural helper, new keys; English mirror.
 - `index.html`: inline boot splash.
-- No server, protocol or shared-rule change. Solo and lobby bot controls follow the behaviour of
+- `size-budget.json`, `scripts/size-check.ts`, `vite.config.ts`: a `ui` chunk and category with
+  dedicated limits, lowered `css` and `html` limits, a pinned `size-baseline.json`.
+- CI: a Playwright browser test job for the UI harness (`npm run test:ui`).
+- Depends on PR #10 (`remove-crouch`) and `add-solo-bots` tasks 2.2 and 3.1-3.3 (design D16).
+- `src/shared/state.ts`, `src/worker/engine.ts`: optional `ResultEntry.stats` counted per round
+  (group 5); `src/shared/awards.ts`: award rules shared by all clients.
+- `public/ui/`: pre-rendered title stills with provenance; `scripts/ui/title-still.ts`.
+- No other server, protocol or rule change. Solo and lobby bot controls follow the behaviour of
   `add-solo-bots`; this change only draws them.
 
 ## Out of Scope
 
-- Game rules, timers, scoring, economy prices and the server. The interface shows what the server
-  already sends.
+- Game rules, timers, scoring and economy prices. Apart from the award statistics, the interface
+  shows what the server already sends.
 - Crouch removal in game logic, physics and specs (done by a separate programmer change). This
   change only removes the crouch button, the crouch setting and crouch hints from the interface.
 - 3D art, character models and world effects (`rich-house-art`); this change only adds 2D
-  overlays (vignettes, iris) on top of the canvas.
+  overlays (tints, the replay camera) on top of the canvas.
 - Music and in-world sound effects (footsteps, net swoosh in 3D). Only interface sound cues.
 - A touch layout editor, left-handed mirroring and controller (gamepad) support.
 - Accounts, profiles, cosmetics shop, chat or emotes.
 - A third language.
-- Changing the 12 player colors (an open question for the owner, see design).
+- Changing the 12 player colors (owner decision: unchanged).
+- Live 3D on the title screen, picture-in-picture replays during play, a server-recorded replay.

@@ -3,14 +3,14 @@
 ## ADDED Requirements
 
 ### Requirement: Russian-first copy
-Russian SHALL be the main language of the interface: Russian texts are written first in a short,
-friendly voice with fixed game terms (cat, mouse, ghost, mouse hole, cheese, disguise, net, shop,
+Russian SHALL be the main language of the interface: Russian texts are written first in the short,
+cheeky voice of a show announcer with fixed game terms (cat, mouse, ghost, mouse hole, cheese, disguise, net, shop,
 coins, points), and English texts SHALL carry the same meaning. Texts about a player SHALL avoid
 gendered word forms, because the game does not know the player's gender.
 
 #### Scenario: Same terms everywhere
 - **WHEN** a Russian player reads the role reveal, the HUD, the results and the shop
-- **THEN** the seeker is always called «кот» and the hiders «мышки»
+- **THEN** the seeker is always called «кот» and the hiders «мыши», never «ловец»
 
 #### Scenario: Catch notice in Russian
 - **WHEN** a human player named Sasha is caught and the interface is Russian
@@ -22,7 +22,7 @@ forms, in English one and other.
 
 #### Scenario: Mice left in Russian
 - **WHEN** 1, 2 and 5 mice are left
-- **THEN** the Russian interface says «1 мышка», «2 мышки» and «5 мышек»
+- **THEN** the Russian interface says «1 мышь», «2 мыши» and «5 мышей»
 
 ### Requirement: Text fits in both languages
 Every screen SHALL fit the longest text of either language without clipping or overlapping, on

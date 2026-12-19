@@ -2,25 +2,24 @@
 
 ## Purpose
 
-Gives Nooks one cozy, cute and clear interface, matching the house and its characters, on phones
-and desktops, for every screen, round phase and transition.
+Gives Nooks one loud, cheeky and clear interface in the style of an evening TV game show, on
+phones and desktops, for every screen, round phase and transition.
 
 ## ADDED Requirements
 
-### Requirement: One cozy visual style
+### Requirement: One show-style visual language
 Every screen, overlay and HUD element SHALL use one shared set of design tokens (colors, type,
-radii, shadows, motion) and one icon and mascot set that matches the game's characters: mice in
-scarves of the player's color, a ginger cat in a nightcap with a butterfly net, and a ghost mouse.
-The interface SHALL ship no web fonts, and icons and mascots SHALL be drawn in the repository
-under the project license.
+shapes, motion) in the style of a live TV game show: broadcast bugs, an LED timer, outlined and
+skewed panels, arcade buttons, starbursts and a trophy ceremony. The interface SHALL ship no web
+fonts and no mascots, and its icons and graphics SHALL be drawn in the repository.
 
 #### Scenario: Consistent look
 - **WHEN** a player goes from the title screen through the lobby, a round and the results
-- **THEN** every screen uses the same colors, button shapes, card style and icon set
+- **THEN** every screen uses the same palette, outlined panels, arcade buttons and icon set
 
-#### Scenario: Player color on the mascot
-- **WHEN** a player picks the blue scarf on the join form
-- **THEN** the mouse mascot on that form wears a blue scarf, and the same color marks the player in the lobby and results
+#### Scenario: Player color
+- **WHEN** a player picks the blue color on the join form
+- **THEN** the contestant card shows a blue dot, and the same color marks the player in the lobby, HUD feed and results
 
 ### Requirement: Screen flow
 The title screen SHALL offer "Play solo" (when the server has bots) and "Play with friends".
@@ -50,19 +49,28 @@ overlay first, then return to the previous menu screen, and inside a room SHALL 
 
 ### Requirement: Join form with name and scarf color
 The join form SHALL show the room code, the number of players, a name field, the 12 player colors
-as scarf swatches with taken colors disabled, and a live mouse preview in the chosen color. When a
-round is running it SHALL say that the player will watch until the next round.
+as swatches and a contestant card preview in the chosen color. Only colors held by humans SHALL be
+locked; a color held only by a bot SHALL stay selectable with a note that the bot will change
+color. When a round is running the form SHALL say that the player will watch until the next round.
 
 #### Scenario: Color taken meanwhile
-- **WHEN** a player submits a color that another player took a moment earlier
+- **WHEN** a player submits a color that another human took a moment earlier
 - **THEN** the form stays open, marks that color as taken, selects a free one and says so
+
+#### Scenario: Color held by a bot
+- **WHEN** the only holder of the blue color is a bot
+- **THEN** blue is selectable with a bot mark, and after the join the bot shows another color
+
+#### Scenario: Small phone
+- **WHEN** the join form opens on a 360-pixel-wide phone
+- **THEN** all 12 swatches fit without horizontal scrolling and each is at least 48 pixels wide
 
 ### Requirement: Lobby
 The lobby SHALL show the room code in large letters, a copy-link button that confirms the copy, a
 share button where the device supports sharing, and the player list with each player's color,
 name and markers (you, host, bot, offline, leader). The host SHALL see the start button with the
-reason when it is disabled and the bot controls of solo play; other players SHALL see that the
-host will start. Art loading progress SHALL be visible in the lobby.
+reason when it is disabled and the host room controls; other players SHALL see that the host will
+start. Art loading progress SHALL be visible in the lobby.
 
 #### Scenario: Host alone
 - **WHEN** the host is the only player in the lobby
@@ -72,14 +80,49 @@ host will start. Art loading progress SHALL be visible in the lobby.
 - **WHEN** the host taps "Copy link"
 - **THEN** the room link is copied and the button says it was copied for 2 seconds
 
+### Requirement: Host room controls
+The host SHALL see the same room controls in the lobby and on the results screen: the number of
+bots within capacity, the bot difficulty and who seeks, as defined by solo play. Adding bots SHALL
+be disabled with a reason while human reservations exist. Other players SHALL not see the controls.
+
+#### Scenario: Host on the results screen
+- **WHEN** the round ends and the host opens the results
+- **THEN** the host can change the number of bots and who seeks before pressing "Next round"
+
+#### Scenario: Reservations pending
+- **WHEN** a human waits for a bot's place after the round
+- **THEN** the host's add-bot control is disabled with the text that waiting players come first
+
+### Requirement: Joining a room full of bots
+When a room is full only because of bots, the join form SHALL say that a bot gives up its place:
+at once between rounds, or after the round when a round is running. When the room is full of
+humans or already holds the maximum of reservations, the "room is full" message SHALL be shown.
+
+#### Scenario: Full room mid-round
+- **WHEN** a human opens the link of a room with 1 human and 9 bots during seeking
+- **THEN** the form says the player takes a bot's place after the round, and the lobby list later shows the bot leaving
+
+#### Scenario: Too many waiting
+- **WHEN** 3 humans already wait for bot places and a fifth human opens the link
+- **THEN** the "room is full" message is shown
+
+### Requirement: Host migration in the interface
+When the host changes, the host controls and the start and next-round buttons SHALL move to the new
+host at the next room state, open host menus on the old host's screen SHALL close, and every
+player SHALL see who the host is now.
+
+#### Scenario: Host leaves on the results screen
+- **WHEN** the host's grace period expires while the results are shown
+- **THEN** the earliest-joined connected player sees "Next round" and the host controls, and the others see the new host named
+
 ### Requirement: Role reveal
-At the start of every round each player SHALL see who they are (cat or mouse) with the mascot, a
+At the start of every round each player SHALL see who they are (cat or mouse) with the role emblem, a
 one-line goal and the main controls for their current input device. The reveal SHALL last at most
 1.6 seconds, SHALL be dismissable by any key, click or tap, and SHALL NOT block movement.
 
 #### Scenario: Mouse on a phone
 - **WHEN** a round starts and a phone player is a mouse
-- **THEN** a card "You are a mouse!" shows the goal and the touch icons for disguise, cheese and jump, and the player can already move
+- **THEN** a panel "YOU'RE A MOUSE!" shows the goal and the touch icons for disguise, cheese and jump, and the player can already move
 
 #### Scenario: Dismiss early
 - **WHEN** a desktop player presses any key while the reveal shows
@@ -87,12 +130,12 @@ one-line goal and the main controls for their current input device. The reveal S
 
 ### Requirement: Hiding phase screens
 During hiding, mice SHALL see a countdown that marks the last 5 seconds and a banner when the cat
-wakes up. The cat SHALL see a night "nap" screen with the sleeping cat, the countdown and the
-seeker shop, and a "Seek!" banner when seeking starts.
+wakes up. The cat SHALL see a dark backstage screen with the countdown and the seeker shop, and a
+"Seek!" banner with a wipe into the kitchen when seeking starts.
 
 #### Scenario: Cat wakes up
 - **WHEN** the hiding countdown reaches zero
-- **THEN** mice see "The cat woke up!" and the cat's nap screen opens into the kitchen with "Seek!"
+- **THEN** mice see "The cat is awake!" and the cat's backstage screen wipes into the kitchen with "Seek!"
 
 ### Requirement: Mouse HUD
 During seeking a mouse SHALL see the time left, the mice left (caught ones marked), cheese
@@ -152,30 +195,88 @@ Every touch target SHALL be at least 48 by 48 CSS pixels and the main action of 
 - **THEN** the net button is at least 76 pixels wide and no HUD pill covers any button
 
 ### Requirement: Catch and ghost moments
-When the cat catches a mouse, the cat SHALL see a short confirmation with the mouse's name and the
-points, and every player SHALL see the mice-left count drop and a notice. The caught player SHALL
-see a short "caught" moment that turns into the ghost view with an explanation of what ghosts do.
-The caught moment SHALL stop the player's input for at most 0.7 seconds and SHALL hand over to
-ghost controls within 1.6 seconds; a tap SHALL skip it.
+When the cat catches mice, every player still in play SHALL see a short starburst naming everyone
+caught by that swing and whether carried cheese came back, without points, away from the reticle
+and controls, and the mice-left count SHALL drop. The caught player SHALL see a short freeze, a
+replay and then the ghost view with an explanation of ghosts. Input SHALL stop for at most 0.7
+seconds of freeze, ghost controls SHALL be live within 1.6 seconds, and a tap SHALL skip.
 
 #### Scenario: Caught mouse becomes a ghost
-- **WHEN** a mouse is caught
-- **THEN** the mouse sees the caught moment and then the ghost view with ghost controls within 1.6 seconds
+- **WHEN** a mouse is caught and the round goes on
+- **THEN** the mouse sees the freeze, the replay and then the ghost view with ghost controls within 1.6 seconds
 
-#### Scenario: Seeker sees the catch
-- **WHEN** the cat catches Pugovka
-- **THEN** the cat sees "Pugovka is in the net! +3" and the mice-left count drops by one
+#### Scenario: Two mice in one swing
+- **WHEN** one swing catches Pugovka and Max, and Max carried cheese
+- **THEN** the starburst names both and says the cheese came back, no points are shown, and the mice-left count drops by two
+
+### Requirement: Catch replay from local data
+The catch replay SHALL be built only from render states this client already received in the last
+2.5 seconds, with no extra server data or messages. It SHALL play only for the caught player before
+the ghost view and for everyone at a round end decided by the last catch or delivery, never for a
+player still in control, and SHALL be skipped with reduced motion or when no data exists.
+
+#### Scenario: Cat keeps playing
+- **WHEN** the cat catches a mouse and the round goes on
+- **THEN** the cat sees the starburst only, and keeps full control with no replay
+
+#### Scenario: Restricted spectator at the round end
+- **WHEN** the last catch ends the round and a late joiner watched it
+- **THEN** the late joiner sees the round-end banner without a replay
+
+### Requirement: Results take precedence over phase moments
+When the round ends, the round end and results SHALL replace any phase moment in progress. A catch
+that ends the round SHALL NOT open the ghost view: the caught player goes from the freeze straight
+to the round end and results.
+
+#### Scenario: Last mouse caught
+- **WHEN** the cat catches the last mouse in play
+- **THEN** that mouse sees the freeze and then the round end banner and results, never the ghost view or the ghost panel
+
+#### Scenario: Results during a reveal
+- **WHEN** the round ends while a banner or reveal is still showing
+- **THEN** it is ended at once and the round end banner and results follow
 
 ### Requirement: Round end and results
-When a round ends every player SHALL see a short banner with the outcome (cat wins, mice win,
-cheese victory, no winner), followed by the results: the player's own points first with how they
-were earned, all players with role, status and time, cheese, round points and totals, the leader,
-and participation coins. The host SHALL see "Next round" and "Back to lobby"; other players SHALL
-see that the host decides; in solo, "Next round" and "Change settings".
+When a round ends every player SHALL see a short banner for the outcome (cat wins, mice win,
+cheese victory, all mice left, the cat left, round interrupted), then the results: their own
+round total first, all players with role, status and time, cheese, round points and totals, and
+the leader. Points SHALL be shown as the totals the server sends, without a made-up breakdown.
+Participation coins SHALL be shown only to players who earned them.
 
 #### Scenario: Results on a phone
 - **WHEN** the results open on a phone
 - **THEN** results and shop are two tabs, and the primary button is in reach of the thumb
+
+#### Scenario: Interrupted round
+- **WHEN** a round ends as interrupted after a server restart
+- **THEN** the results say the round was interrupted, show no points and no coins
+
+#### Scenario: Forfeited mouse and late spectator
+- **WHEN** a mouse forfeited and a late joiner watched the round
+- **THEN** neither sees a participation coin chip, and the spectator is listed apart without points
+
+### Requirement: Trophy ceremony
+The results SHALL show up to 3 awards computed by one shared rule set from the round results, the
+same on every client: praise before teasing, at most one teasing award per player, none for
+restricted spectators or forfeits. Awards that need statistics the results do not contain SHALL
+not be given.
+
+#### Scenario: Cheese victory
+- **WHEN** Sasha delivered 2 pieces and Max was the first caught
+- **THEN** every client shows "Cheese Tycoon" for Sasha and "First in the Net" for Max
+
+#### Scenario: Old results without statistics
+- **WHEN** the results carry no per-player statistics
+- **THEN** no "Most Useless Ghost", "Slipper Master" or "Butterfingers" award appears
+
+### Requirement: Results buttons
+The host SHALL see "Next round", "Back to lobby" and the host room controls on the results screen;
+other players SHALL see that the host decides; in solo the player SHALL see "Next round" and
+"Change settings".
+
+#### Scenario: Guest on results
+- **WHEN** a non-host player sees the results
+- **THEN** no next-round button and no host controls are shown, only that the host decides
 
 ### Requirement: Shop between rounds
 The shop SHALL show the coins, who the player is shopping for, every item for that role with
@@ -188,7 +289,7 @@ cap, and reserved items. A disabled buy button SHALL say why.
 
 ### Requirement: Settings
 Settings SHALL be reachable from the title screen and from pause and SHALL include graphics
-quality (Auto by default, Low, Medium, High), sound volume and mute, look sensitivity for the
+quality (Auto by default, Low, Medium, High), sound volume and mute, haptics (on by default, hidden where the device cannot vibrate), look sensitivity for the
 current input and invert vertical look, language, and reduce motion (follow the system, on, off).
 Changes SHALL apply at once and be remembered in the browser. There SHALL be no crouch option.
 
@@ -196,13 +297,32 @@ Changes SHALL apply at once and be remembered in the browser. There SHALL be no 
 - **WHEN** a player mutes sound in settings and reloads the page
 - **THEN** no interface sound plays
 
+#### Scenario: Haptics off
+- **WHEN** a phone player turns haptics off and is caught
+- **THEN** the phone does not vibrate
+
 ### Requirement: Pause
 Pause SHALL say that the round keeps running and show the live time, and offer resume, settings,
-the controls of the current role, and leaving the room with a confirmation.
+the controls of the current role, and leaving the room with a confirmation. On a role or phase
+change all held input SHALL be cleared; pause SHALL stay open through hiding to seeking and caught
+to ghost with the controls of the new role, and SHALL close when the round ends.
 
 #### Scenario: Leave from pause
 - **WHEN** a player chooses to leave the room in pause
 - **THEN** the game asks for confirmation and the round keeps running while it asks
+
+#### Scenario: Phase change while paused
+- **WHEN** a mouse holds forward, opens pause, and seeking starts and the mouse is caught before resuming
+- **THEN** after resume the ghost does not move until a key is pressed again, and pause showed the ghost controls
+
+### Requirement: Restricted spectator interface
+A late joiner during a round SHALL see only what the restricted view carries: the timer, the
+seeker, the delivery count and the scoreboard, with a note that they play from the next round. No
+hider data, no role reveal and no feed lines about carriers SHALL appear.
+
+#### Scenario: Late joiner
+- **WHEN** a player joins during seeking
+- **THEN** they see the timer, the scoreboard and "you play from the next round", and no mice-left heads with colors
 
 ### Requirement: Connection and error states
 Reconnecting SHALL show a small non-blocking notice while the game stays visible. Blocking states
@@ -214,14 +334,32 @@ resolves it.
 - **WHEN** the game is opened in another tab with the same seat
 - **THEN** this tab shows that the game is open elsewhere with a "Play here" button
 
+### Requirement: Rejoin and expired seats
+A page reload that still holds a valid token SHALL return to the room without the join form and
+without replaying the role reveal of a running round. When the token has expired, the join form
+SHALL open with a note that the seat was released and the last name and color filled in.
+
+#### Scenario: Reload during seeking
+- **WHEN** a mouse reloads the page during seeking within the grace period
+- **THEN** a short "returning" card is followed by the mouse HUD of the same round, with no join form and no reveal
+
+#### Scenario: Expired seat
+- **WHEN** a player returns to the room link after the grace period
+- **THEN** the join form opens with the note and the previous name and color
+
 ### Requirement: Loading
 The page SHALL show a styled splash before the scripts run. Art loading SHALL show progress where
-the player waits (solo setup, lobby), and a round that starts before the art is ready SHALL show a
-small progress notice over the simplified view without delaying the round.
+it starts: the solo setup, the join form opened by a direct link, and the lobby. A retry SHALL be
+shown as such, a final failure SHALL say the game continues with simple boxes without blocking
+play, and a round that starts first SHALL show a small progress notice.
 
 #### Scenario: Slow network
 - **WHEN** a player opens the game on a slow connection
 - **THEN** a styled splash with the game's name appears before the title screen is ready
+
+#### Scenario: Direct link with a failing download
+- **WHEN** a player opens a room link and the art download fails three times
+- **THEN** the join form showed the progress and each retry, then says the game uses simple boxes, and joining still works
 
 ### Requirement: Animated transitions
 Screen changes and round phase changes SHALL be animated: screen transitions at most 240 ms and
@@ -282,10 +420,21 @@ first interaction. Every cue SHALL accompany something also shown on screen.
 - **THEN** a tick sounds once per second
 
 ### Requirement: Interface performance budget
-The interface SHALL add at most 30 KB of compressed script and keep its style sheet at most 10 KB
-compressed, with no fonts. During a round the HUD SHALL cost at most 0.5 ms per frame median on the
-reference phone and make at most 30 DOM changes per second without input.
+The interface code SHALL be built into its own script chunk of at most 30 KB compressed, the style
+sheet at most 10 KB, the HTML with the splash at most 3.5 KB and the title stills at most 130 KB,
+with no fonts, enforced by the size check in CI. On the reference phone the HUD SHALL cost at most
+0.5 ms and a phase moment at most 1.0 ms of interface work per frame median, with at most 16
+animated elements at once during a round.
 
 #### Scenario: Bundle check
 - **WHEN** CI runs the download size check
-- **THEN** the interface stays within its script, style sheet and font budgets
+- **THEN** it fails if the interface chunk, the style sheet, the HTML, the title stills or fonts exceed their limits
+
+#### Scenario: Catch on a phone
+- **WHEN** a catch starburst with confetti plays on the reference phone during a round
+- **THEN** the interface adds at most 1.0 ms per frame median and no frame over 50 ms
+
+#### Scenario: Measuring on a phone
+- **WHEN** a tester opens a production build with the debug flag on the reference phone
+- **THEN** the HUD time and DOM writes are readable from the debug probe, which does not exist without the flag
+
