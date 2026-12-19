@@ -55,9 +55,9 @@ export class GhostBrain {
         goal = [o.pos[0] + (dx / l) * lim, Math.max(goal[1], o.pos[1] + lim), o.pos[2] + (dz / l) * lim];
       }
     }
-    // Also never float at mouse height: stay above.
+    // Never at mouse height (stay above), and never up in the ceiling where nobody sees the ghost.
     const floor = this.level.nearestNode(goal, "mouse")?.pos[1] ?? 0;
-    goal[1] = Math.max(goal[1], floor + HOVER_M);
+    goal[1] = Math.min(Math.max(goal[1], floor + HOVER_M), floor + HOVER_M + 0.5);
     out.goal = goal;
     const close = flat(me, this.target) < PRANK.range - 0.3;
     this.mode = close ? "haunt" : "drift";

@@ -19,7 +19,8 @@ if (import.meta.env.DEV) {
     stop = null;
     if (!on) return;
     const { startBotDebug } = await import("./dev/bot-debug");
-    const dev = app as unknown as { room: { code: string } | null; game: { parts: { scene: import("three").Scene } } | null };
-    stop = startBotDebug(() => dev.room?.code ?? null, () => dev.game?.parts.scene ?? null);
+    // The room session's private room view and game (dev-only access).
+    const cur = () => app.current as unknown as { room: { code: string } | null; game: { parts: { scene: import("three").Scene } } | null } | null;
+    stop = startBotDebug(() => cur()?.room?.code ?? null, () => cur()?.game?.parts.scene ?? null);
   };
 }

@@ -16,8 +16,8 @@ const T0 = 1_000_000;
 /** The pinned final state hashes on the kitchen pilot: `${role}/${difficulty}` -> hash. */
 const PINNED: Record<string, string> = {
   "seeker/easy": "9e3e7db3:10f1",
-  "seeker/normal": "5b1ebca2:ec0",
-  "seeker/hard": "e96b0a44:1041",
+  "seeker/normal": "d0da7340:e96",
+  "seeker/hard": "eeaae143:106c",
   "mouse/easy": "11e0ce06:e45",
   "mouse/normal": "81e2ea6a:e50",
   "mouse/hard": "973f6981:e40",
