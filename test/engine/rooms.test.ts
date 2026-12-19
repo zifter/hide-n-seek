@@ -139,3 +139,39 @@ describe("sessions: takeover, fencing, grace, host succession", () => {
     expect(h.e.live()).toBeNull();
   });
 });
+
+describe("profile write throttle (review)", () => {
+  it("accepts one profile change per 2 s; a flood causes no extra state changes", () => {
+    const h = new Harness();
+    h.join("a", 0, "ticket-hash");
+    const json = () => JSON.stringify(h.s);
+    h.send("a", { t: "setProfile", name: "Masha" });
+    expect(h.s.players[0]!.name).toBe("Masha");
+    const before = json();
+    for (let i = 0; i < 50; i++) {
+      h.t += 10;
+      h.send("a", { t: "setProfile", name: `n${i}` });
+    }
+    expect(json()).toBe(before);
+    expect(h.last("a", "error")!.code).toBe("not_allowed");
+    h.t += 2000;
+    h.send("a", { t: "setProfile", color: 5 });
+    expect(h.s.players[0]!.color).toBe(5);
+  });
+});
+
+describe("volatile deadlines are sent directly (review)", () => {
+  it("after a miss the seeker gets a roomState with the cooldown end", () => {
+    const h = new Harness();
+    const seeker = h.startWith(["a", "b"]);
+    h.toSeeking();
+    h.place(seeker, [0, 0, 14], 0);
+    h.clear();
+    h.send(seeker, { t: "swingStart", yaw: 0 });
+    const resolveAt = h.t + 150;
+    h.run(200);
+    const rs = h.msgs(seeker, "roomState");
+    expect(rs.length).toBeGreaterThan(0);
+    expect(rs[rs.length - 1]!.room.self.swingReadyAt).toBe(resolveAt + 1000);
+  });
+});

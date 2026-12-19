@@ -278,7 +278,32 @@ describe("cheese heist in the room", () => {
     h.send(b, { t: "takeCommit" });
     h.tick();
     const snap = h.last("late", "snapshot")!;
-    expect(snap.cheese.find((x) => x.id === piece.id)).toEqual({ id: piece.id, state: "carried", pos: null, carrier: null });
+    expect(snap.cheese.find((x) => x.id === piece.id)).toBeUndefined(); // absent, not "carried"
+    expect(snap.cheese.every((x) => x.state === "home" || x.state === "delivered")).toBe(true);
     expect(snap.players.map((p) => p[0])).not.toContain(h.id(b));
+  });
+});
+
+describe("spectator cheese events (review)", () => {
+  it("a spectator gets the pickup from a home spot and the delivery, but no drop and no pickup of a dropped piece", () => {
+    const h = new Harness({ seed: 5 });
+    const seeker = h.startWith(["a", "b", "c"]);
+    const [b] = names(h, seeker);
+    h.toSeeking();
+    h.join("late", 9);
+    const piece = h.e.vol.pieces[0]!;
+    const take = () => {
+      h.place(b!, [piece.pos[0] + 0.4, piece.pos[1], piece.pos[2]]);
+      h.send(b!, { t: "takeStart", piece: piece.id });
+      h.advanceBy(1000);
+      h.send(b!, { t: "takeCommit" });
+    };
+    take();
+    h.send(b!, { t: "dropCheese" });
+    take(); // pickup of the dropped piece
+    const kinds = h.msgs("late", "cheeseEvent").map((m) => m.kind);
+    expect(kinds).toEqual(["pickup"]);
+    expect(h.msgs("late", "cheeseEvent").every((m) => m.pos === null && m.by === null)).toBe(true);
+    expect(h.msgs(b!, "cheeseEvent").map((m) => m.kind)).toEqual(["pickup", "drop", "pickup"]);
   });
 });

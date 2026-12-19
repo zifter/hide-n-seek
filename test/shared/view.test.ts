@@ -94,9 +94,8 @@ describe("viewFor() per role and phase", () => {
     vol.pieces[1]!.state = "dropped";
     vol.pieces[1]!.pos = [1, 0, 1];
     const spect = viewCheese(s, vol, "S");
-    expect(spect[0]).toEqual({ id: vol.pieces[0]!.id, state: "carried", pos: null, carrier: null });
-    expect(spect[1]!.pos).toBeNull();
-    expect(spect[2]!.pos).not.toBeNull(); // home pieces are public
+    expect(spect.map((c) => c.id)).toEqual([vol.pieces[2]!.id]); // carried and dropped pieces are absent
+    expect(spect[0]!.pos).not.toBeNull(); // home pieces are public
     expect(viewCheese(s, vol, "A")[0]!.carrier).toBe("B");
     expect(viewCheese(s, vol, "A")[1]!.pos).toEqual([1, 0, 1]);
     const carrierEntry = viewPlayers(s, vol, "A", 0).find((p) => p[0] === "B")!;
