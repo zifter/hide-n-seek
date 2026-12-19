@@ -249,7 +249,7 @@ describe("cheese heist in the room", () => {
     expect(h.s.round!.deliveries).toHaveLength(1);
     expect(h.s.round!.hiders[h.id(b)]!.charges).toBe(1);
     expect(h.last(c, "cheeseEvent")).toMatchObject({ kind: "deliver", delivered: 1 });
-    expect(h.last("late", "notice")).toMatchObject({ code: "delivered", params: { n: 1, of: 3 } });
+    expect(h.last("late", "notice")).toEqual({ v: 1, t: "notice", code: "deliveredAnon", params: { n: 1, of: 3 } }); // no courier name
   });
 
   it("third delivery: cheese victory", () => {
@@ -305,5 +305,84 @@ describe("spectator cheese events (review)", () => {
     expect(kinds).toEqual(["pickup"]);
     expect(h.msgs("late", "cheeseEvent").every((m) => m.pos === null && m.by === null)).toBe(true);
     expect(h.msgs(b!, "cheeseEvent").map((m) => m.kind)).toEqual(["pickup", "drop", "pickup"]);
+  });
+});
+
+describe("restricted spectators across every message type (re-review)", () => {
+  it("learn nothing about carriers, couriers, hider positions or disguises", () => {
+    const h = new Harness({ seed: 5 });
+    const seeker = h.startWith(["a", "b", "c"]);
+    const [b, c] = names(h, seeker);
+    h.place(c!, [2.6, 0, -1.2]);
+    h.send(c!, { t: "disguise" }); // poof during hiding
+    h.toSeeking();
+    h.join("late", 9);
+    h.send(c!, { t: "undisguise" });
+    const [p1, p2] = h.e.vol.pieces;
+    const take = (n: string, piece: typeof p1) => {
+      h.place(n, [piece!.pos[0] + 0.4, piece!.pos[1], piece!.pos[2]]);
+      h.send(n, { t: "takeStart", piece: piece!.id });
+      h.advanceBy(1000);
+      h.send(n, { t: "takeCommit" });
+    };
+    // c delivers a piece
+    take(c!, p2);
+    const hole = h.e.map.mouseHoles[0]!.pos;
+    h.place(c!, [hole[0] - 0.6, hole[1], hole[2]]);
+    h.advanceBy(100);
+    h.move(c!, [hole[0] - 0.4, hole[1], hole[2]]);
+    // a trap catches c, then b carries cheese and is caught alone (solo catch)
+    h.e.vol.traps.push({ id: "t9", pos: [hole[0] - 1.2, hole[1], hole[2]], placedAt: h.t });
+    h.advanceBy(300);
+    h.move(c!, [hole[0] - 1.2, hole[1], hole[2]]);
+    take(b!, p1);
+    const bp = h.e.vol.pos[h.id(b!)]!.pos;
+    h.place(seeker, [bp[0], bp[1], bp[2] + 1.0], 0);
+    h.send(seeker, { t: "swingStart", yaw: 0 });
+    h.run(300);
+    h.tick();
+    expect(h.s.round!.catches[0]).toMatchObject({ id: h.id(b!), carrier: true });
+    expect(h.msgs(seeker, "caught")[0]!.carrier).toBe(true); // the seeker still learns it
+
+    const msgs = h.inbox.get(h.id("late"))!;
+    const hiderIds = [h.id(b!), h.id(c!)];
+    const allowed = new Set(["welcome", "roomState", "phase", "snapshot", "swing", "caught", "cheeseEvent", "notice", "itemEvent", "objectEvent", "results", "error", "resync"]);
+    for (const m of msgs) {
+      expect(allowed.has(m.t), m.t).toBe(true);
+      switch (m.t) {
+        case "snapshot":
+          expect(m.players.map((p) => p[0])).toEqual([h.id(seeker)]);
+          expect(m.cheese.every((x) => x.state === "home" || x.state === "delivered")).toBe(true);
+          break;
+        case "welcome":
+          expect(m.cheese.every((x) => x.state === "home" || x.state === "delivered")).toBe(true);
+          break;
+        case "caught":
+          expect(m.pos).toBeNull();
+          expect(m.carrier).toBe(false);
+          break;
+        case "cheeseEvent":
+          expect(m.by).toBeNull();
+          if (m.kind !== "return") expect(m.pos).toBeNull();
+          expect(["pickup", "deliver", "return"]).toContain(m.kind);
+          break;
+        case "notice":
+          expect(m.code).not.toBe("delivered");
+          if (m.code === "deliveredAnon") expect(m.params).toEqual({ n: 1, of: 3 });
+          break;
+        case "itemEvent":
+          expect(m.target).toBeUndefined();
+          break;
+        case "roomState":
+          expect(m.room.self.role).toBe("spectator");
+          break;
+        default:
+          break;
+      }
+      // No hider position anywhere: no message carries any hider's current coordinates
+      if (m.t !== "roomState" && m.t !== "welcome") for (const id of hiderIds) expect(JSON.stringify(m).includes(`"${id}"`) && m.t !== "caught", `${m.t} mentions a hider`).toBe(false);
+    }
+    expect(msgs.some((m) => m.t === "notice" && m.code === "deliveredAnon")).toBe(true);
+    expect(msgs.some((m) => m.t === "caught")).toBe(true);
   });
 });
