@@ -1,0 +1,51 @@
+# Spec Delta
+
+## MODIFIED Requirements
+
+### Requirement: Room capacity
+A room SHALL hold at most 10 players, counting humans and bots. Until the host ticket is used or
+expires, one of the 10 places SHALL stay reserved for the creator. A round SHALL need at least 2
+players, of which at least one is a connected human. With fewer than 4 players, the lobby SHALL
+show a hint that 4 or more are recommended and offer to add bots. A human who joins a room that is
+full only because of bots SHALL take the place of the newest bot: at once in the lobby or on the
+results screen, or at the end of the current round (joining as a restricted spectator until then).
+
+#### Scenario: Room is full
+- **WHEN** an 11th human tries to join a room with 10 humans
+- **THEN** the system rejects the join with a "room is full" message
+
+#### Scenario: Room fills before the creator joins
+- **WHEN** 9 friends join a new room before the creator and a 10th friend tries to join
+- **THEN** the 10th friend is rejected as "room is full" and the creator can still join with the ticket
+
+#### Scenario: Host tries to start alone
+- **WHEN** the host is the only connected player and there are no bots
+- **THEN** the "Start" control is disabled with a hint that at least 2 players are needed, and the lobby offers to add bots
+
+#### Scenario: Three players
+- **WHEN** three players are connected in the lobby
+- **THEN** the host can start, and the lobby shows that 4 or more players are recommended
+
+#### Scenario: Human replaces a bot in the lobby
+- **WHEN** a room has 2 humans and 8 bots in the lobby and a third human joins
+- **THEN** the newest bot leaves and the third human joins
+
+#### Scenario: Human joins a full room mid-round
+- **WHEN** a room has 1 human and 9 bots during seeking and a second human joins
+- **THEN** the second human joins as a restricted spectator, and at the round end the newest bot leaves and the second human plays the next round
+
+## ADDED Requirements
+
+### Requirement: Host bot controls
+In the lobby and on the results screen, the host SHALL be able to set the number of bots (within
+capacity), the bot difficulty, and who seeks (take turns, always the host, never the host) with
+an option to include bots in the seeker rotation. Requests from anyone else, or during a round,
+SHALL be ignored.
+
+#### Scenario: Host adds bots
+- **WHEN** the host of a 2-player lobby sets 4 bots on easy
+- **THEN** four easy bots appear in the player list of every client
+
+#### Scenario: Non-host tries to add bots
+- **WHEN** a player who is not the host sends a bot setting request
+- **THEN** the server ignores it and the room state does not change
