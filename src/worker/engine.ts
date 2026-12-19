@@ -102,11 +102,16 @@ export class RoomEngine {
         delete this.vol.pos[e.id];
         this.notice("left", { name: e.name });
         break;
-      case "seeking":
-        this.vol.pieces = initPieces(this.map, this.state!.round!.cheeseSpots);
-        this.checkpointNow = true;
-        this.broadcastPhase(e.at);
+      case "seeking": {
+        // The same batch may already have ended the round (a very late wake): skip the setup then.
+        const r = this.state?.round;
+        if (r && this.state!.phase === "seeking") {
+          this.vol.pieces = initPieces(this.map, r.cheeseSpots);
+          this.checkpointNow = true;
+          this.broadcastPhase(e.at);
+        }
         break;
+      }
       case "roundEnd":
         this.onRoundEnd(e.outcome);
         break;
