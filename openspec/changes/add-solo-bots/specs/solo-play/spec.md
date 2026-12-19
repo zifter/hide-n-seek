@@ -60,8 +60,14 @@ mobile performance requirement as multiplayer rounds.
 
 ### Requirement: Solo rooms stay normal rooms
 A solo room SHALL be an ordinary room with a code and link. A friend who opens the link SHALL join
-under the normal capacity rules and take a bot's place.
+under the normal capacity rules: the bots stay while there is a free place, and a bot gives up its
+place only when the room is full. The solo bot count SHALL be a target that later rounds fill only
+up to the room limit.
 
 #### Scenario: Friend joins a solo game
-- **WHEN** a friend opens the link of a solo room on the results screen
+- **WHEN** a friend opens the link of a solo room with 1 human and 5 bots on the results screen
+- **THEN** the friend joins, all 5 bots stay, and the next round includes the friend
+
+#### Scenario: Friend joins a full solo game
+- **WHEN** a friend opens the link of a solo room with 1 human and 9 bots on the results screen
 - **THEN** the friend joins, the newest bot leaves, and the next round includes the friend

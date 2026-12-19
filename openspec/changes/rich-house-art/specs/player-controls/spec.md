@@ -7,9 +7,10 @@ The game SHALL keep at least 30 frames per second, sustained over a full round, 
 on a mid-range phone (the reference devices are named in design), on the fully dressed level with
 animated characters at the Medium quality level. On Medium, a frame SHALL stay within the rendering
 budget stated in the `rich-house-art` design: at most 150 draw calls, at most 300,000 visible
-triangles and one shadow-casting light. Memory measured on the reference phones SHALL stay within
-the budget in that design, without growing more than 10% between the first and the third minute
-of a round.
+triangles and one shadow-casting light. GPU memory (textures by their uploaded format with mipmaps,
+geometry after decoding, render targets and shadow maps) and total tab memory measured on the
+reference phones SHALL stay within the budget in that design, and the minute-3 sample SHALL be at
+most 10% above the minute-1 sample.
 
 #### Scenario: Full room on the reference phone
 - **WHEN** a 10-player round runs for 3 minutes on the reference phone at Medium quality
@@ -24,5 +25,5 @@ of a round.
 - **THEN** shadow maps and antialiasing are off, the render scale drops, and the frame budget falls to at most 100 draw calls and 150,000 triangles
 
 #### Scenario: Memory over a round
-- **WHEN** memory is measured on the reference phones after loading and after a 3-minute round at Medium
-- **THEN** texture, geometry and total tab memory are within the budget and grew by at most 10% between minute 1 and minute 3
+- **WHEN** memory is sampled every 10 s on the reference phones during a 10-player round at Medium
+- **THEN** texture, geometry, render-target and total tab memory are within the budget, and the median of the samples from 170-190 s is at most 10% above the median from 50-70 s

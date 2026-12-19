@@ -17,7 +17,13 @@ version addresses that review: anonymous, screen-filtered perception with shared
 (D3), bounded searches (D5), atomic and throttled solo setup (D12), bounded reservations (D11),
 explicit precedence of grace, deadlines and rewards (D8), executable level contracts (D4),
 deterministic replay (D10) and full-loop cost tests (D7). It also adds a kitchen prototype as the
-first step (D13).
+first step (D13). The re-review at b64827c led to: timestamp ordering of deadlines and actions
+with grace first only on exact ties, and the round continuing while bot mice remain (D8); colors
+and markers for up to 13 records, and joins into non-full rooms without replacing bots (D11);
+deduplicated, budgeted wobble windows (D3); physics checks in CI with a stamp verified at start
+(D4); recorded inputs separated from expected intents, with timer events logged (D10); and room
+integration, flaw seed transport and timing instrumentation moved into the prototype ahead of the
+benchmark (D13).
 
 ## Goals / Non-Goals
 
@@ -97,7 +103,19 @@ client (`wobbleTilt` in `avatar.ts`) to `src/shared/flaw.ts`. A deterministic fu
 the wobble inside those windows, and the percept builder emits a `wobble` event for a prop
 observation only if the prop is visible (rule 2) during such a window. The seed is a per-disguise
 random value stored with the disguise and sent to clients that render it, not the player id.
-The bot's notice chance is applied per event. The same applies to the tail tip: it is a static
+The bot's notice chance is applied per event.
+
+**Wobble windows are deduplicated and budgeted** (within the D5 caps):
+- the room computes the wobble windows of every active disguise once per tick into a shared cache
+  (`windowsByDisguise`, covering `[now - 100 ms, now + 300 ms]`), not once per bot;
+- a bot gets at most one `wobble` event per disguise per window, however many ticks or refreshes
+  overlap it; the window id (disguise seed + window start) is remembered until the window ends;
+- because a 150 ms window can fall between a bot's 0.3 s percept refreshes, the percept builder
+  schedules one extra visibility check at the window's midpoint, but only for prop observations
+  already in the bot's percept; these checks use the same per-tick line-of-sight budget, and a check
+  dropped for budget means the bot misses that wobble (it never gets one it could not have seen).
+
+The tail tip follows the same rules to the tail tip: it is a static
 part of the disguised model and counts as a flaw only within 3 m and in view, with a lower
 per-second notice chance.
 
@@ -135,8 +153,19 @@ Bots read level data only through `LevelAdapter`, and only after the data passes
 | `zones`: id, bounds, neighbours, lighting mood | neighbours are symmetric; every node and spot is in exactly one zone |
 | `version`, `hash` | the bot tests pin the hash; a change of level data re-runs the bot suites |
 
-If validation fails at Worker start, the room disables bots (solo and "add bots" show "bots are
-unavailable") and logs the failed check; it never runs bots on unchecked data.
+**Where each check runs.** The physics sweeps (edge traversal and the walkable-node check) are too
+slow for a Worker start, so they run in CI:
+- CI runs the full contract, including all physics sweeps, and writes a **contract stamp**:
+  `sha256(level data) + sha256(shared physics and body constants) + contract version`. The stamp is
+  generated into the bundled level module, and CI fails if the committed stamp differs from the one
+  it computed.
+- At Worker start (first room that needs bots), the Worker recomputes the level and physics hashes
+  of what it actually bundled, compares them with the stamp, and runs only the cheap structural
+  checks (ids, tags, ranges, zone symmetry, reachability on the graph without physics).
+
+If the stamp does not match or a structural check fails, the room disables bots (solo and "add
+bots" show "bots are unavailable") and logs the failed check; it never runs bots on unchecked
+data.
 
 ### D5. Navigation and bounded searches
 - A* on the navigation graph with a node-expansion cap of 2,000 per request. A request that hits
@@ -193,7 +222,7 @@ does not use mousetraps or poppers.
   same scripted actions by 10 humans (the `add-playable-mvp` write-count tests).
 - The budgets are re-checked when the level changes (the level hash is pinned in the test).
 
-### D8. Precedence: grace, deadlines and rewards
+### D8. Precedence: grace, deadlines, catches and rewards
 Bots are never in grace. Emptiness, room expiry, host succession and the all-offline rules count
 humans only. When no human is connected, bots freeze. They are skipped by `bots.step`, they stay
 where they are, and the snapshot loop stops as today.
@@ -201,21 +230,36 @@ where they are, and the snapshot loop stops as today.
 These rules apply only to rounds that include bots; rounds without bots keep the existing
 `round-lifecycle` rules unchanged.
 
-`advance(now)` keeps its order: time, then grace expiries by join order, then the phase deadline,
-then room expiry. Player events are applied in the order the server receives them; a bot's
-intents in a tick count as received at that tick's `now`, after `advance(now)`. The following
-table makes the combinations explicit:
+**Ordering by timestamp.** Every event has a timestamp: a deadline its `at`, a human message its
+server arrival time, and a bot intent the `now` of the tick that produced it. Events are applied in
+timestamp order, as the existing `deadlines()` sort in `advance.ts` already does for deadlines.
+Ties at exactly the same millisecond use the existing rank: grace expiries (by join order), then
+the phase deadline, then the ticket, then room expiry, and player and bot events after the deadlines
+of the same millisecond. Grace therefore wins only on an exact tie. `advance(now)` applies every
+deadline with `at <= now` in that order, so a late alarm or a delayed tick gives the same result as
+one on time. After each applied deadline, the end condition is checked, and the rest of the batch is
+dropped when the round has ended (as today).
+
+**End of round.** The end condition is the existing `checkEnd()` in `rules.ts`: the round ends when
+all 3 cheese pieces are delivered or when no hider is in play. Bot mice are hiders in play, so the
+round continues after the last human mouse is caught while bot mice remain. The caught human
+becomes a ghost and watches or pranks until the end.
 
 | Situation | Outcome |
 |---|---|
 | The last connected human's grace expires during a round | The round ends at that expiry as **"no humans left"**: no winner, **nobody scores** (humans or bots), staged cheese points are dropped, the bots are removed, and the room goes to the lobby with no players (expiry timer runs). |
-| That expiry and the phase deadline fall on the same `advance` | Grace expiries come first, so "no humans left" wins and the deadline is not applied. |
+| That expiry and the seeking deadline at the same millisecond | Exact tie: grace ranks first, so "no humans left" applies and the deadline is dropped. |
+| Seeking deadline at 100.0 s, the last human's grace expiry at 100.4 s, the next advance runs at 105 s | Timestamp order: the deadline applies first (normal result: hiders in play win), and the later grace expiry finds the round already ended and only removes the player. |
+| Grace expiry at 99.6 s, deadline at 100.0 s, advance at 105 s | The grace expiry applies first: "no humans left", the deadline is dropped. |
 | A human is in grace but another human is connected | Normal rules: bots keep acting; the disconnected human is catchable at the last position, as today. |
-| All humans in grace, the phase deadline passes before any grace expires | The deadline applies normally (hiders win at the seeking deadline). Frozen bots score by the normal rules: survival points for bot mice in play, and nothing extra for a frozen bot seeker. |
-| A bot mouse delivers cheese in the same tick as the seeking deadline | The deadline is applied by `advance(now)` before bot intents, so the delivery is rejected as after the round. This is the same rule as a human message arriving after the deadline. |
-| The seeker is a bot and the last human mouse is caught | Seeker win, normal scoring for everyone including bots. |
+| All humans in grace, the phase deadline passes before any grace expires | The deadline applies normally. Frozen bots score by the normal rules: survival points for bot mice in play; a frozen bot seeker gets points only for catches made before. |
+| A bot mouse reaches a hole in the tick at `now`, and the seeking deadline is at or before `now` | The deadline (earlier or tied timestamp) applies first, so the delivery is rejected as after the round, as for a human message arriving after the deadline. |
+| A bot seeker catches the last human mouse while bot mice are still in play | The round continues. The human becomes a ghost. The round ends when every bot mouse is caught (seeker win), at the deadline (hiders in play win), or by cheese victory. |
 | A human seeker's grace expires, other humans are connected | The existing seeker-expiry abort applies; bots in play keep their points so far like human hiders. |
-| A bot is marked to leave at round end (D11) | It plays and scores normally, then leaves after the results are computed; its score is shown in those results. |
+| A bot is reserved to leave at round end (D11) | It plays and scores normally, then leaves after the results are computed; its score is shown in those results. |
+
+Tests drive `advance()` with delayed calls (one advance covering several deadlines in different
+orders, and exact ties) and check that the result does not depend on when the advance runs.
 
 ### D9. Seeker choice with bots
 `RoomState.seekerMode`: `rotate` (default), `me` (the host always seeks), `notMe` (the host never
@@ -227,26 +271,48 @@ players. Late-join and grace rules are unchanged.
 - Each bot has an RNG seeded from `(roomCode, roundCounter, botId)`; the percept builder uses no
   randomness. The flaw seed of each disguise comes from the room RNG, which is seeded per round
   and stored in round state.
-- Bots read time only through `now` passed into `tick()`.
-- The test harness runs the engine with a fake clock and records every input (human messages with
-  their arrival times, ticks) into an **input log**. Replaying the log from the same stored state
-  gives an identical state hash after every tick. Each brain-related test is run once and then
-  replayed. The CI test fails on any divergence.
+- Bots read time only through `now` passed into the engine.
+- **Recorded inputs** are only what comes from outside the engine: human messages with their
+  arrival times, connection opens and closes, and every **timer event** with its firing time
+  (`alarm()` calls, snapshot loop ticks, swing resolution timers, wake and cold-restart starts).
+  Bot intents are not inputs.
+- **Expected intents** are recorded separately as an output trace: for each tick, the intents each
+  bot produced and the engine's accept or reject result.
+- Replay feeds the recorded inputs, in order, to a fresh engine started from the same stored state.
+  It regenerates the bot intents and checks two things after every tick: the state hash matches,
+  and the regenerated intents equal the expected trace. A mismatch reports the first diverging
+  tick and bot. Each brain-related test is run once and then replayed. CI fails on any divergence.
 - Golden runs: one seeded round per role and difficulty on the kitchen prototype level, with the
-  final state hash pinned. Intentional behaviour changes update the hash in the same PR.
+  final state hash and the intent trace pinned. Intentional behaviour changes update them in the
+  same PR.
 
-### D11. Capacity and bounded reservations
-- At most 10 **active** players (humans plus bots) in a round.
+### D11. Capacity, replacement, reservations and colors
+- At most 10 **active** players (humans plus bots) in a round, in every room, solo or not.
+- A human who joins a room that is **not full** joins under the normal rules (in the lobby or
+  results: at once; during a round: as a restricted spectator who plays from the next round). No
+  bot leaves. This is also what happens when a friend opens the link of a solo game with fewer than
+  10 players.
 - A human who joins a room that is full only because of bots:
   - in the lobby or results: the newest unreserved bot leaves at once and the human takes the place;
   - during a round: the human joins as a restricted spectator and **reserves** the newest
     unreserved bot, which leaves at the round end.
-- At most 3 reservations at a time (`BOTS.maxReservations`), so the room holds at most 13 records.
-  A join that would need a fourth reservation is rejected as "room is full".
+- At most 3 reservations at a time (`BOTS.maxReservations`), so the room holds at most 13 player
+  records. A join that would need a fourth reservation is rejected as "room is full".
 - A reservation is released when the reserving human's grace expires before the round end. The
   bot then stays.
-- While reservations exist, the host cannot add bots.
+- While reservations exist, the host cannot add bots. A solo game's bot count is a target: if
+  friends joined, "Next round" with settings fills only the free places up to 10.
 
+**Colors.** The palette has 12 colors and a room can hold 13 records, so colors are exclusive only
+among humans:
+- humans always have distinct palette colors (at most 10 humans, 12 colors). The color list sent to
+  a joining human marks only human-held colors as taken;
+- a bot takes a palette color that no human and no other bot holds, if there is one; otherwise it
+  shares a color with another bot. Bots are always told apart by the bot badge, their name label
+  and a **bot marker** on the character (a small antenna on the mouse's ear band, design in
+  `rich-house-art`);
+- when a human picks a color a bot holds, the bot switches to another free color, or shares one with
+  another bot if none is free.
 ### D12. Solo setup: atomic and throttled
 - `POST /api/rooms` accepts an optional `solo: { role, bots, difficulty }` body. The same per-IP
   creation rate limit applies. The Durable Object stores the solo settings in the room at
@@ -263,11 +329,23 @@ players. Late-join and grace rules are unchanged.
 
 ### D13. Kitchen prototype first
 Before the full implementation, a kitchen prototype checks the hard parts and gives measured
-numbers for the estimate: the kitchen zone of the level data (or the current gray-box kitchen if
-the new level is not ready), its navigation graph passing the D4 contract, one seeker bot and
-three mouse bots (normal), the full-loop cost test, and a replay test. The art side of the same
-prototype is in `rich-house-art` (task group 1). The rest of this change is gated on reviewing
-the prototype and its numbers.
+numbers for the estimate. Its contents, in order:
+1. the kitchen zone of the level data (or the current gray-box kitchen if the new level is not
+   ready) with its navigation graph passing the D4 contract and stamp;
+2. **minimal room integration**: bots as room players, driven from the real `tick()` through the
+   human handlers, with the freeze rule; created through a dev-only room option (the solo UI comes
+   later);
+3. **per-disguise flaw seed transport**: the seed stored with the disguise, sent in snapshots to
+   clients that render the disguise, the client wobble switched to `src/shared/flaw.ts`, and the
+   shared window cache of D3;
+4. **timing instrumentation** in the engine: per-tick timings of `advance`, disguise settling,
+   percepts, planning, brains, intents, snapshot building and sending, collected in memory and
+   readable by tests and a dev-only endpoint;
+5. a normal seeker bot and three normal mouse bots;
+6. the replay harness (D10);
+7. only then, the full-loop DO benchmark (D7) using the instrumentation.
+The art side of the same prototype is in `rich-house-art` (task group 1). The rest of this change
+is gated on reviewing the prototype and its numbers.
 
 ## Risks / Trade-offs
 

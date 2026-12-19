@@ -7,6 +7,7 @@ A room SHALL hold at most 10 players, counting humans and bots. Until the host t
 expires, one of the 10 places SHALL stay reserved for the creator. A round SHALL need at least 2
 players, of which at least one is a connected human. With fewer than 4 players, the lobby SHALL
 show a hint that 4 or more are recommended and offer to add bots. A human who joins a room that is
+not full SHALL join under the normal rules and no bot SHALL leave. A human who joins a room that is
 full only because of bots SHALL take the place of the newest unreserved bot: at once in the lobby
 or on the results screen, or at the end of the current round, joining as a restricted spectator
 until then and reserving that bot. A room SHALL hold at most 3 such reservations at a time; a join
@@ -45,7 +46,26 @@ the reserving human's grace expires before the round ends.
 - **WHEN** a human who reserved a bot mid-round leaves and the grace period expires before the round ends
 - **THEN** the reservation is released and the bot stays in the next round
 
+#### Scenario: Room with free places and bots
+- **WHEN** a room has 1 human and 5 bots in the lobby and a second human joins
+- **THEN** the second human joins and all 5 bots stay
+
 ## ADDED Requirements
+
+### Requirement: Player colors with bots
+Humans in a room SHALL always have distinct palette colors, and the colors offered as taken to a
+joining human SHALL be only those held by humans. A bot SHALL take a color no one holds if one is
+free, and otherwise MAY share a color with another bot. Bots SHALL always be distinguishable by the
+bot badge, the name label and a bot marker on the character. When a human picks a color a bot
+holds, the bot SHALL switch to another color.
+
+#### Scenario: Thirteen records
+- **WHEN** a room holds 10 active players (2 humans, 8 bots) and 3 spectators with reservations
+- **THEN** all 5 humans have distinct colors, some bots share a color, and every bot shows its badge and marker
+
+#### Scenario: Human takes a bot's color
+- **WHEN** a joining human picks the color held by a bot
+- **THEN** the join succeeds and the bot switches to another color
 
 ### Requirement: Host bot controls
 In the lobby and on the results screen, the host SHALL be able to set the number of bots (within

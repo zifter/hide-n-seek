@@ -39,7 +39,11 @@ per-file license evidence from source to output (D2), variant identity for props
 (D7), gap and sightline validation against the level data (D4), AO that stays consistent with
 batching and instancing (D5), a phone memory budget that is measured rather than estimated (D9),
 complete download-size gates in CI (D9), and a kitchen prototype that comes first and gates the
-rest and the estimate (D11).
+rest and the estimate (D11). The re-review at b64827c led to: sightline checks to 16 m against what is
+actually drawn after zone culling, LODs and draw distance (D4); asset loading from the solo panel
+and direct room links (D10); auto quality step-down at sustained frame rates below 30 fps (D8);
+proper GPU memory accounting and defined minute-1 and minute-3 samples (D9); and the bot marker
+(D6).
 
 ## Goals / Non-Goals
 
@@ -132,13 +136,29 @@ the level data, the manifest and the built meshes, places every item, and runs f
    mouse height must hit art within 5 cm. Art may not show an opening where the collision is
    solid.
 4. **Sightlines**: for every hiding spot, segments from the five mouse body sample points at the
-   spot to the seeker eye at every navigation node within 8 m are tested twice: against collision
+   spot to the seeker eye at every navigation node within **16 m** (the longest bot view range and
+   well past where a human seeker spots a mouse) are tested twice: against collision
    boxes (what the server's line of sight says) and against art triangles (what a player sees). A
    segment that is free for the server but blocked by art means a mouse there is "catchable but
    invisible"; one blocked by the server but free in art means "visible but uncatchable". Each zone
    may have at most 2% mismatching segments, and no hiding spot may have more than 10%. The report
    lists the worst spots with the items involved.
-The checks run in CI on the shipped level and on fixtures with one deliberate error each.
+5. **What is actually drawn**: the art side of check 4 uses the scene a player at that node would
+   really render, not the full-detail level:
+   - **zone culling**: only the viewer node's zone and its neighbours are drawn, so the check also
+     fails when a hiding spot or cover item within 16 m and in line of sight lies in a zone that is
+     not drawn from the viewer's zone (the zone neighbour list in the level data must then be
+     extended);
+   - **LODs**: each item is tested with the LOD it would show at that distance, at every quality
+     level's LOD bias; a lower LOD may not open or close a sightline that the full model does not;
+   - **draw distance**: clutter beyond a quality level's draw distance is removed for that quality.
+     Items tagged as cover for a hiding spot, and every solid item, are never distance-culled; only
+     decor-only items may be;
+   - **instancing and batching** do not change geometry, so they are covered by testing the placed
+     meshes.
+The checks run in CI on the shipped level for Low, Medium and High, and on fixtures with one
+deliberate error each (a cover item in a culled zone, a LOD that opens a gap, a distance-culled
+cover item).
 
 ### D5. Lighting, materials and consistent AO
 - Materials: `MeshLambertMaterial` with an AO attribute on Low and Medium; `MeshStandardMaterial`
@@ -171,6 +191,8 @@ code, exported to glTF.
 - **Mouse**: big round ears, pink nose, whiskers, a long tail, grey-brown body; the player color on
   the scarf, ear insides and a small backpack. Clips: idle, run, crouch idle, crouch walk, jump,
   carry, caught, ghost.
+- **Bot marker**: bots wear a small antenna on the mouse's ear band (and on the seeker's hat), so
+  bots that share a color are still told apart (`add-solo-bots` D11).
 - **Seeker**: a chunky character of the seeker body size with a butterfly net; idle, walk, wind-up
   and swing clips. Its identity (proposed: a big ginger cat in a nightcap) is the owner's choice.
 - **Net**: wooden handle, metal hoop, cloth bag with a vertex wobble.
@@ -202,27 +224,43 @@ code, exported to glTF.
 | Clutter draw distance | 8 m | 14 m | 25 m |
 | Antialiasing | none | FXAA | MSAA |
 
-Auto starts at Medium on phones and High on desktops, and steps down one level if the median frame
-time over 5 s stays above 30 ms (at most twice, never up during a round).
+Auto starts at Medium on phones and High on desktops. It steps down one level when the frame rate
+stays **below 30 fps** for a sustained period: over a sliding 5 s window, the median frame time is
+above 33.3 ms. It skips the first 3 s after loading and after a quality change, steps down at most
+twice per session, and never steps up during a round.
 
 ### D9. Budgets: frame, memory and download
 **Frame budget on the reference phones (Medium):** at most 150 draw calls (Low 100), 300k visible
 triangles (Low 150k), 3k triangles per character, one shadow-casting light, no point lights; the
 `player-controls` frame-rate requirement with 10 players.
 
-**Memory budget, measured.** Memory is measured, not only estimated:
-- the build computes, per zone, the GPU bytes of geometry (vertex and index buffers after
-  decompression) and textures (compressed size for KTX2, width x height x 4 x 1.33 for WebP), and
-  the client stats overlay reports the same numbers for what is loaded;
-- on the reference phones, the prototype and the final level are measured with remote debugging:
-  Chrome on Android (the memory panel and `performance.measureUserAgentSpecificMemory` where
-  available) and Safari Web Inspector on the iPhone (the Memory timeline). Measurements are taken
-  after load and after a 3-minute round, with the result recorded in `docs/playtest.md`.
-- Budget on Medium: GPU textures at most 48 MB, geometry at most 40 MB, total tab memory at most
-  350 MB on the iPhone 11 and at most 400 MB on the Android reference, with no growth of more than
-  10% between minute 1 and minute 3 of a round (leak check). The prototype measures the real
-  numbers first. If the budget proves wrong, the owner and coordinator revise it at the prototype
-  gate, before the rest of the work.
+**Memory budget, measured.** Memory is accounted for properly and measured on the devices.
+
+*GPU accounting* (the build computes it per zone; the stats overlay computes it for what is
+actually uploaded, from the real formats and sizes):
+- textures: the uploaded format, not the file. A KTX2 texture transcoded to ASTC, ETC2 or BC counts
+  at that format's block size. If the device supports none, it counts at RGBA8. WebP and PNG count
+  as RGBA8. Mipmaps add a third. The palette texture counts once;
+- geometry: vertex and index buffers after meshopt decoding, including instance attributes, the AO
+  attribute, skinning weights and morph data;
+- render targets: the drawing buffer (width x height x render scale squared x 4 bytes, times the
+  MSAA sample count on High), depth and stencil, the FXAA target on Medium, and the shadow map
+  (1024 x 1024 x 4 bytes on Medium, 2048 x 2048 x 4 on High);
+- skinned characters: bone textures or uniforms for 10 characters.
+
+*Device measurement*: Chrome on Android through remote debugging (the memory panel and
+`performance.measureUserAgentSpecificMemory()` where available), and Safari Web Inspector's Memory
+timeline on the iPhone. Samples are taken every 10 s during a 10-player round:
+- **minute-1 sample**: the median of the samples from 50 s to 70 s after the round starts (after
+  loading, the first zone changes and the shader warm-up);
+- **minute-3 sample**: the median from 170 s to 190 s;
+- the leak check compares the two: growth of at most 10%.
+The results go into `docs/playtest.md`.
+
+*Budget on Medium*: GPU textures at most 48 MB, geometry at most 40 MB, render targets at most 24 MB,
+total tab memory at most 350 MB on the iPhone 11 and at most 400 MB on the Android reference. The
+prototype measures the real numbers first, and the owner and coordinator revise the budget at the
+prototype gate if it proves wrong.
 
 **Download gates in CI.** `npm run size:check` builds the client and fails when a budget in
 `size-budget.json` is exceeded. It covers every byte of a first visit:
@@ -236,7 +274,12 @@ triangles (Low 150k), 3k triangles per character, one shadow-casting light, no p
 The CI log prints a table per category, and the PR shows the difference from `main`.
 
 ### D10. Loading and fallback
-The lobby starts loading the manifest and the level's glTF files and shows progress. If a round
+Asset loading starts as soon as the player is likely to play, not only in the lobby:
+- when the "Play solo" panel opens (solo games skip the lobby and start at once);
+- when a direct room link (`/ABCD`) opens the join form;
+- when the lobby is shown (create room, join by code).
+The start screen itself loads nothing heavy. Loading is a single shared promise, so these entry
+points never load twice, and the progress shows in the solo panel, the join form and the lobby. If a round
 starts first, the client draws the collision boxes with a neutral material and swaps in the art
 when ready. Failed downloads retry twice and then keep the fallback.
 

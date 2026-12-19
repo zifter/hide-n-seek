@@ -2,16 +2,19 @@
 
 Implementation starts only after Codex Astra's plan review and the owner's approval of the game
 design. Group 1 is the kitchen prototype (design D13), shared with group 1 of `rich-house-art`.
-Groups 2-6 start only after the prototype gate (1.6).
+Groups 2-6 start only after the prototype gate (1.9).
 
 ## 1. Kitchen prototype (gate)
 
 - [ ] 1.1 Align the level data names in the bot level contract (navigation nodes and edges, move types, body permissions, carrier flag, hiding-spot tags, exposure, capacity, zones, lighting mood) with `redesign-house-level` and update design D4; verify by a review comment from the level-design worker on the PR and `openspec validate add-solo-bots --strict`
-- [ ] 1.2 Implement `validateBotLevel()` (design D4: walkable nodes, edge traversal with the shared physics per body, reachability, carrier routes, spot checks, zone symmetry) and run it in CI on the kitchen level data (the redesigned kitchen if available, otherwise a kitchen fixture over the current gray-box map); verify unit tests with one broken fixture per check, each failing with the named item
-- [ ] 1.3 Minimal bot core for the kitchen: the anonymous screen-filtered percept builder (D3) with shared 150 ms wobble windows in `src/shared/flaw.ts` (client switched to the same schedule), the bounded planner (D5), a normal seeker brain and a normal mouse brain; verify perception unit tests (wall, outside the view, brief glimpse under reaction time, wobble out of view, disguised prop indistinguishable) and the brain import restriction test
-- [ ] 1.4 Deterministic harness: fake clock, input log recording, replay with per-tick state hashes; verify a recorded kitchen round with 1 scripted human, 1 seeker bot and 3 mouse bots replays with identical hashes
-- [ ] 1.5 Full-loop cost test: a real `Room` DO in the workers pool with one WebSocket client and 9 bots on the kitchen level for a full round; verify it reports whole-tick median and p99, the bot share, DO wall time per round and storage writes, recorded in the PR
-- [ ] 1.6 Prototype gate: report the measured numbers, a short recorded play video (seeker and mouse view) and a re-estimate of groups 2-6 to the coordinator and owner; continue only after their approval, recorded in the PR
+- [ ] 1.2 Implement `validateBotLevel()` (design D4) with the physics sweeps run in CI and the contract stamp (level hash, physics hash, contract version) generated into the bundled level module, plus the start-time stamp check and structural checks in the Worker; run it on the kitchen level data (the redesigned kitchen if available, otherwise a kitchen fixture over the gray-box map); verify unit tests with one broken fixture per check, a CI failure when the physics constants change without a new stamp, and a Worker test that a stamp mismatch disables bots
+- [ ] 1.3 Minimal room integration: bots as room players created through a dev-only room option, driven from the real `tick()` through the human handlers, freeze without humans; verify DO tests that a bot's move, swing and disguise are accepted or rejected exactly as the same client messages
+- [ ] 1.4 Per-disguise flaw seed: stored with the disguise from the round RNG, sent in snapshots to clients that render the disguise, client wobble switched to `src/shared/flaw.ts`, and the room-level window cache (design D3); verify unit tests that the client and the percept builder get the same windows for a seed, and a DO test that the seed is not sent to recipients who do not render the disguise
+- [ ] 1.5 Timing instrumentation in the engine (advance, disguise settling, percepts, planning, brains, intents, snapshot building and sending), readable from tests and a dev-only endpoint; verify a DO test reads non-zero timings for each stage after a tick with bots and that the endpoint is absent from production builds
+- [ ] 1.6 Minimal bot core for the kitchen: the anonymous screen-filtered percept builder with deduplicated, budgeted wobble events (D3), the bounded planner (D5), a normal seeker brain and a normal mouse brain; verify perception unit tests (wall, outside the view, brief glimpse under reaction time, wobble out of view, one event per window, disguised prop indistinguishable) and the brain import restriction test
+- [ ] 1.7 Replay harness (D10): recorded inputs (human messages, connection events, timer events with firing times) separate from the expected intent trace; verify a recorded kitchen round with 1 scripted human, 1 seeker bot and 3 mouse bots replays with identical state hashes and intents, and that an altered brain reports the first diverging tick and bot
+- [ ] 1.8 Full-loop DO benchmark with the instrumentation: a real `Room` DO with one WebSocket client and 9 bots on the kitchen level for a full round; verify it reports whole-tick median and p99, the per-stage split, DO wall time per round and storage writes, recorded in the PR
+- [ ] 1.9 Prototype gate: report the measured numbers, a short recorded play video (seeker and mouse view) and a re-estimate of groups 2-6 to the coordinator and owner; continue only after their approval, recorded in the PR
 
 ## 2. Shared pieces
 
@@ -21,11 +24,11 @@ Groups 2-6 start only after the prototype gate (1.6).
 
 ## 3. Room engine integration
 
-- [ ] 3.1 Bots in rooms: create and remove, names and colors, capacity, replacement and bounded reservations (D11), host-only and lobby/results-only rules, throttles (D12); verify DO tests for every `game-rooms` bot scenario, including too many late joiners, a released reservation and bot setting spam
+- [ ] 3.1 Bots in rooms: create and remove, names, colors shared only among bots with the bot marker, joins into non-full rooms without replacement, replacement and bounded reservations in full rooms (D11), host-only and lobby/results-only rules, throttles (D12); verify DO tests for every `game-rooms` bot scenario, including thirteen records with 12 colors, a human taking a bot's color, too many late joiners, a released reservation and bot setting spam
 - [ ] 3.2 Atomic solo setup: `POST /api/rooms` with `solo`, settings stored with the room, applied in one turn when the creator joins (bots, seeker mode, round start, one state write), `nextRound` with settings applied or rejected as a whole; verify DO tests: creator never arrives (no bots, unused-room expiry), one write at solo start, a `nextRound` with invalid settings changes nothing
 - [ ] 3.3 Seeker modes and bot rotation; verify unit tests for every `round-lifecycle` "Seeker rotation" scenario plus "never the host" with other humans present
-- [ ] 3.4 Drive bots from `tick()` through the human handlers; verify the replay harness on the full engine: every bot intent appears in the input log as a client message and the replay is identical
-- [ ] 3.5 Precedence rules (D8): humans-only connection rules, freeze without humans, "no humans left" end with no points, grace before deadline, deadline before bot intents, reserved bots score then leave, cold restart restores bots and resets brains; verify DO tests for each row of the D8 table and each "Rounds with bots and offline humans" scenario
+- [ ] 3.4 Complete the bot driver for all roles and phases on the full engine; verify the replay harness: every bot intent appears in the expected trace as a client message, and replays of rounds with every role are identical
+- [ ] 3.5 Precedence rules (D8): timestamp order with the tie rank, humans-only connection rules, freeze without humans, "no humans left" end with no points, deadline before same-tick bot intents, the round continuing while bot mice remain (unchanged `checkEnd()`), reserved bots score then leave, cold restart restores bots and resets brains; verify DO tests for each row of the D8 table and each `round-lifecycle` bot scenario, plus delayed-advance tests: one advance covering several deadlines in both orders and exact ties gives the same result as advances on time
 
 ## 4. Brains
 
@@ -33,7 +36,7 @@ Groups 2-6 start only after the prototype gate (1.6).
 - [ ] 4.2 Mouse brain at all difficulties: spot claiming, crouch and disguise, stillness, flee, cheese runs with drop on danger; verify seeded tests: 5 mice pick 5 distinct spots, a mouse flees from an approaching scripted seeker, a mouse completes a cheese run when the seeker is far, a carrier never uses a jump edge
 - [ ] 4.3 Ghost brain; verify a test that a ghost bot's pranks respect both cooldowns and that it never stays within 1 m of a hiding hider for more than 2 s
 - [ ] 4.4 Golden runs: one seeded round per role and difficulty on the full level with pinned final hashes; verify they pass in CI and replay identically
-- [ ] 4.5 Rerun the full-loop cost test (1.5) on the full level with 9 bots; verify whole tick at most 5 ms median and 12 ms p99, bots at most 3 ms median, writes no more than for humans
+- [ ] 4.5 Rerun the full-loop cost test (1.8) on the full level with 9 bots; verify whole tick at most 5 ms median and 12 ms p99, bots at most 3 ms median, writes no more than for humans
 
 ## 5. Client
 

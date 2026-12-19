@@ -89,12 +89,31 @@ an opening at mouse height where the collision is solid.
 ### Requirement: Sightline validation against the level data
 A tool SHALL compare line of sight through collision boxes (what the server uses) with line of sight
 through art meshes (what players see), from the body points of every hiding spot to the seeker eye
-at every navigation node within 8 m. Each zone SHALL have at most 2% mismatching segments and each
+at every navigation node within 16 m. Each zone SHALL have at most 2% mismatching segments and each
 hiding spot at most 10%, and the report SHALL list the worst spots and items.
 
 #### Scenario: Catchable but invisible
 - **WHEN** a dense plant model hides a hiding spot from the seeker while the server's line of sight is free
 - **THEN** the segments count as mismatches and the spot appears in the report, failing CI if over the limit
+
+### Requirement: Visibility survives culling and LODs
+The sightline check SHALL use what a player at the viewer position actually draws at each quality
+level: only the viewer's zone and its neighbours, each item at the LOD for its distance, and clutter
+within the draw distance. Solid items and cover for hiding spots SHALL never be distance-culled. A
+hiding spot or cover item within 16 m and in line of sight SHALL never sit in a zone that is not
+drawn.
+
+#### Scenario: Cover in a culled zone
+- **WHEN** a hiding spot in the hallway is in line of sight 10 m from a kitchen node, but the hallway is not a neighbour of the kitchen in the level data
+- **THEN** the check fails and asks for the zone neighbour to be added
+
+#### Scenario: LOD opens a gap
+- **WHEN** a sofa's lowest LOD, shown at 12 m, removes the skirt that hides the gap under it
+- **THEN** the check fails for that LOD and names the item
+
+#### Scenario: Distance-culled cover
+- **WHEN** a basket that covers a hiding spot is marked as decor and would be culled at 8 m on Low
+- **THEN** the check fails and requires it to be marked as cover or solid
 
 ### Requirement: Lighting and shadows
 The level SHALL be lit by an ambient light, a warm sun with shadows (static shadow map on Medium,
@@ -158,22 +177,37 @@ per-file limit and the Workers Static Assets deploy limits, and report the diffe
 
 ### Requirement: Graphics quality setting
 The pause menu SHALL offer Auto, Low, Medium and High graphics quality, remembered on the device.
-Auto SHALL start at Medium on phones and High on desktops and step down one level when the median
-frame time over 5 s stays above 30 ms, at most twice per session and never upward during a round.
+Auto SHALL start at Medium on phones and High on desktops and step down one level when the frame
+rate stays below 30 fps (median frame time above 33.3 ms over a sliding 5 s window, ignoring 3 s
+after loading or a change), at most twice per session and never upward during a round.
 
 #### Scenario: Weak phone
 - **WHEN** a phone on Auto renders at a median of 40 ms per frame for 5 s
 - **THEN** the quality drops to Low and the setting shows "Auto (Low)"
+
+#### Scenario: Short spike
+- **WHEN** a phone on Auto drops below 30 fps for 2 s during a busy moment and then recovers
+- **THEN** the quality stays the same
 
 #### Scenario: Manual choice
 - **WHEN** a player chooses High on a desktop and reloads the page
 - **THEN** the game starts at High
 
 ### Requirement: Loading with a fallback
-Art SHALL start loading in the lobby with a visible progress indicator. If a round starts before
+Art SHALL start loading when the "Play solo" panel opens, when a direct room link opens the join
+form, or when the lobby is shown, whichever comes first, with one shared load and a visible
+progress indicator. If a round starts before
 the art is loaded, the client SHALL draw the level's collision boxes as a fallback and swap in the
 art when ready. A failed download SHALL be retried twice and then leave the fallback in place
 without blocking play.
+
+#### Scenario: Solo start
+- **WHEN** a player opens "Play solo", spends 10 s choosing settings and confirms
+- **THEN** the art has been loading for those 10 s, and the first round shows the loaded part at once
+
+#### Scenario: Direct link
+- **WHEN** a friend opens a room link and types a name on the join form
+- **THEN** the art starts loading while the form is shown
 
 #### Scenario: Slow network
 - **WHEN** a player on a slow connection joins just before the host starts

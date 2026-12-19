@@ -95,6 +95,10 @@ or from a prop observation that does not match any original prop place.
 - **WHEN** a disguised hider wobbles while it is outside the seeker bot's view
 - **THEN** the bot gets no wobble event
 
+#### Scenario: One event per window
+- **WHEN** a disguised hider in view wobbles once while a seeker bot's percept refreshes twice and the tick runs four times
+- **THEN** the bot gets exactly one wobble event for that window, and the window is computed once for the room
+
 #### Scenario: Same wobble for everyone
 - **WHEN** a human seeker and a seeker bot both look at the same disguised hider
 - **THEN** the human sees the wobble in the same 150 ms windows in which the bot may notice it
@@ -126,6 +130,16 @@ neighbours. If the contract fails, bots SHALL be unavailable and the UI SHALL sa
 #### Scenario: Invalid level at start
 - **WHEN** the Worker starts with level data that fails the contract
 - **THEN** the solo button and the lobby bot controls show that bots are unavailable, and no bot is created
+
+### Requirement: Level contract stamp
+The physics checks of the bot level contract SHALL run in CI and produce a stamp of the level data
+hash, the shared physics hash and the contract version. The Worker SHALL compare the stamp with the
+level and physics it bundles and run the structural checks at start; on a mismatch, bots SHALL be
+unavailable.
+
+#### Scenario: Physics changed without a new stamp
+- **WHEN** a change alters the shared movement constants but not the contract stamp
+- **THEN** CI fails, and a Worker built anyway finds the physics hash different from the stamp and disables bots
 
 ### Requirement: Bounded bot work
 Bot path searches, line-of-sight tests, candidate lists and memories SHALL have fixed caps per tick
@@ -187,13 +201,19 @@ difficulty.
 - **THEN** the easy bot reacts later and aims worse
 
 ### Requirement: Deterministic bots
-Given the same stored room state and the same input log (human messages with arrival times and
-ticks), the room SHALL produce the same state after every tick, including all bot decisions. Bot
-randomness SHALL come only from seeds derived from the room code, round and bot id.
+Given the same stored room state and the same recorded inputs (human messages with arrival times,
+connection events, and every timer event with its firing time), the room SHALL produce the same
+state and the same bot intents after every tick. Bot intents SHALL be recorded separately from the
+inputs as an expected trace. Bot randomness SHALL come only from seeds derived from the room code,
+round and bot id.
 
 #### Scenario: Replay
-- **WHEN** a recorded round with one human and five bots is replayed from its input log
-- **THEN** the state hash after every tick equals the recorded one
+- **WHEN** a recorded round with one human and five bots is replayed from its inputs
+- **THEN** the state hash and the regenerated bot intents after every tick equal the recorded state hashes and the expected intent trace
+
+#### Scenario: Divergence report
+- **WHEN** a brain change alters one bot's decision in a replayed round
+- **THEN** the replay test fails and names the first diverging tick and bot
 
 ### Requirement: Bots never keep a room alive
 Room emptiness, room expiry, host succession, grace periods and the all-offline rules SHALL count
