@@ -2,7 +2,7 @@
 // every harness screen renders in both languages without errors, swatches fit a 360 px phone.
 import { expect, test, type Page } from "@playwright/test";
 
-const SCREENS = ["title", "solo", "join", "lobby", "results", "pause", "reconnecting", "replaced", "failed"];
+const SCREENS = ["title", "friends", "settings", "solo", "join", "lobby", "results", "pause", "reconnecting", "replaced", "failed"];
 
 async function open(page: Page, query: string) {
   const errors: string[] = [];
@@ -23,7 +23,7 @@ test("no font file is requested", async ({ page }) => {
 
 test("display headings render at weight 900 in uppercase", async ({ page }) => {
   await open(page, "s=title");
-  const h = page.locator(".title");
+  const h = page.locator(".wordmark");
   await expect(h).toHaveCSS("font-weight", "900");
   await expect(h).toHaveCSS("text-transform", "uppercase");
 });

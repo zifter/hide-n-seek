@@ -11,9 +11,16 @@ export interface Settings {
   quality: QualitySetting;
   /** Dev stats overlay: draw calls, triangles, GPU memory by category. */
   showStats: boolean;
+  /** Interface sound volume 0..1 and mute (redesign-game-ui D9). */
+  volume: number;
+  muted: boolean;
+  /** Vibration on supported phones, on by default (D6). */
+  haptics: boolean;
+  /** Reduce motion: follow the system, or force on or off (D7). */
+  reduceMotion: "system" | "on" | "off";
 }
 
-export const DEFAULT_SETTINGS: Settings = { mouseSensitivity: 1, touchSensitivity: 1, invertY: false, toggleCrouch: false, showFps: false, quality: "auto", showStats: false };
+export const DEFAULT_SETTINGS: Settings = { mouseSensitivity: 1, touchSensitivity: 1, invertY: false, toggleCrouch: false, showFps: false, quality: "auto", showStats: false, volume: 0.7, muted: false, haptics: true, reduceMotion: "system" };
 const KEY = "nooks:settings";
 
 export function loadSettings(store: Pick<Storage, "getItem"> | null = safe()): Settings {
@@ -30,6 +37,10 @@ export function loadSettings(store: Pick<Storage, "getItem"> | null = safe()): S
       showFps: o.showFps === true,
       quality: o.quality === "low" || o.quality === "medium" || o.quality === "high" ? o.quality : "auto",
       showStats: o.showStats === true,
+      volume: typeof o.volume === "number" && Number.isFinite(o.volume) ? Math.max(0, Math.min(1, o.volume)) : 0.7,
+      muted: o.muted === true,
+      haptics: o.haptics !== false,
+      reduceMotion: o.reduceMotion === "on" || o.reduceMotion === "off" ? o.reduceMotion : "system",
     };
   } catch {
     return { ...DEFAULT_SETTINGS };

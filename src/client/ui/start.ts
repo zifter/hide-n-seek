@@ -1,7 +1,6 @@
 // Start screen (create room, join by code) and the join form (name, color) — game-rooms.
 import { PALETTE, ROOM } from "../../shared/constants";
 import { sanitizeName } from "../../shared/identity";
-import { normalizeRoomCode } from "../../shared/roomCode";
 import { getLang, LANGS, onLangChange, setLang, t } from "../i18n";
 import type { LookupResult } from "../net/api";
 import { clear, colorHex, h } from "./dom";
@@ -17,13 +16,6 @@ export function langSwitch(): HTMLElement {
   render();
   onLangChange(render);
   return wrap;
-}
-
-export interface StartHandlers {
-  create(): Promise<string | null>; // returns an error message key or null
-  join(code: string): Promise<string | null>;
-  /** Present when the server has bots: opens the solo panel. */
-  solo?: () => void;
 }
 
 export interface SoloHandlers {
@@ -103,62 +95,6 @@ export function soloPanel(root: HTMLElement, handlers: SoloHandlers): () => void
     unsub();
     off();
   };
-}
-
-export function startScreen(root: HTMLElement, handlers: StartHandlers): () => void {
-  let error = "";
-  let busy = false;
-  let codeValue = "";
-  const render = () => {
-    clear(root);
-    const code = h("input", { class: "code-input", maxlength: 4, autocomplete: "off", autocapitalize: "characters", spellcheck: "false", placeholder: t("start.codePlaceholder"), value: codeValue, "aria-label": t("start.joinByCode") }) as HTMLInputElement;
-    code.addEventListener("input", () => {
-      codeValue = code.value.toUpperCase();
-      code.value = codeValue;
-    });
-    const submitJoin = async (e: Event) => {
-      e.preventDefault();
-      const c = normalizeRoomCode(codeValue);
-      if (!c) {
-        error = t("start.badCode");
-        return render();
-      }
-      busy = true;
-      render();
-      const err = await handlers.join(c);
-      busy = false;
-      error = err ?? "";
-      if (err) render();
-    };
-    root.append(
-      h(
-        "div",
-        { class: "screen start" },
-        langSwitch(),
-        h("h1", { class: "title", text: t("app.title") }),
-        h("p", { class: "tagline", text: t("app.tagline") }),
-        h("button", {
-          type: "button",
-          class: "primary big",
-          disabled: busy,
-          text: busy ? t("start.creating") : t("start.create"),
-          onclick: async () => {
-            busy = true;
-            render();
-            const err = await handlers.create();
-            busy = false;
-            error = err ?? "";
-            if (err) render();
-          },
-        }),
-        h("form", { class: "join-code", onsubmit: submitJoin }, h("label", { text: t("start.joinByCode") }), code, h("button", { type: "submit", disabled: busy, text: t("start.join") })),
-        handlers.solo ? h("button", { type: "button", class: "big solo-entry", disabled: busy, text: t("start.solo"), onclick: handlers.solo }) : null,
-        error ? h("p", { class: "error", role: "alert", text: error }) : null,
-      ),
-    );
-  };
-  render();
-  return onLangChange(render);
 }
 
 export interface JoinFormOptions {

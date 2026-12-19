@@ -12,7 +12,11 @@ import { GameSocket, type ConnState } from "./net/socket";
 import { loadSettings, saveSettings, type Settings } from "./settings";
 import { clear, h } from "./ui/dom";
 import { renderConn, renderLobby, renderPause, renderResults, type ResultsHandlers } from "./ui/panels";
-import { joinForm, soloPanel, startScreen } from "./ui/start";
+import { joinForm, soloPanel } from "./ui/start";
+import { Router } from "./ui/router";
+import { titleScreen } from "./ui/screens/title";
+import { friendsScreen } from "./ui/screens/friends";
+import { settingsSheet } from "./ui/screens/settings";
 
 export interface AppOptions {
   plugins?: () => GamePlugin[];
@@ -26,21 +30,34 @@ export class App {
   current: RoomSession | null = null;
   settings: Settings = loadSettings();
 
+  /** Menu screens (title, friends) and their Back history (redesign-game-ui D2). */
+  readonly router: Router;
+
   constructor(
     private readonly root: HTMLElement,
     private readonly opts: AppOptions = {},
   ) {
-    window.addEventListener("popstate", () => this.route());
+    this.router = new Router(root);
+    window.addEventListener("popstate", (e) => {
+      // Back inside the menus goes back a menu screen; anything else re-routes by the URL.
+      if ((e.state as { menu?: string } | null)?.menu === undefined && this.router.screenName === "friends" && !DEEP_LINK_PATH.test(location.pathname)) {
+        this.router.back();
+        return;
+      }
+      this.route();
+    });
   }
 
-  route(): void {
+  route(error?: string): void {
     this.cleanup?.();
     this.cleanup = null;
+    this.router.clear();
     clear(this.root);
+    document.getElementById("boot")?.remove();
     const m = DEEP_LINK_PATH.exec(location.pathname);
     const code = m ? normalizeRoomCode(m[1]!) : null;
     if (code) void this.openRoom(code);
-    else this.showStart();
+    else this.showStart(error);
   }
 
   private go(path: string): void {
@@ -51,37 +68,60 @@ export class App {
   /** Bots are offered only when the server has them (BOTS_ENABLED and a matching level stamp). */
   private bots: boolean | null = null;
 
-  private showStart(): void {
-    const screen = h("div", { class: "screen-wrap" });
-    this.root.append(screen);
+  private showStart(error?: string): void {
     if (this.bots === null) {
       void features().then((f) => {
         this.bots = f.bots;
-        if (f.bots && this.root.contains(screen)) this.route();
+        if (f.bots && this.router.screenName === "title") this.route();
       });
     }
-    this.cleanup = startScreen(screen, {
-      ...(this.bots ? { solo: () => this.showSolo() } : {}),
-      create: async () => {
-        const r = await createRoom();
-        if ("error" in r) return r.error === "rate_limited" ? t("error.rateLimited") : r.error === "network" ? t("error.network") : t("error.generic");
-        this.session.setTicket(r.code, r.hostTicket);
-        this.go(`/${r.code}`);
-        return null;
-      },
-      join: async (code) => {
-        const l = await lookupRoom(code);
-        if (!l) return t("error.network");
-        if (!l.exists) return t("start.notFound");
-        this.go(`/${code}`);
-        return null;
-      },
-    });
+    this.router.show("title", () =>
+      titleScreen(
+        {
+          friends: () => this.showFriends(),
+          ...(this.bots ? { solo: () => this.showSolo() } : {}),
+          settings: () => this.openSettings(),
+        },
+        error,
+      ),
+    );
+  }
+
+  private showFriends(): void {
+    history.pushState({ menu: "friends" }, "", location.pathname);
+    this.router.show(
+      "friends",
+      () =>
+        friendsScreen({
+          back: () => history.back(),
+          create: async () => {
+            const r = await createRoom();
+            if ("error" in r) return r.error === "rate_limited" ? t("error.rateLimited") : r.error === "network" ? t("error.network") : t("error.generic");
+            this.session.setTicket(r.code, r.hostTicket);
+            this.go(`/${r.code}`);
+            return null;
+          },
+          join: async (code) => {
+            const l = await lookupRoom(code);
+            if (!l) return t("error.network");
+            if (!l.exists) return t("start.notFound");
+            this.go(`/${code}`);
+            return null;
+          },
+        }),
+      { push: true },
+    );
+  }
+
+  /** Settings from the title (redesign-game-ui D4.19); the pause overlay has its own entry. */
+  openSettings(): void {
+    this.router.open("settings", () => settingsSheet(this.settings, { change: (s) => this.saveSettings(s), close: () => this.router.close("settings") }));
   }
 
   /** Solo (add-solo-bots, kitchen pilot): the art starts loading when the panel opens (D10). */
   private showSolo(): void {
     this.cleanup?.();
+    this.router.clear();
     clear(this.root);
     const screen = h("div", { class: "screen-wrap" });
     this.root.append(screen);
@@ -166,9 +206,7 @@ export class App {
 
   private showStartWithError(msg: string): void {
     history.replaceState(null, "", "/");
-    this.route();
-    const p = this.root.querySelector(".screen.start");
-    p?.append(h("p", { class: "error", role: "alert", text: msg }));
+    this.route(msg);
   }
 
   private enterRoom(code: string, join: { name: string; color: number } | null, cb: { onJoined?: () => void; onJoinError?: (code: string, params?: Record<string, unknown>) => void } = {}): RoomSession {

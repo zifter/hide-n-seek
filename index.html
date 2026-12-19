@@ -1,13 +1,24 @@
 <!doctype html>
-<html lang="en">
+<html lang="ru">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <meta name="theme-color" content="#14101c" />
-    <title>Nooks</title>
+    <title>Норки · Nooks</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <!-- Boot splash (redesign-game-ui D4.1): painted before any script; the app removes it. -->
+    <style>
+      #boot{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;background:radial-gradient(ellipse at 50% 110%,#3a1f4d 0,#14101c 60%);font:900 16px "Arial Black","Avenir Next","Helvetica Neue","Segoe UI",Roboto,system-ui,sans-serif;text-transform:uppercase;color:#fff;z-index:100}
+      #boot .b{padding:14px;border:5px solid #14101c;border-radius:24px;background:#3a1f4d radial-gradient(circle,#ffe14d 0 4px,#ff7a1a 5px,transparent 7px) 0 0/26px 26px}
+      #boot .w{display:block;padding:6px 22px;border-radius:10px;background:#14101c;color:#ffe14d;font-size:clamp(52px,12vw,96px);line-height:1;-webkit-text-stroke:9px #14101c;paint-order:stroke fill;text-shadow:7px 7px 0 #ff2e88}
+      #boot .l{width:220px;height:20px;padding:3px;border:3px solid #ffe14d;border-radius:6px}
+      #boot .l i{display:block;height:100%;width:30%;background:repeating-linear-gradient(90deg,#ffe14d 0 10px,transparent 10px 13px);animation:bl 1.6s ease-in-out infinite alternate}
+      @keyframes bl{to{width:100%}}
+      @media (prefers-reduced-motion:reduce){#boot .l i{animation:none;width:60%}}
+    </style>
   </head>
   <body>
+    <div id="boot" role="status"><div class="b"><span class="w">Норки!</span></div><div class="l"><i></i></div><span>Готовим студию… · Getting ready…</span></div>
     <div id="app"></div>
     <script type="module" src="/src/client/main.ts"></script>
   </body>

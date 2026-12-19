@@ -40,11 +40,11 @@ describe("design tokens (redesign-game-ui D1, D13)", () => {
   });
 
   it("ships no font files and no @font-face", () => {
-    for (const f of ["tokens.css", "base.css", "hud.css"]) expect(readFileSync(new URL(`../../../src/client/ui/styles/${f}`, import.meta.url), "utf8")).not.toMatch(/@font-face|url\(/);
+    for (const f of ["tokens.css", "base.css", "hud.css", "show.css", "screens.css"]) expect(readFileSync(new URL(`../../../src/client/ui/styles/${f}`, import.meta.url), "utf8")).not.toMatch(/@font-face|url\(/);
   });
 
   it("keeps colors in tokens: component styles use no raw hex colors", () => {
-    for (const f of ["base.css", "hud.css"]) {
+    for (const f of ["base.css", "hud.css", "show.css", "screens.css"]) {
       const src = readFileSync(new URL(`../../../src/client/ui/styles/${f}`, import.meta.url), "utf8");
       expect(src.match(/#[0-9a-fA-F]{3,6}\b/g) ?? []).toEqual([]);
     }

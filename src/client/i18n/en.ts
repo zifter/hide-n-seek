@@ -215,6 +215,21 @@ export const en = {
   "pause.showStats": "Graphics stats",
   "settings.developer": "Developer (?debug=1)",
   "notice.qualityDown": "Graphics lowered to {q} to keep the show smooth",
+  "settings.title": "Settings",
+  "start.friends": "Go live with friends",
+  "title.onAir": "● Live tonight from the kitchen",
+  "friends.lead": "Open a studio and send friends the link, or enter their code",
+  "friends.paste": "You can paste the whole link",
+  "settings.close": "Close",
+  "settings.sound": "Sound",
+  "settings.volume": "Volume",
+  "settings.mute": "Mute",
+  "settings.haptics": "Haptics",
+  "settings.controls": "Controls",
+  "settings.reduceMotion": "Reduce motion",
+  "settings.rm.system": "System",
+  "settings.rm.on": "On",
+  "settings.rm.off": "Off",
 } as const;
 
 export type MessageKey = keyof typeof en;
