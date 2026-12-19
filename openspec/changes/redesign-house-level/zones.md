@@ -8,7 +8,8 @@ blocking; the art change may add or move it freely as long as D11 holds). Hiding
 around), **C** clever (needs attention: disguise clusters, mouse-only pockets, escape hatches),
 **R** risky (high and visible; safe only from a lazy seeker; always has a seeker perch).
 
-Tier: S = always open (2+ players), M = 5+ players, L = 8+ players.
+Tier: S = always open (2-5 players), M = 6+ players, L = 9+ players. All positions in
+`layout/level-layout.json` are world space; hiding spots there are `spots` with `kind: "hide"`.
 
 ---
 
@@ -19,7 +20,8 @@ Tier: S = always open (2+ players), M = 5+ players, L = 8+ players.
   counter with a deep sink under the north window.
 - **Clutter**: counter + sink 0.9, stove 0.9, east counter 0.9, wall cupboards 1.55-2.3, spice
   shelf 1.35, bread crate 0.45, icebox 1.7, dresser (plate rack 0.9, top 2.4), coal scuttle
-  0.45, table 0.75 with 4 chairs 0.45, step stool 0.6, bin 0.5, onion sack 0.35, radiator,
+  0.45, table 0.75 with 4 chairs 0.45, step stool 0.6, bin 0.5, onion sack 0.35, radiator (0.15 m
+  gap, sealed),
   mop bucket 0.4. Soft: rag rug, cat bowl, kettle, bread bin, jars of flour/sugar, tea towels,
   hanging pans, onion braid, calendar, broom, newspaper on a chair.
 - **Hiding**: O under the table; O behind the bin. C dresser plate rack (mug disguise among
@@ -33,7 +35,8 @@ Tier: S = always open (2+ players), M = 5+ players, L = 8+ players.
   the doorway (18 m).
 - **Disguise props**: mug ×4 (dresser, table), jar ×5 (counter, spice shelf), slipper ×2
   (warming by the stove).
-- **Cheese**: C1 on the counter by the stove (0.9 m).
+- **Cheese**: C1 on the counter by the stove (0.9 m); C4 on the kitchen table (0.75 m), which
+  replaced the dining-table spot (too close to the sunroom hole by the east route).
 - **Pranks**: 3 doors, pendant lamp, 11 props.
 - **Spawns**: hiders 1, 2, 3.
 
@@ -69,11 +72,13 @@ Tier: S = always open (2+ players), M = 5+ players, L = 8+ players.
 - **Landmarks**: the staircase pair: main stair up (east) and cellar stair down beside it,
   under a tall window; front door with stained glass.
 - **Clutter**: console table 0.8 with telephone and lamp, umbrella stand 0.6, coat stand 1.7,
-  shoe rack 0.45, radiator, newspaper stack 0.3, banister 1.1. Soft: runner rug, mirror,
+  shoe rack 0.45 (west wall, keeps the stair foot clear), radiator, newspaper stack 0.3, banister
+  1.1, full-height wall enclosing the main stair (no side entry past the tier door). Soft: runner rug, mirror,
   walking cane, hat on a hook, letters on the mat.
-- **Hiding**: O under the console. C among boots in the shoe rack (no disguise, but dark). R on
-  the stairs (seen from the landing and the front door).
-- **Exits**: front door (tier L), kitchen, mudroom, dining room, main stair (gate opens in M),
+- **Hiding**: O under the console. C among boots under the shoe rack by the west wall. R on the
+  console table by the telephone (umbrella stand perch).
+- **Exits**: front door (tier L), kitchen, mudroom, dining room, main stair (0.8 m landing at its
+  foot; gate opens in M),
   cellar stair. The north vestibule is the house's main chokepoint: four routes meet there.
 - **Seeker spawn**: (-4.6, 0, 3.0) facing north; 6 m prop-free circle.
 - **Pranks**: front door, console lamp.
@@ -108,18 +113,19 @@ Tier: S = always open (2+ players), M = 5+ players, L = 8+ players.
 - **Vertical**: chair 0.45 → table 0.75 (step, carrier-legal down).
 - **Exits**: hall door, wide arch to the living room, double door to the sunroom.
 - **Disguise props**: mug ×5, jar ×1.
-- **Cheese**: C4 on the table centre (0.75 m).
+- **Cheese**: none (the spot moved to the kitchen table).
 - **Pranks**: 2 doors, chandelier, 6 props. **Spawns**: hider 9.
 
 ### Sunroom (x 5..10, z -1..6)
 - **Landmarks**: glass walls; a stepped "plant theatre" of cacti; lemon tree in a pot; the
   **sunroom mouse hole** at the theatre's foot.
-- **Clutter**: two wicker chairs 0.45, wicker table 0.5, plant theatre 0.2/0.4/0.6, lemon pot
+- **Clutter**: two wicker chairs 0.45, wicker table 0.5, plant theatre 0.3/0.6 (two 0.45 m deep
+  levels), lemon pot
   0.5 (canopy 0.8-1.8 soft), birdcage stand 1.2, watering cans 0.35, seed trays 0.25. Soft:
   hanging baskets, a cat flap-sized vent, sun hat, gardening gloves.
 - **Hiding**: O behind the lemon pot. C plant theatre among cacti; C behind the watering cans.
   R on the wicker table in the middle of the glass room.
-- **Vertical**: plant theatre steps 0.2 each (no jumps).
+- **Vertical**: plant theatre steps 0.3 each (no jumps, carrier-legal).
 - **Exits**: living room door, dining double door, garden door and vent (tier L).
 - **Hole**: `hole-sunroom` (9.6, 0, 5.5).
 - **Disguise props**: cactus ×6, jar ×1. **Pranks**: 2-3 doors, lantern, 7 props.
@@ -131,7 +137,8 @@ Tier: S = always open (2+ players), M = 5+ players, L = 8+ players.
 
 ### Boiler cellar (x -10..-1, z -1..6)
 - **Landmarks**: the glowing boiler; coal chute light from the bulkhead.
-- **Clutter**: boiler 1.8, coal bin 0.6, coal sacks 0.35, potato bins 0.5, old mangle 0.6,
+- **Clutter**: boiler 1.8, coal bin 0.6, coal sacks 0.35, potato bins 0.5 (moved east to keep
+  the bulkhead door clear), old mangle 0.6,
   pillar, crate stair (0.3 rises) up to the pantry slot, hall stair, bulkhead stair (tier L).
   Soft: pipes on the ceiling, cobwebs, a broken chair, paint tins, sledge, jam-jar boxes.
 - **Hiding**: O behind the boiler; O in the potato bins. C on the crate stair under the slot.
@@ -153,18 +160,19 @@ Tier: S = always open (2+ players), M = 5+ players, L = 8+ players.
 
 ---
 
-## Upper floor (y = 3.0, ceiling 2.6 m) — tier M
+## Upper floor (y = 3.0, ceiling 2.6 m) — landing, bedroom, spare room tier M; bathroom and sewing room tier L
 
 ### Landing (x -6..-1, z -1..6)
-- **Landmarks**: banister over the stairwell (looks down to the front door); attic stair.
-- **Clutter**: linen chest 0.5, fern stand 0.6, hall chair 0.45, photo table 0.7, railings
-  1.1. Soft: runner, family photos, a basket of clothes pegs.
+- **Landmarks**: banister over the stairwell (looks down to the front door); attic stair behind
+  a full-height wall with its own door (tier L).
+- **Clutter**: linen chest 0.5, fern stand 0.6, hall chair 0.45, photo table 0.7, railing 1.1,
+  attic stair wall. Soft: runner, family photos, a basket of clothes pegs.
 - **Hiding**: O behind the linen chest. C behind the fern stand in the corner. R on the photo table (chair perch).
 - **Exits**: main stair, bathroom, sewing room, bedroom, spare room, attic stair (tier L).
 - **Sightline**: over the stairwell to the hall.
 - **Pranks**: 4-5 doors, sconce.
 
-### Bathroom (x -10..-6, z -1..6)
+### Bathroom (x -10..-6, z -1..6) — tier L
 - **Landmarks**: claw-foot tub; laundry chute hatch.
 - **Clutter**: tub 0.6, bath-salt shelves 0.45/0.9, WC 0.45, pedestal sink 0.85, towel rail,
   hamper 0.6, scale, bath stool 0.45. Soft: rubber duck, toothbrush mug, soap, bath mat,
@@ -175,7 +183,7 @@ Tier: S = always open (2+ players), M = 5+ players, L = 8+ players.
 - **Exits**: landing door, pipe gap to the sewing room (mouse), laundry chute (mouse, down).
 - **Disguise props**: jar ×3. **Pranks**: door, bulb, 3 jars.
 
-### Sewing room (x -10..-4, z -8..-1)
+### Sewing room (x -10..-4, z -8..-1) — tier L
 - **Landmarks**: treadle sewing machine; dress form with a half-made dress.
 - **Clutter**: machine table 0.75, chair 0.45, dress form 1.5, ironing board 0.85, basket
   0.45, yarn baskets 0.3, bookcase 0.4/0.8, armchair 0.45, fabric pile 0.35, pattern trunk
@@ -191,12 +199,12 @@ Tier: S = always open (2+ players), M = 5+ players, L = 8+ players.
 - **Landmarks**: brass bed with a quilt; chimney breast; wardrobe with a mirror.
 - **Clutter**: bed (0.45 m clearance, top 0.75), bed bench 0.45, nightstands 0.6 with books
   0.3, wardrobe 2.1, chest of drawers 0.9, rocker 0.45, vanity 0.75 and stool, hat-box stack
-  0.3/0.6/0.9, chimney breast. Soft: chamber pot, slippers, alarm clock, knitting, quilts.
+  0.3/0.6/0.9 (0.4 m per level), chimney breast. Soft: chamber pot, slippers, alarm clock, knitting, quilts.
 - **Hiding**: O under the bed (crouch sweep). C slippers by the bed (slipper disguise); C
   hat-box stack. R among the pillows (bed bench perch).
 - **Vertical**: books 0.3 → nightstand 0.6 → bed 0.75; stool → vanity; hat boxes in steps.
   Chimney chase: lands from the attic, continues down to the living room (one-way).
-- **Exits**: landing, sewing room, spare room, chimney chase down.
+- **Exits**: landing, spare room, chimney chase down; sewing room door in tier L.
 - **Disguise props**: slipper ×3, book ×2, mug ×1.
 - **Cheese**: C6 on the nightstand (0.6 m) (tier M).
 - **Pranks**: 3 doors, bedside lamp, 6 props.
@@ -218,7 +226,7 @@ Tier: S = always open (2+ players), M = 5+ players, L = 8+ players.
 - **Roof**: the seeker walks upright where the roof is ≥ 1.0 m (z -5.9..3.9), crouches in the
   0.6-1.0 m bands, and cannot enter the eaves (< 0.6 m, about 0.9 m deep), which the net
   sweeps from the crouch band.
-- **Clutter**: trunks 0.5, suitcase tower 0.3/0.6/0.9, old wardrobe 1.5, dress form, rolled
+- **Clutter**: trunks 0.5, suitcase tower 0.3/0.6/0.9 (0.4 m per level), old wardrobe 1.5, dress form, rolled
   carpets 0.35, Christmas boxes 0.6, rocking horse 0.6, crate of books 0.3, water tank 1.2,
   chimney, leaning mattress 1.2, gramophone 0.6, broken chairs 0.9, birdcage 0.6. Soft:
   lampshades, picture frames, a sewing dummy head, hat boxes, a moth-eaten fur coat.
@@ -237,12 +245,13 @@ Tier: S = always open (2+ players), M = 5+ players, L = 8+ players.
 ### Garden (x -14..14, z 6..20)
 - **Landmarks**: apple tree; washing line with sheets; vegetable beds; the shed.
 - **Clutter**: porch deck 0.2 with rocker and cactus pots, rain barrel 1.2, cellar bulkhead,
-  woodpile 1.2 with two 0.42 m mouse tunnels, cabbage/carrot/strawberry beds 0.4, sheets
+  woodpile 1.2 (four log blocks, two 0.42 m tunnels under 0.45 m roofs, 2.0 and 2.4 m long),
+  cabbage/carrot/strawberry beds 0.4, sheets
   0.4-1.8, birdbath 0.8 with a flowerpot 0.4, wheelbarrow (0.45 clearance), compost 1.2, cold
   frame 0.5, bench 0.45, gnome line-up 0.35, hedges 1.2, picket fence at the bounds. Soft:
   fallen apples, garden hose, watering can, snail shells, stepping stones, clothes pegs.
 - **Hiding**: O behind the rain barrel; O among the cabbages; O under the wheelbarrow. C
-  woodpile tunnels (2 m, open both ends); C cactus pots on the porch; C behind the sheets. R
+  woodpile tunnels (open both ends, the net reaches the middle from either end); C cactus pots on the porch; C behind the sheets. R
   on the birdbath rim.
 - **Exits to the house**: front door, back door with cat flap, sunroom door, sunroom vent,
   bulkhead to the cellar.
@@ -252,7 +261,7 @@ Tier: S = always open (2+ players), M = 5+ players, L = 8+ players.
 ### Shed (x 6..11, z 13..18)
 - **Landmarks**: potting bench under a cobwebbed window; seed shelves.
 - **Clutter**: potting bench 0.9 with a bucket 0.45, seed shelves 0.45/0.9/1.35 (top 2.5),
-  flowerpot stack 0.3/0.6/0.9, mower 0.5, compost sacks 0.5. Soft: rakes and hoes on the wall,
+  flowerpot stack 0.3/0.6/0.9 (0.4 m per level, rising toward the shelves), mower 0.5, compost sacks 0.5. Soft: rakes and hoes on the wall,
   twine, seed packets, a lantern.
 - **Hiding**: O behind the mower. C seed jars on the shelf; C at the back gap. R on the potting
   bench.

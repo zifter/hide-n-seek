@@ -21,26 +21,34 @@ approves the layout before implementation starts.
   (boiler room + jam cellar), ground floor (kitchen, pantry, mudroom, hall with two stairs,
   living room, dining room, sunroom), upper floor (landing, bathroom, sewing room, bedroom,
   spare room with a dollhouse), attic under the roof, and a garden with a shed. 17 zones,
-  about 180 furniture pieces (about 700 collider boxes after compilation, budget 1,500), 72 hiding
-  spots in three quality tiers, 77 disguise props, 19 doors and 16 lamps for ghost pranks.
-- **Play area scales with player count**: tier S (2-4 players) opens the ground floor and the
-  cellar; tier M (5-7) adds the upper floor; tier L (8-10) adds the attic, the garden and the
-  shed. Closed areas are behind solid gates (closed doors). The tier is fixed at round start,
-  like the seeking length.
+  187 furniture instances (about 750 collider boxes after compilation, budget 1,500), 72 hiding
+  spots in three quality tiers, 77 disguise props, 19 doors, 16 lamps and 17 windows.
+- **Play area scales with player count**: tier S (2-5 players) opens the ground floor and the
+  cellar; tier M (6-8) adds the landing, bedroom and spare room; tier L (9-10) adds the bathroom,
+  sewing room, attic, garden and shed. Closed areas are behind solid gates (closed doors), and
+  gated stairs are enclosed so they cannot be entered from the side. The tier is fixed at round
+  start. With these boundaries a seeker can visit every open hiding spot once and still keep
+  29-50% of the unchanged D19 seeking time.
 - **Fairness and traversal rules** the level must pass, checked by an automated level
-  validator in CI: everything a hider can reach is catchable by the net from somewhere the
-  seeker can stand; under-furniture gaps are either too low for anyone or high enough for a
-  crouched seeker to sweep; mouse-only gaps are 0.40-0.44 m wide; carrier routes need no
+  validator in CI that uses exact geometry and the shared physics: everything a standing,
+  crouched or disguised hider can reach is catchable by the net from somewhere the seeker can
+  stand; under-furniture gaps are either at most 0.20 m (below the 0.22 m crouched mouse) or at
+  least 0.45 m (a crouched seeker sweeps under them); mouse-only gaps are 0.40-0.44 m wide; carrier routes need no
   jumps; required hops are at most 0.5 m; no area traps a hider.
 - **Cheese and holes**: 8 cheese spots in exposed but varied places (counter, flour sacks,
-  hearth, dining table, coal bin, nightstand, potting bench, attic trunk) and 2 mouse holes
+  hearth, kitchen table, coal bin, nightstand, potting bench, attic trunk) and 2 mouse holes
   (sunroom and jam cellar) on different floors. The old "8 m straight line" rule is replaced by
-  a carrier-route rule (10-40 m along walkable paths), which is what actually matters across
-  floors.
-- **Level description format**: a versioned `LevelDef` (zones, floors, colliders, furniture
-  groups with art keys, openings, gates, stairs, spots, hiding spots, nav graph) compiled into
-  the existing runtime `GameMap` boxes. The art change (`rich-house-art`) dresses the same
-  file; the solo bots change (`add-solo-bots`) can reuse the nav graph.
+  a carrier-route rule (10-40 m to the nearest hole from every legal exit), which is what
+  actually matters across floors.
+- **Level description format**: a versioned `LevelDef` with world-space positions, aligned with
+  the bots contract (`add-solo-bots` D4) and the art dressing (`rich-house-art` D4/D7): disjoint
+  3D zones with neighbours and mood, furniture instances with art id, variant, transform and
+  collider links, windows, lamps, spots with tags, exposure, capacity, cover and node, and a
+  directed nav graph with bodies and a carrier flag. It compiles into the runtime `GameMap`.
+- **Kitchen pilot first**: the kitchen is built end to end (types, compiler subset, broadphase,
+  validator, playtest) together with the #7 bots and art prototypes before any other room.
+- **Estimate**: about 4.5-6.5 engineer-weeks for the level alone (design D14), revised at the
+  kitchen pilot gate.
 - **Spatial index** for collision and line of sight, because the box count grows by an order
   of magnitude.
 
@@ -85,8 +93,7 @@ None.
 
 ## Open Questions (owner)
 
-1. Approve play-area tiers (S/M/L by player count), or always open the whole house?
+1. Approve play-area tiers (S 2-5, M 6-8, L 9-10 players), or always open the whole house?
 2. Approve replacing the straight-line 8 m cheese-to-hole rule with the 10-40 m carrier-route
    rule?
-3. Is the garden best in tier L (current plan, keeps the 5-7 player search tight) or in tier M
-   together with the upper floor?
+3. Is the garden best in tier L (current plan, keeps the 6-8 player search compact) or in tier M?

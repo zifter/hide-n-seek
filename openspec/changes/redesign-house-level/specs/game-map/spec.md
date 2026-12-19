@@ -54,14 +54,14 @@ shortest such route to the nearest hole SHALL be 10-40 m long. Each tier SHALL h
 of its zone.
 
 #### Scenario: Carrier route
-- **WHEN** a carrier, who cannot jump, leaves any cheese spot
-- **THEN** they can reach either mouse hole by walking, crouching, dropping down and passing
-  mouse-only gaps
+- **WHEN** a carrier, who cannot jump, leaves any cheese spot by any edge they can drop from
+- **THEN** they can reach either mouse hole by walking, crouching, stepping up at most 0.3 m,
+  dropping down and passing mouse-only gaps
 
 #### Scenario: Route length check
-- **WHEN** the level data is validated
-- **THEN** every cheese spot's shortest carrier route to its nearest hole is between 10 m and
-  40 m
+- **WHEN** the level data is validated for each tier
+- **THEN** every open cheese spot's shortest carrier route to its nearest hole, over all legal
+  exits and checked with the shared physics, is between 10 m and 40 m
 
 #### Scenario: Cheese only in open zones
 - **WHEN** the server places the 3 cheese pieces in a tier S round
@@ -80,13 +80,13 @@ distinct hider spawn point.
 
 ### Requirement: Play area scales with player count
 The level SHALL define three play-area tiers chosen by the number of players in the round when
-the hiding phase starts: tier S for 2-4 players (ground floor and cellar), tier M for 5-7
-players (adds the upper floor) and tier L for 8-10 players (adds the attic, the garden and the
-shed). Zones that the tier does not open SHALL be closed by solid gates that block movement
-and line of sight for players.
+the hiding phase starts: tier S for 2-5 players (ground floor and cellar), tier M for 6-8
+players (adds the landing, bedroom and spare room) and tier L for 9-10 players (adds the
+bathroom, sewing room, attic, garden and shed). Zones that the tier does not open SHALL be
+closed by solid gates that block movement and line of sight for players.
 
 #### Scenario: Four players
-- **WHEN** a round starts with 4 players
+- **WHEN** a round starts with 5 players
 - **THEN** the stair door and the exterior doors are closed and nobody can walk upstairs or
   into the garden
 
@@ -94,13 +94,22 @@ and line of sight for players.
 - **WHEN** a ghost flies toward a closed zone
 - **THEN** it passes the gate, and its pranks there have no effect on players
 
+### Requirement: Gates cannot be bypassed
+A gated stair or room SHALL NOT be enterable from the side: no hop from any surface next to a
+gated stair, and no mouse-only passage, SHALL lead into a zone that the round's tier closes.
+
+#### Scenario: No side entry onto a gated stair
+- **WHEN** a hider in a tier S round hops from the cellar stair or a nearby surface toward the
+  main stair above its closed door
+- **THEN** the enclosing wall stops them
+
 ### Requirement: Tier fixed for the round
 The server SHALL store the tier in the round, send it to clients with the round, and keep it
 until the round ends. Client collision, the net preview and server checks SHALL use the same
 gates for that tier.
 
 #### Scenario: Player joins mid-round
-- **WHEN** a seventh player joins during a tier M round that started with 6 players
+- **WHEN** a ninth player joins during a tier M round that started with 8 players
 - **THEN** the round keeps tier M until it ends
 
 #### Scenario: Gate agrees on both sides
@@ -108,22 +117,27 @@ gates for that tier.
 - **THEN** the server also treats the gate as solid for movement and line of sight
 
 ### Requirement: Every reachable spot is catchable
-For every place a hider can stand, including places reachable only by a well-timed jump, thin
-rails and mouse-only spaces, there SHALL be a place the seeker can stand or crouch, reachable
-by walking, steps and hops of at most 0.5 m, from which the shared net sweep catches a hider
-standing there.
+For every place a hider can occupy, including places reachable only by a well-timed jump, thin
+rails, lanes of any width and mouse-only spaces, and for each hider body (standing mouse,
+crouched mouse, and each disguise prop box), there SHALL be a place the seeker can stand or
+crouch, reachable by walking, steps and hops of at most 0.5 m, from which the shared net sweep
+catches that body there.
 
 #### Scenario: High shelf
 - **WHEN** a hider stands on a 1.35 m pantry shelf
 - **THEN** the seeker can step onto the step ladder and catch them from there
+
+#### Scenario: Disguised hider on a shelf
+- **WHEN** a hider disguised as a jar stands on the bottom pantry shelf
+- **THEN** the seeker catches the jar box with the net from the pantry floor
 
 #### Scenario: Validator rejects a safe spot
 - **WHEN** a level change creates a standable spot that no seeker position can sweep
 - **THEN** the level check fails in CI and names the spot
 
 ### Requirement: Clearances and out-of-reach heights
-Gaps under furniture SHALL be either at most 0.25 m high or at least 0.45 m high, unless no
-point under them is more than 0.6 m from an open edge. Surfaces meant to be out of reach SHALL
+Gaps under furniture SHALL be either at most 0.20 m high (lower than a crouched mouse) or at
+least 0.45 m high, unless no point under them is more than 0.6 m from an open edge. Surfaces meant to be out of reach SHALL
 be more than 1.05 m above every neighbouring standable surface.
 
 #### Scenario: Under the bed
@@ -163,18 +177,30 @@ at least 0.8 m wide that guides a player into them.
 - **WHEN** the seeker walks into the crack behind the kitchen dresser
 - **THEN** the seeker is stopped and the net can still reach through the crack
 
-### Requirement: Level description and validation
-The level SHALL be described by one versioned level definition (floors, zones, tiers,
-furniture with footprints and art keys, openings, gates, stairs, cheese spots, holes, spawns,
-hiding spots and a navigation graph) that is compiled into the map geometry used by client
-collision, the client's net preview and server line of sight. An automated level check SHALL
-run in CI and verify the requirements of this capability, and the compiled level SHALL stay
-within 1,500 collider boxes per tier.
+### Requirement: Level description
+The level SHALL be described by one versioned level definition with world-space positions,
+in the format of design D10 (zones with disjoint 3D bounds and neighbours, furniture instances
+with art and collider links, openings, spots with bot and art fields, and a directed navigation
+graph). It SHALL be compiled into the map geometry used by client collision, the client's net
+preview and server line of sight.
 
 #### Scenario: Same geometry everywhere
 - **WHEN** the level is compiled for a tier
 - **THEN** the client and the server use the identical list of boxes, including closed gates
 
+#### Scenario: Every node in one zone
+- **WHEN** the level data is validated
+- **THEN** every nav node and spot lies in exactly one zone and zone neighbours are symmetric
+
+### Requirement: Level check in CI
+An automated level check SHALL run in CI, verify the requirements of this capability with the
+shared physics and exact geometry, and record the level hash. The compiled level SHALL stay
+within 1,500 collider boxes per tier.
+
 #### Scenario: Collider budget
 - **WHEN** the level is compiled for tier L
 - **THEN** it produces at most 1,500 collider boxes
+
+#### Scenario: Thin lane is sampled
+- **WHEN** a level change leaves a 0.08 m wide lane where a hider can stand
+- **THEN** the level check samples that lane and checks that it is catchable
