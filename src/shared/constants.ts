@@ -222,14 +222,19 @@ export interface BotDifficultyRow {
    * `clever` and `risky`.
    */
   spotChoice: "nearest5" | "exposure" | "best";
+  /** Seeker search style: chance to sweep the net at a checked spot (else it only looks), and how long it lingers there. */
+  sweepChance: number;
+  lingerMs: number;
+  /** Seeker search order: obvious spots first, any, or clever spots first. */
+  searchOrder: "obvious" | "any" | "clever";
 }
 
 export const BOTS = {
   maxBots: 9,
   difficulty: {
-    easy: { reactionMs: 900, viewRange: 8, aimErrorDeg: 20, checkedSpotMemoryMs: 20_000, wobbleNotice: 0.1, misplacedNoticePerS: 0.02, fleeDistance: 3, calmBeforeCheeseMs: 40_000, spotChoice: "nearest5" },
-    normal: { reactionMs: 500, viewRange: 12, aimErrorDeg: 10, checkedSpotMemoryMs: 45_000, wobbleNotice: 0.35, misplacedNoticePerS: 0.06, fleeDistance: 5, calmBeforeCheeseMs: 25_000, spotChoice: "exposure" },
-    hard: { reactionMs: 250, viewRange: 16, aimErrorDeg: 4, checkedSpotMemoryMs: 90_000, wobbleNotice: 0.7, misplacedNoticePerS: 0.12, fleeDistance: 7, calmBeforeCheeseMs: 12_000, spotChoice: "best" },
+    easy: { reactionMs: 900, viewRange: 8, aimErrorDeg: 20, checkedSpotMemoryMs: 20_000, wobbleNotice: 0.1, misplacedNoticePerS: 0.02, fleeDistance: 3, calmBeforeCheeseMs: 40_000, spotChoice: "nearest5", sweepChance: 0.45, lingerMs: 2_000, searchOrder: "obvious" },
+    normal: { reactionMs: 500, viewRange: 12, aimErrorDeg: 10, checkedSpotMemoryMs: 45_000, wobbleNotice: 0.35, misplacedNoticePerS: 0.06, fleeDistance: 5, calmBeforeCheeseMs: 25_000, spotChoice: "exposure", sweepChance: 0.8, lingerMs: 1_100, searchOrder: "any" },
+    hard: { reactionMs: 250, viewRange: 16, aimErrorDeg: 4, checkedSpotMemoryMs: 90_000, wobbleNotice: 0.7, misplacedNoticePerS: 0.12, fleeDistance: 7, calmBeforeCheeseMs: 12_000, spotChoice: "best", sweepChance: 1, lingerMs: 700, searchOrder: "clever" },
   } as Record<"easy" | "normal" | "hard", BotDifficultyRow>,
   /** D5 caps. */
   astarExpansions: 2_000,

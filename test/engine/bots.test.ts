@@ -76,6 +76,9 @@ describe("bots in rooms (add-solo-bots 1.3)", () => {
       b.tick(t);
       b.drain();
       for (const rec of a.bots.trace.splice(0)) {
+        // A prank's target is drawn from the room RNG, which the twin cannot share: ghost pranks
+        // are checked against the cooldown rules in the ghost brain tests instead.
+        if (rec.msg.t === "prank") continue;
         b.handle(rec.at, rec.bot, rec.msg);
         const answer = b.drain().find((o) => "to" in o && o.to === rec.bot && (o.msg.t === "error" || o.msg.t === "correction"));
         const result = !answer || !("msg" in answer) ? "ok" : answer.msg.t === "error" ? answer.msg.code : `correction:${(answer.msg as { reason: string }).reason}`;
