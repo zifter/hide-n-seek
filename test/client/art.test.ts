@@ -4,7 +4,7 @@ import { artLoadStarts, loadArt, resetArtLoad, type ArtPack } from "../../src/cl
 import { makePropModel } from "../../src/client/art/dress";
 import { Avatar } from "../../src/client/game/avatar";
 import type { AvatarKit } from "../../src/client/art/dress";
-import { makeMouse, makeSeeker } from "../../src/client/art/characters";
+import { makeGhost, makeMouse, makeSeeker } from "../../src/client/art/characters";
 
 /** A tiny art pack: two jar variants as differently colored boxes. */
 function fakePack(): Pick<ArtPack, "parts" | "manifest"> {
@@ -39,7 +39,7 @@ function meshes(o: THREE.Object3D): THREE.Mesh[] {
 describe("variant identity of props and disguises (rich-house-art D7)", () => {
   it("a disguise renders the same model, variant, scale and material as the real prop, apart from the flaw", () => {
     const pack = fakePack();
-    const kit: AvatarKit = { mouse: (c, b) => makeMouse(c, b), seeker: (c, b, n) => makeSeeker(c, b, n), prop: (k, v) => makePropModel(pack, k, v, false), cheese: () => new THREE.Group() };
+    const kit: AvatarKit = { mouse: (c, b) => makeMouse(c, b), seeker: (c, b, n) => makeSeeker(c, b, n), ghost: (c, b) => makeGhost(c, b), prop: (k, v) => makePropModel(pack, k, v, false), cheese: () => new THREE.Group() };
     for (const variant of ["a", "b"]) {
       const real = makePropModel(pack, "jar", variant, false);
       const av = new Avatar("h1", "Mouse", 0, "mouse", kit);

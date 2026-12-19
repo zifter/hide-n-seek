@@ -12,12 +12,15 @@ import type { LevelDef } from "../../shared/level/types";
 import type { GameMap, Vec3 } from "../../shared/map";
 import type { SceneParts } from "../game/scene";
 import type { ArtPack } from "./assets";
-import { makeMouse, makeSeeker, type CharacterRig } from "./characters";
+import { makeNet } from "../game/net";
+import { makeGhost, makeMouse, makeSeeker, type CharacterRig } from "./characters";
 import type { QualityParams } from "./quality";
 
 export interface AvatarKit {
   mouse(color: number, bot: boolean): CharacterRig;
+  /** The cat seeker; with `net` null it gets the art net (makeNet). */
   seeker(color: number, bot: boolean, net: THREE.Group | null): CharacterRig;
+  ghost(color: number, bot: boolean): CharacterRig;
   /** The same model, variant, scale and material as a real prop of that kind (D7). */
   prop(kind: PropKind, variant: string): THREE.Object3D;
   cheese(): THREE.Object3D;
@@ -471,7 +474,8 @@ export function dressLevel(def: LevelDef, map: GameMap, pack: ArtPack, q: Qualit
   const cheeseItem = pack.manifest.items["cheese"];
   const kit: AvatarKit = {
     mouse: (color, bot) => makeMouse(color, bot),
-    seeker: (color, bot, net) => makeSeeker(color, bot, net),
+    seeker: (color, bot, net) => makeSeeker(color, bot, net ?? makeNet()),
+    ghost: (color, bot) => makeGhost(color, bot),
     prop: (kind, variant) => propModel(kind, variant),
     cheese: () => {
       const g = new THREE.Group();
