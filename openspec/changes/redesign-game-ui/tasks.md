@@ -171,7 +171,7 @@ Gates (design D16), checked before the task starts and recorded in its PR:
   animations at once in a round and 20 on the title; reduced motion through `emulateMedia` and through the setting
   (only opacity keyframes of at most 150 ms in `document.getAnimations()`), long names in pills and
   the feed; verify the `test:ui` job
-  - Done: `test/ui/rounds.spec.ts` (4x CPU throttling: starburst setup ≤ 4 ms throttled, no frame over 50 ms, ≤ 16 animations; title ≤ 20; reduced motion via the system and the setting: opacity only, ≤ 150 ms, no confetti).
+  - Done: `test/ui/rounds.spec.ts` (4x CPU throttling: starburst setup ≤ 8 ms throttled (the 2 ms p95 budget × 4; CI machines differ, the real budget is measured on phones in 3.9), no frame over 50 ms, ≤ 16 animations; title ≤ 20; reduced motion via the system and the setting: opacity only, ≤ 150 ms, no confetti).
 - [ ] 3.9 HUD and phase-moment frame cost on the reference phones with a production build and
   `?debug=1` over a 3-minute round with catches; verify from `__nooksDebug.hudStats()` per tag
   (no moment, catch, caught, round end): HUD at most 0.5 ms median, moments at most 1.0 ms median
