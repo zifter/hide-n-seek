@@ -23,6 +23,7 @@ export class Hud {
   private rotate: HTMLElement;
   private center: HTMLElement;
   private fps: HTMLElement;
+  private loading: HTMLElement;
   private stats: HTMLElement;
   private actionsKey = "";
   private actionEls = new Map<string, { root: HTMLElement; label: HTMLElement; badge: HTMLElement; icon: SVGSVGElement }>();
@@ -46,12 +47,14 @@ export class Hud {
     this.rotate.append(icon("rotate"), h("span", {}));
     this.center = h("div", { class: "hud-center", hidden: true });
     this.fps = h("div", { class: "hud-fps", hidden: true });
+    this.loading = h("div", { class: "bug lemon hud-loading", role: "status", hidden: true }, h("span", {}));
     this.stats = h("div", { class: "hud-stats", hidden: true });
     this.el = h(
       "div",
       { class: "hud", hidden: true },
       h("div", { class: "hud-tl" }, this.live, this.role, this.feed),
       this.timer,
+      this.loading,
       h("div", { class: "hud-tr" }, this.mice, this.cheese, this.coins),
       this.hint,
       this.bar,
@@ -112,6 +115,8 @@ export class Hud {
     if (v.rotate) this.text(this.rotate.lastElementChild!, t("hint.rotate"));
     this.show(this.center, v.center !== "");
     this.text(this.center, v.center);
+    this.show(this.loading, v.loading !== "");
+    this.text(this.loading.firstElementChild!, v.loading);
     this.show(this.fps, v.fps !== "");
     this.text(this.fps, v.fps);
     this.show(this.stats, v.stats !== "");

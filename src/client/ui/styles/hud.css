@@ -96,3 +96,5 @@
 .moment.round-end { background: var(--scrim); overflow: hidden; }
 .moment .wipe { position: absolute; }
 @media (max-width: 900px) { .moment-burst { left: 31%; top: 30%; width: 270px; height: 160px; } .reveal-card .emblem { width: 56px; height: 56px; } }
+
+.hud-loading { position: absolute; top: max(62px, calc(var(--safe-t) + 54px)); left: 50%; transform: translateX(-50%) skew(-8deg); font-size: var(--fs-12); }

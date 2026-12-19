@@ -78,6 +78,12 @@ describe("HUD view (D5)", () => {
     expect(v.cheese).toBe("1/3");
   });
 
+  it("a round that starts before the art shows the loading notice, then the box fallback (D4.7, D12)", () => {
+    expect(buildHudView(src(seeking("hider"), { art: 0.64 })).loading).toBe("Ставим декорации… 64%");
+    expect(buildHudView(src(seeking("hider"), { art: "failed" })).loading).toBe("Декорации не загрузились — играем в коробках");
+    expect(buildHudView(src(seeking("hider"), { art: null })).loading).toBe("");
+  });
+
   it("touch mode has no desktop action bar", () => {
     expect(buildHudView(src(seeking("hider"), { touchMode: true })).actions).toEqual([]);
   });

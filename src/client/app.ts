@@ -5,7 +5,7 @@ import { DEEP_LINK_PATH, normalizeRoomCode } from "../shared/roomCode";
 import { Game, type GamePlugin } from "./game/game";
 import { onLangChange, t, type MessageKey } from "./i18n";
 import { createRoom, features, lookupRoom } from "./net/api";
-import { loadArt } from "./art/assets";
+import { loadArt, onArtStatus } from "./art/assets";
 import { initialLevel } from "./art/quality";
 import { Session } from "./net/session";
 import { GameSocket, type ConnState } from "./net/socket";
@@ -17,6 +17,7 @@ import { renderLobby } from "./ui/screens/lobby";
 import { soloPanel } from "./ui/start";
 import { joinForm } from "./ui/screens/join";
 import { Router } from "./ui/router";
+import { Feedback } from "./ui/feedback";
 import { titleScreen } from "./ui/screens/title";
 import { friendsScreen } from "./ui/screens/friends";
 import { settingsSheet } from "./ui/screens/settings";
@@ -33,6 +34,9 @@ export class App {
   current: RoomSession | null = null;
   settings: Settings = loadSettings();
 
+  /** Sound cues and haptics (D6, D9). */
+  readonly feedback = new Feedback(() => this.settings);
+
   /** Menu screens (title, friends) and their Back history (redesign-game-ui D2). */
   readonly router: Router;
 
@@ -41,6 +45,13 @@ export class App {
     private readonly opts: AppOptions = {},
   ) {
     this.router = new Router(root);
+    // Audio starts on the first gesture; button presses click (D9).
+    const unlock = () => this.feedback.unlock();
+    window.addEventListener("pointerdown", unlock, { once: true, capture: true });
+    window.addEventListener("keydown", unlock, { once: true, capture: true });
+    root.addEventListener("click", (e) => {
+      if ((e.target as Element | null)?.closest?.("button")) this.feedback.cue("tap");
+    });
     window.addEventListener("popstate", (e) => {
       // Back inside a room asks before leaving (D2): put the guard back and show the confirmation.
       if (this.current && this.roomGuard && DEEP_LINK_PATH.test(location.pathname)) {
@@ -345,6 +356,7 @@ export class RoomSession {
         settings: () => this.app.settings,
         pause: () => this.openPause(),
         plugins: this.plugins,
+        cue: (c) => this.app.feedback.cue(c),
       });
       this.layer.prepend(this.game.renderer.domElement);
       this.game.start();
@@ -369,6 +381,7 @@ export class RoomSession {
 
   private setRoom(room: RoomView): void {
     const prevPhase = this.room?.phase;
+    const prevRole = this.room?.self.role;
     // Host migration (redesign-game-ui D4.6): controls follow `host`; everyone sees who it is now.
     const prevHost = this.room?.players.find((p) => p.host)?.id;
     const host = room.players.find((p) => p.host);
@@ -376,18 +389,50 @@ export class RoomSession {
     this.room = room;
     const g = this.ensureGame();
     g.setRoom(room);
+    this.watchArt(room);
     if (room.phase === "hiding" && prevPhase !== "hiding") g.wantImmersive = true;
     // Round end (D4.16): the outcome banner first, then the results within 1.6 s or on a tap.
     // Results win over any moment running, and close pause.
     if ((prevPhase === "hiding" || prevPhase === "seeking") && room.phase === "results" && room.results) {
       this.holdResults = true;
       if (!this.pause.hidden) this.closePause();
+      const outcome = room.results.outcome;
+      // Roles are "none" once the round is over, so the role from the round decides win or lose.
+      const won = (outcome === "seeker" && prevRole === "seeker") || ((outcome === "hiders" || outcome === "cheese") && (prevRole === "hider" || prevRole === "ghost"));
+      this.app.feedback.cue(outcome === "cold" || outcome === "none" || outcome === "abandoned" ? "replay" : won ? "win" : "lose");
       g.moments.roundEnd(OUTCOME_KEY[room.results.outcome], () => {
         this.holdResults = false;
         this.renderPanels();
       });
     }
     this.renderPanels();
+  }
+
+  /** Art loading for the lobby bar and the in-round notice (D4.7, D12); one shared load. */
+  private watchArt(room: RoomView): void {
+    if (!room.level || this.art !== undefined) return;
+    this.art = 0;
+    const g = this.ensureGame();
+    g.artStatus = 0;
+    const off = onArtStatus((st) => {
+      if (st.type === "failed") {
+        g.artStatus = "failed";
+        window.setTimeout(() => g.artStatus === "failed" && (g.artStatus = null), 6000);
+      }
+    });
+    void loadArt((l, total) => {
+      this.art = total ? l / total : 0;
+      g.artStatus = this.art;
+      if (this.room?.phase === "lobby") this.renderPanels();
+    }).then(
+      () => {
+        this.art = 1;
+        g.artStatus = null;
+        off();
+        if (this.room?.phase === "lobby") this.renderPanels();
+      },
+      () => off(),
+    );
   }
 
   /** True while the round-end banner plays before the results (D4.16). */
@@ -398,19 +443,7 @@ export class RoomSession {
     if (!room) return;
     if (room.phase === "lobby") {
       this.panel.hidden = false;
-      if (room.level && this.art === undefined) {
-        this.art = 0;
-        void loadArt((l, total) => {
-          this.art = total ? l / total : 0;
-          if (this.room?.phase === "lobby") this.renderPanels();
-        }).then(
-          () => {
-            this.art = 1;
-            if (this.room?.phase === "lobby") this.renderPanels();
-          },
-          () => {},
-        );
-      }
+      this.watchArt(room);
       const link = `${location.origin}/${room.code}`;
       const nav = navigator as Navigator & { share?: (d: ShareData) => Promise<void> };
       renderLobby(this.panel, room, {

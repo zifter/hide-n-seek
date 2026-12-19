@@ -40,6 +40,8 @@ export interface HudView {
   center: string;
   fps: string;
   stats: string;
+  /** A small loading or fallback notice under the timer. */
+  loading: string;
 }
 
 /** Local state the HUD needs besides the room view. */
@@ -59,6 +61,8 @@ export interface HudSource {
   item?: { kind: string; left: number } | null;
   fps?: string;
   stats?: string;
+  /** Art loading during a round (D4.7, D12): 0..1 while loading, "failed" after the last retry. */
+  art?: number | "failed" | null;
 }
 
 const pct = (v: number) => Math.round(Math.max(0, Math.min(1, v)) * 100) / 100;
@@ -68,7 +72,7 @@ export function buildHudView(src: HudSource): HudView {
   const room = src.room;
   const playing = !!room && (room.phase === "hiding" || room.phase === "seeking");
   const role: HudRole = room?.self.role ?? "none";
-  const empty: HudView = { visible: false, live: false, role, roleLabel: "", feed: [], timer: { text: "", tone: "live" }, mice: null, cheese: null, coins: null, hint: "", actions: [], backstage: null, spectatorCard: false, rotate: false, center: "", fps: "", stats: "" };
+  const empty: HudView = { loading: "", visible: false, live: false, role, roleLabel: "", feed: [], timer: { text: "", tone: "live" }, mice: null, cheese: null, coins: null, hint: "", actions: [], backstage: null, spectatorCard: false, rotate: false, center: "", fps: "", stats: "" };
   if (!room || !playing) return empty;
   const left = room.phaseEndsAt ? Math.max(0, Math.ceil((room.phaseEndsAt - src.serverNow) / 1000)) : 0;
   const seeking = room.phase === "seeking";
@@ -123,5 +127,6 @@ export function buildHudView(src: HudSource): HudView {
     center: src.needLock && (role === "seeker" || role === "hider" || role === "ghost") ? t("hud.clickToPlay") : "",
     fps: src.fps ?? "",
     stats: src.stats ?? "",
+    loading: src.art === "failed" ? t("art.failed") : typeof src.art === "number" && src.art < 1 ? t("solo.loading", { p: Math.round(src.art * 100) }) : "",
   };
 }

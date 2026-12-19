@@ -14,6 +14,7 @@ import { debugState, FrameProbe } from "../ui/debug";
 import { Hud } from "../ui/hud/hud";
 import { buildHudView } from "../ui/hud/view";
 import { Moments } from "../ui/hud/moments";
+import type { Cue } from "../ui/feedback";
 import { SNAP_FLAG, type ClientMsg, type RoomView, type ServerMsg, type SnapPlayer } from "../../shared/protocol";
 import { t, tNotice, type MessageKey } from "../i18n";
 import { KeyboardInput, prefersTouch } from "../input/keyboard";
@@ -37,6 +38,8 @@ export interface GameDeps {
   pause(): void;
   /** Extension point for M4 features (cheese, pranks, items): per-frame hook and message hook. */
   plugins?: GamePlugin[];
+  /** Sound and haptic cues (redesign-game-ui D6, D9). */
+  cue?: (c: Cue) => void;
 }
 
 export interface GamePlugin {
@@ -68,6 +71,7 @@ export class Game {
   private artState: "none" | "loading" | "ready" | "failed" = "none";
   private statsAt = 0;
   private statsLine = "";
+  private lastTick = 0;
   readonly me = new LocalPlayer();
   readonly input: InputState = newInput();
   readonly keyboard: KeyboardInput;
@@ -94,6 +98,8 @@ export class Game {
   /** Filled each frame by the cheese and item plugins for the desktop action bar (redesign-game-ui D5). */
   hudCheese: { carrying: boolean; inRange: boolean; progress: number } | undefined;
   hudItem: { kind: string; left: number } | null = null;
+  /** Art load for the HUD notice: 0..1 while loading, "failed" after the retries, null when done. */
+  artStatus: number | "failed" | null = null;
   private running = false;
   private hasPosition = false;
   /** Seeded rejoin position applied before answering a resync (realtime-sync). */
@@ -327,6 +333,7 @@ export class Game {
     if (prevPhase === "hiding" && room.phase === "seeking") {
       if (role === "hider") this.moments.banner("moment.catAwake", "cyan");
       else if (role === "seeker") this.moments.banner("moment.seek", "magenta", true);
+      this.deps.cue?.("go");
     }
     this.touch.setVisible(this.touchMode && this.isPlaying());
     if (role !== prevRole || room.phase !== prevPhase) {
@@ -400,8 +407,13 @@ export class Game {
         for (const p of msg.pos ?? []) this.effects.poof(p);
         const names = msg.ids.map((id, i) => displayName(this.room?.players.find((p) => p.id === id), msg.names[i]));
         const me = this.room?.self.id ?? "";
-        if (msg.ids.includes(me)) this.moments.caught(() => this.resetInput());
-        else if (this.role === "seeker" || this.role === "hider" || this.role === "ghost") this.moments.starburst(names, !!msg.carrier);
+        if (msg.ids.includes(me)) {
+          this.moments.caught(() => this.resetInput());
+          this.deps.cue?.("caught");
+        } else if (this.role === "seeker" || this.role === "hider" || this.role === "ghost") {
+          this.moments.starburst(names, !!msg.carrier);
+          this.deps.cue?.("catch");
+        }
         if (!msg.ids.includes(me)) this.addNotice(tNotice("caught", { names: names.join(", "), n: msg.remaining }));
         break;
       }
@@ -409,6 +421,8 @@ export class Game {
         this.effects.poof(msg.pos);
         break;
       case "notice": {
+        if (msg.code === "delivered" || msg.code === "deliveredAnon") this.deps.cue?.("delivered");
+        if (msg.code === "pickup") this.deps.cue?.("cheese");
         const text = tNotice(msg.code, msg.params);
         if (text) this.addNotice(text);
         break;
@@ -720,6 +734,11 @@ export class Game {
       }
       if (role === "ghost") this.touch.setButtonState("prank", { disabled: room.self.prankReadyAt > serverNow });
     }
+    if (room?.phase === "hiding" && room.phaseEndsAt) {
+      const secs = Math.ceil((room.phaseEndsAt - serverNow) / 1000);
+      if (secs !== this.lastTick && secs >= 1 && secs <= 5) this.deps.cue?.("tick");
+      this.lastTick = secs;
+    }
     this.notices = this.notices.filter((n) => n.until > now);
     let hint = this.hintUntil > now ? this.hint : this.contextHint;
     if (!hint && room && role === "hider" && !this.myDisguise() && !this.touchMode) {
@@ -754,6 +773,7 @@ export class Game {
         item: this.hudItem,
         fps,
         stats: this.statsLine,
+        art: this.artStatus,
       }),
     );
   }
