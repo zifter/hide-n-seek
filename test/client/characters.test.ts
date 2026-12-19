@@ -253,6 +253,46 @@ describe("review fixes: disguise reveal, caught body, airborne (living-hall-art)
     expect(mouse.getObjectByName("pose")!.scale.x).toBeGreaterThan(0.95);
   });
 
+  it("a stale plain snapshot replayed every frame does not make a later disguise look observed", () => {
+    let now = 0;
+    const av = new Avatar("h16", "Mouse", 3, "mouse", kit);
+    av.clock = () => now;
+    // The game replays the last snapshot (server time 1000) every render frame for five seconds.
+    for (let f = 0; f < 300; f++) {
+      now += 16.7;
+      av.setDisguise(null, 0, false, "a", 1000);
+      av.animate(0.0167);
+    }
+    // The next snapshot (server time 6000) shows the mouse disguised: not an observed transition.
+    now += 16.7;
+    av.setDisguise("mug", 0, false, "a", 6000);
+    expect(av.rig!.current).not.toBe("disguise");
+    expect(av.rig!.root.visible).toBe(false);
+    expect(av.root.getObjectByName("disguiseModel")!.parent!.scale.x).toBe(1);
+  });
+
+  it("consecutive snapshots 100 ms apart (plain, then disguised) animate the disguise", () => {
+    const av = new Avatar("h17", "Mouse", 3, "mouse", kit);
+    av.setDisguise(null, 0, false, "a", 1000);
+    av.setDisguise("mug", 0, false, "a", 1100);
+    expect(av.rig!.current).toBe("disguise");
+  });
+
+  it("a rebuild in the middle of the poof ends it: the new body stays hidden, the prop is full size", () => {
+    const av = new Avatar("h18", "Mouse", 3, "mouse", kit);
+    av.setDisguise(null, 0, false, "a", 1000);
+    av.setDisguise("mug", 0, false, "a", 1100);
+    av.animate(0.1);
+    av.setKind("seeker");
+    av.setKind("mouse");
+    av.animate(0.016);
+    expect(av.rig!.root.visible).toBe(false);
+    expect(av.root.getObjectByName("disguiseModel")!.parent!.scale.x).toBe(1);
+    av.setDisguise("mug", 0, false, "a", 1200);
+    av.animate(0.016);
+    expect(av.rig!.root.visible).toBe(false);
+  });
+
   it("an observer who could not see the mouse gets no caught body", () => {
     const s = scene();
     const av = new Avatar("h13", "Mouse", 3, "mouse", kit);

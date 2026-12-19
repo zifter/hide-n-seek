@@ -27,3 +27,4 @@
 - [x] 5.3 Bounds check against the union of colliders (fixture: books between shelves) and the bookcase books recessed; verify `test/scripts/check-level.test.ts` and `assets:check-level`
 - [x] 5.4 Living room and hall fixture with navigation, windows, stairs and hide spots; doors and wall faces in the art scene; verify `test/scripts/living-hall-art.test.ts` at Low, Medium and High
 - [x] 5.5 Phone measurements in the dressed rooms and the first-person net occlusion probe; verify `measurements.json` in the review media and the numbers in design Measurements
+- [x] 5.6 Re-review (4a75296): the disguise gate counts distinct snapshot times (`lastAt` of the remote), not render frames; a rebuild ends the poof (body hidden, prop full size); verify the stale-snapshot and mid-poof rebuild tests, and net and room tests that fail on behaviour (weave open share after magnification and the alpha test, one weave layer along a ray, check results before fixture asserts)

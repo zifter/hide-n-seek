@@ -70,15 +70,17 @@ describe("living room and hall art (living-hall-art)", () => {
 
   it("matches the layout's collision at every quality: bounds, decor, gaps on every move, false openings, sightlines", async () => {
     const def = livingHall();
-    expect(def.nav.moves.length).toBeGreaterThan(40);
-    expect(def.spots.filter((sp) => sp.kind === "hide").length).toBe(10);
-    expect(def.openings.length).toBe(3);
     const scene = await levelArtScene(def, LIVING_HALL_DECOR);
-    expect(scene.items.filter((i) => i.kind === "solid" || i.kind === "decor").length).toBe(def.instances.length + LIVING_HALL_DECOR.length);
-    expect(scene.items.some((i) => i.kind === "arch")).toBe(true);
+    // Behaviour first: the checks themselves must come back clean.
     const { issues, sight } = checkLevelArt(scene, ["low", "medium", "high"]);
     expect(issues).toEqual([]);
     for (const q of ["low", "medium", "high"]) expect(sight[q]!.segments).toBeGreaterThan(1000);
+    // Then that the fixture really covers navigation, hide spots, windows and the drawn walls.
+    expect(def.nav.moves.length).toBeGreaterThan(40);
+    expect(def.spots.filter((sp) => sp.kind === "hide").length).toBe(10);
+    expect(def.openings.length).toBe(3);
+    expect(scene.items.filter((i) => i.kind === "solid" || i.kind === "decor").length).toBe(def.instances.length + LIVING_HALL_DECOR.length);
+    expect(scene.items.some((i) => i.kind === "arch")).toBe(true);
   });
 
   it("a soft decor item on a hide spot's sightlines fails the check (a clock moved onto the mantel spot)", async () => {

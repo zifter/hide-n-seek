@@ -107,7 +107,9 @@ only: the server's reach and line of sight (`seeker-tagging`, `src/shared/los.ts
 
 ### D8. Review fixes (Astra, PR #12 at f7ea30e)
 - **Disguise reveal**: a disguise animates (the mouse spins into the prop) only when this client
-  saw the mouse undisguised in the previous 250 ms; a disguise that already exists when an avatar
+  saw the mouse undisguised in a snapshot at most 250 ms (server time) before the disguised one
+  (the game replays the last snapshot every frame, so frames do not count); a rebuild ends a
+  running poof; a disguise that already exists when an avatar
   first appears (the seeker's first snapshot in the seeking phase, `src/shared/view.ts`) or after
   a rebuild is shown silently, and a rebuilt body under a disguise stays hidden.
 - **Caught body**: the caught clip plays only for an observer whose avatar of that mouse was

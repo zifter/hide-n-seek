@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { NET } from "../../src/shared/constants";
-import { NET_ALPHA_TEST, NET_SHAPE, makeNet, netSwingPose, netTriangles, swingAngles, weaveTexture } from "../../src/client/game/net";
+import { NET_SHAPE, makeNet, netSwingPose, netTriangles, swingAngles, weaveTexture } from "../../src/client/game/net";
 
 const st = (net: THREE.Object3D) => net.userData.net as { pivot: THREE.Group; bagBone: THREE.Bone; trail: THREE.Mesh; sway: THREE.Vector2 };
 const meshes = (o: THREE.Object3D) => {
@@ -45,15 +45,48 @@ describe("the butterfly net (living-hall-art D7)", () => {
     expect(rimW).toBeGreaterThan(0.95);
   });
 
-  it("the weave is mostly open up close and stays visible from far away (mean alpha above the alpha test)", () => {
-    const t = weaveTexture();
-    const d = t.image.data as Uint8Array;
+  it("from far away the weave stays above the alpha test (the bag does not vanish)", () => {
+    const net = makeNet();
+    const alphaTest = ((net.getObjectByName("netMesh") as THREE.Mesh).material as THREE.Material).alphaTest;
+    const d = weaveTexture().image.data as Uint8Array;
     let a = 0;
     for (let i = 3; i < d.length; i += 4) a += d[i]!;
-    const mean = a / (d.length / 4) / 255;
-    expect(mean).toBeGreaterThan(NET_ALPHA_TEST);
-    // At least 70% of the texels are empty: a mouse behind the bag shows through.
-    expect(mean).toBeLessThan(0.3);
+    // The smallest mip averages every texel: its alpha must still pass the test.
+    expect(a / (d.length / 4) / 255).toBeGreaterThan(alphaTest);
+  });
+
+  it("up close at least 70% of the weave is open after filtering and the alpha test", () => {
+    const net = makeNet();
+    const mat = (net.getObjectByName("netMesh") as THREE.Mesh).material as THREE.MeshLambertMaterial;
+    const tex = mat.map!;
+    const { data, width: w, height: h } = tex.image as { data: Uint8Array; width: number; height: number };
+    const alpha = (x: number, y: number) => data[((((y % h) + h) % h) * w + (((x % w) + w) % w)) * 4 + 3]! / 255;
+    // Emulate the GPU's magnification filter at 6 screen pixels per texel (first person).
+    const sample = (u: number, v: number) => {
+      const x = u * w - 0.5;
+      const y = v * h - 0.5;
+      if (tex.magFilter === THREE.NearestFilter) return alpha(Math.floor(u * w), Math.floor(v * h));
+      const x0 = Math.floor(x), y0 = Math.floor(y), fx = x - x0, fy = y - y0;
+      return alpha(x0, y0) * (1 - fx) * (1 - fy) + alpha(x0 + 1, y0) * fx * (1 - fy) + alpha(x0, y0 + 1) * (1 - fx) * fy + alpha(x0 + 1, y0 + 1) * fx * fy;
+    };
+    const n = w * 6;
+    let open = 0;
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) if (sample((i + 0.5) / n, (j + 0.5) / n) < mat.alphaTest) open++;
+    expect(open / (n * n)).toBeGreaterThan(0.7);
+  });
+
+  it("a ray through the bag crosses one weave layer, not two (single-sided)", () => {
+    const net = makeNet();
+    net.updateMatrixWorld(true);
+    const mesh = net.getObjectByName("netMesh") as THREE.SkinnedMesh;
+    mesh.skeleton.update();
+    // Horizontal ray across the middle of the bag, from outside on the +x side.
+    const y = -NET_SHAPE.bagDepth * 0.4;
+    const z = -(NET_SHAPE.handle + NET_SHAPE.hoopR);
+    const ray = new THREE.Raycaster(new THREE.Vector3(1, y, z), new THREE.Vector3(-1, 0, 0));
+    const hits = ray.intersectObject(mesh, false);
+    // Double-sided, the near and the far wall would both block it.
+    expect(hits.length).toBe(1);
   });
 
   it("swing: wind-up, sweep and follow-through, then rest; the trail shows only during the sweep", () => {

@@ -204,6 +204,11 @@ export class Avatar {
     this.rig = null;
     this.kind = kind;
     this.plainSeenAt = -Infinity;
+    // A rebuild ends any disguise poof: the new body starts hidden and the prop at full size.
+    if (this.poof > 0) {
+      this.poof = 0;
+      this.disguise?.mesh.scale.setScalar(1);
+    }
     this.body = this.makeBody(kind, PALETTE[this.colorIndex] ?? 0xffffff);
     // A rebuilt body under an existing disguise stays hidden (no one-frame reveal).
     this.body.visible = !this.disguise;
@@ -268,8 +273,14 @@ export class Avatar {
     this.leaving = null;
   }
 
-  /** Disguise rendering; `outline` adds the faint mouse outline and name (hiders and ghosts). */
-  setDisguise(kind: PropKind | null, propYaw: number, outline: boolean, variant = "a"): void {
+  /**
+   * Disguise rendering; `outline` adds the faint mouse outline and name (hiders and ghosts).
+   * `snapAt` is the server time of the snapshot this state comes from (remote avatars): the
+   * game replays the last snapshot every frame, so the disguise gate counts distinct snapshots,
+   * not render frames. Without it (the local avatar, live state) the page clock is used.
+   */
+  setDisguise(kind: PropKind | null, propYaw: number, outline: boolean, variant = "a", snapAt?: number): void {
+    const t = snapAt ?? this.clock();
     if (!kind) {
       if (this.disguise) {
         this.root.remove(this.disguise.mesh);
@@ -282,9 +293,9 @@ export class Avatar {
         this.outline = null;
       }
       this.body.visible = true;
-      // This client saw the mouse undisguised just now: a disguise that follows is a transition it
-      // observed (and may animate).
-      this.plainSeenAt = this.clock();
+      // This client saw the mouse undisguised in this snapshot (or now): a disguise in a snapshot
+      // that follows within OBSERVED_MS is a transition it observed (and may animate).
+      this.plainSeenAt = t;
       return;
     }
     if (!this.disguise || this.disguise.kind !== kind || this.disguiseVariant !== variant) {
@@ -319,7 +330,7 @@ export class Avatar {
       // previous update. A disguise that already exists when the avatar first appears (the
       // seeker's first snapshot in the seeking phase, a rebuilt avatar) is shown silently, so the
       // mouse is never revealed by the animation.
-      const observed = !this.disguise && this.clock() - this.plainSeenAt <= OBSERVED_MS;
+      const observed = !this.disguise && t - this.plainSeenAt <= OBSERVED_MS;
       this.disguise = { kind, mesh: pivot, tail };
       this.wobbleTimes = [];
       // Taking a disguise: the mouse spins and shrinks while the prop grows in its place.
