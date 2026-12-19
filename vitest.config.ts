@@ -8,7 +8,7 @@ export default defineConfig({
         test: {
           name: "shared",
           environment: "node",
-          include: ["test/shared/**/*.test.ts", "test/client/**/*.test.ts", "test/scripts/**/*.test.ts"],
+          include: ["test/shared/**/*.test.ts", "test/client/**/*.test.ts", "test/scripts/**/*.test.ts", "test/engine/**/*.test.ts"],
         },
       },
       {
@@ -17,6 +17,7 @@ export default defineConfig({
             wrangler: { configPath: "./wrangler.jsonc" },
             miniflare: {
               bindings: { DEV: "1", DEV_ORIGINS: "http://localhost:5173" },
+              ratelimits: { CREATE_LIMITER: { namespace_id: "1001", simple: { limit: 10_000, period: 60 } } },
             },
           }),
         ],

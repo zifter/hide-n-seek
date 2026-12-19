@@ -1,0 +1,866 @@
+// Room game engine: all room logic on top of the pure shared rules, with an injected clock and no
+// platform APIs, so it is unit-testable in Node. The Room Durable Object (room.ts) wraps it with
+// storage, the alarm, sockets and timers. Every entry point calls advance(now) first (design D2).
+import { advance as advanceState, chooseCheeseSpots, successor, type AdvanceEvent } from "../shared/advance";
+import { applyReturns, carriedBy, commitTake, deliverPiece, dropPiece, holeAt, initPieces, startTake, takeStillValid } from "../shared/cheese";
+import { BODY, CHEESE, ECONOMY, MOVE, NET, Posture, ROOM, ROUND, type ItemKind, type PropKind } from "../shared/constants";
+import { disguiseOverlaps, disguiseSamples, settleCharges, settleDisguises, tryDisguise, tryUndisguise, type OtherDisguise } from "../shared/disguise";
+import { dedupeName, hasRoomFor, isValidColor, sanitizeName, takenColors } from "../shared/identity";
+import { capsuleSamples, firstHitFraction, netOrigin, sweep, type SweepTarget } from "../shared/los";
+import { HOUSE, type GameMap, type Vec3 } from "../shared/map";
+import { checkMove, walkerMaxSpeed } from "../shared/movement";
+import { bodyHeight, forward } from "../shared/physics";
+import { activeObjects, tryPrank } from "../shared/prank";
+import { CLOSE, r3v, type ClientMsg, type ErrorCode, type ServerMsg } from "../shared/protocol";
+import { mulberry32, pickDistinct } from "../shared/rng";
+import { checkEnd, endRound, isCarrierCatch, recordDelivery, startRound } from "../shared/rules";
+import { buy } from "../shared/shop";
+import { hidersInPlay, isActive, newRoomState, roleOf, type Outcome, type PlayerRec, type RoomState } from "../shared/state";
+import { canSee, catchPositionsFor, roomView, seesHiders, viewCheese, viewPlayers, viewTraps } from "../shared/view";
+import { newVolatile, type Checkpoint, type Volatile } from "../shared/volatile";
+
+export type Out = { to: string; msg: ServerMsg } | { close: string; epoch: number; code: number; reason: string };
+
+export interface EngineOptions {
+  map?: GameMap;
+  economy?: boolean;
+  /** Random source for ids, seeds and prank targets (tests pass a seeded one). */
+  random?: () => number;
+}
+
+export type JoinResult = { ok: true; playerId: string; epoch: number; fresh: boolean } | { ok: false; code: ErrorCode; params?: Record<string, unknown> };
+
+const dist3 = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+
+export class RoomEngine {
+  readonly map: GameMap;
+  readonly random: () => number;
+  state: RoomState | null = null;
+  vol: Volatile = newVolatile();
+  out: Out[] = [];
+  /** Set when the round's volatile data should be checkpointed at once (round start, phase change). */
+  checkpointNow = false;
+  private economyDefault: boolean;
+
+  constructor(opts: EngineOptions = {}) {
+    this.map = opts.map ?? HOUSE;
+    this.random = opts.random ?? Math.random;
+    this.economyDefault = opts.economy ?? true;
+  }
+
+  // ---- Lifecycle ---------------------------------------------------------------------------
+
+  /** Creates the room if it has no state. Returns false if the code is taken. */
+  create(code: string, now: number, ticketHash: string): boolean {
+    if (this.state && !this.state.deleted) {
+      this.advance(now);
+      if (this.state && !this.state.deleted) return false;
+    }
+    this.state = newRoomState(code, now, ticketHash, this.economyDefault, ROOM.hostTicketMs);
+    this.vol = newVolatile();
+    return true;
+  }
+
+  lookup(now: number): { exists: boolean; phase: string | null; playerCount: number; takenColors: number[] } {
+    this.advance(now);
+    const s = this.live();
+    if (!s) return { exists: false, phase: null, playerCount: 0, takenColors: [] };
+    return { exists: true, phase: s.phase, playerCount: s.players.length, takenColors: takenColors(s.players) };
+  }
+
+  live(): RoomState | null {
+    return this.state && !this.state.deleted ? this.state : null;
+  }
+
+  drain(): Out[] {
+    const o = this.out;
+    this.out = [];
+    return o;
+  }
+
+  // ---- Time --------------------------------------------------------------------------------
+
+  /** Applies passed deadlines and the volatile consequences of their events. */
+  advance(now: number): AdvanceEvent[] {
+    if (!this.state || this.state.deleted) return [];
+    const before = this.state;
+    const r = advanceState(before, now, this.map);
+    if (!r.changed) return [];
+    this.state = r.state;
+    for (const e of r.events) this.onEvent(e, before);
+    return r.events;
+  }
+
+  private onEvent(e: AdvanceEvent, before: RoomState): void {
+    switch (e.type) {
+      case "forfeit":
+        this.dropCarried(e.id, e.at);
+        delete this.vol.takes[e.id];
+        this.notice("forfeit", { name: before.players.find((p) => p.id === e.id)?.name ?? "?" });
+        break;
+      case "left":
+        delete this.vol.pos[e.id];
+        this.notice("left", { name: e.name });
+        break;
+      case "seeking":
+        this.vol.pieces = initPieces(this.map, this.state!.round!.cheeseSpots);
+        this.checkpointNow = true;
+        this.broadcastPhase(e.at);
+        break;
+      case "roundEnd":
+        this.onRoundEnd(e.outcome);
+        break;
+      case "host":
+      case "deleted":
+        break;
+    }
+  }
+
+  private onRoundEnd(outcome: Outcome): void {
+    this.clearRoundVolatile();
+    const s = this.state!;
+    if (s.results) {
+      for (const p of this.connected()) this.send(p.id, { v: 1, t: "results", results: s.results, outcome });
+    }
+    this.broadcastPhase(s.results?.endedAt ?? 0);
+  }
+
+  private clearRoundVolatile(): void {
+    this.vol.pieces = [];
+    this.vol.takes = {};
+    this.vol.traps = [];
+    this.vol.poppers = [];
+    this.vol.heldUntil = {};
+    this.vol.swing = { pending: null, nextAllowedAt: 0 };
+    this.vol.ghostCooldown = {};
+    this.vol.ghostDisarms = {};
+    this.vol.lastDropAt = {};
+  }
+
+  /** Earliest in-memory timer (swing resolution, popper pop). */
+  nextTimerAt(): number | null {
+    let t: number | null = this.vol.swing.pending?.resolveAt ?? null;
+    for (const p of this.vol.poppers) if (t === null || p.popAt < t) t = p.popAt;
+    return t;
+  }
+
+  runTimers(now: number): void {
+    const sw = this.vol.swing.pending;
+    if (sw && now >= sw.resolveAt) this.resolveSwing(now);
+    for (const p of [...this.vol.poppers]) if (now >= p.popAt) this.popPopper(p.id, now);
+  }
+
+  /** Snapshot loop tick (10 Hz in active phases). */
+  tick(now: number): void {
+    this.advance(now);
+    const s = this.live();
+    if (!s || !isActive(s.phase) || !s.round) return;
+    this.settleDisguisesNow(now);
+    for (const p of applyReturns(this.vol.pieces, now)) this.cheeseEvent("return", p.id, null, p.pos);
+    for (const [id, t] of Object.entries(this.vol.takes)) if (now > t.expiresAt) delete this.vol.takes[id];
+    for (const p of this.connected()) {
+      this.send(p.id, { v: 1, t: "snapshot", at: now, players: viewPlayers(s, this.vol, p.id, now), cheese: viewCheese(s, this.vol, p.id) });
+    }
+  }
+
+  private settleDisguisesNow(now: number): void {
+    const s = this.live();
+    if (!s?.round) return;
+    for (const id of settleDisguises(s.round.hiders, now)) this.poof(id, null);
+  }
+
+  // ---- Connections -------------------------------------------------------------------------
+
+  join(now: number, msg: Extract<ClientMsg, { t: "join" }>, tokenHash: string, ticketHash: string | null): JoinResult {
+    this.advance(now);
+    const s = this.live();
+    if (!s) return { ok: false, code: "room_not_found" };
+    const name = sanitizeName(msg.name);
+    if (!name) return { ok: false, code: "name_invalid" };
+    if (!isValidColor(msg.color)) return { ok: false, code: "color_taken", params: { taken: takenColors(s.players) } };
+    const withTicket = !!ticketHash && !!s.ticket && s.ticket.hash === ticketHash && now < s.ticket.expiresAt;
+    if (!hasRoomFor(s.players.length, !!s.ticket, withTicket)) return { ok: false, code: "room_full" };
+    if (s.players.some((p) => p.color === msg.color)) return { ok: false, code: "color_taken", params: { taken: takenColors(s.players) } };
+    const id = this.newId();
+    const p: PlayerRec = {
+      id,
+      name: dedupeName(name, s.players.map((x) => x.name)),
+      color: msg.color,
+      joinSeq: s.nextJoinSeq++,
+      tokenHash,
+      epoch: 1,
+      connected: true,
+      graceUntil: null,
+      score: 0,
+      wallet: 0,
+      seekerTurns: 0,
+      reservations: [],
+      lastPos: null,
+      lastYaw: 0,
+      lastPosture: Posture.standing,
+      lastPosAt: null,
+    };
+    s.players.push(p);
+    s.emptyExpiresAt = null;
+    if (withTicket) {
+      s.hostId = id;
+      s.ticket = null;
+    } else if (s.hostId === null && !s.ticket) {
+      s.hostId = id;
+    }
+    if (isActive(s.phase) && s.round) s.round.spectators.push(id); // late joiner: restricted spectator
+    this.welcome(id, now, false);
+    this.notice("joined", { name: p.name }, id);
+    return { ok: true, playerId: id, epoch: 1, fresh: true };
+  }
+
+  rejoin(now: number, tokenHash: string): JoinResult {
+    this.advance(now);
+    const s = this.live();
+    if (!s) return { ok: false, code: "room_not_found" };
+    const p = s.players.find((x) => x.tokenHash === tokenHash);
+    if (!p) return { ok: false, code: "bad_token" };
+    const oldEpoch = p.epoch;
+    p.epoch++;
+    if (p.connected) this.out.push({ close: p.id, epoch: oldEpoch, code: CLOSE.replaced, reason: "replaced" });
+    p.connected = true;
+    p.graceUntil = null;
+    s.emptyExpiresAt = null;
+    if (s.hostId === null && !s.ticket) s.hostId = p.id;
+    delete this.vol.takes[p.id];
+    this.welcome(p.id, now, true);
+    return { ok: true, playerId: p.id, epoch: p.epoch, fresh: false };
+  }
+
+  /** A socket of the player's current epoch closed. */
+  disconnect(now: number, playerId: string, epoch: number): void {
+    this.advance(now);
+    const s = this.live();
+    const p = s?.players.find((x) => x.id === playerId);
+    if (!s || !p || p.epoch !== epoch || !p.connected) return;
+    p.connected = false;
+    p.graceUntil = now + ROOM.graceMs;
+    const ps = this.vol.pos[playerId];
+    if (ps) {
+      p.lastPos = [...ps.pos] as Vec3;
+      p.lastYaw = ps.yaw;
+      p.lastPosture = ps.posture;
+      p.lastPosAt = ps.at;
+    }
+    if (!s.players.some((x) => x.connected)) s.emptyExpiresAt ??= now + ROOM.emptyRoomExpiryMs;
+    this.dropCarried(playerId, now);
+    delete this.vol.takes[playerId];
+  }
+
+  private welcome(id: string, now: number, rejoin: boolean): void {
+    const s = this.state!;
+    const ps = this.vol.pos[id];
+    const p = s.players.find((x) => x.id === id)!;
+    const seed = rejoin
+      ? ps
+        ? { p: r3v(ps.pos), yaw: ps.yaw, pitch: ps.pitch, posture: ps.posture }
+        : p.lastPos
+          ? { p: r3v(p.lastPos), yaw: p.lastYaw, pitch: 0, posture: p.lastPosture }
+          : null
+      : null;
+    this.send(id, {
+      v: 1,
+      t: "welcome",
+      you: { id, token: "" }, // the Room fills in the raw token for fresh joins
+      now,
+      room: roomView(s, this.vol, id, now),
+      seed,
+      objects: activeObjects(this.vol, now),
+      cheese: viewCheese(s, this.vol, id),
+      traps: viewTraps(this.vol),
+    });
+    if (rejoin && isActive(s.phase)) this.send(id, { v: 1, t: "resync" });
+  }
+
+  /** Called after a hibernation wake or cold restart: ask live clients for their state. */
+  requestResync(): void {
+    const s = this.live();
+    if (!s || !isActive(s.phase)) return;
+    for (const p of this.connected()) this.send(p.id, { v: 1, t: "resync" });
+  }
+
+  // ---- Messages ----------------------------------------------------------------------------
+
+  handle(now: number, playerId: string, msg: ClientMsg): void {
+    this.advance(now);
+    const s = this.live();
+    const p = s?.players.find((x) => x.id === playerId);
+    if (!s || !p) return;
+    if (s.round && isActive(s.phase)) this.settleHider(playerId, now);
+    switch (msg.t) {
+      case "setProfile":
+        return this.setProfile(p, msg);
+      case "start":
+        if (s.hostId === playerId && s.phase === "lobby") this.startRound(now);
+        return;
+      case "nextRound":
+        if (s.hostId === playerId && s.phase === "results") this.startRound(now);
+        return;
+      case "toLobby":
+        if (s.hostId === playerId && s.phase === "results") {
+          s.phase = "lobby";
+          s.results = null;
+          this.broadcastPhase(now);
+        }
+        return;
+      case "move":
+        return this.move(now, playerId, msg);
+      case "swingStart":
+        return this.swingStart(now, playerId, msg.yaw);
+      case "disguise":
+        return this.disguise(now, playerId);
+      case "undisguise":
+        return this.undisguise(now, playerId);
+      case "prank":
+        return this.prank(now, playerId);
+      case "takeStart":
+        return this.takeStart(now, playerId, msg.piece);
+      case "takeCancel":
+        delete this.vol.takes[playerId];
+        return;
+      case "takeCommit":
+        return this.takeCommit(now, playerId);
+      case "dropCheese":
+        return this.dropCheese(now, playerId);
+      case "buy":
+        return this.buy(playerId, msg.item);
+      case "useItem":
+        return this.useItem(now, playerId, msg.item, msg.yaw, msg.pitch);
+      case "join":
+      case "rejoin":
+        return;
+    }
+  }
+
+  private settleHider(id: string, now: number): void {
+    const h = this.state?.round?.hiders[id];
+    if (!h) return;
+    settleCharges(h, now);
+    this.settleDisguisesNow(now);
+  }
+
+  private setProfile(p: PlayerRec, msg: Extract<ClientMsg, { t: "setProfile" }>): void {
+    const s = this.state!;
+    if (s.phase !== "lobby" && s.phase !== "results") return;
+    if (msg.name !== undefined) {
+      const n = sanitizeName(msg.name);
+      if (!n) return this.error(p.id, "name_invalid");
+      p.name = dedupeName(n, s.players.filter((x) => x.id !== p.id).map((x) => x.name));
+    }
+    if (msg.color !== undefined) {
+      if (!isValidColor(msg.color) || s.players.some((x) => x.id !== p.id && x.color === msg.color)) {
+        return this.error(p.id, "color_taken", { taken: takenColors(s.players) });
+      }
+      p.color = msg.color;
+    }
+  }
+
+  private startRound(now: number): void {
+    const s = this.state!;
+    const seed = Math.floor(this.random() * 2 ** 31);
+    const res = startRound(s, now, seed);
+    if (!res) return;
+    this.clearRoundVolatile();
+    this.vol.objects = {};
+    this.vol.roomPrankAt = -Infinity;
+    const r = s.round!;
+    // Spawns: seeker at the seeker spawn, hiders at distinct hider spawns.
+    const sp = this.map.seekerSpawn;
+    this.vol.pos = {};
+    this.vol.pos[r.seekerId] = { pos: [...sp.pos] as Vec3, yaw: sp.yaw, pitch: 0, posture: Posture.standing, at: now, prevPosture: Posture.standing };
+    const spawns = pickDistinct(this.map.hiderSpawns, r.hiderOrder.length, mulberry32(seed));
+    r.hiderOrder.forEach((id, i) => {
+      const pos = spawns[i % spawns.length]!;
+      this.vol.pos[id] = { pos: [...pos] as Vec3, yaw: 0, pitch: 0, posture: Posture.standing, at: now, prevPosture: Posture.standing };
+    });
+    for (const [id, refund] of Object.entries(res.refunds)) this.notice("refund", { coins: refund }, undefined, id);
+    this.checkpointNow = true;
+    this.broadcastPhase(now);
+    for (const id of [r.seekerId, ...r.hiderOrder]) {
+      const ps = this.vol.pos[id]!;
+      this.send(id, { v: 1, t: "correction", p: ps.pos, yaw: ps.yaw, posture: ps.posture, reason: "spawn" });
+    }
+  }
+
+  // ---- Movement ------------------------------------------------------------------------------
+
+  private move(now: number, id: string, msg: Extract<ClientMsg, { t: "move" }>): void {
+    const s = this.state!;
+    if (!isActive(s.phase) || !s.round) return;
+    const role = roleOf(s, id);
+    if (role !== "seeker" && role !== "hider" && role !== "ghost") return;
+    const prev = this.vol.pos[id];
+    if (!prev) return;
+    const r = s.round;
+    const h = r.hiders[id];
+    const correct = (reason: string) =>
+      this.send(id, { v: 1, t: "correction", p: r3v(prev.pos), yaw: prev.yaw, posture: prev.posture, reason });
+
+    if (role === "seeker" && s.phase === "hiding") {
+      if (dist3(msg.p, prev.pos) > 0.05) return correct("frozen");
+      prev.yaw = msg.yaw;
+      prev.pitch = msg.pitch;
+      return;
+    }
+    const held = (this.vol.heldUntil[id] ?? 0) > now;
+    const disguised = role === "hider" && !!h?.disguise;
+    const carrying = role === "hider" && !!carriedBy(this.vol.pieces, id);
+    let posture = msg.posture;
+    if (role === "ghost") {
+      const v = checkMove(this.map, prev.pos, prev.at, msg.p, now, { maxSpeed: MOVE.ghostSpeed, flying: true });
+      if (!v.ok) return correct(v.reason);
+    } else {
+      if ((disguised || carrying) && msg.p[1] > prev.pos[1] + MOVE.stepUp + 0.05 && posture === Posture.airborne) return correct("no_jump");
+      if (disguised) posture = Posture.standing;
+      const maxSpeed = walkerMaxSpeed({ posture, prevPosture: prev.posture, disguised, carrying, held });
+      const v = checkMove(this.map, prev.pos, prev.at, msg.p, now, { maxSpeed });
+      if (!v.ok) {
+        // Facing may still change while held.
+        if (held && v.reason === "frozen") {
+          prev.yaw = msg.yaw;
+          prev.pitch = msg.pitch;
+        }
+        return correct(held ? "held" : v.reason);
+      }
+      if (disguised && h?.disguise && disguiseOverlaps(this.map, h.disguise.prop, msg.p, h.disguise.yaw, this.otherDisguises(id))) return correct("overlap");
+    }
+    const from = prev.pos;
+    this.vol.pos[id] = { pos: [msg.p[0], msg.p[1], msg.p[2]], yaw: msg.yaw, pitch: msg.pitch, posture, at: now, prevPosture: prev.posture };
+    if (role !== "hider") return;
+    const t = this.vol.takes[id];
+    if (t && !takeStillValid(t, msg.p)) delete this.vol.takes[id];
+    this.checkTraps(now, id, from, msg.p);
+    if (carrying) this.checkDelivery(now, id, msg.p);
+  }
+
+  private otherDisguises(exclude: string): OtherDisguise[] {
+    const r = this.state?.round;
+    if (!r) return [];
+    const out: OtherDisguise[] = [];
+    for (const id of r.hiderOrder) {
+      const d = r.hiders[id]!.disguise;
+      const ps = this.vol.pos[id];
+      if (id !== exclude && d && ps && r.hiders[id]!.status === "in") out.push({ id, prop: d.prop, pos: ps.pos, yaw: d.yaw });
+    }
+    return out;
+  }
+
+  // ---- Net swing (design D6) -----------------------------------------------------------------
+
+  private swingStart(now: number, id: string, yaw: number): void {
+    const s = this.state!;
+    const r = s.round;
+    if (s.phase !== "seeking" || !r || r.seekerId !== id) return;
+    if (this.vol.swing.pending || now < this.vol.swing.nextAllowedAt) return;
+    const ps = this.vol.pos[id];
+    if (!ps) return;
+    ps.yaw = yaw;
+    const resolveAt = now + NET.windUpMs;
+    this.vol.swing.pending = { startAt: now, resolveAt, roundId: r.id, yaw };
+    for (const p of this.connected()) {
+      if (canSee(s, p.id, id)) this.send(p.id, { v: 1, t: "swing", seeker: id, startAt: now, yaw, resolveAt });
+    }
+  }
+
+  resolveSwing(now: number): void {
+    const pending = this.vol.swing.pending;
+    if (!pending) return;
+    this.advance(now);
+    this.settleDisguisesNow(now);
+    this.vol.swing.pending = null;
+    const s = this.live();
+    const r = s?.round;
+    if (!s || !r || s.phase !== "seeking" || r.id !== pending.roundId) return; // round over: no catch, no cooldown
+    const seekerPos = this.vol.pos[r.seekerId];
+    if (!seekerPos) return;
+    const targets: SweepTarget[] = [];
+    for (const hid of hidersInPlay(s)) {
+      const ps = this.vol.pos[hid];
+      if (!ps) continue;
+      const d = r.hiders[hid]!.disguise;
+      targets.push({
+        id: hid,
+        samples: d ? disguiseSamples(d, ps.pos) : capsuleSamples(ps.pos, BODY.hider.radius, bodyHeight(BODY.hider, ps.posture), seekerPos.pos),
+      });
+    }
+    const caught = sweep({ pos: seekerPos.pos, yaw: seekerPos.yaw, dims: BODY.seeker, posture: seekerPos.posture }, targets, this.map.boxes);
+    this.vol.swing.nextAllowedAt = caught.length ? pending.resolveAt + NET.swingMs : pending.resolveAt + NET.missCooldownMs;
+    if (!caught.length) return;
+    const positions: Vec3[] = [];
+    let anyCarrier = false;
+    for (const hid of caught) {
+      const h = r.hiders[hid]!;
+      const pos = this.vol.pos[hid]!.pos;
+      const carrier = isCarrierCatch(!!carriedBy(this.vol.pieces, hid), this.vol.lastDropAt[hid], now);
+      anyCarrier ||= carrier;
+      if (h.disguise) this.poof(hid, null);
+      h.status = "caught";
+      h.at = now;
+      h.disguise = null;
+      h.caughtWithCheese = carrier;
+      r.catches.push({ id: hid, at: now, carrier });
+      this.dropCarried(hid, now);
+      delete this.vol.takes[hid];
+      delete this.vol.heldUntil[hid];
+      positions.push(r3v(pos));
+    }
+    const names = caught.map((hid) => s.players.find((p) => p.id === hid)?.name ?? "?");
+    const remaining = hidersInPlay(s).length;
+    for (const p of this.connected()) {
+      this.send(p.id, { v: 1, t: "caught", ids: caught, names, remaining, pos: catchPositionsFor(s, p.id, positions), carrier: anyCarrier });
+    }
+    checkEnd(s, now) && this.onRoundEnd(s.results!.outcome);
+  }
+
+  // ---- Disguise --------------------------------------------------------------------------------
+
+  private disguise(now: number, id: string): void {
+    const s = this.state!;
+    const r = s.round;
+    if (!r || !isActive(s.phase) || roleOf(s, id) !== "hider") return;
+    const h = r.hiders[id]!;
+    const ps = this.vol.pos[id];
+    if (!ps) return;
+    if ((this.vol.heldUntil[id] ?? 0) > now) return this.error(id, "not_allowed");
+    const res = tryDisguise(this.map, { h, pos: ps.pos, yaw: ps.yaw, now, carrying: !!carriedBy(this.vol.pieces, id), others: this.otherDisguises(id) });
+    if (!res.ok) return this.error(id, `disguise_${res.error === "not_allowed" ? "busy" : res.error}` as ErrorCode);
+    delete this.vol.takes[id];
+    this.poof(id, res.disguise.prop);
+  }
+
+  private undisguise(now: number, id: string): void {
+    const s = this.state!;
+    const h = s.round?.hiders[id];
+    if (!h || roleOf(s, id) !== "hider") return;
+    if (tryUndisguise(h, now)) this.poof(id, null);
+  }
+
+  /** Disguise change effect, only to recipients who may see that hider. */
+  private poof(id: string, into: PropKind | null): void {
+    const s = this.state!;
+    const ps = this.vol.pos[id];
+    if (!ps) return;
+    for (const p of this.connected()) if (canSee(s, p.id, id)) this.send(p.id, { v: 1, t: "poof", id, pos: r3v(ps.pos), into });
+  }
+
+  // ---- Ghost pranks ------------------------------------------------------------------------------
+
+  private prank(now: number, id: string): void {
+    const s = this.state!;
+    if (!isActive(s.phase) || roleOf(s, id) !== "ghost") return;
+    const ps = this.vol.pos[id];
+    if (!ps) return;
+    const res = tryPrank(this.map, this.vol, id, ps.pos, now, this.random, s.economy ? this.vol.traps : []);
+    if (!res.ok) {
+      const code: ErrorCode = res.error === "cooldown" ? "prank_cooldown" : res.error === "room_cooldown" ? "prank_room_cooldown" : "prank_nothing_near";
+      return this.error(id, code, res.retryAt !== undefined ? { retryAt: res.retryAt } : undefined);
+    }
+    if (res.prank.kind === "trap") {
+      const trap = this.vol.traps.find((t) => t.id === res.prank.id);
+      this.vol.traps = this.vol.traps.filter((t) => t.id !== res.prank.id);
+      for (const p of this.connected()) this.send(p.id, { v: 1, t: "itemEvent", kind: "trapDisarmed", id: res.prank.id, pos: trap?.pos ?? null, at: now });
+      this.send(id, { v: 1, t: "roomState", now, room: roomView(s, this.vol, id, now) });
+      return;
+    }
+    for (const p of this.connected()) this.send(p.id, { v: 1, t: "objectEvent", id: res.prank.id, anim: res.prank.anim, startAt: res.prank.startAt });
+    this.send(id, { v: 1, t: "roomState", now, room: roomView(s, this.vol, id, now) });
+  }
+
+  // ---- Cheese ------------------------------------------------------------------------------------
+
+  private takeStart(now: number, id: string, piece: string): void {
+    const s = this.state!;
+    const r = s.round;
+    if (!r || s.phase !== "seeking" || roleOf(s, id) !== "hider") return;
+    const ps = this.vol.pos[id];
+    const p = s.players.find((x) => x.id === id)!;
+    if (!ps || (this.vol.heldUntil[id] ?? 0) > now) return;
+    const res = startTake(this.map, this.vol.pieces, piece, { roundId: r.id, playerId: id, epoch: p.epoch, pos: ps.pos, now, disguised: !!r.hiders[id]!.disguise });
+    if (!res.ok) return this.error(id, "take_failed", { reason: res.error });
+    this.vol.takes[id] = res.ticket;
+  }
+
+  private takeCommit(now: number, id: string): void {
+    const s = this.state!;
+    const r = s.round;
+    const t = this.vol.takes[id];
+    delete this.vol.takes[id];
+    if (!r || s.phase !== "seeking" || roleOf(s, id) !== "hider" || !t) return;
+    const ps = this.vol.pos[id]!;
+    const p = s.players.find((x) => x.id === id)!;
+    const res = commitTake(this.map, this.vol.pieces, t, { roundId: r.id, playerId: id, epoch: p.epoch, pos: ps.pos, now, disguised: !!r.hiders[id]!.disguise });
+    if (!res.ok) return this.error(id, "take_failed", { reason: res.error });
+    for (const [other, ot] of Object.entries(this.vol.takes)) if (ot.pieceId === res.piece.id) delete this.vol.takes[other];
+    this.cheeseEvent("pickup", res.piece.id, id, null);
+  }
+
+  private dropCheese(now: number, id: string): void {
+    const s = this.state!;
+    if (s.phase !== "seeking" || roleOf(s, id) !== "hider") return;
+    this.dropCarried(id, now);
+  }
+
+  /** Drops the player's carried piece at their last accepted position. */
+  private dropCarried(id: string, now: number): void {
+    const piece = carriedBy(this.vol.pieces, id);
+    if (!piece) return;
+    const pos = this.vol.pos[id]?.pos ?? this.state?.players.find((p) => p.id === id)?.lastPos ?? piece.home;
+    dropPiece(piece, pos, now);
+    this.vol.lastDropAt[id] = now;
+    this.cheeseEvent("drop", piece.id, id, piece.pos);
+  }
+
+  private checkDelivery(now: number, id: string, pos: Vec3): void {
+    const s = this.state!;
+    const r = s.round!;
+    if (!holeAt(this.map, pos)) return;
+    const piece = carriedBy(this.vol.pieces, id);
+    if (!piece) return;
+    deliverPiece(piece);
+    if (!recordDelivery(r, piece.id, id, now)) return;
+    this.cheeseEvent("deliver", piece.id, id, null);
+    const name = s.players.find((p) => p.id === id)?.name ?? "?";
+    this.notice("delivered", { name, n: r.deliveries.length, of: CHEESE.pieces });
+    if (checkEnd(s, now)) this.onRoundEnd(s.results!.outcome);
+  }
+
+  private cheeseEvent(kind: Extract<ServerMsg, { t: "cheeseEvent" }>["kind"], piece: string, by: string | null, pos: Vec3 | null): void {
+    const s = this.live();
+    if (!s) return;
+    const delivered = s.round?.deliveries.length ?? 0;
+    for (const p of this.connected()) {
+      const full = seesHiders(s, p.id);
+      const publicPos = kind === "return" ? pos : null; // a returned piece is at its home spot
+      this.send(p.id, { v: 1, t: "cheeseEvent", kind, piece, by: full ? by : null, pos: full ? (pos ? r3v(pos) : null) : publicPos, delivered });
+    }
+  }
+
+  // ---- Economy ---------------------------------------------------------------------------------------
+
+  private buy(id: string, item: ItemKind): void {
+    const s = this.state!;
+    const res = buy(s, id, item);
+    if (!res.ok) this.error(id, "buy_failed", { reason: res.error, item });
+  }
+
+  private useItem(now: number, id: string, item: ItemKind, yaw: number, pitch: number): void {
+    const s = this.state!;
+    const r = s.round;
+    if (!s.economy || !r || s.phase !== "seeking" || r.seekerId !== id) return this.error(id, "item_failed", { reason: "not_allowed", item });
+    if (item === "spare") return;
+    const left = r.items[item] - r.items.used[item];
+    if (left <= 0) return this.error(id, "item_failed", { reason: "none_left", item });
+    const ps = this.vol.pos[id];
+    if (!ps) return;
+    if (item === "mousetrap") {
+      const [fx, fz] = forward(ps.yaw);
+      const at: Vec3 = [ps.pos[0] + fx * ECONOMY.trapForward, ps.pos[1], ps.pos[2] + fz * ECONOMY.trapForward];
+      at[1] = this.floorBelow(at, ps.pos[1] + 0.3);
+      if (this.map.mouseHoles.some((h) => Math.hypot(h.pos[0] - at[0], h.pos[2] - at[2]) < ECONOMY.trapHoleExclusion && Math.abs(h.pos[1] - at[1]) < 1.5)) {
+        return this.error(id, "item_failed", { reason: "near_hole", item });
+      }
+      r.items.used.mousetrap++;
+      const trap = { id: `trap${++this.vol.seq}`, pos: at, placedAt: now };
+      this.vol.traps.push(trap);
+      for (const p of this.connected()) this.send(p.id, { v: 1, t: "itemEvent", kind: "trapPlaced", id: trap.id, pos: r3v(at), at: now });
+      return;
+    }
+    // Popper: straight throw along the facing to the first box hit or 10 m, landing on the floor below.
+    r.items.used.popper++;
+    const origin = netOrigin(ps.pos, BODY.seeker, ps.posture);
+    const [fx, fz] = forward(yaw);
+    const cp = Math.cos(pitch);
+    const dir: Vec3 = [fx * cp, Math.sin(pitch), fz * cp];
+    const far: Vec3 = [origin[0] + dir[0] * ECONOMY.popperRange, origin[1] + dir[1] * ECONOMY.popperRange, origin[2] + dir[2] * ECONOMY.popperRange];
+    const f = Math.max(0, firstHitFraction(origin, far, this.map.boxes) - 0.02);
+    const hit: Vec3 = [origin[0] + (far[0] - origin[0]) * f, origin[1] + (far[1] - origin[1]) * f, origin[2] + (far[2] - origin[2]) * f];
+    const to: Vec3 = [hit[0], this.floorBelow(hit, hit[1]), hit[2]];
+    const landAt = now + ECONOMY.popperFlightMs;
+    const popper = { id: `popper${++this.vol.seq}`, from: origin, to, thrownAt: now, landAt, popAt: landAt + ECONOMY.popperFuseMs, roundId: r.id };
+    this.vol.poppers.push(popper);
+    for (const p of this.connected()) this.send(p.id, { v: 1, t: "itemEvent", kind: "popperThrown", id: popper.id, pos: r3v(origin), to: r3v(to), at: now, landAt });
+  }
+
+  private popPopper(popperId: string, now: number): void {
+    const popper = this.vol.poppers.find((p) => p.id === popperId);
+    this.vol.poppers = this.vol.poppers.filter((p) => p.id !== popperId);
+    if (!popper) return;
+    this.advance(now);
+    const s = this.live();
+    if (!s?.round || s.phase !== "seeking" || s.round.id !== popper.roundId) return; // the round left seeking: no pop
+    this.settleDisguisesNow(now);
+    const ids: string[] = [];
+    const pos: Vec3[] = [];
+    for (const hid of hidersInPlay(s)) {
+      const ps = this.vol.pos[hid];
+      if (ps && dist3(ps.pos, popper.to) <= ECONOMY.popperRadius) {
+        ids.push(hid);
+        pos.push(r3v(ps.pos));
+      }
+    }
+    for (const p of this.connected()) this.send(p.id, { v: 1, t: "itemEvent", kind: "popperPopped", id: popper.id, pos: r3v(popper.to), at: now });
+    this.send(s.round.seekerId, { v: 1, t: "reveal", ids, pos, until: now + ECONOMY.revealMs });
+  }
+
+  private checkTraps(now: number, id: string, from: Vec3, to: Vec3): void {
+    const s = this.state!;
+    if (!s.economy || !this.vol.traps.length || s.phase !== "seeking") return;
+    const reach = ECONOMY.trapRadius + BODY.hider.radius;
+    for (const trap of this.vol.traps) {
+      if (Math.abs(trap.pos[1] - to[1]) > 0.5 && Math.abs(trap.pos[1] - from[1]) > 0.5) continue;
+      if (segmentPointDist2D(from, to, trap.pos) > reach) continue;
+      this.vol.traps = this.vol.traps.filter((t) => t.id !== trap.id);
+      this.vol.heldUntil[id] = now + ECONOMY.trapHoldMs;
+      const h = s.round!.hiders[id]!;
+      if (h.disguise) {
+        h.disguise = null;
+        this.poof(id, null);
+      }
+      delete this.vol.takes[id];
+      for (const p of this.connected()) {
+        this.send(p.id, { v: 1, t: "itemEvent", kind: "trapTriggered", id: trap.id, pos: r3v(trap.pos), at: now, ...(p.id === s.round!.seekerId || p.id === id ? { target: id } : {}) });
+      }
+      return;
+    }
+  }
+
+  private floorBelow(p: Vec3, maxTop: number): number {
+    let best = this.map.bounds.min[1];
+    for (const b of this.map.boxes) {
+      if (b.max[1] > maxTop + 1e-6) continue;
+      if (p[0] < b.min[0] || p[0] > b.max[0] || p[2] < b.min[2] || p[2] > b.max[2]) continue;
+      if (b.max[1] > best) best = b.max[1];
+    }
+    return best;
+  }
+
+  // ---- Persistence helpers -------------------------------------------------------------------------
+
+  checkpoint(now: number): Checkpoint {
+    const pos: Checkpoint["pos"] = {};
+    for (const [id, p] of Object.entries(this.vol.pos)) pos[id] = [p.pos[0], p.pos[1], p.pos[2], p.yaw, p.posture];
+    return { at: now, roundId: this.state?.round?.id ?? null, pos, pieces: structuredClone(this.vol.pieces), lastDropAt: { ...this.vol.lastDropAt } };
+  }
+
+  /**
+   * Cold restart and wake reconcile (design D4). `live` maps player id → epoch of each open socket.
+   * `attachments` carry the last accepted positions of live sockets (hibernation wake).
+   */
+  restore(state: RoomState, ckpt: Checkpoint | null, live: Map<string, { epoch: number; pos?: Vec3; at?: number; yaw?: number; posture?: Posture }>, now: number): void {
+    this.state = state;
+    this.vol = newVolatile();
+    const s = state;
+    if (s.deleted) return;
+    const round = s.round;
+    const ckptUsable = !!ckpt && !!round && ckpt.roundId === round.id && now - ckpt.at <= ROUND.checkpointMaxAgeMs;
+    if (round && isActive(s.phase)) {
+      if (ckpt && ckpt.roundId === round.id) {
+        for (const [id, [x, y, z, yaw, posture]] of Object.entries(ckpt.pos)) {
+          this.vol.pos[id] = { pos: [x, y, z], yaw, pitch: 0, posture, at: ckpt.at, prevPosture: posture };
+        }
+        this.vol.pieces = structuredClone(ckpt.pieces);
+        this.vol.lastDropAt = { ...ckpt.lastDropAt };
+        // A delivery is durable: never restore a delivered piece as carried or count it twice.
+        for (const d of round.deliveries) {
+          const p = this.vol.pieces.find((x) => x.id === d.piece);
+          if (p) deliverPiece(p);
+        }
+      } else if (s.phase === "seeking" && !this.vol.pieces.length) {
+        this.vol.pieces = initPieces(this.map, round.cheeseSpots.length ? round.cheeseSpots : chooseCheeseSpots(round.seed, this.map));
+      }
+    }
+    // Live sockets (hibernation wake) override with their attachment positions.
+    for (const [id, a] of live) {
+      if (a.pos && this.vol.pos[id] && (a.at ?? 0) >= this.vol.pos[id]!.at) {
+        this.vol.pos[id] = { ...this.vol.pos[id]!, pos: a.pos, at: a.at ?? now, yaw: a.yaw ?? 0, posture: a.posture ?? Posture.standing };
+      }
+    }
+    // Reconcile every session without a live socket of its current epoch into grace.
+    for (const p of s.players) {
+      const l = live.get(p.id);
+      const isLive = !!l && l.epoch === p.epoch;
+      if (p.connected && !isLive) {
+        p.connected = false;
+        p.graceUntil = now + ROOM.graceMs;
+        const ps = this.vol.pos[p.id];
+        if (ps && (p.lastPosAt === null || ps.at >= p.lastPosAt)) {
+          p.lastPos = [...ps.pos] as Vec3;
+          p.lastPosAt = ps.at;
+          p.lastPosture = ps.posture;
+        } else if (p.lastPos && round && isActive(s.phase)) {
+          this.vol.pos[p.id] = { pos: [...p.lastPos] as Vec3, yaw: p.lastYaw, pitch: 0, posture: p.lastPosture, at: p.lastPosAt ?? now, prevPosture: p.lastPosture };
+        }
+        this.dropCarried(p.id, now);
+      } else if (!p.connected && p.lastPos && round && isActive(s.phase) && !this.vol.pos[p.id]) {
+        this.vol.pos[p.id] = { pos: [...p.lastPos] as Vec3, yaw: p.lastYaw, pitch: 0, posture: p.lastPosture, at: p.lastPosAt ?? now, prevPosture: p.lastPosture };
+      }
+    }
+    if (s.hostId && !s.players.some((p) => p.id === s.hostId)) s.hostId = successor(s);
+    if (!s.players.some((p) => p.connected)) s.emptyExpiresAt ??= now + ROOM.emptyRoomExpiryMs;
+    // Cold abort: an active round without a usable checkpoint.
+    if (round && isActive(s.phase) && !ckptUsable && live.size === 0) {
+      endRound(s, "cold", now);
+      this.clearRoundVolatile();
+    }
+    // Positions were accepted before the restart; give movement checks a fresh credit window.
+    for (const ps of Object.values(this.vol.pos)) ps.at = Math.max(ps.at, now - MOVE.maxCreditMs);
+    this.out = [];
+  }
+
+  // ---- Output helpers ------------------------------------------------------------------------------
+
+  connected(): PlayerRec[] {
+    return this.state?.players.filter((p) => p.connected) ?? [];
+  }
+
+  send(to: string, msg: ServerMsg): void {
+    if (this.state?.players.find((p) => p.id === to)?.connected) this.out.push({ to, msg });
+  }
+
+  error(to: string, code: ErrorCode, params?: Record<string, unknown>): void {
+    this.send(to, { v: 1, t: "error", code, ...(params ? { params } : {}) });
+  }
+
+  /** Notice to all connected players (or one, or all but one). */
+  notice(code: string, params: Record<string, string | number>, except?: string, only?: string): void {
+    for (const p of this.connected()) {
+      if (p.id === except || (only && p.id !== only)) continue;
+      this.send(p.id, { v: 1, t: "notice", code, params });
+    }
+  }
+
+  broadcastPhase(now: number): void {
+    const s = this.live();
+    if (!s) return;
+    for (const p of this.connected()) this.send(p.id, { v: 1, t: "phase", phase: s.phase, endsAt: s.phaseEndsAt, roundId: s.round?.id ?? null, now });
+  }
+
+  /** Sends roomState to every connected player (after a persisted change). */
+  broadcastRoom(now: number): void {
+    const s = this.live();
+    if (!s) return;
+    for (const p of this.connected()) this.send(p.id, { v: 1, t: "roomState", now, room: roomView(s, this.vol, p.id, now) });
+  }
+
+  private newId(): string {
+    const chars = "abcdefghijkmnpqrstuvwxyz23456789";
+    let id = "";
+    for (let i = 0; i < 10; i++) id += chars[Math.floor(this.random() * chars.length)];
+    return id;
+  }
+}
+
+/** Horizontal distance from point c to the segment a→b. */
+export function segmentPointDist2D(a: Vec3, b: Vec3, c: Vec3): number {
+  const dx = b[0] - a[0];
+  const dz = b[2] - a[2];
+  const len2 = dx * dx + dz * dz;
+  const t = len2 > 0 ? Math.max(0, Math.min(1, ((c[0] - a[0]) * dx + (c[2] - a[2]) * dz) / len2)) : 0;
+  return Math.hypot(a[0] + dx * t - c[0], a[2] + dz * t - c[2]);
+}
+

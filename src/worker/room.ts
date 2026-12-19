@@ -1,102 +1,333 @@
 import { DurableObject } from "cloudflare:workers";
+import { nextAlarmAt } from "../shared/advance";
+import { LIMITS, ROUND, type Posture } from "../shared/constants";
+import type { Vec3 } from "../shared/map";
+import { CLOSE, parseClientMsg, type ServerMsg } from "../shared/protocol";
+import { isActive, type RoomState } from "../shared/state";
+import type { Checkpoint } from "../shared/volatile";
+import { RoomEngine, type Out } from "./engine";
 import type { Env } from "./env";
-import { encodePlayer, parseSliceClientMsg, type Posture, type SliceServerMsg } from "../shared/slice";
 
-interface Attachment {
-  id: string;
-  name: string;
+/** Per-socket data that survives hibernation (design D4). */
+export interface Attachment {
+  playerId: string | null;
+  epoch: number;
+  pos?: Vec3;
+  at?: number;
+  yaw?: number;
+  posture?: Posture;
 }
 
-interface Live {
-  p: [number, number, number];
-  yaw: number;
-  posture: Posture;
+/** Clock used by every Room; DO tests replace `clock.now` to drive deadlines. */
+export const clock = { now: (): number => Date.now() };
+
+const STATE_KEY = "state";
+const CKPT_KEY = "ckpt";
+
+export async function sha256(text: string): Promise<string> {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+export function randomToken(bytes = 18): string {
+  const a = new Uint8Array(bytes);
+  crypto.getRandomValues(a);
+  return btoa(String.fromCharCode(...a)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
 /**
- * Room Durable Object. Early vertical slice: accepts sockets via the Hibernation API and relays
- * 10 Hz snapshots while anyone is connected.
+ * Room Durable Object: one per room code. The RoomEngine owns the game logic; this class owns
+ * storage (write only on change), the single guarded alarm (D2), the snapshot loop (D3),
+ * in-memory timers, checkpoints, hibernation and restart (D4), and sockets.
  */
 export class Room extends DurableObject<Env> {
-  private live = new Map<string, Live>();
+  engine = new RoomEngine();
+  now(): number {
+    return clock.now();
+  }
+  armedAt: number | null = null;
+  private lastWritten = "";
+  private lastCkptAt = -Infinity;
   private loop: ReturnType<typeof setInterval> | null = null;
+  private timer: ReturnType<typeof setTimeout> | null = null;
+  private timerAt: number | null = null;
+  private rate = new Map<WebSocket, { start: number; count: number }>();
+  private lastAttach = new Map<string, number>();
+  /** Storage write counter by key (tests and diagnostics). */
+  writes: Record<string, number> = {};
+
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    void ctx.blockConcurrencyWhile(() => this.load());
+  }
+
+  private async load(): Promise<void> {
+    const now = this.now();
+    this.armedAt = await this.ctx.storage.getAlarm();
+    const state = await this.ctx.storage.get<RoomState>(STATE_KEY);
+    if (!state) return;
+    const ckpt = (await this.ctx.storage.get<Checkpoint>(CKPT_KEY)) ?? null;
+    this.lastWritten = JSON.stringify(state);
+    const live = new Map<string, { epoch: number; pos?: Vec3; at?: number; yaw?: number; posture?: Posture }>();
+    for (const ws of this.ctx.getWebSockets()) {
+      const a = ws.deserializeAttachment() as Attachment | null;
+      if (a?.playerId) live.set(a.playerId, { epoch: a.epoch, ...(a.pos ? { pos: a.pos, at: a.at ?? 0, yaw: a.yaw ?? 0, posture: a.posture ?? 0 } : {}) });
+    }
+    this.engine.restore(structuredClone(state), ckpt, live, now);
+    this.engine.advance(now);
+    this.engine.requestResync();
+    if (ckpt && this.engine.state?.round && ckpt.roundId === this.engine.state.round.id) this.lastCkptAt = ckpt.at;
+    await this.commit(now);
+  }
+
+  // ---- RPC (called by the Worker) ---------------------------------------------------------------
+
+  async create(code: string, ticket: string): Promise<boolean> {
+    const now = this.now();
+    const ok = this.engine.create(code, now, await sha256(ticket));
+    await this.commit(now);
+    return ok;
+  }
+
+  async lookup(): Promise<{ exists: boolean; phase: string | null; playerCount: number; takenColors: number[] }> {
+    const now = this.now();
+    const r = this.engine.lookup(now);
+    await this.commit(now);
+    return r;
+  }
+
+  // ---- WebSocket ---------------------------------------------------------------------------------
 
   override async fetch(request: Request): Promise<Response> {
-    if (request.headers.get("Upgrade") !== "websocket") {
-      return new Response("Expected WebSocket", { status: 426 });
-    }
+    if (request.headers.get("Upgrade") !== "websocket") return new Response("Expected WebSocket", { status: 426 });
     const pair = new WebSocketPair();
     const [client, server] = [pair[0], pair[1]];
     this.ctx.acceptWebSocket(server);
+    server.serializeAttachment({ playerId: null, epoch: 0 } satisfies Attachment);
     return new Response(null, { status: 101, webSocket: client });
   }
 
   override async webSocketMessage(ws: WebSocket, data: string | ArrayBuffer): Promise<void> {
-    const msg = parseSliceClientMsg(typeof data === "string" ? data : null);
-    if (!msg) return;
-    if (msg.t === "join") {
-      const id = crypto.randomUUID().slice(0, 8);
-      ws.serializeAttachment({ id, name: msg.name || "?" } satisfies Attachment);
-      this.live.set(id, { p: [0, 0, 0], yaw: 0, posture: 0 });
-      this.send(ws, { v: 1, t: "welcome", id, names: this.names() });
-      this.broadcast({ v: 1, t: "names", names: this.names() });
-      this.ensureLoop();
+    const now = this.now();
+    if (!this.allowRate(ws, now)) {
+      ws.close(CLOSE.rateLimit, "rate limit");
+      this.rate.delete(ws);
       return;
     }
-    const att = ws.deserializeAttachment() as Attachment | null;
-    if (!att) return;
-    if (msg.t === "move") {
-      this.live.set(att.id, { p: msg.p, yaw: msg.yaw, posture: msg.posture });
+    const parsed = parseClientMsg(typeof data === "string" ? data : null);
+    if (!parsed.ok) {
+      if (parsed.error === "version") ws.close(CLOSE.badVersion, "reload");
+      return;
     }
+    const msg = parsed.msg;
+    const att = (ws.deserializeAttachment() as Attachment | null) ?? { playerId: null, epoch: 0 };
+
+    if (!att.playerId) {
+      if (msg.t === "join") {
+        const token = randomToken();
+        const [tokenHash, ticketHash] = await Promise.all([sha256(token), msg.ticket ? sha256(msg.ticket) : Promise.resolve(null)]);
+        const res = this.engine.join(this.now(), msg, tokenHash, ticketHash);
+        if (!res.ok) {
+          this.sendRaw(ws, { v: 1, t: "error", code: res.code, ...(res.params ? { params: res.params } : {}) });
+        } else {
+          ws.serializeAttachment({ playerId: res.playerId, epoch: res.epoch } satisfies Attachment);
+          for (const o of this.engine.out) if ("to" in o && o.to === res.playerId && o.msg.t === "welcome") o.msg.you.token = token;
+        }
+      } else if (msg.t === "rejoin") {
+        const res = this.engine.rejoin(this.now(), await sha256(msg.token));
+        if (!res.ok) this.sendRaw(ws, { v: 1, t: "error", code: res.code });
+        else ws.serializeAttachment({ playerId: res.playerId, epoch: res.epoch } satisfies Attachment);
+      }
+      await this.commit(this.now());
+      return;
+    }
+
+    const player = this.engine.state?.players.find((p) => p.id === att.playerId);
+    if (!player || player.epoch !== att.epoch) return; // fenced: stale socket
+    if (msg.t === "join" || msg.t === "rejoin") return;
+    this.engine.handle(now, att.playerId, msg);
+    if (msg.t === "move") this.maybeAttach(ws, att, now);
+    await this.commit(now);
   }
 
   override async webSocketClose(ws: WebSocket): Promise<void> {
+    await this.onSocketGone(ws);
+  }
+
+  override async webSocketError(ws: WebSocket): Promise<void> {
+    await this.onSocketGone(ws);
+  }
+
+  private async onSocketGone(ws: WebSocket): Promise<void> {
+    this.rate.delete(ws);
     const att = ws.deserializeAttachment() as Attachment | null;
-    if (att) this.live.delete(att.id);
-    this.broadcast({ v: 1, t: "names", names: this.names() });
-    if (this.ctx.getWebSockets().length <= 1) this.stopLoop();
+    const now = this.now();
+    if (att?.playerId) this.engine.disconnect(now, att.playerId, att.epoch);
+    else this.engine.advance(now);
+    await this.commit(now);
   }
 
-  private names(): Record<string, string> {
-    const out: Record<string, string> = {};
-    for (const ws of this.ctx.getWebSockets()) {
-      const att = ws.deserializeAttachment() as Attachment | null;
-      if (att) out[att.id] = att.name;
-    }
-    return out;
+  override async alarm(): Promise<void> {
+    this.armedAt = null; // a fired alarm is consumed by the platform
+    const now = this.now();
+    this.engine.advance(now);
+    await this.commit(now);
   }
 
-  private ensureLoop() {
+  // ---- Loop and timers ---------------------------------------------------------------------------------
+
+  /** One snapshot loop at most (design D3). */
+  ensureLoop(): void {
     if (this.loop) return;
-    this.loop = setInterval(() => this.tick(), 100);
+    this.loop = setInterval(() => void this.onTick(), ROUND.snapshotIntervalMs);
   }
 
-  private stopLoop() {
+  stopLoop(): void {
     if (this.loop) clearInterval(this.loop);
     this.loop = null;
   }
 
-  private tick() {
-    const players = [...this.live.entries()].map(([id, s]) => encodePlayer(id, s.p, s.yaw, s.posture));
-    this.broadcast({ v: 1, t: "snapshot", at: Date.now(), players });
+  get loopRunning(): boolean {
+    return this.loop !== null;
   }
 
-  private send(ws: WebSocket, msg: SliceServerMsg) {
+  async onTick(): Promise<void> {
+    const now = this.now();
+    this.engine.tick(now);
+    await this.commit(now);
+  }
+
+  private armTimer(now: number): void {
+    const at = this.engine.nextTimerAt();
+    if (at === null) {
+      if (this.timer) clearTimeout(this.timer);
+      this.timer = null;
+      this.timerAt = null;
+      return;
+    }
+    if (this.timer && this.timerAt === at) return;
+    if (this.timer) clearTimeout(this.timer);
+    this.timerAt = at;
+    this.timer = setTimeout(() => void this.onTimer(), Math.max(0, at - now));
+  }
+
+  async onTimer(): Promise<void> {
+    this.timer = null;
+    this.timerAt = null;
+    const now = this.now();
+    this.engine.runTimers(now);
+    await this.commit(now);
+  }
+
+  // ---- Commit: persist on change, guard the alarm, flush messages ------------------------------------------
+
+  async commit(now: number): Promise<void> {
+    const s = this.engine.state;
+    if (!s) {
+      this.flush(this.engine.drain());
+      return;
+    }
+    if (s.deleted) {
+      this.stopLoop();
+      if (this.timer) clearTimeout(this.timer);
+      this.timer = null;
+      this.flush(this.engine.drain());
+      for (const ws of this.ctx.getWebSockets()) ws.close(CLOSE.roomGone, "room gone");
+      await this.ctx.storage.deleteAlarm();
+      await this.ctx.storage.deleteAll();
+      this.armedAt = null;
+      this.lastWritten = "";
+      this.engine.state = null;
+      return;
+    }
+    const json = JSON.stringify(s);
+    if (json !== this.lastWritten) {
+      await this.put(STATE_KEY, s);
+      this.lastWritten = json;
+      this.engine.broadcastRoom(now);
+    }
+    if (isActive(s.phase) && s.round) {
+      if (this.engine.checkpointNow || now - this.lastCkptAt >= ROUND.checkpointMs) {
+        this.engine.checkpointNow = false;
+        this.lastCkptAt = now;
+        await this.put(CKPT_KEY, this.engine.checkpoint(now));
+      }
+      this.ensureLoop();
+    } else {
+      this.stopLoop();
+    }
+    const next = nextAlarmAt(s);
+    if (next !== this.armedAt) {
+      if (next === null) await this.ctx.storage.deleteAlarm();
+      else await this.ctx.storage.setAlarm(next);
+      this.writes.alarm = (this.writes.alarm ?? 0) + 1;
+      this.armedAt = next;
+    }
+    this.armTimer(now);
+    this.flush(this.engine.drain());
+  }
+
+  private async put(key: string, value: unknown): Promise<void> {
+    this.writes[key] = (this.writes[key] ?? 0) + 1;
+    await this.ctx.storage.put(key, value);
+  }
+
+  private flush(out: Out[]): void {
+    if (!out.length) return;
+    const sockets = new Map<string, WebSocket>();
+    const all = this.ctx.getWebSockets();
+    const cur = this.engine.state;
+    for (const ws of all) {
+      const a = ws.deserializeAttachment() as Attachment | null;
+      if (!a?.playerId) continue;
+      const p = cur?.players.find((x) => x.id === a.playerId);
+      if (p && p.epoch === a.epoch) sockets.set(a.playerId, ws);
+    }
+    for (const o of out) {
+      if ("close" in o) {
+        for (const ws of all) {
+          const a = ws.deserializeAttachment() as Attachment | null;
+          if (a?.playerId === o.close && a.epoch === o.epoch) {
+            try {
+              ws.close(o.code, o.reason);
+            } catch {
+              // already closed
+            }
+          }
+        }
+        continue;
+      }
+      const ws = sockets.get(o.to);
+      if (ws) this.sendRaw(ws, o.msg);
+    }
+  }
+
+  private sendRaw(ws: WebSocket, msg: ServerMsg): void {
     try {
       ws.send(JSON.stringify(msg));
     } catch {
-      // Socket already closing.
+      // socket closing
     }
   }
 
-  private broadcast(msg: SliceServerMsg) {
-    const text = JSON.stringify(msg);
-    for (const ws of this.ctx.getWebSockets()) {
-      try {
-        ws.send(text);
-      } catch {
-        // Ignore closing sockets.
-      }
+  private allowRate(ws: WebSocket, now: number): boolean {
+    const r = this.rate.get(ws);
+    if (!r || now - r.start >= 1000) {
+      this.rate.set(ws, { start: now, count: 1 });
+      return true;
     }
+    r.count++;
+    return r.count <= LIMITS.messagesPerSecond;
+  }
+
+  /** Attachment position updates at most once per second per player (memory only, D4). */
+  private maybeAttach(ws: WebSocket, att: Attachment, now: number): void {
+    const id = att.playerId!;
+    const last = this.lastAttach.get(id) ?? 0;
+    if (now - last < ROUND.attachmentIntervalMs) return;
+    const ps = this.engine.vol.pos[id];
+    if (!ps || ps.at !== now) return;
+    this.lastAttach.set(id, now);
+    ws.serializeAttachment({ ...att, pos: ps.pos, at: ps.at, yaw: ps.yaw, posture: ps.posture } satisfies Attachment);
   }
 }
