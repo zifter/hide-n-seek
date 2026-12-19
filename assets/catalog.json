@@ -25,7 +25,7 @@
       "variants": {
         "a": {
           "parts": [
-            "r:stove_single"
+            "gen:wood_stove"
           ]
         }
       }
@@ -77,7 +77,7 @@
       "variants": {
         "a": {
           "parts": [
-            "r:fridge_A"
+            "gen:icebox"
           ]
         }
       }
@@ -107,7 +107,7 @@
       "variants": {
         "a": {
           "parts": [
-            "f:table_medium_long"
+            "gen:kitchen_table"
           ]
         }
       }
@@ -117,7 +117,7 @@
       "variants": {
         "a": {
           "parts": [
-            "f:chair_stool_wood"
+            "gen:kitchen_chair"
           ]
         }
       }
@@ -127,7 +127,7 @@
       "variants": {
         "a": {
           "parts": [
-            "f:chair_stool_wood"
+            "gen:kitchen_stool"
           ]
         }
       }

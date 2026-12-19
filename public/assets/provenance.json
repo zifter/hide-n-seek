@@ -1,8 +1,8 @@
 {
  "version": 1,
  "files": {
-  "kitchen.695f2d74cd.glb": {
-   "sha256": "695f2d74cd25e281053a957dcd2b68ff6741dd526ad834a0f09681cd2e2ed55a",
+  "kitchen.d7a5bf5558.glb": {
+   "sha256": "d7a5bf5558f95b0864e78669a1e990c8ac6b81b781e7ff44cd13ca2d19227c3d",
    "inputs": [
     {
      "pack": "kaykit-furniture",
@@ -42,18 +42,6 @@
     },
     {
      "pack": "kaykit-furniture",
-     "file": "addons/kaykit_furniture_bits/Assets/gltf/chair_stool_wood.bin",
-     "sha256": "59ebde1791f6c46b6f3880cbe5632e44b123466a1bc7d2d2f3008da9a2a492ac",
-     "license": "CC0-1.0"
-    },
-    {
-     "pack": "kaykit-furniture",
-     "file": "addons/kaykit_furniture_bits/Assets/gltf/chair_stool_wood.gltf",
-     "sha256": "b1670bee678ab5920ad8ef3a6fb7c6146054bb7b859798f86aaac96be5765f35",
-     "license": "CC0-1.0"
-    },
-    {
-     "pack": "kaykit-furniture",
      "file": "addons/kaykit_furniture_bits/Assets/gltf/furniturebits_texture.png",
      "sha256": "de62db37a80d1801c3d9eb674890ae04b04469e0c149481a51fa250562c628dc",
      "license": "CC0-1.0"
@@ -80,18 +68,6 @@
      "pack": "kaykit-furniture",
      "file": "addons/kaykit_furniture_bits/Assets/gltf/rug_rectangle_stripes_A.gltf",
      "sha256": "daeafdd3efd5c2d3781426d1bb48ac6dc31893dea30abd3e6f2b22ff70890c55",
-     "license": "CC0-1.0"
-    },
-    {
-     "pack": "kaykit-furniture",
-     "file": "addons/kaykit_furniture_bits/Assets/gltf/table_medium_long.bin",
-     "sha256": "b436c4b982a7defac5310f6ca17bf387f24c8c9b843e035c09d23094ace9b788",
-     "license": "CC0-1.0"
-    },
-    {
-     "pack": "kaykit-furniture",
-     "file": "addons/kaykit_furniture_bits/Assets/gltf/table_medium_long.gltf",
-     "sha256": "e3ba8f08ce5964d602cde13ecba2b837f90b3ed22d092e28fa489f3c216e2488",
      "license": "CC0-1.0"
     },
     {
@@ -152,18 +128,6 @@
      "pack": "kaykit-restaurant",
      "file": "addons/kaykit_restaurant_bits/Assets/gltf/food_ingredient_cheese.gltf",
      "sha256": "d229e1ab2c74629c4df80250aced5acbc69e5811d4809ba1e52569ee6c825816",
-     "license": "CC0-1.0"
-    },
-    {
-     "pack": "kaykit-restaurant",
-     "file": "addons/kaykit_restaurant_bits/Assets/gltf/fridge_A.bin",
-     "sha256": "58448d94b0c4799586344b2802fdb2c83dbdd80a350778621b0da096c7c77459",
-     "license": "CC0-1.0"
-    },
-    {
-     "pack": "kaykit-restaurant",
-     "file": "addons/kaykit_restaurant_bits/Assets/gltf/fridge_A.gltf",
-     "sha256": "a1835597180f9636dd23669900c1f07fd38813fc5a50685e1d4a7ac1b988ae62",
      "license": "CC0-1.0"
     },
     {
@@ -257,20 +221,8 @@
      "license": "CC0-1.0"
     },
     {
-     "pack": "kaykit-restaurant",
-     "file": "addons/kaykit_restaurant_bits/Assets/gltf/stove_single.bin",
-     "sha256": "a388f9f1668f7deec37dedf9b45113e593a4f0876d25454d9c22decd0edbaf28",
-     "license": "CC0-1.0"
-    },
-    {
-     "pack": "kaykit-restaurant",
-     "file": "addons/kaykit_restaurant_bits/Assets/gltf/stove_single.gltf",
-     "sha256": "cce0730ec2025399a68cb6afaa8acb2f54fcb3d70537a26f62564f6f7754f679",
-     "license": "CC0-1.0"
-    },
-    {
      "generator": "scripts/assets/generate.ts",
-     "gitBlob": "7a602e3ea4161a6b5cd3a56049c7a859005762a1",
+     "gitBlob": "223f7ab15caf262a1652defd7f8d5fe3b83f75b4",
      "license": "MIT (own work)"
     },
     {
@@ -298,23 +250,23 @@
    },
    "license": "CC0-1.0 (KayKit parts) AND MIT (generated parts)"
   },
-  "kitchen-ao.34b4314738.bin": {
-   "sha256": "34b4314738cc001c1a153d794406c61febb43189476ca13706350d8617d40a9f",
+  "kitchen-ao.f66f0e5889.bin": {
+   "sha256": "f66f0e5889cecad60de5ce0c7cf4faea916b5723e2e74563a86dbc935ca3f0cb",
    "inputs": [
     {
      "level": "kitchen-pilot",
-     "hash": "e4a39b43e36670215d35688f2518d04c2c249eab5927b3022f5e032d7a4122a7"
+     "hash": "386b324541daeabf2d34de3552a125a6826b7b7335d3d1e51b3767fd4626def6"
     },
     {
      "catalog": "assets/catalog.json",
-     "sha256": "fef84588e8a66e7e14ce29a70be22a5af12da0503ae16c2a8eecd05c2b4b1f17"
+     "sha256": "9fe090373f763e205a7081425a30d3209d87b09594f154720e8d0ea1eb998db8"
     },
     {
-     "derivedFrom": "kitchen.695f2d74cd.glb"
+     "derivedFrom": "kitchen.d7a5bf5558.glb"
     },
     {
      "generator": "scripts/assets/ao.ts",
-     "gitBlob": "a7c407a4e6493859df93afc7e99f2f1538de47a7",
+     "gitBlob": "f0b7ab2188dc63d463bb13963aa71de8a7acb414",
      "license": "MIT (own work)"
     }
    ],
@@ -328,11 +280,11 @@
    "license": "MIT (own work, derived data)"
   },
   "manifest.json": {
-   "sha256": "6ea5a175cbc0b7dba1fa9f26b797fe78cd363a9fe133b35dd3f7512d90afb3d4",
+   "sha256": "a1c403c0756c713b1344d90d094eb83766d2221f0ec6cabd56524f6e8b92bcb7",
    "inputs": [
     {
      "generator": "scripts/assets/generate.ts",
-     "gitBlob": "7a602e3ea4161a6b5cd3a56049c7a859005762a1",
+     "gitBlob": "223f7ab15caf262a1652defd7f8d5fe3b83f75b4",
      "license": "MIT (own work)"
     },
     {

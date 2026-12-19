@@ -1,0 +1,15 @@
+{
+  "$comment": "Download budget for a first visit on a cold cache (rich-house-art D9). Bytes; Brotli size for text types the Worker serves compressed, raw size otherwise. The kitchen pilot level is the largest shipped level for now.",
+  "total": 8000000,
+  "perFile": 2000000,
+  "categories": {
+    "html": 20000,
+    "js": 450000,
+    "css": 20000,
+    "fonts": 0,
+    "decoders": 60000,
+    "manifest": 20000,
+    "level": 1500000
+  },
+  "deploy": { "maxFiles": 20000, "maxFileBytes": 26214400 }
+}

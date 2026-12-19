@@ -26,7 +26,10 @@
     "bench:bots": "tsx scripts/bench-bots.ts",
     "assets:fetch": "tsx scripts/assets/fetch.ts",
     "assets:build": "tsx scripts/assets/build.ts",
-    "assets:rebuild-check": "tsx scripts/assets/build.ts --check"
+    "assets:rebuild-check": "tsx scripts/assets/build.ts --check",
+    "assets:check": "tsx scripts/assets/check.ts",
+    "assets:check-level": "tsx scripts/assets/check-level.ts",
+    "size:check": "tsx scripts/size-check.ts"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "^1.72.3",

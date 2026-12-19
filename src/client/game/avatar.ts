@@ -12,8 +12,10 @@ import { cheeseMesh, propMesh } from "./scene";
 export type AvatarKind = "mouse" | "seeker" | "ghost";
 
 function labelSprite(text: string, color: number): THREE.Sprite {
+  if (typeof document === "undefined") return new THREE.Sprite();
   const canvas = document.createElement("canvas");
-  const ctx = canvas.getContext("2d")!;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return new THREE.Sprite();
   const font = "600 40px system-ui, sans-serif";
   ctx.font = font;
   const w = Math.ceil(ctx.measureText(text).width) + 28;

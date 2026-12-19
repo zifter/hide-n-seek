@@ -2,6 +2,8 @@
 // with their variants (mug, slipper), the mouse hole, the pendant lamp and the kitchen pieces no
 // CC0 pack fits (bin, radiator, Welsh dresser, mop bucket, spice shelf). Low-poly, vertex colors,
 // bottom centre at the origin, front facing +z. Deterministic.
+import { instanceBoxes } from "../../src/shared/level/compile";
+
 type V3 = [number, number, number];
 
 export interface GenMesh {
@@ -155,7 +157,7 @@ function dresser(): GenMesh {
   b.box([W - 0.03, 0, -D], [W, 2.4, D], WOOD); // side
   b.box([-W, 0.87, -D], [W, 0.9, D], WOOD); // plate rack board
   b.box([-W, 2.37, -D], [W, 2.4, D], WOOD); // top
-  b.box([-W - 0.02, 2.4, -D], [W + 0.02, 2.44, D + 0.02], DARK_WOOD); // cornice (top of collider + 4 cm)
+  b.box([-W, 2.3, -D], [W, 2.37, D], DARK_WOOD); // cornice under the top board (inside the collider box)
   // Blue-and-white plates leaning on the back panel (within 3 cm of it).
   for (let i = 0; i < 6; i++) {
     const x = -0.8 + i * 0.32;
@@ -222,7 +224,54 @@ function mouseHole(): GenMesh {
   return b.m;
 }
 
+/**
+ * Furniture built at its exact instance size from the same collider boxes the compiler makes
+ * (instanceBoxes), so art and collision cannot disagree: tables, chairs, stools.
+ */
+function fromColliders(shape: "table", size: [number, number, number], top: number, legs: number, rail = 0): GenMesh {
+  const b = new Builder();
+  const [w, h, d] = size;
+  const boxes = instanceBoxes({ id: "g", zone: "z", artId: "g", variant: "a", transform: { pos: [0, 0, 0], yaw: 0, size }, solid: true, colliders: "auto", shape, rect: [-w / 2, -d / 2, w / 2, d / 2], y: [0, h] }, 0);
+  boxes.forEach((bx, i) => b.box(bx.min as V3, bx.max as V3, i === 0 ? top : legs));
+  if (rail) {
+    // A thin apron under the top, inside the top's footprint and above the clearance (decor only).
+    const t = boxes[0]!;
+    b.box([t.min[0] + 0.03, t.min[1] - 0.05, t.min[2] + 0.03], [t.max[0] - 0.03, t.min[1], t.min[2] + 0.05], rail);
+    b.box([t.min[0] + 0.03, t.min[1] - 0.05, t.max[2] - 0.05], [t.max[0] - 0.03, t.min[1], t.max[2] - 0.03], rail);
+  }
+  return b.m;
+}
+
+function icebox(): GenMesh {
+  // An old oak icebox: 0.7 x 1.8 x 0.8 block, two doors with brass latches on the front (+z).
+  const b = new Builder();
+  b.box([-0.35, 0, -0.4], [0.35, 1.8, 0.4], 0xa9753f);
+  b.box([-0.31, 1.0, 0.4], [0.31, 1.72, 0.41], 0xb98552);
+  b.box([-0.31, 0.08, 0.4], [0.31, 0.92, 0.41], 0xb98552);
+  for (const y of [1.36, 0.5]) b.box([0.22, y - 0.05, 0.41], [0.27, y + 0.05, 0.42], 0xd9b45a);
+  b.box([-0.36, 0, -0.41], [0.36, 0.06, 0.41], 0x6e4a2a);
+  return b.m;
+}
+
+function woodStove(): GenMesh {
+  // A cold cast-iron range: 1.0 x 0.9 x 0.7 block, oven door, fire door, rings on the top plate.
+  const b = new Builder();
+  b.box([-0.5, 0, -0.35], [0.5, 0.86, 0.35], 0x2f2c2b);
+  b.box([-0.52, 0.86, -0.36], [0.52, 0.9, 0.36], 0x3b3735);
+  b.box([-0.42, 0.12, 0.35], [0.05, 0.62, 0.36], 0x3d3a38);
+  b.box([0.12, 0.36, 0.35], [0.42, 0.62, 0.36], 0x3d3a38);
+  b.box([-0.3, 0.55, 0.36], [-0.07, 0.58, 0.37], 0xc9a25a);
+  b.box([0.2, 0.47, 0.36], [0.34, 0.5, 0.37], 0xc9a25a);
+  for (const x of [-0.25, 0.22]) b.cylinder(x, 0, 0.9, 0.905, 0.12, 0.12, 12, 0x1e1c1b, 1, true);
+  return b.m;
+}
+
 export const GENERATED: Record<string, () => GenMesh[]> = {
+  "gen:kitchen_table": () => [fromColliders("table", [2.2, 0.75, 1.4], 0xb7804a, 0x8f5f35, 0x9c6a3c)],
+  "gen:kitchen_chair": () => [fromColliders("table", [0.45, 0.45, 0.45], 0xc08b54, 0x8f5f35)],
+  "gen:kitchen_stool": () => [fromColliders("table", [0.4, 0.6, 0.4], 0x9d6b3e, 0x7a5232)],
+  "gen:icebox": () => [icebox()],
+  "gen:wood_stove": () => [woodStove()],
   "gen:mug_a": () => [mug(CREAM, "plain")],
   "gen:mug_b": () => [mug(0xf7f3ea, "stripe")],
   "gen:mug_c": () => [mug(0xf7f3ea, "dots")],

@@ -2,16 +2,16 @@
  "version": 1,
  "level": {
   "id": "kitchen-pilot",
-  "hash": "e4a39b43e36670215d35688f2518d04c2c249eab5927b3022f5e032d7a4122a7"
+  "hash": "386b324541daeabf2d34de3552a125a6826b7b7335d3d1e51b3767fd4626def6"
  },
- "catalogHash": "fef84588e8a66e7e14ce29a70be22a5af12da0503ae16c2a8eecd05c2b4b1f17",
+ "catalogHash": "9fe090373f763e205a7081425a30d3209d87b09594f154720e8d0ea1eb998db8",
  "glb": {
-  "file": "kitchen.695f2d74cd.glb",
-  "bytes": 233004
+  "file": "kitchen.d7a5bf5558.glb",
+  "bytes": 206228
  },
  "ao": {
-  "file": "kitchen-ao.34b4314738.bin",
-  "bytes": 16978,
+  "file": "kitchen-ao.f66f0e5889.bin",
+  "bytes": 14695,
   "items": {
    "k-counter#0": {
     "offset": 0,
@@ -39,124 +39,124 @@
    },
    "k-stove#0": {
     "offset": 1942,
-    "count": 1009
+    "count": 292
    },
    "k-counter-e#0": {
-    "offset": 2951,
+    "offset": 2234,
     "count": 220
    },
    "k-counter-e#1": {
-    "offset": 3171,
+    "offset": 2454,
     "count": 220
    },
    "k-spice#0": {
-    "offset": 3391,
+    "offset": 2674,
     "count": 24
    },
    "k-cupboards#0": {
-    "offset": 3415,
+    "offset": 2698,
     "count": 202
    },
    "k-cupboards#1": {
-    "offset": 3617,
+    "offset": 2900,
     "count": 202
    },
    "k-cupboards#2": {
-    "offset": 3819,
+    "offset": 3102,
     "count": 202
    },
    "k-cupboards#3": {
-    "offset": 4021,
+    "offset": 3304,
     "count": 202
    },
    "k-crate#0": {
-    "offset": 4223,
+    "offset": 3506,
     "count": 2692
    },
    "k-icebox#0": {
-    "offset": 6915,
-    "count": 728
+    "offset": 6198,
+    "count": 144
    },
    "k-dresser#0": {
-    "offset": 7643,
+    "offset": 6342,
     "count": 384
    },
    "k-scuttle#0": {
-    "offset": 8027,
+    "offset": 6726,
     "count": 736
    },
    "k-table#0": {
-    "offset": 8763,
-    "count": 260
+    "offset": 7462,
+    "count": 168
    },
    "k-chair-1#0": {
-    "offset": 9023,
-    "count": 298
+    "offset": 7630,
+    "count": 120
    },
    "k-chair-2#0": {
-    "offset": 9321,
-    "count": 298
+    "offset": 7750,
+    "count": 120
    },
    "k-chair-3#0": {
-    "offset": 9619,
-    "count": 298
+    "offset": 7870,
+    "count": 120
    },
    "k-chair-4#0": {
-    "offset": 9917,
-    "count": 298
+    "offset": 7990,
+    "count": 120
    },
    "k-stool#0": {
-    "offset": 10215,
-    "count": 298
+    "offset": 8110,
+    "count": 120
    },
    "k-bin#0": {
-    "offset": 10513,
+    "offset": 8230,
     "count": 284
    },
    "k-onions#0": {
-    "offset": 10797,
+    "offset": 8514,
     "count": 1586
    },
    "k-radiator#0": {
-    "offset": 12383,
+    "offset": 10100,
     "count": 264
    },
    "k-mop#0": {
-    "offset": 12647,
+    "offset": 10364,
     "count": 240
    },
    "k-rug#0": {
-    "offset": 12887,
+    "offset": 10604,
     "count": 72
    },
    "k-picture#0": {
-    "offset": 12959,
+    "offset": 10676,
     "count": 88
    }
   },
   "panels": {
    "kitchen:floor": {
-    "offset": 13047,
+    "offset": 10764,
     "count": 1073
    },
    "kitchen:ceiling": {
-    "offset": 14120,
+    "offset": 11837,
     "count": 1073
    },
    "kitchen:wall-n": {
-    "offset": 15193,
+    "offset": 12910,
     "count": 545
    },
    "kitchen:wall-s": {
-    "offset": 15738,
+    "offset": 13455,
     "count": 474
    },
    "kitchen:wall-w": {
-    "offset": 16212,
+    "offset": 13929,
     "count": 377
    },
    "kitchen:wall-e": {
-    "offset": 16589,
+    "offset": 14306,
     "count": 389
    }
   }
@@ -235,25 +235,6 @@
     244
    ]
   },
-  "f:chair_stool_wood": {
-   "bounds": {
-    "min": [
-     -0.3749847412109375,
-     -0.000015262980028296624,
-     -0.3750000596046448
-    ],
-    "max": [
-     0.3750152587890625,
-     0.5000152555294477,
-     0.3749999403953552
-    ]
-   },
-   "triangles": 216,
-   "vertices": 298,
-   "primitives": [
-    298
-   ]
-  },
   "f:pictureframe_medium": {
    "bounds": {
     "min": [
@@ -292,25 +273,6 @@
     72
    ]
   },
-  "f:table_medium_long": {
-   "bounds": {
-    "min": [
-     -1.5,
-     0.00006103329366169419,
-     -1.000061037018952
-    ],
-    "max": [
-     1.5,
-     0.9999389592557577,
-     1.000061037018952
-    ]
-   },
-   "triangles": 168,
-   "vertices": 260,
-   "primitives": [
-    260
-   ]
-  },
   "gen:bin": {
    "bounds": {
     "min": [
@@ -333,20 +295,96 @@
   "gen:dresser": {
    "bounds": {
     "min": [
-     -1.0199865957755436,
+     -1.000042765651394,
      0,
-     -0.2500323503536472
+     -0.2499099803275758
     ],
     "max": [
-     1.0199865957755436,
-     2.440000057220459,
-     0.27003236108248324
+     1.000042765651394,
+     2.4000000953674316,
+     0.2499099803275758
     ]
    },
    "triangles": 192,
    "vertices": 384,
    "primitives": [
     384
+   ]
+  },
+  "gen:icebox": {
+   "bounds": {
+    "min": [
+     -0.3599505504792154,
+     0,
+     -0.4099937374803491
+    ],
+    "max": [
+     0.3599505504792154,
+     1.7999999523162842,
+     0.41999372794360595
+    ]
+   },
+   "triangles": 72,
+   "vertices": 144,
+   "primitives": [
+    144
+   ]
+  },
+  "gen:kitchen_chair": {
+   "bounds": {
+    "min": [
+     -0.22499999403953552,
+     0,
+     -0.22499999403953552
+    ],
+    "max": [
+     0.22499999403953552,
+     0.44999998807907104,
+     0.22499999403953552
+    ]
+   },
+   "triangles": 60,
+   "vertices": 120,
+   "primitives": [
+    120
+   ]
+  },
+  "gen:kitchen_stool": {
+   "bounds": {
+    "min": [
+     -0.20001221535156147,
+     0,
+     -0.20001221535156147
+    ],
+    "max": [
+     0.20001221535156147,
+     0.6000000238418579,
+     0.20001221535156147
+    ]
+   },
+   "triangles": 60,
+   "vertices": 120,
+   "primitives": [
+    120
+   ]
+  },
+  "gen:kitchen_table": {
+   "bounds": {
+    "min": [
+     -1.100000023841858,
+     0.00005263630208102166,
+     -0.6999420300028302
+    ],
+    "max": [
+     1.100000023841858,
+     0.749947363697919,
+     0.6999420300028302
+    ]
+   },
+   "triangles": 84,
+   "vertices": 168,
+   "primitives": [
+    168
    ]
   },
   "gen:lamp_pendant": {
@@ -540,6 +578,25 @@
     96
    ]
   },
+  "gen:wood_stove": {
+   "bounds": {
+    "min": [
+     -0.5199999809265137,
+     -0.00002235251488486023,
+     -0.35996962546443656
+    ],
+    "max": [
+     0.5199999809265137,
+     0.9050223239046553,
+     0.3699696159276934
+    ]
+   },
+   "triangles": 168,
+   "vertices": 292,
+   "primitives": [
+    292
+   ]
+  },
   "r:crate_buns": {
    "bounds": {
     "min": [
@@ -633,27 +690,6 @@
    "vertices": 266,
    "primitives": [
     266
-   ]
-  },
-  "r:fridge_A": {
-   "bounds": {
-    "min": [
-     -1.000053407391583,
-     0,
-     -1.000068666646321
-    ],
-    "max": [
-     1.000053407391583,
-     2.5000749700703437,
-     1.2400532042328611
-    ]
-   },
-   "triangles": 614,
-   "vertices": 728,
-   "primitives": [
-    204,
-    222,
-    302
    ]
   },
   "r:jar_A_small": {
@@ -788,25 +824,6 @@
    "primitives": [
     220
    ]
-  },
-  "r:stove_single": {
-   "bounds": {
-    "min": [
-     -0.9999550170256242,
-     -0.00004591525672392738,
-     -1.0300002098083496
-    ],
-    "max": [
-     0.9999550170256242,
-     1.2077341276514382,
-     1.2578555345535278
-    ]
-   },
-   "triangles": 680,
-   "vertices": 1009,
-   "primitives": [
-    1009
-   ]
   }
  },
  "items": {
@@ -830,7 +847,7 @@
    "variants": {
     "a": {
      "parts": [
-      "r:stove_single"
+      "gen:wood_stove"
      ]
     }
    }
@@ -882,7 +899,7 @@
    "variants": {
     "a": {
      "parts": [
-      "r:fridge_A"
+      "gen:icebox"
      ]
     }
    }
@@ -912,7 +929,7 @@
    "variants": {
     "a": {
      "parts": [
-      "f:table_medium_long"
+      "gen:kitchen_table"
      ]
     }
    }
@@ -922,7 +939,7 @@
    "variants": {
     "a": {
      "parts": [
-      "f:chair_stool_wood"
+      "gen:kitchen_chair"
      ]
     }
    }
@@ -932,7 +949,7 @@
    "variants": {
     "a": {
      "parts": [
-      "f:chair_stool_wood"
+      "gen:kitchen_stool"
      ]
     }
    }
@@ -1119,8 +1136,8 @@
   }
  },
  "totals": {
-  "triangles": 11842,
-  "geometryBytes": 285660,
+  "triangles": 10608,
+  "geometryBytes": 255040,
   "textureGpuBytes": 699050
  }
 }

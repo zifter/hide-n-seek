@@ -150,6 +150,58 @@ function surfaceBelow(map: GameMap, x: number, z: number, y: number): number {
   return best;
 }
 
+/** A clone of an art part with the art's materials (vertex colors carry the AO). */
+export function clonePartOf(pack: Pick<ArtPack, "parts">, part: string, high: boolean): THREE.Object3D {
+  const src = pack.parts.get(part);
+  if (!src) throw new Error(`art: no part ${part}`);
+  const c = src.clone(true);
+  c.position.set(0, 0, 0);
+  c.rotation.set(0, 0, 0);
+  c.scale.set(1, 1, 1);
+  c.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    o.material = convert(o.material as THREE.Material, high);
+    // Materials use vertex colors (the AO channel): give uncolored geometry white colors once.
+    const g = o.geometry as THREE.BufferGeometry;
+    if (!g.getAttribute("color")) {
+      let w = whiteCache.get(g);
+      if (!w) {
+        w = floatGeometry(g);
+        applyAo(w, null);
+        whiteCache.set(g, w);
+      }
+      o.geometry = w;
+    }
+  });
+  return c;
+}
+
+/**
+ * A disguise prop model of a kind and variant at the gameplay prop size, bottom centre at the
+ * origin. Real props and disguises both use this, so they share model, variant, scale and
+ * material (rich-house-art D7); a disguise only adds the flaw.
+ */
+export function makePropModel(pack: Pick<ArtPack, "parts" | "manifest">, kind: PropKind, variant: string, high: boolean, castShadow = false): THREE.Object3D {
+  const item = pack.manifest.items[`prop/${kind}`];
+  const [sx, sy, sz] = PROP_SIZE[kind];
+  const g = new THREE.Group();
+  g.name = `prop:${kind}:${variant}`;
+  if (!item) return g;
+  const parts = placeItem(item, variant, { min: [-sx / 2, 0, -sz / 2], max: [sx / 2, sy, sz / 2] }, null, (part) => pack.manifest.parts[part]!.bounds);
+  for (const pp of parts) {
+    const holder = new THREE.Group();
+    holder.matrixAutoUpdate = false;
+    holder.matrix.fromArray(pp.matrix);
+    const obj = clonePartOf(pack, pp.part, high);
+    obj.traverse((o) => {
+      if (o instanceof THREE.Mesh) o.castShadow = castShadow;
+    });
+    holder.add(obj);
+    g.add(holder);
+  }
+  return g;
+}
+
 export function dressLevel(def: LevelDef, map: GameMap, pack: ArtPack, q: QualityParams): DressedParts {
   const high = q.standardMaterials;
   const scene = new THREE.Scene();
@@ -160,30 +212,7 @@ export function dressLevel(def: LevelDef, map: GameMap, pack: ArtPack, q: Qualit
     if (!b) throw new Error(`art: no part ${part}`);
     return b.bounds;
   };
-  const clonePart = (part: string): THREE.Object3D => {
-    const src = pack.parts.get(part);
-    if (!src) throw new Error(`art: no part ${part}`);
-    const c = src.clone(true);
-    c.position.set(0, 0, 0);
-    c.rotation.set(0, 0, 0);
-    c.scale.set(1, 1, 1);
-    c.traverse((o) => {
-      if (!(o instanceof THREE.Mesh)) return;
-      o.material = convert(o.material as THREE.Material, high);
-      // Materials use vertex colors (the AO channel): give uncolored geometry white colors once.
-      const g = o.geometry as THREE.BufferGeometry;
-      if (!g.getAttribute("color")) {
-        let w = whiteCache.get(g);
-        if (!w) {
-          w = floatGeometry(g);
-          applyAo(w, null);
-          whiteCache.set(g, w);
-        }
-        o.geometry = w;
-      }
-    });
-    return c;
-  };
+  const clonePart = (part: string): THREE.Object3D => clonePartOf(pack, part, high);
   const place = (obj: THREE.Object3D, m: Mat4) => {
     const holder = new THREE.Group();
     holder.matrixAutoUpdate = false;
@@ -347,29 +376,7 @@ export function dressLevel(def: LevelDef, map: GameMap, pack: ArtPack, q: Qualit
   }
 
   // ---- Interactive: props, doors, lamps, holes ---------------------------------------------------------
-  const propModel = (kind: PropKind, variant: string): THREE.Object3D => {
-    const item = pack.manifest.items[`prop/${kind}`];
-    const [sx, sy, sz] = PROP_SIZE[kind];
-    if (!item) return new THREE.Group();
-    const parts = placeItem(item, variant, { min: [-sx / 2, 0, -sz / 2], max: [sx / 2, sy, sz / 2] }, null, bounds);
-    const g = new THREE.Group();
-    g.name = `prop:${kind}:${variant}`;
-    for (const pp of parts) {
-      const obj = place(clonePart(pp.part), pp.matrix);
-      obj.traverse((o) => {
-        if (o instanceof THREE.Mesh) {
-          if (!(o.geometry as THREE.BufferGeometry).getAttribute("color")) {
-            const fg = floatGeometry(o.geometry as THREE.BufferGeometry);
-            applyAo(fg, null);
-            o.geometry = fg;
-          }
-          o.castShadow = q.shadows === "dynamic";
-        }
-      });
-      g.add(obj);
-    }
-    return g;
-  };
+  const propModel = (kind: PropKind, variant: string): THREE.Object3D => makePropModel(pack, kind, variant, high, q.shadows === "dynamic");
   const props = new Map<string, THREE.Object3D>();
   for (const p of map.props) {
     const pivot = new THREE.Group();

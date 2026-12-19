@@ -44,7 +44,9 @@ function rayBox(o: Vec3, d: Vec3, b: Box, tMax: number): number | null {
   return t0;
 }
 
-const inside = (p: Vec3, b: Box) => p[0] > b.min[0] && p[0] < b.max[0] && p[1] > b.min[1] && p[1] < b.max[1] && p[2] > b.min[2] && p[2] < b.max[2];
+/** Strictly inside by more than 1 mm: sub-millimetre position noise never changes the result. */
+const E = 1e-3;
+const inside = (p: Vec3, b: Box) => p[0] > b.min[0] + E && p[0] < b.max[0] - E && p[1] > b.min[1] + E && p[1] < b.max[1] - E && p[2] > b.min[2] + E && p[2] < b.max[2] - E;
 
 /** AO in [AO.floor, 1] for a surface point. */
 export function ambientOcclusion(p: Vec3, n: Vec3, boxes: readonly Box[]): number {
