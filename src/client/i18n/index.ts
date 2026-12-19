@@ -44,8 +44,23 @@ export function onLangChange(f: () => void): () => void {
   return () => listeners.delete(f);
 }
 
+const PLURAL_ORDER: Record<Lang, Intl.LDMLPluralRule[]> = { ru: ["one", "few", "many", "other"], en: ["one", "other"] };
+const pluralRules: Partial<Record<Lang, Intl.PluralRules>> = {};
+
+/** The plural form of `n` among `forms`, ordered by the language's categories (ru: one|few|many|other, en: one|other). */
+export function pluralForm(n: number, forms: string[], lang: Lang = current): string {
+  const rules = (pluralRules[lang] ??= new Intl.PluralRules(lang));
+  const i = PLURAL_ORDER[lang].indexOf(rules.select(n));
+  return forms[i >= 0 ? i : forms.length - 1] ?? forms[forms.length - 1] ?? "";
+}
+
+/**
+ * Renders a message. `{name}` is replaced by a parameter; `{plural:n|form|form…}` picks the form
+ * of the numeric parameter `n` by the language's plural rules (redesign-game-ui D8).
+ */
 export function t(key: MessageKey, params?: Record<string, string | number>, lang: Lang = current): string {
   let s: string = dicts[lang][key] ?? en[key] ?? key;
+  s = s.replace(/\{plural:(\w+)\|([^}]*)\}/g, (_, p: string, forms: string) => pluralForm(Number(params?.[p] ?? 0), forms.split("|"), lang));
   if (params) for (const [k, v] of Object.entries(params)) s = s.split(`{${k}}`).join(String(v));
   return s;
 }

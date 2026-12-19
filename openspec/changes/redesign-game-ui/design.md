@@ -279,7 +279,7 @@ Every screen lists its states; strings are in RU/EN dictionaries (D8).
     1.6 s is the banner hold, and an optional replay is fitted inside it (below).
     Outcomes (shared `Outcome`): `seeker` «ЧЕМПИОН СОХРАНЯЕТ ПОЯС!», `hiders` «МЫШИ ПОБЕДИЛИ!»,
     `cheese` «СЫРНАЯ ПОБЕДА!», `none` «ВСЕ УЧАСТНИКИ СБЕЖАЛИ. ПОБЕДИТЕЛЯ НЕТ», `abandoned`
-    «ЧЕМПИОН УШЁЛ СО СЦЕНЫ. ПОБЕДИТЕЛЯ НЕТ», `cold` «ТЕХНИЧЕСКИЙ ПЕРЕРЫВ: РАУНД ПРЕРВАН» (no
+    «ЧЕМПИОН ПОКИДАЕТ СЦЕНУ. ПОБЕДИТЕЛЯ НЕТ», `cold` «ТЕХНИЧЕСКИЙ ПЕРЕРЫВ: РАУНД ПРЕРВАН» (no
     points and no coins). If the last catch or the last delivery ended the round and this client
     has replay data for it (D17), the banner sits over «▶ ФИНАЛЬНЫЙ МОМЕНТ», played at 0.5x and
     sized to the time left: `replay = min(680, (1600 - freezeLeft - wipe) / 2)` ms of buffer, where
@@ -301,7 +301,7 @@ Every screen lists its states; strings are in RU/EN dictionaries (D8).
     норки»), shown one after another (300 ms apart). Coins: the bug «★ +2 за участие» only for
     players who earned them by the room-economy rule (the seeker and every hider who did not
     forfeit, ghosts included; never restricted spectators, never after `cold`), amount from
-    `results.coins`. Abandoned: the cat's row says «УШЁЛ СО СЦЕНЫ» with +0. Restricted spectators
+    `results.coins`. Abandoned: the cat's row says «ВНЕ СЦЕНЫ» with +0. Restricted spectators
     are listed under «В ЗАЛЕ» without points or coins.
     Buttons: host «Следующий выпуск!» (magenta, primary), «В лобби» and the host room controls
     (D4.6) in a collapsible «Боты и кто ищет» panel; guests «Ждём ведущего… то есть хозяина»;
@@ -781,7 +781,7 @@ or addressed to the player.
 | Catch | В САЧКЕ! ПУГОВКА ВЫБЫВАЕТ · В САЧКЕ СРАЗУ ТРОЕ! · …С СЫРОМ! · ЗАЛ: «ОООО!» | IN THE NET! BUTTON IS OUT · THREE IN ONE SWING! · …WITH THE CHEESE!  · CROWD: "OOOOH!" |
 | Caught | ▶ ПОВТОР · Ты выбываешь — но не из шоу | ▶ REPLAY · You're out, but not off the show |
 | Ghost | ВНЕ ИГРЫ: ПРИЗРАК · Шали рядом с котом — зал любит хаос | OUT: GHOST · Prank near the cat, the crowd loves chaos |
-| Outcomes | ЧЕМПИОН СОХРАНЯЕТ ПОЯС! · МЫШИ ПОБЕДИЛИ! · СЫРНАЯ ПОБЕДА! · ВСЕ УЧАСТНИКИ СБЕЖАЛИ · ЧЕМПИОН УШЁЛ СО СЦЕНЫ · ТЕХНИЧЕСКИЙ ПЕРЕРЫВ | THE CHAMP KEEPS THE BELT! · THE MICE WIN! · CHEESE VICTORY! · ALL CONTESTANTS FLED · THE CHAMP LEFT THE STAGE · TECHNICAL BREAK |
+| Outcomes | ЧЕМПИОН СОХРАНЯЕТ ПОЯС! · МЫШИ ПОБЕДИЛИ! · СЫРНАЯ ПОБЕДА! · ВСЕ УЧАСТНИКИ СБЕЖАЛИ · ЧЕМПИОН ПОКИДАЕТ СЦЕНУ · ТЕХНИЧЕСКИЙ ПЕРЕРЫВ | THE CHAMP KEEPS THE BELT! · THE MICE WIN! · CHEESE VICTORY! · ALL CONTESTANTS FLED · THE CHAMP LEFT THE STAGE · TECHNICAL BREAK |
 | Results | ТАБЛО · НАГРАДЫ · Следующий выпуск! · В лобби · ★ +2 за участие | SCOREBOARD · AWARDS · Next episode! · Lobby · ★ +2 for playing |
 | Statuses | НЕ ПОЙМАЛИ · В САЧКЕ НА 1:12 · ВНЕ ИГРЫ С 1:40 · В ЗАЛЕ | NOT CAUGHT · NETTED AT 1:12 · OUT SINCE 1:40 · IN THE AUDIENCE |
 | Errors | Связь пропала — техническая пауза · Шоу открыто в другой вкладке · Студия закрылась · Студия переполнена | Signal lost: technical pause · The show is open in another tab · The studio has closed · The studio is full |
