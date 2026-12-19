@@ -282,9 +282,12 @@ Every screen lists its states; strings are in RU/EN dictionaries (D8).
     «ЧЕМПИОН УШЁЛ СО СЦЕНЫ. ПОБЕДИТЕЛЯ НЕТ», `cold` «ТЕХНИЧЕСКИЙ ПЕРЕРЫВ: РАУНД ПРЕРВАН» (no
     points and no coins). If the last catch or the last delivery ended the round and this client
     has replay data for it (D17), the banner sits over «▶ ФИНАЛЬНЫЙ МОМЕНТ», played at 0.5x and
-    sized to the time left: `replay = (1600 - freeze - wipe) / 2` ms of buffer, so 680 ms after a
-    plain end (1600 - 240 = 1360 ms of wall time) and 590 ms after a finished freeze
-    (1600 - 300 - 120 = 1180 ms); if less than 400 ms of continuous data fits, no replay.
+    sized to the time left: `replay = min(680, (1600 - freezeLeft - wipe) / 2)` ms of buffer, where
+    `freezeLeft` is the part of the caught freeze still running (0-300 ms) and the wipe is 120 ms
+    when `freezeLeft > 0`, else 240 ms. So 680 ms after a plain end (1360 ms of wall time), 590 ms
+    when a full freeze must finish (1600 - 300 - 120 = 1180 ms), and never more than 680 ms when
+    only part of the freeze remains (for example 50 ms left: (1600 - 50 - 120) / 2 = 715, capped at
+    680). If less than 400 ms of continuous data fits, no replay.
     Otherwise the banner just holds.
     Restricted spectators always get the banner without a replay (owner decision).
 17. **Results («Табло» and «Церемония»)**: the outcome title in the wordmark style with
@@ -672,15 +675,17 @@ Implemented in four PRs after approval, each green in CI and reviewable alone:
     (`roleOf()` resets roles to none outside active phases);
   - the buffer is frozen the moment results arrive, before the game disposes remote avatars
     (`Game.setRoom()` clears them when play stops), so the final moment reads the frozen copy;
-  - no interpolation across gaps, detected at the source: each 20 Hz sample records, for every
-    remote avatar, the server times of the two snapshots it was interpolated between (or that it
-    was held or extrapolated, the `stale` case of `Interpolator.sample()`) and the frame time of
-    the local sample. A sample is continuous only if its source snapshots are at most 150 ms apart
-    (snapshots come every 100 ms), it was not held or extrapolated, and it follows the previous
-    sample by at most 100 ms of local time (a hidden tab or a long frame breaks it). The replay
-    cuts at any break and shows only the later part; resampling never hides a gap because the
-    check uses the source times, not the 20 Hz sample spacing. If less than 0.4 s of continuous
-    data remains, there is no replay.
+  - no interpolation across gaps, detected at the source. Today `InterpolationBuffer.sample()`
+    exposes no source times and reports `stale: false` while it holds the last snapshot for up to
+    250 ms, so it is extended (task 3.4a) to return `srcA` and `srcB` (the server times of the two
+    snapshots used, equal when one is held) and `held: true` whenever render time is past the
+    newest snapshot, independent of `stale`. Each 20 Hz replay sample stores these per remote
+    avatar plus the local frame time. A sample is continuous only if `held` is false, `srcB - srcA`
+    is at most 150 ms (snapshots come every 100 ms), and it follows the previous sample by at most
+    100 ms of local time (a hidden tab or a long frame breaks it). The replay cuts at any break
+    and shows only the later part; resampling never hides a gap because the check uses the source
+    times, not the 20 Hz spacing. If less than 0.4 s of continuous data remains, there is no
+    replay.
 - Cost: about 10 avatars x 50 samples x 48 bytes = 24 KB of memory (capped at 32 KB), a few array
   writes per frame; no server work, no protocol change, no extra bandwidth. Rendering a replay
   frame costs the same as a normal frame (same scene, a different camera, avatars posed from the
@@ -745,7 +750,14 @@ writes and no new messages):
   event, including `hiders` at the deadline and `abandoned` when the seeker's grace expires),
   before `clearRoundVolatile()` and before the Room writes the state. Open disguise intervals are
   closed at that moment. When the last human leaves, the round ends with no results, so there is
-  nothing to fold; a `cold` end folds nothing and is `partial`.
+  nothing to fold.
+- The one exception is the cold abort in `restore()`: it calls `endRound(s, "cold", now)` and
+  `clearRoundVolatile()` directly, without `onRoundEnd()`, and the memory counters are gone. On
+  that branch the engine sets `Results.statsPartial = true` explicitly, gives no counters, and the
+  award rules give no awards at all for `cold` (no points, no coins, no awards). `elapsedMs` and
+  `ghostMs` are clamped at 0: a stale restart during hiding (seeking not yet started, so
+  `seekingAt` is in the future) would otherwise give a negative time, such as -10,000 ms for a
+  cold abort 20 s into the round with a 30 s hiding phase.
 - Results fields: optional `ResultEntry.stats?: { pranks?, disguisedMs?, swings?, hits? }`,
   `ResultEntry.ghostMs?`, `Results.elapsedMs?` and `Results.statsPartial?`. The results message
   grows by at most about 50 bytes per player once per round. No other message changes; no write

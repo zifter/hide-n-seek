@@ -32,3 +32,7 @@ be marked partial.
 #### Scenario: Restart after a prank
 - **WHEN** a ghost pranks and the room restarts before the next checkpoint
 - **THEN** the round continues and its results mark the counters partial
+
+#### Scenario: Cold abort during hiding
+- **WHEN** the room restarts 20 seconds into a round, during hiding, without a usable checkpoint, and aborts it as cold
+- **THEN** the results mark the counters partial, carry an actual seeking time of 0 ms and give no awards

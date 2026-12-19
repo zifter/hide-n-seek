@@ -24,8 +24,9 @@ Gates (design D16), checked before the task starts and recorded in its PR:
   `/Users/bob/nooks-media/ui-direction-2026-12-19/`); verify D1, D6-D9, D12a, D17-D19, the specs and
   the mockups (desktop and phone, RU and EN) are updated to B and the decisions are recorded in
   design.md and the PR
-- [ ] 0.3 Plan review of the revised plan (Astra) and owner approval; verify the approval is recorded
-  in the PR before group 1 starts
+- [x] 0.3 Plan review of the revised plan (Astra, reviews of 5ce4f7e, 39487cc, 624a1c2 and
+  0c5a65e) and approval (owner decisions delegated to the coordinator, 2026-12-19); verify the
+  approval is recorded in the PR before group 1 starts
 
 ## 1. Foundations (PR 1)
 
@@ -119,10 +120,13 @@ Gates (design D16), checked before the task starts and recorded in its PR:
   delivery cameras, the caught player's replay (0.6 s at 0.5x) and the round-end «ФИНАЛЬНЫЙ
   МОМЕНТ» (sized by the D4.16 formula) from a copy frozen when results arrive; verify unit tests:
   only rendered entities and their rendered look (a disguised hider is replayed as its prop), 2.5 s
-  window and at most 32 KB, a gap detected from the source snapshot times (a dropped snapshot that
+  window and at most 32 KB, `InterpolationBuffer.sample()` returning `srcA`, `srcB` and `held`
+  (a short hold under 250 ms gives `held: true` while `stale` is still false, and cuts the
+  replay), a gap detected from the source snapshot times (a dropped snapshot that
   the 20 Hz resampling would smooth over, a held or extrapolated sample, a hidden tab) cuts the
   replay, no replay under 0.4 s of continuous data, the final moment shortened to 590 ms when a
-  caught freeze finishes first (results still open by 1.6 s, with the 120 ms wipe), the buffer cleared on rejoin, seat change, round start and role `none`, a spectator who
+  caught freeze finishes first (results still open by 1.6 s, with the 120 ms wipe), capped at
+  680 ms when only 50 ms of the freeze remains, the buffer cleared on rejoin, seat change, round start and role `none`, a spectator who
   becomes a player next round has an empty buffer, no samples from another round or seat, the
   frozen copy surviving avatar disposal, tap and reduced-motion skip, no replay for restricted
   spectators or players still in control; and a protocol test that no message type was added
@@ -190,8 +194,9 @@ new messages (verified in 5.2).
   a 60 s phase, engine tests that the counters reach the results on the seeking deadline
   (`hiders`), the seeker's grace expiry (`abandoned`), a forfeit that ends the round, the last
   catch and the third delivery, with open disguise intervals closed, a DO test that no new message
-  type appears and storage writes per round equal those of a round without the fields, and that
-  an old client fixture parses the results
+  type appears and storage writes per round equal those of a round without the fields, that an old
+  client fixture parses the results, and a cold abort in `restore()` 20 s into the round (during
+  hiding) giving `statsPartial: true`, `elapsedMs` 0 (not -10,000), no counters and no awards
 - [ ] 5.4 Enable the awards that need them (D18) when the fields are present and not partial;
   verify the awards tests with and without them, with `statsPartial`, the 45 s boundary of "Most
   Useless Ghost" (44,999 ms no award, 45,000 ms award), and that "Retired Cat" and "Most Useless
