@@ -230,6 +230,10 @@ export const en = {
   "settings.rm.system": "System",
   "settings.rm.on": "On",
   "settings.rm.off": "Off",
+  "join.colorTakenShort": "taken",
+  "join.expired": "Your seat was released: join again",
+  "art.retry": "Trying again ({n}/2)",
+  "art.failed": "The set did not load: we play with boxes",
 } as const;
 
 export type MessageKey = keyof typeof en;

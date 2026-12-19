@@ -43,3 +43,15 @@ button.round { width: var(--target); height: var(--target); min-width: var(--tar
 .switch.on { background: var(--magenta); }
 .switch.on::after { transform: translateX(14px); }
 button > svg.i + span { margin-left: 8px; }
+
+/* Contestant card (join form) */
+.join-screen .sheet { margin: calc(max(14px, var(--safe-t)) + 70px) auto 24px; max-width: 480px; width: calc(100% - 28px); text-align: left; }
+.join-form label { font-family: var(--font-display); font-weight: 900; text-transform: uppercase; font-size: var(--fs-14); }
+.contestant { display: flex; align-items: center; gap: 12px; border: 3px solid var(--stage); padding: 10px 12px; background: var(--panel-2); }
+.big-dot { width: 40px; height: 40px; border-width: 4px; }
+.contestant-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.contestant .pname { font-size: var(--fs-20); }
+.led-bar { height: 16px; padding: 2px; border: 3px solid var(--stage); border-radius: 6px; background: var(--stage); }
+.led-bar i { display: block; height: 100%; background: repeating-linear-gradient(90deg, var(--lemon) 0 10px, transparent 10px 13px); transition: width var(--dur-2) var(--ease-out); }
+.note.info { background: var(--cyan); }
+.join-form button.primary { display: flex; align-items: center; justify-content: center; }

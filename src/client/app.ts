@@ -12,7 +12,8 @@ import { GameSocket, type ConnState } from "./net/socket";
 import { loadSettings, saveSettings, type Settings } from "./settings";
 import { clear, h } from "./ui/dom";
 import { renderConn, renderLobby, renderPause, renderResults, type ResultsHandlers } from "./ui/panels";
-import { joinForm, soloPanel } from "./ui/start";
+import { soloPanel } from "./ui/start";
+import { joinForm } from "./ui/screens/join";
 import { Router } from "./ui/router";
 import { titleScreen } from "./ui/screens/title";
 import { friendsScreen } from "./ui/screens/friends";
@@ -155,6 +156,16 @@ export class App {
     });
   }
 
+  /** Set when the stored seat expired, so the join form says so (redesign-game-ui D4.21). */
+  private expiredCode: string | null = null;
+
+  /** The seat of this tab is gone: back to the join form of the same room with a notice. */
+  seatExpired(code: string): void {
+    this.session.clearToken(code);
+    this.expiredCode = code;
+    this.route();
+  }
+
   private async openRoom(code: string): Promise<void> {
     // A tab that already holds a token for this room (page reload) rejoins directly.
     if (this.session.token(code)) {
@@ -172,9 +183,12 @@ export class App {
     if (l.level) loadArt().catch(() => {});
     let pending: ((err: string | null) => void) | null = null;
     let room: RoomSession | null = null;
+    const expired = this.expiredCode === code;
+    this.expiredCode = null;
     const form = joinForm(wrap, {
       code,
       lookup: l,
+      expired,
       back: () => this.go("/"),
       refresh: () => lookupRoom(code),
       submit: (name, color) =>
@@ -393,8 +407,8 @@ export class RoomSession {
       return;
     }
     if (state === "expired") {
-      // Our slot is gone: back to the join form for this room.
-      this.app.route();
+      // Our slot is gone: back to the join form for this room, with a notice.
+      this.app.seatExpired(this.code);
       return;
     }
     renderConn(this.conn, state, {

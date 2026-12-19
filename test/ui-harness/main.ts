@@ -11,7 +11,8 @@ import { injectSprite } from "../../src/client/ui/icons";
 import { setReduceMotion } from "../../src/client/ui/motion";
 import { renderConn, renderLobby, renderPause, renderResults } from "../../src/client/ui/panels";
 import { shopPanel } from "../../src/client/ui/shop";
-import { joinForm, soloPanel } from "../../src/client/ui/start";
+import { soloPanel } from "../../src/client/ui/start";
+import { joinForm } from "../../src/client/ui/screens/join";
 import { titleScreen } from "../../src/client/ui/screens/title";
 import { friendsScreen } from "../../src/client/ui/screens/friends";
 import { settingsSheet } from "../../src/client/ui/screens/settings";
@@ -58,7 +59,15 @@ const SCREENS: Record<string, () => void> = {
   settings: () => mountScreen(settingsSheet(DEFAULT_SETTINGS, { change: noop, close: noop }, { touch: q.get("touch") === "1", vibrate: q.get("vibrate") === "1" })),
   solo: () => soloPanel(wrap(), { start: async () => null, back: noop, progress: (cb) => (cb(0.64), noop) }),
   join: () =>
-    joinForm(wrap(), { code: "KRQV", lookup: { exists: true, phase: "lobby", playerCount: 3, takenColors: [3, 4, 6] }, submit: async () => null, back: noop, refresh: async () => null }),
+    joinForm(app, {
+      code: "KRQV",
+      lookup: { exists: true, phase: q.get("running") === "1" ? "seeking" : "lobby", playerCount: 3, takenColors: [3, 4, 6] },
+      submit: async () => null,
+      back: noop,
+      refresh: async () => null,
+      expired: q.get("expired") === "1",
+      ...(q.get("art") ? { art: (p: (f: number) => void, st: (s: { type: "retry"; attempt: number } | { type: "failed" }) => void) => (q.get("art") === "fail" ? st({ type: "failed" }) : q.get("art") === "retry" ? (p(0.3), st({ type: "retry", attempt: 1 })) : p(0.64), noop) } : {}),
+    }),
   lobby: () => renderLobby(layer(), room("lobby", { host, long, lang }), { start: noop, copyLink: async () => true }, false),
   results: () => renderResults(layer(), room("results", { host, long, lang }), { next: noop, lobby: noop, extra: (r) => shopPanel(r, noop) }),
   pause: () => {
