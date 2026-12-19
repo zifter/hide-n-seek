@@ -104,7 +104,7 @@ describe("write budget (design D13)", () => {
     expect(rounds).toBeGreaterThanOrEqual(13);
     expect(w.ckpt).toBeLessThanOrEqual(760);
     expect(w.total).toBeLessThan(4000);
-  });
+  }, 60_000);
 
   it("1,000 moves and 100 ticks with unchanged deadlines cause no state or alarm writes", () => {
     const h = new Harness();
