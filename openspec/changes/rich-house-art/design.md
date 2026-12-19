@@ -112,7 +112,7 @@ The build pins tool versions. CI rebuilds from the locked sources and fails if a
 differs from the committed manifest.
 
 ### D4. Dressing a level, with gap and sightline validation
-The level data is the `LevelDef` of `redesign-house-level` (aligned at its commit 350872a). The art
+The level data is the `LevelDef` of `redesign-house-level` (aligned at its commit d830e08). The art
 reads:
 - `instances[]`: `id`, `zone`, `artId`, `variant`, `transform` (bottom-centre `pos`, `yaw`, `size`),
   `solid` (false means decor only, no collider) and `colliders` (`"auto"`, compiled from the shape,
@@ -127,8 +127,11 @@ reads:
 - `spots[]`: hide spots and their `cover` list (instance ids that make the cover), plus cheese, hole
   and spawn spots;
 - `nav.nodes` and `nav.moves` for the gap and sightline checks.
-The art dresses the level compiled for the round's tier (S 2-5, M 6-8, L 9-10 players); zones closed
-in that tier are not drawn except through their gates.
+The art dresses the level compiled for the round's tier: S (2-5 players), M (6-8), and for 9-10
+players L (attic round) and LG (garden round), alternating by round number. Zones whose class the
+tier does not open are not drawn, except their gates, which render as closed doors. The art and
+size checks run for each of S, M, L and LG, and the first-visit download gate uses the largest
+tier, since a room may start with 9-10 players.
 
 The client builds:
 - **static batches**: per zone and material, static items merged into one mesh;

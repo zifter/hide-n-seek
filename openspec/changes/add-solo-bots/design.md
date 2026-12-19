@@ -144,14 +144,21 @@ Bots read level data only through `LevelAdapter`, and only after the data passes
 `validateBotLevel(level)` (shared module, pure, run in CI and at Worker start). The contract:
 
 Field names follow the `LevelDef` format of `redesign-house-level` (aligned at its commit
-350872a). Bots read the level compiled for the round's tier (S 2-5, M 6-8, L 9-10 players): zones
-closed in that tier, and moves gated to a larger tier, do not exist for them that round.
+d830e08). Bots read the level compiled for the round's tier: S (2-5 players), M (6-8), and for 9-10
+players L (attic round) and LG (garden round), which alternate by round number. Zones whose class
+the tier does not open, and moves whose `gate` names such a zone class, do not exist for bots that
+round.
+
+Seeking times: `redesign-house-level` proposes 120 s for 2-4 players, 150 s for 6 and 200 s for 9
+(the other counts unchanged), pending the owner's approval. Bots and their tests take the seeking
+time from the shared table for the round's player count and never hard-code it, so either table
+works.
 
 | Field | Check |
 |---|---|
-| `nav.nodes`: id, pos, zone | every node lies in exactly one zone, on walkable ground for the bodies of its moves (a body of that kind placed at the node does not intersect colliders and stands on a floor within 0.05 m) |
-| `nav.moves` (directed): from, to, move (`walk`, `crouch`, `jump`, `drop`), bodies (`mouse`, `seeker`), `carrierOk`, optional `gate` (tier) | every move is traversed, per tier in which it is open, by a simulated body of each allowed kind using the shared physics and a scripted input for its move type within 3 s; `carrierOk` moves need no jump. There is no climbing: vertical routes are walks on steps, jumps and drops |
-| connectivity, per tier | from every hider spawn, every hide spot and every cheese spot are reachable for a mouse; from every cheese spot a hole is reachable by `carrierOk` moves; the seeker spawn reaches every zone open to the seeker |
+| `nav.nodes`: list of `{ id, pos, zone }` | every node lies in exactly one zone, on walkable ground for the bodies of its moves (a body of that kind placed at the node does not intersect colliders and stands on a floor within 0.05 m) |
+| `nav.moves` (directed): `from`, `to`, `move` (`walk`, `crouch`, `jump`, `drop`), `bodies` (`mouse`, `seeker`), `carrierOk`, optional `gate` (a zone class) | every move is traversed, per tier in which it is open, by a simulated body of each allowed kind using the shared physics and a scripted input for its move type within 3 s; `carrierOk` moves need no jump. There is no climbing: vertical routes are walks on steps, jumps and drops |
+| connectivity, per tier (S, M, L, LG) | from every hider spawn, every hide spot and every cheese spot are reachable for a mouse; from every cheese spot a hole is reachable by `carrierOk` moves; the seeker spawn reaches every zone open to the seeker |
 | `spots`: id, `kind` (`hide`, `cheese`, `hole`, `hiderSpawn`, `seekerSpawn`), zone, pos, node | every spot lies in exactly one zone and has a node within 0.5 m (for hides, the spot's own node) |
 | hide spots: tags, exposure, capacity, `quality` (`obvious`, `clever`, `risky`), `cover` (instance ids) | tags are from the closed list (`under`, `behind`, `inside`, `high`, `dark`, `prop-cluster`); exposure is in [0, 1]; capacity is 1-3; quality is set; every `cover` id names an existing instance; a crouched mouse fits at the spot |
 | `props`: id, zone, kind, pos, yaw | every real prop is in a zone and at least 0.5 m from the next one (already in `game-map`) |

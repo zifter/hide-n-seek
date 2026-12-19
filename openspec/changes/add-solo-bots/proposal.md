@@ -47,8 +47,10 @@ met by bot players that run inside the room server and follow the same rules as 
 - **Kitchen pilot first**: the kitchen pilot is task group 1 in this change, `redesign-house-level`
   and `rich-house-art`; it measures cost and feel, and the rest of the work and the estimate are
   gated on it.
-- **Tiers**: bots play on the level compiled for the round's tier (S 2-5, M 6-8, L 9-10 players),
-  using only the zones and moves open in it.
+- **Tiers**: bots play on the level compiled for the round's tier (S 2-5, M 6-8, and for 9-10
+  players L and LG alternating), using only the zones and moves open in it. Seeking times come from
+  the shared table, including the proposed 120 s at 2-4, 150 s at 6 and 200 s at 9 players if the
+  owner approves them.
 - UI: bot badge and localized bot names, solo panel and lobby bot controls (RU/EN).
 
 ## Capabilities
