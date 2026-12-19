@@ -290,7 +290,8 @@ export class ItemsPlugin implements GamePlugin {
   private g!: Game;
   private traps = new Map<string, THREE.Object3D>();
   private flights = new Map<string, Flight>();
-  private reveals: { meshes: THREE.Object3D[]; until: number }[] = [];
+  /** Reveal silhouettes keyed by hider id: a newer reveal of the same hider replaces the old one. */
+  private reveals = new Map<string, { mesh: THREE.Object3D; until: number }>();
   private markers = new Map<string, THREE.Sprite>();
   selected: ItemKind = "mousetrap";
 
@@ -314,8 +315,9 @@ export class ItemsPlugin implements GamePlugin {
     const g = this.g;
     switch (msg.t) {
       case "welcome":
-        for (const tr of this.traps.values()) tr.removeFromParent();
-        this.traps.clear();
+        // A (re)join may have missed pops, triggers and reveal ends: drop every transient effect
+        // and rebuild traps from the authoritative list.
+        this.clear();
         for (const tr of msg.traps) this.traps.set(tr.id, this.trapMesh(tr.pos));
         break;
       case "itemEvent":
@@ -338,15 +340,16 @@ export class ItemsPlugin implements GamePlugin {
         }
         break;
       case "reveal": {
-        const meshes: THREE.Object3D[] = [];
-        for (const p of msg.pos) {
+        msg.ids.forEach((id, i) => {
+          const p = msg.pos[i];
+          if (!p) return;
+          this.reveals.get(id)?.mesh.removeFromParent();
           const m = new THREE.Mesh(new THREE.CapsuleGeometry(0.16, 0.05, 3, 8), new THREE.MeshBasicMaterial({ color: 0xff4d4d, transparent: true, opacity: 0.7, depthTest: false }));
           m.renderOrder = 20;
           m.position.set(p[0], p[1] + 0.18, p[2]);
           g.parts.scene.add(m);
-          meshes.push(m);
-        }
-        this.reveals.push({ meshes, until: msg.until });
+          this.reveals.set(id, { mesh: m, until: msg.until });
+        });
         break;
       }
       case "phase":
@@ -365,8 +368,10 @@ export class ItemsPlugin implements GamePlugin {
     this.traps.clear();
     for (const f of this.flights.values()) f.mesh.removeFromParent();
     this.flights.clear();
-    for (const r of this.reveals) for (const m of r.meshes) m.removeFromParent();
-    this.reveals = [];
+    for (const r of this.reveals.values()) r.mesh.removeFromParent();
+    this.reveals.clear();
+    for (const m of this.markers.values()) m.removeFromParent();
+    this.markers.clear();
   }
 
   /** Items the seeker still has this round. */
@@ -402,18 +407,23 @@ export class ItemsPlugin implements GamePlugin {
       g.touch.setButtonLabel("item", label);
       if (!g.touchMode && !g.contextHint && room?.phase === "seeking") g.contextHint = t("hint.useItem", { item: label });
     }
-    // Popper flights
-    for (const f of this.flights.values()) {
+    // Popper flights (a flight whose pop we never heard about expires on its own)
+    for (const [id, f] of this.flights) {
+      if (serverNow > f.land + ECONOMY.popperFuseMs + 2000) {
+        f.mesh.removeFromParent();
+        this.flights.delete(id);
+        continue;
+      }
       const k = Math.min(1, Math.max(0, (serverNow - f.start) / (f.land - f.start)));
       const arc = Math.sin(k * Math.PI) * 1.2;
       f.mesh.position.set(f.from[0] + (f.to[0] - f.from[0]) * k, f.from[1] + (f.to[1] - f.from[1]) * k + arc, f.from[2] + (f.to[2] - f.from[2]) * k);
     }
     // Reveal silhouettes expire
-    this.reveals = this.reveals.filter((r) => {
-      if (serverNow < r.until) return true;
-      for (const m of r.meshes) m.removeFromParent();
-      return false;
-    });
+    for (const [id, r] of this.reveals) {
+      if (serverNow < r.until) continue;
+      r.mesh.removeFromParent();
+      this.reveals.delete(id);
+    }
     // Trap markers above held hiders (sent only to those who may see them; the seeker sees them)
     for (const [id, r] of g.remoteStates()) {
       const held = (r.last[10] & SNAP_FLAG.held) !== 0;
