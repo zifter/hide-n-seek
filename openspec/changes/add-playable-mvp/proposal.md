@@ -30,10 +30,11 @@ results) on a gray-box map. Art, sound and extra mechanics come after that.
 - Disguise: a hider can turn into a nearby small object (mug, slipper, cactus, book, jar).
   They start each round with one charge, and a new charge comes 60 s after one is used. A
   disguised hider moves slowly, cannot jump, returns at will or after 45 s, and looks slightly
-  wrong (tint, blink). The net still catches them. Charges are tracked on the server.
+  wrong (a wobble and a peeking tail tip, plus a slight tint). The net still catches them. Charges are tracked on the server.
 - Ghosts: caught players become free-flying spectators that the seeker and hiders cannot see.
   They can prank map objects to distract the seeker: knock over a light prop, swing a door,
-  flicker a lamp. Pranks have a 10 s cooldown, are scripted and server-synced, and have no sound
+  flicker a lamp. The server picks a random object within 2 m. Pranks have a 10 s cooldown per
+  ghost and 3 s room-wide, are scripted and server-synced, and have no sound
   in the MVP. Ghosts still cannot catch, block or point at players. Late joiners get a
   restricted spectator view until the next round.
 - Gray-box map: one small two-floor "grandma's house" made of boxes and stairs, defined once as

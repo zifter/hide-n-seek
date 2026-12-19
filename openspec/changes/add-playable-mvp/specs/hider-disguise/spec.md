@@ -25,6 +25,14 @@ charges and timers, and SHALL reject a transform without a charge.
 - **WHEN** a hider keeps an unused charge for two minutes
 - **THEN** the hider still has exactly one charge
 
+### Requirement: Disguises do not overlap
+A transform SHALL be rejected without using a charge if the object would overlap a real prop or
+another disguised hider, so two objects never sit inside each other.
+
+#### Scenario: Two hiders on one spot
+- **WHEN** a hider tries to transform at a spot where another hider is already a mug
+- **THEN** the transform is rejected with a "no room" hint
+
 ### Requirement: Allowed objects
 A hider SHALL transform only into an object from the allowed set: mug, slipper, cactus in a pot,
 book, and jar. The disguise copies the nearest allowed object of the map within 3 m of the hider.
@@ -39,22 +47,27 @@ The server SHALL check this against the shared map data.
 - **THEN** the transform control is disabled with a hint, and a forced request is rejected by the server without using the charge
 
 ### Requirement: Disguised body and movement
-A disguised hider SHALL use the object's size as their body for collision and for the net.
-Every allowed object fits inside the mouse body, so transforming never gets stuck in geometry.
-While disguised, the hider SHALL move at 40% of walking speed and SHALL NOT jump or crouch.
+A disguised hider SHALL use the object's box for the net and for what others see, but SHALL
+move only where a crouched mouse fits, so returning to mouse form is always possible. While
+disguised, the hider SHALL move at 40% of walking speed and SHALL NOT jump or crouch.
 
 #### Scenario: Moving as a slipper
 - **WHEN** a disguised hider pushes the joystick or WASD
 - **THEN** the object slides slowly in that direction and jump and crouch do nothing
+
+#### Scenario: Slipper under a low cabinet
+- **WHEN** a disguised slipper tries to slide into a gap lower than a crouched mouse
+- **THEN** it is blocked at the gap edge, the same as a crouched mouse would be
 
 #### Scenario: Speed check
 - **WHEN** a disguised hider's client reports movement faster than the disguised speed allows
 - **THEN** the server rejects it and sends a correction
 
 ### Requirement: Disguise duration and returning
-A disguise SHALL last until the hider returns to mouse form with the transform control, is
-caught, or 45 seconds pass, or the round ends. Transforming and returning both show a short
-"poof" that anyone allowed to see that hider can see.
+A disguise SHALL last until the hider returns with the transform control, is caught, 45
+seconds pass, or the round ends. Returning always succeeds, as a crouched mouse if needed. Both
+changes show a short "poof". A request during a change or a second activation SHALL be rejected
+without using a charge.
 
 #### Scenario: Return by choice
 - **WHEN** a disguised hider presses the transform control again
@@ -64,14 +77,35 @@ caught, or 45 seconds pass, or the round ends. Transforming and returning both s
 - **WHEN** a hider stays disguised for 45 seconds
 - **THEN** the hider turns back into a mouse automatically
 
+#### Scenario: Return under a low shelf
+- **WHEN** a disguised hider returns to mouse form under a shelf lower than a standing mouse
+- **THEN** the hider becomes a crouched mouse at the same place
+
+#### Scenario: Double tap
+- **WHEN** a hider taps transform twice quickly and the second request arrives while the first change is in progress
+- **THEN** the second request is rejected, only one charge is spent, and the hider ends up disguised once
+
+### Requirement: Disguise state is authoritative
+The server SHALL bring each hider's disguise state up to date, including any 45-second
+expiry, before it resolves a swing and when it restarts. The net SHALL always test the body the
+hider has at that moment.
+
+#### Scenario: Swing at the moment of expiry
+- **WHEN** a swing resolves 0.05 seconds after a hider's 45-second disguise ended but before the loop applied the expiry
+- **THEN** the server applies the expiry first and tests the mouse body
+
+#### Scenario: Restart while disguised
+- **WHEN** the room server restarts while a hider is disguised
+- **THEN** the hider stays disguised with the same object and start time, or returns at once if 45 seconds have passed
+
 ### Requirement: The disguise is slightly wrong
-A disguised hider SHALL look almost, but not exactly, like the real object: a slightly wrong tint
-compared with the real objects of that kind, and a short blink or wobble every few seconds at
-random intervals. An attentive seeker can spot the difference.
+A disguised hider SHALL look almost, but not exactly, like the real object. The main clue SHALL
+not depend on color: a short wobble every few seconds at random intervals and the tip of a mouse
+tail peeking out. A slight tint is only an extra hint. An attentive seeker can spot the difference.
 
 #### Scenario: Seeker compares two mugs
 - **WHEN** the seeker looks at a real mug and a disguised hider as a mug side by side for 10 seconds
-- **THEN** the disguised mug has a different tint and blinks or wobbles at least once
+- **THEN** the disguised mug wobbles at least once and shows a tail tip, so a color-blind seeker can also spot it
 
 ### Requirement: Disguise visibility
 The seeker SHALL see only the object, with no name label or outline. Other hiders and ghosts SHALL

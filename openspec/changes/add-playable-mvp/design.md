@@ -97,8 +97,11 @@ are gone. On start, the constructor (inside `blockConcurrencyWhile`) does the fo
    host, restricted spectators). A session marked connected but with no live socket of its
    current epoch is moved into grace (deadline `now + 30 s`), at the newest of its checkpoint
    or disconnect position. Host succession and the seeker-abort rules then apply through the
-   normal grace deadlines. If no session is connected after reconcile, the empty-room expiry
-   deadline (`now + 10 min`) is set as well.
+   normal grace deadlines. If no session is connected after reconcile, the empty-room expiry is
+   set to `now + 10 min` **only if none exists yet**. An existing expiry is kept as it is, so
+   repeated wakes or alarms can never push deletion further out. The same rule applies on every
+   disconnect: the expiry is set when the room becomes empty and is never extended until
+   someone connects, which clears it.
 4. Checkpoint rule (one rule everywhere): checkpoints are written every 5 s in active phases,
    so a saved position is normally at most 5 s old. A checkpoint up to 15 s old (up to two
    missed writes) is still used. If the round is active and the newest checkpoint is missing
@@ -163,9 +166,13 @@ effective reach is about 2.1 m and about 110°.
    so the object is awake.
 4. Clients play a received swing start immediately, outside the 100 ms interpolation buffer, so
    hiders see the wind-up as early as possible.
-5. At resolution, the server runs `sweep()` with the seeker's latest accepted position and
-   facing, and the hiders' latest accepted positions. A hider's move that the server accepts
-   during the wind-up counts, so a dodge works.
+5. At resolution, the server first calls `advance(now)` (D2) and brings disguise state up to
+   date (expiries at `now`, D15). It then rechecks that the same round is still in the seeking
+   phase and the sender is still its seeker. If the round ended (timeout, abort) or the phase
+   changed, the swing is dropped with no catch and no cooldown. Otherwise it runs `sweep()`
+   with the seeker's latest accepted position and facing and the hiders' latest accepted
+   positions and current bodies. A hider's move that the server accepts during the wind-up
+   counts, so a dodge is possible.
 The client never sends a "resolve" message, so a modified client cannot skip the wind-up. With a
 0.15 s wind-up and typical latency, the dodge window is tight. The playtest checks it, and the
 wind-up may grow to about 0.25 s if dodging never succeeds (tuning, not a design change).
@@ -296,7 +303,7 @@ The Workers Free plan limits are separate counters. All of them must hold:
 |---|---|---|
 | 100k Worker + DO requests | 10 × 10 uploads/s × 3600 = 360k WS messages ÷ 20 = **18k** requests | ~5.5 |
 | 13,000 GB-s DO duration | 128 MB × 3600 s = **450 GB-s** (the snapshot loop keeps the object awake) | ~28 |
-| 100k SQLite rows written (each `put` and each `setAlarm`/`deleteAlarm` counts) | position checkpoints 720 + disconnects + state changes and alarm re-arms only when the deadline changes (D2), a few hundred = **≈ 1-1.5k** | ~65 |
+| 100k SQLite rows written (each `put` and each `setAlarm`/`deleteAlarm` counts) | position checkpoints 720 + disguises 9 hiders × 4 uses × 2 writes × (3600 / 210 s rounds) ≈ 1,234 = **≈ 1,954**, plus a few dozen for phases, catches, joins and alarm re-arms (D2) | ~50 |
 | 5M SQLite rows read | state loaded on wake only | not a limit |
 
 Without the D2 re-arm guard, writes would be ~396k/hour (Free exhausted in ~15 minutes), so the
@@ -318,7 +325,9 @@ single value so a rename later is a one-line change.
 - The Worker builds its allowed Origin from `env.GAME_HOST`. In development only (`env.DEV`
   set in `.dev.vars`, never in `wrangler.jsonc`), it also allows `env.DEV_ORIGINS`: a
   comma-separated list for localhost, LAN addresses (`http://192.168.x.y:5173`) and the current
-  test tunnel URL. Vite's `server.allowedHosts` takes the same list. The client never
+  test tunnel URL. Vite's `server.allowedHosts` needs hostnames, not URLs, so `vite.config.ts`
+  converts the list with `new URL(origin).hostname` (for example `192.168.1.20`,
+  `abc.trycloudflare.com`). The Worker compares full origins. The client never
   hard-codes the host: room links use `location.origin`.
 - **Cellular test URL.** A phone on mobile data cannot reach a LAN address. For the cellular part
   of the phone test, `npm run tunnel` starts a Cloudflare quick tunnel
@@ -336,14 +345,30 @@ Pure rules live in the shared module (`disguise.ts`), and the room server is aut
   `charges` (0 or 1), `nextChargeAt`, and `disguise: { prop, since } | null`. A new charge is
   evaluated lazily: whenever the hider's state is read, `charges = 1` if `now >= nextChargeAt`.
   No alarm and no write is needed for the charge to "arrive".
-- **Auto-return after 45 s** is checked by the 10 Hz loop, which always runs in active phases,
-  not by the storage alarm. This keeps the D2 write budget unchanged.
+- **Auto-return after 45 s** is applied lazily by `settleDisguises(now)`. It runs on every loop
+  tick, at the start of every hider input, before every swing resolution (D6), and on start or
+  wake, so the body the net tests is always current. It never uses the storage alarm, which
+  keeps the D2 write budget unchanged. Disguise state lives in room state (not in the
+  checkpoint) and is written on each activation and return (2 writes per use, see D13). After a
+  restart, the stored `{ prop, since }` is restored, and `settleDisguises(now)` returns the hider
+  if 45 s have passed.
+- **One change at a time:** each hider has a 0.3 s `changingUntil` (the poof). A `disguise` or
+  `undisguise` request during it, or a `disguise` while already disguised, is rejected without
+  spending a charge. Requests from one socket are handled in order by the single-threaded DO,
+  so a double tap cannot spend two charges.
 - **Props** come from the map data (D7). Each prop kind has a fixed box (gray-box sizes:
   mug 0.10 × 0.10 × 0.12 m, slipper 0.28 × 0.11 × 0.08, cactus in a pot 0.14 × 0.14 × 0.30,
   book 0.22 × 0.16 × 0.05, jar 0.12 × 0.12 × 0.18). Every box fits inside the standing mouse
-  capsule, so transforming never overlaps geometry. Returning to mouse form can collide only if
-  the hider slid under something lower than a mouse; in that case the server delays the return
-  until there is room (the button shows "no room").
+  capsule, so transforming never overlaps geometry.
+- **Clearance:** disguised movement uses the *crouched mouse capsule* for collision (client and
+  server bounds/speed rules alike), while the prop box is used only for rendering and the net.
+  A prop can therefore never slide under something a crouched mouse cannot fit under, and
+  returning is always possible: as a standing mouse if there is room, otherwise crouched. A
+  hider cannot stay disguised forever under low furniture, because the 45 s limit always
+  returns them.
+- **No overlaps:** a transform is rejected (no charge spent) if the prop box would overlap a
+  real prop instance or another disguised hider's box. Two identical mugs inside each other
+  would give both away.
 - **Transform request** `disguise {}`: the server picks the nearest map prop instance within
   3 m of the hider's accepted position (the client only previews it), checks the role, phase
   and charge, and then spends the charge. `undisguise {}` is always allowed while disguised.
@@ -352,22 +377,28 @@ Pure rules live in the shared module (`disguise.ts`), and the room server is aut
 - **Net:** `sweep()` uses the prop box's sample points (center, top, two opposite corners,
   bottom) instead of the mouse capsule. Line of sight works the same way.
 - **Views:** `viewFor()` sends the seeker `prop` with no name, and sends hiders and ghosts
-  `prop` plus `name` and an outline flag. Charge state goes only to its owner. Disguise state
-  is also included in the 5 s position checkpoint, so it survives a cold restart.
-- **The flaw:** the tint offset (hue +8-12°, varied per hider) and the blink schedule (a 150 ms
-  flicker or wobble at random 3-7 s intervals, seeded by the player id so all clients agree)
-  are client-side rendering rules from shared constants. They are tuned at the playtest so the
+  `prop` plus `name` and an outline flag. Charge state goes only to its owner.
+- **The flaw** must work without color vision. The primary clues are a wobble (a 150 ms tilt
+  at random 3-7 s intervals, seeded by the player id so all clients agree) and a small mouse
+  tail tip peeking out from under the object. A hue offset of +8-12° is only an extra hint.
+  These are client-side rendering rules from shared constants. They are tuned at the playtest so the
   seeker can spot a disguise in about 10 s of attention but not at a glance.
 - Alternative: free choice from a menu of props. Rejected, because copying a nearby object
   forces disguises that fit the room and needs no picker UI on phones.
 
 ### D16. Ghost pranks (scripted, no physics engine)
 - **Map data** marks interactive objects with a kind: `prop` (the five disguise props),
-  `door`, or `lamp`. They are decorative, with no collision and no line-of-sight blocking. This
+  `door`, or `lamp`. Disguise-source props stand at least 0.5 m from other decor (so a disguise
+  next to them never overlaps decor) and at least 6 m from the seeker spawn (so the seeker's
+  first look does not land on a cluster of disguises). They are decorative, with no collision and no line-of-sight blocking. This
   means a prank never changes gameplay geometry, and the server needs no physics.
-- **Request** `prank {}`: the server picks the nearest interactive object within 2 m in a 90°
-  cone in front of the ghost. It checks that the sender is a ghost, the phase is hiding or
-  seeking, the ghost's 10 s cooldown has passed, and the object is not mid-animation. It then
+- **Request** `prank {}`: the server collects the interactive objects within 2 m of the ghost
+  that are not mid-animation, and picks one **at random**. A ghost can therefore hint at an
+  area, but cannot point at an exact object, such as the real mug right next to a disguised
+  friend. It checks that the sender is a ghost, the phase is hiding or seeking, the ghost's
+  10 s cooldown has passed, and the **room-wide** prank cooldown (3 s) has passed. With 8
+  ghosts this caps pranks at one per 3 s for the whole room. A request rejected by the room
+  cooldown does not start the ghost's own cooldown. It then
   broadcasts `objectEvent { id, anim, startAt }` to everyone who can see the map, including
   restricted spectators, because it reveals no player.
 - **Animations** are short scripted tracks played from `startAt` with the server clock offset,
@@ -413,8 +444,10 @@ Pure rules live in the shared module (`disguise.ts`), and the room server is aut
   missing; clients rejoin, then resync. Deploys are avoided during play.
 - [Disguise too strong or too weak] → the tint, the blink interval, 45 s duration, 40% speed
   and 60 s recharge are all shared constants and are covered by the playtest list.
-- [Ghost pranks mislead or annoy too much] → 10 s cooldown per ghost, object locks, no player
-  targeting; review at the playtest.
+- [Ghost pranks mislead or annoy too much, or signal exact spots] → random target within 2 m,
+  10 s per-ghost and 3 s room-wide cooldowns, object locks, no player targeting. Ghosts can
+  still roughly hint at an area; that is accepted as part of the social fun. Review at the
+  playtest.
 - [Provisional scoring feels off] → values in shared constants; revisit after playtests.
 
 ## Migration Plan

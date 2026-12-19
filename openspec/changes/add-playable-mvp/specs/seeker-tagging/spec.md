@@ -64,6 +64,10 @@ seeker, and outside the cooldown. It SHALL catch only hiders in play (connected 
 overlap the swept volume, measured from server-accepted positions at the time the swing arrives,
 with a small latency tolerance.
 
+#### Scenario: Swing resolves after the round ended
+- **WHEN** the seeker starts a swing 0.1 seconds before the seeking deadline and it resolves after the deadline
+- **THEN** the server first ends the round as a timeout and the swing catches nobody
+
 #### Scenario: Valid swing
 - **WHEN** the seeker swings and a hider's last accepted position is inside the swept volume
 - **THEN** the server marks the hider as caught and announces the catch to all players

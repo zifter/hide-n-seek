@@ -18,8 +18,9 @@ stairs, and a garden with bushes. Player avatars are small, so furniture gives c
 ### Requirement: Props and interactive objects
 The map SHALL place at least 4 real instances of each disguise object (mug, slipper, cactus in a
 pot, book, jar) where they make sense, and mark the interactive objects for ghost pranks: those
-light props, at least 4 doors and at least 4 lamps. These objects are decorative: they do not
-block movement or the net.
+light props, at least 4 doors and at least 4 lamps. Disguise props SHALL stand at least 0.5 m
+from other decor and at least 6 m from the seeker spawn. These objects are decorative: they do
+not block movement or the net.
 
 #### Scenario: Kitchen props
 - **WHEN** a hider looks around the kitchen

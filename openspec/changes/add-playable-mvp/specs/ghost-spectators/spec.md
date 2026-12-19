@@ -54,13 +54,14 @@ the world is the object pranks below.
 - **THEN** the server ignores it
 
 ### Requirement: Ghost pranks on map objects
-During the hiding and seeking phases, a ghost SHALL be able to prank the nearest interactive
-object within 2 m in front of them: a light prop wobbles or falls over, a door swings open and
-back, or a lamp flickers. Everyone who can see that object sees the motion. The MVP has no sound.
+During the hiding and seeking phases, a ghost SHALL be able to prank an interactive object
+within 2 m: a light prop wobbles or falls, a door swings open and back, or a lamp flickers. The
+server picks the target at random among those in range, so a ghost can only hint at an area.
+Everyone sees the motion. No sound in the MVP.
 
 #### Scenario: Ghost knocks over a jar
-- **WHEN** a ghost next to a jar on a kitchen shelf uses the prank control
-- **THEN** the jar falls over with a short scripted animation, and the seeker and hiders see it fall
+- **WHEN** a ghost next to a kitchen shelf with a jar, a mug and a book uses the prank control
+- **THEN** one of the three, chosen by the server, wobbles or falls with a short scripted animation, and the seeker and hiders see it
 - **AND** the ghost stays invisible
 
 #### Scenario: Ghost rattles a door
@@ -68,17 +69,21 @@ back, or a lamp flickers. Everyone who can see that object sees the motion. The 
 - **THEN** the door swings partly open and back, and it never blocks movement or the net
 
 #### Scenario: Nothing interactive nearby
-- **WHEN** no interactive object is within 2 m in front of the ghost
+- **WHEN** no interactive object is within 2 m of the ghost
 - **THEN** the prank control is disabled and a forced request is ignored by the server
 
 ### Requirement: Prank limits
-The server SHALL decide every prank. Each ghost SHALL wait 10 seconds between pranks, and an object
-that is still moving cannot be pranked again. Pranks act only on interactive map objects, never on
-players or disguised hiders.
+The server SHALL decide every prank. Each ghost SHALL wait 10 seconds between pranks, the whole
+room SHALL allow at most one prank every 3 seconds, and a moving object cannot be pranked again.
+Pranks act only on interactive map objects, never on players or disguised hiders.
 
 #### Scenario: Prank spam
 - **WHEN** a ghost pranks a lamp and tries another prank 4 seconds later
 - **THEN** the server rejects the second prank and the client shows the remaining cooldown
+
+#### Scenario: Eight ghosts at once
+- **WHEN** 8 ghosts send pranks within the same second
+- **THEN** the server accepts one, rejects the rest with the room cooldown, and those ghosts keep their own cooldown unused
 
 #### Scenario: Prank a disguised hider
 - **WHEN** a ghost aims the prank at a hider disguised as a mug
