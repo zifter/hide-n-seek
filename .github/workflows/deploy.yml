@@ -1,0 +1,53 @@
+# Production deploy of Nooks to the custom domain from game.config.json (design D12, D14).
+#
+# Safety gates (all must be set up by the owner; nothing deploys until then):
+#   1. Repository variable DEPLOY_ENABLED = "true" (Settings → Secrets and variables → Actions → Variables).
+#   2. GitHub environment "production" with the owner as a required reviewer
+#      (Settings → Environments → production → Required reviewers). Every deploy waits for approval.
+#   3. Environment secrets CLOUDFLARE_API_TOKEN (Workers Scripts edit, Durable Objects, custom
+#      domain on the zone) and CLOUDFLARE_ACCOUNT_ID in the "production" environment.
+# Without DEPLOY_ENABLED the job is skipped, so merging to main never deploys by accident.
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: production
+      url: https://nooks.zifter.dev
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Install
+        run: npm ci
+      - name: Hostname config is rendered
+        run: npm run config:check
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Test
+        run: npm test
+      - name: Build
+        run: npm run build
+      - name: Deploy
+        run: npx wrangler deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: "false"

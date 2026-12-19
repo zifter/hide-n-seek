@@ -88,6 +88,22 @@ test/         shared/ and client/ (Node), worker/ (Workers runtime)
 openspec/     specs and changes (see below)
 ```
 
+## Playtests
+
+Device and human checks are listed in [docs/playtest.md](docs/playtest.md).
+
+## Deploy
+
+`.github/workflows/deploy.yml` deploys `main` to the hostname in `game.config.json` with
+`wrangler deploy`. Nothing deploys until the owner sets up all three gates:
+
+1. the repository variable `DEPLOY_ENABLED=true`;
+2. the GitHub environment `production` with the owner as a required reviewer;
+3. the environment secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
+
+CI runs `wrangler deploy --dry-run` on every PR, which needs no credentials. Rollback:
+`npx wrangler rollback`, or remove the custom domain route to take the game offline.
+
 ## Development workflow
 
 All work goes through [OpenSpec](https://github.com/Fission-AI/OpenSpec):

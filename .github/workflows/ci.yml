@@ -32,5 +32,9 @@ jobs:
         run: npm test
       - name: Build
         run: npm run build
+      - name: Deploy dry run (rendered config, no Cloudflare credentials needed)
+        run: npx wrangler deploy --dry-run --outdir dist/dry-run
+        env:
+          WRANGLER_SEND_METRICS: "false"
       - name: OpenSpec
         run: npx -y @fission-ai/openspec@2 validate --all --strict --no-interactive

@@ -302,7 +302,8 @@ returns 404 otherwise. Vite emits hashed files under `/assets/`, served with
   custom-domain route and `vars.GAME_HOST` from D14, DO binding `ROOMS` → class
   `Room` with migration `new_sqlite_classes: ["Room"]`, a rate-limit binding and an assets
   binding. The deploy job runs in the GitHub environment `production`, which needs owner
-  approval.
+  approval, and is skipped unless the repository variable `DEPLOY_ENABLED` is `true`, so a merge
+  to `main` cannot deploy before the owner has set up secrets and approval.
 
 ### D13. Free-plan budget
 The Workers Free plan limits are separate counters. All of them must hold:
