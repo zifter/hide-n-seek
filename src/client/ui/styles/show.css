@@ -1,0 +1,18 @@
+/* Show graphics (redesign-game-ui D1, D7): icons, bulb frame, starburst, striped wipe, LED digits,
+   confetti pieces. All motion is transform and opacity, run by motion.ts. */
+svg.i { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; vertical-align: -5px; }
+
+.wordmark { font-family: var(--font-display); font-weight: 900; text-transform: uppercase; color: var(--lemon); -webkit-text-stroke: 10px var(--stage); paint-order: stroke fill; text-shadow: 7px 7px 0 var(--magenta); line-height: 1; white-space: nowrap; }
+.bulbs { background-color: var(--stage-glow); background-image: radial-gradient(circle, var(--lemon) 0 4px, var(--orange) 5px, transparent 7px); background-size: 26px 26px; border: 5px solid var(--stage); border-radius: 24px; padding: 14px; }
+.bulbs > .wordmark { background: var(--stage); padding: 6px 22px; border-radius: 10px; display: inline-block; }
+
+.burst { position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; background: var(--lemon); color: var(--stage); font-family: var(--font-display); font-weight: 900; text-transform: uppercase; clip-path: polygon(50% 0, 61% 18%, 80% 6%, 79% 28%, 100% 25%, 88% 44%, 100% 60%, 80% 64%, 86% 86%, 64% 78%, 55% 100%, 44% 80%, 24% 94%, 24% 72%, 2% 72%, 14% 54%, 0 38%, 20% 32%, 14% 10%, 36% 18%); pointer-events: none; }
+.burst .big { color: var(--magenta); -webkit-text-stroke: 5px var(--stage); paint-order: stroke fill; line-height: 0.95; }
+
+.wipe { position: fixed; top: -20%; bottom: -20%; left: -10%; width: 120%; z-index: 90; pointer-events: none; transform: translateX(-120%) skewX(-14deg); background: linear-gradient(90deg, var(--magenta) 0 25%, var(--lemon) 25% 50%, var(--cyan) 50% 75%, var(--stage) 75%); }
+
+.led { font-family: var(--font-led); font-weight: 900; font-variant-numeric: tabular-nums; color: var(--lemon); text-shadow: 0 0 10px rgba(255, 225, 77, 0.7); }
+
+.confetti-piece { position: absolute; width: 12px; height: 5px; pointer-events: none; }
+
+.scan { position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, transparent 0 3px, rgba(20, 16, 28, 0.18) 3px 4px); }
