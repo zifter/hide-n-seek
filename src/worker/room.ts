@@ -5,7 +5,7 @@ import type { Vec3 } from "../shared/map";
 import { CLOSE, parseClientMsg, type ServerMsg } from "../shared/protocol";
 import { isActive, type RoomState } from "../shared/state";
 import type { Checkpoint } from "../shared/volatile";
-import { RoomEngine, type Out } from "./engine";
+import { RoomEngine, type CreateOptions, type Out } from "./engine";
 import type { Env } from "./env";
 
 /** Per-socket data that survives hibernation (design D4). */
@@ -16,6 +16,16 @@ export interface Attachment {
   at?: number;
   yaw?: number;
   posture?: Posture;
+}
+
+export interface RoomTimings {
+  ticks: number;
+  tickMedianMs: number;
+  tickP99Ms: number;
+  stages: Record<string, { totalMs: number; count: number; maxMs: number; avgMs: number }>;
+  bots: number;
+  writes: Record<string, number>;
+  planner: { solved: number; expansions: number };
 }
 
 /** Clock used by every Room; DO tests replace `clock.now` to drive deadlines. */
@@ -82,11 +92,27 @@ export class Room extends DurableObject<Env> {
 
   // ---- RPC (called by the Worker) ---------------------------------------------------------------
 
-  async create(code: string, ticket: string): Promise<boolean> {
+  async create(code: string, ticket: string, opts: CreateOptions = {}): Promise<boolean> {
     const now = this.now();
-    const ok = this.engine.create(code, now, await sha256(ticket));
+    const ok = this.engine.create(code, now, await sha256(ticket), opts);
     await this.commit(now);
     return ok;
+  }
+
+  /** Tick timings (dev endpoint and tests; add-solo-bots 1.5). */
+  async timings(): Promise<RoomTimings> {
+    const e = this.engine;
+    const sorted = [...e.tickMs].sort((a, b) => a - b);
+    const q = (f: number) => (sorted.length ? sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * f))]! : 0);
+    return {
+      ticks: sorted.length,
+      tickMedianMs: q(0.5),
+      tickP99Ms: q(0.99),
+      stages: Object.fromEntries([...e.timings].map(([k, v]) => [k, { ...v, avgMs: v.count ? v.totalMs / v.count : 0 }])),
+      bots: e.state?.players.filter((p) => p.bot).length ?? 0,
+      writes: { ...this.writes },
+      planner: e.bots.planned,
+    };
   }
 
   async lookup(): Promise<{ exists: boolean; phase: string | null; playerCount: number; takenColors: number[] }> {

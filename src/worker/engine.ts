@@ -58,7 +58,8 @@ export class RoomEngine {
   private readonly baseMap: GameMap;
   readonly random: () => number;
   readonly bots: BotDriver;
-  readonly perf: () => number;
+  /** Clock for the instrumentation; tests may replace it when the runtime clock is too coarse. */
+  perf: () => number;
   /** Stage timings since the last reset (instrumentation). */
   timings = new Map<TimingStage | "tick", StageTiming>();
   /** Whole-tick durations of recent ticks (ms), newest last, at most 10,000. */

@@ -22,7 +22,8 @@
     "cf-typegen": "wrangler types src/worker/worker-configuration.d.ts",
     "predev": "node scripts/ensure-dev-vars.mjs",
     "level:check": "tsx scripts/level-check.ts",
-    "level:stamp": "tsx scripts/level-check.ts --write"
+    "level:stamp": "tsx scripts/level-check.ts --write",
+    "bench:bots": "tsx scripts/bench-bots.ts"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "^1.72.3",
