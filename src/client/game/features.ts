@@ -420,9 +420,17 @@ export class ItemsPlugin implements GamePlugin {
     }
     // Reveal silhouettes expire
     for (const [id, r] of this.reveals) {
-      if (serverNow < r.until) continue;
-      r.mesh.removeFromParent();
-      this.reveals.delete(id);
+      if (serverNow >= r.until) {
+        r.mesh.removeFromParent();
+        this.reveals.delete(id);
+        continue;
+      }
+      // Follow the hider for the reveal duration (the seeker receives their snapshots while seeking).
+      const remote = g.remoteStates().get(id);
+      if (remote) {
+        const p = remote.avatar.root.position;
+        r.mesh.position.set(p.x, p.y + 0.18, p.z);
+      }
     }
     // Trap markers above held hiders (sent only to those who may see them; the seeker sees them)
     for (const [id, r] of g.remoteStates()) {

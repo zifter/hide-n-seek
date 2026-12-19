@@ -59,3 +59,28 @@ describe("seeker item effects (review)", () => {
     expect(scene.children.length - before).toBe(0);
   });
 });
+
+describe("reveal follows the hider (re-review)", () => {
+  it("the silhouette tracks the moving avatar until the reveal ends", () => {
+    const now = { t: 0 };
+    const { g, scene } = fakeGame(now);
+    const avatarRoot = new THREE.Group();
+    avatarRoot.position.set(0, 0, 0);
+    (g as unknown as { remoteStates: () => Map<string, unknown> }).remoteStates = () => new Map([["h1", { avatar: { root: avatarRoot }, last: ["h1", 0, 0, 0, 0, 0, 0, "", 0, "", 0] }]]);
+    const p = new ItemsPlugin();
+    p.attach(g);
+    const before = scene.children.length;
+    p.message(reveal(["h1"], 1000));
+    const mesh = scene.children[before]!;
+    for (const [t, x] of [[100, 1], [400, 2.5], [900, 4]] as const) {
+      now.t = t;
+      avatarRoot.position.set(x, 0, -x);
+      p.frame(0.016, new Set(), null);
+      expect(mesh.position.x).toBeCloseTo(x);
+      expect(mesh.position.z).toBeCloseTo(-x);
+    }
+    now.t = 1000;
+    p.frame(0.016, new Set(), null);
+    expect(scene.children.length - before).toBe(0);
+  });
+});
