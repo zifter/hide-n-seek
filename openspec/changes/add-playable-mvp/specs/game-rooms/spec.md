@@ -16,7 +16,7 @@ one-use host ticket that reserves the host role for them.
 - **WHEN** a visitor presses "Create room" on the start screen
 - **THEN** the system creates a room with a 4-letter code not used by any active room
 - **AND** the visitor gets a host ticket and is taken to that room's join form
-- **AND** the lobby shows the code and a copyable link `https://<name>.zifter.dev/<CODE>`
+- **AND** the lobby shows the code and a copyable link `https://nooks.zifter.dev/<CODE>`
 
 #### Scenario: Generated code collides with an active room
 - **WHEN** a generated code belongs to a room that still has players or unexpired state
@@ -46,7 +46,7 @@ client SHALL look up the room and get whether it exists, its player count, phase
 colors already taken.
 
 #### Scenario: Join by link
-- **WHEN** a visitor opens `https://<name>.zifter.dev/abcd` and room `ABCD` exists
+- **WHEN** a visitor opens `https://nooks.zifter.dev/abcd` and room `ABCD` exists
 - **THEN** the visitor sees the join form for room `ABCD` with taken colors marked unavailable
 
 #### Scenario: Unknown code

@@ -8,8 +8,8 @@ served by one Cloudflare Worker that does not affect the owner's other sites.
 ## ADDED Requirements
 
 ### Requirement: Game served on its own subdomain
-The game client SHALL be served over HTTPS at `https://<name>.zifter.dev/`, where the hostname
-is one configuration value (the game name is not decided yet). The Worker SHALL not
+The game client SHALL be served over HTTPS at `https://nooks.zifter.dev/`, where the hostname
+is one configuration value. The Worker SHALL not
 be reachable through a `workers.dev` address or preview URLs.
 
 #### Scenario: Hostname changes
@@ -17,7 +17,7 @@ be reachable through a `workers.dev` address or preview URLs.
 - **THEN** the game, its room links and its Origin check all use the new hostname with no other edits
 
 #### Scenario: Open the start page
-- **WHEN** a visitor opens `https://<name>.zifter.dev/`
+- **WHEN** a visitor opens `https://nooks.zifter.dev/`
 - **THEN** the start screen with "Create room" and "Join by code" loads
 
 ### Requirement: Room deep links
@@ -25,11 +25,11 @@ A path made of exactly 4 letters (`/<CODE>`, any case) SHALL open the client wit
 filled in. Other unknown paths SHALL return 404.
 
 #### Scenario: Open a room link
-- **WHEN** a visitor opens `https://<name>.zifter.dev/ABCD`
+- **WHEN** a visitor opens `https://nooks.zifter.dev/ABCD`
 - **THEN** the client loads and shows the join form for room `ABCD`
 
 #### Scenario: Unknown path
-- **WHEN** a visitor opens `https://<name>.zifter.dev/wp-admin`
+- **WHEN** a visitor opens `https://nooks.zifter.dev/wp-admin`
 - **THEN** the response is 404
 
 ### Requirement: Room API uses POST and WebSocket only
@@ -51,7 +51,7 @@ whether the room exists, its phase, its player count and the colors already take
 
 ### Requirement: Origin check
 The room API and the WebSocket endpoint SHALL accept only requests whose `Origin` header is
-present and equal to `https://<name>.zifter.dev`. In development only, it SHALL also accept
+present and equal to `https://nooks.zifter.dev`. In development only, it SHALL also accept
 the configured development origins: localhost, LAN addresses and a temporary test tunnel URL.
 Requests with a missing or different `Origin` SHALL be rejected with 403.
 

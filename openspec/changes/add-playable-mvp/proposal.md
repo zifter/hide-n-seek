@@ -9,26 +9,33 @@ results) on a gray-box map. Art, sound and extra mechanics come after that.
 
 ## What Changes
 
-- New Cloudflare Worker `hide-n-seek` on `<name>.zifter.dev` (the game name is not decided;
+- New Cloudflare Worker `hide-n-seek` on `nooks.zifter.dev` (game name: Nooks / «Норки»;
   the hostname is one config value) that serves the client and
   upgrades WebSocket connections to a per-room Durable Object.
 - Room lobby: create a room, get a 4-letter code and a shareable link
-  (`<name>.zifter.dev/ABCD`), join by code or link, pick a name and color, host starts the game.
+  (`nooks.zifter.dev/ABCD`), join by code or link, pick a name and color, host starts the game.
   The creator is reserved as host with a one-use ticket. A round needs at least 2 players; 4 or
   more are recommended.
 - Real-time sync: clients send their own movement state, the room broadcasts snapshots at a
   fixed rate, and clients interpolate remote players. A 30-second reconnect grace period
   keeps the player's slot. Each player only receives the state their role may see.
-- Server-run rounds: seeker rotation, a hiding phase (seeker blinded and frozen), a seeking
-  phase, win conditions, per-round and cumulative scoring (provisional values), and a results
+- Server-run rounds: seeker rotation, a 30-second hiding phase (seeker blinded and frozen), a
+  180-second seeking phase, win conditions, per-round and cumulative scoring (provisional values), and a results
   screen. Deadlines fire from one server alarm. Disconnects, forfeits, seeker loss and
   all-offline rooms have defined outcomes.
 - Catching: the seeker catches up close by swinging a net (left mouse button or E on desktop, a
   big net button on touch). The net sweeps about 1.8 m in a 90° arc in front of the seeker, with
   a short wind-up and a cooldown after a miss. The server checks phase, role, the swept volume
   (with partial cover and a small latency tolerance) and line of sight.
-- Ghosts: caught players become free-flying spectators that the seeker and hiders
-  cannot see. Late joiners get a restricted spectator view until the next round.
+- Disguise: a hider can turn into a nearby small object (mug, slipper, cactus, book, jar).
+  They start each round with one charge, and a new charge comes 60 s after one is used. A
+  disguised hider moves slowly, cannot jump, returns at will or after 45 s, and looks slightly
+  wrong (tint, blink). The net still catches them. Charges are tracked on the server.
+- Ghosts: caught players become free-flying spectators that the seeker and hiders cannot see.
+  They can prank map objects to distract the seeker: knock over a light prop, swing a door,
+  flicker a lamp. Pranks have a 10 s cooldown, are scripted and server-synced, and have no sound
+  in the MVP. Ghosts still cannot catch, block or point at players. Late joiners get a
+  restricted spectator view until the next round.
 - Gray-box map: one small two-floor "grandma's house" made of boxes and stairs, defined once as
   shared data and used for client collision and server line-of-sight checks.
 - Controls: keyboard and mouse with pointer lock, plus touch controls in the same version
@@ -39,7 +46,8 @@ results) on a gray-box map. Art, sound and extra mechanics come after that.
   deploy workflow. The first production deploy happens only after the owner approves it.
 
 Out of scope for this change: real models, textures and animations; sound and the "squeak"
-mechanic; turning into props; emotes and chat; ghost pings; more than one map; accounts,
+mechanic (and sounds for pranks and disguises); a physics engine; emotes and chat; ghost
+pings or markers; more than one map; accounts,
 persistence across sessions, matchmaking or public room lists; strict anti-cheat; Workers Paid
 plan features.
 
@@ -55,12 +63,16 @@ plan features.
 - `round-lifecycle`: seeker selection, hiding and seeking phases with server timers, win
   conditions, deadlines, disconnects and forfeits, scoring and the results screen.
 - `seeker-tagging`: the net swing, its swept volume, cover rules, cooldown and server validation.
-- `ghost-spectators`: what caught players can do and who can see them.
-- `game-map`: the gray-box map, spawn points, collision and line-of-sight geometry.
+- `hider-disguise`: disguise charges, allowed objects, disguised movement and duration, the
+  visible flaw, who sees what, and catching disguised hiders.
+- `ghost-spectators`: what caught players can do (including object pranks and their limits) and
+  who can see them.
+- `game-map`: the gray-box map, spawn points, disguise props, interactive objects, collision and
+  line-of-sight geometry.
 - `player-controls`: keyboard/mouse and touch input, interruption handling, mobile performance,
   cameras per role, movement rules.
 - `game-localization`: Russian and English UI text, language detection and switching.
-- `game-hosting`: serving the game on `<name>.zifter.dev` from one hostname config value, deep links, the POST room API, Origin checks and the WebSocket endpoint.
+- `game-hosting`: serving the game on `nooks.zifter.dev` from one hostname config value, deep links, the POST room API, Origin checks and the WebSocket endpoint.
 
 ### Modified Capabilities
 
@@ -73,7 +85,7 @@ None (no existing specs).
 - New dependencies: `three`, `vite`, `typescript`, `wrangler`, `vitest`,
   `@cloudflare/vitest-pool-workers`, `@cloudflare/workers-types`.
 - Cloudflare: new Worker with a SQLite-backed Durable Object class and a custom domain
-  `<name>.zifter.dev`; a GitHub Actions secret `CLOUDFLARE_API_TOKEN` for deploys.
+  `nooks.zifter.dev`; a GitHub Actions secret `CLOUDFLARE_API_TOKEN` for deploys.
 - Free plan (owner decision). Per full hour of a 10-player round: about 18k requests (of
   100k/day) and 450 GB-s DO duration (of 13,000 GB-s/day). SQLite rows written (100k/day, alarms
   included) are counted separately. They stay around 1-1.5k/hour because the alarm is re-armed
@@ -83,6 +95,12 @@ None (no existing specs).
 
 ## Decisions taken
 
+- Game name Nooks (Russian «Норки»), hostname `nooks.zifter.dev`.
+- License: MIT (added in this PR).
+
+- Hiding phase 30 s, seeking 180 s (a round is 3.5 minutes plus results).
+- Disguise and ghost pranks are part of the first playable version (owner decision).
+
 - Stay on the Workers Free plan.
 - Minimum 2 players per round (for testing); 4 or more recommended for normal play.
 - Scoring values are provisional and will be tuned after playtests.
@@ -91,9 +109,7 @@ None (no existing specs).
 
 ## Open Questions (owner)
 
-- Game name and subdomain (`<name>.zifter.dev`), set in one config value before the first deploy.
 
-- License for the public repository.
 - Cloudflare secrets setup for the deploy job: a dedicated API token for this Worker (Workers
   Scripts, Durable Objects and custom domain edit on zifter.dev), or reuse of the newsfeed
   token, plus the account id.

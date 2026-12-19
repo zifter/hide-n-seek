@@ -15,6 +15,20 @@ stairs, and a garden with bushes. Player avatars are small, so furniture gives c
 - **WHEN** a round starts
 - **THEN** every client renders the same house layout with the listed areas
 
+### Requirement: Props and interactive objects
+The map SHALL place at least 4 real instances of each disguise object (mug, slipper, cactus in a
+pot, book, jar) where they make sense, and mark the interactive objects for ghost pranks: those
+light props, at least 4 doors and at least 4 lamps. These objects are decorative: they do not
+block movement or the net.
+
+#### Scenario: Kitchen props
+- **WHEN** a hider looks around the kitchen
+- **THEN** they find real mugs and jars that a disguised hider can blend in with
+
+#### Scenario: Doors do not block
+- **WHEN** a door is swinging after a ghost prank
+- **THEN** players walk through the doorway and the net passes through it as if it were open
+
 ### Requirement: One map definition for client and server
 The map geometry used for client collision, the client's net preview, and server line-of-sight and
 bounds checks SHALL come from the same versioned map definition, so all of them agree.

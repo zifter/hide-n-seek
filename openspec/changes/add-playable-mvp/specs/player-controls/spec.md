@@ -10,7 +10,8 @@ or tablets (touch), with cameras suited to each role.
 ### Requirement: Keyboard and mouse controls
 On devices with a fine pointer, the game SHALL use WASD or arrow keys to move, the mouse to look
 (with pointer lock after a click on the game view), Space to jump, Shift to crouch, and left
-mouse button or E to swing the net when the player is the seeker. Ghosts fly up with Space and down with Shift. Esc SHALL release pointer lock and open a pause
+mouse button or E to swing the net when the player is the seeker. Hiders transform with Q.
+Ghosts fly up with Space and down with Shift and prank with left mouse button or E. Esc SHALL release pointer lock and open a pause
 overlay without pausing the round.
 
 #### Scenario: Enter the game view
@@ -25,7 +26,8 @@ overlay without pausing the round.
 ### Requirement: Touch controls
 On touch devices, the game SHALL show a virtual joystick on the left side for movement, use
 drags on the right side to turn the camera, and show a pause button and buttons for jump and
-crouch (hold, or toggle in settings), plus a large net button for the seeker and "Up"/"Down" for ghosts. Touch controls SHALL ship in the
+crouch (hold, or toggle in settings), plus a large net button for the seeker, a transform button with a charge indicator for hiders,
+and "Up"/"Down" and "Prank" for ghosts. Touch controls SHALL ship in the
 same release as keyboard controls.
 
 #### Scenario: Phone player moves and looks
@@ -43,6 +45,10 @@ same release as keyboard controls.
 #### Scenario: Ghost on a phone
 - **WHEN** a ghost on a phone holds "Up" or "Down"
 - **THEN** the ghost flies up or down
+
+#### Scenario: Hider transforms on a phone
+- **WHEN** a hider with a charge taps the transform button next to a mug
+- **THEN** the hider becomes a mug, and the button shows the charge timer and turns into "back to mouse"
 
 #### Scenario: Seeker on a phone
 - **WHEN** the seeker presses the net button

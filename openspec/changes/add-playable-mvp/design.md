@@ -207,8 +207,8 @@ compact arrays with positions rounded to centimeters (~6 KB/s per client at 10 p
 User-visible server events are message codes plus params (spec: game-localization).
 
 Main messages: client → server `join`, `rejoin`, `setProfile`, `start`, `nextRound`,
-`toLobby`, `move`, `swingStart`; server → client `welcome`, `roomState`, `phase`, `snapshot`,
-`resync`, `swing`, `caught`, `correction`, `results`, `error`. Swing animations and the
+`toLobby`, `move`, `swingStart`, `disguise`, `undisguise`, `prank`; server → client `welcome`, `roomState`, `phase`, `snapshot`,
+`resync`, `swing`, `caught`, `objectEvent`, `correction`, `results`, `error`. Swing animations and the
 catch position or effect inside `caught` also go through `viewFor()`. Restricted spectators get
 only the caught player's name and the remaining count.
 
@@ -307,8 +307,9 @@ day. Static assets do not count (D11). Owner decision: stay on Free. If a sessio
 new requests fail until the daily reset (00:00 UTC), and the fix would be the Paid plan.
 
 ### D14. Hostname is one config value
-The game name and subdomain are not decided yet. Docs and specs use `<name>.zifter.dev`.
-- `game.config.json` at the repo root holds `{ "host": "<name>.zifter.dev" }`. This is the
+The game is named Nooks, and its hostname is `nooks.zifter.dev`. The hostname is still kept as a
+single value so a rename later is a one-line change.
+- `game.config.json` at the repo root holds `{ "host": "nooks.zifter.dev" }`. This is the
   only place the hostname is written.
 - `npm run config` (`scripts/render-wrangler.mjs`) renders the `routes` custom-domain entry and
   `vars.GAME_HOST` into `wrangler.jsonc`. CI runs it in check mode and fails if `wrangler.jsonc`
@@ -328,6 +329,63 @@ The game name and subdomain are not decided yet. Docs and specs use `<name>.zift
 - Renaming later means editing `game.config.json`, rendering, and deploying. Cloudflare adds
   the new custom domain. The old one is removed in the dashboard or kept as a redirect in a
   later change.
+
+### D15. Hider disguise
+Pure rules live in the shared module (`disguise.ts`), and the room server is authoritative.
+- **State per hider** (in room state, persisted only when it changes, a few writes per round):
+  `charges` (0 or 1), `nextChargeAt`, and `disguise: { prop, since } | null`. A new charge is
+  evaluated lazily: whenever the hider's state is read, `charges = 1` if `now >= nextChargeAt`.
+  No alarm and no write is needed for the charge to "arrive".
+- **Auto-return after 45 s** is checked by the 10 Hz loop, which always runs in active phases,
+  not by the storage alarm. This keeps the D2 write budget unchanged.
+- **Props** come from the map data (D7). Each prop kind has a fixed box (gray-box sizes:
+  mug 0.10 × 0.10 × 0.12 m, slipper 0.28 × 0.11 × 0.08, cactus in a pot 0.14 × 0.14 × 0.30,
+  book 0.22 × 0.16 × 0.05, jar 0.12 × 0.12 × 0.18). Every box fits inside the standing mouse
+  capsule, so transforming never overlaps geometry. Returning to mouse form can collide only if
+  the hider slid under something lower than a mouse; in that case the server delays the return
+  until there is room (the button shows "no room").
+- **Transform request** `disguise {}`: the server picks the nearest map prop instance within
+  3 m of the hider's accepted position (the client only previews it), checks the role, phase
+  and charge, and then spends the charge. `undisguise {}` is always allowed while disguised.
+- **Movement:** while disguised, the D5 speed check uses 40% of walking speed, and jump and
+  crouch postures are rejected.
+- **Net:** `sweep()` uses the prop box's sample points (center, top, two opposite corners,
+  bottom) instead of the mouse capsule. Line of sight works the same way.
+- **Views:** `viewFor()` sends the seeker `prop` with no name, and sends hiders and ghosts
+  `prop` plus `name` and an outline flag. Charge state goes only to its owner. Disguise state
+  is also included in the 5 s position checkpoint, so it survives a cold restart.
+- **The flaw:** the tint offset (hue +8-12°, varied per hider) and the blink schedule (a 150 ms
+  flicker or wobble at random 3-7 s intervals, seeded by the player id so all clients agree)
+  are client-side rendering rules from shared constants. They are tuned at the playtest so the
+  seeker can spot a disguise in about 10 s of attention but not at a glance.
+- Alternative: free choice from a menu of props. Rejected, because copying a nearby object
+  forces disguises that fit the room and needs no picker UI on phones.
+
+### D16. Ghost pranks (scripted, no physics engine)
+- **Map data** marks interactive objects with a kind: `prop` (the five disguise props),
+  `door`, or `lamp`. They are decorative, with no collision and no line-of-sight blocking. This
+  means a prank never changes gameplay geometry, and the server needs no physics.
+- **Request** `prank {}`: the server picks the nearest interactive object within 2 m in a 90°
+  cone in front of the ghost. It checks that the sender is a ghost, the phase is hiding or
+  seeking, the ghost's 10 s cooldown has passed, and the object is not mid-animation. It then
+  broadcasts `objectEvent { id, anim, startAt }` to everyone who can see the map, including
+  restricted spectators, because it reveals no player.
+- **Animations** are short scripted tracks played from `startAt` with the server clock offset,
+  so all clients agree:
+  - prop: a wobble (±12° three times, 0.8 s) or, on alternate pranks, a fall onto its side
+    (0.4 s with a small bounce);
+  - door: swings 60° open and back (1.5 s);
+  - lamp: a flicker pattern (2 s).
+  Fallen props stand back up after 20 s.
+- **Object state** (fallen until when, animation end) lives in memory with the round. It is
+  sent in `welcome`/`roomState` to joiners and reconnects, and reset at round start. It is not
+  persisted: after a cold restart objects reset, which is harmless. So pranks cause no storage
+  writes, and their requests are rare (one per ghost per 10 s at most).
+- Ghost cooldown and object locks are checked in the shared `prank.ts`, with unit tests.
+- Sound for pranks comes later with audio (v2).
+- Alternative: a physics engine (Rapier, cannon-es). Rejected: heavy on phones, needs
+  server-side simulation or trust in clients, and scripted motion is enough to catch the
+  seeker's eye.
 
 ## Risks / Trade-offs
 
@@ -353,6 +411,10 @@ The game name and subdomain are not decided yet. Docs and specs use `<name>.zift
 - [DO restart mid-round (deploy) disconnects everyone] → state persisted on every change,
   positions checkpointed, players reconciled into grace, cold abort if the checkpoint is
   missing; clients rejoin, then resync. Deploys are avoided during play.
+- [Disguise too strong or too weak] → the tint, the blink interval, 45 s duration, 40% speed
+  and 60 s recharge are all shared constants and are covered by the playtest list.
+- [Ghost pranks mislead or annoy too much] → 10 s cooldown per ghost, object locks, no player
+  targeting; review at the playtest.
 - [Provisional scoring feels off] → values in shared constants; revisit after playtests.
 
 ## Migration Plan
@@ -361,14 +423,12 @@ Greenfield, no data migration. Rollout:
 1. Merge with CI green. The deploy job waits for owner approval in the `production`
    environment.
 2. Owner adds Cloudflare secrets for the deploy job and approves the first deploy. Cloudflare
-   creates the `<name>.zifter.dev` DNS record from the custom domain route. Before that, the
-   owner picks the name and sets it in `game.config.json`.
+   creates the `nooks.zifter.dev` DNS record from the custom domain route.
 3. Smoke test: create a room on desktop, join from a phone, play one round.
 Rollback: `wrangler rollback` to the previous version, or remove the custom domain route to take
 the game offline. No other site is affected.
 
 ## Open Questions
 
-None that block implementation. Owner decisions are tracked in the proposal: the game name and
-subdomain (D14), the license for the public repo, and the Cloudflare secrets setup for the
-deploy job.
+None that block implementation. One owner decision is still open in the proposal: the Cloudflare
+secrets setup for the deploy job.

@@ -37,7 +37,7 @@ during the wind-up counts.
 - **THEN** the server ignores the request and only resolves swings it scheduled itself
 
 ### Requirement: Swept volume
-A swing SHALL catch every hider in play whose body overlaps the swept volume: within 1.8 m
+A swing SHALL catch every hider in play whose body (or disguise object) overlaps the swept volume: within 1.8 m
 horizontally of the seeker's center, within a 90° cone (45° to each side) around the seeker's
 facing, and within the seeker's reach height (from just below the seeker's feet to about 1 m
 above them).

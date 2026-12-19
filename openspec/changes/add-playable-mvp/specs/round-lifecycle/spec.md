@@ -80,13 +80,13 @@ out as spectators.
 - **THEN** the server skips them and picks the next connected player
 
 ### Requirement: Hiding phase
-Each round SHALL start with a 45-second hiding phase. During it, hiders spawn at hider spawn
+Each round SHALL start with a 30-second hiding phase. During it, hiders spawn at hider spawn
 points and move freely; the seeker is held at the seeker spawn point with a blacked-out screen
 and a countdown.
 
 #### Scenario: Round starts
 - **WHEN** the host starts a round
-- **THEN** all clients enter the hiding phase with a 45-second countdown
+- **THEN** all clients enter the hiding phase with a 30-second countdown
 - **AND** the seeker's screen is fully dark except the countdown and role label
 
 #### Scenario: Seeker tries to catch while hiding phase runs
@@ -98,7 +98,7 @@ After the hiding phase, the server SHALL start a 180-second seeking phase in whi
 can move and catch hiders.
 
 #### Scenario: Hiding phase ends
-- **WHEN** the 45-second hiding phase deadline passes
+- **WHEN** the 30-second hiding phase deadline passes
 - **THEN** all clients switch to the seeking phase with a 180-second countdown
 - **AND** the seeker's view is restored and movement is allowed
 
