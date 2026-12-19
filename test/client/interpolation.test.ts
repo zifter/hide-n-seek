@@ -29,3 +29,32 @@ describe("InterpolationBuffer", () => {
     expect(b.size).toBe(1);
   });
 });
+
+import { lerpAngle, wrapAngle } from "../../src/client/game/interpolation";
+
+describe("angle handling (regression: unbounded yaw froze peers)", () => {
+  it("wraps huge and non-finite yaws in constant time", () => {
+    const t0 = performance.now();
+    expect(Math.abs(wrapAngle(1e300))).toBeLessThanOrEqual(Math.PI);
+    expect(wrapAngle(-1e18)).toBeGreaterThanOrEqual(-Math.PI);
+    expect(wrapAngle(Number.NaN)).toBe(0);
+    expect(wrapAngle(Infinity)).toBe(0);
+    expect(lerpAngle(1e300, -1e300, 0.5)).toBeGreaterThanOrEqual(-Math.PI);
+    expect(performance.now() - t0).toBeLessThan(50);
+  });
+
+  it("takes the short way across +-PI", () => {
+    expect(lerpAngle(Math.PI - 0.1, -Math.PI + 0.1, 0.5)).toBeCloseTo(-Math.PI, 5);
+    expect(lerpAngle(0, Math.PI * 4 + 0.2, 1)).toBeCloseTo(0.2, 5);
+  });
+
+  it("a sample with a giant yaw interpolates without hanging", () => {
+    const b = new InterpolationBuffer();
+    b.push({ at: 1000, x: 0, y: 0, z: 0, yaw: 0 });
+    b.push({ at: 1100, x: 1, y: 0, z: 0, yaw: 1e300 });
+    b.push({ at: 1200, x: Number.NaN, y: 0, z: 0, yaw: 0 });
+    const s = b.sample(1150)!;
+    expect(Number.isFinite(s.yaw)).toBe(true);
+    expect(b.size).toBe(2);
+  });
+});

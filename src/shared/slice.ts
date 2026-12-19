@@ -23,7 +23,7 @@ export function encodePlayer(id: string, p: readonly [number, number, number], y
 }
 
 function isFiniteNum(x: unknown): x is number {
-  return typeof x === "number" && Number.isFinite(x);
+  return typeof x === "number" && Number.isFinite(x) && Math.abs(x) <= 1e4;
 }
 
 export function parseSliceClientMsg(raw: unknown): SliceClientMsg | null {

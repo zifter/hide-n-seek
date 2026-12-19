@@ -24,11 +24,19 @@ export const INTERP_DELAY_MS = 100;
 export const INTERP_HOLD_MS = 250;
 const MAX_SAMPLES = 32;
 
-function lerpAngle(a: number, b: number, t: number): number {
-  let d = b - a;
-  while (d > Math.PI) d -= Math.PI * 2;
-  while (d < -Math.PI) d += Math.PI * 2;
-  return a + d * t;
+const TAU = Math.PI * 2;
+
+/** Wraps any finite angle into [-PI, PI) in constant time; non-finite input becomes 0. */
+export function wrapAngle(a: number): number {
+  if (!Number.isFinite(a)) return 0;
+  const r = (((a + Math.PI) % TAU) + TAU) % TAU;
+  return r - Math.PI;
+}
+
+/** Shortest-path angle interpolation in constant time, for any input magnitude. */
+export function lerpAngle(a: number, b: number, t: number): number {
+  const wa = wrapAngle(a);
+  return wrapAngle(wa + wrapAngle(wrapAngle(b) - wa) * t);
 }
 
 export class InterpolationBuffer {
@@ -40,6 +48,8 @@ export class InterpolationBuffer {
   ) {}
 
   push(s: Sample): void {
+    if (![s.at, s.x, s.y, s.z].every(Number.isFinite)) return; // never let a bad sample poison the buffer
+    s = { ...s, yaw: wrapAngle(s.yaw) };
     const last = this.samples[this.samples.length - 1];
     if (last && s.at <= last.at) return; // out of order or duplicate
     this.samples.push(s);
