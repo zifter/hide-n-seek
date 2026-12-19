@@ -6,6 +6,15 @@ import type { Vec3 } from "./map";
 
 export type Phase = "lobby" | "hiding" | "seeking" | "results";
 
+export type BotDifficulty = "easy" | "normal" | "hard";
+
+/** A server-side bot player (add-solo-bots D1): never holds a token, never host, never in grace. */
+export interface BotInfo {
+  difficulty: BotDifficulty;
+  /** Localized on the client: `bot.name.N`. */
+  nameKey: string;
+}
+
 export interface PlayerRec {
   id: string;
   name: string;
@@ -26,6 +35,8 @@ export interface PlayerRec {
   lastYaw: number;
   lastPosture: Posture;
   lastPosAt: number | null;
+  /** Set for bots (absent for humans and in rooms stored before bots). */
+  bot?: BotInfo;
 }
 
 export type HiderStatus = "in" | "caught" | "forfeited";
@@ -36,6 +47,10 @@ export interface DisguiseState {
   source: string;
   since: number;
   yaw: number;
+  /** Variant of the copied prop (rich-house-art D7); absent on the MVP map. */
+  variant?: string;
+  /** Per-disguise flaw seed (add-solo-bots D3), from the round seed. */
+  flaw?: number;
 }
 
 export interface HiderRound {
@@ -82,6 +97,8 @@ export interface RoundState {
   deliveries: Delivery[];
   catches: { id: string; at: number; carrier: boolean }[];
   items: SeekerItems;
+  /** Level tier compiled for the round (redesign-house-level D4); absent on the MVP map. */
+  tier?: string;
 }
 
 export type Outcome =
@@ -131,6 +148,24 @@ export interface RoomState {
   /** Leaders fixed at the last completed rotation (economy surcharge). */
   leaders: string[];
   deleted: boolean;
+  /** Level id (compiled levels); absent = the MVP house. */
+  level?: string;
+  /** Seeker choice (add-solo-bots D9); absent = rotate. */
+  seekerMode?: "rotate" | "me" | "notMe";
+  /** Bots join the seeker rotation (host toggle, default off). */
+  botsSeek?: boolean;
+  /** Dev and solo setup applied when the creator joins (add-solo-bots D12). */
+  setup?: RoomSetup | null;
+}
+
+/** Room setup stored at creation and applied in one turn when the creator joins. */
+export interface RoomSetup {
+  bots: number;
+  difficulty: BotDifficulty;
+  /** The creator's role in the first round. */
+  role: "seeker" | "mouse";
+  /** Start the round at once (solo). */
+  start: boolean;
 }
 
 export function newRoomState(code: string, now: number, ticketHash: string | null, economy = true, ticketMs = 120_000): RoomState {
@@ -182,4 +217,13 @@ export function hidersInPlay(state: RoomState): string[] {
 
 export function connectedPlayers(state: RoomState): PlayerRec[] {
   return state.players.filter((p) => p.connected);
+}
+
+export function isBot(p: PlayerRec): boolean {
+  return !!p.bot;
+}
+
+/** Connected humans (bots are always "connected" and are excluded). */
+export function connectedHumans(state: RoomState): PlayerRec[] {
+  return state.players.filter((p) => p.connected && !p.bot);
 }

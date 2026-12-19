@@ -29,14 +29,20 @@ export type ClientMsg =
 export type ClientMsgType = ClientMsg["t"];
 
 // ---- Server → client ---------------------------------------------------------------------
-/** Compact snapshot entry: id, x, y, z, yaw, pitch, posture, prop kind or "", prop yaw, carried piece or "", flags. */
-export type SnapPlayer = [string, number, number, number, number, number, Posture, PropKind | "", number, string, number];
+/**
+ * Compact snapshot entry: id, x, y, z, yaw, pitch, posture, prop kind or "", prop yaw, carried
+ * piece or "", flags, and for a disguised hider the copied prop's variant and the flaw seed
+ * (rich-house-art D7, add-solo-bots D3; optional, older clients ignore them).
+ */
+export type SnapPlayer = [string, number, number, number, number, number, Posture, PropKind | "", number, string, number, string?, number?];
 
 export const SNAP_FLAG = { outline: 1, held: 2, ghost: 4, grace: 8 } as const;
 
 export interface PlayerInfo {
   id: string;
   name: string;
+  /** Bots: localized name key (`bot.name.N`); the client shows the bot badge. */
+  bot?: string;
   color: number;
   host: boolean;
   connected: boolean;
@@ -71,6 +77,9 @@ export interface SelfView {
 
 export interface RoomView {
   code: string;
+  /** Compiled level id (absent = the MVP house) and the round's tier. */
+  level?: string;
+  tier?: string;
   phase: Phase;
   phaseEndsAt: number | null;
   roundId: number | null;

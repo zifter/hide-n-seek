@@ -3,7 +3,11 @@
 // storage, the alarm, sockets and timers. Every entry point calls advance(now) first (design D2).
 import { advance as advanceState, chooseCheeseSpots, successor, type AdvanceEvent } from "../shared/advance";
 import { applyReturns, carriedBy, commitTake, deliverPiece, dropPiece, holeAt, initPieces, startTake, takeStillValid } from "../shared/cheese";
-import { BODY, CHEESE, ECONOMY, LIMITS, MOVE, NET, Posture, ROOM, ROUND, type ItemKind, type PropKind } from "../shared/constants";
+import { BODY, BOTS, CHEESE, ECONOMY, LIMITS, MOVE, NET, PALETTE, Posture, ROOM, ROUND, type ItemKind, type PropKind } from "../shared/constants";
+import { flawSeed } from "../shared/flaw";
+import { tierForRound } from "../shared/level/adapter";
+import { isLevelId, mapFor } from "../shared/level/levels";
+import { BotDriver, type TimingStage } from "./bots/driver";
 import { disguiseOverlaps, disguiseSamples, settleCharges, settleDisguises, tryDisguise, tryUndisguise, type OtherDisguise } from "../shared/disguise";
 import { dedupeName, hasRoomFor, isValidColor, sanitizeName, takenColors } from "../shared/identity";
 import { capsuleSamples, firstHitFraction, netOrigin, sweep, type SweepTarget } from "../shared/los";
@@ -15,7 +19,7 @@ import { CLOSE, r3v, type ClientMsg, type ErrorCode, type ServerMsg } from "../s
 import { mulberry32, pickDistinct } from "../shared/rng";
 import { checkEnd, endRound, isCarrierCatch, recordDelivery, startRound } from "../shared/rules";
 import { buy } from "../shared/shop";
-import { hidersInPlay, isActive, newRoomState, roleOf, type Outcome, type PlayerRec, type RoomState } from "../shared/state";
+import { hidersInPlay, isActive, newRoomState, roleOf, type BotDifficulty, type Outcome, type PlayerRec, type RoomSetup, type RoomState } from "../shared/state";
 import { canSee, catchPositionsFor, roomView, seesHiders, viewCheese, viewPlayers, viewTraps } from "../shared/view";
 import { newVolatile, type Checkpoint, type Volatile } from "../shared/volatile";
 
@@ -26,15 +30,39 @@ export interface EngineOptions {
   economy?: boolean;
   /** Random source for ids, seeds and prank targets (tests pass a seeded one). */
   random?: () => number;
+  /** Clock for the timing instrumentation (tests may inject one). */
+  perf?: () => number;
 }
+
+/** Per-stage timing totals (add-solo-bots D13 instrumentation). */
+export interface StageTiming {
+  totalMs: number;
+  count: number;
+  maxMs: number;
+}
+
+export interface CreateOptions {
+  /** Compiled level id (dev and solo rooms); absent = the MVP house. */
+  level?: string;
+  setup?: RoomSetup;
+}
+
+/** Cute mouse names for bots, localized on the client as `bot.name.N` (owner decision). */
+export const BOT_NAMES = ["Pugovka", "Kroshka", "Shusha", "Pyshka", "Sukharik", "Iriska", "Bulochka", "Orehus", "Plyushka", "Fasolka", "Zefirka", "Vatrushka"] as const;
 
 export type JoinResult = { ok: true; playerId: string; epoch: number; fresh: boolean } | { ok: false; code: ErrorCode; params?: Record<string, unknown> };
 
 const dist3 = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
 export class RoomEngine {
-  readonly map: GameMap;
+  private readonly baseMap: GameMap;
   readonly random: () => number;
+  readonly bots: BotDriver;
+  readonly perf: () => number;
+  /** Stage timings since the last reset (instrumentation). */
+  timings = new Map<TimingStage | "tick", StageTiming>();
+  /** Whole-tick durations of recent ticks (ms), newest last, at most 10,000. */
+  tickMs: number[] = [];
   state: RoomState | null = null;
   vol: Volatile = newVolatile();
   out: Out[] = [];
@@ -46,22 +74,101 @@ export class RoomEngine {
   private economyDefault: boolean;
 
   constructor(opts: EngineOptions = {}) {
-    this.map = opts.map ?? HOUSE;
+    this.baseMap = opts.map ?? HOUSE;
     this.random = opts.random ?? Math.random;
     this.economyDefault = opts.economy ?? true;
+    this.perf = opts.perf ?? (() => performance.now());
+    this.bots = new BotDriver(this);
+  }
+
+  /** The room's map: the compiled level for the round's tier, or the MVP house. */
+  get map(): GameMap {
+    const s = this.state;
+    return s?.level ? mapFor(s.level, s.round?.tier) : this.baseMap;
+  }
+
+  time<T>(stage: TimingStage | "tick", fn: () => T): T {
+    const t0 = this.perf();
+    try {
+      return fn();
+    } finally {
+      const ms = this.perf() - t0;
+      const t = this.timings.get(stage) ?? this.timings.set(stage, { totalMs: 0, count: 0, maxMs: 0 }).get(stage)!;
+      t.totalMs += ms;
+      t.count++;
+      t.maxMs = Math.max(t.maxMs, ms);
+    }
+  }
+
+  resetTimings(): void {
+    this.timings.clear();
+    this.tickMs = [];
   }
 
   // ---- Lifecycle ---------------------------------------------------------------------------
 
   /** Creates the room if it has no state. Returns false if the code is taken. */
-  create(code: string, now: number, ticketHash: string): boolean {
+  create(code: string, now: number, ticketHash: string, opts: CreateOptions = {}): boolean {
     if (this.state && !this.state.deleted) {
       this.advance(now);
       if (this.state && !this.state.deleted) return false;
     }
     this.state = newRoomState(code, now, ticketHash, this.economyDefault, ROOM.hostTicketMs);
+    if (opts.level && isLevelId(opts.level)) this.state.level = opts.level;
+    if (opts.setup) this.state.setup = opts.setup;
     this.vol = newVolatile();
+    this.bots.reset();
     return true;
+  }
+
+  // ---- Bots (add-solo-bots D1, D12) ------------------------------------------------------------
+
+  /** Adds a bot player (lobby or results only, never more than 10 players). */
+  addBot(difficulty: BotDifficulty): PlayerRec | null {
+    const s = this.live();
+    if (!s || (s.phase !== "lobby" && s.phase !== "results") || s.players.length >= ROOM.maxPlayers) return null;
+    const used = new Set(s.players.filter((p) => p.bot).map((p) => p.bot!.nameKey));
+    const n = BOT_NAMES.findIndex((_, i) => !used.has(`bot.name.${i + 1}`));
+    const idx = n < 0 ? s.players.filter((p) => p.bot).length % BOT_NAMES.length : n;
+    // A palette color no human and no other bot holds, else one shared with another bot.
+    const held = new Set(s.players.map((p) => p.color));
+    const humanHeld = new Set(s.players.filter((p) => !p.bot).map((p) => p.color));
+    let color = PALETTE.findIndex((_, i) => !held.has(i));
+    if (color < 0) color = PALETTE.findIndex((_, i) => !humanHeld.has(i));
+    const p: PlayerRec = {
+      id: this.newId(),
+      name: dedupeName(BOT_NAMES[idx]!, s.players.map((x) => x.name)),
+      color: Math.max(0, color),
+      joinSeq: s.nextJoinSeq++,
+      tokenHash: "",
+      epoch: 0,
+      connected: true,
+      graceUntil: null,
+      score: 0,
+      wallet: 0,
+      seekerTurns: 0,
+      reservations: [],
+      lastPos: null,
+      lastYaw: 0,
+      lastPosture: Posture.standing,
+      lastPosAt: null,
+      bot: { difficulty, nameKey: `bot.name.${idx + 1}` },
+    };
+    s.players.push(p);
+    return p;
+  }
+
+  /** Applies the stored room setup in one turn when the creator joins (D12). */
+  private applySetup(now: number): void {
+    const s = this.state!;
+    const setup = s.setup;
+    if (!setup) return;
+    s.setup = null;
+    const n = Math.max(0, Math.min(BOTS.maxBots, ROOM.maxPlayers - s.players.length, Math.floor(setup.bots)));
+    for (let i = 0; i < n; i++) this.addBot(setup.difficulty);
+    s.seekerMode = setup.role === "seeker" ? "me" : "notMe";
+    s.botsSeek = setup.role === "mouse";
+    if (setup.start && s.phase === "lobby") this.startRound(now);
   }
 
   lookup(now: number): { exists: boolean; phase: string | null; playerCount: number; takenColors: number[] } {
@@ -160,15 +267,34 @@ export class RoomEngine {
 
   /** Snapshot loop tick (10 Hz in active phases). */
   tick(now: number): void {
-    this.advance(now);
+    const t0 = this.perf();
+    this.time("advance", () => this.advance(now));
     const s = this.live();
     if (!s || !isActive(s.phase) || !s.round) return;
-    this.settleDisguisesNow(now);
-    for (const p of applyReturns(this.vol.pieces, now)) this.cheeseEvent("return", p.id, null, p.pos);
-    for (const [id, t] of Object.entries(this.vol.takes)) if (now > t.expiresAt) delete this.vol.takes[id];
-    for (const p of this.connected()) {
-      this.send(p.id, { v: 1, t: "snapshot", at: now, players: viewPlayers(s, this.vol, p.id, now), cheese: viewCheese(s, this.vol, p.id) });
+    this.time("settle", () => {
+      this.settleDisguisesNow(now);
+      for (const p of applyReturns(this.vol.pieces, now)) this.cheeseEvent("return", p.id, null, p.pos);
+      for (const [id, t] of Object.entries(this.vol.takes)) if (now > t.expiresAt) delete this.vol.takes[id];
+    });
+    // Bots act through the human handlers, after advance and settling (D2).
+    if (s.players.some((p) => p.bot)) this.bots.step(now);
+    const live = this.live();
+    if (live && isActive(live.phase) && live.round) {
+      // Snapshots go to humans only; bots read their own view in the percept builder.
+      const snaps = this.time("snapshotBuild", () =>
+        this.connected()
+          .filter((p) => !p.bot)
+          .map((p) => ({ id: p.id, msg: { v: 1, t: "snapshot", at: now, players: viewPlayers(live, this.vol, p.id, now), cheese: viewCheese(live, this.vol, p.id) } as ServerMsg })),
+      );
+      for (const x of snaps) this.send(x.id, x.msg);
     }
+    const ms = this.perf() - t0;
+    const t = this.timings.get("tick") ?? this.timings.set("tick", { totalMs: 0, count: 0, maxMs: 0 }).get("tick")!;
+    t.totalMs += ms;
+    t.count++;
+    t.maxMs = Math.max(t.maxMs, ms);
+    this.tickMs.push(ms);
+    if (this.tickMs.length > 10_000) this.tickMs.splice(0, this.tickMs.length - 10_000);
   }
 
   private settleDisguisesNow(now: number): void {
@@ -219,6 +345,7 @@ export class RoomEngine {
     if (isActive(s.phase) && s.round) s.round.spectators.push(id); // late joiner: restricted spectator
     this.welcome(id, now, false);
     this.notice("joined", { name: p.name }, id);
+    if (withTicket && s.setup) this.applySetup(now);
     return { ok: true, playerId: id, epoch: 1, fresh: true };
   }
 
@@ -255,7 +382,7 @@ export class RoomEngine {
       p.lastPosture = ps.posture;
       p.lastPosAt = ps.at;
     }
-    if (!s.players.some((x) => x.connected)) s.emptyExpiresAt ??= now + ROOM.emptyRoomExpiryMs;
+    if (!s.players.some((x) => x.connected && !x.bot)) s.emptyExpiresAt ??= now + ROOM.emptyRoomExpiryMs;
     this.dropCarried(playerId, now);
     delete this.vol.takes[playerId];
   }
@@ -377,6 +504,7 @@ export class RoomEngine {
     const seed = Math.floor(this.random() * 2 ** 31);
     const res = startRound(s, now, seed);
     if (!res) return;
+    if (s.level) s.round!.tier = tierForRound(s.round!.hiderOrder.length + 1, s.round!.id);
     this.clearRoundVolatile();
     this.vol.objects = {};
     this.vol.roomPrankAt = -Infinity;
@@ -546,7 +674,7 @@ export class RoomEngine {
     const ps = this.vol.pos[id];
     if (!ps) return;
     if ((this.vol.heldUntil[id] ?? 0) > now) return this.error(id, "not_allowed");
-    const res = tryDisguise(this.map, { h, pos: ps.pos, yaw: ps.yaw, now, carrying: !!carriedBy(this.vol.pieces, id), others: this.otherDisguises(id) });
+    const res = tryDisguise(this.map, { h, pos: ps.pos, yaw: ps.yaw, now, carrying: !!carriedBy(this.vol.pieces, id), others: this.otherDisguises(id), flawSeed: flawSeed(r.seed, id, now) });
     if (!res.ok) return this.error(id, `disguise_${res.error === "not_allowed" ? "busy" : res.error}` as ErrorCode);
     delete this.vol.takes[id];
     this.poof(id, res.disguise.prop);
@@ -820,8 +948,8 @@ export class RoomEngine {
       if (!cands.length) continue;
       const best = cands.reduce((x, y) => (y.at > x.at ? y : x));
       if (active) this.vol.pos[p.id] = { pos: [...best.pos] as Vec3, yaw: best.yaw, pitch: 0, posture: best.posture, at: best.at, prevPosture: best.posture };
-      // Reconcile every session without a live socket of its current epoch into grace.
-      const isLive = !!a && a.epoch === p.epoch;
+      // Reconcile every session without a live socket of its current epoch into grace (bots have none).
+      const isLive = (!!a && a.epoch === p.epoch) || !!p.bot;
       if (p.connected && !isLive) {
         p.connected = false;
         p.graceUntil = now + ROOM.graceMs;
@@ -833,7 +961,7 @@ export class RoomEngine {
     }
     for (const p of s.players) {
       const a = live.get(p.id);
-      if (p.connected && !(a && a.epoch === p.epoch)) {
+      if (p.connected && !p.bot && !(a && a.epoch === p.epoch)) {
         p.connected = false;
         p.graceUntil = now + ROOM.graceMs;
       }
@@ -860,7 +988,8 @@ export class RoomEngine {
       }
     }
     if (s.hostId && !s.players.some((p) => p.id === s.hostId)) s.hostId = successor(s);
-    if (!s.players.some((p) => p.connected)) s.emptyExpiresAt ??= now + ROOM.emptyRoomExpiryMs;
+    if (!s.players.some((p) => p.connected && !p.bot)) s.emptyExpiresAt ??= now + ROOM.emptyRoomExpiryMs;
+    this.bots.reset();
     // Cold abort: an active round without a usable checkpoint.
     if (round && isActive(s.phase) && !ckptUsable && live.size === 0) {
       endRound(s, "cold", now);
@@ -877,8 +1006,16 @@ export class RoomEngine {
     return this.state?.players.filter((p) => p.connected) ?? [];
   }
 
+  /** Connected humans only (bots are always "connected"). */
+  humans(): PlayerRec[] {
+    return this.state?.players.filter((p) => p.connected && !p.bot) ?? [];
+  }
+
   send(to: string, msg: ServerMsg): void {
-    if (this.state?.players.find((p) => p.id === to)?.connected) this.out.push({ to, msg });
+    const p = this.state?.players.find((x) => x.id === to);
+    if (!p?.connected) return;
+    if (p.bot) this.bots.deliver(to, msg);
+    else this.out.push({ to, msg });
   }
 
   error(to: string, code: ErrorCode, params?: Record<string, unknown>): void {

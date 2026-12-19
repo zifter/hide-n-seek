@@ -205,3 +205,52 @@ export const CLIENT = {
   interpHoldMs: 250,
   reconnectMaxMs: 30_000,
 } as const;
+
+// ---- Bots (add-solo-bots D5, D6; playtest-tuned) --------------------------------------------------------
+export interface BotDifficultyRow {
+  reactionMs: number;
+  /** Seeker view range in a lit zone, metres (dark moods halve it). */
+  viewRange: number;
+  aimErrorDeg: number;
+  checkedSpotMemoryMs: number;
+  wobbleNotice: number;
+  misplacedNoticePerS: number;
+  fleeDistance: number;
+  calmBeforeCheeseMs: number;
+}
+
+export const BOTS = {
+  maxBots: 9,
+  difficulty: {
+    easy: { reactionMs: 900, viewRange: 8, aimErrorDeg: 20, checkedSpotMemoryMs: 20_000, wobbleNotice: 0.1, misplacedNoticePerS: 0.02, fleeDistance: 3, calmBeforeCheeseMs: 40_000 },
+    normal: { reactionMs: 500, viewRange: 12, aimErrorDeg: 10, checkedSpotMemoryMs: 45_000, wobbleNotice: 0.35, misplacedNoticePerS: 0.06, fleeDistance: 5, calmBeforeCheeseMs: 25_000 },
+    hard: { reactionMs: 250, viewRange: 16, aimErrorDeg: 4, checkedSpotMemoryMs: 90_000, wobbleNotice: 0.7, misplacedNoticePerS: 0.12, fleeDistance: 7, calmBeforeCheeseMs: 12_000 },
+  } as Record<"easy" | "normal" | "hard", BotDifficultyRow>,
+  /** D5 caps. */
+  astarExpansions: 2_000,
+  pathRequestsPerTick: 3,
+  pathCacheMs: 2_000,
+  losTestsPerTick: 150,
+  perceptRefreshMs: 300,
+  spotCandidates: 16,
+  memory: { spots: 64, tracks: 32, crumbs: 16 },
+  stuckMs: 1_500,
+  stuckFailures: 3,
+  blockedMoveMs: 10_000,
+  maxReservations: 3,
+  /** D3 perception. */
+  minProjectedPx: 6,
+  referenceHeightPx: 720,
+  trackMatchM: 1,
+  trackDropMs: 500,
+  mouseFreeLookRange: 15,
+  crouchedSizeFactor: 0.7,
+  /** Seeker first-person camera (matches the client camera). */
+  cameraFovDeg: 70,
+  eyeFraction: 0.9,
+  /** Window cache span around now (D3). */
+  wobbleCacheBeforeMs: 100,
+  wobbleCacheAfterMs: 300,
+  /** A seeker bot treats a prop as misplaced when no original prop is within this distance. */
+  misplacedM: 0.3,
+} as const;

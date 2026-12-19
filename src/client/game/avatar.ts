@@ -3,6 +3,7 @@
 // by the player id, a mouse tail tip peeking out, and a slight hue shift.
 import * as THREE from "three";
 import { BODY, DISGUISE, NET, PALETTE, PROP_SIZE, Posture, type PropKind } from "../../shared/constants";
+import { wobbleTilt as sharedWobbleTilt } from "../../shared/flaw";
 import { hashString, mulberry32 } from "../../shared/rng";
 import { cheeseMesh, propMesh } from "./scene";
 
@@ -120,6 +121,8 @@ export class Avatar {
   private wobbleTimes: number[] = [];
   private rng: () => number;
   swingStartAt: number | null = null;
+  /** Flaw seed of the current disguise (from the snapshot; 0 = unknown). */
+  flaw = 0;
 
   constructor(
     readonly id: string,
@@ -240,7 +243,7 @@ export class Avatar {
   /** Wobble every 3-7 s (seeded so all clients agree on the rhythm). */
   animateFlaw(serverNow: number): void {
     if (!this.disguise) return;
-    this.disguise.mesh.rotation.z = wobbleTilt(this.id, serverNow);
+    this.disguise.mesh.rotation.z = wobbleTilt(this.flaw || hashString(this.id), serverNow);
   }
 
   setCarrying(v: boolean): void {
@@ -268,18 +271,7 @@ export class Avatar {
   }
 }
 
-/**
- * Wobble tilt in radians at a server time. Wobbles sit in 5 s slots with a seeded jitter of
- * +-1 s, so consecutive wobbles are 3-7 s apart and every client sees the same rhythm.
- */
-export function wobbleTilt(id: string, serverNow: number): number {
-  const mid = (DISGUISE.wobbleMinIntervalMs + DISGUISE.wobbleMaxIntervalMs) / 2;
-  const jitter = (DISGUISE.wobbleMaxIntervalMs - DISGUISE.wobbleMinIntervalMs) / 4;
-  const slot = Math.round(serverNow / mid);
-  for (const k of [slot - 1, slot]) {
-    const at = k * mid + (mulberry32(hashString(id) ^ k)() * 2 - 1) * jitter;
-    const dt = serverNow - at;
-    if (dt >= 0 && dt <= DISGUISE.wobbleMs) return Math.sin((dt / DISGUISE.wobbleMs) * Math.PI) * ((DISGUISE.wobbleTiltDeg * Math.PI) / 180);
-  }
-  return 0;
+/** Wobble tilt at a server time from the disguise's flaw seed (shared with the bots, src/shared/flaw.ts). */
+export function wobbleTilt(seed: number, serverNow: number): number {
+  return sharedWobbleTilt(seed, serverNow);
 }
