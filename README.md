@@ -100,11 +100,13 @@ Device and human checks are listed in [docs/playtest.md](docs/playtest.md).
 (the workflow never creates them):
 
 1. the repository variable `DEPLOY_ENABLED=true`;
-2. the GitHub environment `production` with the owner as a required reviewer;
+2. the GitHub environment `production` with the owner (`zifter`) as the **only** required reviewer
+   (no other users or teams: GitHub needs just one approval from any listed reviewer);
 3. the environment secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
 
-A guard job stops the run unless it is on `main` and `production` exists with a
-required-reviewers rule, so an unprotected environment can never deploy.
+A guard job (`scripts/check-deploy-env.mjs`) stops the run unless it is on `main` and
+`production` exists with the repository owner as its sole required reviewer, so an unprotected
+or shared-approval environment can never deploy.
 
 CI runs `wrangler deploy --dry-run` on every PR, which needs no credentials. Rollback:
 `npx wrangler rollback`, or remove the custom domain route to take the game offline.

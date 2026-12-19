@@ -12,8 +12,10 @@
 #      domain on the zone) and CLOUDFLARE_ACCOUNT_ID in the "production" environment.
 #
 # The guard job refuses to continue unless the run is on main and the "production" environment
-# exists with a required-reviewers rule, so a missing or unprotected environment (which GitHub
-# would otherwise create on the fly without protection) can never deploy.
+# exists with a required-reviewers rule whose only reviewer is the repository owner (zifter).
+# GitHub needs one approval from any listed reviewer, so an extra user or team is rejected, and a
+# missing environment (which GitHub would otherwise create on the fly without protection) can
+# never deploy. The check is scripts/check-deploy-env.mjs.
 name: Deploy
 
 on:
@@ -40,16 +42,14 @@ jobs:
         run: |
           echo "Production deploys run only from main (got ${GITHUB_REF})." >&2
           exit 1
-      - name: Production environment requires the owner's review
+      - uses: actions/checkout@v4
+      - name: Production environment requires the owner's review, and only the owner's
         env:
           GH_TOKEN: ${{ github.token }}
+          OWNER: ${{ github.repository_owner }}
         run: |
-          rules=$(gh api "repos/${GITHUB_REPOSITORY}/environments/production" --jq '[.protection_rules[]?.type] | join(",")' 2>/dev/null || true)
-          echo "production protection rules: ${rules:-none}"
-          case ",${rules}," in
-            *,required_reviewers,*) ;;
-            *) echo "The production environment must exist with required reviewers (owner approval)." >&2; exit 1 ;;
-          esac
+          gh api "repos/${GITHUB_REPOSITORY}/environments/production" > production-env.json 2>/dev/null || true
+          node scripts/check-deploy-env.mjs production-env.json "$OWNER"
 
   deploy:
     needs: guard

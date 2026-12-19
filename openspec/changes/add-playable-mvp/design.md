@@ -304,7 +304,7 @@ returns 404 otherwise. Vite emits hashed files under `/assets/`, served with
   binding. Deploys are manual only (`workflow_dispatch`) and only from `main`. The deploy job runs
   in the GitHub environment `production`, which needs owner approval; it is skipped unless the
   repository variable `DEPLOY_ENABLED` is `true`, and a guard job fails unless `production`
-  exists with required reviewers. The owner creates the variable, the environment and its
+  exists with the repository owner as its sole required reviewer. The owner creates the variable, the environment and its
   secrets.
 
 ### D13. Free-plan budget

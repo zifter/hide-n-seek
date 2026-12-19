@@ -16,7 +16,8 @@ describe("deploy workflow gates (review)", () => {
     expect(body).toMatch(/guard:\n\s+if: vars\.DEPLOY_ENABLED == 'true'/);
     expect(body).toContain("github.ref != 'refs/heads/main'");
     expect(body).toContain("environments/production");
-    expect(body).toContain("required_reviewers");
+    expect(body).toContain("node scripts/check-deploy-env.mjs production-env.json \"$OWNER\"");
+    expect(body).toContain("OWNER: ${{ github.repository_owner }}");
     expect(body).toMatch(/deploy:\n\s+needs: guard\n\s+if: vars\.DEPLOY_ENABLED == 'true' && github\.ref == 'refs\/heads\/main'/);
     expect(body).toMatch(/environment:\n\s+name: production/);
   });
