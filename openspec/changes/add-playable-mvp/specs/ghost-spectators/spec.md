@@ -75,8 +75,8 @@ Everyone sees the motion. No sound in the MVP.
 ### Requirement: Prank limits
 The server SHALL decide every prank. Each ghost SHALL wait 10 seconds between pranks, the whole
 room SHALL allow at most one prank every 3 seconds, and a moving object cannot be pranked again.
-Pranks act only on interactive map objects and armed mousetraps, never on players or disguised
-hiders.
+Pranks act only on interactive map objects (and, with the room economy, armed mousetraps),
+never on players or disguised hiders.
 
 #### Scenario: Prank spam
 - **WHEN** a ghost pranks a lamp and tries another prank 4 seconds later

@@ -22,8 +22,7 @@ release pointer lock and open a pause overlay without pausing the round.
 - **AND** the round keeps running
 
 ### Requirement: Role actions on keyboard and mouse
-Role actions SHALL use these keys: the seeker swings the net with the left mouse button or E,
-picks an item with 1-5 or the wheel and uses it with Q or the right mouse button. Hiders
+Role actions SHALL use these keys: the seeker swings the net with the left mouse button or E. Hiders
 transform with Q and take or drop cheese with E. Ghosts fly up with Space and down with Shift,
 and prank with the left mouse button or E.
 
@@ -31,15 +30,10 @@ and prank with the left mouse button or E.
 - **WHEN** a desktop hider stands next to cheese and holds E for 1 second
 - **THEN** the hider picks up the cheese
 
-#### Scenario: Seeker uses a mousetrap
-- **WHEN** the seeker selects the mousetrap with 1 and presses Q
-- **THEN** the mousetrap is placed on the floor in front of the seeker
-
 ### Requirement: Touch controls
 On touch devices, the game SHALL show a virtual joystick on the left side for movement, use
 drags on the right side to turn the camera, and show a pause button and buttons for jump and
-crouch (hold, or toggle in settings), plus a large net button for the seeker, a transform button with a charge indicator and a cheese button for hiders, an item button for
-the seeker,
+crouch (hold, or toggle in settings), plus a large net button for the seeker, a transform button with a charge indicator and a cheese button for hiders,
 and "Up"/"Down" and "Prank" for ghosts. Touch controls SHALL ship in the
 same release as keyboard controls.
 

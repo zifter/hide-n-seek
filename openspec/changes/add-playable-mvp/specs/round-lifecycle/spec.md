@@ -186,8 +186,8 @@ cheese. Cheese rewards are in cheese-heist. Scores add up in the room.
 
 ### Requirement: Results screen
 After each round, all players SHALL see a results screen with the winner side (or "no winner",
-or "cheese victory"), each player's round points, cheese deliveries, the leaderboard, wallets,
-the shop, and who was caught, forfeited, and when. The host can start the next round or return everyone to the lobby.
+or "cheese victory"), each player's round points, cheese deliveries, the leaderboard, who was
+caught, forfeited, and when, and, with the room economy, wallets and the shop. The host can start the next round or return everyone to the lobby.
 
 #### Scenario: Round ends
 - **WHEN** a round ends for any reason

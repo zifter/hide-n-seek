@@ -9,8 +9,9 @@ still spot it.
 ## ADDED Requirements
 
 ### Requirement: Disguise charges
-Each hider SHALL start every round with one disguise charge (two with a bought spare charge)
-and hold at most that many. Using a charge
+Each hider SHALL start every round with one disguise charge and a cap of one (two and two with
+the room economy's spare charge). While below the cap, a new charge arrives 60 s after the last
+use; a cheese delivery also adds one charge up to the cap. Using a charge
 starts a 60-second timer, after which a new charge becomes available. The server SHALL track
 charges and timers, and SHALL reject a transform without a charge.
 
@@ -28,7 +29,16 @@ charges and timers, and SHALL reject a transform without a charge.
 
 ### Requirement: Disguises do not overlap
 A transform SHALL be rejected without using a charge if the object would overlap a real prop or
-another disguised hider, so two objects never sit inside each other.
+another disguised hider. A disguised hider's move that would cause such an overlap SHALL be
+corrected, so two objects never sit inside each other.
+
+#### Scenario: Sliding into another disguise
+- **WHEN** a disguised slipper slides toward a disguised mug and the next move would overlap it
+- **THEN** the server rejects that move and sends a correction, and the slipper stops next to the mug
+
+#### Scenario: Two charges and a delivery
+- **WHEN** a hider with a cap of two uses both charges, and delivers cheese 10 seconds later
+- **THEN** the hider gets one charge at once, and the next one arrives 60 seconds after the last use
 
 #### Scenario: Two hiders on one spot
 - **WHEN** a hider tries to transform at a spot where another hider is already a mug

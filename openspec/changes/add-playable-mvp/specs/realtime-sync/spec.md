@@ -163,9 +163,14 @@ the hiding phase. The seeker and hiders in play get no ghost or spectator states
 - **THEN** snapshots sent to the seeker and to hiders still in play contain no ghost states
 
 ### Requirement: Item and cheese visibility
-Cheese pieces, crumb trails, mousetraps and poppers in flight SHALL be sent to every player who
-can see the map. Popper reveals and trap markers SHALL be sent only to the seeker. Wallets and
-purchases SHALL be shown on the results screen to everyone.
+Cheese at its spots and the delivery count SHALL go to everyone. Carriers, crumb trails and
+dropped pieces SHALL go only to players who may see hiders, never to restricted spectators. With
+the room economy, traps and poppers in flight go to everyone, and reveals and trap markers only
+to the seeker.
+
+#### Scenario: Spectator and a carrier
+- **WHEN** a hider carries cheese while a restricted spectator watches
+- **THEN** the spectator receives no carrier, no crumbs and no dropped-piece position
 
 #### Scenario: Popper reveal
 - **WHEN** a popper reveals two hiders

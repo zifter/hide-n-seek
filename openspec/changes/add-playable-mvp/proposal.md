@@ -115,8 +115,11 @@ None (no existing specs).
 
 - Hiding phase 30 s, seeking 180 s (a round is 3.5 minutes plus results).
 - Disguise and ghost pranks are part of the first playable version (owner decision).
-- Cheese heist and the basic economy (wallet, shop, mousetrap, popper, spare charge) are
-  recommended for the first playable version; the rest of the shop comes later.
+- Cheese heist is in the first playable version. The owner has **not yet decided** whether the
+  basic economy (wallet, shop, mousetrap, popper, spare charge) ships now or in v1.1. It is a
+  separable capability (`room-economy`) with its own task group (tasks group 9). To defer it,
+  move `specs/room-economy` and group 9 into a new change; other capabilities only have hooks
+  that default to off.
 
 - Stay on the Workers Free plan.
 - Minimum 2 players per round (for testing); 4 or more recommended for normal play.
@@ -125,6 +128,8 @@ None (no existing specs).
 - Client-authoritative movement with server speed and bounds checks is acceptable.
 
 ## Open Questions (owner)
+
+- MVP scope for the economy: ship `room-economy` (tasks group 9) now, or move it to v1.1.
 
 
 - Cloudflare secrets setup for the deploy job: a dedicated API token for this Worker (Workers

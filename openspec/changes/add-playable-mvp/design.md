@@ -97,7 +97,8 @@ are gone. On start, the constructor (inside `blockConcurrencyWhile`) does the fo
    host, restricted spectators). A session marked connected but with no live socket of its
    current epoch is moved into grace (deadline `now + 30 s`), at the newest of its checkpoint
    or disconnect position. Host succession and the seeker-abort rules then apply through the
-   normal grace deadlines. If no session is connected after reconcile, the empty-room expiry is
+   normal grace deadlines. A carrier without a live socket drops their cheese at that position
+   (D17). If no session is connected after reconcile, the empty-room expiry is
    set to `now + 10 min` **only if none exists yet**. An existing expiry is kept as it is, so
    repeated wakes or alarms can never push deletion further out. The same rule applies on every
    disconnect: the expiry is set when the room becomes empty and is never extended until
@@ -213,9 +214,13 @@ Messages are `{ v: 1, t: "<type>", ... }`, a TypeScript discriminated union in
 compact arrays with positions rounded to centimeters (~6 KB/s per client at 10 players).
 User-visible server events are message codes plus params (spec: game-localization).
 
-Main messages: client → server `join`, `rejoin`, `setProfile`, `start`, `nextRound`,
-`toLobby`, `move`, `swingStart`, `disguise`, `undisguise`, `prank`; server → client `welcome`, `roomState`, `phase`, `snapshot`,
-`resync`, `swing`, `caught`, `objectEvent`, `correction`, `results`, `error`. Swing animations and the
+Canonical message names (specs, design and tasks use exactly these):
+- client → server: `join`, `rejoin`, `setProfile`, `start`, `nextRound`, `toLobby`, `move`,
+  `swingStart`, `disguise`, `undisguise`, `prank`, `takeStart`, `takeCancel`, `takeCommit`,
+  `dropCheese`; with the room economy also `buy` and `useItem`;
+- server → client: `welcome`, `roomState`, `phase`, `snapshot`, `resync`, `swing`, `caught`,
+  `objectEvent`, `cheeseEvent`, `correction`, `results`, `error`; with the room economy also
+  `itemEvent` and `reveal`. Swing animations and the
 catch position or effect inside `caught` also go through `viewFor()`. Restricted spectators get
 only the caught player's name and the remaining count.
 
@@ -303,8 +308,17 @@ The Workers Free plan limits are separate counters. All of them must hold:
 |---|---|---|
 | 100k Worker + DO requests | 10 × 10 uploads/s × 3600 = 360k WS messages ÷ 20 = **18k** requests | ~5.5 |
 | 13,000 GB-s DO duration | 128 MB × 3600 s = **450 GB-s** (the snapshot loop keeps the object awake) | ~28 |
-| 100k SQLite rows written (each `put` and each `setAlarm`/`deleteAlarm` counts) | position checkpoints 720 + disguises 9 hiders × 4 uses × 2 writes × (3600 / 210 s rounds) ≈ 1,234 + cheese ~15 writes/round ≈ 257 + shop and items (~8 purchases + 4 trap writes per round) ≈ 206 = **≈ 2,420**, plus a few dozen for phases, catches, joins and alarm re-arms (D2) | ~40 |
+| 100k SQLite rows written (each `put` and each `setAlarm`/`deleteAlarm` counts) | nominal: checkpoints 720 + disguises 9 × 4 uses × 2 writes × 17.1 rounds/h ≈ 1,234 + cheese deliveries ≤ 3/round ≈ 51 + economy (~10 purchase/refund writes + 4 trap writes per round) ≈ 240 = **≈ 2,250**; stress (below) **≈ 3,300** | ~30 (stress) |
 | 5M SQLite rows read | state loaded on wake only | not a limit |
+
+**Write stress case.** The worst case is hiders cycling pickups and drops as fast as the game
+allows. If each pickup or drop wrote state, 3 pieces cycled once per second would be about
+21,600 writes per hour, and the free plan would last under 5 hours. So cheese pickups, drops
+and returns are volatile and ride in the 5 s checkpoint (D17); only deliveries (at most 3 per
+round) write. Disguise worst case with spare charges and cheese refills: 9 hiders × about
+6 uses × 2 writes × 17.1 rounds/h ≈ 1,850. Stress total: 720 + 1,850 + 51 + 240 + misc ≈ 3,300
+per hour. A write-count DO test (task 4.3) drives this stress script and asserts at most 4,000
+writes per simulated hour.
 
 Without the D2 re-arm guard, writes would be ~396k/hour (Free exhausted in ~15 minutes), so the
 guard and its write-count test are required. Uploads happen only on change, so real request
@@ -342,9 +356,15 @@ single value so a rename later is a one-line change.
 ### D15. Hider disguise
 Pure rules live in the shared module (`disguise.ts`), and the room server is authoritative.
 - **State per hider** (in room state, persisted only when it changes, a few writes per round):
-  `charges` (0 or 1), `nextChargeAt`, and `disguise: { prop, since } | null`. A new charge is
-  evaluated lazily: whenever the hider's state is read, `charges = 1` if `now >= nextChargeAt`.
-  No alarm and no write is needed for the charge to "arrive".
+  `charges`, `cap` (1, or 2 with a confirmed spare charge), `nextChargeAt`, and
+  `disguise: { prop, since } | null`. Charges are settled lazily: while `charges < cap` and
+  `now >= nextChargeAt`, add one charge and, if still below the cap, set
+  `nextChargeAt += 60 s`. Using a charge sets `nextChargeAt = now + 60 s` if no timer was
+  running. A cheese delivery adds one charge up to the cap and does not touch a running timer
+  (D17). No alarm and no write is needed for a charge to "arrive".
+- **Overlaps while moving:** client collision treats other disguised boxes and real props as
+  obstacles for a disguised hider. The server rejects (with a correction) a disguised move whose
+  box would overlap one, which is the same check as at activation.
 - **Auto-return after 45 s** is applied lazily by `settleDisguises(now)`. It runs on every loop
   tick, at the start of every hider input, before every swing resolution (D6), and on start or
   wake, so the body the net tests is always current. It never uses the storage alarm, which
@@ -419,54 +439,91 @@ Pure rules live in the shared module (`disguise.ts`), and the room server is aut
   seeker's eye.
 
 ### D17. Cheese heist
-- **State** (room state, written on each change): pieces `{ id, spot, state: home|carried|dropped|
-  delivered, carrier?, droppedAt?, pos? }`, plus the round's delivery count. About 3 pickups, 2
-  drops and 3 deliveries per round, so ~15 writes per round (D13).
+- **Durable vs volatile state.** Piece states (`home | carried | dropped | delivered`, carrier,
+  drop position, `version`) are volatile. They live in memory and in the 5 s position checkpoint
+  row, which is written anyway (D4). Only a **delivery** writes room state immediately (count
+  and pending points). Pickup and drop cycling therefore costs no extra writes, however often
+  it happens (see D13 stress case). After a cold restart, pieces come from the checkpoint, and
+  carriers without a live socket drop at their checkpoint position (D4 reconcile).
 - **Placement:** at the hiding→seeking transition, `advance()` picks 3 of the 8 map spots with a
   seeded RNG stored in the round, so it is replayable and identical for all clients.
-- **Pickup:** the client sends `takeStart {pieceId}` and, 1 s later, `takeCommit`. The server
-  records `takeStartAt` and accepts the commit only if at least 0.95 s passed, the hider stayed
-  within 0.2 m and 0.7 m of the piece, is in play, not disguised and not carrying, and the
-  piece is still free. The single-threaded DO decides ties: the first commit wins.
-- **Carrying:** the carrier's speed limit drops to 75% and jump is rejected (D5 check). The
-  disguise request is rejected while carrying. The carried piece is part of the carrier's
-  snapshot entry. Crumbs are not sent as data: every client spawns a crumb every 0.4 s along
-  the interpolated carrier path and fades it after 8 s, so they cost no bandwidth or writes.
-- **Drop and return:** `dropCheese {}`, a catch (inside the swing resolution, D6) and a
-  disconnect all set `dropped` at the last accepted position. A return happens 20 s later and
-  is a deadline in the D2 table (one alarm change per drop at most), so it also works with no
-  traffic.
-- **Delivery:** checked on each accepted move of a carrier: the position is inside a mouse
-  hole's 0.5 m zone. Rewards are applied in the same state write. The third delivery ends the
-  round through `advance()`'s end-condition check, in timestamp order with other deadlines.
-- **Views:** pieces and carriers go to everyone who can see the map. Restricted spectators see
-  pieces at home or dropped, but not carriers, because the carrier would reveal a hider.
+- **Takes are bound and expiring.** `takeStart {pieceId}` creates an in-memory ticket
+  `{ roundId, playerId, epoch, pieceId, pieceVersion, startPos, expiresAt: now + 1.5 s }`, if
+  the hider is in play, not disguised, not carrying, within 0.7 m with line of sight from the
+  hider's chest to the piece, and the piece is free. Every accepted `move` of that hider during
+  the hold must stay within 0.2 m of `startPos`, or the ticket is dropped (continuous
+  stillness). `takeCommit` succeeds only if the ticket still matches the current round, epoch
+  and piece version, at least 0.95 s passed, and line of sight still holds. `takeCancel`, a
+  rejoin, a restart (tickets are memory-only) or any piece version change drop tickets. The
+  single-threaded DO decides ties: the first valid commit wins and bumps the piece version,
+  which voids the other tickets.
+- **Carrying:** the speed limit is 75%, jump is rejected (D5 check), and `disguise` is rejected.
+  The carried piece is part of the carrier's snapshot entry. Crumbs are not sent as data: each
+  client that receives the carrier spawns a crumb every 0.4 s along the interpolated path and
+  fades it after 8 s. Restricted spectators never receive carriers, so they see no trails.
+- **Drop and return:** `dropCheese`, a catch (inside swing resolution, D6), a disconnect, and
+  cold-restart reconcile all set `dropped` at the last accepted or checkpoint position, bump
+  the version and set `returnAt = now + 20 s`. Returns are applied by the loop tick (active
+  phases only) and by `advance()` on wake, and are keyed by piece version. A pickup bumps the
+  version, so a stale return can never move a carried piece. Returns need no alarm.
+- **Delivery:** checked on each accepted move of a carrier that ends inside a mouse hole's
+  0.5 m zone. The delivery count and pending points are written in one state write. The third
+  delivery ends the round through `advance()`'s end-condition check, in timestamp order with
+  other deadlines.
+- **Points are staged.** All round points (survival, catches, cheese) are pending in round
+  state and are credited to score (and wallet) only when the round ends with a winner
+  (seeker win, hider timeout win, cheese victory). An aborted round credits nothing. A
+  forfeiting hider's pending points are dropped. A cheese victory credits each hider in play
+  the full survival points of a 180 s seeking phase plus the survival bonus, once, replacing
+  their elapsed-time survival points rather than adding to them.
+- **Views:** home pieces and the delivery count go to everyone. Carriers, dropped pieces and
+  drop positions go only to recipients who may see hiders (`viewFor()`), never to restricted
+  spectators.
 
-### D18. Room economy and items
-- **State:** per player `score`, `wallet` (≤ 15), and `purchases` for the current/next round
-  `{ item, count }`, all in room state. `buy {item}` is validated by the pure `shop.ts`: role in
-  that round, price with the leader surcharge (`ceil(price × 1.5)` for everyone at the top
-  score), per-item limit, the seeker's 10-coin round cap, and wallet. Catch-up coins are
-  applied by `advance()` at round start from the previous round's result.
-- **Shop windows:** the results phase (for the known next role) and the seeker's own hiding
-  phase. Purchases outside these windows are rejected. Unused items are cleared at round end.
-- **Mousetrap:** `useItem {mousetrap}` places a trap 0.6 m in front of the seeker's accepted
-  position (on the floor below, via the map boxes). Trigger: an accepted move of a hider in play
-  whose body overlaps the 0.25 m trap disc. The server then sets `heldUntil = now + 4 s`, and the
-  D5 check rejects any position change until then (with corrections). A disguise ends, and the
-  seeker gets a marker event via `viewFor()`. Traps are in room state (2 writes each). Ghost
-  pranks may pick an armed trap as a random target and disarm it.
-- **Popper:** `useItem {popper}`. The server computes a straight throw along the seeker's
-  facing to the first box hit or 10 m, with a landing point on the floor below. It broadcasts
-  the flight (0.6 s) to everyone, then schedules the pop 1 s after landing with an in-memory
-  timer (the round is active). At the pop it runs `settleDisguises` and the latest accepted
-  positions, and sends `reveal { ids, until: now + 1 s }` to the seeker only. The reveal is a
-  render hint. The seeker's client already receives hider positions in seeking (D8), so a
-  modified client could wallhack anyway; that is accepted for a friends game (D5).
-- **Spare charge:** sets the hider's charge cap and starting charges to 2 for that round
-  (D15).
-- **Later items** (not in this change): cheese bait, cat whistle, springs, quiet paws, cheese
-  sniff. They are described in the game design document and will get their own change.
+### D18. Room economy and items (separable)
+This is a separate capability (`room-economy`) with its own task group (tasks group 9). The
+other capabilities only expose hooks that default to "off":
+- the disguise charge cap (default 1);
+- prank targets (traps join the candidate set only when they exist);
+- `viewFor()` item events;
+- the results screen sections.
+Moving the economy to a later change (v1.1) means moving `specs/room-economy` and task group 9.
+Nothing else needs to change.
+
+- **State:** per player `score`, `wallet` (≤ 15) and `reservations` (items reserved for the next
+  round, already paid). Purchases and wallet changes are written on change (a few per round).
+- **Order at round end:** stage → credit (D17) → catch-up coins for the losing side (if there is
+  a winner) → open the shop. All of this happens in the same `advance()` step that enters the
+  results phase, so catch-up coins are always spendable in that shop.
+- **Buying:** `buy {item}` is validated by the pure `shop.ts`:
+  - the expected next-round role (results phase) or the actual seeker role (own hiding phase);
+  - the price with the surcharge, `ceil(price × 1.5)` for every player whose score equals the
+    top score;
+  - the per-item limit, the seeker's 10-coin round cap, and the wallet.
+  Coins are taken at once.
+- **Confirm or refund:** at round start, after rotation decides the actual roles, reservations
+  that match a player's actual role are confirmed. Everything else is refunded to the wallet,
+  capped at 15. This covers a skipped seeker, someone who sits out in grace, and a host who
+  returns to the lobby. Unused items are cleared at round end without refund.
+- **Use window:** `useItem` is accepted only in the seeking phase of the round the item belongs
+  to. Delayed effects (popper pop, trap hold end) run `advance(now)` first and recheck the round
+  id and phase. If the round ended or left seeking, the effect is dropped.
+- **Mousetrap:** placed 0.6 m in front of the seeker's accepted position, on the floor below.
+  It is rejected (item kept) within 2 m of a mouse hole zone. The trigger is a **swept** test:
+  the segment from a hider's previous accepted position to the new one, inflated by the body
+  radius, against the 0.25 m trap disc. A fast move between two updates cannot tunnel through.
+  On trigger: `heldUntil = now + 4 s`, D5 rejects position changes until then (corrections),
+  a disguise ends, and the seeker gets a marker via `viewFor()`. Ghost pranks may pick an armed
+  trap as a random target and disarm it.
+- **Popper:** a straight throw along the seeker's facing to the first box hit or 10 m, landing
+  on the floor below. The 0.6 s flight is broadcast to everyone. The pop comes 1 s after landing
+  (an in-memory timer; the round is active) and is subject to the use-window recheck. It then
+  runs `settleDisguises(now)` and sends `reveal { ids, until }` to the seeker only. The reveal
+  is a render hint; a modified seeker client could wallhack anyway (accepted, D5).
+- **Spare charge:** a confirmed spare charge sets that hider's cap and starting charges to 2
+  for the round (D15 charge rules).
+- **Later items** (cheese bait, cat whistle, springs, quiet paws, cheese sniff) are described in
+  the game design document and will get their own change.
 - **Persistence:** score and wallet die with the room. Persistent cosmetics with accounts are a
   later idea.
 
