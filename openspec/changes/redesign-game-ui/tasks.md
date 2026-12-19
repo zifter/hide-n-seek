@@ -30,39 +30,47 @@ Gates (design D16), checked before the task starts and recorded in its PR:
 
 ## 1. Foundations (PR 1)
 
-- [ ] 1.1 Design tokens (`src/client/ui/tokens.css`, including the `--safe-*` edge tokens) and base
+- [x] 1.1 Design tokens (`src/client/ui/tokens.css`, including the `--safe-*` edge tokens) and base
   components replacing `style.css`; verify the token contrast test (every text/background pair
   used is at least 4.5:1)
-- [ ] 1.2 Inline SVG icon sprite and show graphics (bulb frame, starburst, stripes for the wipe, LED
+  - Done: `src/client/ui/styles/{tokens,base,hud}.css` replace `style.css`; `test/client/ui/tokens.test.ts` (13 contrast pairs, no fonts, no raw colors outside tokens).
+- [x] 1.2 Inline SVG icon sprite and show graphics (bulb frame, starburst, stripes for the wipe, LED
   digits style), drawn in the repository; verify a unit test that every icon id used in code exists
   in the sprite
-- [ ] 1.2a Heavy system font stack and type scale (no font files, D1); verify a browser test that no
+  - Done: `src/client/ui/icons.ts` (37 icons, `injectSprite`, `icon()`), `styles/show.css` (bulbs, starburst, wipe, LED, confetti, scan lines); `test/client/ui/icons.test.ts`.
+- [x] 1.2a Heavy system font stack and type scale (no font files, D1); verify a browser test that no
   font request is made and that headings render at weight 900 in Chromium and WebKit
-- [ ] 1.3 Screen router with overlays and the motion system (WAAPI, finish on new navigation,
+  - Done: `test/ui/foundations.spec.ts` (no font requests, `.title` at weight 900 uppercase) in Chromium and WebKit.
+- [x] 1.3 Screen router with overlays and the motion system (WAAPI, finish on new navigation,
   reduced-motion mode, motion inventory with durations and element counts; zoom punch, striped
   wipe, starburst, confetti, LED flip); verify router tests (allowed transitions, Back button,
   double navigation leaves no stale nodes) and motion tests (budgets, at most 16 animated elements
   in a round and 36 on results, reduced motion at most 150 ms with no transforms or confetti)
+  - Done: `src/client/ui/motion.ts` (inventory, `play`, `finishAll`, slot pools, reduced motion), `src/client/ui/router.ts`; `test/client/ui/motion.test.ts`.
 - [ ] 1.4 (G1) Settings model: drop `toggleCrouch`, `showFps`, `showStats` from saved settings, add
   `volume`, `muted`, `haptics` (default on), `reduceMotion`; verify unit tests loading old saved
   settings and defaults (quality Auto, haptics on)
-- [ ] 1.5 Debug flag (`?debug=1` per tab, always on in development) gating the FPS and graphics
+- [x] 1.5 Debug flag (`?debug=1` per tab, always on in development) gating the FPS and graphics
   stats lines, the developer settings and the read-only `window.__nooksDebug` probe (`hudStats()`,
   `stats()`); `window.__nooks` stays development-only; update `docs/playtest.md`; verify tests that
   overlays, section and probe are absent without the flag and present with it, and a grep of the
   production build that `__nooks` (the dev hook) is absent
-- [ ] 1.6 i18n: plural helper on `Intl.PluralRules`, glossary file, Russian-first copy pass of all
+  - Done: `src/client/ui/debug.ts` (flag, per-tab toggles, `FrameProbe`), HUD and pause use it, `__nooksDebug` only with the flag, `docs/playtest.md`; `test/client/ui/debug.test.ts`, `npm run bundle:check` in CI (no `__nooks` in production).
+- [x] 1.6 i18n: plural helper on `Intl.PluralRules`, glossary file, Russian-first copy pass of all
   existing keys in the show voice of D19 ("кот" everywhere), no gendered forms next to `{name}` or addressed to the player ("Играть в
   одиночку", not "одному"); verify i18n tests (same keys, plural forms for 0, 1, 2, 5, 11, 21, 22,
   25, alphabet checks, the gendered-form scan)
-- [ ] 1.7 Size limits: move interface code under `src/client/ui/` into its own `ui` chunk
+  - Done: `src/client/i18n` copy pass in the show voice, `{plural:n|…}` with `Intl.PluralRules`, `glossary.md`; `test/client/ui/copy.test.ts` (plurals 0-25, alphabets, gendered-form scan with Unicode boundaries, no «ловец»).
+- [x] 1.7 Size limits: move interface code under `src/client/ui/` into its own `ui` chunk
   (`vite.config.ts`), add the `ui` category (30,720 B) to `size-budget.json` and
   `scripts/size-check.ts`, lower `css` to 10,240 B and `html` to 3,584 B, commit
   `size-baseline.json` from the pinned build of e6c4b5d and print deltas; verify a unit test of the
   category mapping and the chunk's presence, and CI failing on a deliberately oversized fixture
-- [ ] 1.8 UI harness (`test/ui-harness/`, fixtures for every screen and HUD, not in the production
+  - Done: `ui` chunk in `vite.config.ts`, `ui`/`ui-images` categories and `required` in `scripts/size-check.ts`, lowered `css`/`html`, `size-baseline.json` (e6c4b5d); `test/scripts/size-check.test.ts`. UI chunk 9.4 KB of 30 KB. The HUD and touch layout move under `src/client/ui/` with 3.1 and 3.2.
+- [x] 1.8 UI harness (`test/ui-harness/`, fixtures for every screen and HUD, not in the production
   build) and the Playwright browser job `npm run test:ui` in CI (Chromium and WebKit); verify the
   job runs on the PR and a grep of `dist/client` shows no harness files
+  - Done: `test/ui-harness/` (fixtures, Vite config, not in the build), `playwright.config.ts`, CI job `ui` (Chromium and WebKit), `scripts/bundle-check.ts`.
 
 ## 2. Menus (PR 2)
 
