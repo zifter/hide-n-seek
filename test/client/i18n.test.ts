@@ -47,3 +47,10 @@ describe("i18n (game-localization)", () => {
     expect(t("hud.hidersLeft", { n: 1, total: 3 }, "ru")).toBe("Мыши: 1/3");
   });
 });
+
+describe("anonymous delivery notice for spectators (re-review)", () => {
+  it("renders in both languages without a name", () => {
+    expect(tNotice("deliveredAnon", { n: 1, of: 3 }, "en")).toBe("Cheese delivered: 1 of 3");
+    expect(tNotice("deliveredAnon", { n: 1, of: 3 }, "ru")).toBe("Сыр донесён: 1 из 3");
+  });
+});

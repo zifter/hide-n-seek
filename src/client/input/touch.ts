@@ -210,6 +210,11 @@ export class TouchInput {
     const p = this.pointers.get(e.pointerId);
     if (!p) return;
     this.pointers.delete(e.pointerId);
+    // The release point counts too: a quick swipe may deliver no pointermove at all.
+    if (!cancelled && Number.isFinite(e.clientX) && Number.isFinite(e.clientY)) {
+      p.x = e.clientX;
+      p.y = e.clientY;
+    }
     if (p.kind === "joy") {
       this.input.moveX = 0;
       this.input.moveZ = 0;

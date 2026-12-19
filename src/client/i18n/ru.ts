@@ -72,6 +72,7 @@ export const ru: Record<MessageKey, string> = {
   "notice.caught": "Пойманы: {names}! Осталось: {n}",
   "notice.caughtYou": "Вас поймали!",
   "notice.delivered": "{name} доносит сыр: {n} из {of}",
+  "notice.deliveredAnon": "Сыр донесён: {n} из {of}",
   "notice.pickup": "{name} хватает сыр",
   "notice.cheeseDropped": "Сыр упал",
   "notice.refund": "Возврат: {coins} монет",
