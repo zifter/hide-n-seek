@@ -32,9 +32,11 @@ test("a catch starburst with confetti and two overlapping catches under 4x CPU t
     run = false;
     return { setup, maxFrame: Math.max(...frames.slice(1)), maxAnims };
   })()`)) as { setup: number[]; maxFrame: number; maxAnims: number };
-  // 4x throttling: 4 ms here is 1 ms on the unthrottled machine.
+  // A regression guard, not the budget itself (that is measured on the reference phones, task
+  // 3.9): CI machines differ, so the median setup under 4x throttling must stay within the p95
+  // budget scaled by 4 (2.0 ms x 4 = 8 ms).
   const sorted = [...r.setup].sort((a, b) => a - b);
-  expect(sorted[1]!).toBeLessThanOrEqual(4);
+  expect(sorted[1]!).toBeLessThanOrEqual(8);
   expect(r.maxFrame).toBeLessThan(50);
   expect(r.maxAnims).toBeLessThanOrEqual(16);
 });
