@@ -33,6 +33,14 @@ What looks bad, concretely:
 11. **HUD white text without a backdrop** is hard to read on the beige walls; the seeker hiding
     phase is a plain black screen.
 
+### Review history
+The first version of this design was reviewed by Codex Astra at 21718c5. This version adds
+per-file license evidence from source to output (D2), variant identity for props and disguises
+(D7), gap and sightline validation against the level data (D4), AO that stays consistent with
+batching and instancing (D5), a phone memory budget that is measured rather than estimated (D9),
+complete download-size gates in CI (D9), and a kitchen prototype that comes first and gates the
+rest and the estimate (D11).
+
 ## Goals / Non-Goals
 
 Goals: a consistent cozy toy-like look; readable silhouettes for mice, props and hiding places;
@@ -42,6 +50,7 @@ Non-goals: see the proposal's Out of Scope. Layout and clutter placement belong 
 `redesign-house-level`.
 
 ## Decisions
+
 
 ### D1. Art direction: toy diorama
 - Shapes: chunky, slightly oversized, bevelled edges, low polygon counts, no realistic detail.
@@ -60,98 +69,127 @@ References for the look (descriptions, not assets to copy):
 4. Macro "toy photography" of dollhouses: big furniture legs, shallow fog, dust in the light.
 5. Vinyl toy figures: simple rounded characters with big heads and ears, matte colors.
 
-### D2. Asset sources and licensing
-Allowed sources: CC0 packs, plus models and textures made in this repository (MIT). Planned packs:
-- KayKit Furniture Bits and Restaurant Bits (Kay Lousberg, CC0): furniture, kitchen.
-- Kenney Furniture Kit, Food Kit, Nature Kit (CC0): furniture, food including cheese, garden.
-- Quaternius Furniture Low Poly and nature packs (CC0): extra furniture, plants, trees.
-- Poly Haven and ambientCG (CC0): a few tileable textures (floorboards, wallpaper, brick,
-  soil), downsized to 256-512 px.
-- Characters, net, mouse holes, crumbs and the disguise props: made in the repository from code
-  (D6), so they match collision sizes exactly.
+### D2. Asset sources and per-file license evidence
+Allowed sources: CC0 packs and assets made in this repository (MIT). Planned packs: KayKit
+Furniture Bits and Restaurant Bits (Kay Lousberg), Kenney Furniture Kit, Food Kit and Nature Kit,
+Quaternius Furniture Low Poly and nature packs, Poly Haven and ambientCG textures. Characters, the
+net, mouse holes, crumbs and the disguise props are generated in the repository (D6, D7).
 
-`assets/LICENSES.md` and `assets/ledger.json` list every shipped file with source pack, URL,
-author, license and the date it was fetched. `npm run assets:check` (in CI) fails when a file in
-`public/assets/` has no ledger entry or the entry's license is not CC0 or "own". Raw packs are
-downloaded by a script into a git-ignored `assets/src/` directory, with pinned URLs and SHA-256
-checksums; nothing from them ships unless it is referenced by the manifest.
+The evidence chain is kept per file, from the source download to the shipped output:
+1. **Source lock** `assets/sources.lock.json`: per pack, the download URL, retrieval date, archive
+   SHA-256, the path and SHA-256 of the license file inside the archive, and the license id
+   (`CC0-1.0`). The license file is copied verbatim to `assets/licenses/<pack>.txt`. A pack page
+   snapshot (the page's license line, as text) is stored next to it.
+2. **Source files**: every model or texture the catalog uses is named by `pack` + path inside the
+   archive + file SHA-256. Generated assets name their generator script and its git blob hash.
+3. **Provenance output**: `assets:build` writes `public/assets/provenance.json`. For every shipped
+   file it lists the input source files (with their hashes), the transform steps and tool
+   versions, and the resulting license. A shipped file made from several inputs lists all of them.
+4. **CI check** `assets:check` fails when: a file in `public/assets/` has no provenance entry; an
+   input hash does not match the lock; a pack's license file hash changed; a license is not
+   `CC0-1.0` or own work; or the catalog references a pack not in the lock.
+5. `assets/LICENSES.md` is generated from the lock and provenance (human-readable list of packs,
+   authors and the shipped files that use them).
+
+Raw packs are downloaded by `assets:fetch` into a git-ignored `assets/src/` and verified against the
+lock before any build.
 
 ### D3. Pipeline
 `npm run assets:build` (gltf-transform, MIT):
 1. read the art catalog (`assets/catalog.json`: art id -> source file, node, scale, pivot,
-   collision proxy kind, LOD settings, palette remap);
+   variants, collision proxy kind, LOD settings, palette remap);
 2. dedupe, prune, weld, join meshes per material, quantize, `EXT_meshopt_compression`;
 3. LODs for items over 500 triangles (meshoptimizer simplify at 50% and 20%);
 4. textures to WebP (palette and UI) or KTX2/ETC1S (larger tileable textures) at most 512 px;
-5. write `public/assets/<name>.<hash>.glb` and `manifest.json` (art id -> file, bounds, LODs).
-Output files are committed only through the build (CI checks that a rebuild gives the same
-hashes). The client loads the manifest, then the glTF files needed by the level, through
-`GLTFLoader` with the meshopt decoder.
+5. the AO bake of D5 for the shipped level;
+6. write `public/assets/<name>.<hash>.glb`, `manifest.json` (art id -> file, variants, bounds,
+   LODs, triangle and texture byte counts) and `provenance.json`.
+The build pins tool versions. CI rebuilds from the locked sources and fails if any output hash
+differs from the committed manifest.
 
-### D4. Dressing a level from level data
-The level data format (owned by `redesign-house-level`) supplies, per item: art id, transform,
-optional color variant, zone, and whether it is solid (linked to collision boxes) or decor only.
-It also supplies zones (bounds, neighbours, lighting mood), lamp anchors and window openings.
-Placeholder names here are aligned in task 1.1.
+### D4. Dressing a level, with gap and sightline validation
+The level data format (owned by `redesign-house-level`) supplies, per dressing item: art id,
+variant, transform, zone, and whether it is solid (linked to collision boxes) or decor only. It
+also supplies zones (bounds, neighbours, lighting mood), lamp anchors, window openings, the
+navigation graph and tagged hiding spots. Field names are aligned in task 1.1.
 
 The client builds:
-- **static batches**: for each zone, all static solid and decor items that share a material are
-  merged into one mesh (one draw call per zone per material);
-- **instanced clutter**: items repeated at least 8 times (books, cans, crumbs, socks, plants) are
-  `InstancedMesh` per art id and zone;
-- **interactive objects** (disguise props, doors, lamps) stay separate objects so pranks animate
-  them;
-- **zone visibility**: the current zone and its neighbours are drawn; other zones are hidden. The
-  garden and the house exterior are drawn from inside only through windows and doors as a
-  low-detail exterior batch.
+- **static batches**: per zone and material, static items merged into one mesh;
+- **instanced clutter**: items repeated at least 8 times are `InstancedMesh` per art id, variant and
+  zone;
+- **interactive objects** (disguise props, doors, lamps) stay separate so pranks animate them;
+- **zone visibility**: the current zone and its neighbours are drawn; the exterior is a
+  low-detail batch.
 
-**Art and collision agree.** For every solid item, the bounding box of its art must lie within
-5 cm of the union of its collision boxes, and gaps that the collision leaves open (under a sofa,
-behind a cupboard) must look open. `npm run assets:check-level` renders nothing; it compares the
-manifest bounds with the level collision data and fails on mismatches. Decor-only items must be
-small (under the mouse step height) or attached to walls, so they never look like cover that is
-not there.
+**Validation tooling** `npm run assets:check-level` (Node, three-mesh-bvh, no rendering). It loads
+the level data, the manifest and the built meshes, places every item, and runs four checks:
+1. **Bounds**: the art bounds of every solid item lie within 5 cm of the union of its collision
+   boxes; decor-only items are below the mouse step height or attached to a wall.
+2. **Gaps**: for every navigation edge, a capsule of each allowed body (crouched for `crouch`
+   edges) is swept along the edge against the *art* triangles. Art may not block a passage that
+   the collision allows. Any hit is an error naming the edge and the item.
+3. **False gaps**: for every collision box that blocks the mouse, rays from the box's sides at
+   mouse height must hit art within 5 cm. Art may not show an opening where the collision is
+   solid.
+4. **Sightlines**: for every hiding spot, segments from the five mouse body sample points at the
+   spot to the seeker eye at every navigation node within 8 m are tested twice: against collision
+   boxes (what the server's line of sight says) and against art triangles (what a player sees). A
+   segment that is free for the server but blocked by art means a mouse there is "catchable but
+   invisible"; one blocked by the server but free in art means "visible but uncatchable". Each zone
+   may have at most 2% mismatching segments, and no hiding spot may have more than 10%. The report
+   lists the worst spots with the items involved.
+The checks run in CI on the shipped level and on fixtures with one deliberate error each.
 
-### D5. Lighting and materials
-- Materials: `MeshLambertMaterial` with vertex colors for AO on Low and Medium;
-  `MeshStandardMaterial` (roughness only, no metalness maps) on High. Tone mapping: ACES Filmic;
-  output sRGB.
-- **Baked AO**: the asset build bakes per-vertex ambient occlusion into the merged zone geometry
-  (raycasting with three-mesh-bvh against the level, 32 rays, at build time for the shipped level).
-  No lightmap UVs needed.
-- **Sun**: one directional light. Medium: 1024 px shadow map rendered once after the level loads
-  (`autoUpdate = false`), static objects only. High: 2048 px, re-rendered when an interactive object
-  moves, characters cast real shadows. Low: no shadow map, the AO bake and blob shadows only.
-- **Characters**: blob shadow decals (one instanced mesh for all) on Low and Medium.
-- **Lamps**: emissive bulb plus a soft additive light-pool decal on floor and walls. High also uses
-  up to 4 real point lights, chosen nearest to the camera. Lamp flicker pranks drive both.
-- **Fog and sky**: per-zone fog color (warm indoors, blue in cellar and garden); a gradient sky dome
-  with a low sun and soft clouds texture.
-- **Antialiasing**: FXAA on Medium, MSAA (renderer `antialias`) on High; none on Low.
+### D5. Lighting, materials and consistent AO
+- Materials: `MeshLambertMaterial` with an AO attribute on Low and Medium; `MeshStandardMaterial`
+  (roughness only) on High. Tone mapping ACES Filmic, sRGB output.
+- **AO, consistent with batching**: AO is baked once per shipped level at build time in **world
+  space against the whole level** (all static solid and decor items and the architecture, across
+  zone borders), with fixed parameters (32 cosine rays, 0.6 m max distance, the same falloff curve
+  everywhere). The result is stored per placed item, so the same value lands in the mesh whatever
+  batching the client picks:
+  - merged static items: per-vertex AO in the batch vertex attribute;
+  - instanced clutter: the model's own object-space AO (baked once per model) times a per-instance
+    AO factor sampled at the instance's footprint (an instanced attribute);
+  - interactive objects: object-space AO plus a contact-shadow decal; when a prank moves one, the
+    decal moves with it, and the baked floor AO under its rest place stays (accepted, small);
+  - characters: blob shadows (Low, Medium) or real shadows (High), no baked AO.
+  The bake is keyed by the level hash and the catalog hash; a seam test renders no images but
+  compares AO values of coincident vertices across zone borders (difference at most 0.05).
+- **Sun**: one directional light. Medium: 1024 px shadow map rendered once after load
+  (`autoUpdate = false`), static objects only. High: 2048 px, updated when an interactive object
+  moves, with character shadows. Low: no shadow map.
+- **Lamps**: emissive bulb plus an additive light-pool decal. High also uses up to 4 real point
+  lights nearest to the camera. Lamp pranks drive the bulb, the pool and the point light together.
+- **Fog and sky**: per-zone fog color, a gradient sky dome with soft clouds.
+- **Antialiasing**: FXAA on Medium, MSAA on High, none on Low.
 
 ### D6. Characters and animation
-Made in the repository by `scripts/build-characters.ts`: a procedural low-poly mesh (about 1,500
-triangles for the mouse, 2,500 for the seeker) with a small bone rig (root, spine, head, two ears,
-tail with 3 bones, four legs), keyframed animation clips written in code, exported to glTF by
-gltf-transform.
-- **Mouse**: big round ears, pink nose, whiskers as 2 quads, a long tail; grey-brown body; the player
-  color on the scarf, ear insides and a small backpack, so a mouse reads as a mouse and the owner is
-  still recognizable. Clips: idle (breathing, ear twitch), run, crouch idle, crouch walk, jump,
-  carry (cheese held above the head), caught (tumble into the net), ghost (floating, translucent,
-  sheet-like tail).
-- **Seeker**: a chunky character of the seeker body size holding a butterfly net; idle, walk,
-  wind-up and swing clips. The seeker character's identity (for example a big ginger cat in a
-  nightcap) is a design choice for the owner.
-- **Net**: wooden handle, metal hoop, a cloth bag mesh with a simple vertex wobble shader.
-- Animation runs on the client from the interpolated state (speed, posture, carrying, swing
-  events); remote characters beyond 15 m update animation at half rate.
+Made in the repository by `scripts/build-characters.ts`: procedural low-poly meshes (about 1,500
+triangles for the mouse, 2,500 for the seeker) with a small bone rig and keyframed clips written in
+code, exported to glTF.
+- **Mouse**: big round ears, pink nose, whiskers, a long tail, grey-brown body; the player color on
+  the scarf, ear insides and a small backpack. Clips: idle, run, crouch idle, crouch walk, jump,
+  carry, caught, ghost.
+- **Seeker**: a chunky character of the seeker body size with a butterfly net; idle, walk, wind-up
+  and swing clips. Its identity (proposed: a big ginger cat in a nightcap) is the owner's choice.
+- **Net**: wooden handle, metal hoop, cloth bag with a vertex wobble.
+- Animation is chosen on the client from the interpolated state; remote characters beyond 15 m
+  update at half rate.
 
-### D7. Props, cheese, holes
-The five disguise props (mug, slipper, cactus, book, jar) are made in the repository to the exact
-`PROP_SIZE` boxes, with two or three color variants each. Real props and disguised hiders use the
-same model and material; only the existing flaw (wobble, tail tip, slight hue shift) differs, and
-the tail tip uses the mouse tail mesh. Cheese: a wedge with holes; mouse holes: an arch cut-out in
-the baseboard with a dark interior and a small doormat; crumbs: an instanced crumb mesh.
+### D7. Props and variant identity
+- The five disguise props are generated to the exact `PROP_SIZE` boxes, each with 2-3 **variants**
+  (for example mug: cream, blue stripe, red dots). A variant id names a model and a palette entry.
+- Every real prop in the level data carries `artId` and `variant`. The disguise state already
+  records the source prop instance it copies. The snapshot for a disguised hider adds the source
+  prop's variant, so every client renders the disguise with **the same model, variant, scale and
+  material** as the real prop it copied. Only the flaw differs (wobble, tail tip, slight hue
+  shift).
+- An identity test renders nothing. It compares the mesh, material and variant used for a real prop
+  with those used for a disguise that copied it, and they must be identical apart from the flaw
+  nodes and the tint uniform.
+- Cheese: a wedge with holes. Mouse holes: an arch in the baseboard with a dark interior and a
+  doormat. Crumbs: an instanced crumb mesh.
 
 ### D8. Quality settings
 `Settings.quality`: `auto` (default), `low`, `medium`, `high`, in the pause menu.
@@ -163,47 +201,75 @@ the baseboard with a dark interior and a small doormat; crumbs: an instanced cru
 | Point lights | 0 | 0 | up to 4 |
 | Clutter draw distance | 8 m | 14 m | 25 m |
 | Antialiasing | none | FXAA | MSAA |
-| LOD bias | far LODs early | default | near LODs longer |
 
 Auto starts at Medium on phones and High on desktops, and steps down one level if the median frame
 time over 5 s stays above 30 ms (at most twice, never up during a round).
 
-### D9. Budget on the reference phones (Medium)
-- Draw calls: at most 150 per frame (Low: 100).
-- Visible triangles: at most 300k (Low: 150k); characters at most 3k each.
-- GPU texture memory: at most 48 MB.
-- Download for the first round: at most 8 MB compressed (code plus art), with art loading in the
-  lobby; Worker static assets stay far below the 25 MiB per-file limit.
-- Shadow-casting lights: one. Real-time point lights: none on Medium.
-- Frame time: the `player-controls` mobile performance requirement (median at least 30 fps, fewer
-  than 5% of frames over 50 ms) with 10 players.
-The dev stats overlay (extends the existing FPS meter) shows draw calls, triangles, textures and
-geometries from `renderer.info`. A CI check fails if the total of `public/assets/` grows over the
-download budget.
+### D9. Budgets: frame, memory and download
+**Frame budget on the reference phones (Medium):** at most 150 draw calls (Low 100), 300k visible
+triangles (Low 150k), 3k triangles per character, one shadow-casting light, no point lights; the
+`player-controls` frame-rate requirement with 10 players.
+
+**Memory budget, measured.** Memory is measured, not only estimated:
+- the build computes, per zone, the GPU bytes of geometry (vertex and index buffers after
+  decompression) and textures (compressed size for KTX2, width x height x 4 x 1.33 for WebP), and
+  the client stats overlay reports the same numbers for what is loaded;
+- on the reference phones, the prototype and the final level are measured with remote debugging:
+  Chrome on Android (the memory panel and `performance.measureUserAgentSpecificMemory` where
+  available) and Safari Web Inspector on the iPhone (the Memory timeline). Measurements are taken
+  after load and after a 3-minute round, with the result recorded in `docs/playtest.md`.
+- Budget on Medium: GPU textures at most 48 MB, geometry at most 40 MB, total tab memory at most
+  350 MB on the iPhone 11 and at most 400 MB on the Android reference, with no growth of more than
+  10% between minute 1 and minute 3 of a round (leak check). The prototype measures the real
+  numbers first. If the budget proves wrong, the owner and coordinator revise it at the prototype
+  gate, before the rest of the work.
+
+**Download gates in CI.** `npm run size:check` builds the client and fails when a budget in
+`size-budget.json` is exceeded. It covers every byte of a first visit:
+- the HTML, JS and CSS bundles (Brotli size), the fonts, the meshopt decoder and the KTX2/Basis
+  transcoder (JS and WASM);
+- the asset manifest and every glTF and texture referenced by the shipped level for the first
+  round (Brotli size where the Worker serves it compressed, raw size otherwise);
+- totals: at most 8 MB for the first round on a cold cache; at most 2 MB per single file;
+- deploy limits of Workers Static Assets: the file count and the per-file size limit, checked
+  against the current documented values in the script.
+The CI log prints a table per category, and the PR shows the difference from `main`.
 
 ### D10. Loading and fallback
-The lobby starts loading the manifest and the level's glTF files and shows progress. If the round
-starts before loading finishes, the client draws the level's collision boxes with a neutral
-material (today's look) and swaps in the art when it arrives. Failed asset downloads retry twice
-and then keep the fallback, so a bad network never blocks play.
+The lobby starts loading the manifest and the level's glTF files and shows progress. If a round
+starts first, the client draws the collision boxes with a neutral material and swaps in the art
+when ready. Failed downloads retry twice and then keep the fallback.
+
+### D11. Kitchen prototype first
+The first task group builds a kitchen prototype together with the bots change
+(`add-solo-bots` group 1). Its purpose is to replace guesses with measurements:
+- the pipeline end to end (fetch, lock, build, provenance, size check) for the kitchen's assets;
+- the kitchen zone dressed from level data (the redesigned kitchen if ready, otherwise the
+  current gray-box kitchen with a dressing fixture), with lighting, AO and the mouse character;
+- the gap and sightline checks on the kitchen;
+- measured frame time, draw calls, triangles and memory on both reference phones;
+- bots navigating the kitchen (from `add-solo-bots`).
+At the gate, the owner approves the style and the coordinator receives the measurements and a new
+estimate for the remaining groups. Nothing after group 1 starts before that.
 
 ## Risks / Trade-offs
 
-- **Pack styles may clash** (KayKit vs Kenney vs Quaternius). Mitigation: palette remap in the
-  pipeline to one shared palette, a style board review with the owner before dressing all zones.
-- **Dense clutter costs frames**. Mitigation: zone visibility, instancing, draw distance per
-  quality, budget overlay, and testing on the reference phones before adding more.
-- **Art suggesting false cover**. Mitigation: the art-collision check (D4).
-- **Procedural characters may look plain**. Mitigation: the style frame (task 2.2) is approved by
-  the owner before animation work; a CC0 rigged mouse can replace it later through the same
-  manifest entry if one fits.
-- **Build-time AO bake time** on a dense level. Mitigation: bake per zone, cache by zone hash.
+- **Pack styles may clash.** Mitigation: palette remap to one shared palette and the style gate at
+  the prototype.
+- **Dense clutter costs frames and memory.** Mitigation: zone visibility, instancing, draw
+  distance per quality, measured budgets at the prototype.
+- **Art suggesting false cover, or hiding mice the server can see.** Mitigation: the gap and
+  sightline checks (D4).
+- **AO seams between batches.** Mitigation: world-space bake per placed item and the seam test (D5).
+- **Procedural characters may look plain.** Mitigation: the owner approves the mouse at the
+  prototype; a CC0 rigged mouse can replace it later through the same manifest entry.
 
 ## Migration Plan
 
 The new renderer ships behind a client setting `art=new` (dev default on, production off) until
-the owner approves the playtest. The fallback renderer (collision boxes) stays as the loading
-fallback. No server or protocol change.
+the owner approves the playtest. The collision-box renderer stays as the loading fallback. The
+only protocol change is the variant of a disguised hider in snapshots, which is optional, so older
+clients ignore it.
 
 ## Open Questions
 

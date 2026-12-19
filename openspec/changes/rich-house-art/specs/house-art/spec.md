@@ -18,13 +18,23 @@ placeholder SHALL remain visible in a normal round once the art has loaded.
 - **THEN** every wall, floor, furniture item, prop and character uses its final art, and no untextured placeholder box is visible
 
 ### Requirement: Only licensed assets ship
-Every shipped art file SHALL be either CC0 or made in this repository, and SHALL be listed in the
-asset license ledger with its source, author, license and fetch date. CI SHALL fail when a shipped
-art file has no ledger entry or a license other than CC0 or own work.
+Every shipped art file SHALL be either CC0 or made in this repository, with license evidence per
+file: a provenance record that lists its input files with hashes, the locked source archive each
+came from (URL, retrieval date, archive hash), the hash of that pack's license text kept in the
+repository, and the transform steps. CI SHALL fail when any link of this chain is missing, a hash
+does not match, or a license is not CC0 or own work.
 
 #### Scenario: Unlisted file
-- **WHEN** a pull request adds a model to the shipped assets without a ledger entry
+- **WHEN** a pull request adds a model to the shipped assets without a provenance record
 - **THEN** the CI asset check fails and names the file
+
+#### Scenario: Changed source pack
+- **WHEN** a re-downloaded pack has a different archive hash or license text than the lock
+- **THEN** the asset build stops before producing output and names the pack
+
+#### Scenario: Output made from two packs
+- **WHEN** a shipped glTF combines a model from one pack with a texture from another
+- **THEN** its provenance lists both inputs with their packs and licenses
 
 ### Requirement: Compressed asset pipeline
 Art SHALL be built from pinned source packs by a reproducible script into compressed glTF files
@@ -51,10 +61,9 @@ can animate. Only the current zone and its neighbours SHALL be drawn.
 - **THEN** zones that are neither that zone nor its neighbours in the level data are not drawn
 
 ### Requirement: Art agrees with collision
-For every solid item, the visible model SHALL lie within 5 cm of its collision boxes, and openings
-that the collision leaves (gaps under furniture, spaces behind cupboards) SHALL look open.
-Decor-only items SHALL not look like cover. A check SHALL compare the art bounds with the level's
-collision data and fail on a mismatch.
+For every solid item, the visible model SHALL lie within 5 cm of its collision boxes. Decor-only
+items SHALL not look like cover. A check SHALL compare the art bounds with the level's collision
+data and fail on a mismatch.
 
 #### Scenario: Sofa gap
 - **WHEN** the collision leaves a gap under a sofa that a crouched mouse fits through
@@ -64,15 +73,47 @@ collision data and fail on a mismatch.
 - **WHEN** a dressing entry uses a model 20 cm wider than its collision box
 - **THEN** the art-collision check fails and names the item
 
+### Requirement: Gap validation against the level data
+A tool SHALL sweep a body of each allowed kind along every navigation edge against the art meshes
+and fail when art blocks a passage that the collision allows. It SHALL also fail when the art shows
+an opening at mouse height where the collision is solid.
+
+#### Scenario: Art blocks a crouch passage
+- **WHEN** a dressing item's tablecloth hangs into a crouch edge under a table
+- **THEN** the gap check fails and names the edge and the item
+
+#### Scenario: Painted hole in a solid wall
+- **WHEN** a decor item shows a mouse-sized opening on a wall whose collision is solid
+- **THEN** the false-gap check fails and names the item
+
+### Requirement: Sightline validation against the level data
+A tool SHALL compare line of sight through collision boxes (what the server uses) with line of sight
+through art meshes (what players see), from the body points of every hiding spot to the seeker eye
+at every navigation node within 8 m. Each zone SHALL have at most 2% mismatching segments and each
+hiding spot at most 10%, and the report SHALL list the worst spots and items.
+
+#### Scenario: Catchable but invisible
+- **WHEN** a dense plant model hides a hiding spot from the seeker while the server's line of sight is free
+- **THEN** the segments count as mismatches and the spot appears in the report, failing CI if over the limit
+
 ### Requirement: Lighting and shadows
 The level SHALL be lit by an ambient light, a warm sun with shadows (static shadow map on Medium,
-dynamic with character shadows on High), baked ambient occlusion, and lamps that light their
+dynamic with character shadows on High), ambient occlusion baked in world space for each placed item
+so that it is the same whether the item is merged, instanced or separate, and lamps that light their
 surroundings with light pools. Characters SHALL have a contact shadow at every quality level.
 Lamp pranks SHALL flicker the lamp's light and pool, not only the bulb.
 
 #### Scenario: Grounded furniture
 - **WHEN** a player looks at a table at Medium quality
 - **THEN** the table casts a shadow on the floor and its legs show darkened contact areas
+
+#### Scenario: AO across a zone border
+- **WHEN** a floor meets a wall where two zone batches join
+- **THEN** the baked AO values of coincident vertices differ by at most 0.05 and no seam is visible
+
+#### Scenario: Instanced books
+- **WHEN** books on a shelf are drawn as instances
+- **THEN** each book is darkened by the AO of its place on the shelf, matching a merged book at the same place
 
 #### Scenario: Flickering lamp
 - **WHEN** a ghost pranks a lamp
@@ -104,6 +145,16 @@ Mouse holes SHALL be readable from across a room.
 #### Scenario: Finding the hole
 - **WHEN** a carrier enters a room with a mouse hole
 - **THEN** the hole is visible as an arch in the baseboard with a marker that stands out from the wall
+
+### Requirement: Download size gates
+CI SHALL fail when the first visit exceeds its size budget, counting every byte a cold visit needs
+before the first round: HTML, JS and CSS bundles, fonts, glTF and texture decoders (JS and WASM), the
+asset manifest and all assets of the shipped level for the first round. It SHALL also check the
+per-file limit and the Workers Static Assets deploy limits, and report the difference from `main`.
+
+#### Scenario: Decoder added
+- **WHEN** a pull request adds the KTX2 transcoder and the first-visit total goes over 8 MB
+- **THEN** the size check fails and lists the transcoder's size
 
 ### Requirement: Graphics quality setting
 The pause menu SHALL offer Auto, Low, Medium and High graphics quality, remembered on the device.

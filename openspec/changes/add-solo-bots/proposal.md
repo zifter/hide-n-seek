@@ -11,12 +11,16 @@ met by bot players that run inside the room server and follow the same rules as 
 - **Bot players** live in the room Durable Object. They have no socket. Each snapshot tick they
   read what a human in their role could see, decide, and act through the same server code paths as
   human messages: movement with the same physics and sanity checks, net swings with the same
-  wind-up, cooldown and sweep, disguise charges, cheese take tickets, ghost pranks. Bots never read
-  hidden state. Every simplification of "what a human would see" is listed in the design (D3).
-- **Navigation from level data.** Bots walk on the navigation graph and pick tagged hiding spots
-  from the level data format owned by `redesign-house-level` (nodes, typed edges for walk, crouch,
-  jump, drop and climb, mouse-only and seeker-only edges, tagged hiding spots with an exposure
-  score). Bots get no hand-written per-map scripts.
+  wind-up, cooldown and sweep, disguise charges, cheese take tickets, ghost pranks.
+- **Fair perception**: a bot's percept is anonymous (observations, never player ids) and filtered
+  to what a human in that role would have on screen (camera view, line of sight, size, light,
+  reaction time). The disguise wobble follows one shared 150 ms schedule for clients and bots, and
+  bots react only to observable clues. Every simplification is listed in design D3.
+- **Navigation from validated level data.** Bots walk on the navigation graph and pick tagged
+  hiding spots from the level data format owned by `redesign-house-level`. They only run on level
+  data that passes an executable bot level contract (edges traversed with the shared physics,
+  reachability, carrier routes, spot tags). Bots get no hand-written per-map scripts, and their
+  searches and memories have fixed caps.
 - **Seeker bot**: waits blind and frozen during hiding like a human, then searches hiding spots by
   priority and memory. It sees a hider only inside its view cone, range and line of sight, after a
   reaction delay. It reacts to crumb trails, carried cheese and ghost pranks, and may notice a
@@ -28,15 +32,20 @@ met by bot players that run inside the room server and follow the same rules as 
   aim error, memory, disguise detection, hiding-spot quality and cheese boldness.
 - **Solo play**: a "Play solo" button on the start screen opens a small panel: role (seeker, mouse,
   or take turns), number of bots (1-9, default 5) and difficulty. It creates a normal room, fills it
-  with bots and starts the first round at once. The results screen offers "Next round" and
-  "Change settings".
+  with bots and starts the first round at once. The settings travel with the room creation, and
+  the room applies them in one step when the creator joins. Bot settings are throttled. The results
+  screen offers "Next round" and "Change settings" (one request).
 - **Filling a room**: in the lobby and on the results screen the host can add or remove bots and
   set their difficulty. Bots count toward the 10-player limit. A human who joins a room that is
-  full only because of bots takes a bot's place.
+  full only because of bots takes a bot's place, with at most 3 mid-round reservations.
 - **Seeker choice with bots**: a room setting "who seeks": take turns (default; with bots in the
   rotation only if the host allows it), always me (solo seeker), or never me (solo mouse).
 - **Bots never keep a room alive**: with no human connected, bots freeze. Room expiry, grace periods
-  and aborts work on humans only.
+  and aborts work on humans only, with an explicit precedence of grace, deadlines and rewards.
+- **Deterministic and measured**: seeded bots, input-log replay tests with per-tick state hashes,
+  and a full-loop cost test on a real room Durable Object.
+- **Kitchen prototype first**: a kitchen navigation and bot prototype (with the art prototype of
+  `rich-house-art`) measures cost and feel; the rest of the work and the estimate are gated on it.
 - UI: bot badge and localized bot names, solo panel and lobby bot controls (RU/EN).
 
 ## Capabilities

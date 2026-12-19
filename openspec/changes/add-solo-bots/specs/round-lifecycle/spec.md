@@ -31,10 +31,33 @@ the round out as spectators.
 ## ADDED Requirements
 
 ### Requirement: Rounds with bots and offline humans
-A round SHALL need at least one connected human to start. During a round, bots SHALL act only while
-at least one human is connected. If every human's grace expires during a round, the round SHALL
-end with no winner at the last expiry, whatever the seeker is, and the bots SHALL be removed.
+In a round that includes bots, a round SHALL need at least one connected human to start, and bots
+SHALL act only while at least one human is connected. When the last connected human's grace expires
+during the round, the round SHALL end at that expiry with no winner and no points for anyone, staged
+cheese points SHALL be dropped, and the bots SHALL be removed. Rounds without bots keep the existing
+rules.
 
 #### Scenario: Bot seeker and the human leaves
 - **WHEN** the only human, a mouse, disconnects during seeking against a bot seeker and does not return
-- **THEN** the bots freeze, and when the human's grace ends the round ends with no winner and the room is empty
+- **THEN** the bots freeze, and when the human's grace ends the round ends with no winner, nobody scores, and the room is empty
+
+### Requirement: Precedence in rounds with bots
+In a round that includes bots, grace expiries SHALL be applied before a phase deadline that falls
+in the same advance, bot actions in a tick SHALL be applied after that tick's deadlines, and a bot
+that leaves at the round end SHALL be scored before it leaves.
+
+#### Scenario: Grace expiry and deadline together
+- **WHEN** the only human's grace expires in the same advance as the seeking deadline
+- **THEN** the round ends as "no humans left" with no points, not as a hider win
+
+#### Scenario: Deadline while the human is away
+- **WHEN** the only human is in grace and the seeking deadline passes before the grace ends
+- **THEN** the round ends as a hider win by the normal rules, and frozen bot mice in play get survival points
+
+#### Scenario: Bot delivery at the deadline
+- **WHEN** a mouse bot reaches a mouse hole with cheese in the tick in which the seeking deadline passes
+- **THEN** the deadline is applied first and the delivery does not count
+
+#### Scenario: Reserved bot at round end
+- **WHEN** a bot reserved by a late-joining human finishes the round
+- **THEN** the bot's points appear in that round's results, and the bot leaves afterwards

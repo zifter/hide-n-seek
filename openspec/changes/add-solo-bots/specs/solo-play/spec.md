@@ -9,8 +9,8 @@ Lets one person start a game alone against bots in a few taps, as the seeker or 
 ### Requirement: Play solo from the start screen
 The start screen SHALL offer "Play solo". It SHALL open a panel with the role (seeker, mouse, or
 take turns), the number of bots (1 to 9, default 5) and the difficulty (easy, normal, hard,
-default normal). Confirming SHALL create a room, add the bots and start the first round without the
-lobby step. The panel SHALL remember the last choice on the device.
+default normal), and SHALL remember the last choice on the device. Confirming SHALL start a solo
+game with those settings without the lobby step.
 
 #### Scenario: Solo as seeker
 - **WHEN** a player chooses "Play solo", role seeker, 5 bots, normal, and confirms
@@ -28,10 +28,23 @@ lobby step. The panel SHALL remember the last choice on the device.
 - **WHEN** the player opens "Play solo" again on the same device
 - **THEN** the panel shows the role, bot count and difficulty chosen last time
 
+### Requirement: Atomic solo setup
+A solo game SHALL be created with its settings in one room creation request, under the normal room
+creation rate limit. When the creator joins, the room SHALL add the bots, set the seeker mode and
+start the first round in one step, so that a solo room is never left half set up.
+
+#### Scenario: Creator never arrives
+- **WHEN** a solo room is created and the creator's page closes before joining
+- **THEN** no bots are ever created and the room expires as an unused room
+
+#### Scenario: One step
+- **WHEN** the creator of a solo room joins
+- **THEN** the bots, the seeker mode and the start of the hiding phase reach the client together, after a single room state write
+
 ### Requirement: Solo rounds continue on the results screen
 After a solo round, the results screen SHALL offer "Next round" and "Change settings". "Change
-settings" SHALL show the solo panel and apply the new settings to the same room before the next
-round.
+settings" SHALL show the solo panel; confirming SHALL send the new settings and the start of the next
+round as one request, which the room applies together or rejects as a whole.
 
 #### Scenario: Harder next round
 - **WHEN** the player wins a round, chooses "Change settings" and switches to hard
