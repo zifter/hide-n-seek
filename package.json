@@ -29,6 +29,7 @@
     "@types/node": "^26.6.12",
     "@types/three": "^0.187.0",
     "@types/ws": "^8.18.2",
+    "happy-dom": "^21.0.4",
     "tsx": "^4.23.16",
     "typescript": "^7.1.2",
     "vite": "^8.4.4",

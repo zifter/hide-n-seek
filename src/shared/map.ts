@@ -112,7 +112,10 @@ const ATTIC_Y = 3.0; // attic floor top
 const ATTIC_WALL_TOP = 4.4;
 
 // Ground plane under house and garden.
-box("ground", -14, -0.2, -12, 14, 0, 16);
+box("ground", -14, -0.2, -12, 14, -0.002, 16); // 2 mm below the house floor: no z-fighting
+
+// House floor.
+box("floor", -10, -0.05, -10, 10, 0, 6);
 
 // Outer walls of the house: x in [-10, 10], z in [-10, 6].
 wallX(-10, -10, 10, 0, GROUND_H);
@@ -284,7 +287,7 @@ export const HOUSE: GameMap = {
     { id: "hole-living", area: "living", pos: [9.6, 0, 4.5] },
     { id: "hole-attic", area: "attic", pos: [9.6, ATTIC_Y, -9.0] },
   ],
-  seekerSpawn: { pos: [-1.5, 0, 4.5], yaw: Math.PI },
+  seekerSpawn: { pos: [-1.5, 0, 4.5], yaw: 0 }, // facing -z, into the hall
   hiderSpawns: [
     [-8, 0, -6],
     [-1, 0, -8],

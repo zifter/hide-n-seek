@@ -1,0 +1,314 @@
+// App flow: start screen → join form → room (lobby, game, results). Room links use
+// location.origin (design D14); the code comes from the path (game-hosting deep links).
+import type { ServerMsg, RoomView } from "../shared/protocol";
+import { DEEP_LINK_PATH, normalizeRoomCode } from "../shared/roomCode";
+import { Game, type GamePlugin } from "./game/game";
+import { onLangChange, t } from "./i18n";
+import { createRoom, lookupRoom } from "./net/api";
+import { Session } from "./net/session";
+import { GameSocket, type ConnState } from "./net/socket";
+import { loadSettings, saveSettings, type Settings } from "./settings";
+import { clear, h } from "./ui/dom";
+import { renderConn, renderLobby, renderPause, renderResults, type ResultsHandlers } from "./ui/panels";
+import { joinForm, startScreen } from "./ui/start";
+
+export interface AppOptions {
+  plugins?: () => GamePlugin[];
+  resultsExtra?: (room: RoomView, send: (m: import("../shared/protocol").ClientMsg) => void) => HTMLElement | null;
+}
+
+export class App {
+  private session = new Session(sessionStorage);
+  private cleanup: (() => void) | null = null;
+  /** The current room session (dev hook and tests). */
+  current: RoomSession | null = null;
+  settings: Settings = loadSettings();
+
+  constructor(
+    private readonly root: HTMLElement,
+    private readonly opts: AppOptions = {},
+  ) {
+    window.addEventListener("popstate", () => this.route());
+  }
+
+  route(): void {
+    this.cleanup?.();
+    this.cleanup = null;
+    clear(this.root);
+    const m = DEEP_LINK_PATH.exec(location.pathname);
+    const code = m ? normalizeRoomCode(m[1]!) : null;
+    if (code) void this.openRoom(code);
+    else this.showStart();
+  }
+
+  private go(path: string): void {
+    history.pushState(null, "", path);
+    this.route();
+  }
+
+  private showStart(): void {
+    const screen = h("div", { class: "screen-wrap" });
+    this.root.append(screen);
+    this.cleanup = startScreen(screen, {
+      create: async () => {
+        const r = await createRoom();
+        if ("error" in r) return r.error === "rate_limited" ? t("error.rateLimited") : r.error === "network" ? t("error.network") : t("error.generic");
+        this.session.setTicket(r.code, r.hostTicket);
+        this.go(`/${r.code}`);
+        return null;
+      },
+      join: async (code) => {
+        const l = await lookupRoom(code);
+        if (!l) return t("error.network");
+        if (!l.exists) return t("start.notFound");
+        this.go(`/${code}`);
+        return null;
+      },
+    });
+  }
+
+  private async openRoom(code: string): Promise<void> {
+    // A tab that already holds a token for this room (page reload) rejoins directly.
+    if (this.session.token(code)) {
+      this.enterRoom(code, null);
+      return;
+    }
+    const wrap = h("div", { class: "screen-wrap" });
+    this.root.append(wrap);
+    const l = await lookupRoom(code);
+    if (!l || !l.exists) {
+      this.showStartWithError(l ? t("start.notFound") : t("error.network"));
+      return;
+    }
+    let pending: ((err: string | null) => void) | null = null;
+    let room: RoomSession | null = null;
+    const form = joinForm(wrap, {
+      code,
+      lookup: l,
+      back: () => this.go("/"),
+      refresh: () => lookupRoom(code),
+      submit: (name, color) =>
+        new Promise<string | null>((resolve) => {
+          pending = resolve;
+          if (room) {
+            room.retryJoin(name, color);
+            return;
+          }
+          room = this.enterRoom(code, { name, color }, {
+            onJoined: () => {
+              form.destroy();
+              wrap.remove();
+              pending?.(null);
+            },
+            onJoinError: (code, params) => {
+              const msg = code === "color_taken" ? t("join.colorTaken") : code === "room_full" ? t("join.full") : code === "name_invalid" ? t("join.nameInvalid") : code === "room_not_found" ? t("start.notFound") : t("error.generic");
+              form.setError(msg, Array.isArray(params?.taken) ? (params.taken as number[]) : undefined);
+              pending?.(msg);
+            },
+          });
+        }),
+    });
+    this.cleanup = () => {
+      form.destroy();
+      (room as RoomSession | null)?.destroy();
+    };
+  }
+
+  private showStartWithError(msg: string): void {
+    history.replaceState(null, "", "/");
+    this.route();
+    const p = this.root.querySelector(".screen.start");
+    p?.append(h("p", { class: "error", role: "alert", text: msg }));
+  }
+
+  private enterRoom(code: string, join: { name: string; color: number } | null, cb: { onJoined?: () => void; onJoinError?: (code: string, params?: Record<string, unknown>) => void } = {}): RoomSession {
+    const rs = new RoomSession(this, this.root, code, this.session, join, cb, this.opts);
+    this.current = rs;
+    this.cleanup = () => rs.destroy();
+    return rs;
+  }
+
+  saveSettings(s: Settings): void {
+    this.settings = s;
+    saveSettings(s);
+  }
+
+  toStart(): void {
+    this.go("/");
+  }
+}
+
+/** One joined room: socket, lobby/results panels, the 3D game, pause and connection overlays. */
+export class RoomSession {
+  socket: GameSocket;
+  game: Game | null = null;
+  private room: RoomView | null = null;
+  private layer: HTMLElement;
+  private panel: HTMLElement;
+  private pause: HTMLElement;
+  private conn: HTMLElement;
+  private joined = false;
+  private copied = false;
+  private offLang: () => void;
+  private plugins: GamePlugin[];
+
+  constructor(
+    private readonly app: App,
+    root: HTMLElement,
+    private readonly code: string,
+    session: Session,
+    private join: { name: string; color: number } | null,
+    private readonly cb: { onJoined?: () => void; onJoinError?: (code: string, params?: Record<string, unknown>) => void },
+    private readonly opts: AppOptions,
+  ) {
+    this.layer = h("div", { class: "room" });
+    this.panel = h("div", { class: "panel-layer" });
+    this.pause = h("div", { class: "pause-layer", hidden: true });
+    this.conn = h("div", { class: "conn", hidden: true });
+    this.layer.append(this.panel, this.pause, this.conn);
+    root.append(this.layer);
+    this.plugins = opts.plugins?.() ?? [];
+    const proto = location.protocol === "https:" ? "wss" : "ws";
+    this.socket = new GameSocket(`${proto}://${location.host}/ws/${code}`, code, session, {
+      create: (url) => new WebSocket(url) as unknown as import("./net/socket").SocketLike,
+      now: () => Date.now(),
+      setTimeout: (f, ms) => window.setTimeout(f, ms),
+      clearTimeout: (hd) => window.clearTimeout(hd as number),
+    }, {
+      message: (m) => this.onMessage(m),
+      state: (s) => this.onConn(s),
+    });
+    this.socket.start(join);
+    this.offLang = onLangChange(() => {
+      this.renderPanels();
+      this.game?.touch.relabel();
+      if (!this.pause.hidden) this.openPause();
+    });
+  }
+
+  retryJoin(name: string, color: number): void {
+    this.join = { name, color };
+    this.socket.retryJoin(this.join);
+  }
+
+  destroy(): void {
+    this.offLang();
+    this.socket.leave();
+    this.game?.destroy();
+    this.layer.remove();
+  }
+
+  private ensureGame(): Game {
+    if (!this.game) {
+      this.game = new Game(this.layer, {
+        send: (m) => this.socket.send(m),
+        serverNow: () => this.socket.clock.serverNow(),
+        settings: () => this.app.settings,
+        pause: () => this.openPause(),
+        plugins: this.plugins,
+      });
+      this.layer.prepend(this.game.renderer.domElement);
+      this.game.start();
+    }
+    return this.game;
+  }
+
+  private onMessage(msg: ServerMsg): void {
+    if (msg.t === "error" && !this.joined && ["color_taken", "room_full", "name_invalid", "room_not_found"].includes(msg.code)) {
+      this.cb.onJoinError?.(msg.code, msg.params);
+      return;
+    }
+    if (msg.t === "welcome") {
+      this.joined = true;
+      this.cb.onJoined?.();
+      this.setRoom(msg.room);
+    }
+    if (msg.t === "roomState") this.setRoom(msg.room);
+    const g = this.ensureGame();
+    g.message(msg);
+  }
+
+  private setRoom(room: RoomView): void {
+    const prevPhase = this.room?.phase;
+    this.room = room;
+    const g = this.ensureGame();
+    g.setRoom(room);
+    if (room.phase === "hiding" && prevPhase !== "hiding") g.wantImmersive = true;
+    this.renderPanels();
+  }
+
+  private renderPanels(): void {
+    const room = this.room;
+    if (!room) return;
+    if (room.phase === "lobby") {
+      this.panel.hidden = false;
+      renderLobby(this.panel, room, {
+        start: () => this.socket.send({ v: 1, t: "start" }),
+        copyLink: async () => {
+          try {
+            await navigator.clipboard.writeText(`${location.origin}/${room.code}`);
+            this.copied = true;
+            this.renderPanels();
+            setTimeout(() => {
+              this.copied = false;
+              this.renderPanels();
+            }, 2000);
+            return true;
+          } catch {
+            return false;
+          }
+        },
+      }, this.copied);
+    } else if (room.phase === "results") {
+      this.panel.hidden = false;
+      const handlers: ResultsHandlers = {
+        next: () => this.socket.send({ v: 1, t: "nextRound" }),
+        lobby: () => this.socket.send({ v: 1, t: "toLobby" }),
+        ...(this.opts.resultsExtra ? { extra: (r: RoomView) => this.opts.resultsExtra!(r, (m) => this.socket.send(m)) } : {}),
+      };
+      renderResults(this.panel, room, handlers);
+      document.exitPointerLock?.();
+    } else {
+      this.panel.hidden = true;
+      clear(this.panel);
+    }
+  }
+
+  private openPause(): void {
+    const g = this.game;
+    if (g) g.paused = true;
+    document.exitPointerLock?.();
+    this.pause.hidden = false;
+    renderPause(this.pause, this.app.settings, {
+      resume: () => {
+        this.pause.hidden = true;
+        if (g) {
+          g.paused = false;
+          if (!g.touchMode && g.isPlaying()) g.keyboard.requestLock();
+        }
+      },
+      leave: () => {
+        this.socket.leave();
+        this.app.toStart();
+      },
+      change: (s) => this.app.saveSettings(s),
+    }, g?.touchMode ?? false);
+  }
+
+  private onConn(state: ConnState): void {
+    if (state === "failed" && !this.joined) {
+      this.cb.onJoinError?.("network");
+      return;
+    }
+    if (state === "expired") {
+      // Our slot is gone: back to the join form for this room.
+      this.app.route();
+      return;
+    }
+    renderConn(this.conn, state, {
+      playHere: () => this.socket.playHere(),
+      reload: () => location.reload(),
+      toStart: () => this.app.toStart(),
+    });
+  }
+}

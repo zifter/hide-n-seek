@@ -1,0 +1,285 @@
+// Touch controls as a DOM overlay with Pointer Events and touch-action: none (player-controls).
+// Left side: virtual joystick. Right side: drag to look. Buttons per role. Every interruption
+// (pointercancel, blur, hidden page, pagehide) releases the joystick, look and held buttons.
+import { t, type MessageKey } from "../i18n";
+import type { Settings } from "../settings";
+import { releaseAll, type InputState } from "./state";
+
+export type TouchRole = "seeker" | "hider" | "ghost" | "spectator" | "none";
+
+type Act = "pause" | "jump" | "crouch" | "net" | "transform" | "cheese" | "up" | "down" | "prank" | "item";
+
+const BUTTONS: { act: Act; label: MessageKey; roles: TouchRole[] }[] = [
+  { act: "pause", label: "touch.pause", roles: ["seeker", "hider", "ghost", "spectator", "none"] },
+  { act: "jump", label: "touch.jump", roles: ["seeker", "hider"] },
+  { act: "crouch", label: "touch.crouch", roles: ["seeker", "hider"] },
+  { act: "net", label: "touch.net", roles: ["seeker"] },
+  { act: "item", label: "touch.net", roles: [] }, // shown by the economy UI when the seeker has items
+  { act: "transform", label: "touch.transform", roles: ["hider"] },
+  { act: "cheese", label: "touch.cheese", roles: ["hider"] },
+  { act: "up", label: "touch.up", roles: ["ghost"] },
+  { act: "down", label: "touch.down", roles: ["ghost"] },
+  { act: "prank", label: "touch.prank", roles: ["ghost"] },
+];
+
+const JOY_RADIUS = 56;
+const LOOK_RAD_PER_PX = 0.006;
+const SWIPE_PX = 28;
+
+interface Pointer {
+  kind: "joy" | "look" | "button";
+  act?: Act;
+  x0: number;
+  y0: number;
+  x: number;
+  y: number;
+}
+
+export class TouchInput {
+  readonly el: HTMLElement;
+  private pointers = new Map<number, Pointer>();
+  private role: TouchRole = "none";
+  private knob: HTMLElement;
+  private base: HTMLElement;
+  private buttons = new Map<Act, HTMLButtonElement>();
+  private cleanup: (() => void)[] = [];
+  /** Called for item button swipes (+1 next / -1 previous). */
+  onItemSwipe: ((dir: number) => void) | null = null;
+
+  constructor(
+    root: HTMLElement,
+    private readonly input: InputState,
+    private readonly settings: () => Settings,
+    private readonly win: Window = window,
+  ) {
+    const doc = root.ownerDocument;
+    this.el = doc.createElement("div");
+    this.el.className = "touch";
+    this.el.style.touchAction = "none";
+    this.base = doc.createElement("div");
+    this.base.className = "joy-base";
+    this.knob = doc.createElement("div");
+    this.knob.className = "joy-knob";
+    this.base.appendChild(this.knob);
+    this.el.appendChild(this.base);
+    for (const b of BUTTONS) {
+      const btn = doc.createElement("button");
+      btn.className = `tbtn tbtn-${b.act}`;
+      btn.dataset.act = b.act;
+      btn.type = "button";
+      this.buttons.set(b.act, btn);
+      this.el.appendChild(btn);
+    }
+    root.appendChild(this.el);
+    this.relabel();
+    this.setRole("none");
+
+    const on = <K extends keyof HTMLElementEventMap>(target: HTMLElement, type: K, f: (e: HTMLElementEventMap[K]) => void) => {
+      target.addEventListener(type, f as EventListener, { passive: false } as AddEventListenerOptions);
+      this.cleanup.push(() => target.removeEventListener(type, f as EventListener));
+    };
+    on(this.el, "pointerdown", (e) => this.down(e as PointerEvent));
+    on(this.el, "pointermove", (e) => this.move(e as PointerEvent));
+    on(this.el, "pointerup", (e) => this.up(e as PointerEvent, false));
+    on(this.el, "pointercancel", (e) => this.up(e as PointerEvent, true));
+    on(this.el, "contextmenu", (e) => e.preventDefault());
+    const winOn = (type: string, f: () => void, target: EventTarget = this.win) => {
+      target.addEventListener(type, f);
+      this.cleanup.push(() => target.removeEventListener(type, f));
+    };
+    winOn("blur", () => this.resetAll());
+    winOn("pagehide", () => this.resetAll());
+    winOn("visibilitychange", () => {
+      if (doc.visibilityState === "hidden") this.resetAll();
+    }, doc);
+  }
+
+  destroy(): void {
+    for (const f of this.cleanup) f();
+    this.el.remove();
+  }
+
+  setRole(role: TouchRole): void {
+    if (role === this.role) return;
+    this.role = role;
+    this.el.dataset.role = role;
+    for (const b of BUTTONS) this.buttons.get(b.act)!.hidden = !b.roles.includes(role);
+    this.resetAll();
+  }
+
+  /** The seeker item button is shown only while the seeker has items (room economy). */
+  setItemVisible(v: boolean): void {
+    const b = this.buttons.get("item")!;
+    b.hidden = !(v && this.role === "seeker");
+  }
+
+  setVisible(v: boolean): void {
+    this.el.hidden = !v;
+    if (!v) this.resetAll();
+  }
+
+  /** Updates button labels and states that depend on game state. */
+  setButtonLabel(act: Act, text: string): void {
+    const b = this.buttons.get(act);
+    if (b && b.textContent !== text) b.textContent = text;
+  }
+
+  setButtonState(act: Act, attrs: { disabled?: boolean; progress?: number; active?: boolean }): void {
+    const b = this.buttons.get(act);
+    if (!b) return;
+    if (attrs.disabled !== undefined) b.classList.toggle("disabled", attrs.disabled);
+    if (attrs.active !== undefined) b.classList.toggle("active", attrs.active);
+    if (attrs.progress !== undefined) b.style.setProperty("--progress", String(Math.max(0, Math.min(1, attrs.progress))));
+  }
+
+  relabel(): void {
+    for (const b of BUTTONS) this.buttons.get(b.act)!.textContent = t(b.label);
+  }
+
+  /** Releases everything (interruptions). */
+  resetAll(): void {
+    this.pointers.clear();
+    releaseAll(this.input);
+    this.knob.style.transform = "";
+    this.base.classList.remove("active");
+    for (const b of this.buttons.values()) b.classList.remove("pressed");
+  }
+
+  private down(e: PointerEvent): void {
+    e.preventDefault();
+    const target = (e.target as HTMLElement | null)?.closest?.("button[data-act]") as HTMLButtonElement | null;
+    try {
+      this.el.setPointerCapture?.(e.pointerId);
+    } catch {
+      // synthetic events in tests have no active pointer
+    }
+    if (target && !target.hidden) {
+      const act = target.dataset.act as Act;
+      this.pointers.set(e.pointerId, { kind: "button", act, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY });
+      target.classList.add("pressed");
+      this.press(act);
+      return;
+    }
+    const left = e.clientX < this.win.innerWidth * 0.45;
+    this.pointers.set(e.pointerId, { kind: left ? "joy" : "look", x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY });
+    if (left) {
+      this.base.classList.add("active");
+      this.base.style.left = `${e.clientX - JOY_RADIUS}px`;
+      this.base.style.top = `${e.clientY - JOY_RADIUS}px`;
+    }
+  }
+
+  private move(e: PointerEvent): void {
+    const p = this.pointers.get(e.pointerId);
+    if (!p) return;
+    e.preventDefault();
+    const dx = e.clientX - p.x;
+    const dy = e.clientY - p.y;
+    p.x = e.clientX;
+    p.y = e.clientY;
+    if (p.kind === "joy") {
+      let jx = (p.x - p.x0) / JOY_RADIUS;
+      let jy = (p.y - p.y0) / JOY_RADIUS;
+      const len = Math.hypot(jx, jy);
+      if (len > 1) {
+        jx /= len;
+        jy /= len;
+      }
+      this.input.moveX = jx;
+      this.input.moveZ = jy;
+      this.knob.style.transform = `translate(${jx * JOY_RADIUS}px, ${jy * JOY_RADIUS}px)`;
+    } else if (p.kind === "look") {
+      const s = this.settings();
+      this.input.lookYaw -= dx * LOOK_RAD_PER_PX * s.touchSensitivity;
+      this.input.lookPitch -= dy * LOOK_RAD_PER_PX * s.touchSensitivity * (s.invertY ? -1 : 1);
+    }
+  }
+
+  private up(e: PointerEvent, cancelled: boolean): void {
+    const p = this.pointers.get(e.pointerId);
+    if (!p) return;
+    this.pointers.delete(e.pointerId);
+    if (p.kind === "joy") {
+      this.input.moveX = 0;
+      this.input.moveZ = 0;
+      this.knob.style.transform = "";
+      this.base.classList.remove("active");
+    } else if (p.kind === "button" && p.act) {
+      this.buttons.get(p.act)?.classList.remove("pressed");
+      this.release(p.act, cancelled, p);
+    }
+  }
+
+  private press(act: Act): void {
+    const i = this.input;
+    switch (act) {
+      case "pause":
+        i.edges.add("pause");
+        break;
+      case "jump":
+        i.jump = true;
+        break;
+      case "crouch":
+        i.crouch = this.settings().toggleCrouch ? !i.crouch : true;
+        break;
+      case "net":
+        i.edges.add("net"); // one swing per press
+        break;
+      case "transform":
+        i.edges.add("transform");
+        break;
+      case "cheese":
+        i.cheese = true;
+        i.edges.add("cheeseDown");
+        break;
+      case "up":
+        i.up = true;
+        break;
+      case "down":
+        i.down = true;
+        break;
+      case "prank":
+        i.edges.add("prank");
+        break;
+      case "item":
+        break; // decided on release: tap uses, swipe switches
+    }
+  }
+
+  private release(act: Act, cancelled: boolean, p: Pointer): void {
+    const i = this.input;
+    switch (act) {
+      case "jump":
+        i.jump = false;
+        break;
+      case "crouch":
+        if (!this.settings().toggleCrouch) i.crouch = false;
+        break;
+      case "cheese":
+        i.cheese = false;
+        i.edges.add("cheeseUp");
+        break;
+      case "up":
+        i.up = false;
+        break;
+      case "down":
+        i.down = false;
+        break;
+      case "item": {
+        if (cancelled) break;
+        const dx = p.x - p.x0;
+        const dy = p.y - p.y0;
+        if (Math.hypot(dx, dy) >= SWIPE_PX) {
+          const dir = Math.abs(dx) >= Math.abs(dy) ? Math.sign(dx) : Math.sign(dy);
+          i.itemSelect = dir >= 0 ? 1 : -1;
+          this.onItemSwipe?.(i.itemSelect);
+        } else {
+          i.edges.add("itemUse");
+        }
+        break;
+      }
+      default:
+        break;
+    }
+  }
+}
