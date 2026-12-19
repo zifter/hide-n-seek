@@ -11,7 +11,8 @@ import { Session } from "./net/session";
 import { GameSocket, type ConnState } from "./net/socket";
 import { loadSettings, saveSettings, type Settings } from "./settings";
 import { clear, h } from "./ui/dom";
-import { rejoinCard, renderConn, renderResults, type ResultsHandlers } from "./ui/panels";
+import { rejoinCard, renderConn } from "./ui/panels";
+import { OUTCOME_KEY, renderResults, type ResultsHandlers } from "./ui/screens/results";
 import { confirmLeave, renderPause } from "./ui/screens/pause";
 import { renderLobby } from "./ui/screens/lobby";
 import { soloPanel } from "./ui/start";
@@ -273,14 +274,6 @@ export class App {
 }
 
 /** One joined room: socket, lobby/results panels, the 3D game, pause and connection overlays. */
-const OUTCOME_KEY: Record<NonNullable<RoomView["results"]>["outcome"], MessageKey> = {
-  seeker: "results.seeker",
-  hiders: "results.hiders",
-  cheese: "results.cheese",
-  none: "results.none",
-  abandoned: "results.abandoned",
-  cold: "results.cold",
-};
 
 export class RoomSession {
   socket: GameSocket;
@@ -435,6 +428,9 @@ export class RoomSession {
     );
   }
 
+  /** The results tab on phones (D4.17). */
+  private resultsTab: "board" | "awards" | "shop" = "board";
+
   /** True while the round-end banner plays before the results (D4.16). */
   private holdResults = false;
 
@@ -473,7 +469,10 @@ export class RoomSession {
         lobby: () => this.socket.send({ v: 1, t: "toLobby" }),
         ...(this.opts.resultsExtra ? { extra: (r: RoomView) => this.opts.resultsExtra!(r, (m) => this.socket.send(m)) } : {}),
       };
-      renderResults(this.panel, room, handlers);
+      renderResults(this.panel, room, handlers, this.resultsTab, (tab) => {
+        this.resultsTab = tab;
+        this.renderPanels();
+      });
       document.exitPointerLock?.();
     } else {
       this.panel.hidden = true;

@@ -9,7 +9,8 @@ import "../../src/client/ui/styles/screens.css";
 import { setLang } from "../../src/client/i18n";
 import { injectSprite } from "../../src/client/ui/icons";
 import { setReduceMotion } from "../../src/client/ui/motion";
-import { rejoinCard, renderConn, renderResults } from "../../src/client/ui/panels";
+import { rejoinCard, renderConn } from "../../src/client/ui/panels";
+import { renderResults } from "../../src/client/ui/screens/results";
 import { renderPause } from "../../src/client/ui/screens/pause";
 import { Router } from "../../src/client/ui/router";
 import { Hud } from "../../src/client/ui/hud/hud";
@@ -80,7 +81,12 @@ const SCREENS: Record<string, () => void> = {
       ...(q.get("art") ? { art: (p: (f: number) => void, st: (s: { type: "retry"; attempt: number } | { type: "failed" }) => void) => (q.get("art") === "fail" ? st({ type: "failed" }) : q.get("art") === "retry" ? (p(0.3), st({ type: "retry", attempt: 1 })) : p(0.64), noop) } : {}),
     }),
   lobby: () => renderLobby(layer(), room("lobby", { host, long, lang }), { start: noop, copyLink: async () => true, share: noop }, false, q.get("art") ? Number(q.get("art")) : undefined),
-  results: () => renderResults(layer(), room("results", { host, long, lang }), { next: noop, lobby: noop, extra: (r) => shopPanel(r, noop) }),
+  results: () => {
+    const l = layer();
+    const r = room("results", { host, long, lang });
+    const draw = (tab: "board" | "awards" | "shop") => renderResults(l, r, { next: noop, lobby: noop, extra: (x) => shopPanel(x, noop) }, tab, draw);
+    draw((q.get("tab") as "board") ?? "board");
+  },
   pause: () => {
     const l = layer("pause-layer");
     renderPause(l, { resume: noop, leave: noop, settings: noop, secondsLeft: () => 98, role: () => (q.get("role") ?? "hider") as "hider", touch: q.get("touch") === "1" });
