@@ -1,0 +1,99 @@
+# Nooks playtest checklist
+
+This checklist covers the tasks of `add-playable-mvp` that need real devices and people: 5.2, 8.3,
+8.4, 8.5 and 9.7. Record results in the implementation PR (or a follow-up PR). Change shared
+constants only with the owner's sign-off.
+
+## Setup
+
+```sh
+npm ci
+npm run dev -- --host          # LAN: phones on the same Wi-Fi open http://<LAN-IP>:5173
+npm run tunnel                 # mobile data: prints https://<random>.trycloudflare.com; restart dev after
+npm run bots -- --room ABCD --count 9            # fill room ABCD with walking bots
+npm run bots -- --count 9 --start                # or let the bots create a room and auto-start rounds
+```
+
+- In the game: Pause → **Show FPS** shows the frame rate, the median frame time and the share of
+  frames over 50 ms (last 120 frames).
+- The first `npm run dev` writes `.dev.vars` with your LAN addresses. If your IP changes, delete
+  `.dev.vars` and restart.
+- Reference phones: a Galaxy A52-class Android (Snapdragon 720G) and an iPhone 11.
+
+## 5.2 Early phone performance (10 avatars)
+
+1. Create a room on desktop, note the code.
+2. `npm run bots -- --room CODE --count 8`, then join from the reference Android phone (10 players
+   in total with the desktop).
+3. Start a round and play 3 minutes on the phone with Show FPS on.
+4. Repeat on the iPhone 11.
+
+| Device | Network | Median FPS | Frames > 50 ms | Notes |
+|---|---|---|---|---|
+| Galaxy A52 class | LAN | | | |
+| iPhone 11 | LAN | | | |
+
+Pass: median ≥ 30 fps and < 5% of frames over 50 ms.
+
+## 8.3 Full-round phone test under live network load
+
+One full 10-player round (30 s hiding + 210 s seeking) with the reference Android phone as a
+player and 9 more clients (bots plus at least one more phone or browser), with disguises and
+pranks in use. Run it once over Wi-Fi (LAN address) and once over mobile data (tunnel URL).
+
+| Run | Median FPS | Frames > 50 ms | Max snapshot gap (bots report) | Disconnects | Notes |
+|---|---|---|---|---|---|
+| Wi-Fi | | | | | |
+| Mobile data | | | | | |
+
+The bots print `snapshots`, `maxGap` and `disconnects` every 30 s; about 10 snapshots/s is expected.
+
+## 8.4 End-to-end playtest with 4+ humans
+
+Two desktop browsers (Chrome and **Firefox**) and two phones (one **iOS Safari**, one **Android
+Chrome**) over LAN. Two full rounds. Tick each item:
+
+- [ ] Create a room, share the link, join from all four devices; a taken color is unavailable
+- [ ] A net catch in front; a miss behind; a two-hider swing
+- [ ] A disguise that gets caught and a disguise that survives
+- [ ] A ghost prank that distracts the seeker (door, lamp, falling prop)
+- [ ] A cheese delivery; a carrier caught (the cheese drops, the seeker gets +1)
+- [ ] A dropped piece returns after 20 s
+- [ ] A timeout win
+- [ ] Shop: participation coins, a mousetrap that holds a hider, a popper reveal, a spare charge
+- [ ] A page reload mid-round (same role and position, no teleport)
+- [ ] A hider's phone locked during seeking: caught in grace at the last position
+- [ ] A duplicated tab: the old tab shows "Open in another tab"; "Play here" takes the slot back
+- [ ] A late joiner sees only the seeker until the next round
+- [ ] The host leaves: the next player becomes host
+- [ ] A server restart mid-round (stop and restart `npm run dev`): everyone rejoins
+- [ ] Touch: joystick + look with two thumbs; a notification or app switch during a drag leaves no
+      stuck input; toggle crouch; ghost up/down; the item button swipe never uses an item
+- [ ] Touch laptop or tablet: the touch controls appear on the first touch
+- [ ] Phone: fullscreen/landscape on round start (Android), rotate hint in portrait
+- [ ] Russian and English UI on different devices in the same room
+
+## 8.5 Gameplay tuning
+
+Record findings; change constants only with the owner's sign-off.
+
+- Hiding 30 s vs 45 s; the seeking-length table (110 s at 4 players, 210 s at 10); seeker win rate
+  per player count, compared with the simulation in the game design document.
+- Disguise: can the seeker spot the flaw in about 10 s of attention, but not at a glance? Is
+  45 s / 60 s recharge / 40% speed fun?
+- Ghost pranks: distracting but not spoiling? Include a session with 8 ghosts and 2 living players.
+- Equal-speed chases around two-exit loops: can a hider escape, can the seeker corner?
+- Every hiding spot reachable (jumps, crouch gaps): checklist per room (kitchen, pantry, hall,
+  living room, attic, garden).
+- Two-thumb play on a phone per role: hider (move + turn + transform, toggle crouch), seeker
+  (move + turn + swing), ghost (fly + turn + up/down + prank).
+- Is the 0.15 s wind-up dodgeable? (May grow to about 0.25 s.)
+- Cheese with 4 and 10 players: how many pieces get delivered, three runners at once, each spot's
+  no-jump route to a hole, whether the seeker camps the holes, whether cheese victory is reachable
+  but not easy.
+- Scores compared only after every player has had the same number of seeker turns.
+
+## 9.7 Economy playtest (4 and 10 players)
+
+- What gets bought? Do mousetraps decide rounds? Mousetraps near cheese runs?
+- Do trailing players catch up (rotation-based leader surcharge, participation coins)?
