@@ -4,82 +4,82 @@ Every hiding spot of `level-layout.json` re-checked without crouching (`remove-c
 
 | Spot | Floor | Fit | Samples | Uncaught | Failing moves | Label |
 |---|---|---|---|---|---|---|
-| h-cellar-west-1 | cellar | yes | 72 | 0 | - | Behind the boiler |
-| h-cellar-west-2 | cellar | yes | 89 | 0 | - | In the potato bins |
+| h-cellar-west-1 | cellar | yes | 73 | 0 | - | Behind the boiler |
+| h-cellar-west-2 | cellar | yes | 90 | 0 | - | In the potato bins |
 | h-cellar-west-3 | cellar | **no** | 0 | 0 | jump c_crate_top -> s:h-cellar-west-3; drop s:h-cellar-west-3 -> c_crate_top | Crate stair under the slot |
-| h-cellar-west-4 | cellar | yes | 79 | 0 | - | On the coal bin |
-| h-cellar-east-1 | cellar | yes | 39 | 0 | jump holeB -> s:h-cellar-east-1; drop s:h-cellar-east-1 -> holeB | Jam shelves (jar disguise) |
-| h-cellar-east-2 | cellar | yes | 221 | 0 | - | Under the workbench by paint cans |
-| h-cellar-east-3 | cellar | yes | 41 | 0 | - | On the workbench |
-| h-kitchen-1 | ground | yes | 7834 | 0 | - | Under the kitchen table |
-| h-kitchen-2 | ground | yes | 401 | 0 | - | Behind the bin |
-| h-kitchen-3 | ground | yes | 45 | 0 | jump k_crack -> s:h-kitchen-3; drop s:h-kitchen-3 -> k_crack | Dresser plate rack (mug disguise) |
-| h-kitchen-4 | ground | yes | 725 | 0 | - | Behind the onion sack |
+| h-cellar-west-4 | cellar | yes | 80 | 0 | - | On the coal bin |
+| h-cellar-east-1 | cellar | yes | 40 | 0 | jump holeB -> s:h-cellar-east-1; drop s:h-cellar-east-1 -> holeB | Jam shelves (jar disguise) |
+| h-cellar-east-2 | cellar | yes | 222 | 0 | - | Under the workbench by paint cans |
+| h-cellar-east-3 | cellar | yes | 42 | 0 | - | On the workbench |
+| h-kitchen-1 | ground | yes | 7835 | 0 | - | Under the kitchen table |
+| h-kitchen-2 | ground | yes | 412 | 0 | - | Behind the bin |
+| h-kitchen-3 | ground | yes | 46 | 0 | jump k_crack -> s:h-kitchen-3; drop s:h-kitchen-3 -> k_crack | Dresser plate rack (mug disguise) |
+| h-kitchen-4 | ground | yes | 740 | 0 | - | Behind the onion sack |
 | h-kitchen-5 | ground | **no** | 87 | 0 | - | Spice shelf |
-| h-kitchen-6 | ground | yes | 457 | 0 | - | Jar row on the counter |
-| h-pantry-1 | ground | yes | 1263 | 0 | - | Behind the barrel |
-| h-pantry-2 | ground | yes | 566 | 0 | jump p_slot -> s:h-pantry-2; drop s:h-pantry-2 -> p_slot | Bottom shelf among jars |
-| h-pantry-3 | ground | yes | 1825 | 0 | - | Slot under the shelf (escape hatch) |
-| h-pantry-4 | ground | yes | 81 | 0 | jump p_slot -> s:h-pantry-4; drop s:h-pantry-4 -> p_slot | Top shelf |
-| h-mudroom-1 | ground | yes | 1716 | 0 | - | Under the boot bench |
-| h-mudroom-2 | ground | yes | 1101 | 0 | - | In the laundry heap |
+| h-kitchen-6 | ground | yes | 458 | 0 | - | Jar row on the counter |
+| h-pantry-1 | ground | yes | 1260 | 0 | - | Behind the barrel |
+| h-pantry-2 | ground | yes | 638 | 0 | - | Bottom shelf among jars |
+| h-pantry-3 | ground | yes | 1897 | 0 | - | Slot under the shelf (escape hatch) |
+| h-pantry-4 | ground | yes | 167 | 0 | - | Top shelf |
+| h-mudroom-1 | ground | yes | 1717 | 0 | - | Under the boot bench |
+| h-mudroom-2 | ground | yes | 1151 | 0 | - | In the laundry heap |
 | h-mudroom-3 | ground | **no** | 539 | 0 | - | Behind hanging coats |
-| h-mudroom-4 | ground | yes | 200 | 0 | - | On the washing machine |
+| h-mudroom-4 | ground | yes | 201 | 0 | - | On the washing machine |
 | h-hall-1 | ground | **no** | 1946 | 0 | - | Under the console table |
-| h-hall-2 | ground | yes | 1191 | 0 | walk h_front -> s:h-hall-2; walk s:h-hall-2 -> h_front | Among boots in the shoe rack |
+| h-hall-2 | ground | yes | 1192 | 0 | walk h_front -> s:h-hall-2; walk s:h-hall-2 -> h_front | Among boots in the shoe rack |
 | h-hall-3 | ground | **no** | 121 | 0 | jump h_foot -> s:h-hall-3 | On the console table by the telephone |
-| h-living-1 | ground | yes | 5612 | 0 | - | Under the sofa |
-| h-living-2 | ground | yes | 2816 | 0 | - | Behind the rocker |
-| h-living-3 | ground | yes | 65 | 0 | - | Bookcase among books (book disguise) |
-| h-living-4 | ground | yes | 417 | 0 | walk lr_w -> s:h-living-4 | In the yarn basket |
-| h-living-5 | ground | yes | 840 | 0 | - | Crack behind the piano (to kitchen) |
-| h-living-6 | ground | yes | 51 | 0 | jump lr_crack -> s:h-living-6 | On the piano |
+| h-living-1 | ground | yes | 5613 | 0 | - | Under the sofa |
+| h-living-2 | ground | yes | 2817 | 0 | - | Behind the rocker |
+| h-living-3 | ground | yes | 66 | 0 | - | Bookcase among books (book disguise) |
+| h-living-4 | ground | yes | 418 | 0 | walk lr_w -> s:h-living-4 | In the yarn basket |
+| h-living-5 | ground | yes | 841 | 0 | - | Crack behind the piano (to kitchen) |
+| h-living-6 | ground | yes | 52 | 0 | jump lr_crack -> s:h-living-6 | On the piano |
 | h-living-7 | ground | **no** | 106 | 0 | jump lr_hearth -> s:h-living-7 | Mantel among frames |
-| h-dining-1 | ground | yes | 14499 | 0 | walk dr_table -> s:h-dining-1; walk s:h-dining-1 -> dr_table | Under the dining table |
-| h-dining-2 | ground | yes | 95 | 0 | - | Sideboard teacups (mug disguise) |
-| h-dining-3 | ground | yes | 347 | 0 | jump dr_dH -> s:h-dining-3; drop s:h-dining-3 -> dr_dH | Tea trolley lower tray |
-| h-dining-4 | ground | yes | 253 | 0 | - | On the table among cups |
-| h-sunroom-1 | ground | yes | 838 | 0 | - | Behind the lemon pot |
-| h-sunroom-2 | ground | yes | 1465 | 0 | - | Plant theatre among cacti |
-| h-sunroom-3 | ground | yes | 1709 | 0 | - | Behind the watering cans |
-| h-sunroom-4 | ground | yes | 630 | 0 | - | On the wicker table, middle of the glass room |
-| h-garden-1 | ground | yes | 696 | 0 | - | Behind the rain barrel |
-| h-garden-2 | ground | yes | 294 | 0 | - | Among the cabbages |
-| h-garden-3 | ground | yes | 160 | 0 | - | Woodpile tunnels |
-| h-garden-4 | ground | yes | 477 | 0 | jump g_porch -> s:h-garden-4; drop s:h-garden-4 -> g_porch | Cactus pots on the porch |
-| h-garden-5 | ground | yes | 814 | 0 | - | Behind the hanging sheets |
-| h-garden-6 | ground | yes | 1988 | 0 | - | Under the wheelbarrow |
-| h-garden-7 | ground | yes | 56 | 0 | - | Birdbath rim |
-| h-shed-1 | ground | yes | 126 | 0 | walk sh_gap -> s:h-shed-1; walk s:h-shed-1 -> sh_gap | Behind the mower |
-| h-shed-2 | ground | yes | 330 | 0 | - | Seed jars on the shelf |
-| h-shed-3 | ground | yes | 243 | 0 | - | Back gap (escape) |
-| h-shed-4 | ground | yes | 105 | 0 | - | On the potting bench |
-| h-landing-1 | upper | yes | 497 | 0 | - | Behind the linen chest |
-| h-landing-2 | upper | yes | 90 | 0 | jump u_afoot -> s:h-landing-2 | Photo table |
-| h-bathroom-1 | upper | yes | 209 | 0 | - | Behind the WC |
-| h-bathroom-2 | upper | yes | 20 | 0 | - | Bath-salt shelf (jar disguise) |
-| h-bathroom-3 | upper | yes | 532 | 0 | - | Under the pedestal sink |
-| h-bathroom-4 | upper | yes | 332 | 0 | - | On the tub rim |
-| h-sewing-1 | upper | yes | 1332 | 0 | - | Under the treadle machine |
-| h-sewing-2 | upper | yes | 447 | 0 | - | Yarn baskets |
-| h-sewing-3 | upper | yes | 418 | 0 | - | Fabric pile by the pipe gap |
-| h-sewing-4 | upper | yes | 123 | 0 | - | On the ironing board |
-| h-bedroom-1 | upper | yes | 3902 | 0 | - | Under the bed |
-| h-bedroom-2 | upper | yes | 583 | 0 | - | Slippers by the bed (slipper disguise) |
-| h-bedroom-3 | upper | yes | 54 | 0 | - | Hat-box stack |
-| h-bedroom-4 | upper | yes | 389 | 0 | - | Among the pillows |
-| h-spare-1 | upper | yes | 1046 | 0 | - | Under the narrow bed |
-| h-spare-2 | upper | yes | 422 | 0 | - | Inside the dollhouse |
-| h-spare-3 | upper | yes | 380 | 0 | - | Rocking horse saddle |
-| h-landing-3 | upper | yes | 772 | 0 | - | Behind the fern stand in the corner |
-| h-attic-1 | attic | yes | 95 | 0 | - | Behind the trunks |
-| h-attic-2 | attic | yes | 124 | 0 | - | Under the eaves |
-| h-attic-3 | attic | yes | 234 | 0 | - | Book crate (book disguise) |
-| h-attic-4 | attic | yes | 68 | 0 | - | Top of the suitcase tower |
+| h-dining-1 | ground | yes | 14500 | 0 | walk dr_table -> s:h-dining-1; walk s:h-dining-1 -> dr_table | Under the dining table |
+| h-dining-2 | ground | yes | 96 | 0 | - | Sideboard teacups (mug disguise) |
+| h-dining-3 | ground | yes | 348 | 0 | jump dr_dH -> s:h-dining-3; drop s:h-dining-3 -> dr_dH | Tea trolley lower tray |
+| h-dining-4 | ground | yes | 254 | 0 | - | On the table among cups |
+| h-sunroom-1 | ground | yes | 839 | 0 | - | Behind the lemon pot |
+| h-sunroom-2 | ground | yes | 1466 | 0 | - | Plant theatre among cacti |
+| h-sunroom-3 | ground | yes | 1710 | 0 | - | Behind the watering cans |
+| h-sunroom-4 | ground | yes | 631 | 0 | - | On the wicker table, middle of the glass room |
+| h-garden-1 | ground | yes | 697 | 0 | - | Behind the rain barrel |
+| h-garden-2 | ground | yes | 295 | 0 | - | Among the cabbages |
+| h-garden-3 | ground | yes | 161 | 0 | - | Woodpile tunnels |
+| h-garden-4 | ground | yes | 478 | 0 | jump g_porch -> s:h-garden-4; drop s:h-garden-4 -> g_porch | Cactus pots on the porch |
+| h-garden-5 | ground | yes | 815 | 0 | - | Behind the hanging sheets |
+| h-garden-6 | ground | yes | 1989 | 0 | - | Under the wheelbarrow |
+| h-garden-7 | ground | yes | 57 | 0 | - | Birdbath rim |
+| h-shed-1 | ground | yes | 127 | 0 | walk sh_gap -> s:h-shed-1; walk s:h-shed-1 -> sh_gap | Behind the mower |
+| h-shed-2 | ground | yes | 331 | 0 | - | Seed jars on the shelf |
+| h-shed-3 | ground | yes | 244 | 0 | - | Back gap (escape) |
+| h-shed-4 | ground | yes | 106 | 0 | - | On the potting bench |
+| h-landing-1 | upper | yes | 498 | 0 | - | Behind the linen chest |
+| h-landing-2 | upper | yes | 91 | 0 | jump u_afoot -> s:h-landing-2 | Photo table |
+| h-bathroom-1 | upper | yes | 210 | 0 | - | Behind the WC |
+| h-bathroom-2 | upper | yes | 21 | 0 | - | Bath-salt shelf (jar disguise) |
+| h-bathroom-3 | upper | yes | 533 | 0 | - | Under the pedestal sink |
+| h-bathroom-4 | upper | yes | 333 | 0 | - | On the tub rim |
+| h-sewing-1 | upper | yes | 1333 | 0 | - | Under the treadle machine |
+| h-sewing-2 | upper | yes | 448 | 0 | - | Yarn baskets |
+| h-sewing-3 | upper | yes | 419 | 0 | - | Fabric pile by the pipe gap |
+| h-sewing-4 | upper | yes | 124 | 0 | - | On the ironing board |
+| h-bedroom-1 | upper | yes | 3903 | 0 | - | Under the bed |
+| h-bedroom-2 | upper | yes | 584 | 0 | - | Slippers by the bed (slipper disguise) |
+| h-bedroom-3 | upper | yes | 55 | 0 | - | Hat-box stack |
+| h-bedroom-4 | upper | yes | 390 | 0 | - | Among the pillows |
+| h-spare-1 | upper | yes | 1047 | 0 | - | Under the narrow bed |
+| h-spare-2 | upper | yes | 423 | 0 | - | Inside the dollhouse |
+| h-spare-3 | upper | yes | 381 | 0 | - | Rocking horse saddle |
+| h-landing-3 | upper | yes | 773 | 0 | - | Behind the fern stand in the corner |
+| h-attic-1 | attic | yes | 96 | 0 | - | Behind the trunks |
+| h-attic-2 | attic | yes | 125 | 0 | - | Under the eaves |
+| h-attic-3 | attic | yes | 235 | 0 | - | Book crate (book disguise) |
+| h-attic-4 | attic | yes | 69 | 0 | - | Top of the suitcase tower |
 
-Whole-floor check (every mouse cell centre, not only near spots) for the floors under the roof:
+Whole-floor check (every place a mouse reaches from the floor with rises of 1.0 m and gaps of 0.8 m, not only near spots; nets only from places the seeker reaches) for the floors under the roof:
 
-- attic: 9590 positions, 0 uncaught
+- attic: 9541 positions, 0 uncaught
 
 Seeker tours with the standing seeker (copied from `metrics.md`, which `gen-maps.mjs` writes; search times 120 / 150 / 200 s as approved, target spare at least 25%). Without crouching the seeker cannot walk under the 0.7 m tables, so the layout was changed to bring the spare back: a 0.4 m deep tea trolley against the dining-room wall (the 0.28 m gap beside the west chairs sent the seeker round the table) and a second door from the south end of the landing to the spare room by the dollhouse (the upper floor is a loop; the pram moved 1.2 m north). The tour planner also tries more orders (nearest neighbour from every first spot with 2-opt and Or-opt).
 
@@ -88,12 +88,12 @@ Seeker tours with the standing seeker (copied from `metrics.md`, which `gen-maps
 | 3 | S | 39 | 102 | 34 | 48 | 100 | 19 s (19%) | 120 | 39 s (32%) |
 | 4 | S | 39 | 102 | 34 | 48 | 110 | 29 s (26%) | 120 | 39 s (32%) |
 | 5 | S | 39 | 102 | 34 | 48 | 125 | 44 s (35%) | 125 | 44 s (35%) |
-| 6 | M | 49 | 156 | 52 | 60 | 145 | 34 s (23%) | 150 | 39 s (26%) |
-| 7 | M | 49 | 156 | 52 | 60 | 160 | 49 s (30%) | 160 | 49 s (30%) |
-| 8 | M | 49 | 156 | 52 | 60 | 175 | 64 s (36%) | 175 | 64 s (36%) |
+| 6 | M | 49 | 155 | 52 | 60 | 145 | 34 s (23%) | 150 | 39 s (26%) |
+| 7 | M | 49 | 155 | 52 | 60 | 160 | 49 s (30%) | 160 | 49 s (30%) |
+| 8 | M | 49 | 155 | 52 | 60 | 175 | 64 s (36%) | 175 | 64 s (36%) |
 | 9 | L | 61 | 207 | 69 | 75 | 195 | 51 s (26%) | 200 | 56 s (28%) |
 | 9 | LG | 60 | 211 | 70 | 73 | 195 | 52 s (27%) | 200 | 57 s (28%) |
 | 10 | L | 61 | 207 | 69 | 75 | 210 | 66 s (32%) | 210 | 66 s (32%) |
 | 10 | LG | 60 | 211 | 70 | 73 | 210 | 67 s (32%) | 210 | 67 s (32%) |
 
-Result: 18 spot(s) fail: h-cellar-west-3, h-cellar-east-1, h-kitchen-3, h-kitchen-5, h-pantry-2, h-pantry-4, h-mudroom-3, h-hall-1, h-hall-2, h-hall-3, h-living-4, h-living-6, h-living-7, h-dining-1, h-dining-3, h-garden-4, h-shed-1, h-landing-2.
+Result: 16 spot(s) fail: h-cellar-west-3, h-cellar-east-1, h-kitchen-3, h-kitchen-5, h-mudroom-3, h-hall-1, h-hall-2, h-hall-3, h-living-4, h-living-6, h-living-7, h-dining-1, h-dining-3, h-garden-4, h-shed-1, h-landing-2.

@@ -8,6 +8,11 @@ item is there the game draws its collider boxes as gray-box placeholders (the le
 only: `LEVELS["ground-east"].dressed` is false). Rows marked *slice* exist only until the rest
 of tier S lands and need no art.
 
+## Notes for the dressing (review of PR #14)
+
+- `living/sofa-legs` is one mesh with all four legs, but each of the four leg colliders (`lr-sofa-leg-1` to `-4`) references it: placed per instance it would draw 16 legs. Place it once over the sofa footprint, or add a single-leg variant for the per-leg instances.
+- `living/rocker-back` and `living/armchair-back` are not in the catalog yet: the rocker and the armchair art must be split into a seat and a back to match the new seat and back colliders (or the backs added as new items).
+
 ## Kitchen (kitchen, mood `warm-morning`)
 
 | artId | Variant | Count | Size (w × h × d) | Shape | Collider the art must match | In catalog | Instances | Changed since layout v1 |

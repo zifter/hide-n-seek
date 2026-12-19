@@ -66,6 +66,13 @@ export function artNeeds(def: LevelDef, catalog: Catalog): string {
     "",
   ];
   const has = (artId: string, variant: string) => !!catalog.items[artId]?.variants[variant];
+  lines.push(
+    "## Notes for the dressing (review of PR #14)",
+    "",
+    "- `living/sofa-legs` is one mesh with all four legs, but each of the four leg colliders (`lr-sofa-leg-1` to `-4`) references it: placed per instance it would draw 16 legs. Place it once over the sofa footprint, or add a single-leg variant for the per-leg instances.",
+    "- `living/rocker-back` and `living/armchair-back` are not in the catalog yet: the rocker and the armchair art must be split into a seat and a back to match the new seat and back colliders (or the backs added as new items).",
+    "",
+  );
   for (const z of def.zones) {
     const insts = def.instances.filter((i) => i.zone === z.id);
     const byArt = new Map<string, InstanceDef[]>();

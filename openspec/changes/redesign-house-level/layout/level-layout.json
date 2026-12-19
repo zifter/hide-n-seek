@@ -2104,7 +2104,7 @@
     "yaw": 0,
     "size": [
      0.6,
-     2.5,
+     2.2,
      3.3
     ]
    },
@@ -2119,14 +2119,14 @@
    ],
    "y": [
     0,
-    2.5
+    2.2
    ],
    "levels": [
     0.45,
-    0.9,
-    1.35
+    0.95
    ],
-   "label": "Shelves 0.45/0.9/1.35"
+   "label": "Jar shelves 0.45/0.95",
+   "note": "remove-crouch: the 0.42 m spaces of 0.45/0.9/1.35 cannot be jumped into; the top shelf is open above"
   },
   {
    "id": "p-shelves-e",
@@ -2274,34 +2274,36 @@
    "variant": "a",
    "transform": {
     "pos": [
-     -8.7,
+     -8.725,
      0,
-     -0.4
+     -0.425
     ],
     "yaw": 0,
     "size": [
-     0.4,
-     0.75,
-     0.4
+     0.45,
+     0.5,
+     0.45
     ]
    },
    "solid": true,
    "colliders": "auto",
    "shape": "table",
    "rect": [
-    -8.9,
-    -0.6,
+    -8.95,
+    -0.65,
     -8.5,
     -0.2
    ],
    "y": [
     0,
-    0.75
+    0.5
    ],
    "tags": [
-    "perch"
+    "perch",
+    "step"
    ],
-   "label": "Step ladder 0.75"
+   "label": "Step ladder 0.5",
+   "note": "a seeker perch (hops of at most 0.5 m; the 0.75 m ladder was out of reach) for the shelves"
   },
   {
    "id": "m-washer",
@@ -6504,7 +6506,7 @@
     "yaw": 0,
     "size": [
      1.5,
-     1.2,
+     1.5,
      1.5
     ]
    },
@@ -6519,9 +6521,10 @@
    ],
    "y": [
     0,
-    1.2
+    1.5
    ],
-   "label": "Water tank"
+   "label": "Water tank",
+   "note": "1.5 m (was 1.2): out of reach, more than 1.05 m above the rolled carpets (a 1.2 m top was a jump from them and no seeker position nets it)"
   },
   {
    "id": "at-chimney",
@@ -7997,9 +8000,9 @@
    "kind": "jar",
    "n": 5,
    "pos": [
-    -9.6,
+    -9.62,
     0.45,
-    -0.6
+    -0.57
    ],
    "artId": "prop/jar",
    "variants": [
@@ -8751,9 +8754,9 @@
    "kind": "hide",
    "zone": "pantry",
    "pos": [
-    -9.6,
+    -9.62,
     0.45,
-    -0.5
+    0.15
    ],
    "quality": "clever",
    "tags": [
@@ -8797,9 +8800,9 @@
    "kind": "hide",
    "zone": "pantry",
    "pos": [
-    -9.6,
-    1.35,
-    0.5
+    -9.62,
+    0.95,
+    0.3
    ],
    "quality": "risky",
    "tags": [
@@ -8808,7 +8811,7 @@
    "exposure": 0.8,
    "capacity": 1,
    "label": "Top shelf",
-   "counter": "step ladder 0.75 perch",
+   "counter": "net from the step ladder (0.5 m perch)",
    "node": "s:h-pantry-4",
    "cover": [
     "p-shelves-w"
@@ -11409,9 +11412,9 @@
    {
     "id": "s:h-pantry-2",
     "pos": [
-     -9.6,
+     -9.62,
      0.45,
-     -0.5
+     0.15
     ],
     "zone": "pantry"
    },
@@ -11427,9 +11430,9 @@
    {
     "id": "s:h-pantry-4",
     "pos": [
-     -9.6,
-     1.35,
-     0.5
+     -9.62,
+     0.95,
+     0.3
     ],
     "zone": "pantry"
    },
@@ -12017,6 +12020,33 @@
      5.5
     ],
     "zone": "spare"
+   },
+   {
+    "id": "p_wf",
+    "pos": [
+     -9,
+     0,
+     0.15
+    ],
+    "zone": "pantry"
+   },
+   {
+    "id": "p_ladder",
+    "pos": [
+     -8.72,
+     0.5,
+     -0.42
+    ],
+    "zone": "pantry"
+   },
+   {
+    "id": "u_sw",
+    "pos": [
+     -3,
+     3,
+     5.5
+    ],
+    "zone": "landing"
    }
   ],
   "moves": [
@@ -14675,24 +14705,6 @@
    },
    {
     "from": "p_slot",
-    "to": "s:h-pantry-2",
-    "move": "jump",
-    "bodies": [
-     "mouse"
-    ],
-    "carrierOk": false
-   },
-   {
-    "from": "s:h-pantry-2",
-    "to": "p_slot",
-    "move": "drop",
-    "bodies": [
-     "mouse"
-    ],
-    "carrierOk": true
-   },
-   {
-    "from": "p_slot",
     "to": "s:h-pantry-3",
     "move": "walk",
     "bodies": [
@@ -14704,24 +14716,6 @@
     "from": "s:h-pantry-3",
     "to": "p_slot",
     "move": "walk",
-    "bodies": [
-     "mouse"
-    ],
-    "carrierOk": true
-   },
-   {
-    "from": "p_slot",
-    "to": "s:h-pantry-4",
-    "move": "jump",
-    "bodies": [
-     "mouse"
-    ],
-    "carrierOk": false
-   },
-   {
-    "from": "s:h-pantry-4",
-    "to": "p_slot",
-    "move": "drop",
     "bodies": [
      "mouse"
     ],
@@ -15864,26 +15858,6 @@
     "carrierOk": true
    },
    {
-    "from": "u_c",
-    "to": "u_dSPs",
-    "move": "walk",
-    "bodies": [
-     "mouse",
-     "seeker"
-    ],
-    "carrierOk": true
-   },
-   {
-    "from": "u_dSPs",
-    "to": "u_c",
-    "move": "walk",
-    "bodies": [
-     "mouse",
-     "seeker"
-    ],
-    "carrierOk": true
-   },
-   {
     "from": "u_dSPs",
     "to": "sp_sw",
     "move": "walk",
@@ -15916,6 +15890,120 @@
    {
     "from": "sp_c",
     "to": "sp_sw",
+    "move": "walk",
+    "bodies": [
+     "mouse",
+     "seeker"
+    ],
+    "carrierOk": true
+   },
+   {
+    "from": "p_c",
+    "to": "p_wf",
+    "move": "walk",
+    "bodies": [
+     "mouse",
+     "seeker"
+    ],
+    "carrierOk": true
+   },
+   {
+    "from": "p_wf",
+    "to": "p_c",
+    "move": "walk",
+    "bodies": [
+     "mouse",
+     "seeker"
+    ],
+    "carrierOk": true
+   },
+   {
+    "from": "p_wf",
+    "to": "s:h-pantry-2",
+    "move": "jump",
+    "bodies": [
+     "mouse"
+    ],
+    "carrierOk": false
+   },
+   {
+    "from": "s:h-pantry-2",
+    "to": "p_wf",
+    "move": "drop",
+    "bodies": [
+     "mouse"
+    ],
+    "carrierOk": true
+   },
+   {
+    "from": "p_wf",
+    "to": "p_ladder",
+    "move": "jump",
+    "bodies": [
+     "mouse"
+    ],
+    "carrierOk": false
+   },
+   {
+    "from": "p_ladder",
+    "to": "p_wf",
+    "move": "drop",
+    "bodies": [
+     "mouse"
+    ],
+    "carrierOk": true
+   },
+   {
+    "from": "p_ladder",
+    "to": "s:h-pantry-4",
+    "move": "jump",
+    "bodies": [
+     "mouse"
+    ],
+    "carrierOk": false
+   },
+   {
+    "from": "s:h-pantry-4",
+    "to": "p_ladder",
+    "move": "drop",
+    "bodies": [
+     "mouse"
+    ],
+    "carrierOk": true
+   },
+   {
+    "from": "u_c",
+    "to": "u_sw",
+    "move": "walk",
+    "bodies": [
+     "mouse",
+     "seeker"
+    ],
+    "carrierOk": true
+   },
+   {
+    "from": "u_sw",
+    "to": "u_c",
+    "move": "walk",
+    "bodies": [
+     "mouse",
+     "seeker"
+    ],
+    "carrierOk": true
+   },
+   {
+    "from": "u_sw",
+    "to": "u_dSPs",
+    "move": "walk",
+    "bodies": [
+     "mouse",
+     "seeker"
+    ],
+    "carrierOk": true
+   },
+   {
+    "from": "u_dSPs",
+    "to": "u_sw",
     "move": "walk",
     "bodies": [
      "mouse",

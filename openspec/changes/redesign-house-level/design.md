@@ -428,6 +428,18 @@ floor at a time, plus every mouse position on the attic floor. Results and chang
   armchair seats and backs, sofa legs, bookcase shelves, step stool, radiogram) live in the
   LevelDef, which is the source of truth, and reach the art through `art-needs.md` (art task 3.4).
 
+Review fixes (Astra, PR #14 at ac1ae19): the audit counted every place a seeker body fits as a
+net position, perches it cannot climb included, and tested only the samples around a spot. It now
+uses only places the seeker reaches from the floor by walking and hops of at most 0.5 m (the
+validator's rule) and always tests the exact hide position. That exposed the pantry top shelf
+(1.35 m, with a 0.75 m step ladder the seeker cannot climb): the pantry shelves are 0.45/0.95 (top
+2.2 m) with a 0.5 m step ladder as the perch, as in the LevelDef of the rest of tier S, and the
+spot passes. The landing move from the south door to the landing centre ran into the stairwell
+rail; it goes over a waypoint west of the rail end (`u_sw`). The whole-attic check now counts only
+places a mouse reaches (rises of 1.0 m, gaps of 0.8 m) and nets only from reachable places: the
+water tank top (1.2 m) was a jump from the rolled carpets that no seeker position nets, so the tank
+is 1.5 m, out of reach.
+
 Remaining audit failures are data slips that the port fixes per room, as the kitchen and the east
 rooms did (spots a centimetre inside a wall, moves from the wrong node).
 

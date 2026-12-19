@@ -234,7 +234,7 @@ L (attic round: bathroom, sewing room, attic) and LG (garden round: garden and s
   (the Christmas boxes, the book crate and the broken chairs moved to keep it clear, and the low
   pocket behind the attic-stair rail is boxed in).
 - **Clutter**: trunks 0.5, suitcase tower 0.3/0.6/0.9 (0.4 m per level), old wardrobe 1.5, dress form, rolled
-  carpets 0.35, Christmas boxes 0.6 and crate of books 0.3 (both moved 1 m north, off the eave line), rocking horse 0.6, water tank 1.2,
+  carpets 0.35, Christmas boxes 0.6 and crate of books 0.3 (both moved 1 m north, off the eave line), rocking horse 0.6, water tank 1.5 (out of reach),
   chimney, leaning mattress 1.2, gramophone 0.6, broken chairs 0.9 (moved 0.9 m south of the north eave line), birdcage 0.6,
   boxed eave 0.75 behind the attic-stair rail. Soft:
   lampshades, picture frames, a sewing dummy head, hat boxes, a moth-eaten fur coat.

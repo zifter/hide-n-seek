@@ -4,9 +4,9 @@
 // ported (redesign-house-level task 2.1). It uses the shared compiler, free space, physics and net
 // sweep, one floor at a time:
 // - fit: a 0.36 m mouse stands at the spot;
-// - catch: every mouse free-space sample at the spot's height within 0.6 m of the spot (the whole
-//   space under or inside the cover, for under and inside spots) is caught by the net from some
-//   place a standing seeker fits (floors and perches; reachability is checked by level:check);
+// - catch: the exact hide position and every mouse free-space sample at the spot's height within
+//   0.6 m of it (the whole space under or inside the cover, for under and inside spots) is caught by
+//   the net from a place the seeker reaches from the floor by walking and hops of at most 0.5 m;
 // - moves: every move into or out of a hide spot is walked by the mouse (the layout's crouch
 //   moves become walks).
 // Stairs are not compiled yet (task 2.2), so stair footprints are flat floor here; the attic roof
@@ -18,7 +18,8 @@ import { capsuleSamples, sweep } from "../src/shared/los";
 import type { Box, Vec3 } from "../src/shared/map";
 import { Broadphase } from "../src/shared/level/broadphase";
 import { compileLevel } from "../src/shared/level/compile";
-import { freeSpace, standsAt } from "../src/shared/level/freespace";
+import { adjacency, freeSpace, reachable, standsAt } from "../src/shared/level/freespace";
+import { MOUSE_REACH, SEEKER_HOP } from "../src/shared/level/validate";
 import { runMove } from "../src/shared/level/walk";
 import type { LevelDef, SpotDef } from "../src/shared/level/types";
 
@@ -95,8 +96,13 @@ export function auditLayout(layout: Layout, fullFloors: string[] = [], floorsOut
     const boxes = [...base.boxes, ...roofBoxes(layout, floor.id)];
     const map = { ...base, boxes, grid: new Broadphase(boxes) };
     const mouse = freeSpace(map, BODY.hider, BODY.hider.height);
+    // Seeker positions: only where the seeker can get, from the floor of this floor by walking and
+    // hops of at most 0.5 m (the validator's seeker reach): a perch it cannot climb does not count.
     const seeker = freeSpace(map, BODY.seeker, BODY.seeker.height);
-    const seekerSamples = seeker.cells.flatMap((c) => c.samples);
+    const seekerAdj = adjacency(seeker, 0);
+    const floorCells = seeker.cells.filter((c) => Math.abs(c.y - floor.y) < 1e-6).map((c) => c.id);
+    const seekerReach = reachable(seeker, seekerAdj, floorCells, SEEKER_HOP);
+    const seekerSamples = seeker.cells.filter((c) => seekerReach.has(c.id)).flatMap((c) => c.samples);
     const catches = (p: Vec3) =>
       seekerSamples.some((sp) => {
         if (sp[1] < p[1] - 1.0 || sp[1] > p[1] + BODY.hider.height + 0.2) return false;
@@ -107,8 +113,10 @@ export function auditLayout(layout: Layout, fullFloors: string[] = [], floorsOut
         return sweep({ pos: sp, yaw, dims: BODY.seeker }, [{ id: "h", samples: capsuleSamples(p, BODY.hider.radius, BODY.hider.height, sp) }], map.grid).length > 0;
       });
     if (fullFloors.includes(floor.id)) {
-      // Cell centres only (the full validator also tests corners and disguise poses).
-      const centres = mouse.cells.map((c) => c.samples[0]!).filter((p) => Math.abs(p[1] - floor.y) < 1.2);
+      // Cell centres of the places a mouse reaches from the floor with the validator's generous
+      // reach (rises of 1.0 m, gaps of 0.8 m); the full validator also tests corners and disguises.
+      const mouseReach = reachable(mouse, adjacency(mouse, MOUSE_REACH.gap), mouse.cells.filter((c) => Math.abs(c.y - floor.y) < 1e-6).map((c) => c.id), MOUSE_REACH.rise);
+      const centres = mouse.cells.filter((c) => mouseReach.has(c.id)).map((c) => c.samples[0]!);
       floorsOut.push({ floor: floor.id, samples: centres.length, uncaught: centres.filter((p) => !catches(p)) });
     }
     const instances = new Map(def.instances.map((i) => [i.id, i]));
@@ -118,7 +126,8 @@ export function auditLayout(layout: Layout, fullFloors: string[] = [], floorsOut
       // The space of the spot: samples at its height near it, or anywhere under its cover.
       const coverRects = (s.tags ?? []).some((t) => t === "under" || t === "inside") ? (s.cover ?? []).map((c) => instances.get(c)?.rect).filter((r): r is NonNullable<typeof r> => !!r) : [];
       const near = (p: Vec3) => Math.abs(p[1] - s.pos[1]) < 0.06 && (Math.hypot(p[0] - s.pos[0], p[2] - s.pos[2]) <= 0.6 || coverRects.some((r) => p[0] >= r[0] && p[0] <= r[2] && p[2] >= r[1] && p[2] <= r[3]));
-      const samples = mouse.cells.flatMap((c) => c.samples).filter(near);
+      // The exact hide position first, then the free-space samples around it.
+      const samples = [...(fits ? [s.pos] : []), ...mouse.cells.flatMap((c) => c.samples).filter(near)];
       let uncaught = 0;
       let example: Vec3 | undefined;
       for (const p of samples) {
@@ -162,7 +171,7 @@ function main(): void {
     "|---|---|---|---|---|---|---|",
     ...rows.map((r) => `| ${r.id} | ${r.floor} | ${r.fits ? "yes" : "**no**"} | ${r.samples} | ${r.uncaught ? `**${r.uncaught}** e.g. (${r.example!.map((v) => v.toFixed(2)).join(", ")})` : 0} | ${r.badMoves.join("; ") || "-"} | ${r.label} |`),
     "",
-    "Whole-floor check (every mouse cell centre, not only near spots) for the floors under the roof:",
+    "Whole-floor check (every place a mouse reaches from the floor with rises of 1.0 m and gaps of 0.8 m, not only near spots; nets only from places the seeker reaches) for the floors under the roof:",
     "",
     ...floors.map((f) => `- ${f.floor}: ${f.samples} positions, ${f.uncaught.length} uncaught${f.uncaught.length ? ` e.g. ${f.uncaught.slice(0, 6).map((p) => `(${p.map((v) => v.toFixed(2)).join(", ")})`).join(" ")}` : ""}`),
     "",
