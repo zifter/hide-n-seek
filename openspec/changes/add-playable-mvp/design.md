@@ -308,7 +308,7 @@ The Workers Free plan limits are separate counters. All of them must hold:
 |---|---|---|
 | 100k Worker + DO requests | 10 × 10 uploads/s × 3600 = 360k WS messages ÷ 20 = **18k** requests | ~5.5 |
 | 13,000 GB-s DO duration | 128 MB × 3600 s = **450 GB-s** (the snapshot loop keeps the object awake) | ~28 |
-| 100k SQLite rows written (each `put` and each `setAlarm`/`deleteAlarm` counts) | nominal: checkpoints 720 + disguises 9 × 4 uses × 2 writes × 17.1 rounds/h ≈ 1,234 + cheese deliveries ≤ 3/round ≈ 51 + economy (~10 purchase/refund writes + 4 trap writes per round) ≈ 240 = **≈ 2,250**; stress (below) **≈ 3,300** | ~30 (stress) |
+| 100k SQLite rows written (each `put` and each `setAlarm`/`deleteAlarm` counts) | nominal (10 players: 30 s + 210 s rounds, 15 rounds/h): checkpoints 720 + disguises 9 × 4 uses × 2 writes × 15 ≈ 1,080 + cheese deliveries ≤ 3/round ≈ 45 + economy (~14 purchase/refund/coin writes per round) ≈ 210 = **≈ 2,050**; stress (below) **≈ 2,700** | ~30 (stress) |
 | 5M SQLite rows read | state loaded on wake only | not a limit |
 
 **Write stress case.** The worst case is hiders cycling pickups and drops as fast as the game
@@ -316,8 +316,9 @@ allows. If each pickup or drop wrote state, 3 pieces cycled once per second woul
 21,600 writes per hour, and the free plan would last under 5 hours. So cheese pickups, drops
 and returns are volatile and ride in the 5 s checkpoint (D17); only deliveries (at most 3 per
 round) write. Disguise worst case with spare charges and cheese refills: 9 hiders × about
-6 uses × 2 writes × 17.1 rounds/h ≈ 1,850. Stress total: 720 + 1,850 + 51 + 240 + misc ≈ 3,300
-per hour. A write-count DO test (task 4.3) drives this stress script and asserts at most 4,000
+6 uses × 2 writes × 15 rounds/h ≈ 1,620. Stress total: 720 + 1,620 + 45 + 210 + misc ≈ 2,700
+per hour. Shorter rounds with fewer players mean more rounds per hour but fewer hiders, so they
+stay below this. A write-count DO test (task 4.3) drives this stress script and asserts at most 4,000
 writes per simulated hour.
 
 Without the D2 re-arm guard, writes would be ~396k/hour (Free exhausted in ~15 minutes), so the
@@ -467,15 +468,24 @@ Pure rules live in the shared module (`disguise.ts`), and the room server is aut
   phases only) and by `advance()` on wake, and are keyed by piece version. A pickup bumps the
   version, so a stale return can never move a carried piece. Returns need no alarm.
 - **Delivery:** checked on each accepted move of a carrier that ends inside a mouse hole's
-  0.5 m zone. The delivery count and pending points are written in one state write. The third
+  0.5 m zone. Room state keeps `deliveries: [{ pieceId, courierId, at }]`, and the pending
+  points are written **in the same state write**. A delivery whose `pieceId` is already listed
+  is ignored. On a cold restart, pieces listed there are marked delivered even if the (older)
+  checkpoint shows them carried, so a delivery can never be restored or counted twice.
+- **Drop-to-deny guard:** each hider's `lastDropAt` is kept in memory and in the checkpoint. A
+  catch less than 1 s after that hider dropped a piece still gives the seeker the +1 recovery
+  point. The third
   delivery ends the round through `advance()`'s end-condition check, in timestamp order with
   other deadlines.
 - **Points are staged.** All round points (survival, catches, cheese) are pending in round
-  state and are credited to score (and wallet) only when the round ends with a winner
-  (seeker win, hider timeout win, cheese victory). An aborted round credits nothing. A
-  forfeiting hider's pending points are dropped. A cheese victory credits each hider in play
-  the full survival points of a 180 s seeking phase plus the survival bonus, once, replacing
-  their elapsed-time survival points rather than adding to them.
+  state and are credited to score (and wallet) once, when the round ends:
+  - with a winner (seeker win, hider timeout win, cheese victory), everyone is credited;
+  - when the seeker leaves (grace expired), hiders still in play are credited what they earned
+    so far, without the survival bonus, and the seeker gets nothing;
+  - on a cold abort, nothing is credited.
+  A forfeiting hider's pending points are dropped. A cheese victory credits each hider in play
+  the full 6 survival points plus the bonus, once, replacing their elapsed-time points rather
+  than adding to them.
 - **Views:** home pieces and the delivery count go to everyone. Carriers, dropped pieces and
   drop positions go only to recipients who may see hiders (`viewFor()`), never to restricted
   spectators.
@@ -492,13 +502,20 @@ Nothing else needs to change.
 
 - **State:** per player `score`, `wallet` (≤ 15) and `reservations` (items reserved for the next
   round, already paid). Purchases and wallet changes are written on change (a few per round).
-- **Order at round end:** stage → credit (D17) → catch-up coins for the losing side (if there is
-  a winner) → open the shop. All of this happens in the same `advance()` step that enters the
-  results phase, so catch-up coins are always spendable in that shop.
+- **Order at round end:** stage → credit (D17) → participation coins (+2 to every player who
+  took part as seeker or hider, ghosts included; none on a cold abort) → fix leaders if the
+  rotation just completed → open the shop. All of this happens in the same `advance()` step
+  that enters the results phase, so participation coins are always spendable in that shop.
+  Participation coins replace the earlier "losing side" bonus. The simulation showed the
+  losing side is usually the hiders at 4 players and the seeker at 10, so a side-based bonus
+  would always feed the same role.
 - **Buying:** `buy {item}` is validated by the pure `shop.ts`:
   - the expected next-round role (results phase) or the actual seeker role (own hiding phase);
-  - the price with the surcharge, `ceil(price × 1.5)` for every player whose score equals the
-    top score;
+  - the price with the surcharge, `ceil(price × 1.5)`, for the fixed leaders. Leaders are
+    recomputed only when all current players have the same number of seeker turns (a
+    completed rotation): every player at the top score then. They stay until the next
+    completed rotation, and nobody is a leader before the first one. This stops a mid-rotation
+    lead, which is mostly "who has already been the seeker", from being taxed;
   - the per-item limit, the seeker's 10-coin round cap, and the wallet.
   Coins are taken at once.
 - **Confirm or refund:** at round start, after rotation decides the actual roles, reservations
@@ -514,7 +531,8 @@ Nothing else needs to change.
   radius, against the 0.25 m trap disc. A fast move between two updates cannot tunnel through.
   On trigger: `heldUntil = now + 4 s`, D5 rejects position changes until then (corrections),
   a disguise ends, and the seeker gets a marker via `viewFor()`. Ghost pranks may pick an armed
-  trap as a random target and disarm it.
+  trap as a random target and disarm it, but each ghost can disarm at most one trap per round.
+  After that, traps leave that ghost's candidate set.
 - **Popper:** a straight throw along the seeker's facing to the first box hit or 10 m, landing
   on the floor below. The 0.6 s flight is broadcast to everyone. The pop comes 1 s after landing
   (an in-memory timer; the round is active) and is subject to the use-window recheck. It then
@@ -526,6 +544,19 @@ Nothing else needs to change.
   the game design document and will get their own change.
 - **Persistence:** score and wallet die with the room. Persistent cosmetics with accounts are a
   later idea.
+
+### D19. Seeking length and normalized survival points
+A simulation of 5,000 full rotations per variant (see the game design document, «Баланс и
+теория игр») showed the seeker winning 85% of rounds at 4 players but only 29% at 10, with a
+fixed 180 s search. The seeking length therefore scales with the number of players in the round
+at its start: 100 s for 2-3, 110 s for 4, then linear to 210 s for 10 (4: 110, 5: 125, 6: 145,
+7: 160, 8: 175, 9: 195, 10: 210, rounded to 5 s). These are playtest-tuned constants in
+`constants.ts`.
+
+So that points mean the same at any length, a hider earns 1 survival point per full sixth of
+the seeking phase (maximum 6), plus the 2-point survival bonus. A cheese victory always
+credits the full 6 + 2. The length is fixed at round start: players who join or leave later
+do not change it.
 
 ## Risks / Trade-offs
 
@@ -557,8 +588,8 @@ Nothing else needs to change.
   10 s per-ghost and 3 s room-wide cooldowns, object locks, no player targeting. Ghosts can
   still roughly hint at an area; that is accepted as part of the social fun. Review at the
   playtest.
-- [Economy snowballs to the leader] → score and wallet are separate, the leader pays +50%,
-  the losing side gets catch-up coins, the wallet is capped at 15, items last one round, and
+- [Economy snowballs to the leader] → score and wallet are separate, the leader (fixed only
+  after equal seeker turns) pays +50%, everyone who took part gets participation coins, the wallet is capped at 15, items last one round, and
   the seeker spends at most 10 per round. Watch at the playtest.
 - [Cheese victory too easy or impossible] → 3 pieces, 8 spots, 8 m hole distance, 75% carry
   speed and an 8 s crumb trail are constants tuned at the playtest.

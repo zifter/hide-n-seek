@@ -72,6 +72,10 @@ left untouched for 20 seconds after a drop SHALL return to its spot. A pickup ca
 - **WHEN** the seeker catches a hider carrying cheese
 - **THEN** the cheese drops at that spot and the seeker's catch counts as a cheese recovery
 
+#### Scenario: Drop just before the catch
+- **WHEN** a carrier drops the cheese and is caught 0.6 seconds later
+- **THEN** the seeker still gets the cheese-recovery point, because the drop was less than 1 second before the catch
+
 #### Scenario: Dropped cheese left alone
 - **WHEN** nobody picks up a dropped piece for 20 seconds
 - **THEN** the piece returns to its spawn spot
@@ -90,25 +94,30 @@ left untouched for 20 seconds after a drop SHALL return to its spot. A pickup ca
 
 ### Requirement: Delivering cheese
 A carrier who reaches one of the map's mouse holes SHALL deliver the piece. A delivered piece is
-gone for the rest of the round, and every player sees the delivery count.
+gone for the rest of the round, and every player sees the delivery count. Each piece SHALL count
+at most once per round, also across a server restart.
 
 #### Scenario: Delivery
 - **WHEN** a carrier enters a mouse hole's delivery zone
 - **THEN** the piece counts as delivered and all players see "1 of 3"
 
+#### Scenario: Restart right after a delivery
+- **WHEN** the room server restarts after a delivery but before the next position checkpoint, which still shows the piece as carried
+- **THEN** the piece stays delivered, it is not restored as carried, and its points are not counted again
+
 ### Requirement: Cheese rewards
 For each delivered piece, the courier SHALL get 3 points (and no team point for that piece), and
-every other hider in play 1 point. These points SHALL stay pending and count only if the round
-ends with a winner. A forfeiting hider loses their pending points. The courier also gets one
-disguise charge at once.
+every other hider in play 1 point. These points SHALL stay pending until the round ends and
+are credited by the normal scoring rules. A forfeiting hider loses their pending points. The
+courier also gets one disguise charge at once.
 
 #### Scenario: Second piece delivered
 - **WHEN** a hider delivers the second piece while two other hiders are in play and one is a ghost
 - **THEN** the courier gets 3 pending points and one disguise charge, the two hiders in play get 1 pending point each, and the ghost gets nothing
 
-#### Scenario: Aborted round
-- **WHEN** a hider delivers a piece and the round is later aborted because the seeker left
-- **THEN** nobody gets any cheese points
+#### Scenario: Seeker leaves after a delivery
+- **WHEN** a hider delivers a piece and the seeker's grace period later expires
+- **THEN** the round ends with no winner, and the hiders in play keep their cheese points
 
 #### Scenario: Courier forfeits
 - **WHEN** a courier delivers a piece and later their grace period expires
@@ -122,7 +131,7 @@ seeking phase, once, so stalling is never better than delivering. The seeker get
 #### Scenario: Third piece delivered early
 - **WHEN** the third piece is delivered 60 seconds into seeking
 - **THEN** the round ends at once as a cheese victory
-- **AND** each hider in play gets the full survival points of a 180-second seeking phase plus the survival bonus, exactly once
+- **AND** each hider in play gets the full 6 survival points plus the survival bonus, exactly once, whatever the seeking length
 
 ### Requirement: Cheese and restricted spectators
 Restricted spectators SHALL see only pieces lying at their spots and the delivery count. They

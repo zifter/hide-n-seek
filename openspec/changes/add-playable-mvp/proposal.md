@@ -20,7 +20,7 @@ results) on a gray-box map. Art, sound and extra mechanics come after that.
   fixed rate, and clients interpolate remote players. A 30-second reconnect grace period
   keeps the player's slot. Each player only receives the state their role may see.
 - Server-run rounds: seeker rotation, a 30-second hiding phase (seeker blinded and frozen), a
-  180-second seeking phase, win conditions, per-round and cumulative scoring (provisional values), and a results
+  seeking phase that scales with player count (110 s at 4 players to 210 s at 10, playtest-tuned), win conditions, per-round and cumulative scoring (provisional values), and a results
   screen. Deadlines fire from one server alarm. Disconnects, forfeits, seeker loss and
   all-offline rooms have defined outcomes.
 - Catching: the seeker catches up close by swinging a net (left mouse button or E on desktop, a
@@ -44,7 +44,8 @@ results) on a gray-box map. Art, sound and extra mechanics come after that.
 - Room economy: points also fill a coin wallet (capped at 15) that is spent in a shop on the
   results screen and during the seeker's hiding phase. The first version sells a mousetrap and
   a popper to the seeker and a spare disguise charge to hiders. Anti-snowball rules apply: the
-  leader pays +50%, the losing side gets catch-up coins, and there are per-round limits.
+  leader (fixed after equal seeker turns) pays +50%, everyone who took part gets +2
+  participation coins, and there are per-round limits.
   Everything lives per room and evening, with no accounts.
 - Gray-box map: one small two-floor "grandma's house" made of boxes and stairs, defined once as
   shared data and used for client collision and server line-of-sight checks.
@@ -78,7 +79,7 @@ plan features.
   visible flaw, who sees what, and catching disguised hiders.
 - `cheese-heist`: cheese placement, pickup, carrying, dropping, delivery, rewards and cheese
   victory.
-- `room-economy`: score and wallet, shop windows, items and limits, leader surcharge, catch-up
+- `room-economy`: score and wallet, shop windows, items and limits, leader surcharge, participation
   coins, mousetrap, popper and spare charge.
 - `ghost-spectators`: what caught players can do (including object pranks and their limits) and
   who can see them.
@@ -113,7 +114,8 @@ None (no existing specs).
 - Game name Nooks (Russian «Норки»), hostname `nooks.zifter.dev`.
 - License: MIT (added in this PR).
 
-- Hiding phase 30 s, seeking 180 s (a round is 3.5 minutes plus results).
+- Hiding phase 30 s. Seeking scales with player count, from 100-110 s (2-4 players) to 210 s
+  (10), with survival points normalized to 6 for a full survival (design D19).
 - Disguise and ghost pranks are part of the first playable version (owner decision).
 - Cheese heist is in the first playable version. The owner has **not yet decided** whether the
   basic economy (wallet, shop, mousetrap, popper, spare charge) ships now or in v1.1. It is a

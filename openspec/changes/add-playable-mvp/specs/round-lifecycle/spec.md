@@ -94,12 +94,17 @@ and a countdown.
 - **THEN** the server rejects it
 
 ### Requirement: Seeking phase
-After the hiding phase, the server SHALL start a 180-second seeking phase in which the seeker
-can move and catch hiders.
+After the hiding phase, the server SHALL start a seeking phase whose length depends on the
+players in the round: 100 s for 2-3, 110 s for 4, rising evenly to 210 s for 10 (playtest-tuned
+constants). The seeker can move and catch hiders.
 
 #### Scenario: Hiding phase ends
-- **WHEN** the 30-second hiding phase deadline passes
-- **THEN** all clients switch to the seeking phase with a 180-second countdown
+- **WHEN** the 30-second hiding phase deadline passes in a round with 10 players
+- **THEN** all clients switch to the seeking phase with a 210-second countdown
+
+#### Scenario: Four players
+- **WHEN** a round starts with 4 players
+- **THEN** the seeking phase lasts 110 seconds
 - **AND** the seeker's view is restored and movement is allowed
 
 ### Requirement: Disconnected players during a round
@@ -153,32 +158,58 @@ period at the deadline count as in play.
 - **THEN** the round ends and the remaining hiders, including any in their grace period, are announced as winners
 
 ### Requirement: Aborted rounds
-A round still running SHALL be aborted with no winner and no points when the seeker's grace
-period expires. Everyone going offline aborts the round only through that seeker expiry; if
-earlier hider forfeits already ended the round, that outcome stands.
+A round still running SHALL end with no winner when the seeker's grace period expires. The
+seeker gets nothing, and hiders still in play keep the points they earned up to then, with no
+survival bonus. Everyone going offline ends the round only through that seeker expiry; if earlier
+forfeits already ended it, that outcome stands.
 After an aborted round, the room goes to the results screen, or to the lobby if nobody is left.
 
 #### Scenario: Seeker leaves
-- **WHEN** the seeker's grace period expires during a round
-- **THEN** the round ends with no winner and no points for anyone
+- **WHEN** the seeker's grace period expires halfway through seeking, after one cheese delivery
+- **THEN** the round ends with no winner, the seeker gets nothing, and the hiders in play keep their survival points so far and their cheese points, without the survival bonus
 
 #### Scenario: Everyone goes offline
 - **WHEN** the seeker and both hiders disconnect at 20.0 s into seeking and none returns, so every grace ends at 50.0 s
-- **THEN** the round ends at 50.0 s with no winner and no points, whichever expiry applies first by join order (seeker abort, or all hiders forfeiting with no catch)
+- **THEN** the round ends at 50.0 s with no winner, whichever expiry applies first by join order; hiders who forfeited first get nothing, and hiders still in play when the seeker's expiry applies keep their points so far
 - **AND** the room returns to the lobby state with no players, and the room expiry timer runs
 
 #### Scenario: Hiders time out before the seeker
 - **WHEN** both hiders disconnect at 20.0 s, the seeker at 25.0 s, one hider was caught at 10.0 s, and nobody returns
 - **THEN** at 50.0 s the last hider forfeits and the round ends as a seeker win, and the seeker's expiry at 55.0 s only removes the seeker
 
+### Requirement: Simultaneous player events
+The server SHALL handle player events one at a time in the order they reach it, applying passed
+deadlines before each one. Events that land in the same server step are ordered by arrival. The
+first event changes the state that the next one sees.
+
+#### Scenario: Delivery and catch in the same instant
+- **WHEN** a carrier's move into a mouse hole reaches the server just before a swing that would catch them resolves
+- **THEN** the piece is delivered first, and the swing then catches a hider who carries nothing, so there is no cheese-recovery point
+
+#### Scenario: Catch first
+- **WHEN** the swing resolution is handled before the carrier's move into the hole
+- **THEN** the carrier is caught, the cheese drops, and the later move is ignored because the player is now a ghost
+
+#### Scenario: Trap and catch together
+- **WHEN** a hider triggers a mousetrap with the same move that ends inside a resolving swing
+- **THEN** the trap triggers first, and the catch then applies to the held hider
+
 ### Requirement: Scoring
-Hiders SHALL earn 1 point per full 30 s of seeking survived and 2 for surviving to the end. The
-seeker SHALL earn 3 per hider caught, 2 if every hider was caught, and 1 per carrier caught with
-cheese. Cheese rewards are in cheese-heist. Scores add up in the room.
+Hiders SHALL earn 1 point per full sixth of the seeking phase survived (6 for all of it,
+at any length) and 2 for surviving to the end. The seeker SHALL earn 3 per hider caught, 2 if
+all were caught, and 1 per carrier caught with cheese. Cheese rewards are in cheese-heist.
 
 #### Scenario: Hider caught after 95 seconds
-- **WHEN** a hider is caught 95 seconds into the seeking phase
-- **THEN** that hider earns 3 points for the round
+- **WHEN** a hider is caught 95 seconds into a 210-second seeking phase (sixths of 35 s)
+- **THEN** that hider earns 2 points for the round
+
+#### Scenario: Same time, shorter phase
+- **WHEN** a hider is caught 95 seconds into a 110-second seeking phase
+- **THEN** that hider earns 5 points for the round
+
+#### Scenario: Full survival at any length
+- **WHEN** a hider survives a 110-second seeking phase, and another survives a 210-second one
+- **THEN** each earns 6 survival points plus the 2-point bonus
 
 #### Scenario: Seeker catches all three hiders
 - **WHEN** the seeker catches all 3 hiders

@@ -25,13 +25,18 @@ coins; points beyond that go to the score only. Both exist only in the room, wit
 - **WHEN** a player with 14 coins is credited 3 points
 - **THEN** the wallet becomes 15 and the score grows by 3
 
-### Requirement: Catch-up coins come before the shop
-When a round ends with a winner, every player on the losing side SHALL get 2 coins (wallet only)
-as the results screen opens, before the shop opens. After a round with no winner, nobody gets them.
+### Requirement: Participation coins come before the shop
+When a round ends and the results screen opens, every player who took part in it as seeker or
+hider (ghosts included, restricted spectators not) SHALL get 2 coins (wallet only), before the
+shop opens. A cold-aborted round gives none.
 
-#### Scenario: Hiders lost
-- **WHEN** the seeker caught everyone
-- **THEN** each player who was a hider gets 2 coins when the results screen opens and can spend them right away
+#### Scenario: Round ends
+- **WHEN** a round with a seeker and three hiders ends, whoever won
+- **THEN** all four players get 2 coins when the results screen opens and can spend them right away
+
+#### Scenario: Late joiner
+- **WHEN** a player watched the round as a restricted spectator
+- **THEN** they get no participation coins for it
 
 ### Requirement: Shop timing and reservations
 On the results screen every player SHALL be able to reserve items for their expected next-round
@@ -76,15 +81,20 @@ SHALL spend at most 10 coins per round. The server SHALL enforce prices and limi
 - **THEN** the server rejects the purchase
 
 ### Requirement: Leader pays more
-Every player whose evening score equals the highest score SHALL pay 50% more for every item,
-rounded up. Ties at the top all pay the higher price.
+The leader SHALL pay 50% more for every item, rounded up. Leaders are fixed only when every
+player has had the same number of seeker turns, as those with the top score then (ties all
+count), and stay until the next such point. Before the first one, nobody pays more.
+
+#### Scenario: Mid-rotation lead does not count
+- **WHEN** a player leads only because they just had their seeker turn and others have not
+- **THEN** they pay normal prices until everyone has had the same number of seeker turns
 
 #### Scenario: Leader buys a mousetrap
-- **WHEN** the current leader buys a mousetrap
+- **WHEN** the leader fixed at the last completed rotation buys a mousetrap
 - **THEN** it costs 6 coins instead of 4
 
 #### Scenario: Two leaders
-- **WHEN** two players share the top score
+- **WHEN** two players share the top score at a completed rotation
 - **THEN** both pay 6 coins for a mousetrap
 
 ### Requirement: Mousetrap
@@ -108,6 +118,10 @@ disguise ends) and the seeker sees a marker. The trap then disappears.
 #### Scenario: Ghost disarms a trap
 - **WHEN** a ghost prank picks an armed mousetrap as its target
 - **THEN** the trap snaps shut harmlessly and disappears
+
+#### Scenario: Second trap for the same ghost
+- **WHEN** a ghost that already disarmed a trap this round pranks near another armed trap
+- **THEN** the second trap is not a possible target for that ghost, and the prank picks another object or nothing
 
 ### Requirement: Popper
 The seeker SHALL throw a popper up to 10 m ahead. Its flight is visible to every player. One
