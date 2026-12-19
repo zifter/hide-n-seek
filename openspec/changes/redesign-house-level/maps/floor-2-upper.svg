@@ -1,0 +1,346 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1008.4" height="880" viewBox="0 0 1008.4 880" font-family="Helvetica, Arial, sans-serif"><style>text{paint-order:stroke;stroke:#fff;stroke-width:2.6px;stroke-linejoin:round} text.nh{stroke:none}</style>
+<defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#8c7a5b" stroke-width="1.2"/></pattern>
+  <pattern id="eave" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><line x1="0" y1="0" x2="0" y2="8" stroke="#7f5fbf" stroke-width="1"/></pattern>
+  <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#0c8599"/></marker>
+  <marker id="arrg" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2b8a3e"/></marker></defs>
+<rect x="0" y="0" width="1008.4" height="880" fill="#ffffff"/>
+<text x="10" y="26" font-size="18" font-weight="bold">Upper floor (y = 3.0 m) — tier M+</text>
+<line x1="19.2" y1="40.0" x2="19.2" y2="526.4" stroke="#d8d8d8" stroke-width="1"/>
+<line x1="51.2" y1="40.0" x2="51.2" y2="526.4" stroke="#f0f0f0" stroke-width="1"/>
+<line x1="83.2" y1="40.0" x2="83.2" y2="526.4" stroke="#f0f0f0" stroke-width="1"/>
+<line x1="115.2" y1="40.0" x2="115.2" y2="526.4" stroke="#f0f0f0" stroke-width="1"/>
+<line x1="147.2" y1="40.0" x2="147.2" y2="526.4" stroke="#f0f0f0" stroke-width="1"/>
+<line x1="179.2" y1="40.0" x2="179.2" y2="526.4" stroke="#d8d8d8" stroke-width="1"/>
+<line x1="211.2" y1="40.0" x2="211.2" y2="526.4" stroke="#f0f0f0" stroke-width="1"/>
+<line x1="243.2" y1="40.0" x2="243.2" y2="526.4" stroke="#f0f0f0" stroke-width="1"/>
+<line x1="275.2" y1="40.0" x2="275.2" y2="526.4" stroke="#f0f0f0" stroke-width="1"/>
+<line x1="307.2" y1="40.0" x2="307.2" y2="526.4" stroke="#f0f0f0" stroke-width="1"/>
+<line x1="339.2" y1="40.0" x2="339.2" y2="526.4" stroke="#d8d8d8" stroke-width="1"/>
+<line x1="371.2" y1="40.0" x2="371.2" y2="526.4" stroke="#f0f0f0" stroke-width="1"/>
+<line x1="403.2" y1="40.0" x2="403.2" y2="526.4" stroke="#f0f0f0" stroke-width="1"/>
+<line x1="435.2" y1="40.0" x2="435.2" y2="526.4" stroke="#f0f0f0" stroke-width="1"/>
+<line x1="467.2" y1="40.0" x2="467.2" y2="526.4" stroke="#f0f0f0" stroke-width="1"/>
+<line x1="499.2" y1="40.0" x2="499.2" y2="526.4" stroke="#d8d8d8" stroke-width="1"/>
+<line x1="531.2" y1="40.0" x2="531.2" y2="526.4" stroke="#f0f0f0" stroke-width="1"/>
+<line x1="563.2" y1="40.0" x2="563.2" y2="526.4" stroke="#f0f0f0" stroke-width="1"/>
+<line x1="595.2" y1="40.0" x2="595.2" y2="526.4" stroke="#f0f0f0" stroke-width="1"/>
+<line x1="627.2" y1="40.0" x2="627.2" y2="526.4" stroke="#f0f0f0" stroke-width="1"/>
+<line x1="659.2" y1="40.0" x2="659.2" y2="526.4" stroke="#d8d8d8" stroke-width="1"/>
+<line x1="0.0" y1="59.2" x2="678.4" y2="59.2" stroke="#f0f0f0" stroke-width="1"/>
+<line x1="0.0" y1="91.2" x2="678.4" y2="91.2" stroke="#f0f0f0" stroke-width="1"/>
+<line x1="0.0" y1="123.2" x2="678.4" y2="123.2" stroke="#f0f0f0" stroke-width="1"/>
+<line x1="0.0" y1="155.2" x2="678.4" y2="155.2" stroke="#d8d8d8" stroke-width="1"/>
+<line x1="0.0" y1="187.2" x2="678.4" y2="187.2" stroke="#f0f0f0" stroke-width="1"/>
+<line x1="0.0" y1="219.2" x2="678.4" y2="219.2" stroke="#f0f0f0" stroke-width="1"/>
+<line x1="0.0" y1="251.2" x2="678.4" y2="251.2" stroke="#f0f0f0" stroke-width="1"/>
+<line x1="0.0" y1="283.2" x2="678.4" y2="283.2" stroke="#f0f0f0" stroke-width="1"/>
+<line x1="0.0" y1="315.2" x2="678.4" y2="315.2" stroke="#d8d8d8" stroke-width="1"/>
+<line x1="0.0" y1="347.2" x2="678.4" y2="347.2" stroke="#f0f0f0" stroke-width="1"/>
+<line x1="0.0" y1="379.2" x2="678.4" y2="379.2" stroke="#f0f0f0" stroke-width="1"/>
+<line x1="0.0" y1="411.2" x2="678.4" y2="411.2" stroke="#f0f0f0" stroke-width="1"/>
+<line x1="0.0" y1="443.2" x2="678.4" y2="443.2" stroke="#f0f0f0" stroke-width="1"/>
+<line x1="0.0" y1="475.2" x2="678.4" y2="475.2" stroke="#d8d8d8" stroke-width="1"/>
+<line x1="0.0" y1="507.2" x2="678.4" y2="507.2" stroke="#f0f0f0" stroke-width="1"/>
+<text x="19.2" y="540.4" font-size="10" fill="#999" text-anchor="middle">x=-10</text>
+<text x="179.2" y="540.4" font-size="10" fill="#999" text-anchor="middle">x=-5</text>
+<text x="339.2" y="540.4" font-size="10" fill="#999" text-anchor="middle">x=0</text>
+<text x="499.2" y="540.4" font-size="10" fill="#999" text-anchor="middle">x=5</text>
+<text x="659.2" y="540.4" font-size="10" fill="#999" text-anchor="middle">x=10</text>
+<text x="682" y="155.2" font-size="10" fill="#999">z=-5</text>
+<text x="682" y="315.2" font-size="10" fill="#999">z=0</text>
+<text x="682" y="475.2" font-size="10" fill="#999">z=5</text>
+<rect x="19.2" y="59.2" width="288.0" height="224.0" fill="none" stroke="#e5e5e5" stroke-dasharray="4 4"/>
+<rect x="19.2" y="283.2" width="128.0" height="112.0" fill="none" stroke="#e5e5e5" stroke-dasharray="4 4"/>
+<rect x="19.2" y="395.2" width="128.0" height="112.0" fill="none" stroke="#e5e5e5" stroke-dasharray="4 4"/>
+<rect x="147.2" y="283.2" width="160.0" height="224.0" fill="none" stroke="#e5e5e5" stroke-dasharray="4 4"/>
+<rect x="307.2" y="59.2" width="352.0" height="224.0" fill="none" stroke="#e5e5e5" stroke-dasharray="4 4"/>
+<rect x="307.2" y="283.2" width="192.0" height="224.0" fill="none" stroke="#e5e5e5" stroke-dasharray="4 4"/>
+<rect x="499.2" y="283.2" width="160.0" height="224.0" fill="none" stroke="#e5e5e5" stroke-dasharray="4 4"/>
+<rect x="147.2" y="283.2" width="160.0" height="224.0" fill="#eef4fb" stroke="#333" stroke-width="5" />
+<rect x="19.2" y="283.2" width="128.0" height="224.0" fill="#eef4fb" stroke="#333" stroke-width="5" />
+<rect x="19.2" y="59.2" width="192.0" height="224.0" fill="#eef4fb" stroke="#333" stroke-width="5" />
+<rect x="211.2" y="59.2" width="256.0" height="224.0" fill="#eef4fb" stroke="#333" stroke-width="5" />
+<rect x="307.2" y="283.2" width="160.0" height="224.0" fill="#eef4fb" stroke="#333" stroke-width="5" />
+<rect x="265.6" y="344.0" width="38.4" height="144.0" fill="#dee2e6" stroke="#495057" stroke-width="1.5"/>
+<line x1="265.6" y1="353.6" x2="304.0" y2="353.6" stroke="#868e96" stroke-width="0.8"/>
+<line x1="265.6" y1="363.2" x2="304.0" y2="363.2" stroke="#868e96" stroke-width="0.8"/>
+<line x1="265.6" y1="372.8" x2="304.0" y2="372.8" stroke="#868e96" stroke-width="0.8"/>
+<line x1="265.6" y1="382.4" x2="304.0" y2="382.4" stroke="#868e96" stroke-width="0.8"/>
+<line x1="265.6" y1="392.0" x2="304.0" y2="392.0" stroke="#868e96" stroke-width="0.8"/>
+<line x1="265.6" y1="401.6" x2="304.0" y2="401.6" stroke="#868e96" stroke-width="0.8"/>
+<line x1="265.6" y1="411.2" x2="304.0" y2="411.2" stroke="#868e96" stroke-width="0.8"/>
+<line x1="265.6" y1="420.8" x2="304.0" y2="420.8" stroke="#868e96" stroke-width="0.8"/>
+<line x1="265.6" y1="430.4" x2="304.0" y2="430.4" stroke="#868e96" stroke-width="0.8"/>
+<line x1="265.6" y1="440.0" x2="304.0" y2="440.0" stroke="#868e96" stroke-width="0.8"/>
+<line x1="265.6" y1="449.6" x2="304.0" y2="449.6" stroke="#868e96" stroke-width="0.8"/>
+<line x1="265.6" y1="459.2" x2="304.0" y2="459.2" stroke="#868e96" stroke-width="0.8"/>
+<line x1="265.6" y1="468.8" x2="304.0" y2="468.8" stroke="#868e96" stroke-width="0.8"/>
+<line x1="265.6" y1="478.4" x2="304.0" y2="478.4" stroke="#868e96" stroke-width="0.8"/>
+<line x1="284.8" y1="478.4" x2="284.8" y2="353.6" stroke="#212529" stroke-width="1.5" marker-end="url(#arr)"/>
+<text x="307.0" y="416.0" font-size="9" fill="#212529" transform="rotate(90 307.0 416.0)">Main stair 0→3 m</text>
+<rect x="147.2" y="321.6" width="38.4" height="144.0" fill="#dee2e6" stroke="#495057" stroke-width="1.5"/>
+<line x1="147.2" y1="336.0" x2="185.6" y2="336.0" stroke="#868e96" stroke-width="0.8"/>
+<line x1="147.2" y1="350.4" x2="185.6" y2="350.4" stroke="#868e96" stroke-width="0.8"/>
+<line x1="147.2" y1="364.8" x2="185.6" y2="364.8" stroke="#868e96" stroke-width="0.8"/>
+<line x1="147.2" y1="379.2" x2="185.6" y2="379.2" stroke="#868e96" stroke-width="0.8"/>
+<line x1="147.2" y1="393.6" x2="185.6" y2="393.6" stroke="#868e96" stroke-width="0.8"/>
+<line x1="147.2" y1="408.0" x2="185.6" y2="408.0" stroke="#868e96" stroke-width="0.8"/>
+<line x1="147.2" y1="422.4" x2="185.6" y2="422.4" stroke="#868e96" stroke-width="0.8"/>
+<line x1="147.2" y1="436.8" x2="185.6" y2="436.8" stroke="#868e96" stroke-width="0.8"/>
+<line x1="147.2" y1="451.2" x2="185.6" y2="451.2" stroke="#868e96" stroke-width="0.8"/>
+<line x1="166.4" y1="456.0" x2="166.4" y2="331.2" stroke="#212529" stroke-width="1.5" marker-end="url(#arr)"/>
+<text x="188.6" y="393.6" font-size="9" fill="#212529" transform="rotate(90 188.6 393.6)">Attic stair 3→6 m</text>
+<rect x="188.8" y="488.0" width="32.0" height="16.0" fill="#c9b48f" stroke="#5c4a2e" stroke-width="1"/>
+<text x="204.8" y="496.0" font-size="8.5" text-anchor="middle" dominant-baseline="middle" fill="#1a1a1a">Linen chest</text>
+<rect x="193.6" y="284.8" width="19.2" height="12.8" fill="#c9b48f" stroke="#5c4a2e" stroke-width="1" stroke-dasharray="3 2" fill-opacity="0.45"/>
+<text x="203.2" y="291.2" font-size="8.5" text-anchor="middle" dominant-baseline="middle" fill="#1a1a1a">Fern</text>
+<rect x="188.8" y="411.2" width="16.0" height="16.0" fill="#c9b48f" stroke="#5c4a2e" stroke-width="1"/>
+<circle cx="204.8" cy="411.2" r="4" fill="#c92a2a"/>
+<text x="196.8" y="419.2" font-size="8.5" text-anchor="middle" dominant-baseline="middle" fill="#1a1a1a">Chair</text>
+<rect x="188.8" y="430.4" width="16.0" height="25.6" fill="#a88a5c" stroke="#5c4a2e" stroke-width="1" stroke-dasharray="3 2" fill-opacity="0.45"/>
+<text x="196.8" y="443.2" font-size="8.5" text-anchor="middle" dominant-baseline="middle" fill="#1a1a1a">Photos</text>
+<rect x="264.0" y="344.0" width="1.6" height="144.0" fill="#7a6040" stroke="#5c4a2e" stroke-width="1"/>
+<rect x="185.6" y="321.6" width="1.6" height="144.0" fill="#7a6040" stroke="#5c4a2e" stroke-width="1"/>
+<rect x="22.4" y="289.6" width="25.6" height="57.6" fill="#c9b48f" stroke="#5c4a2e" stroke-width="1"/>
+<text x="22.4" y="287.6" font-size="11">★</text>
+<text x="35.2" y="318.4" font-size="8.5" text-anchor="middle" dominant-baseline="middle" fill="#1a1a1a" transform="rotate(-90 35.2 318.4)">Claw-foot tub</text>
+<rect x="22.4" y="352.0" width="16.0" height="24.0" fill="#7a6040" stroke="#5c4a2e" stroke-width="1"/>
+<line x1="27.7" y1="352.0" x2="27.7" y2="376.0" stroke="#fff" stroke-width="1"/>
+<line x1="33.1" y1="352.0" x2="33.1" y2="376.0" stroke="#fff" stroke-width="1"/>
+<text x="30.4" y="364.0" font-size="8.5" text-anchor="middle" dominant-baseline="middle" fill="#1a1a1a">Bath salts</text>
+<rect x="22.4" y="379.2" width="19.2" height="19.2" fill="#c9b48f" stroke="#5c4a2e" stroke-width="1"/>
+<text x="32.0" y="388.8" font-size="8.5" text-anchor="middle" dominant-baseline="middle" fill="#1a1a1a">WC</text>
+<rect x="128.0" y="331.2" width="16.0" height="16.0" fill="#a88a5c" stroke="#5c4a2e" stroke-width="1" stroke-dasharray="3 2" fill-opacity="0.45"/>
+<text x="136.0" y="339.2" font-size="8.5" text-anchor="middle" dominant-baseline="middle" fill="#1a1a1a">Sink</text>
+<rect x="89.6" y="284.8" width="32.0" height="4.8" fill="#7a6040" stroke="#5c4a2e" stroke-width="1" stroke-dasharray="1 2" fill-opacity="0.25"/>
+<text x="105.6" y="287.2" font-size="8.5" text-anchor="middle" dominant-baseline="middle" fill="#1a1a1a">Towels</text>
+<rect x="64.0" y="481.6" width="19.2" height="19.2" fill="#c9b48f" stroke="#5c4a2e" stroke-width="1"/>
+<text x="73.6" y="491.2" font-size="8.5" text-anchor="middle" dominant-baseline="middle" fill="#1a1a1a">Hamper</text>
+<rect x="57.6" y="360.0" width="12.8" height="12.8" fill="#e3d9c6" stroke="#5c4a2e" stroke-width="1"/>
+<rect x="108.8" y="331.2" width="12.8" height="12.8" fill="#c9b48f" stroke="#5c4a2e" stroke-width="1" stroke-dasharray="3 2" fill-opacity="0.45"/>
+<circle cx="121.6" cy="331.2" r="4" fill="#c92a2a"/>
+<text x="115.2" y="337.6" font-size="8.5" text-anchor="middle" dominant-baseline="middle" fill="#1a1a1a">Stool</text>
+<rect x="22.4" y="62.4" width="48.0" height="22.4" fill="#a88a5c" stroke="#5c4a2e" stroke-width="1" stroke-dasharray="3 2" fill-opacity="0.45"/>
+<text x="22.4" y="60.4" font-size="11">★</text>
+<text x="46.4" y="73.6" font-size="8.5" text-anchor="middle" dominant-baseline="middle" fill="#1a1a1a">Sewing machine</text>
+<rect x="51.2" y="91.2" width="12.8" height="12.8" fill="#c9b48f" stroke="#5c4a2e" stroke-width="1" stroke-dasharray="3 2" fill-opacity="0.45"/>
+<rect x="179.2" y="72.0" width="12.8" height="12.8" fill="#7a6040" stroke="#5c4a2e" stroke-width="1"/>
+<text x="185.6" y="78.4" font-size="8.5" text-anchor="middle" dominant-baseline="middle" fill="#1a1a1a">Dress form</text>
+<rect x="99.2" y="219.2" width="64.0" height="12.8" fill="#a88a5c" stroke="#5c4a2e" stroke-width="1" stroke-dasharray="3 2" fill-opacity="0.45"/>
+<text x="131.2" y="225.6" font-size="8.5" text-anchor="middle" dominant-baseline="middle" fill="#1a1a1a">Ironing board</text>
+<rect x="84.8" y="219.2" width="12.8" height="12.8" fill="#c9b48f" stroke="#5c4a2e" stroke-width="1"/>
+<circle cx="97.6" cy="219.2" r="4" fill="#c92a2a"/>
+<text x="91.2" y="225.6" font-size="8.5" text-anchor="middle" dominant-baseline="middle" fill="#1a1a1a">Basket</text>
+<rect x="25.6" y="180.8" width="16.0" height="16.0" fill="#e3d9c6" stroke="#5c4a2e" stroke-width="1"/>
+<text x="33.6" y="188.8" font-size="8.5" text-anchor="middle" dominant-baseline="middle" fill="#1a1a1a">Yarn</text>
+<rect x="25.6" y="206.4" width="16.0" height="16.0" fill="#e3d9c6" stroke="#5c4a2e" stroke-width="1"/>
+<text x="33.6" y="214.4" font-size="8.5" text-anchor="middle" dominant-baseline="middle" fill="#1a1a1a">Yarn</text>
+<rect x="89.6" y="60.8" width="57.6" height="14.4" fill="#7a6040" stroke="#5c4a2e" stroke-width="1"/>
+<line x1="89.6" y1="65.6" x2="147.2" y2="65.6" stroke="#fff" stroke-width="1"/>
+<line x1="89.6" y1="70.4" x2="147.2" y2="70.4" stroke="#fff" stroke-width="1"/>
+<text x="118.4" y="68.0" font-size="8.5" text-anchor="middle" dominant-baseline="middle" fill="#1a1a1a">Bookcase</text>
+<rect x="172.8" y="155.2" width="25.6" height="25.6" fill="#c9b48f" stroke="#5c4a2e" stroke-width="1"/>
+<text x="185.6" y="168.0" font-size="8.5" text-anchor="middle" dominant-baseline="middle" fill="#1a1a1a">Armchair</text>
+<rect x="28.8" y="241.6" width="28.8" height="28.8" fill="#e3d9c6" stroke="#5c4a2e" stroke-width="1"/>
+<text x="43.2" y="256.0" font-size="8.5" text-anchor="middle" dominant-baseline="middle" fill="#1a1a1a">Fabric</text>
+<rect x="99.2" y="139.2" width="32.0" height="16.0" fill="#c9b48f" stroke="#5c4a2e" stroke-width="1"/>
+<text x="115.2" y="147.2" font-size="8.5" text-anchor="middle" dominant-baseline="middle" fill="#1a1a1a">Trunk</text>
+<rect x="281.6" y="64.0" width="64.0" height="72.0" fill="url(#hatch)" stroke="#5c4a2e" stroke-width="1"/>
+<text x="281.6" y="62.0" font-size="11">★</text>
+<text x="313.6" y="100.0" font-size="8.5" text-anchor="middle" dominant-baseline="middle" fill="#1a1a1a">Brass bed</text>
+<rect x="281.6" y="137.6" width="64.0" height="11.2" fill="#c9b48f" stroke="#5c4a2e" stroke-width="1" stroke-dasharray="3 2" fill-opacity="0.45"/>
+<circle cx="345.6" cy="137.6" r="4" fill="#c92a2a"/>
+<text x="313.6" y="143.2" font-size="8.5" text-anchor="middle" dominant-baseline="middle" fill="#1a1a1a">Bed bench</text>
+<rect x="281.6" y="60.8" width="64.0" height="3.2" fill="#7a6040" stroke="#5c4a2e" stroke-width="1"/>
+<rect x="262.4" y="62.4" width="16.0" height="16.0" fill="#c9b48f" stroke="#5c4a2e" stroke-width="1" stroke-dasharray="3 2" fill-opacity="0.45"/>
+<text x="270.4" y="70.4" font-size="8.5" text-anchor="middle" dominant-baseline="middle" fill="#1a1a1a">Night</text>
+<rect x="262.4" y="80.0" width="12.8" height="11.2" fill="#e3d9c6" stroke="#5c4a2e" stroke-width="1"/>
+<text x="268.8" y="85.6" font-size="8.5" text-anchor="middle" dominant-baseline="middle" fill="#1a1a1a">Books</text>
+<rect x="348.8" y="62.4" width="16.0" height="16.0" fill="#c9b48f" stroke="#5c4a2e" stroke-width="1" stroke-dasharray="3 2" fill-opacity="0.45"/>
+<text x="356.8" y="70.4" font-size="8.5" text-anchor="middle" dominant-baseline="middle" fill="#1a1a1a">Night</text>
+<rect x="214.4" y="168.0" width="32.0" height="38.4" fill="#7a6040" stroke="#5c4a2e" stroke-width="1"/>
+<text x="230.4" y="187.2" font-size="8.5" text-anchor="middle" dominant-baseline="middle" fill="#1a1a1a">Wardrobe</text>
+<rect x="448.0" y="139.2" width="16.0" height="48.0" fill="#a88a5c" stroke="#5c4a2e" stroke-width="1"/>
+<text x="456.0" y="163.2" font-size="8.5" text-anchor="middle" dominant-baseline="middle" fill="#1a1a1a" transform="rotate(-90 456.0 163.2)">Drawers</text>
+<rect x="396.8" y="187.2" width="25.6" height="25.6" fill="#c9b48f" stroke="#5c4a2e" stroke-width="1"/>
+<text x="409.6" y="200.0" font-size="8.5" text-anchor="middle" dominant-baseline="middle" fill="#1a1a1a">Rocker</text>
+<rect x="214.4" y="91.2" width="16.0" height="38.4" fill="#a88a5c" stroke="#5c4a2e" stroke-width="1" stroke-dasharray="3 2" fill-opacity="0.45"/>
+<text x="222.4" y="110.4" font-size="8.5" text-anchor="middle" dominant-baseline="middle" fill="#1a1a1a" transform="rotate(-90 222.4 110.4)">Vanity</text>
+<rect x="233.6" y="104.0" width="12.8" height="12.8" fill="#c9b48f" stroke="#5c4a2e" stroke-width="1" stroke-dasharray="3 2" fill-opacity="0.45"/>
+<circle cx="246.4" cy="104.0" r="4" fill="#c92a2a"/>
+<rect x="307.2" y="254.4" width="19.2" height="19.2" fill="#a88a5c" stroke="#5c4a2e" stroke-width="1"/>
+<line x1="307.2" y1="259.2" x2="326.4" y2="259.2" stroke="#fff" stroke-width="1"/>
+<line x1="307.2" y1="264.0" x2="326.4" y2="264.0" stroke="#fff" stroke-width="1"/>
+<line x1="307.2" y1="268.8" x2="326.4" y2="268.8" stroke="#fff" stroke-width="1"/>
+<text x="316.8" y="264.0" font-size="8.5" text-anchor="middle" dominant-baseline="middle" fill="#1a1a1a">Hat boxes</text>
+<rect x="412.8" y="59.2" width="32.0" height="19.2" fill="#7a6040" stroke="#5c4a2e" stroke-width="1"/>
+<text x="428.8" y="68.8" font-size="8.5" text-anchor="middle" dominant-baseline="middle" fill="#1a1a1a">Chimney</text>
+<rect x="428.8" y="395.2" width="35.2" height="67.2" fill="url(#hatch)" stroke="#5c4a2e" stroke-width="1"/>
+<text x="446.4" y="428.8" font-size="8.5" text-anchor="middle" dominant-baseline="middle" fill="#1a1a1a" transform="rotate(-90 446.4 428.8)">Narrow bed</text>
+<rect x="339.2" y="475.2" width="51.2" height="28.8" fill="#7a6040" stroke="#5c4a2e" stroke-width="1"/>
+<line x1="339.2" y1="484.8" x2="390.4" y2="484.8" stroke="#fff" stroke-width="1"/>
+<line x1="339.2" y1="494.4" x2="390.4" y2="494.4" stroke="#fff" stroke-width="1"/>
+<text x="339.2" y="473.2" font-size="11">★</text>
+<text x="364.8" y="489.6" font-size="8.5" text-anchor="middle" dominant-baseline="middle" fill="#1a1a1a">Dollhouse</text>
+<rect x="393.6" y="481.6" width="12.8" height="12.8" fill="#c9b48f" stroke="#5c4a2e" stroke-width="1"/>
+<circle cx="406.4" cy="481.6" r="4" fill="#c92a2a"/>
+<text x="400.0" y="488.0" font-size="8.5" text-anchor="middle" dominant-baseline="middle" fill="#1a1a1a">Toy box</text>
+<rect x="310.4" y="379.2" width="25.6" height="19.2" fill="#c9b48f" stroke="#5c4a2e" stroke-width="1"/>
+<text x="323.2" y="388.8" font-size="8.5" text-anchor="middle" dominant-baseline="middle" fill="#1a1a1a">Toy chest</text>
+<rect x="403.2" y="321.6" width="28.8" height="12.8" fill="#a88a5c" stroke="#5c4a2e" stroke-width="1"/>
+<text x="417.6" y="328.0" font-size="8.5" text-anchor="middle" dominant-baseline="middle" fill="#1a1a1a">Rocking horse</text>
+<rect x="403.2" y="336.0" width="12.8" height="11.2" fill="#e3d9c6" stroke="#5c4a2e" stroke-width="1"/>
+<text x="409.6" y="341.6" font-size="8.5" text-anchor="middle" dominant-baseline="middle" fill="#1a1a1a">Blocks</text>
+<rect x="313.6" y="443.2" width="25.6" height="38.4" fill="url(#hatch)" stroke="#5c4a2e" stroke-width="1"/>
+<text x="326.4" y="462.4" font-size="8.5" text-anchor="middle" dominant-baseline="middle" fill="#1a1a1a">Pram</text>
+<rect x="451.2" y="315.2" width="12.8" height="57.6" fill="#7a6040" stroke="#5c4a2e" stroke-width="1"/>
+<line x1="455.5" y1="315.2" x2="455.5" y2="372.8" stroke="#fff" stroke-width="1"/>
+<line x1="459.7" y1="315.2" x2="459.7" y2="372.8" stroke="#fff" stroke-width="1"/>
+<text x="457.6" y="344.0" font-size="8.5" text-anchor="middle" dominant-baseline="middle" fill="#1a1a1a" transform="rotate(-90 457.6 344.0)">Toy shelf</text>
+<line x1="147.2" y1="475.2" x2="147.2" y2="504.0" stroke="#fff" stroke-width="7"/>
+<line x1="147.2" y1="475.2" x2="147.2" y2="504.0" stroke="#8b5a2b" stroke-width="3" />
+<line x1="156.8" y1="283.2" x2="188.8" y2="283.2" stroke="#fff" stroke-width="7"/>
+<line x1="156.8" y1="283.2" x2="188.8" y2="283.2" stroke="#8b5a2b" stroke-width="3" />
+<line x1="224.0" y1="283.2" x2="256.0" y2="283.2" stroke="#fff" stroke-width="7"/>
+<line x1="224.0" y1="283.2" x2="256.0" y2="283.2" stroke="#8b5a2b" stroke-width="3" />
+<line x1="307.2" y1="289.6" x2="307.2" y2="328.0" stroke="#fff" stroke-width="7"/>
+<line x1="307.2" y1="289.6" x2="307.2" y2="328.0" stroke="#8b5a2b" stroke-width="3" />
+<line x1="211.2" y1="212.8" x2="211.2" y2="244.8" stroke="#fff" stroke-width="7"/>
+<line x1="211.2" y1="212.8" x2="211.2" y2="244.8" stroke="#8b5a2b" stroke-width="3" />
+<line x1="403.2" y1="283.2" x2="435.2" y2="283.2" stroke="#fff" stroke-width="7"/>
+<line x1="403.2" y1="283.2" x2="435.2" y2="283.2" stroke="#8b5a2b" stroke-width="3" />
+<line x1="64.0" y1="283.2" x2="76.8" y2="283.2" stroke="#fff" stroke-width="7"/>
+<line x1="64.0" y1="283.2" x2="76.8" y2="283.2" stroke="#2b8a3e" stroke-width="4" />
+<rect x="28.8" y="475.2" width="13.4" height="19.2" fill="#fff" stroke="#9c36b5" stroke-width="2.5" stroke-dasharray="2 2"/>
+<line x1="147.2" y1="467.2" x2="185.6" y2="467.2" stroke="#c92a2a" stroke-width="3" />
+<line x1="147.2" y1="467.2" x2="185.6" y2="467.2" stroke="#c92a2a" stroke-width="2" stroke-dasharray="3 3" transform="translate(0 0)"/>
+<rect x="157.4" y="449.2" width="18" height="13" rx="3" fill="#c92a2a"/><text x="166.4" y="459.2" font-size="9" fill="#fff" text-anchor="middle" class="nh">L+</text>
+<rect x="448.0" y="97.6" width="14.1" height="16.0" fill="#fff" stroke="#2b8a3e" stroke-width="2.5" stroke-dasharray="0"/>
+<polyline points="35.2,228.8 451.2,228.8" fill="none" stroke="#e03131" stroke-width="1.2" stroke-dasharray="8 4" opacity="0.7"/>
+<text x="39.2" y="224.8" font-size="9" fill="#e03131">👁 sewing -&gt; bedroom 13 m</text>
+<polyline points="236.8,296.0 236.8,500.8" fill="none" stroke="#e03131" stroke-width="1.2" stroke-dasharray="8 4" opacity="0.7"/>
+<text x="240.8" y="292.0" font-size="9" fill="#e03131">👁 landing over the stairwell</text>
+<circle cx="35.5" cy="484.8" r="7" fill="none" stroke="#9c36b5" stroke-width="2"/><text x="35.5" y="487.8" font-size="9" fill="#9c36b5" text-anchor="middle">↓</text>
+<text x="44.5" y="478.8" font-size="8.5" fill="#9c36b5">laundry chute (one-way)</text>
+<polyline points="70.4,302.4 70.4,264.0" fill="none" stroke="#2b8a3e" stroke-width="2.2" marker-end="url(#arrg)" stroke-dasharray="4 2"/>
+<text x="74.4" y="275.0" font-size="8.5" fill="#2b8a3e">pipe gap</text>
+<polyline points="316.8,241.6 316.8,264.0" fill="none" stroke="#0c8599" stroke-width="2.2" marker-end="url(#arr)" />
+<text x="320.8" y="275.0" font-size="8.5" fill="#0c8599">hat boxes .3/.6/.9</text>
+<circle cx="455.0" cy="84.8" r="7" fill="none" stroke="#9c36b5" stroke-width="2"/><text x="455.0" y="87.8" font-size="9" fill="#9c36b5" text-anchor="middle">↓</text>
+<text x="464.0" y="78.8" font-size="8.5" fill="#9c36b5">attic drop lands</text>
+<circle cx="455.0" cy="105.6" r="7" fill="none" stroke="#9c36b5" stroke-width="2"/><text x="455.0" y="108.6" font-size="9" fill="#9c36b5" text-anchor="middle">↓</text>
+<text x="464.0" y="99.6" font-size="8.5" fill="#9c36b5">chimney chase down (one-way)</text>
+<polyline points="33.6,171.2 33.6,188.8 33.6,214.4" fill="none" stroke="#0c8599" stroke-width="2.2" marker-end="url(#arr)" />
+<text x="37.6" y="225.4" font-size="8.5" fill="#0c8599">yarn steps</text>
+<polyline points="240.0,123.2 240.0,110.4 222.4,110.4" fill="none" stroke="#0c8599" stroke-width="2.2" marker-end="url(#arr)" />
+<text x="226.4" y="121.4" font-size="8.5" fill="#0c8599">stool &gt; vanity</text>
+<polyline points="268.8,97.6 268.8,84.8 270.4,70.4 294.4,84.8" fill="none" stroke="#0c8599" stroke-width="2.2" marker-end="url(#arr)" />
+<text x="298.4" y="95.8" font-size="8.5" fill="#0c8599">books .3 &gt; nightstand .6 &gt; bed .75</text>
+<polyline points="409.6,504.0 400.0,488.0 377.6,489.6" fill="none" stroke="#0c8599" stroke-width="2.2" marker-end="url(#arr)" />
+<text x="381.6" y="500.6" font-size="8.5" fill="#0c8599">toy box .4 &gt; dollhouse .4/.8</text>
+<g stroke="#c92a2a" stroke-width="2.5"><line x1="276.8" y1="313.6" x2="292.8" y2="329.6"/><line x1="276.8" y1="329.6" x2="292.8" y2="313.6"/></g>
+<g stroke="#c92a2a" stroke-width="2.5"><line x1="158.4" y1="473.6" x2="174.4" y2="489.6"/><line x1="158.4" y1="489.6" x2="174.4" y2="473.6"/></g>
+<circle cx="204.8" cy="496.0" r="5.5" fill="#2f6fdb" fill-opacity="0.85" stroke="#fff"/>
+<polygon points="196.8,436.2 202.8,448.2 190.8,448.2" fill="#e8590c" fill-opacity="0.85" stroke="#fff"/>
+<circle cx="32.0" cy="408.0" r="5.5" fill="#2f6fdb" fill-opacity="0.85" stroke="#fff"/>
+<rect x="25.4" y="359.8" width="10" height="10" fill="#8a3ffc" fill-opacity="0.85" stroke="#fff" transform="rotate(45 30.4 364.8)"/>
+<rect x="131.0" y="334.2" width="10" height="10" fill="#8a3ffc" fill-opacity="0.85" stroke="#fff" transform="rotate(45 136.0 339.2)"/>
+<polygon points="35.2,311.4 41.2,323.4 29.2,323.4" fill="#e8590c" fill-opacity="0.85" stroke="#fff"/>
+<circle cx="48.0" cy="75.2" r="5.5" fill="#2f6fdb" fill-opacity="0.85" stroke="#fff"/>
+<rect x="28.6" y="198.2" width="10" height="10" fill="#8a3ffc" fill-opacity="0.85" stroke="#fff" transform="rotate(45 33.6 203.2)"/>
+<rect x="38.2" y="251.0" width="10" height="10" fill="#8a3ffc" fill-opacity="0.85" stroke="#fff" transform="rotate(45 43.2 256.0)"/>
+<polygon points="131.2,218.6 137.2,230.6 125.2,230.6" fill="#e8590c" fill-opacity="0.85" stroke="#fff"/>
+<circle cx="313.6" cy="100.8" r="5.5" fill="#2f6fdb" fill-opacity="0.85" stroke="#fff"/>
+<rect x="353.4" y="140.6" width="10" height="10" fill="#8a3ffc" fill-opacity="0.85" stroke="#fff" transform="rotate(45 358.4 145.6)"/>
+<rect x="311.8" y="259.0" width="10" height="10" fill="#8a3ffc" fill-opacity="0.85" stroke="#fff" transform="rotate(45 316.8 264.0)"/>
+<polygon points="313.6,68.2 319.6,80.2 307.6,80.2" fill="#e8590c" fill-opacity="0.85" stroke="#fff"/>
+<circle cx="446.4" cy="427.2" r="5.5" fill="#2f6fdb" fill-opacity="0.85" stroke="#fff"/>
+<rect x="359.8" y="484.6" width="10" height="10" fill="#8a3ffc" fill-opacity="0.85" stroke="#fff" transform="rotate(45 364.8 489.6)"/>
+<polygon points="417.6,321.0 423.6,333.0 411.6,333.0" fill="#e8590c" fill-opacity="0.85" stroke="#fff"/>
+<rect x="198.2" y="297.4" width="10" height="10" fill="#8a3ffc" fill-opacity="0.85" stroke="#fff" transform="rotate(45 203.2 302.4)"/>
+<g><rect x="28.4" y="348.8" width="33.0" height="12" rx="6" fill="#0b7285" opacity="0.9"/><text x="31.4" y="357.8" font-size="9" fill="#fff" class="nh">jar×3</text></g>
+<g><rect x="116.4" y="52.8" width="38.4" height="12" rx="6" fill="#5c3d99" opacity="0.9"/><text x="119.4" y="61.8" font-size="9" fill="#fff" class="nh">book×3</text></g>
+<g><rect x="36.4" y="56.0" width="33.0" height="12" rx="6" fill="#0b7285" opacity="0.9"/><text x="39.4" y="65.0" font-size="9" fill="#fff" class="nh">jar×2</text></g>
+<g><rect x="183.6" y="174.4" width="54.6" height="12" rx="6" fill="#c2255c" opacity="0.9"/><text x="186.6" y="183.4" font-size="9" fill="#fff" class="nh">slipper×2</text></g>
+<g><rect x="356.4" y="129.6" width="54.6" height="12" rx="6" fill="#c2255c" opacity="0.9"/><text x="359.4" y="138.6" font-size="9" fill="#fff" class="nh">slipper×3</text></g>
+<g><rect x="354.8" y="54.4" width="38.4" height="12" rx="6" fill="#5c3d99" opacity="0.9"/><text x="357.8" y="63.4" font-size="9" fill="#fff" class="nh">book×2</text></g>
+<g><rect x="220.4" y="100.8" width="33.0" height="12" rx="6" fill="#d6336c" opacity="0.9"/><text x="223.4" y="109.8" font-size="9" fill="#fff" class="nh">mug×1</text></g>
+<g><rect x="455.6" y="328.0" width="38.4" height="12" rx="6" fill="#5c3d99" opacity="0.9"/><text x="458.6" y="337.0" font-size="9" fill="#fff" class="nh">book×2</text></g>
+<circle cx="227.2" cy="395.2" r="4" fill="#fcc419" stroke="#e67700"/>
+<circle cx="83.2" cy="395.2" r="4" fill="#fcc419" stroke="#e67700"/>
+<circle cx="44.8" cy="72.0" r="4" fill="#fcc419" stroke="#e67700"/>
+<circle cx="356.8" cy="70.4" r="4" fill="#fcc419" stroke="#e67700"/>
+<circle cx="371.2" cy="347.2" r="4" fill="#fcc419" stroke="#e67700"/>
+<polygon points="261.4,77.4 279.4,77.4 279.4,67.4" fill="#ffd43b" stroke="#e67700" stroke-width="1.5"/>
+<text x="281.4" y="76.4" font-size="10" font-weight="bold" fill="#e67700">C6 (0.60 m)</text>
+<text x="152.0" y="297.2" font-size="12.5" font-weight="bold" fill="#343a40">Landing</text>
+<text x="152.0" y="309.2" font-size="10" fill="#495057">Лестничная площадка</text>
+<text x="24.0" y="297.2" font-size="12.5" font-weight="bold" fill="#343a40">Bathroom</text>
+<text x="24.0" y="309.2" font-size="10" fill="#495057">Ванная</text>
+<text x="24.0" y="73.2" font-size="12.5" font-weight="bold" fill="#343a40">Sewing room</text>
+<text x="24.0" y="85.2" font-size="10" fill="#495057">Швейная</text>
+<text x="216.0" y="73.2" font-size="12.5" font-weight="bold" fill="#343a40">Bedroom</text>
+<text x="216.0" y="85.2" font-size="10" fill="#495057">Спальня</text>
+<text x="312.0" y="297.2" font-size="12.5" font-weight="bold" fill="#343a40">Spare room</text>
+<text x="312.0" y="309.2" font-size="10" fill="#495057">Детская</text>
+<text x="692.4" y="46" font-size="13" font-weight="bold">Legend (1 grid cell = 1 m)</text>
+<rect x="692.4" y="54" width="18" height="10" fill="#e3d9c6" stroke="#5c4a2e"/>
+<text x="718.4" y="64" font-size="11">furniture top ≤ 0.35 m (step)</text>
+<rect x="692.4" y="73" width="18" height="10" fill="#c9b48f" stroke="#5c4a2e"/>
+<text x="718.4" y="83" font-size="11">top 0.36-0.65 m (one hop)</text>
+<rect x="692.4" y="92" width="18" height="10" fill="#a88a5c" stroke="#5c4a2e"/>
+<text x="718.4" y="102" font-size="11">top 0.66-1.0 m (needs a step)</text>
+<rect x="692.4" y="111" width="18" height="10" fill="#7a6040" stroke="#5c4a2e"/>
+<text x="718.4" y="121" font-size="11">top &gt; 1.0 m (risky / unreachable)</text>
+<rect x="692.4" y="130" width="18" height="10" fill="#c9b48f" fill-opacity="0.45" stroke="#5c4a2e" stroke-dasharray="3 2"/>
+<text x="718.4" y="140" font-size="11">table / chair: walk under</text>
+<rect x="692.4" y="149" width="18" height="10" fill="url(#hatch)" stroke="#5c4a2e"/>
+<text x="718.4" y="159" font-size="11">raised: 0.45 m gap, crouch-sweepable</text>
+<rect x="692.4" y="168" width="18" height="10" fill="#e3d9c6" fill-opacity="0.25" stroke="#5c4a2e" stroke-dasharray="1 2"/>
+<text x="718.4" y="178" font-size="11">hanging (coats, sheets, shelf)</text>
+<circle cx="701.4" cy="192" r="4" fill="#c92a2a"/>
+<text x="718.4" y="197" font-size="11">seeker perch (step for the net)</text>
+<line x1="692.4" y1="212" x2="710.4" y2="212" stroke="#8b5a2b" stroke-width="3"/>
+<text x="718.4" y="216" font-size="11">door (ghost prank target)</text>
+<line x1="692.4" y1="231" x2="710.4" y2="231" stroke="#adb5bd" stroke-width="3" stroke-dasharray="4 3"/>
+<text x="718.4" y="235" font-size="11">archway</text>
+<line x1="692.4" y1="250" x2="710.4" y2="250" stroke="#2b8a3e" stroke-width="4"/>
+<text x="718.4" y="254" font-size="11">mouse-only gap 0.40-0.44 m</text>
+<rect x="692.4" y="261" width="18" height="13" rx="3" fill="#c92a2a"/>
+<text x="718.4" y="273" font-size="11">gate: open from tier M / L</text>
+<polyline points="692.4,288 710.4,288" stroke="#0c8599" stroke-width="2.2" marker-end="url(#arr)"/>
+<text x="718.4" y="292" font-size="11">climb route (heights in m)</text>
+<polyline points="692.4,307 710.4,307" stroke="#2b8a3e" stroke-width="2.2" stroke-dasharray="4 2" marker-end="url(#arrg)"/>
+<text x="718.4" y="311" font-size="11">mouse-only route</text>
+<circle cx="701.4" cy="325" r="6" fill="none" stroke="#9c36b5" stroke-width="2"/>
+<text x="718.4" y="330" font-size="11">one-way drop (chute / gap)</text>
+<line x1="692.4" y1="345" x2="710.4" y2="345" stroke="#e03131" stroke-dasharray="8 4"/>
+<text x="718.4" y="349" font-size="11">long sightline for the seeker</text>
+<g stroke="#c92a2a" stroke-width="2.5"><line x1="692.4" y1="358" x2="704.4" y2="370"/><line x1="692.4" y1="370" x2="704.4" y2="358"/></g>
+<text x="718.4" y="368" font-size="11">chokepoint</text>
+<circle cx="701.4" cy="382" r="5.5" fill="#2f6fdb"/>
+<text x="718.4" y="387" font-size="11">hiding spot: obvious</text>
+<rect x="696.4" y="396" width="10" height="10" fill="#8a3ffc" transform="rotate(45 701.4 401)"/>
+<text x="718.4" y="406" font-size="11">hiding spot: clever</text>
+<polygon points="701.4,413 707.4,425 695.4,425" fill="#e8590c"/>
+<text x="718.4" y="425" font-size="11">hiding spot: risky (high, visible)</text>
+<rect x="692.4" y="432" width="22" height="12" rx="6" fill="#0b7285"/>
+<text x="718.4" y="444" font-size="11">disguise prop cluster (kind × count)</text>
+<circle cx="701.4" cy="458" r="4" fill="#fcc419" stroke="#e67700"/>
+<text x="718.4" y="463" font-size="11">lamp (ghost prank target)</text>
+<polygon points="692.4,484 710.4,484 710.4,474" fill="#ffd43b" stroke="#e67700"/>
+<text x="718.4" y="482" font-size="11">cheese spot (height above floor)</text>
+<circle cx="701.4" cy="496" r="7" fill="#000"/>
+<text x="718.4" y="501" font-size="11">mouse hole (dashed: 0.5 m zone)</text>
+<polygon points="701.4,507 704.4,514 710.4,514 705.4,518 707.4,525 701.4,521 695.4,525 697.4,518 692.4,514 698.4,514" fill="#c92a2a"/>
+<text x="718.4" y="520" font-size="11">seeker spawn</text>
+<circle cx="701.4" cy="534" r="6" fill="#37b24d"/>
+<text x="718.4" y="539" font-size="11">hider spawn (numbered)</text>
+<text x="692.4" y="558" font-size="12">★</text>
+<text x="718.4" y="558" font-size="11">landmark (art focus)</text>
+<text x="692.4" y="579" font-size="10" fill="#555">Room fill: beige = tier S core, blue = upper (M+),</text>
+<text x="692.4" y="592" font-size="10" fill="#555">green = garden + shed (L), lilac = attic (L).</text>
+<text x="692.4" y="609" font-size="10" fill="#555">Mouse: r 0.16, h 0.36 (crouch 0.22), jump ≈0.7 m.</text>
+<text x="692.4" y="622" font-size="10" fill="#555">Seeker: r 0.25, h 1.0 (crouch 0.6).</text>
+<text x="692.4" y="635" font-size="10" fill="#555">Net: 1.8 m (+0.3), 90° (+20°), feet −0.2…+1.0 m.</text>
+</svg>

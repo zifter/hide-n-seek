@@ -1,0 +1,7206 @@
+{
+ "id": "grandma-house",
+ "version": 2,
+ "units": "m",
+ "notes": "Layout proposal v0 for the redesign-house-level change. Axes: x east, z south (garden is +z), y up. Furniture rects are [x0, z0, x1, z1]; y ranges are relative to the zone floor; spot positions are absolute [x, y, z]. This file is the source for the SVG maps and the metrics; the implementation compiles a refined version of it into collider boxes (design.md D3).",
+ "floors": [
+  {
+   "id": "cellar",
+   "y": -2.6,
+   "ceiling": 2.4
+  },
+  {
+   "id": "ground",
+   "y": 0,
+   "ceiling": 2.8
+  },
+  {
+   "id": "upper",
+   "y": 3.0,
+   "ceiling": 2.6
+  },
+  {
+   "id": "attic",
+   "y": 6.0,
+   "ceiling": 2.6,
+   "roof": {
+    "ridgeZ": -1,
+    "ridgeH": 2.6,
+    "eaveH": 0.3,
+    "eaveZ": [
+     -8,
+     6
+    ]
+   }
+  }
+ ],
+ "tiers": [
+  {
+   "id": "S",
+   "players": [
+    2,
+    4
+   ],
+   "opens": [
+    "core"
+   ]
+  },
+  {
+   "id": "M",
+   "players": [
+    5,
+    7
+   ],
+   "opens": [
+    "core",
+    "upper"
+   ]
+  },
+  {
+   "id": "L",
+   "players": [
+    8,
+    10
+   ],
+   "opens": [
+    "core",
+    "upper",
+    "garden",
+    "attic"
+   ]
+  }
+ ],
+ "zones": [
+  {
+   "id": "kitchen",
+   "floor": "ground",
+   "rect": [
+    -10,
+    -8,
+    -1,
+    -1
+   ],
+   "tier": "core",
+   "name": {
+    "en": "Kitchen",
+    "ru": "Кухня"
+   }
+  },
+  {
+   "id": "pantry",
+   "floor": "ground",
+   "rect": [
+    -10,
+    -1,
+    -6,
+    2.5
+   ],
+   "tier": "core",
+   "name": {
+    "en": "Pantry",
+    "ru": "Кладовая"
+   }
+  },
+  {
+   "id": "mudroom",
+   "floor": "ground",
+   "rect": [
+    -10,
+    2.5,
+    -6,
+    6
+   ],
+   "tier": "core",
+   "name": {
+    "en": "Mudroom",
+    "ru": "Прихожая-постирочная"
+   }
+  },
+  {
+   "id": "hall",
+   "floor": "ground",
+   "rect": [
+    -6,
+    -1,
+    -1,
+    6
+   ],
+   "tier": "core",
+   "name": {
+    "en": "Hall",
+    "ru": "Холл"
+   }
+  },
+  {
+   "id": "living",
+   "floor": "ground",
+   "rect": [
+    -1,
+    -8,
+    10,
+    -1
+   ],
+   "tier": "core",
+   "name": {
+    "en": "Living room",
+    "ru": "Гостиная"
+   }
+  },
+  {
+   "id": "dining",
+   "floor": "ground",
+   "rect": [
+    -1,
+    -1,
+    5,
+    6
+   ],
+   "tier": "core",
+   "name": {
+    "en": "Dining room",
+    "ru": "Столовая"
+   }
+  },
+  {
+   "id": "sunroom",
+   "floor": "ground",
+   "rect": [
+    5,
+    -1,
+    10,
+    6
+   ],
+   "tier": "core",
+   "name": {
+    "en": "Sunroom",
+    "ru": "Веранда"
+   }
+  },
+  {
+   "id": "cellar-west",
+   "floor": "cellar",
+   "rect": [
+    -10,
+    -1,
+    -1,
+    6
+   ],
+   "tier": "core",
+   "name": {
+    "en": "Boiler cellar",
+    "ru": "Котельная"
+   }
+  },
+  {
+   "id": "cellar-east",
+   "floor": "cellar",
+   "rect": [
+    -1,
+    -1,
+    3,
+    6
+   ],
+   "tier": "core",
+   "name": {
+    "en": "Jam cellar",
+    "ru": "Погреб с вареньем"
+   }
+  },
+  {
+   "id": "landing",
+   "floor": "upper",
+   "rect": [
+    -6,
+    -1,
+    -1,
+    6
+   ],
+   "tier": "upper",
+   "name": {
+    "en": "Landing",
+    "ru": "Лестничная площадка"
+   }
+  },
+  {
+   "id": "bathroom",
+   "floor": "upper",
+   "rect": [
+    -10,
+    -1,
+    -6,
+    6
+   ],
+   "tier": "upper",
+   "name": {
+    "en": "Bathroom",
+    "ru": "Ванная"
+   }
+  },
+  {
+   "id": "sewing",
+   "floor": "upper",
+   "rect": [
+    -10,
+    -8,
+    -4,
+    -1
+   ],
+   "tier": "upper",
+   "name": {
+    "en": "Sewing room",
+    "ru": "Швейная"
+   }
+  },
+  {
+   "id": "bedroom",
+   "floor": "upper",
+   "rect": [
+    -4,
+    -8,
+    4,
+    -1
+   ],
+   "tier": "upper",
+   "name": {
+    "en": "Bedroom",
+    "ru": "Спальня"
+   }
+  },
+  {
+   "id": "spare",
+   "floor": "upper",
+   "rect": [
+    -1,
+    -1,
+    4,
+    6
+   ],
+   "tier": "upper",
+   "name": {
+    "en": "Spare room",
+    "ru": "Детская"
+   }
+  },
+  {
+   "id": "attic",
+   "floor": "attic",
+   "rect": [
+    -10,
+    -8,
+    4,
+    6
+   ],
+   "tier": "attic",
+   "name": {
+    "en": "Attic",
+    "ru": "Чердак"
+   }
+  },
+  {
+   "id": "garden",
+   "floor": "ground",
+   "rect": [
+    -14,
+    6,
+    14,
+    20
+   ],
+   "tier": "garden",
+   "name": {
+    "en": "Garden",
+    "ru": "Сад"
+   }
+  },
+  {
+   "id": "shed",
+   "floor": "ground",
+   "rect": [
+    6,
+    13,
+    11,
+    18
+   ],
+   "tier": "garden",
+   "name": {
+    "en": "Shed",
+    "ru": "Сарай"
+   }
+  }
+ ],
+ "openings": [
+  {
+   "id": "d-kitchen-hall",
+   "kind": "door",
+   "floor": "ground",
+   "wall": "z",
+   "at": -1,
+   "span": [
+    -5.4,
+    -4.4
+   ]
+  },
+  {
+   "id": "d-kitchen-pantry",
+   "kind": "door",
+   "floor": "ground",
+   "wall": "z",
+   "at": -1,
+   "span": [
+    -8.2,
+    -7.0
+   ]
+  },
+  {
+   "id": "d-kitchen-living",
+   "kind": "door",
+   "floor": "ground",
+   "wall": "x",
+   "at": -1,
+   "span": [
+    -6.2,
+    -5.0
+   ]
+  },
+  {
+   "id": "g-kitchen-living-crack",
+   "kind": "mouseGap",
+   "floor": "ground",
+   "wall": "x",
+   "at": -1,
+   "span": [
+    -2.45,
+    -2.05
+   ]
+  },
+  {
+   "id": "d-pantry-mudroom",
+   "kind": "door",
+   "floor": "ground",
+   "wall": "z",
+   "at": 2.5,
+   "span": [
+    -7.8,
+    -6.8
+   ]
+  },
+  {
+   "id": "d-mudroom-hall",
+   "kind": "door",
+   "floor": "ground",
+   "wall": "x",
+   "at": -6,
+   "span": [
+    4.0,
+    5.0
+   ]
+  },
+  {
+   "id": "d-hall-dining",
+   "kind": "door",
+   "floor": "ground",
+   "wall": "x",
+   "at": -1,
+   "span": [
+    -0.8,
+    0.4
+   ]
+  },
+  {
+   "id": "a-living-dining",
+   "kind": "arch",
+   "floor": "ground",
+   "wall": "z",
+   "at": -1,
+   "span": [
+    0.5,
+    3.5
+   ]
+  },
+  {
+   "id": "d-living-sunroom",
+   "kind": "door",
+   "floor": "ground",
+   "wall": "z",
+   "at": -1,
+   "span": [
+    7.2,
+    8.4
+   ]
+  },
+  {
+   "id": "d-dining-sunroom",
+   "kind": "door",
+   "floor": "ground",
+   "wall": "x",
+   "at": 5,
+   "span": [
+    2.0,
+    4.0
+   ]
+  },
+  {
+   "id": "d-front",
+   "kind": "door",
+   "floor": "ground",
+   "wall": "z",
+   "at": 6,
+   "span": [
+    -5.2,
+    -4.0
+   ],
+   "gate": "L"
+  },
+  {
+   "id": "d-back",
+   "kind": "door",
+   "floor": "ground",
+   "wall": "z",
+   "at": 6,
+   "span": [
+    -7.2,
+    -6.2
+   ],
+   "gate": "L",
+   "note": "cat flap in the door"
+  },
+  {
+   "id": "d-sunroom-garden",
+   "kind": "door",
+   "floor": "ground",
+   "wall": "z",
+   "at": 6,
+   "span": [
+    7.2,
+    8.4
+   ],
+   "gate": "L"
+  },
+  {
+   "id": "g-sunroom-vent",
+   "kind": "mouseGap",
+   "floor": "ground",
+   "wall": "z",
+   "at": 6,
+   "span": [
+    9.2,
+    9.6
+   ],
+   "gate": "L",
+   "note": "broken vent under the glass wall"
+  },
+  {
+   "id": "d-stair-door",
+   "kind": "gate",
+   "floor": "ground",
+   "wall": "z",
+   "at": 5.45,
+   "span": [
+    -2.3,
+    -1.1
+   ],
+   "gate": "M",
+   "note": "door at the stair foot, closed in tier S"
+  },
+  {
+   "id": "s-pantry-slot",
+   "kind": "floorSlot",
+   "floor": "ground",
+   "rect": [
+    -9.85,
+    1.0,
+    -9.43,
+    2.2
+   ],
+   "note": "0.42 m slot under the bottom pantry shelf, two-way mouse route to the cellar crate stair"
+  },
+  {
+   "id": "a-cellar-north",
+   "kind": "arch",
+   "floor": "cellar",
+   "wall": "x",
+   "at": -1,
+   "span": [
+    -0.8,
+    0.4
+   ]
+  },
+  {
+   "id": "a-cellar-south",
+   "kind": "arch",
+   "floor": "cellar",
+   "wall": "x",
+   "at": -1,
+   "span": [
+    2.6,
+    4.0
+   ]
+  },
+  {
+   "id": "d-bulkhead",
+   "kind": "door",
+   "floor": "cellar",
+   "wall": "z",
+   "at": 6,
+   "span": [
+    -9.0,
+    -7.8
+   ],
+   "gate": "L"
+  },
+  {
+   "id": "d-landing-bathroom",
+   "kind": "door",
+   "floor": "upper",
+   "wall": "x",
+   "at": -6,
+   "span": [
+    5.0,
+    5.9
+   ]
+  },
+  {
+   "id": "d-landing-sewing",
+   "kind": "door",
+   "floor": "upper",
+   "wall": "z",
+   "at": -1,
+   "span": [
+    -5.7,
+    -4.7
+   ]
+  },
+  {
+   "id": "d-landing-bedroom",
+   "kind": "door",
+   "floor": "upper",
+   "wall": "z",
+   "at": -1,
+   "span": [
+    -3.6,
+    -2.6
+   ]
+  },
+  {
+   "id": "d-landing-spare",
+   "kind": "door",
+   "floor": "upper",
+   "wall": "x",
+   "at": -1,
+   "span": [
+    -0.8,
+    0.4
+   ]
+  },
+  {
+   "id": "d-sewing-bedroom",
+   "kind": "door",
+   "floor": "upper",
+   "wall": "x",
+   "at": -4,
+   "span": [
+    -3.2,
+    -2.2
+   ]
+  },
+  {
+   "id": "d-bedroom-spare",
+   "kind": "door",
+   "floor": "upper",
+   "wall": "z",
+   "at": -1,
+   "span": [
+    2.0,
+    3.0
+   ]
+  },
+  {
+   "id": "g-bathroom-sewing-pipe",
+   "kind": "mouseGap",
+   "floor": "upper",
+   "wall": "z",
+   "at": -1,
+   "span": [
+    -8.6,
+    -8.2
+   ]
+  },
+  {
+   "id": "c-laundry-chute",
+   "kind": "chute",
+   "floor": "upper",
+   "rect": [
+    -9.7,
+    5.0,
+    -9.28,
+    5.6
+   ],
+   "note": "one-way mouse drop onto the mudroom laundry heap"
+  },
+  {
+   "id": "h-attic-hatch",
+   "kind": "gate",
+   "floor": "upper",
+   "wall": "z",
+   "at": 4.75,
+   "span": [
+    -6.0,
+    -4.8
+   ],
+   "gate": "L",
+   "note": "attic stair foot, closed below tier L"
+  },
+  {
+   "id": "s-attic-chimney-gap",
+   "kind": "floorSlot",
+   "floor": "attic",
+   "rect": [
+    3.4,
+    -7.4,
+    3.84,
+    -7.0
+   ],
+   "note": "chimney chase, upper part: one-way mouse drop into the bedroom"
+  },
+  {
+   "id": "s-bedroom-chimney-gap",
+   "kind": "floorSlot",
+   "floor": "upper",
+   "rect": [
+    3.4,
+    -6.8,
+    3.84,
+    -6.3
+   ],
+   "note": "chimney chase, lower part: one-way mouse drop into the living room beside the hearth"
+  },
+  {
+   "id": "d-shed",
+   "kind": "door",
+   "floor": "ground",
+   "wall": "x",
+   "at": 6,
+   "span": [
+    15.0,
+    16.2
+   ]
+  },
+  {
+   "id": "g-shed-back",
+   "kind": "mouseGap",
+   "floor": "ground",
+   "wall": "x",
+   "at": 11,
+   "span": [
+    14.0,
+    14.4
+   ]
+  }
+ ],
+ "stairs": [
+  {
+   "id": "st-main",
+   "floor": "ground",
+   "rect": [
+    -2.3,
+    0.9,
+    -1.1,
+    5.4
+   ],
+   "up": "N",
+   "from": 0,
+   "to": 3.0,
+   "steps": 15,
+   "label": "Main stair"
+  },
+  {
+   "id": "st-cellar",
+   "floor": "ground",
+   "rect": [
+    -3.5,
+    0.6,
+    -2.3,
+    4.5
+   ],
+   "up": "N",
+   "from": -2.6,
+   "to": 0,
+   "steps": 13,
+   "label": "Cellar stair (down)"
+  },
+  {
+   "id": "st-crates",
+   "floor": "cellar",
+   "rect": [
+    -9.9,
+    1.0,
+    -9.2,
+    4.6
+   ],
+   "up": "N",
+   "from": -2.6,
+   "to": -0.3,
+   "steps": 9,
+   "label": "Crate stair to pantry slot"
+  },
+  {
+   "id": "st-bulkhead",
+   "floor": "ground",
+   "rect": [
+    -9.0,
+    6.0,
+    -7.8,
+    9.9
+   ],
+   "up": "S",
+   "from": -2.6,
+   "to": 0,
+   "steps": 13,
+   "label": "Bulkhead"
+  },
+  {
+   "id": "st-attic",
+   "floor": "upper",
+   "rect": [
+    -6.0,
+    0.2,
+    -4.8,
+    4.7
+   ],
+   "up": "N",
+   "from": 3.0,
+   "to": 6.0,
+   "steps": 10,
+   "label": "Attic stair"
+  }
+ ],
+ "furniture": [
+  {
+   "id": "k-counter",
+   "zone": "kitchen",
+   "label": "Counter + sink",
+   "rect": [
+    -9.9,
+    -7.9,
+    -4.2,
+    -7.3
+   ],
+   "y": [
+    0,
+    0.9
+   ],
+   "shape": "block",
+   "tags": [
+    "perch"
+   ]
+  },
+  {
+   "id": "k-stove",
+   "zone": "kitchen",
+   "label": "Wood stove",
+   "rect": [
+    -4.2,
+    -7.9,
+    -3.2,
+    -7.2
+   ],
+   "y": [
+    0,
+    0.9
+   ],
+   "shape": "block",
+   "tags": [
+    "landmark",
+    "perch"
+   ]
+  },
+  {
+   "id": "k-counter-e",
+   "zone": "kitchen",
+   "label": "Counter",
+   "rect": [
+    -3.2,
+    -7.9,
+    -1.1,
+    -7.3
+   ],
+   "y": [
+    0,
+    0.9
+   ],
+   "shape": "block",
+   "tags": [
+    "perch"
+   ]
+  },
+  {
+   "id": "k-spice",
+   "zone": "kitchen",
+   "label": "Spice shelf 1.35",
+   "rect": [
+    -3.0,
+    -7.9,
+    -2.0,
+    -7.6
+   ],
+   "y": [
+    1.32,
+    1.35
+   ],
+   "shape": "hang"
+  },
+  {
+   "id": "k-cupboards",
+   "zone": "kitchen",
+   "label": "Wall cupboards",
+   "rect": [
+    -9.9,
+    -7.9,
+    -6.0,
+    -7.55
+   ],
+   "y": [
+    1.55,
+    2.3
+   ],
+   "shape": "hang"
+  },
+  {
+   "id": "k-crate",
+   "zone": "kitchen",
+   "label": "Bread crate",
+   "rect": [
+    -6.0,
+    -7.25,
+    -5.5,
+    -6.85
+   ],
+   "y": [
+    0,
+    0.45
+   ],
+   "shape": "block",
+   "tags": [
+    "step"
+   ]
+  },
+  {
+   "id": "k-icebox",
+   "zone": "kitchen",
+   "label": "Icebox",
+   "rect": [
+    -9.9,
+    -3.2,
+    -9.2,
+    -2.4
+   ],
+   "y": [
+    0,
+    1.7
+   ],
+   "shape": "block"
+  },
+  {
+   "id": "k-dresser",
+   "zone": "kitchen",
+   "label": "Welsh dresser",
+   "rect": [
+    -1.6,
+    -4.6,
+    -1.1,
+    -2.6
+   ],
+   "y": [
+    0,
+    2.4
+   ],
+   "shape": "shelves",
+   "levels": [
+    0.9
+   ],
+   "tags": [
+    "landmark"
+   ]
+  },
+  {
+   "id": "k-scuttle",
+   "zone": "kitchen",
+   "label": "Scuttle",
+   "rect": [
+    -2.1,
+    -3.2,
+    -1.65,
+    -2.8
+   ],
+   "y": [
+    0,
+    0.45
+   ],
+   "shape": "block",
+   "tags": [
+    "step",
+    "perch"
+   ]
+  },
+  {
+   "id": "k-table",
+   "zone": "kitchen",
+   "label": "Kitchen table",
+   "rect": [
+    -6.6,
+    -5.2,
+    -4.4,
+    -3.8
+   ],
+   "y": [
+    0,
+    0.75
+   ],
+   "shape": "table"
+  },
+  {
+   "id": "k-chair-1",
+   "zone": "kitchen",
+   "label": "",
+   "rect": [
+    -7.1,
+    -4.75,
+    -6.65,
+    -4.3
+   ],
+   "y": [
+    0,
+    0.45
+   ],
+   "shape": "table"
+  },
+  {
+   "id": "k-chair-2",
+   "zone": "kitchen",
+   "label": "",
+   "rect": [
+    -4.35,
+    -4.75,
+    -3.9,
+    -4.3
+   ],
+   "y": [
+    0,
+    0.45
+   ],
+   "shape": "table"
+  },
+  {
+   "id": "k-chair-3",
+   "zone": "kitchen",
+   "label": "",
+   "rect": [
+    -5.75,
+    -5.7,
+    -5.3,
+    -5.25
+   ],
+   "y": [
+    0,
+    0.45
+   ],
+   "shape": "table"
+  },
+  {
+   "id": "k-chair-4",
+   "zone": "kitchen",
+   "label": "",
+   "rect": [
+    -5.75,
+    -3.75,
+    -5.3,
+    -3.3
+   ],
+   "y": [
+    0,
+    0.45
+   ],
+   "shape": "table"
+  },
+  {
+   "id": "k-stool",
+   "zone": "kitchen",
+   "label": "Stool",
+   "rect": [
+    -2.6,
+    -6.9,
+    -2.2,
+    -6.5
+   ],
+   "y": [
+    0,
+    0.6
+   ],
+   "shape": "table",
+   "tags": [
+    "perch"
+   ]
+  },
+  {
+   "id": "k-bin",
+   "zone": "kitchen",
+   "label": "Bin",
+   "rect": [
+    -9.8,
+    -6.8,
+    -9.3,
+    -6.3
+   ],
+   "y": [
+    0,
+    0.5
+   ],
+   "shape": "block"
+  },
+  {
+   "id": "k-onions",
+   "zone": "kitchen",
+   "label": "Onion sack",
+   "rect": [
+    -9.8,
+    -5.8,
+    -9.2,
+    -5.0
+   ],
+   "y": [
+    0,
+    0.35
+   ],
+   "shape": "block"
+  },
+  {
+   "id": "k-radiator",
+   "zone": "kitchen",
+   "label": "",
+   "rect": [
+    -9.97,
+    -4.6,
+    -9.82,
+    -3.6
+   ],
+   "y": [
+    0.15,
+    0.7
+   ],
+   "shape": "raised"
+  },
+  {
+   "id": "k-mop",
+   "zone": "kitchen",
+   "label": "Mop",
+   "rect": [
+    -1.6,
+    -1.7,
+    -1.2,
+    -1.3
+   ],
+   "y": [
+    0,
+    0.4
+   ],
+   "shape": "block"
+  },
+  {
+   "id": "p-shelves-w",
+   "zone": "pantry",
+   "label": "Shelves 0.45/0.9/1.35",
+   "rect": [
+    -9.9,
+    -0.9,
+    -9.3,
+    2.4
+   ],
+   "y": [
+    0,
+    2.5
+   ],
+   "shape": "shelves",
+   "levels": [
+    0.45,
+    0.9,
+    1.35
+   ]
+  },
+  {
+   "id": "p-shelves-e",
+   "zone": "pantry",
+   "label": "Shelves",
+   "rect": [
+    -6.6,
+    -0.2,
+    -6.1,
+    1.4
+   ],
+   "y": [
+    0,
+    2.5
+   ],
+   "shape": "shelves",
+   "levels": [
+    0.45,
+    0.9
+   ]
+  },
+  {
+   "id": "p-safe",
+   "zone": "pantry",
+   "label": "Cheese safe",
+   "rect": [
+    -6.9,
+    -0.9,
+    -6.1,
+    -0.3
+   ],
+   "y": [
+    0,
+    2.1
+   ],
+   "shape": "block",
+   "tags": [
+    "landmark"
+   ]
+  },
+  {
+   "id": "p-sacks",
+   "zone": "pantry",
+   "label": "Flour sacks",
+   "rect": [
+    -9.2,
+    1.6,
+    -8.3,
+    2.4
+   ],
+   "y": [
+    0,
+    0.5
+   ],
+   "shape": "block"
+  },
+  {
+   "id": "p-barrel",
+   "zone": "pantry",
+   "label": "Barrel",
+   "rect": [
+    -8.6,
+    0.4,
+    -8.0,
+    1.0
+   ],
+   "y": [
+    0,
+    0.8
+   ],
+   "shape": "block"
+  },
+  {
+   "id": "p-ladder",
+   "zone": "pantry",
+   "label": "Step ladder 0.75",
+   "rect": [
+    -8.9,
+    -0.6,
+    -8.5,
+    -0.2
+   ],
+   "y": [
+    0,
+    0.75
+   ],
+   "shape": "table",
+   "tags": [
+    "perch"
+   ]
+  },
+  {
+   "id": "m-washer",
+   "zone": "mudroom",
+   "label": "Washer+mangle",
+   "rect": [
+    -9.9,
+    2.6,
+    -9.2,
+    3.3
+   ],
+   "y": [
+    0,
+    0.85
+   ],
+   "shape": "block"
+  },
+  {
+   "id": "m-tub",
+   "zone": "mudroom",
+   "label": "Wash tub",
+   "rect": [
+    -9.9,
+    3.4,
+    -9.2,
+    4.2
+   ],
+   "y": [
+    0,
+    0.45
+   ],
+   "shape": "block",
+   "tags": [
+    "step",
+    "perch"
+   ]
+  },
+  {
+   "id": "m-heap",
+   "zone": "mudroom",
+   "label": "Laundry heap",
+   "rect": [
+    -9.7,
+    4.9,
+    -8.9,
+    5.7
+   ],
+   "y": [
+    0,
+    0.3
+   ],
+   "shape": "block",
+   "tags": [
+    "step"
+   ]
+  },
+  {
+   "id": "m-bench",
+   "zone": "mudroom",
+   "label": "Boot bench",
+   "rect": [
+    -6.6,
+    2.7,
+    -6.1,
+    3.8
+   ],
+   "y": [
+    0,
+    0.45
+   ],
+   "shape": "table"
+  },
+  {
+   "id": "m-coats",
+   "zone": "mudroom",
+   "label": "Hanging coats",
+   "rect": [
+    -8.8,
+    5.6,
+    -7.6,
+    5.9
+   ],
+   "y": [
+    0.5,
+    1.6
+   ],
+   "shape": "hang"
+  },
+  {
+   "id": "m-bucket",
+   "zone": "mudroom",
+   "label": "Bucket",
+   "rect": [
+    -8.6,
+    2.7,
+    -8.2,
+    3.1
+   ],
+   "y": [
+    0,
+    0.4
+   ],
+   "shape": "block"
+  },
+  {
+   "id": "m-wellies",
+   "zone": "mudroom",
+   "label": "Wellies",
+   "rect": [
+    -8.6,
+    3.6,
+    -7.8,
+    4.0
+   ],
+   "y": [
+    0,
+    0.35
+   ],
+   "shape": "block"
+  },
+  {
+   "id": "h-console",
+   "zone": "hall",
+   "label": "Console + phone",
+   "rect": [
+    -5.95,
+    0.2,
+    -5.55,
+    1.6
+   ],
+   "y": [
+    0,
+    0.8
+   ],
+   "shape": "table"
+  },
+  {
+   "id": "h-umbrella",
+   "zone": "hall",
+   "label": "Umbrellas",
+   "rect": [
+    -5.9,
+    2.0,
+    -5.6,
+    2.3
+   ],
+   "y": [
+    0,
+    0.6
+   ],
+   "shape": "block"
+  },
+  {
+   "id": "h-coatstand",
+   "zone": "hall",
+   "label": "Coat stand",
+   "rect": [
+    -5.9,
+    5.3,
+    -5.5,
+    5.7
+   ],
+   "y": [
+    0,
+    1.7
+   ],
+   "shape": "block"
+  },
+  {
+   "id": "h-shoerack",
+   "zone": "hall",
+   "label": "Shoe rack",
+   "rect": [
+    -4.0,
+    4.8,
+    -3.6,
+    5.8
+   ],
+   "y": [
+    0,
+    0.45
+   ],
+   "shape": "table"
+  },
+  {
+   "id": "h-radiator",
+   "zone": "hall",
+   "label": "",
+   "rect": [
+    -5.97,
+    3.2,
+    -5.82,
+    3.9
+   ],
+   "y": [
+    0.15,
+    0.7
+   ],
+   "shape": "raised"
+  },
+  {
+   "id": "h-banister",
+   "zone": "hall",
+   "label": "",
+   "rect": [
+    -3.55,
+    0.6,
+    -3.5,
+    4.5
+   ],
+   "y": [
+    0,
+    1.1
+   ],
+   "shape": "block"
+  },
+  {
+   "id": "h-papers",
+   "zone": "hall",
+   "label": "Papers",
+   "rect": [
+    -3.4,
+    -0.95,
+    -3.0,
+    -0.6
+   ],
+   "y": [
+    0,
+    0.3
+   ],
+   "shape": "block",
+   "tags": [
+    "step"
+   ]
+  },
+  {
+   "id": "lr-fireplace",
+   "zone": "living",
+   "label": "Fireplace, mantel 1.2",
+   "rect": [
+    2.0,
+    -8.0,
+    3.6,
+    -7.5
+   ],
+   "y": [
+    0,
+    1.2
+   ],
+   "shape": "block",
+   "tags": [
+    "landmark"
+   ]
+  },
+  {
+   "id": "lr-hearth",
+   "zone": "living",
+   "label": "Hearth",
+   "rect": [
+    1.8,
+    -7.5,
+    3.8,
+    -6.9
+   ],
+   "y": [
+    0,
+    0.1
+   ],
+   "shape": "block"
+  },
+  {
+   "id": "lr-logs",
+   "zone": "living",
+   "label": "Logs",
+   "rect": [
+    3.65,
+    -7.5,
+    4.1,
+    -7.0
+   ],
+   "y": [
+    0,
+    0.75
+   ],
+   "shape": "block",
+   "tags": [
+    "step",
+    "perch"
+   ]
+  },
+  {
+   "id": "lr-footstool",
+   "zone": "living",
+   "label": "Footstool",
+   "rect": [
+    3.9,
+    -6.9,
+    4.4,
+    -6.4
+   ],
+   "y": [
+    0,
+    0.4
+   ],
+   "shape": "block",
+   "tags": [
+    "step"
+   ]
+  },
+  {
+   "id": "lr-sofa",
+   "zone": "living",
+   "label": "Sofa (tall legs)",
+   "rect": [
+    3.0,
+    -2.9,
+    6.0,
+    -2.3
+   ],
+   "y": [
+    0.45,
+    0.7
+   ],
+   "shape": "raised"
+  },
+  {
+   "id": "lr-sofa-back",
+   "zone": "living",
+   "label": "",
+   "rect": [
+    3.0,
+    -2.3,
+    6.0,
+    -2.1
+   ],
+   "y": [
+    0.45,
+    1.0
+   ],
+   "shape": "raised"
+  },
+  {
+   "id": "lr-cushion",
+   "zone": "living",
+   "label": "Cushion",
+   "rect": [
+    6.2,
+    -3.4,
+    6.7,
+    -3.0
+   ],
+   "y": [
+    0,
+    0.3
+   ],
+   "shape": "block",
+   "tags": [
+    "step"
+   ]
+  },
+  {
+   "id": "lr-side",
+   "zone": "living",
+   "label": "Side table",
+   "rect": [
+    6.2,
+    -2.9,
+    6.7,
+    -2.4
+   ],
+   "y": [
+    0,
+    0.6
+   ],
+   "shape": "table"
+  },
+  {
+   "id": "lr-coffee",
+   "zone": "living",
+   "label": "Coffee table",
+   "rect": [
+    3.5,
+    -5.0,
+    5.5,
+    -4.2
+   ],
+   "y": [
+    0,
+    0.45
+   ],
+   "shape": "table"
+  },
+  {
+   "id": "lr-rocker",
+   "zone": "living",
+   "label": "Rocker",
+   "rect": [
+    0.2,
+    -6.0,
+    1.0,
+    -5.2
+   ],
+   "y": [
+    0,
+    0.45
+   ],
+   "shape": "block"
+  },
+  {
+   "id": "lr-armchair",
+   "zone": "living",
+   "label": "Armchair",
+   "rect": [
+    6.5,
+    -6.2,
+    7.3,
+    -5.4
+   ],
+   "y": [
+    0,
+    0.45
+   ],
+   "shape": "block",
+   "tags": [
+    "perch"
+   ]
+  },
+  {
+   "id": "lr-piano",
+   "zone": "living",
+   "label": "Piano 1.2",
+   "rect": [
+    -0.9,
+    -4.6,
+    -0.3,
+    -2.9
+   ],
+   "y": [
+    0,
+    1.2
+   ],
+   "shape": "block",
+   "tags": [
+    "landmark"
+   ]
+  },
+  {
+   "id": "lr-keys",
+   "zone": "living",
+   "label": "",
+   "rect": [
+    -0.3,
+    -4.4,
+    -0.05,
+    -3.1
+   ],
+   "y": [
+    0.6,
+    0.75
+   ],
+   "shape": "raised"
+  },
+  {
+   "id": "lr-bench",
+   "zone": "living",
+   "label": "Bench",
+   "rect": [
+    0.0,
+    -4.4,
+    0.5,
+    -3.1
+   ],
+   "y": [
+    0,
+    0.55
+   ],
+   "shape": "table",
+   "tags": [
+    "perch"
+   ]
+  },
+  {
+   "id": "lr-music",
+   "zone": "living",
+   "label": "Music",
+   "rect": [
+    0.55,
+    -3.9,
+    0.9,
+    -3.55
+   ],
+   "y": [
+    0,
+    0.3
+   ],
+   "shape": "block",
+   "tags": [
+    "step"
+   ]
+  },
+  {
+   "id": "lr-bookcase",
+   "zone": "living",
+   "label": "Bookcase",
+   "rect": [
+    9.4,
+    -7.4,
+    9.9,
+    -5.6
+   ],
+   "y": [
+    0,
+    2.3
+   ],
+   "shape": "shelves",
+   "levels": [
+    0.4,
+    0.8,
+    1.2
+   ]
+  },
+  {
+   "id": "lr-stepstool",
+   "zone": "living",
+   "label": "Step",
+   "rect": [
+    8.6,
+    -7.2,
+    9.0,
+    -6.8
+   ],
+   "y": [
+    0,
+    0.6
+   ],
+   "shape": "table",
+   "tags": [
+    "perch"
+   ]
+  },
+  {
+   "id": "lr-radio",
+   "zone": "living",
+   "label": "Radio",
+   "rect": [
+    8.2,
+    -7.9,
+    9.2,
+    -7.4
+   ],
+   "y": [
+    0,
+    0.9
+   ],
+   "shape": "block"
+  },
+  {
+   "id": "lr-lamp",
+   "zone": "living",
+   "label": "Lamp",
+   "rect": [
+    8.6,
+    -3.0,
+    8.9,
+    -2.7
+   ],
+   "y": [
+    0,
+    1.6
+   ],
+   "shape": "block"
+  },
+  {
+   "id": "lr-basket",
+   "zone": "living",
+   "label": "Yarn",
+   "rect": [
+    1.1,
+    -5.9,
+    1.6,
+    -5.4
+   ],
+   "y": [
+    0,
+    0.3
+   ],
+   "shape": "block",
+   "tags": [
+    "step"
+   ]
+  },
+  {
+   "id": "lr-curtains",
+   "zone": "living",
+   "label": "Curtains",
+   "rect": [
+    5.0,
+    -7.98,
+    7.0,
+    -7.8
+   ],
+   "y": [
+    0.05,
+    2.4
+   ],
+   "shape": "hang"
+  },
+  {
+   "id": "dr-table",
+   "zone": "dining",
+   "label": "Dining table",
+   "rect": [
+    0.6,
+    1.4,
+    3.4,
+    3.6
+   ],
+   "y": [
+    0,
+    0.75
+   ],
+   "shape": "table",
+   "tags": [
+    "landmark"
+   ],
+   "note": "tablecloth hangs to 0.45 m: crouched seeker sees under it"
+  },
+  {
+   "id": "dr-chair-1",
+   "zone": "dining",
+   "label": "",
+   "rect": [
+    0.1,
+    1.8,
+    0.5,
+    2.2
+   ],
+   "y": [
+    0,
+    0.45
+   ],
+   "shape": "table"
+  },
+  {
+   "id": "dr-chair-2",
+   "zone": "dining",
+   "label": "",
+   "rect": [
+    0.1,
+    2.8,
+    0.5,
+    3.2
+   ],
+   "y": [
+    0,
+    0.45
+   ],
+   "shape": "table"
+  },
+  {
+   "id": "dr-chair-3",
+   "zone": "dining",
+   "label": "",
+   "rect": [
+    3.5,
+    1.8,
+    3.9,
+    2.2
+   ],
+   "y": [
+    0,
+    0.45
+   ],
+   "shape": "table"
+  },
+  {
+   "id": "dr-chair-4",
+   "zone": "dining",
+   "label": "",
+   "rect": [
+    3.5,
+    2.8,
+    3.9,
+    3.2
+   ],
+   "y": [
+    0,
+    0.45
+   ],
+   "shape": "table"
+  },
+  {
+   "id": "dr-chair-5",
+   "zone": "dining",
+   "label": "",
+   "rect": [
+    1.8,
+    0.85,
+    2.2,
+    1.25
+   ],
+   "y": [
+    0,
+    0.45
+   ],
+   "shape": "table"
+  },
+  {
+   "id": "dr-chair-6",
+   "zone": "dining",
+   "label": "",
+   "rect": [
+    1.8,
+    3.75,
+    2.2,
+    4.15
+   ],
+   "y": [
+    0,
+    0.45
+   ],
+   "shape": "table"
+  },
+  {
+   "id": "dr-china",
+   "zone": "dining",
+   "label": "China cabinet",
+   "rect": [
+    -0.9,
+    3.8,
+    -0.4,
+    5.6
+   ],
+   "y": [
+    0,
+    1.9
+   ],
+   "shape": "block"
+  },
+  {
+   "id": "dr-sideboard",
+   "zone": "dining",
+   "label": "Sideboard",
+   "rect": [
+    1.0,
+    5.4,
+    3.5,
+    5.9
+   ],
+   "y": [
+    0,
+    0.9
+   ],
+   "shape": "block"
+  },
+  {
+   "id": "dr-clock",
+   "zone": "dining",
+   "label": "Clock",
+   "rect": [
+    4.4,
+    4.8,
+    4.9,
+    5.3
+   ],
+   "y": [
+    0,
+    2.1
+   ],
+   "shape": "block",
+   "tags": [
+    "landmark"
+   ]
+  },
+  {
+   "id": "dr-plant",
+   "zone": "dining",
+   "label": "Fern",
+   "rect": [
+    4.4,
+    -0.8,
+    4.9,
+    -0.3
+   ],
+   "y": [
+    0,
+    0.6
+   ],
+   "shape": "table"
+  },
+  {
+   "id": "dr-trolley",
+   "zone": "dining",
+   "label": "Tea trolley",
+   "rect": [
+    -0.8,
+    1.0,
+    -0.2,
+    1.8
+   ],
+   "y": [
+    0,
+    0.7
+   ],
+   "shape": "table"
+  },
+  {
+   "id": "sr-chair-1",
+   "zone": "sunroom",
+   "label": "Wicker",
+   "rect": [
+    6.0,
+    0.0,
+    6.8,
+    0.8
+   ],
+   "y": [
+    0,
+    0.45
+   ],
+   "shape": "block"
+  },
+  {
+   "id": "sr-chair-2",
+   "zone": "sunroom",
+   "label": "Wicker",
+   "rect": [
+    8.4,
+    0.0,
+    9.2,
+    0.8
+   ],
+   "y": [
+    0,
+    0.45
+   ],
+   "shape": "block"
+  },
+  {
+   "id": "sr-table",
+   "zone": "sunroom",
+   "label": "Table",
+   "rect": [
+    7.2,
+    1.5,
+    8.2,
+    2.3
+   ],
+   "y": [
+    0,
+    0.5
+   ],
+   "shape": "table"
+  },
+  {
+   "id": "sr-theatre",
+   "zone": "sunroom",
+   "label": "Plant theatre 0.2/0.4/0.6",
+   "rect": [
+    9.3,
+    0.0,
+    9.9,
+    4.8
+   ],
+   "y": [
+    0,
+    0.6
+   ],
+   "shape": "steps",
+   "levels": [
+    0.2,
+    0.4,
+    0.6
+   ]
+  },
+  {
+   "id": "sr-lemon",
+   "zone": "sunroom",
+   "label": "Lemon tree",
+   "rect": [
+    5.3,
+    4.8,
+    6.2,
+    5.7
+   ],
+   "y": [
+    0,
+    0.5
+   ],
+   "shape": "block"
+  },
+  {
+   "id": "sr-birdcage",
+   "zone": "sunroom",
+   "label": "Birdcage",
+   "rect": [
+    6.2,
+    3.0,
+    6.7,
+    3.5
+   ],
+   "y": [
+    0,
+    1.2
+   ],
+   "shape": "table"
+  },
+  {
+   "id": "sr-cans",
+   "zone": "sunroom",
+   "label": "Cans",
+   "rect": [
+    5.2,
+    1.2,
+    5.6,
+    1.8
+   ],
+   "y": [
+    0,
+    0.35
+   ],
+   "shape": "block"
+  },
+  {
+   "id": "sr-trays",
+   "zone": "sunroom",
+   "label": "Seed trays",
+   "rect": [
+    7.4,
+    4.6,
+    8.8,
+    5.2
+   ],
+   "y": [
+    0,
+    0.25
+   ],
+   "shape": "block"
+  },
+  {
+   "id": "c-boiler",
+   "zone": "cellar-west",
+   "label": "Boiler",
+   "rect": [
+    -6.5,
+    -0.9,
+    -5.3,
+    0.3
+   ],
+   "y": [
+    0,
+    1.8
+   ],
+   "shape": "block",
+   "tags": [
+    "landmark"
+   ]
+  },
+  {
+   "id": "c-coal",
+   "zone": "cellar-west",
+   "label": "Coal bin",
+   "rect": [
+    -8.0,
+    -0.9,
+    -6.8,
+    0.0
+   ],
+   "y": [
+    0,
+    0.6
+   ],
+   "shape": "block"
+  },
+  {
+   "id": "c-potatoes",
+   "zone": "cellar-west",
+   "label": "Potato bins",
+   "rect": [
+    -8.5,
+    4.4,
+    -7.0,
+    5.6
+   ],
+   "y": [
+    0,
+    0.5
+   ],
+   "shape": "block"
+  },
+  {
+   "id": "c-mangle",
+   "zone": "cellar-west",
+   "label": "Old mangle",
+   "rect": [
+    -6.5,
+    5.0,
+    -5.7,
+    5.8
+   ],
+   "y": [
+    0,
+    0.6
+   ],
+   "shape": "block"
+  },
+  {
+   "id": "c-sacks",
+   "zone": "cellar-west",
+   "label": "Coal sacks",
+   "rect": [
+    -7.9,
+    0.1,
+    -7.2,
+    0.7
+   ],
+   "y": [
+    0,
+    0.35
+   ],
+   "shape": "block",
+   "tags": [
+    "step"
+   ]
+  },
+  {
+   "id": "c-pillar",
+   "zone": "cellar-west",
+   "label": "",
+   "rect": [
+    -4.6,
+    2.4,
+    -4.4,
+    2.6
+   ],
+   "y": [
+    0,
+    2.4
+   ],
+   "shape": "block"
+  },
+  {
+   "id": "c-jam",
+   "zone": "cellar-east",
+   "label": "Jam shelves",
+   "rect": [
+    -0.6,
+    -0.95,
+    2.0,
+    -0.5
+   ],
+   "y": [
+    0,
+    2.4
+   ],
+   "shape": "shelves",
+   "levels": [
+    0.45,
+    0.9
+   ]
+  },
+  {
+   "id": "c-wine",
+   "zone": "cellar-east",
+   "label": "Wine rack",
+   "rect": [
+    2.5,
+    0.5,
+    2.95,
+    3.5
+   ],
+   "y": [
+    0,
+    1.6
+   ],
+   "shape": "block"
+  },
+  {
+   "id": "c-bench",
+   "zone": "cellar-east",
+   "label": "Workbench",
+   "rect": [
+    -0.6,
+    5.3,
+    1.9,
+    5.9
+   ],
+   "y": [
+    0,
+    0.85
+   ],
+   "shape": "table"
+  },
+  {
+   "id": "c-crate",
+   "zone": "cellar-east",
+   "label": "Crate",
+   "rect": [
+    2.0,
+    5.3,
+    2.4,
+    5.7
+   ],
+   "y": [
+    0,
+    0.4
+   ],
+   "shape": "block",
+   "tags": [
+    "step",
+    "perch"
+   ]
+  },
+  {
+   "id": "c-paint",
+   "zone": "cellar-east",
+   "label": "Paint",
+   "rect": [
+    0.2,
+    5.4,
+    0.8,
+    5.8
+   ],
+   "y": [
+    0,
+    0.3
+   ],
+   "shape": "block"
+  },
+  {
+   "id": "c-bike",
+   "zone": "cellar-east",
+   "label": "Bicycle (soft)",
+   "rect": [
+    0.3,
+    2.6,
+    2.2,
+    2.75
+   ],
+   "y": [
+    0.1,
+    0.9
+   ],
+   "shape": "raised",
+   "tags": [
+    "soft"
+   ]
+  },
+  {
+   "id": "u-linen",
+   "zone": "landing",
+   "label": "Linen chest",
+   "rect": [
+    -4.7,
+    5.4,
+    -3.7,
+    5.9
+   ],
+   "y": [
+    0,
+    0.5
+   ],
+   "shape": "block"
+  },
+  {
+   "id": "u-fern",
+   "zone": "landing",
+   "label": "Fern",
+   "rect": [
+    -4.55,
+    -0.95,
+    -3.95,
+    -0.55
+   ],
+   "y": [
+    0,
+    0.6
+   ],
+   "shape": "table"
+  },
+  {
+   "id": "u-chair",
+   "zone": "landing",
+   "label": "Chair",
+   "rect": [
+    -4.7,
+    3.0,
+    -4.2,
+    3.5
+   ],
+   "y": [
+    0,
+    0.45
+   ],
+   "shape": "block",
+   "tags": [
+    "perch"
+   ]
+  },
+  {
+   "id": "u-photos",
+   "zone": "landing",
+   "label": "Photos",
+   "rect": [
+    -4.7,
+    3.6,
+    -4.2,
+    4.4
+   ],
+   "y": [
+    0,
+    0.7
+   ],
+   "shape": "table"
+  },
+  {
+   "id": "u-rail-main",
+   "zone": "landing",
+   "label": "",
+   "rect": [
+    -2.35,
+    0.9,
+    -2.3,
+    5.4
+   ],
+   "y": [
+    0,
+    1.1
+   ],
+   "shape": "block"
+  },
+  {
+   "id": "u-rail-attic",
+   "zone": "landing",
+   "label": "",
+   "rect": [
+    -4.8,
+    0.2,
+    -4.75,
+    4.7
+   ],
+   "y": [
+    0,
+    1.1
+   ],
+   "shape": "block"
+  },
+  {
+   "id": "ba-tub",
+   "zone": "bathroom",
+   "label": "Claw-foot tub",
+   "rect": [
+    -9.9,
+    -0.8,
+    -9.1,
+    1.0
+   ],
+   "y": [
+    0,
+    0.6
+   ],
+   "shape": "block",
+   "tags": [
+    "landmark"
+   ]
+  },
+  {
+   "id": "ba-cabinet",
+   "zone": "bathroom",
+   "label": "Bath salts",
+   "rect": [
+    -9.9,
+    1.15,
+    -9.4,
+    1.9
+   ],
+   "y": [
+    0,
+    2.45
+   ],
+   "shape": "shelves",
+   "levels": [
+    0.45,
+    0.9
+   ]
+  },
+  {
+   "id": "ba-toilet",
+   "zone": "bathroom",
+   "label": "WC",
+   "rect": [
+    -9.9,
+    2.0,
+    -9.3,
+    2.6
+   ],
+   "y": [
+    0,
+    0.45
+   ],
+   "shape": "block"
+  },
+  {
+   "id": "ba-sink",
+   "zone": "bathroom",
+   "label": "Sink",
+   "rect": [
+    -6.6,
+    0.5,
+    -6.1,
+    1.0
+   ],
+   "y": [
+    0,
+    0.85
+   ],
+   "shape": "table"
+  },
+  {
+   "id": "ba-towels",
+   "zone": "bathroom",
+   "label": "Towels",
+   "rect": [
+    -7.8,
+    -0.95,
+    -6.8,
+    -0.8
+   ],
+   "y": [
+    0.3,
+    1.2
+   ],
+   "shape": "hang"
+  },
+  {
+   "id": "ba-hamper",
+   "zone": "bathroom",
+   "label": "Hamper",
+   "rect": [
+    -8.6,
+    5.2,
+    -8.0,
+    5.8
+   ],
+   "y": [
+    0,
+    0.6
+   ],
+   "shape": "block"
+  },
+  {
+   "id": "ba-scale",
+   "zone": "bathroom",
+   "label": "",
+   "rect": [
+    -8.8,
+    1.4,
+    -8.4,
+    1.8
+   ],
+   "y": [
+    0,
+    0.08
+   ],
+   "shape": "block"
+  },
+  {
+   "id": "ba-stool",
+   "zone": "bathroom",
+   "label": "Stool",
+   "rect": [
+    -7.2,
+    0.5,
+    -6.8,
+    0.9
+   ],
+   "y": [
+    0,
+    0.45
+   ],
+   "shape": "table",
+   "tags": [
+    "perch"
+   ]
+  },
+  {
+   "id": "sw-machine",
+   "zone": "sewing",
+   "label": "Sewing machine",
+   "rect": [
+    -9.9,
+    -7.9,
+    -8.4,
+    -7.2
+   ],
+   "y": [
+    0,
+    0.75
+   ],
+   "shape": "table",
+   "tags": [
+    "landmark"
+   ]
+  },
+  {
+   "id": "sw-chair",
+   "zone": "sewing",
+   "label": "",
+   "rect": [
+    -9.0,
+    -7.0,
+    -8.6,
+    -6.6
+   ],
+   "y": [
+    0,
+    0.45
+   ],
+   "shape": "table"
+  },
+  {
+   "id": "sw-form",
+   "zone": "sewing",
+   "label": "Dress form",
+   "rect": [
+    -5.0,
+    -7.6,
+    -4.6,
+    -7.2
+   ],
+   "y": [
+    0,
+    1.5
+   ],
+   "shape": "block"
+  },
+  {
+   "id": "sw-ironing",
+   "zone": "sewing",
+   "label": "Ironing board",
+   "rect": [
+    -7.5,
+    -3.0,
+    -5.5,
+    -2.6
+   ],
+   "y": [
+    0,
+    0.85
+   ],
+   "shape": "table"
+  },
+  {
+   "id": "sw-basket",
+   "zone": "sewing",
+   "label": "Basket",
+   "rect": [
+    -7.95,
+    -3.0,
+    -7.55,
+    -2.6
+   ],
+   "y": [
+    0,
+    0.45
+   ],
+   "shape": "block",
+   "tags": [
+    "step",
+    "perch"
+   ]
+  },
+  {
+   "id": "sw-yarn-1",
+   "zone": "sewing",
+   "label": "Yarn",
+   "rect": [
+    -9.8,
+    -4.2,
+    -9.3,
+    -3.7
+   ],
+   "y": [
+    0,
+    0.3
+   ],
+   "shape": "block",
+   "tags": [
+    "step"
+   ]
+  },
+  {
+   "id": "sw-yarn-2",
+   "zone": "sewing",
+   "label": "Yarn",
+   "rect": [
+    -9.8,
+    -3.4,
+    -9.3,
+    -2.9
+   ],
+   "y": [
+    0,
+    0.3
+   ],
+   "shape": "block",
+   "tags": [
+    "step"
+   ]
+  },
+  {
+   "id": "sw-bookcase",
+   "zone": "sewing",
+   "label": "Bookcase",
+   "rect": [
+    -7.8,
+    -7.95,
+    -6.0,
+    -7.5
+   ],
+   "y": [
+    0,
+    2.3
+   ],
+   "shape": "shelves",
+   "levels": [
+    0.4,
+    0.8
+   ]
+  },
+  {
+   "id": "sw-armchair",
+   "zone": "sewing",
+   "label": "Armchair",
+   "rect": [
+    -5.2,
+    -5.0,
+    -4.4,
+    -4.2
+   ],
+   "y": [
+    0,
+    0.45
+   ],
+   "shape": "block"
+  },
+  {
+   "id": "sw-fabric",
+   "zone": "sewing",
+   "label": "Fabric",
+   "rect": [
+    -9.7,
+    -2.3,
+    -8.8,
+    -1.4
+   ],
+   "y": [
+    0,
+    0.35
+   ],
+   "shape": "block"
+  },
+  {
+   "id": "sw-trunk",
+   "zone": "sewing",
+   "label": "Trunk",
+   "rect": [
+    -7.5,
+    -5.5,
+    -6.5,
+    -5.0
+   ],
+   "y": [
+    0,
+    0.5
+   ],
+   "shape": "block"
+  },
+  {
+   "id": "br-bed",
+   "zone": "bedroom",
+   "label": "Brass bed",
+   "rect": [
+    -1.8,
+    -7.85,
+    0.2,
+    -5.6
+   ],
+   "y": [
+    0.45,
+    0.75
+   ],
+   "shape": "raised",
+   "tags": [
+    "landmark"
+   ]
+  },
+  {
+   "id": "br-bedbench",
+   "zone": "bedroom",
+   "label": "Bed bench",
+   "rect": [
+    -1.8,
+    -5.55,
+    0.2,
+    -5.2
+   ],
+   "y": [
+    0,
+    0.45
+   ],
+   "shape": "table",
+   "tags": [
+    "step",
+    "perch"
+   ]
+  },
+  {
+   "id": "br-head",
+   "zone": "bedroom",
+   "label": "",
+   "rect": [
+    -1.8,
+    -7.95,
+    0.2,
+    -7.85
+   ],
+   "y": [
+    0,
+    1.2
+   ],
+   "shape": "block"
+  },
+  {
+   "id": "br-night-1",
+   "zone": "bedroom",
+   "label": "Night",
+   "rect": [
+    -2.4,
+    -7.9,
+    -1.9,
+    -7.4
+   ],
+   "y": [
+    0,
+    0.6
+   ],
+   "shape": "table"
+  },
+  {
+   "id": "br-books",
+   "zone": "bedroom",
+   "label": "Books",
+   "rect": [
+    -2.4,
+    -7.35,
+    -2.0,
+    -7.0
+   ],
+   "y": [
+    0,
+    0.3
+   ],
+   "shape": "block",
+   "tags": [
+    "step"
+   ]
+  },
+  {
+   "id": "br-night-2",
+   "zone": "bedroom",
+   "label": "Night",
+   "rect": [
+    0.3,
+    -7.9,
+    0.8,
+    -7.4
+   ],
+   "y": [
+    0,
+    0.6
+   ],
+   "shape": "table"
+  },
+  {
+   "id": "br-wardrobe",
+   "zone": "bedroom",
+   "label": "Wardrobe",
+   "rect": [
+    -3.9,
+    -4.6,
+    -2.9,
+    -3.4
+   ],
+   "y": [
+    0,
+    2.1
+   ],
+   "shape": "block"
+  },
+  {
+   "id": "br-chest",
+   "zone": "bedroom",
+   "label": "Drawers",
+   "rect": [
+    3.4,
+    -5.5,
+    3.9,
+    -4.0
+   ],
+   "y": [
+    0,
+    0.9
+   ],
+   "shape": "block"
+  },
+  {
+   "id": "br-rocker",
+   "zone": "bedroom",
+   "label": "Rocker",
+   "rect": [
+    1.8,
+    -4.0,
+    2.6,
+    -3.2
+   ],
+   "y": [
+    0,
+    0.45
+   ],
+   "shape": "block"
+  },
+  {
+   "id": "br-vanity",
+   "zone": "bedroom",
+   "label": "Vanity",
+   "rect": [
+    -3.9,
+    -7.0,
+    -3.4,
+    -5.8
+   ],
+   "y": [
+    0,
+    0.75
+   ],
+   "shape": "table"
+  },
+  {
+   "id": "br-vstool",
+   "zone": "bedroom",
+   "label": "",
+   "rect": [
+    -3.3,
+    -6.6,
+    -2.9,
+    -6.2
+   ],
+   "y": [
+    0,
+    0.45
+   ],
+   "shape": "table",
+   "tags": [
+    "perch"
+   ]
+  },
+  {
+   "id": "br-hatboxes",
+   "zone": "bedroom",
+   "label": "Hat boxes",
+   "rect": [
+    -1.0,
+    -1.9,
+    -0.4,
+    -1.3
+   ],
+   "y": [
+    0,
+    0.9
+   ],
+   "shape": "steps",
+   "levels": [
+    0.3,
+    0.6,
+    0.9
+   ]
+  },
+  {
+   "id": "br-chimney",
+   "zone": "bedroom",
+   "label": "Chimney",
+   "rect": [
+    2.3,
+    -8.0,
+    3.3,
+    -7.4
+   ],
+   "y": [
+    0,
+    2.6
+   ],
+   "shape": "block"
+  },
+  {
+   "id": "sp-bed",
+   "zone": "spare",
+   "label": "Narrow bed",
+   "rect": [
+    2.8,
+    2.5,
+    3.9,
+    4.6
+   ],
+   "y": [
+    0.45,
+    0.65
+   ],
+   "shape": "raised"
+  },
+  {
+   "id": "sp-dollhouse",
+   "zone": "spare",
+   "label": "Dollhouse",
+   "rect": [
+    0.0,
+    5.0,
+    1.6,
+    5.9
+   ],
+   "y": [
+    0,
+    1.85
+   ],
+   "shape": "shelves",
+   "levels": [
+    0.4,
+    0.8
+   ],
+   "tags": [
+    "landmark"
+   ]
+  },
+  {
+   "id": "sp-toybox",
+   "zone": "spare",
+   "label": "Toy box",
+   "rect": [
+    1.7,
+    5.2,
+    2.1,
+    5.6
+   ],
+   "y": [
+    0,
+    0.4
+   ],
+   "shape": "block",
+   "tags": [
+    "step",
+    "perch"
+   ]
+  },
+  {
+   "id": "sp-toychest",
+   "zone": "spare",
+   "label": "Toy chest",
+   "rect": [
+    -0.9,
+    2.0,
+    -0.1,
+    2.6
+   ],
+   "y": [
+    0,
+    0.5
+   ],
+   "shape": "block"
+  },
+  {
+   "id": "sp-horse",
+   "zone": "spare",
+   "label": "Rocking horse",
+   "rect": [
+    2.0,
+    0.2,
+    2.9,
+    0.6
+   ],
+   "y": [
+    0,
+    0.7
+   ],
+   "shape": "block"
+  },
+  {
+   "id": "sp-blocks",
+   "zone": "spare",
+   "label": "Blocks",
+   "rect": [
+    2.0,
+    0.65,
+    2.4,
+    1.0
+   ],
+   "y": [
+    0,
+    0.35
+   ],
+   "shape": "block",
+   "tags": [
+    "step"
+   ]
+  },
+  {
+   "id": "sp-pram",
+   "zone": "spare",
+   "label": "Pram",
+   "rect": [
+    -0.8,
+    4.0,
+    0.0,
+    5.2
+   ],
+   "y": [
+    0.45,
+    1.0
+   ],
+   "shape": "raised"
+  },
+  {
+   "id": "sp-shelf",
+   "zone": "spare",
+   "label": "Toy shelf",
+   "rect": [
+    3.5,
+    0.0,
+    3.9,
+    1.8
+   ],
+   "y": [
+    0,
+    2.0
+   ],
+   "shape": "shelves",
+   "levels": [
+    0.45,
+    0.9
+   ]
+  },
+  {
+   "id": "at-trunk-1",
+   "zone": "attic",
+   "label": "Trunk",
+   "rect": [
+    -9.5,
+    -4.0,
+    -8.3,
+    -3.2
+   ],
+   "y": [
+    0,
+    0.5
+   ],
+   "shape": "block"
+  },
+  {
+   "id": "at-trunk-2",
+   "zone": "attic",
+   "label": "Trunk",
+   "rect": [
+    1.0,
+    1.5,
+    2.2,
+    2.3
+   ],
+   "y": [
+    0,
+    0.5
+   ],
+   "shape": "block"
+  },
+  {
+   "id": "at-suitcases",
+   "zone": "attic",
+   "label": "Suitcases",
+   "rect": [
+    -3.0,
+    -3.0,
+    -2.2,
+    -2.4
+   ],
+   "y": [
+    0,
+    0.9
+   ],
+   "shape": "steps",
+   "levels": [
+    0.3,
+    0.6,
+    0.9
+   ]
+  },
+  {
+   "id": "at-wardrobe",
+   "zone": "attic",
+   "label": "Old wardrobe",
+   "rect": [
+    -1.0,
+    -4.5,
+    0.0,
+    -3.7
+   ],
+   "y": [
+    0,
+    1.5
+   ],
+   "shape": "block"
+  },
+  {
+   "id": "at-form",
+   "zone": "attic",
+   "label": "Form",
+   "rect": [
+    -6.5,
+    -2.0,
+    -6.1,
+    -1.6
+   ],
+   "y": [
+    0,
+    1.5
+   ],
+   "shape": "block"
+  },
+  {
+   "id": "at-carpets",
+   "zone": "attic",
+   "label": "Rolled carpets",
+   "rect": [
+    -9.8,
+    2.5,
+    -6.2,
+    3.0
+   ],
+   "y": [
+    0,
+    0.35
+   ],
+   "shape": "block"
+  },
+  {
+   "id": "at-xmas",
+   "zone": "attic",
+   "label": "Xmas boxes",
+   "rect": [
+    -3.5,
+    3.0,
+    -2.5,
+    4.0
+   ],
+   "y": [
+    0,
+    0.6
+   ],
+   "shape": "block"
+  },
+  {
+   "id": "at-horse",
+   "zone": "attic",
+   "label": "Horse",
+   "rect": [
+    0.5,
+    -2.0,
+    1.4,
+    -1.6
+   ],
+   "y": [
+    0,
+    0.6
+   ],
+   "shape": "block"
+  },
+  {
+   "id": "at-books",
+   "zone": "attic",
+   "label": "Book crate",
+   "rect": [
+    -2.4,
+    3.2,
+    -1.8,
+    3.8
+   ],
+   "y": [
+    0,
+    0.3
+   ],
+   "shape": "block",
+   "tags": [
+    "step"
+   ]
+  },
+  {
+   "id": "at-tank",
+   "zone": "attic",
+   "label": "Water tank",
+   "rect": [
+    -9.5,
+    0.0,
+    -8.0,
+    1.5
+   ],
+   "y": [
+    0,
+    1.2
+   ],
+   "shape": "block"
+  },
+  {
+   "id": "at-chimney",
+   "zone": "attic",
+   "label": "Chimney",
+   "rect": [
+    2.3,
+    -8.0,
+    3.3,
+    -7.4
+   ],
+   "y": [
+    0,
+    2.0
+   ],
+   "shape": "block"
+  },
+  {
+   "id": "at-mattress",
+   "zone": "attic",
+   "label": "Mattress",
+   "rect": [
+    3.2,
+    -3.0,
+    3.9,
+    0.5
+   ],
+   "y": [
+    0,
+    1.2
+   ],
+   "shape": "block"
+  },
+  {
+   "id": "at-gramophone",
+   "zone": "attic",
+   "label": "Gramophone",
+   "rect": [
+    -5.5,
+    -4.5,
+    -4.9,
+    -3.9
+   ],
+   "y": [
+    0,
+    0.6
+   ],
+   "shape": "block"
+  },
+  {
+   "id": "at-birdcage",
+   "zone": "attic",
+   "label": "Cage",
+   "rect": [
+    -1.8,
+    0.8,
+    -1.4,
+    1.2
+   ],
+   "y": [
+    0,
+    0.6
+   ],
+   "shape": "block"
+  },
+  {
+   "id": "at-chairs",
+   "zone": "attic",
+   "label": "Broken chairs",
+   "rect": [
+    -7.5,
+    -5.5,
+    -6.5,
+    -4.8
+   ],
+   "y": [
+    0,
+    0.9
+   ],
+   "shape": "block"
+  },
+  {
+   "id": "at-rail-1",
+   "zone": "attic",
+   "label": "",
+   "rect": [
+    -6.0,
+    4.7,
+    -4.8,
+    4.75
+   ],
+   "y": [
+    0,
+    1.1
+   ],
+   "shape": "block"
+  },
+  {
+   "id": "at-rail-2",
+   "zone": "attic",
+   "label": "",
+   "rect": [
+    -4.8,
+    0.2,
+    -4.75,
+    4.7
+   ],
+   "y": [
+    0,
+    1.1
+   ],
+   "shape": "block"
+  },
+  {
+   "id": "g-porch",
+   "zone": "garden",
+   "label": "Porch deck 0.2",
+   "rect": [
+    -6.0,
+    6.0,
+    1.0,
+    7.6
+   ],
+   "y": [
+    0,
+    0.2
+   ],
+   "shape": "block"
+  },
+  {
+   "id": "g-rocker",
+   "zone": "garden",
+   "label": "Rocker",
+   "rect": [
+    -2.0,
+    6.3,
+    -1.2,
+    7.1
+   ],
+   "y": [
+    0.2,
+    0.65
+   ],
+   "shape": "block"
+  },
+  {
+   "id": "g-pots",
+   "zone": "garden",
+   "label": "Cactus pots",
+   "rect": [
+    0.0,
+    6.8,
+    0.8,
+    7.4
+   ],
+   "y": [
+    0.2,
+    0.5
+   ],
+   "shape": "block"
+  },
+  {
+   "id": "g-barrel",
+   "zone": "garden",
+   "label": "Rain barrel",
+   "rect": [
+    -10.6,
+    6.2,
+    -9.8,
+    7.0
+   ],
+   "y": [
+    0,
+    1.2
+   ],
+   "shape": "block"
+  },
+  {
+   "id": "g-woodpile",
+   "zone": "garden",
+   "label": "Woodpile",
+   "rect": [
+    -13.6,
+    8.0,
+    -11.6,
+    11.0
+   ],
+   "y": [
+    0,
+    1.2
+   ],
+   "shape": "block",
+   "note": "two 0.42 m mouse tunnels"
+  },
+  {
+   "id": "g-bed-1",
+   "zone": "garden",
+   "label": "Cabbages",
+   "rect": [
+    -3.0,
+    10.0,
+    1.0,
+    11.5
+   ],
+   "y": [
+    0,
+    0.4
+   ],
+   "shape": "block"
+  },
+  {
+   "id": "g-bed-2",
+   "zone": "garden",
+   "label": "Carrots",
+   "rect": [
+    -3.0,
+    13.0,
+    1.0,
+    14.5
+   ],
+   "y": [
+    0,
+    0.4
+   ],
+   "shape": "block"
+  },
+  {
+   "id": "g-bed-3",
+   "zone": "garden",
+   "label": "Strawberries",
+   "rect": [
+    2.0,
+    10.0,
+    5.5,
+    11.5
+   ],
+   "y": [
+    0,
+    0.4
+   ],
+   "shape": "block"
+  },
+  {
+   "id": "g-sheet-1",
+   "zone": "garden",
+   "label": "Sheet",
+   "rect": [
+    -11.0,
+    15.0,
+    -9.0,
+    15.08
+   ],
+   "y": [
+    0.4,
+    1.8
+   ],
+   "shape": "hang"
+  },
+  {
+   "id": "g-sheet-2",
+   "zone": "garden",
+   "label": "Sheet",
+   "rect": [
+    -8.5,
+    15.0,
+    -6.5,
+    15.08
+   ],
+   "y": [
+    0.4,
+    1.8
+   ],
+   "shape": "hang"
+  },
+  {
+   "id": "g-tree",
+   "zone": "garden",
+   "label": "Apple tree",
+   "rect": [
+    8.0,
+    8.0,
+    8.6,
+    8.6
+   ],
+   "y": [
+    0,
+    3.0
+   ],
+   "shape": "block",
+   "tags": [
+    "landmark"
+   ]
+  },
+  {
+   "id": "g-birdbath",
+   "zone": "garden",
+   "label": "Birdbath",
+   "rect": [
+    1.6,
+    16.0,
+    2.2,
+    16.6
+   ],
+   "y": [
+    0,
+    0.8
+   ],
+   "shape": "table"
+  },
+  {
+   "id": "g-flowerpot",
+   "zone": "garden",
+   "label": "Pot",
+   "rect": [
+    2.25,
+    16.1,
+    2.6,
+    16.45
+   ],
+   "y": [
+    0,
+    0.4
+   ],
+   "shape": "block",
+   "tags": [
+    "step",
+    "perch"
+   ]
+  },
+  {
+   "id": "g-barrow",
+   "zone": "garden",
+   "label": "Barrow",
+   "rect": [
+    -1.0,
+    17.0,
+    0.4,
+    17.8
+   ],
+   "y": [
+    0.45,
+    0.65
+   ],
+   "shape": "raised"
+  },
+  {
+   "id": "g-compost",
+   "zone": "garden",
+   "label": "Compost",
+   "rect": [
+    11.5,
+    7.0,
+    13.5,
+    9.0
+   ],
+   "y": [
+    0,
+    1.2
+   ],
+   "shape": "block"
+  },
+  {
+   "id": "g-coldframe",
+   "zone": "garden",
+   "label": "Cold frame",
+   "rect": [
+    2.0,
+    17.5,
+    4.5,
+    19.0
+   ],
+   "y": [
+    0,
+    0.5
+   ],
+   "shape": "block"
+  },
+  {
+   "id": "g-bench",
+   "zone": "garden",
+   "label": "Bench",
+   "rect": [
+    -12.0,
+    17.5,
+    -10.0,
+    18.2
+   ],
+   "y": [
+    0,
+    0.45
+   ],
+   "shape": "table"
+  },
+  {
+   "id": "g-gnomes",
+   "zone": "garden",
+   "label": "Gnomes",
+   "rect": [
+    -1.5,
+    8.0,
+    0.0,
+    8.5
+   ],
+   "y": [
+    0,
+    0.35
+   ],
+   "shape": "block"
+  },
+  {
+   "id": "g-hedge-1",
+   "zone": "garden",
+   "label": "Hedge",
+   "rect": [
+    -9.0,
+    18.8,
+    -5.4,
+    19.6
+   ],
+   "y": [
+    0,
+    1.2
+   ],
+   "shape": "bush"
+  },
+  {
+   "id": "g-hedge-2",
+   "zone": "garden",
+   "label": "Hedge",
+   "rect": [
+    -3.8,
+    18.8,
+    0.0,
+    19.6
+   ],
+   "y": [
+    0,
+    1.2
+   ],
+   "shape": "bush"
+  },
+  {
+   "id": "s-bench",
+   "zone": "shed",
+   "label": "Potting bench",
+   "rect": [
+    6.2,
+    17.3,
+    10.8,
+    17.9
+   ],
+   "y": [
+    0,
+    0.9
+   ],
+   "shape": "table"
+  },
+  {
+   "id": "s-bucket",
+   "zone": "shed",
+   "label": "Bucket",
+   "rect": [
+    7.2,
+    16.6,
+    7.6,
+    17.0
+   ],
+   "y": [
+    0,
+    0.45
+   ],
+   "shape": "block",
+   "tags": [
+    "step"
+   ]
+  },
+  {
+   "id": "s-shelves",
+   "zone": "shed",
+   "label": "Seed shelves",
+   "rect": [
+    7.0,
+    13.1,
+    10.5,
+    13.5
+   ],
+   "y": [
+    0,
+    2.5
+   ],
+   "shape": "shelves",
+   "levels": [
+    0.45,
+    0.9,
+    1.35
+   ]
+  },
+  {
+   "id": "s-mower",
+   "zone": "shed",
+   "label": "Mower",
+   "rect": [
+    9.5,
+    14.5,
+    10.7,
+    15.5
+   ],
+   "y": [
+    0,
+    0.5
+   ],
+   "shape": "block"
+  },
+  {
+   "id": "s-pots",
+   "zone": "shed",
+   "label": "Pot stack",
+   "rect": [
+    6.3,
+    13.8,
+    6.9,
+    14.4
+   ],
+   "y": [
+    0,
+    0.9
+   ],
+   "shape": "steps",
+   "levels": [
+    0.3,
+    0.6,
+    0.9
+   ],
+   "tags": [
+    "perch"
+   ]
+  },
+  {
+   "id": "s-sacks",
+   "zone": "shed",
+   "label": "Sacks",
+   "rect": [
+    9.8,
+    16.0,
+    10.8,
+    16.8
+   ],
+   "y": [
+    0,
+    0.5
+   ],
+   "shape": "block"
+  }
+ ],
+ "spots": {
+  "cheese": [
+   {
+    "id": "c-kitchen-counter",
+    "zone": "kitchen",
+    "pos": [
+     -5.2,
+     0.9,
+     -7.6
+    ],
+    "nav": "k_counter",
+    "how": "crate 0.45 -> counter 0.9; carrier drops off the counter edge"
+   },
+   {
+    "id": "c-pantry-sacks",
+    "zone": "pantry",
+    "pos": [
+     -8.75,
+     0.5,
+     2.0
+    ],
+    "nav": "p_sacks",
+    "how": "one 0.5 m hop; slot to the cellar is 1 m away"
+   },
+   {
+    "id": "c-living-hearth",
+    "zone": "living",
+    "pos": [
+     2.8,
+     0.1,
+     -7.2
+    ],
+    "nav": "lr_hearth",
+    "how": "open hearth in front of the fire, seen from the whole room"
+   },
+   {
+    "id": "c-dining-table",
+    "zone": "dining",
+    "pos": [
+     2.0,
+     0.75,
+     2.5
+    ],
+    "nav": "dr_table",
+    "how": "chair 0.45 -> table 0.75 among teacups"
+   },
+   {
+    "id": "c-cellar-coal",
+    "zone": "cellar-west",
+    "pos": [
+     -7.4,
+     -2.0,
+     -0.45
+    ],
+    "nav": "c_coal",
+    "how": "top of the coal bin next to the glowing boiler"
+   },
+   {
+    "id": "c-bedroom-night",
+    "zone": "bedroom",
+    "pos": [
+     -2.15,
+     3.6,
+     -7.65
+    ],
+    "nav": "br_ns",
+    "how": "nightstand 0.6 beside the bed (tier M+)"
+   },
+   {
+    "id": "c-shed-bench",
+    "zone": "shed",
+    "pos": [
+     8.5,
+     0.9,
+     17.6
+    ],
+    "nav": "sh_bench",
+    "how": "bucket 0.45 -> potting bench 0.9 (tier M+)"
+   },
+   {
+    "id": "c-attic-trunk",
+    "zone": "attic",
+    "pos": [
+     1.6,
+     6.5,
+     1.9
+    ],
+    "nav": "a_trunk",
+    "how": "trunk lid under the ridge (tier L)"
+   }
+  ],
+  "holes": [
+   {
+    "id": "hole-sunroom",
+    "zone": "sunroom",
+    "pos": [
+     9.6,
+     0,
+     5.5
+    ],
+    "nav": "holeA",
+    "how": "baseboard hole at the foot of the plant theatre; reached from living, dining, garden door and vent"
+   },
+   {
+    "id": "hole-cellar",
+    "zone": "cellar-east",
+    "pos": [
+     2.6,
+     -2.6,
+     -0.6
+    ],
+    "nav": "holeB",
+    "how": "behind the jam shelves; reached by the hall stair, the pantry slot and the bulkhead"
+   }
+  ],
+  "seekerSpawn": {
+   "pos": [
+    -4.6,
+    0,
+    3.0
+   ],
+   "yaw": 0,
+   "note": "hall, facing north; no disguise prop within 6 m"
+  },
+  "hiderSpawns": [
+   [
+    -8.5,
+    0,
+    -6.0
+   ],
+   [
+    -2.5,
+    0,
+    -3.0
+   ],
+   [
+    -6.5,
+    0,
+    -2.0
+   ],
+   [
+    -7.6,
+    0,
+    0.0
+   ],
+   [
+    -7.6,
+    0,
+    4.6
+   ],
+   [
+    1.8,
+    0,
+    -4.8
+   ],
+   [
+    8.0,
+    0,
+    -5.0
+   ],
+   [
+    5.0,
+    0,
+    -3.6
+   ],
+   [
+    0.2,
+    0,
+    4.6
+   ],
+   [
+    7.0,
+    0,
+    3.5
+   ],
+   [
+    -6.0,
+    -2.6,
+    3.0
+   ],
+   [
+    1.0,
+    -2.6,
+    1.8
+   ]
+  ]
+ },
+ "hides": [
+  {
+   "zone": "kitchen",
+   "q": "obvious",
+   "pos": [
+    -5.5,
+    0,
+    -4.5
+   ],
+   "label": "Under the kitchen table",
+   "counter": "crouched seeker walks under (0.7 m)"
+  },
+  {
+   "zone": "kitchen",
+   "q": "obvious",
+   "pos": [
+    -9.55,
+    0,
+    -6.0
+   ],
+   "label": "Behind the bin",
+   "counter": "walk around it"
+  },
+  {
+   "zone": "kitchen",
+   "q": "clever",
+   "pos": [
+    -1.35,
+    0.9,
+    -3.6
+   ],
+   "label": "Dresser plate rack (mug disguise)",
+   "counter": "spot the wobble; net from the floor at the rack edge"
+  },
+  {
+   "zone": "kitchen",
+   "q": "clever",
+   "pos": [
+    -9.6,
+    0,
+    -5.4
+   ],
+   "label": "Behind the onion sack",
+   "counter": "net sweeps over a 0.35 m sack"
+  },
+  {
+   "zone": "kitchen",
+   "q": "risky",
+   "pos": [
+    -2.2,
+    1.35,
+    -7.75
+   ],
+   "label": "Spice shelf",
+   "counter": "stand on the cold stove 0.9 (perch)"
+  },
+  {
+   "zone": "kitchen",
+   "q": "risky",
+   "pos": [
+    -8.5,
+    0.9,
+    -7.6
+   ],
+   "label": "Jar row on the counter",
+   "counter": "bin 0.5 as perch, or crouch on the counter under the cupboards"
+  },
+  {
+   "zone": "pantry",
+   "q": "obvious",
+   "pos": [
+    -8.3,
+    0,
+    1.15
+   ],
+   "label": "Behind the barrel",
+   "counter": "walk around"
+  },
+  {
+   "zone": "pantry",
+   "q": "clever",
+   "pos": [
+    -9.6,
+    0.45,
+    -0.5
+   ],
+   "label": "Bottom shelf among jars",
+   "counter": "net from the floor"
+  },
+  {
+   "zone": "pantry",
+   "q": "clever",
+   "pos": [
+    -9.64,
+    0,
+    1.6
+   ],
+   "label": "Slot under the shelf (escape hatch)",
+   "counter": "crouch-sweep under the 0.45 shelf; chase via cellar"
+  },
+  {
+   "zone": "pantry",
+   "q": "risky",
+   "pos": [
+    -9.6,
+    1.35,
+    0.5
+   ],
+   "label": "Top shelf",
+   "counter": "step ladder 0.75 perch"
+  },
+  {
+   "zone": "mudroom",
+   "q": "obvious",
+   "pos": [
+    -6.35,
+    0,
+    3.2
+   ],
+   "label": "Under the boot bench",
+   "counter": "crouch sweep"
+  },
+  {
+   "zone": "mudroom",
+   "q": "clever",
+   "pos": [
+    -9.3,
+    0.3,
+    5.3
+   ],
+   "label": "In the laundry heap",
+   "counter": "net from the floor; chute drops land here"
+  },
+  {
+   "zone": "mudroom",
+   "q": "clever",
+   "pos": [
+    -8.2,
+    0,
+    5.75
+   ],
+   "label": "Behind hanging coats",
+   "counter": "coats hang from 0.5 m: crouch to look under"
+  },
+  {
+   "zone": "mudroom",
+   "q": "risky",
+   "pos": [
+    -9.55,
+    0.85,
+    2.95
+   ],
+   "label": "On the washing machine",
+   "counter": "wash tub 0.45 perch"
+  },
+  {
+   "zone": "hall",
+   "q": "obvious",
+   "pos": [
+    -5.75,
+    0,
+    0.9
+   ],
+   "label": "Under the console table",
+   "counter": "crouch sweep"
+  },
+  {
+   "zone": "hall",
+   "q": "clever",
+   "pos": [
+    -3.8,
+    0,
+    5.3
+   ],
+   "label": "Among boots in the shoe rack",
+   "counter": "boots are not disguises: tail tip shows"
+  },
+  {
+   "zone": "hall",
+   "q": "risky",
+   "pos": [
+    -1.7,
+    0.8,
+    3.0
+   ],
+   "label": "On the stairs",
+   "counter": "stairs are a corridor; seen from the landing"
+  },
+  {
+   "zone": "living",
+   "q": "obvious",
+   "pos": [
+    4.5,
+    0,
+    -2.6
+   ],
+   "label": "Under the sofa",
+   "counter": "0.45 m legs: crouched seeker sweeps the whole underside"
+  },
+  {
+   "zone": "living",
+   "q": "obvious",
+   "pos": [
+    0.6,
+    0,
+    -6.4
+   ],
+   "label": "Behind the rocker",
+   "counter": "walk around"
+  },
+  {
+   "zone": "living",
+   "q": "clever",
+   "pos": [
+    9.65,
+    0.8,
+    -6.0
+   ],
+   "label": "Bookcase among books (book disguise)",
+   "counter": "net from the floor"
+  },
+  {
+   "zone": "living",
+   "q": "clever",
+   "pos": [
+    1.35,
+    0.3,
+    -5.65
+   ],
+   "label": "In the yarn basket",
+   "counter": "net from the floor"
+  },
+  {
+   "zone": "living",
+   "q": "clever",
+   "pos": [
+    -0.6,
+    0,
+    -2.25
+   ],
+   "label": "Crack behind the piano (to kitchen)",
+   "counter": "escape route: cut it off from the kitchen side"
+  },
+  {
+   "zone": "living",
+   "q": "risky",
+   "pos": [
+    -0.6,
+    1.2,
+    -3.75
+   ],
+   "label": "On the piano",
+   "counter": "piano bench 0.55 perch"
+  },
+  {
+   "zone": "living",
+   "q": "risky",
+   "pos": [
+    2.8,
+    1.2,
+    -7.75
+   ],
+   "label": "Mantel among frames",
+   "counter": "log basket 0.75 perch"
+  },
+  {
+   "zone": "dining",
+   "q": "obvious",
+   "pos": [
+    2.0,
+    0,
+    2.5
+   ],
+   "label": "Under the tablecloth",
+   "counter": "cloth ends at 0.45 m: crouch to see under"
+  },
+  {
+   "zone": "dining",
+   "q": "clever",
+   "pos": [
+    1.5,
+    0.9,
+    5.65
+   ],
+   "label": "Sideboard teacups (mug disguise)",
+   "counter": "chair as perch / wobble"
+  },
+  {
+   "zone": "dining",
+   "q": "clever",
+   "pos": [
+    -0.5,
+    0.35,
+    1.4
+   ],
+   "label": "Tea trolley lower tray",
+   "counter": "net from the floor"
+  },
+  {
+   "zone": "dining",
+   "q": "risky",
+   "pos": [
+    2.8,
+    0.75,
+    2.0
+   ],
+   "label": "On the table among cups",
+   "counter": "chair perch, open to view"
+  },
+  {
+   "zone": "sunroom",
+   "q": "obvious",
+   "pos": [
+    5.75,
+    0,
+    4.6
+   ],
+   "label": "Behind the lemon pot",
+   "counter": "walk around"
+  },
+  {
+   "zone": "sunroom",
+   "q": "clever",
+   "pos": [
+    9.6,
+    0.4,
+    2.4
+   ],
+   "label": "Plant theatre among cacti",
+   "counter": "net from the floor; the hole is right here"
+  },
+  {
+   "zone": "sunroom",
+   "q": "clever",
+   "pos": [
+    5.4,
+    0,
+    1.5
+   ],
+   "label": "Behind the watering cans",
+   "counter": "sweep"
+  },
+  {
+   "zone": "sunroom",
+   "q": "risky",
+   "pos": [
+    7.7,
+    0.5,
+    1.9
+   ],
+   "label": "On the wicker table, middle of the glass room",
+   "counter": "seen from both doors"
+  },
+  {
+   "zone": "cellar-west",
+   "q": "obvious",
+   "pos": [
+    -5.9,
+    0,
+    0.6
+   ],
+   "label": "Behind the boiler",
+   "counter": "walk around"
+  },
+  {
+   "zone": "cellar-west",
+   "q": "obvious",
+   "pos": [
+    -7.75,
+    0.5,
+    5.0
+   ],
+   "label": "In the potato bins",
+   "counter": "net from the floor"
+  },
+  {
+   "zone": "cellar-west",
+   "q": "clever",
+   "pos": [
+    -9.55,
+    2.0,
+    1.6
+   ],
+   "label": "Crate stair under the slot",
+   "counter": "seeker climbs crates (crouch at the top)"
+  },
+  {
+   "zone": "cellar-west",
+   "q": "risky",
+   "pos": [
+    -7.4,
+    0.6,
+    -0.45
+   ],
+   "label": "On the coal bin",
+   "counter": "net from the floor"
+  },
+  {
+   "zone": "cellar-east",
+   "q": "clever",
+   "pos": [
+    0.7,
+    0.45,
+    -0.72
+   ],
+   "label": "Jam shelves (jar disguise)",
+   "counter": "net from the floor"
+  },
+  {
+   "zone": "cellar-east",
+   "q": "clever",
+   "pos": [
+    0.5,
+    0,
+    5.6
+   ],
+   "label": "Under the workbench by paint cans",
+   "counter": "crouch sweep"
+  },
+  {
+   "zone": "landing",
+   "q": "obvious",
+   "pos": [
+    -4.2,
+    0,
+    5.65
+   ],
+   "label": "Behind the linen chest",
+   "counter": "walk around"
+  },
+  {
+   "zone": "landing",
+   "q": "risky",
+   "pos": [
+    -4.45,
+    0.7,
+    4.0
+   ],
+   "label": "Photo table",
+   "counter": "hall chair 0.45 perch"
+  },
+  {
+   "zone": "bathroom",
+   "q": "obvious",
+   "pos": [
+    -9.6,
+    0,
+    2.9
+   ],
+   "label": "Behind the WC",
+   "counter": "walk around"
+  },
+  {
+   "zone": "bathroom",
+   "q": "clever",
+   "pos": [
+    -9.65,
+    0.9,
+    1.55
+   ],
+   "label": "Bath-salt shelf (jar disguise)",
+   "counter": "WC lid 0.45 as perch"
+  },
+  {
+   "zone": "bathroom",
+   "q": "clever",
+   "pos": [
+    -6.35,
+    0,
+    0.75
+   ],
+   "label": "Under the pedestal sink",
+   "counter": "sweep"
+  },
+  {
+   "zone": "bathroom",
+   "q": "risky",
+   "pos": [
+    -9.5,
+    0.6,
+    0.1
+   ],
+   "label": "On the tub rim",
+   "counter": "net from the floor (0.6 m)"
+  },
+  {
+   "zone": "sewing",
+   "q": "obvious",
+   "pos": [
+    -9.1,
+    0,
+    -7.5
+   ],
+   "label": "Under the treadle machine",
+   "counter": "crouch sweep"
+  },
+  {
+   "zone": "sewing",
+   "q": "clever",
+   "pos": [
+    -9.55,
+    0.3,
+    -3.5
+   ],
+   "label": "Yarn baskets",
+   "counter": "net from the floor"
+  },
+  {
+   "zone": "sewing",
+   "q": "clever",
+   "pos": [
+    -9.25,
+    0.35,
+    -1.85
+   ],
+   "label": "Fabric pile by the pipe gap",
+   "counter": "escape to the bathroom"
+  },
+  {
+   "zone": "sewing",
+   "q": "risky",
+   "pos": [
+    -6.5,
+    0.85,
+    -2.8
+   ],
+   "label": "On the ironing board",
+   "counter": "basket 0.45 perch"
+  },
+  {
+   "zone": "bedroom",
+   "q": "obvious",
+   "pos": [
+    -0.8,
+    0,
+    -6.7
+   ],
+   "label": "Under the bed",
+   "counter": "0.45 m clearance: crouch sweep"
+  },
+  {
+   "zone": "bedroom",
+   "q": "clever",
+   "pos": [
+    0.6,
+    0,
+    -5.3
+   ],
+   "label": "Slippers by the bed (slipper disguise)",
+   "counter": "wobble"
+  },
+  {
+   "zone": "bedroom",
+   "q": "clever",
+   "pos": [
+    -0.7,
+    0.9,
+    -1.6
+   ],
+   "label": "Hat-box stack",
+   "counter": "net from the floor"
+  },
+  {
+   "zone": "bedroom",
+   "q": "risky",
+   "pos": [
+    -0.8,
+    0.75,
+    -7.5
+   ],
+   "label": "Among the pillows",
+   "counter": "bed bench 0.45 perch"
+  },
+  {
+   "zone": "spare",
+   "q": "obvious",
+   "pos": [
+    3.35,
+    0,
+    3.5
+   ],
+   "label": "Under the narrow bed",
+   "counter": "crouch sweep"
+  },
+  {
+   "zone": "spare",
+   "q": "clever",
+   "pos": [
+    0.8,
+    0.4,
+    5.45
+   ],
+   "label": "Inside the dollhouse",
+   "counter": "open back; toy box 0.4 perch for the upper room"
+  },
+  {
+   "zone": "spare",
+   "q": "risky",
+   "pos": [
+    2.45,
+    0.7,
+    0.4
+   ],
+   "label": "Rocking horse saddle",
+   "counter": "blocks 0.35 perch"
+  },
+  {
+   "zone": "attic",
+   "q": "obvious",
+   "pos": [
+    -8.9,
+    0,
+    -2.9
+   ],
+   "label": "Behind the trunks",
+   "counter": "walk around"
+  },
+  {
+   "zone": "attic",
+   "q": "clever",
+   "pos": [
+    -5.0,
+    0,
+    5.5
+   ],
+   "label": "Under the eaves",
+   "counter": "crouched seeker sweeps 0.9 m eave strip"
+  },
+  {
+   "zone": "attic",
+   "q": "clever",
+   "pos": [
+    -2.1,
+    0.3,
+    3.5
+   ],
+   "label": "Book crate (book disguise)",
+   "counter": "wobble"
+  },
+  {
+   "zone": "attic",
+   "q": "risky",
+   "pos": [
+    -2.6,
+    0.9,
+    -2.7
+   ],
+   "label": "Top of the suitcase tower",
+   "counter": "net from the floor (0.9 m) at the edge"
+  },
+  {
+   "zone": "garden",
+   "q": "obvious",
+   "pos": [
+    -10.2,
+    0,
+    7.4
+   ],
+   "label": "Behind the rain barrel",
+   "counter": "walk around"
+  },
+  {
+   "zone": "garden",
+   "q": "obvious",
+   "pos": [
+    -1.0,
+    0.4,
+    10.75
+   ],
+   "label": "Among the cabbages",
+   "counter": "net from the path"
+  },
+  {
+   "zone": "garden",
+   "q": "clever",
+   "pos": [
+    -12.6,
+    0,
+    9.5
+   ],
+   "label": "Woodpile tunnels",
+   "counter": "tunnels are 2 m long: sweep from both ends"
+  },
+  {
+   "zone": "garden",
+   "q": "clever",
+   "pos": [
+    0.4,
+    0.5,
+    7.1
+   ],
+   "label": "Cactus pots on the porch",
+   "counter": "wobble"
+  },
+  {
+   "zone": "garden",
+   "q": "clever",
+   "pos": [
+    -10.0,
+    0,
+    15.3
+   ],
+   "label": "Behind the hanging sheets",
+   "counter": "sheets hang from 0.4 m: crouch to look"
+  },
+  {
+   "zone": "garden",
+   "q": "obvious",
+   "pos": [
+    -0.3,
+    0,
+    17.4
+   ],
+   "label": "Under the wheelbarrow",
+   "counter": "crouch sweep"
+  },
+  {
+   "zone": "garden",
+   "q": "risky",
+   "pos": [
+    1.9,
+    0.8,
+    16.3
+   ],
+   "label": "Birdbath rim",
+   "counter": "flowerpot 0.4 perch; visible from the porch"
+  },
+  {
+   "zone": "shed",
+   "q": "obvious",
+   "pos": [
+    10.1,
+    0,
+    15.9
+   ],
+   "label": "Behind the mower",
+   "counter": "walk around"
+  },
+  {
+   "zone": "shed",
+   "q": "clever",
+   "pos": [
+    8.7,
+    0.45,
+    13.3
+   ],
+   "label": "Seed jars on the shelf",
+   "counter": "net from the floor"
+  },
+  {
+   "zone": "shed",
+   "q": "clever",
+   "pos": [
+    10.9,
+    0,
+    14.2
+   ],
+   "label": "Back gap (escape)",
+   "counter": "cut off outside"
+  },
+  {
+   "zone": "shed",
+   "q": "risky",
+   "pos": [
+    7.2,
+    0.9,
+    17.6
+   ],
+   "label": "On the potting bench",
+   "counter": "bucket perch"
+  },
+  {
+   "zone": "landing",
+   "q": "clever",
+   "pos": [
+    -4.25,
+    0,
+    -0.4
+   ],
+   "label": "Behind the fern stand in the corner",
+   "counter": "walk around; seen from the stair top"
+  },
+  {
+   "zone": "cellar-east",
+   "q": "risky",
+   "pos": [
+    1.6,
+    0.85,
+    5.6
+   ],
+   "label": "On the workbench",
+   "counter": "crate 0.4 perch"
+  }
+ ],
+ "propClusters": [
+  {
+   "zone": "kitchen",
+   "kind": "mug",
+   "n": 3,
+   "pos": [
+    -1.35,
+    0.9,
+    -3.6
+   ]
+  },
+  {
+   "zone": "kitchen",
+   "kind": "mug",
+   "n": 1,
+   "pos": [
+    -5.0,
+    0.75,
+    -4.5
+   ]
+  },
+  {
+   "zone": "kitchen",
+   "kind": "jar",
+   "n": 3,
+   "pos": [
+    -8.5,
+    0.9,
+    -7.6
+   ]
+  },
+  {
+   "zone": "kitchen",
+   "kind": "jar",
+   "n": 2,
+   "pos": [
+    -2.2,
+    1.35,
+    -7.75
+   ]
+  },
+  {
+   "zone": "kitchen",
+   "kind": "slipper",
+   "n": 2,
+   "pos": [
+    -3.7,
+    0,
+    -6.8
+   ]
+  },
+  {
+   "zone": "pantry",
+   "kind": "jar",
+   "n": 5,
+   "pos": [
+    -9.6,
+    0.45,
+    -0.6
+   ]
+  },
+  {
+   "zone": "living",
+   "kind": "book",
+   "n": 4,
+   "pos": [
+    9.65,
+    0.8,
+    -6.0
+   ]
+  },
+  {
+   "zone": "living",
+   "kind": "book",
+   "n": 1,
+   "pos": [
+    4.6,
+    0.45,
+    -4.6
+   ]
+  },
+  {
+   "zone": "living",
+   "kind": "mug",
+   "n": 2,
+   "pos": [
+    4.0,
+    0.45,
+    -4.6
+   ]
+  },
+  {
+   "zone": "living",
+   "kind": "cactus",
+   "n": 1,
+   "pos": [
+    8.7,
+    0.9,
+    -7.65
+   ]
+  },
+  {
+   "zone": "living",
+   "kind": "slipper",
+   "n": 2,
+   "pos": [
+    0.6,
+    0,
+    -6.6
+   ]
+  },
+  {
+   "zone": "dining",
+   "kind": "mug",
+   "n": 3,
+   "pos": [
+    1.5,
+    0.9,
+    5.65
+   ]
+  },
+  {
+   "zone": "dining",
+   "kind": "mug",
+   "n": 2,
+   "pos": [
+    2.8,
+    0.75,
+    2.0
+   ]
+  },
+  {
+   "zone": "dining",
+   "kind": "jar",
+   "n": 1,
+   "pos": [
+    1.4,
+    0.75,
+    3.0
+   ]
+  },
+  {
+   "zone": "sunroom",
+   "kind": "cactus",
+   "n": 6,
+   "pos": [
+    9.6,
+    0.4,
+    2.4
+   ]
+  },
+  {
+   "zone": "sunroom",
+   "kind": "jar",
+   "n": 1,
+   "pos": [
+    7.7,
+    0.5,
+    1.9
+   ]
+  },
+  {
+   "zone": "cellar-east",
+   "kind": "jar",
+   "n": 6,
+   "pos": [
+    0.7,
+    -2.15,
+    -0.72
+   ]
+  },
+  {
+   "zone": "bathroom",
+   "kind": "jar",
+   "n": 3,
+   "pos": [
+    -9.65,
+    3.9,
+    1.55
+   ]
+  },
+  {
+   "zone": "sewing",
+   "kind": "book",
+   "n": 3,
+   "pos": [
+    -6.9,
+    3.4,
+    -7.7
+   ]
+  },
+  {
+   "zone": "sewing",
+   "kind": "jar",
+   "n": 2,
+   "pos": [
+    -9.4,
+    3.75,
+    -7.6
+   ]
+  },
+  {
+   "zone": "sewing",
+   "kind": "slipper",
+   "n": 2,
+   "pos": [
+    -4.8,
+    3.0,
+    -3.9
+   ]
+  },
+  {
+   "zone": "bedroom",
+   "kind": "slipper",
+   "n": 3,
+   "pos": [
+    0.6,
+    3.0,
+    -5.3
+   ]
+  },
+  {
+   "zone": "bedroom",
+   "kind": "book",
+   "n": 2,
+   "pos": [
+    0.55,
+    3.6,
+    -7.65
+   ]
+  },
+  {
+   "zone": "bedroom",
+   "kind": "mug",
+   "n": 1,
+   "pos": [
+    -3.65,
+    3.75,
+    -6.2
+   ]
+  },
+  {
+   "zone": "spare",
+   "kind": "book",
+   "n": 2,
+   "pos": [
+    3.7,
+    3.9,
+    0.9
+   ]
+  },
+  {
+   "zone": "attic",
+   "kind": "book",
+   "n": 3,
+   "pos": [
+    -2.1,
+    6.3,
+    3.5
+   ]
+  },
+  {
+   "zone": "attic",
+   "kind": "jar",
+   "n": 2,
+   "pos": [
+    -9.0,
+    6.5,
+    -3.6
+   ]
+  },
+  {
+   "zone": "attic",
+   "kind": "mug",
+   "n": 1,
+   "pos": [
+    -5.2,
+    6.6,
+    -4.2
+   ]
+  },
+  {
+   "zone": "garden",
+   "kind": "cactus",
+   "n": 3,
+   "pos": [
+    0.4,
+    0.5,
+    7.1
+   ]
+  },
+  {
+   "zone": "shed",
+   "kind": "jar",
+   "n": 3,
+   "pos": [
+    8.7,
+    0.45,
+    13.3
+   ]
+  },
+  {
+   "zone": "shed",
+   "kind": "cactus",
+   "n": 2,
+   "pos": [
+    9.8,
+    0.9,
+    17.6
+   ]
+  }
+ ],
+ "lamps": [
+  {
+   "id": "lamp-kitchen",
+   "pos": [
+    -5.5,
+    2.6,
+    -4.5
+   ]
+  },
+  {
+   "id": "lamp-pantry",
+   "pos": [
+    -8.0,
+    2.6,
+    0.8
+   ]
+  },
+  {
+   "id": "lamp-hall",
+   "pos": [
+    -5.75,
+    0.95,
+    0.9
+   ]
+  },
+  {
+   "id": "lamp-living",
+   "pos": [
+    8.75,
+    1.6,
+    -2.85
+   ]
+  },
+  {
+   "id": "lamp-dining",
+   "pos": [
+    2.0,
+    2.5,
+    2.5
+   ]
+  },
+  {
+   "id": "lamp-sunroom",
+   "pos": [
+    7.5,
+    2.5,
+    2.5
+   ]
+  },
+  {
+   "id": "lamp-cellar-w",
+   "pos": [
+    -6.0,
+    -0.4,
+    2.5
+   ]
+  },
+  {
+   "id": "lamp-cellar-e",
+   "pos": [
+    1.0,
+    -0.4,
+    2.5
+   ]
+  },
+  {
+   "id": "lamp-landing",
+   "pos": [
+    -3.5,
+    5.4,
+    2.5
+   ]
+  },
+  {
+   "id": "lamp-bath",
+   "pos": [
+    -8.0,
+    5.4,
+    2.5
+   ]
+  },
+  {
+   "id": "lamp-sewing",
+   "pos": [
+    -9.2,
+    3.9,
+    -7.6
+   ]
+  },
+  {
+   "id": "lamp-bedside",
+   "pos": [
+    0.55,
+    3.75,
+    -7.65
+   ]
+  },
+  {
+   "id": "lamp-spare",
+   "pos": [
+    1.0,
+    3.6,
+    1.0
+   ]
+  },
+  {
+   "id": "lamp-attic",
+   "pos": [
+    -3.0,
+    8.2,
+    -1.0
+   ]
+  },
+  {
+   "id": "lamp-porch",
+   "pos": [
+    -4.6,
+    2.4,
+    6.3
+   ]
+  },
+  {
+   "id": "lamp-shed",
+   "pos": [
+    8.5,
+    2.2,
+    15.5
+   ]
+  }
+ ],
+ "sightlines": [
+  {
+   "floor": "ground",
+   "pts": [
+    [
+     -4.6,
+     5.6
+    ],
+    [
+     -4.9,
+     -7.0
+    ]
+   ],
+   "label": "front door -> kitchen 13 m"
+  },
+  {
+   "floor": "ground",
+   "pts": [
+    [
+     -9.0,
+     -5.6
+    ],
+    [
+     9.2,
+     -5.6
+    ]
+   ],
+   "label": "kitchen -> living 18 m"
+  },
+  {
+   "floor": "ground",
+   "pts": [
+    [
+     -0.6,
+     2.9
+    ],
+    [
+     9.2,
+     2.9
+    ]
+   ],
+   "label": "dining -> sunroom 10 m"
+  },
+  {
+   "floor": "ground",
+   "pts": [
+    [
+     -4.6,
+     7.8
+    ],
+    [
+     5.6,
+     15.6
+    ]
+   ],
+   "label": "porch -> shed 13 m"
+  },
+  {
+   "floor": "ground",
+   "pts": [
+    [
+     -13.5,
+     16.2
+    ],
+    [
+     13.5,
+     16.2
+    ]
+   ],
+   "label": "garden east-west 27 m"
+  },
+  {
+   "floor": "cellar",
+   "pts": [
+    [
+     -9.5,
+     3.3
+    ],
+    [
+     2.4,
+     3.3
+    ]
+   ],
+   "label": "cellar axis 12 m"
+  },
+  {
+   "floor": "upper",
+   "pts": [
+    [
+     -9.5,
+     -2.7
+    ],
+    [
+     3.5,
+     -2.7
+    ]
+   ],
+   "label": "sewing -> bedroom 13 m"
+  },
+  {
+   "floor": "upper",
+   "pts": [
+    [
+     -3.2,
+     -0.6
+    ],
+    [
+     -3.2,
+     5.8
+    ]
+   ],
+   "label": "landing over the stairwell"
+  },
+  {
+   "floor": "attic",
+   "pts": [
+    [
+     -9.5,
+     -1.0
+    ],
+    [
+     3.5,
+     -1.0
+    ]
+   ],
+   "label": "ridge 13 m"
+  }
+ ],
+ "chokepoints": [
+  {
+   "floor": "ground",
+   "at": [
+    -2.9,
+    -0.2
+   ],
+   "label": "Hall vestibule"
+  },
+  {
+   "floor": "ground",
+   "at": [
+    -4.9,
+    -1.0
+   ],
+   "label": "Kitchen door"
+  },
+  {
+   "floor": "ground",
+   "at": [
+    2.0,
+    -1.0
+   ],
+   "label": "Arch"
+  },
+  {
+   "floor": "ground",
+   "at": [
+    -1.7,
+    5.75
+   ],
+   "label": "Stair foot"
+  },
+  {
+   "floor": "ground",
+   "at": [
+    -4.6,
+    6.6
+   ],
+   "label": "Porch steps"
+  },
+  {
+   "floor": "ground",
+   "at": [
+    6.0,
+    15.6
+   ],
+   "label": "Shed door"
+  },
+  {
+   "floor": "cellar",
+   "at": [
+    -2.9,
+    5.1
+   ],
+   "label": "Stair foot"
+  },
+  {
+   "floor": "cellar",
+   "at": [
+    -1.0,
+    -0.2
+   ],
+   "label": "North arch"
+  },
+  {
+   "floor": "upper",
+   "at": [
+    -1.7,
+    0.2
+   ],
+   "label": "Stair top"
+  },
+  {
+   "floor": "upper",
+   "at": [
+    -5.4,
+    5.2
+   ],
+   "label": "Attic stair foot"
+  },
+  {
+   "floor": "attic",
+   "at": [
+    -5.4,
+    -0.2
+   ],
+   "label": "Hatch"
+  }
+ ],
+ "routes": [
+  {
+   "floor": "ground",
+   "kind": "climb",
+   "pts": [
+    [
+     -5.75,
+     -6.5
+    ],
+    [
+     -5.75,
+     -7.05
+    ],
+    [
+     -5.2,
+     -7.6
+    ],
+    [
+     -2.6,
+     -7.6
+    ],
+    [
+     -2.2,
+     -7.75
+    ]
+   ],
+   "label": "crate .45 > counter .9 > (stove) > spice shelf 1.35"
+  },
+  {
+   "floor": "ground",
+   "kind": "climb",
+   "pts": [
+    [
+     -6.9,
+     -4.1
+    ],
+    [
+     -6.9,
+     -4.5
+    ],
+    [
+     -6.2,
+     -4.5
+    ]
+   ],
+   "label": "chair .45 > table .75"
+  },
+  {
+   "floor": "ground",
+   "kind": "mouse",
+   "pts": [
+    [
+     -1.6,
+     -2.25
+    ],
+    [
+     -0.4,
+     -2.25
+    ]
+   ],
+   "label": "crack"
+  },
+  {
+   "floor": "ground",
+   "kind": "mouse",
+   "pts": [
+    [
+     -9.0,
+     1.6
+    ],
+    [
+     -9.64,
+     1.6
+    ]
+   ],
+   "label": "slot to cellar"
+  },
+  {
+   "floor": "ground",
+   "kind": "climb",
+   "pts": [
+    [
+     -8.9,
+     0.2
+    ],
+    [
+     -9.6,
+     0.2
+    ]
+   ],
+   "label": "shelves .45/.9/1.35"
+  },
+  {
+   "floor": "ground",
+   "kind": "drop",
+   "pts": [
+    [
+     -9.49,
+     5.3
+    ]
+   ],
+   "label": "chute lands"
+  },
+  {
+   "floor": "ground",
+   "kind": "climb",
+   "pts": [
+    [
+     4.15,
+     -6.1
+    ],
+    [
+     4.15,
+     -6.65
+    ],
+    [
+     3.87,
+     -7.25
+    ],
+    [
+     3.0,
+     -7.75
+    ]
+   ],
+   "label": "stool .4 > logs .75 > mantel 1.2"
+  },
+  {
+   "floor": "ground",
+   "kind": "climb",
+   "pts": [
+    [
+     0.75,
+     -3.2
+    ],
+    [
+     0.72,
+     -3.7
+    ],
+    [
+     0.25,
+     -3.75
+    ],
+    [
+     -0.17,
+     -3.75
+    ],
+    [
+     -0.6,
+     -3.75
+    ]
+   ],
+   "label": "music .3 > bench .55 > keys .75 > piano 1.2"
+  },
+  {
+   "floor": "ground",
+   "kind": "climb",
+   "pts": [
+    [
+     6.45,
+     -3.5
+    ],
+    [
+     6.45,
+     -3.2
+    ],
+    [
+     6.45,
+     -2.65
+    ],
+    [
+     5.6,
+     -2.6
+    ],
+    [
+     5.6,
+     -2.2
+    ]
+   ],
+   "label": "cushion .3 > side .6 > sofa .7 > back 1.0"
+  },
+  {
+   "floor": "ground",
+   "kind": "climb",
+   "pts": [
+    [
+     8.9,
+     1.2
+    ],
+    [
+     9.6,
+     1.2
+    ],
+    [
+     9.6,
+     4.4
+    ]
+   ],
+   "label": "theatre .2/.4/.6 (no jumps)"
+  },
+  {
+   "floor": "ground",
+   "kind": "climb",
+   "pts": [
+    [
+     0.3,
+     1.6
+    ],
+    [
+     0.3,
+     2.0
+    ],
+    [
+     0.9,
+     2.0
+    ]
+   ],
+   "label": "chair > table"
+  },
+  {
+   "floor": "ground",
+   "kind": "mouse",
+   "pts": [
+    [
+     9.4,
+     5.6
+    ],
+    [
+     9.4,
+     6.5
+    ]
+   ],
+   "label": "vent"
+  },
+  {
+   "floor": "ground",
+   "kind": "mouse",
+   "pts": [
+    [
+     -13.9,
+     9.0
+    ],
+    [
+     -11.3,
+     9.0
+    ]
+   ],
+   "label": "woodpile tunnel"
+  },
+  {
+   "floor": "ground",
+   "kind": "mouse",
+   "pts": [
+    [
+     -12.6,
+     7.7
+    ],
+    [
+     -12.6,
+     11.3
+    ]
+   ],
+   "label": ""
+  },
+  {
+   "floor": "ground",
+   "kind": "mouse",
+   "pts": [
+    [
+     10.6,
+     14.2
+    ],
+    [
+     11.5,
+     14.2
+    ]
+   ],
+   "label": "shed gap"
+  },
+  {
+   "floor": "ground",
+   "kind": "climb",
+   "pts": [
+    [
+     6.6,
+     14.7
+    ],
+    [
+     6.6,
+     14.1
+    ],
+    [
+     7.4,
+     13.3
+    ]
+   ],
+   "label": "pot stack > shelves"
+  },
+  {
+   "floor": "ground",
+   "kind": "climb",
+   "pts": [
+    [
+     7.4,
+     16.3
+    ],
+    [
+     7.4,
+     16.8
+    ],
+    [
+     7.4,
+     17.6
+    ]
+   ],
+   "label": "bucket > bench"
+  },
+  {
+   "floor": "cellar",
+   "kind": "climb",
+   "pts": [
+    [
+     -9.55,
+     5.2
+    ],
+    [
+     -9.55,
+     1.2
+    ]
+   ],
+   "label": "crate stair > slot (carrier OK)"
+  },
+  {
+   "floor": "cellar",
+   "kind": "climb",
+   "pts": [
+    [
+     -7.55,
+     1.2
+    ],
+    [
+     -7.55,
+     0.4
+    ],
+    [
+     -7.4,
+     -0.45
+    ]
+   ],
+   "label": "sacks .35 > coal bin .6"
+  },
+  {
+   "floor": "upper",
+   "kind": "drop",
+   "pts": [
+    [
+     -9.49,
+     5.3
+    ]
+   ],
+   "label": "laundry chute (one-way)"
+  },
+  {
+   "floor": "upper",
+   "kind": "mouse",
+   "pts": [
+    [
+     -8.4,
+     -0.4
+    ],
+    [
+     -8.4,
+     -1.6
+    ]
+   ],
+   "label": "pipe gap"
+  },
+  {
+   "floor": "upper",
+   "kind": "climb",
+   "pts": [
+    [
+     -0.7,
+     -2.3
+    ],
+    [
+     -0.7,
+     -1.6
+    ]
+   ],
+   "label": "hat boxes .3/.6/.9"
+  },
+  {
+   "floor": "upper",
+   "kind": "drop",
+   "pts": [
+    [
+     3.62,
+     -7.2
+    ]
+   ],
+   "label": "attic drop lands"
+  },
+  {
+   "floor": "upper",
+   "kind": "drop",
+   "pts": [
+    [
+     3.62,
+     -6.55
+    ]
+   ],
+   "label": "chimney chase down (one-way)"
+  },
+  {
+   "floor": "ground",
+   "kind": "drop",
+   "pts": [
+    [
+     3.62,
+     -6.55
+    ]
+   ],
+   "label": "chimney chase lands"
+  },
+  {
+   "floor": "upper",
+   "kind": "climb",
+   "pts": [
+    [
+     -9.55,
+     -4.5
+    ],
+    [
+     -9.55,
+     -3.95
+    ],
+    [
+     -9.55,
+     -3.15
+    ]
+   ],
+   "label": "yarn steps"
+  },
+  {
+   "floor": "upper",
+   "kind": "climb",
+   "pts": [
+    [
+     -3.1,
+     -6.0
+    ],
+    [
+     -3.1,
+     -6.4
+    ],
+    [
+     -3.65,
+     -6.4
+    ]
+   ],
+   "label": "stool > vanity"
+  },
+  {
+   "floor": "attic",
+   "kind": "drop",
+   "pts": [
+    [
+     3.62,
+     -7.2
+    ]
+   ],
+   "label": "chimney chase (one-way)"
+  },
+  {
+   "floor": "attic",
+   "kind": "climb",
+   "pts": [
+    [
+     -2.6,
+     -3.4
+    ],
+    [
+     -2.6,
+     -2.7
+    ]
+   ],
+   "label": "suitcases .3/.6/.9"
+  },
+  {
+   "floor": "upper",
+   "kind": "climb",
+   "pts": [
+    [
+     -2.2,
+     -6.8
+    ],
+    [
+     -2.2,
+     -7.2
+    ],
+    [
+     -2.15,
+     -7.65
+    ],
+    [
+     -1.4,
+     -7.2
+    ]
+   ],
+   "label": "books .3 > nightstand .6 > bed .75"
+  },
+  {
+   "floor": "upper",
+   "kind": "climb",
+   "pts": [
+    [
+     2.2,
+     5.9
+    ],
+    [
+     1.9,
+     5.4
+    ],
+    [
+     1.2,
+     5.45
+    ]
+   ],
+   "label": "toy box .4 > dollhouse .4/.8"
+  },
+  {
+   "floor": "ground",
+   "kind": "climb",
+   "pts": [
+    [
+     -9.0,
+     4.0
+    ],
+    [
+     -9.55,
+     3.8
+    ],
+    [
+     -9.55,
+     2.95
+    ]
+   ],
+   "label": "tub .45 > washer .85"
+  },
+  {
+   "floor": "ground",
+   "kind": "climb",
+   "pts": [
+    [
+     2.4,
+     15.8
+    ],
+    [
+     2.4,
+     16.3
+    ],
+    [
+     1.9,
+     16.3
+    ]
+   ],
+   "label": "pot .4 > birdbath .8"
+  }
+ ],
+ "nav": {
+  "nodes": {
+   "k_w": [
+    -8.5,
+    0,
+    -5.5
+   ],
+   "k_c": [
+    -5.5,
+    0,
+    -4.5
+   ],
+   "k_ne": [
+    -2.5,
+    0,
+    -5.5
+   ],
+   "k_counter": [
+    -5.2,
+    0.9,
+    -7.6
+   ],
+   "k_dP": [
+    -7.6,
+    0,
+    -1
+   ],
+   "k_dH": [
+    -4.9,
+    0,
+    -1
+   ],
+   "k_dLR": [
+    -1,
+    0,
+    -5.6
+   ],
+   "k_crack": [
+    -1,
+    0,
+    -2.25
+   ],
+   "p_c": [
+    -7.5,
+    0,
+    0.8
+   ],
+   "p_sacks": [
+    -8.75,
+    0.5,
+    2.0
+   ],
+   "p_slot": [
+    -9.64,
+    0,
+    1.6
+   ],
+   "p_dM": [
+    -7.3,
+    0,
+    2.5
+   ],
+   "m_c": [
+    -8.0,
+    0,
+    4.6
+   ],
+   "m_heap": [
+    -9.3,
+    0.3,
+    5.3
+   ],
+   "m_dH": [
+    -6,
+    0,
+    4.5
+   ],
+   "m_back": [
+    -6.7,
+    0,
+    6
+   ],
+   "h_c": [
+    -4.6,
+    0,
+    3.0
+   ],
+   "h_n": [
+    -4.7,
+    0,
+    -0.3
+   ],
+   "h_vest": [
+    -2.9,
+    0,
+    -0.2
+   ],
+   "h_cellar": [
+    -2.9,
+    0,
+    0.5
+   ],
+   "h_foot": [
+    -1.7,
+    0,
+    5.75
+   ],
+   "h_front": [
+    -4.6,
+    0,
+    6
+   ],
+   "lr_w": [
+    0.5,
+    0,
+    -5.6
+   ],
+   "lr_c": [
+    4.5,
+    0,
+    -3.8
+   ],
+   "lr_e": [
+    8.5,
+    0,
+    -5.0
+   ],
+   "lr_hearth": [
+    2.8,
+    0.1,
+    -7.2
+   ],
+   "lr_crack": [
+    -0.6,
+    0,
+    -2.25
+   ],
+   "lr_chim": [
+    3.62,
+    0,
+    -6.55
+   ],
+   "lr_arch": [
+    2.0,
+    0,
+    -1.0
+   ],
+   "lr_dSR": [
+    7.8,
+    0,
+    -1
+   ],
+   "dr_dH": [
+    -1,
+    0,
+    -0.2
+   ],
+   "dr_n": [
+    2.0,
+    0,
+    0.4
+   ],
+   "dr_s": [
+    2.0,
+    0,
+    4.8
+   ],
+   "dr_table": [
+    2.0,
+    0.75,
+    2.5
+   ],
+   "dr_dSR": [
+    5,
+    0,
+    3
+   ],
+   "sr_n": [
+    7.8,
+    0,
+    -0.4
+   ],
+   "sr_c": [
+    7.5,
+    0,
+    3.0
+   ],
+   "holeA": [
+    9.6,
+    0,
+    5.5
+   ],
+   "sr_door": [
+    7.8,
+    0,
+    6
+   ],
+   "sr_vent": [
+    9.4,
+    0,
+    6
+   ],
+   "c_foot": [
+    -2.9,
+    -2.6,
+    5.1
+   ],
+   "c_w": [
+    -7.5,
+    -2.6,
+    3.2
+   ],
+   "c_nw": [
+    -7.4,
+    -2.6,
+    0.5
+   ],
+   "c_coal": [
+    -7.4,
+    -2.0,
+    -0.45
+   ],
+   "c_crate_bot": [
+    -9.55,
+    -2.6,
+    5.0
+   ],
+   "c_crate_top": [
+    -9.55,
+    -0.3,
+    1.3
+   ],
+   "c_archN": [
+    -1,
+    -2.6,
+    -0.2
+   ],
+   "c_archS": [
+    -1,
+    -2.6,
+    3.3
+   ],
+   "c_e": [
+    1.0,
+    -2.6,
+    2.0
+   ],
+   "holeB": [
+    2.6,
+    -2.6,
+    -0.6
+   ],
+   "c_bulk": [
+    -8.4,
+    -2.6,
+    5.8
+   ],
+   "g_porch": [
+    -4.6,
+    0.2,
+    6.8
+   ],
+   "g_back": [
+    -6.7,
+    0,
+    6.6
+   ],
+   "g_bulk": [
+    -8.4,
+    0,
+    10.2
+   ],
+   "g_sr": [
+    7.8,
+    0,
+    6.6
+   ],
+   "g_vent": [
+    9.4,
+    0,
+    6.6
+   ],
+   "g_c": [
+    0,
+    0,
+    12.3
+   ],
+   "g_w": [
+    -9,
+    0,
+    13
+   ],
+   "g_e": [
+    11,
+    0,
+    11
+   ],
+   "g_s": [
+    0,
+    0,
+    16.0
+   ],
+   "g_shed": [
+    5.4,
+    0,
+    15.6
+   ],
+   "g_shedgap": [
+    11.6,
+    0,
+    14.2
+   ],
+   "sh_c": [
+    8.0,
+    0,
+    15.5
+   ],
+   "sh_bench": [
+    8.5,
+    0.9,
+    17.6
+   ],
+   "sh_gap": [
+    10.6,
+    0,
+    14.2
+   ],
+   "u_top": [
+    -1.7,
+    3,
+    0.3
+   ],
+   "u_c": [
+    -3.5,
+    3,
+    2.5
+   ],
+   "u_afoot": [
+    -5.4,
+    3,
+    5.25
+   ],
+   "u_dBA": [
+    -6,
+    3,
+    5.45
+   ],
+   "u_dSW": [
+    -5.2,
+    3,
+    -1
+   ],
+   "u_dBR": [
+    -3.1,
+    3,
+    -1
+   ],
+   "u_dSP": [
+    -1,
+    3,
+    -0.2
+   ],
+   "ba_c": [
+    -8.0,
+    3,
+    3.0
+   ],
+   "ba_chute": [
+    -9.49,
+    3,
+    5.3
+   ],
+   "ba_gap": [
+    -8.4,
+    3,
+    -0.6
+   ],
+   "sw_c": [
+    -7,
+    3,
+    -4.5
+   ],
+   "sw_gap": [
+    -8.4,
+    3,
+    -1.4
+   ],
+   "sw_dBR": [
+    -4,
+    3,
+    -2.7
+   ],
+   "br_c": [
+    0.5,
+    3,
+    -4.0
+   ],
+   "br_night": [
+    -2.15,
+    3,
+    -7.0
+   ],
+   "br_ns": [
+    -2.15,
+    3.6,
+    -7.65
+   ],
+   "br_drop": [
+    3.62,
+    3,
+    -7.2
+   ],
+   "br_gap": [
+    3.62,
+    3,
+    -6.55
+   ],
+   "br_dSP": [
+    2.5,
+    3,
+    -1
+   ],
+   "sp_c": [
+    1.5,
+    3,
+    2.5
+   ],
+   "a_top": [
+    -5.4,
+    6,
+    -0.3
+   ],
+   "a_w": [
+    -8,
+    6,
+    -1
+   ],
+   "a_c": [
+    -2,
+    6,
+    -1
+   ],
+   "a_e": [
+    2,
+    6,
+    -1
+   ],
+   "a_trunk": [
+    1.6,
+    6.5,
+    1.9
+   ],
+   "a_gap": [
+    3.62,
+    6,
+    -7.2
+   ]
+  },
+  "edges": [
+   [
+    "k_w",
+    "k_c",
+    "walk"
+   ],
+   [
+    "k_c",
+    "k_ne",
+    "walk"
+   ],
+   [
+    "k_dP",
+    "k_w",
+    "walk"
+   ],
+   [
+    "k_dP",
+    "k_c",
+    "walk"
+   ],
+   [
+    "k_dH",
+    "k_c",
+    "walk"
+   ],
+   [
+    "k_dH",
+    "k_ne",
+    "walk"
+   ],
+   [
+    "k_ne",
+    "k_dLR",
+    "walk"
+   ],
+   [
+    "k_ne",
+    "k_crack",
+    "walk"
+   ],
+   [
+    "k_c",
+    "k_counter",
+    "jump"
+   ],
+   [
+    "k_counter",
+    "k_c",
+    "drop"
+   ],
+   [
+    "k_crack",
+    "lr_crack",
+    "mouse"
+   ],
+   [
+    "k_dLR",
+    "lr_w",
+    "walk"
+   ],
+   [
+    "k_dP",
+    "p_c",
+    "walk"
+   ],
+   [
+    "p_c",
+    "p_slot",
+    "walk"
+   ],
+   [
+    "p_c",
+    "p_dM",
+    "walk"
+   ],
+   [
+    "p_c",
+    "p_sacks",
+    "jump"
+   ],
+   [
+    "p_sacks",
+    "p_c",
+    "drop"
+   ],
+   [
+    "p_sacks",
+    "p_slot",
+    "drop"
+   ],
+   [
+    "p_slot",
+    "c_crate_top",
+    "mouse"
+   ],
+   [
+    "p_dM",
+    "m_c",
+    "walk"
+   ],
+   [
+    "m_c",
+    "m_heap",
+    "walk"
+   ],
+   [
+    "m_c",
+    "m_dH",
+    "walk"
+   ],
+   [
+    "m_dH",
+    "h_c",
+    "walk"
+   ],
+   [
+    "m_c",
+    "m_back",
+    "walk"
+   ],
+   [
+    "k_dH",
+    "h_n",
+    "walk"
+   ],
+   [
+    "h_n",
+    "h_c",
+    "walk"
+   ],
+   [
+    "h_n",
+    "h_vest",
+    "walk"
+   ],
+   [
+    "h_vest",
+    "h_cellar",
+    "walk"
+   ],
+   [
+    "h_vest",
+    "dr_dH",
+    "walk"
+   ],
+   [
+    "h_c",
+    "h_foot",
+    "walk"
+   ],
+   [
+    "h_c",
+    "h_front",
+    "walk"
+   ],
+   [
+    "h_cellar",
+    "c_foot",
+    "stair"
+   ],
+   [
+    "h_foot",
+    "u_top",
+    "stair",
+    "M"
+   ],
+   [
+    "dr_dH",
+    "dr_n",
+    "walk"
+   ],
+   [
+    "dr_n",
+    "lr_arch",
+    "walk"
+   ],
+   [
+    "lr_arch",
+    "lr_c",
+    "walk"
+   ],
+   [
+    "dr_n",
+    "dr_table",
+    "jump"
+   ],
+   [
+    "dr_table",
+    "dr_n",
+    "drop"
+   ],
+   [
+    "dr_n",
+    "dr_s",
+    "walk"
+   ],
+   [
+    "dr_n",
+    "dr_dSR",
+    "walk"
+   ],
+   [
+    "dr_s",
+    "dr_dSR",
+    "walk"
+   ],
+   [
+    "dr_dSR",
+    "sr_c",
+    "walk"
+   ],
+   [
+    "lr_w",
+    "lr_c",
+    "walk"
+   ],
+   [
+    "lr_c",
+    "lr_e",
+    "walk"
+   ],
+   [
+    "lr_w",
+    "lr_hearth",
+    "walk"
+   ],
+   [
+    "lr_hearth",
+    "lr_c",
+    "walk"
+   ],
+   [
+    "lr_crack",
+    "lr_w",
+    "walk"
+   ],
+   [
+    "lr_crack",
+    "lr_arch",
+    "walk"
+   ],
+   [
+    "lr_e",
+    "lr_dSR",
+    "walk"
+   ],
+   [
+    "lr_c",
+    "lr_dSR",
+    "walk"
+   ],
+   [
+    "lr_dSR",
+    "sr_n",
+    "walk"
+   ],
+   [
+    "sr_n",
+    "sr_c",
+    "walk"
+   ],
+   [
+    "sr_c",
+    "holeA",
+    "walk"
+   ],
+   [
+    "sr_c",
+    "sr_door",
+    "walk"
+   ],
+   [
+    "holeA",
+    "sr_vent",
+    "walk"
+   ],
+   [
+    "sr_door",
+    "g_sr",
+    "walk",
+    "M"
+   ],
+   [
+    "sr_vent",
+    "g_vent",
+    "mouse",
+    "M"
+   ],
+   [
+    "h_front",
+    "g_porch",
+    "walk",
+    "M"
+   ],
+   [
+    "m_back",
+    "g_back",
+    "walk",
+    "M"
+   ],
+   [
+    "c_foot",
+    "c_w",
+    "walk"
+   ],
+   [
+    "c_foot",
+    "c_archS",
+    "walk"
+   ],
+   [
+    "c_w",
+    "c_nw",
+    "walk"
+   ],
+   [
+    "c_nw",
+    "c_coal",
+    "jump"
+   ],
+   [
+    "c_coal",
+    "c_nw",
+    "drop"
+   ],
+   [
+    "c_w",
+    "c_crate_bot",
+    "walk"
+   ],
+   [
+    "c_crate_bot",
+    "c_crate_top",
+    "stair"
+   ],
+   [
+    "c_w",
+    "c_bulk",
+    "walk"
+   ],
+   [
+    "c_bulk",
+    "g_bulk",
+    "stair",
+    "M"
+   ],
+   [
+    "c_nw",
+    "c_archN",
+    "walk"
+   ],
+   [
+    "c_w",
+    "c_archS",
+    "walk"
+   ],
+   [
+    "c_archN",
+    "holeB",
+    "walk"
+   ],
+   [
+    "c_archS",
+    "c_e",
+    "walk"
+   ],
+   [
+    "c_e",
+    "holeB",
+    "walk"
+   ],
+   [
+    "g_porch",
+    "g_back",
+    "walk"
+   ],
+   [
+    "g_back",
+    "g_bulk",
+    "walk"
+   ],
+   [
+    "g_porch",
+    "g_c",
+    "walk"
+   ],
+   [
+    "g_bulk",
+    "g_w",
+    "walk"
+   ],
+   [
+    "g_w",
+    "g_c",
+    "walk"
+   ],
+   [
+    "g_c",
+    "g_e",
+    "walk"
+   ],
+   [
+    "g_e",
+    "g_sr",
+    "walk"
+   ],
+   [
+    "g_sr",
+    "g_c",
+    "walk"
+   ],
+   [
+    "g_vent",
+    "g_e",
+    "walk"
+   ],
+   [
+    "g_c",
+    "g_shed",
+    "walk"
+   ],
+   [
+    "g_shed",
+    "sh_c",
+    "walk"
+   ],
+   [
+    "sh_c",
+    "sh_bench",
+    "jump"
+   ],
+   [
+    "sh_bench",
+    "sh_c",
+    "drop"
+   ],
+   [
+    "sh_c",
+    "sh_gap",
+    "walk"
+   ],
+   [
+    "sh_gap",
+    "g_shedgap",
+    "mouse"
+   ],
+   [
+    "g_shedgap",
+    "g_e",
+    "walk"
+   ],
+   [
+    "g_s",
+    "g_c",
+    "walk"
+   ],
+   [
+    "g_s",
+    "g_w",
+    "walk"
+   ],
+   [
+    "g_s",
+    "g_shed",
+    "walk"
+   ],
+   [
+    "u_top",
+    "u_dSP",
+    "walk"
+   ],
+   [
+    "u_top",
+    "u_dBR",
+    "walk"
+   ],
+   [
+    "u_top",
+    "u_c",
+    "walk"
+   ],
+   [
+    "u_c",
+    "u_dSW",
+    "walk"
+   ],
+   [
+    "u_c",
+    "u_afoot",
+    "walk"
+   ],
+   [
+    "u_afoot",
+    "u_dBA",
+    "walk"
+   ],
+   [
+    "u_dBA",
+    "ba_c",
+    "walk"
+   ],
+   [
+    "ba_c",
+    "ba_chute",
+    "walk"
+   ],
+   [
+    "ba_chute",
+    "m_heap",
+    "dropMouse"
+   ],
+   [
+    "ba_c",
+    "ba_gap",
+    "walk"
+   ],
+   [
+    "ba_gap",
+    "sw_gap",
+    "mouse"
+   ],
+   [
+    "sw_gap",
+    "sw_c",
+    "walk"
+   ],
+   [
+    "u_dSW",
+    "sw_c",
+    "walk"
+   ],
+   [
+    "sw_c",
+    "sw_dBR",
+    "walk"
+   ],
+   [
+    "sw_dBR",
+    "br_c",
+    "walk"
+   ],
+   [
+    "u_dBR",
+    "br_c",
+    "walk"
+   ],
+   [
+    "br_c",
+    "br_night",
+    "walk"
+   ],
+   [
+    "br_night",
+    "br_ns",
+    "jump"
+   ],
+   [
+    "br_ns",
+    "br_night",
+    "drop"
+   ],
+   [
+    "br_c",
+    "br_drop",
+    "walk"
+   ],
+   [
+    "br_drop",
+    "br_gap",
+    "walk"
+   ],
+   [
+    "br_c",
+    "br_gap",
+    "walk"
+   ],
+   [
+    "br_gap",
+    "lr_chim",
+    "dropMouse"
+   ],
+   [
+    "lr_chim",
+    "lr_c",
+    "walk"
+   ],
+   [
+    "lr_chim",
+    "lr_hearth",
+    "walk"
+   ],
+   [
+    "br_c",
+    "br_dSP",
+    "walk"
+   ],
+   [
+    "br_dSP",
+    "sp_c",
+    "walk"
+   ],
+   [
+    "u_dSP",
+    "sp_c",
+    "walk"
+   ],
+   [
+    "u_afoot",
+    "a_top",
+    "stair",
+    "L"
+   ],
+   [
+    "a_top",
+    "a_w",
+    "walk"
+   ],
+   [
+    "a_top",
+    "a_c",
+    "walk"
+   ],
+   [
+    "a_c",
+    "a_e",
+    "walk"
+   ],
+   [
+    "a_e",
+    "a_trunk",
+    "jump"
+   ],
+   [
+    "a_trunk",
+    "a_e",
+    "drop"
+   ],
+   [
+    "a_e",
+    "a_gap",
+    "walkCrouch"
+   ],
+   [
+    "a_gap",
+    "br_drop",
+    "dropMouse"
+   ]
+  ]
+ }
+}
