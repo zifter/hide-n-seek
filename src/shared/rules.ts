@@ -113,7 +113,10 @@ export function endRound(state: RoomState, outcome: Outcome, now: number): void 
   const pts = roundPoints(state, outcome, now);
   for (const [id, p] of Object.entries(pts)) {
     const pl = state.players.find((x) => x.id === id);
-    if (pl && p > 0) creditPoints(pl, p);
+    if (pl && p > 0) {
+      if (state.economy) creditPoints(pl, p);
+      else pl.score += p;
+    }
   }
   let coins = 0;
   if (state.economy && outcome !== "cold") {

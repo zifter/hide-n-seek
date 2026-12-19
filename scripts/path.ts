@@ -6,7 +6,7 @@ import { bodyBlocked } from "../src/shared/physics";
 
 export function planPath(map: GameMap, dims: BodyDims, from: Vec3, to: Vec3, step = 0.25): [number, number][] | null {
   const { min, max } = map.bounds;
-  const y = from[1];
+  const y = Math.max(from[1], to[1] - 0.05) + 0.01; // clear of floor-level boxes (house floor vs garden ground)
   const nx = Math.floor((max[0] - min[0]) / step);
   const nz = Math.floor((max[2] - min[2]) / step);
   const idx = (i: number, k: number) => k * nx + i;
