@@ -39,25 +39,29 @@ extra effect.
 - **THEN** the phase advances once and scores are counted once
 
 ### Requirement: Simultaneous outcomes
-When several deadlines are due at once, the server SHALL apply them in time order. Equal times
-SHALL go in this order: grace expiries by join order, then the phase end. After each one it
-checks the end conditions. The first condition met ends the round, and the rest of the batch
-does not apply to that round.
+When several deadlines are due when the server checks, it SHALL apply them by their own
+timestamps, not by arrival. Identical timestamps go in this order: grace expiries by join order,
+then the phase end. After each one the server checks end conditions. The first one met ends the
+round, and later deadlines do not apply to it.
 
 #### Scenario: Seeker grace and seeking deadline at the same moment
-- **WHEN** the seeker's grace period and the seeking deadline expire in the same batch
-- **THEN** the round is aborted with no winner and no points
+- **WHEN** the seeker disconnected at 150.0 s into seeking, so their grace ends at 180.0 s, exactly when the seeking deadline passes, and no earlier event ended the round
+- **THEN** the grace expiry applies first and the round is aborted with no winner and no points
+
+#### Scenario: Deadlines checked late
+- **WHEN** the server processes the seeker's grace expiry (179.0 s) and the seeking deadline (180.0 s) in one late check at 181.0 s
+- **THEN** the grace expiry at 179.0 s applies first and aborts the round, and the seeking deadline does not apply
 
 #### Scenario: Last hider's grace and seeking deadline at the same moment
-- **WHEN** the last uncaught hider's grace period and the seeking deadline expire in the same batch, and one hider was caught earlier
+- **WHEN** one hider was caught earlier, the only other hider's grace ends exactly at the seeking deadline, and the seeker is connected
 - **THEN** the hider forfeits first and the round ends as a seeker win without the all-caught bonus
 
 #### Scenario: Everyone offline when time runs out
-- **WHEN** all players are offline but still within their grace periods when the seeking deadline passes
+- **WHEN** all players went offline 10 seconds before the seeking deadline, so all are still within their grace periods when it passes, and no hider was removed before
 - **THEN** the round ends as a hider win and the hiders still in play get their survival points
 
 #### Scenario: Everyone offline and graces expire together
-- **WHEN** players A (hider), B (seeker) and C (hider), joined in that order, are all offline with nobody caught, and all three grace periods expire in the same batch
+- **WHEN** players A (hider), B (seeker) and C (hider), joined in that order, all disconnect at 60.0 s into seeking with nobody caught, so all three graces end at 90.0 s
 - **THEN** A forfeits first, then B's expiry aborts the round with no winner and no points, and C's expiry only removes C from the room
 - **AND** replaying the same batch gives the same result
 
@@ -140,8 +144,9 @@ period at the deadline count as in play.
 - **THEN** the round ends and the remaining hiders, including any in their grace period, are announced as winners
 
 ### Requirement: Aborted rounds
-A round SHALL be aborted with no winner and no points for anyone when the seeker's grace period
-expires, or when every player in the round is offline and the last grace period expires.
+A round still running SHALL be aborted with no winner and no points when the seeker's grace
+period expires. Everyone going offline aborts the round only through that seeker expiry; if
+earlier hider forfeits already ended the round, that outcome stands.
 After an aborted round, the room goes to the results screen, or to the lobby if nobody is left.
 
 #### Scenario: Seeker leaves
@@ -149,8 +154,13 @@ After an aborted round, the room goes to the results screen, or to the lobby if 
 - **THEN** the round ends with no winner and no points for anyone
 
 #### Scenario: Everyone goes offline
-- **WHEN** all players in a round disconnect and none returns before the last grace period expires
-- **THEN** the round is aborted, the room returns to the lobby state, and the room expiry timer runs
+- **WHEN** the seeker and both hiders disconnect at 20.0 s into seeking and none returns, so every grace ends at 50.0 s
+- **THEN** the round ends at 50.0 s with no winner and no points, whichever expiry applies first by join order (seeker abort, or all hiders forfeiting with no catch)
+- **AND** the room returns to the lobby state with no players, and the room expiry timer runs
+
+#### Scenario: Hiders time out before the seeker
+- **WHEN** both hiders disconnect at 20.0 s, the seeker at 25.0 s, one hider was caught at 10.0 s, and nobody returns
+- **THEN** at 50.0 s the last hider forfeits and the round ends as a seeker win, and the seeker's expiry at 55.0 s only removes the seeker
 
 ### Requirement: Scoring
 Each hider SHALL earn 1 point for every full 30 seconds of the seeking phase survived, and 2

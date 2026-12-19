@@ -62,25 +62,37 @@ state has changed or the server asks for a resync.
 
 ### Requirement: Position resync
 After the room server wakes from hibernation during a round, and after every rejoin, the server
-SHALL ask the client for a resync. The client SHALL then send its full movement state at once,
+SHALL ask the client for a resync. A rejoining client SHALL first place its avatar at the
+server's last accepted position for it. The client then sends its full movement state at once,
 even if it is standing still.
 
 #### Scenario: Room wakes while a hider stands still
 - **WHEN** the room wakes during the seeking phase and a hider has not moved for a minute
 - **THEN** the server asks for a resync and the hider's client sends its current position immediately
 
+#### Scenario: Page reload mid-round
+- **WHEN** a hider reloads the page during the seeking phase and rejoins
+- **THEN** the client places the hider at the server's last accepted position, not at a spawn point
+- **AND** its resync reply passes the movement check, and the hider is not teleported or corrected
+
 ### Requirement: Cold restart recovery
-The server SHALL save every player's last accepted position when they disconnect and as a
-checkpoint at least every 5 seconds during a round. After a restart that lost all connections,
-players in the round go into their grace period at their last saved positions.
+The server SHALL save each player's last accepted position on disconnect and in a checkpoint
+every 5 seconds during a round. After a restart, every session without a live connection (round
+players, lobby players, hosts, spectators) goes into grace at its saved position. If nobody is
+connected, the empty-room expiry starts.
 
 #### Scenario: Restart with no connections left
 - **WHEN** the room server restarts mid-round with no open connections and no in-memory state
-- **THEN** every player of the round is in their grace period at a saved position no older than 5 seconds
+- **THEN** every player of the round is in their grace period at the newest saved position, normally no older than 5 seconds
 - **AND** hiders who do not return stay catchable there until their grace period ends
 
-#### Scenario: Saved positions missing
-- **WHEN** the room server restarts mid-round and has no position checkpoint for the round
+#### Scenario: Restart in the lobby
+- **WHEN** the room server restarts while the room is in the lobby and nobody reconnects
+- **THEN** every player, including the host, goes into grace, and is removed when it expires
+- **AND** the room is deleted 10 minutes after that unless someone joins
+
+#### Scenario: Saved positions missing or stale
+- **WHEN** the room server restarts mid-round and the newest position checkpoint is missing or older than 15 seconds (three missed checkpoints)
 - **THEN** the round is aborted with no winner and no points, and players who return see the results screen
 
 ### Requirement: Server snapshots

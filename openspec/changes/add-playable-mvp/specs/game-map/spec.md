@@ -16,7 +16,7 @@ stairs, and a garden with bushes. Player avatars are small, so furniture gives c
 - **THEN** every client renders the same house layout with the listed areas
 
 ### Requirement: One map definition for client and server
-The map geometry used for client collision, client catch rays, and server line-of-sight and
+The map geometry used for client collision, the client's net preview, and server line-of-sight and
 bounds checks SHALL come from the same versioned map definition, so all of them agree.
 
 #### Scenario: Wall blocks both sides

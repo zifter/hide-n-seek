@@ -57,11 +57,17 @@ naive re-arm after every input (~100 moves/s plus 10 ticks/s) would cost ~396k w
 and use up the Free plan's 100k/day in about 15 minutes. So the room keeps `armedAt` (the
 alarm time it last set) in memory, restored with `getAlarm()` on start. After `advance()` or any
 input that changes state, it computes `nextAt = earliest deadline` and calls `setAlarm` or
-`deleteAlarm` only if `nextAt !== armedAt`. Movement and ticks normally change no deadline, so
-they cause no writes. The state itself is written only when the persisted part changes (D9).
-A DO test counts storage writes through a wrapped storage object. It asserts zero writes for
-1,000 movement messages and 100 ticks with unchanged deadlines, and at most 2 writes per phase
-change. Idempotency: each deadline is keyed by
+`deleteAlarm` only if `nextAt !== armedAt`. A fired alarm is consumed by the platform, so
+`alarm()` sets `armedAt = null` before it calls `advance()`. The guard then always re-arms for
+the next deadline instead of assuming the old alarm is still set. Movement and ticks normally
+change no deadline, so they cause no writes. The state itself is written only when the persisted
+part changes (D9). A DO test counts storage writes through a wrapped storage object, grouped by
+key:
+- zero non-checkpoint writes for 1,000 movement messages and 100 ticks with unchanged
+  deadlines;
+- checkpoint writes are counted separately and must be exactly one per 5 s of active round;
+- at most 2 non-checkpoint writes per phase change;
+- after an alarm fires and is consumed, the next deadline is re-armed. Idempotency: each deadline is keyed by
 `(roundId, kind, subject)`. Applying a deadline removes it from state in the same write that
 records its effect. A late, early, or duplicate `alarm()` therefore finds nothing to do or
 only the real remaining deadlines. An alarm that fires early just re-arms.
@@ -87,14 +93,26 @@ are gone. On start, the constructor (inside `blockConcurrencyWhile`) does the fo
 1. Load room state, the position checkpoint and `armedAt = getAlarm()` from storage.
 2. Rebuild the connection table from `ctx.getWebSockets()` and each socket's
    `deserializeAttachment()`: `{ playerId, epoch, lastPos, lastPosAt, posture }`.
-3. Reconcile. Every round player marked connected in state but with no live socket of the
-   current epoch is moved into grace (deadline `now + 30 s`), at the newest of their
-   checkpoint or disconnect position. If the round is active and the checkpoint is missing or
-   older than 15 s, the round is aborted ("cold abort": no winner, no points, results).
-4. Run `advance(now)`, re-arm if needed (D2), then `ensureLoop()` if the phase is active.
-5. Send every live socket a `resync` request. Clients answer at once with a full movement state,
-   even when standing still. Until the answer arrives, the server uses the attachment or
-   checkpoint position.
+3. Reconcile **every** session in room state, in any phase (round players, lobby players, the
+   host, restricted spectators). A session marked connected but with no live socket of its
+   current epoch is moved into grace (deadline `now + 30 s`), at the newest of its checkpoint
+   or disconnect position. Host succession and the seeker-abort rules then apply through the
+   normal grace deadlines. If no session is connected after reconcile, the empty-room expiry
+   deadline (`now + 10 min`) is set as well.
+4. Checkpoint rule (one rule everywhere): checkpoints are written every 5 s in active phases,
+   so a saved position is normally at most 5 s old. A checkpoint up to 15 s old (up to two
+   missed writes) is still used. If the round is active and the newest checkpoint is missing
+   or older than 15 s, the round is aborted ("cold abort": no winner, no points, results).
+5. Run `advance(now)`, re-arm if needed (D2), then `ensureLoop()` if the phase is active.
+6. Send every live socket a `resync` request. Until the answer arrives, the server uses the
+   attachment or checkpoint position.
+
+**Seeding before resync.** A rejoining client (page reload, new socket) has no local position.
+The rejoin `welcome` carries the server's last accepted position, posture and facing for that
+player. The client places its avatar there before it answers `resync`. The reply then passes the
+capped-credit movement check (D5) instead of being rejected as a teleport from a spawn point.
+Clients that still hold local state (a hibernation wake with the socket still open) answer from
+their current position, which is within the credit of the attachment position.
 
 **Durable positions.** Attachments hold the last accepted position. They are updated at most
 once per second per player, in memory only, and they cover hibernation wake. For cold restarts
@@ -102,9 +120,11 @@ the room stores positions durably in two ways:
 - on `webSocketClose`, the leaving player's position (one write per disconnect);
 - during active phases, one checkpoint row with all players' positions every 5 s (720
   writes/hour).
-A grace-period hider is therefore always catchable at a position no older than 5 s. A DO test
-starts a room from stored state only (no sockets, no memory) and checks reconcile, grace,
-catchability and cold abort.
+A grace-period hider is therefore catchable at a position normally no older than 5 s (at most
+15 s, or the round is cold-aborted). DO tests start a room from stored state only (no sockets,
+no memory) in each phase (lobby with a host, hiding, seeking with a restricted spectator,
+results). They check that every session is reconciled into grace, that host succession and
+empty-room expiry are armed, catchability, and cold abort at a 16 s old checkpoint.
 
 **Fencing stale sockets.** Each join or rejoin increments the player's `epoch` in room state and
 stores it in the new socket's attachment. The old socket is closed with code 4001 "replaced".
@@ -131,27 +151,45 @@ checked on the server.
 ### D6. Net swing and server-side sweep
 Catching is a close-range net swing, not aiming. Values live in shared constants and are tuned
 at the playtest: reach 1.8 m, half-angle 45°, wind-up 0.15 s, swing 0.25 s, miss cooldown 1 s,
-reach height from feet −0.2 m to +1.0 m. Latency tolerance: +0.3 m reach and +10° angle.
-- Client: on press it plays the wind-up and swing animations (also broadcast to others as a
-  `swing` event). When the wind-up ends it sends `swing { yaw }` with the current facing. The
-  client shows a predicted net hit locally only as an animation; the server's `caught` event
-  decides the outcome.
-- Server: `sweep(seeker, yaw, hiders, map)` in the shared module. For each hider in play
-  (connected or in grace) it tests five body sample points (head, center, left, right, feet) of
-  the hider's capsule at their last accepted position. A hider is caught if any sample point is
-  inside the sector (reach, angle and height band, with tolerance) **and** the segment from the
-  seeker's net origin (chest height, slightly in front) to that same point is not blocked by map
-  boxes. This handles partial cover: a hider half behind a chair leg is caught through the
-  uncovered half, and a point visible only outside the sector does not count. All hiders that
-  match are caught by one swing.
-- Checks before the sweep: phase is seeking, sender is the seeker, cooldown has passed. A miss
-  starts the cooldown. A hit only waits for the swing animation to finish.
-- The server uses the received `yaw`, not the last snapshot yaw: the seeker owns their facing,
-  just like their position (D5).
-- No history rewind. The tolerance covers about 100 ms of latency at walking speed, and close
-  range makes a "but I was right there" miss rare.
-- Alternative: the earlier crosshair ray at 4 m. The owner rejected it because catching should
-  feel physical and close up.
+reach height from feet −0.2 m to +1.0 m. Latency tolerance: +0.3 m reach and +10° angle, so the
+effective reach is about 2.1 m and about 110°.
+
+**Server-scheduled resolution, start broadcast first.**
+1. The seeker's client sends `swingStart` on press and plays the wind-up at once.
+2. The server checks the phase, the role, and that the swing is allowed (see below). It then
+   records `startAt = receive time` and broadcasts `swing` (start) via `viewFor()` to everyone
+   allowed to see the seeker.
+3. It schedules the resolution at `startAt + windUp` with an in-memory timer. A round is active,
+   so the object is awake.
+4. Clients play a received swing start immediately, outside the 100 ms interpolation buffer, so
+   hiders see the wind-up as early as possible.
+5. At resolution, the server runs `sweep()` with the seeker's latest accepted position and
+   facing, and the hiders' latest accepted positions. A hider's move that the server accepts
+   during the wind-up counts, so a dodge works.
+The client never sends a "resolve" message, so a modified client cannot skip the wind-up. With a
+0.15 s wind-up and typical latency, the dodge window is tight. The playtest checks it, and the
+wind-up may grow to about 0.25 s if dodging never succeeds (tuning, not a design change).
+
+**Swing allowed** only if: the phase is seeking; the sender is the seeker; no swing is pending;
+and it is at least 1 s after a missed swing's resolution, or at least the end of the swing
+animation (`resolve + 0.25 s`) after a hit. That is the post-hit recovery, enforced on the
+server. Early starts are ignored and do not reset timers.
+
+**Sweep.** `sweep(seeker, yaw, hiders, map)` lives in the shared module. For each hider in play
+(connected or in grace), it tests five body sample points (head, center, left, right, feet) of
+the hider's capsule. A hider is caught if any sample point is inside the sector (reach, angle
+and height band, with tolerance) **and** the segment from the net origin to that same point is
+not blocked by map boxes.
+- The **net origin** is on the seeker's capsule axis at chest height, with no forward offset.
+  The capsule can never overlap a wall, so the origin is always on the seeker's side of any wall,
+  however thin. A test puts the seeker flush against a 5 cm wall with a hider behind it.
+- This handles partial cover: a hider half behind a chair leg is caught through the uncovered
+  half, and a point visible only outside the sector does not count.
+- All hiders that match are caught by one swing.
+- No history rewind. The tolerance covers about 100 ms of latency at walking speed.
+- Alternative: the earlier crosshair ray at 4 m, which the owner rejected (catching should be
+  physical and close up). Client-resolved swings were also rejected, because they would let a
+  modified client skip the wind-up and break the dodge promise.
 
 ### D7. Map as shared data: axis-aligned boxes only
 The map is a TypeScript data module: a list of AABBs (walls, floors, furniture, stair steps)
@@ -169,7 +207,7 @@ compact arrays with positions rounded to centimeters (~6 KB/s per client at 10 p
 User-visible server events are message codes plus params (spec: game-localization).
 
 Main messages: client → server `join`, `rejoin`, `setProfile`, `start`, `nextRound`,
-`toLobby`, `move`, `swing`; server → client `welcome`, `roomState`, `phase`, `snapshot`,
+`toLobby`, `move`, `swingStart`; server → client `welcome`, `roomState`, `phase`, `snapshot`,
 `resync`, `swing`, `caught`, `correction`, `results`, `error`. Swing animations and the
 catch position or effect inside `caught` also go through `viewFor()`. Restricted spectators get
 only the caught player's name and the remaining count.
@@ -276,8 +314,17 @@ The game name and subdomain are not decided yet. Docs and specs use `<name>.zift
   `vars.GAME_HOST` into `wrangler.jsonc`. CI runs it in check mode and fails if `wrangler.jsonc`
   is out of sync. Wrangler has no variable interpolation in config, so rendering is the
   simplest way to keep one source.
-- The Worker builds its allowed Origin from `env.GAME_HOST`, plus `localhost` origins when
-  `env.DEV` is set. The client never hard-codes the host: room links use `location.origin`.
+- The Worker builds its allowed Origin from `env.GAME_HOST`. In development only (`env.DEV`
+  set in `.dev.vars`, never in `wrangler.jsonc`), it also allows `env.DEV_ORIGINS`: a
+  comma-separated list for localhost, LAN addresses (`http://192.168.x.y:5173`) and the current
+  test tunnel URL. Vite's `server.allowedHosts` takes the same list. The client never
+  hard-codes the host: room links use `location.origin`.
+- **Cellular test URL.** A phone on mobile data cannot reach a LAN address. For the cellular part
+  of the phone test, `npm run tunnel` starts a Cloudflare quick tunnel
+  (`cloudflared tunnel --url http://localhost:5173`). It gives a temporary
+  `https://*.trycloudflare.com` URL with WebSocket support. The script prints the URL and adds
+  it to `DEV_ORIGINS` for that session. It needs no account and no deploy, and it is never used
+  for production.
 - Renaming later means editing `game.config.json`, rendering, and deploying. Cloudflare adds
   the new custom domain. The old one is removed in the dashboard or kept as a redirect in a
   later change.

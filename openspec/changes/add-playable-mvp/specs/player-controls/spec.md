@@ -25,12 +25,16 @@ overlay without pausing the round.
 ### Requirement: Touch controls
 On touch devices, the game SHALL show a virtual joystick on the left side for movement, use
 drags on the right side to turn the camera, and show a pause button and buttons for jump and
-crouch, plus a large net button for the seeker and "Up"/"Down" for ghosts. Touch controls SHALL ship in the
+crouch (hold, or toggle in settings), plus a large net button for the seeker and "Up"/"Down" for ghosts. Touch controls SHALL ship in the
 same release as keyboard controls.
 
 #### Scenario: Phone player moves and looks
 - **WHEN** a phone player drags the left joystick and drags a finger on the right side at the same time
 - **THEN** the avatar moves in the joystick direction while the camera turns with the drag
+
+#### Scenario: Toggle crouch on a phone
+- **WHEN** a phone player turns on "toggle crouch" in settings and taps the crouch button
+- **THEN** the avatar stays crouched until the button is tapped again, so both thumbs stay free for moving and turning
 
 #### Scenario: Pause on a phone
 - **WHEN** a phone player taps the pause button

@@ -51,12 +51,21 @@ whether the room exists, its phase, its player count and the colors already take
 
 ### Requirement: Origin check
 The room API and the WebSocket endpoint SHALL accept only requests whose `Origin` header is
-present and equal to `https://<name>.zifter.dev`, or a local development origin in development.
+present and equal to `https://<name>.zifter.dev`. In development only, it SHALL also accept
+the configured development origins: localhost, LAN addresses and a temporary test tunnel URL.
 Requests with a missing or different `Origin` SHALL be rejected with 403.
 
 #### Scenario: WebSocket from another site
 - **WHEN** a page on another origin opens a WebSocket to the room endpoint
 - **THEN** the Worker rejects the upgrade with 403
+
+#### Scenario: Phone on the LAN in development
+- **WHEN** a phone opens the development server through a LAN address listed in the development origins
+- **THEN** the room API and WebSocket accept its requests
+
+#### Scenario: Development origins in production
+- **WHEN** a production request comes from a LAN address or a test tunnel URL
+- **THEN** the Worker rejects it with 403
 
 #### Scenario: Request without Origin
 - **WHEN** a script sends a lookup POST with no `Origin` header
