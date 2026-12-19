@@ -80,3 +80,9 @@ button > svg.i + span { margin-left: 8px; }
 .emblem { width: 72px; height: 72px; border-radius: 50%; background: var(--lemon); border: 4px solid var(--stage); box-shadow: var(--sole); display: inline-flex; align-items: center; justify-content: center; color: var(--stage); }
 .emblem svg.i { width: 36px; height: 36px; }
 .conn.toast svg.i { color: var(--lemon); }
+
+/* Title still (D12a) and spotlight beams over it */
+.title-still { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 400ms var(--ease-out); filter: saturate(1.4) brightness(0.72); }
+.title-still.loaded { opacity: 1; }
+.title-beams { position: fixed; inset: 0; pointer-events: none; background: conic-gradient(from 200deg at 50% -10%, transparent 0 8deg, rgba(255, 225, 77, 0.16) 8deg 16deg, transparent 16deg 30deg, rgba(34, 211, 238, 0.13) 30deg 38deg, transparent 38deg 52deg, rgba(255, 46, 136, 0.13) 52deg 60deg, transparent 60deg), radial-gradient(ellipse at 50% 120%, transparent 40%, rgba(20, 16, 28, 0.8) 100%); }
+@media (prefers-reduced-motion: reduce) { .title-still { transition: none; } }

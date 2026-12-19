@@ -74,35 +74,43 @@ Gates (design D16), checked before the task starts and recorded in its PR:
 
 ## 2. Menus (PR 2)
 
-- [ ] 2.1 Boot splash inline in `index.html` within the `html` limit, handing over to the title
+- [x] 2.1 Boot splash inline in `index.html` within the `html` limit, handing over to the title
   without a flash; verify `size:check` and a browser test with throttled network
-- [ ] 2.2 Title screen with «В эфир с друзьями» and «Репетиция в одиночку», the bulb wordmark,
+  - Done: inline splash in `index.html` (bulb wordmark, LED bar, reduced-motion variant), removed by `App.route()`; HTML 0.8 KB of 3.5 KB.
+- [x] 2.2 Title screen with «В эфир с друзьями» and «Репетиция в одиночку», the bulb wordmark,
   settings and language buttons, the CSS stage painted before the still fades in; verify unit
   tests for both languages, with and without bots
-- [ ] 2.2a Title still: `scripts/ui/title-still.ts`, WebP stills in `public/ui/` with provenance,
+  - Done: `src/client/ui/screens/title.ts`, router-driven menus in `app.ts`; `test/client/ui/screens-menu.test.ts`.
+- [x] 2.2a Title still: `scripts/ui/title-still.ts`, WebP stills in `public/ui/` with provenance,
   `srcset`, the `ui-images` size category and the stale-still CI check (D12a); verify `size:check`
   within 130 KB and the CI check failing on a changed level hash
-- [ ] 2.3 "Play with friends": create, four-box code entry with paste of codes and links, errors;
+  - Done: `scripts/ui/title-still.ts` (in-page WebP, labels hidden), `public/ui/title-{1600,800}.webp` (49 KB, 22 KB) with `title-still.json`, `npm run ui:still-check` in CI, `test/scripts/title-still.test.ts`; `ui-images` 69 KB of 130 KB.
+- [x] 2.3 "Play with friends": create, four-box code entry with paste of codes and links, errors;
   verify unit tests for paste, alphabet rejection, not found, rate limited, network error
+  - Done: `src/client/ui/screens/friends.ts` (`codeFromText`, four tiles, paste, alphabet shake); tests in `screens-menu.test.ts` and `test/ui/menus.spec.ts`.
 - [ ] 2.4 (G2) Solo setup with role, take turns, bot count and difficulty, art progress on the start
   button; verify unit tests for remembered settings and the progress label
-- [ ] 2.5 Join form: name, scarf swatches (6 per row from 420 px, 4 below, at least 48 px), live
+- [x] 2.5 Join form: name, scarf swatches (6 per row from 420 px, 4 below, at least 48 px), live
   preview, running-round note, direct-link art progress, retries and box fallback, the lookup's
   `takenColors` locked and nothing else, the "room full" card for any full rejection (no G2 data
   needed, design D4.5); verify unit tests with a failing art loader and for each lookup and join
   error state, and a
   browser test at 360x640 that the swatches fit without horizontal scroll
+  - Done: `src/client/ui/screens/join.ts`, `onArtStatus` in `art/assets.ts`, `App.seatExpired()`; `test/client/ui/join.test.ts`, swatches at 360x640 in `foundations.spec.ts`.
 - [ ] 2.6 Lobby: code tiles, copy and share, player list with markers, start reason, art bar, host
   migration; (G2) host room controls; bot replacement shown through the existing leave and join notices; verify unit tests for host and
   guest, alone, 3 players, offline, bot and reservation markers, and host migration (controls move,
   open host menus close, feed line)
-- [ ] 2.7 Settings sheet and error cards; rejoin card and expired-seat join form; verify unit tests
+  - Partly done (non-G2): `src/client/ui/screens/lobby.ts` (LED code, copy and share, markers, start reason, art bar), host-migration notice in `app.ts`; `test/client/ui/lobby.test.ts`. Host room controls wait for G2.
+- [x] 2.7 Settings sheet and error cards; rejoin card and expired-seat join form; verify unit tests
   for each error state's message and action, a direct rejoin with a stored token that skips the
   join form and the reveal, and an expired token that returns to the join form with the notice and
   the last name and color
-- [ ] 2.8 Browser tests for menus: keyboard-only create, join, settings and start with visible focus
+  - Done: `src/client/ui/screens/settings.ts`, `renderConn` cards and `rejoinCard` in `ui/panels.ts`; `screens-menu.test.ts`, `flows.test.ts` (direct rejoin, expired seat). Settings fields added now; dropping `toggleCrouch` waits for PR #10 (1.4).
+- [x] 2.8 Browser tests for menus: keyboard-only create, join, settings and start with visible focus
   and focus restore; long names (16 wide letters) in both languages with no overflow; simulated
   safe areas; verify the `test:ui` job
+  - Done: `test/ui/menus.spec.ts` (Tab cycle with visible focus in Chromium, Enter/Esc with focus restore, typed code joins, long names in both languages at 360 px, notch at 844x390, 48 px targets). Results join the long-name list with 4.1.
 
 ## 3. Rounds (PR 3)
 

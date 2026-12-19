@@ -32,7 +32,9 @@
     "size:check": "tsx scripts/size-check.ts",
     "test:ui": "playwright test",
     "bundle:check": "tsx scripts/bundle-check.ts",
-    "art:shots": "tsx scripts/art-shots.ts"
+    "art:shots": "tsx scripts/art-shots.ts",
+    "ui:still": "tsx scripts/ui/title-still.ts",
+    "ui:still-check": "tsx scripts/ui/title-still-key.ts"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "^1.72.3",

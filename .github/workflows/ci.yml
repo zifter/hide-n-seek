@@ -46,6 +46,8 @@ jobs:
         run: npm run size:check -- --no-build
       - name: Production bundle has no UI harness and no development hook
         run: npm run bundle:check
+      - name: Title still matches the current level and art
+        run: npm run ui:still-check
       - name: Deploy dry run (rendered config, no Cloudflare credentials needed)
         run: npx wrangler deploy --dry-run --outdir dist/dry-run
         env:
