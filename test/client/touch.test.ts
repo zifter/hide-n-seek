@@ -197,3 +197,15 @@ describe("review regressions", () => {
     kb.destroy();
   });
 });
+
+describe("re-review regressions", () => {
+  it("a swipe with no pointermove events (only down and up) switches items and never uses one", () => {
+    touch.setRole("seeker");
+    touch.setItemVisible(true);
+    ptr("pointerdown", 30, 500, 500, btn("item"));
+    ptr("pointerup", 30, 440, 500, btn("item"));
+    const c = consume(input);
+    expect(c.edges.has("itemUse")).toBe(false);
+    expect(c.itemSelect).toBe(-1);
+  });
+});

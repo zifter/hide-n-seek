@@ -529,7 +529,9 @@ export class RoomEngine {
     const names = caught.map((hid) => s.players.find((p) => p.id === hid)?.name ?? "?");
     const remaining = hidersInPlay(s).length;
     for (const p of this.connected()) {
-      this.send(p.id, { v: 1, t: "caught", ids: caught, names, remaining, pos: catchPositionsFor(s, p.id, positions), carrier: anyCarrier });
+      // Whether a catch recovered cheese tells who carried it: only for those who may see hiders.
+      const full = seesHiders(s, p.id);
+      this.send(p.id, { v: 1, t: "caught", ids: caught, names, remaining, pos: catchPositionsFor(s, p.id, positions), carrier: full && anyCarrier });
     }
     checkEnd(s, now) && this.onRoundEnd(s.results!.outcome);
   }
@@ -643,7 +645,11 @@ export class RoomEngine {
     if (!recordDelivery(r, piece.id, id, now)) return;
     this.cheeseEvent("deliver", piece.id, id, null);
     const name = s.players.find((p) => p.id === id)?.name ?? "?";
-    this.notice("delivered", { name, n: r.deliveries.length, of: CHEESE.pieces });
+    // The courier's name tells a restricted spectator who carried cheese: they get the count only.
+    for (const p of this.connected()) {
+      if (seesHiders(s, p.id)) this.send(p.id, { v: 1, t: "notice", code: "delivered", params: { name, n: r.deliveries.length, of: CHEESE.pieces } });
+      else this.send(p.id, { v: 1, t: "notice", code: "deliveredAnon", params: { n: r.deliveries.length, of: CHEESE.pieces } });
+    }
     if (checkEnd(s, now)) this.onRoundEnd(s.results!.outcome);
   }
 
@@ -842,8 +848,9 @@ export class RoomEngine {
       if (eligible) continue;
       const pos = this.vol.pos[piece.carrier]?.pos;
       if (pos) {
+        const carrierId = piece.carrier; // dropPiece clears the carrier: keep the id for the recovery guard
         dropPiece(piece, pos, now);
-        this.vol.lastDropAt[piece.carrier] = now;
+        this.vol.lastDropAt[carrierId] = now;
       } else {
         piece.state = "home";
         piece.carrier = null;
