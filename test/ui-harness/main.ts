@@ -14,6 +14,7 @@ import { renderPause } from "../../src/client/ui/screens/pause";
 import { Router } from "../../src/client/ui/router";
 import { Hud } from "../../src/client/ui/hud/hud";
 import { buildHudView } from "../../src/client/ui/hud/view";
+import { Moments } from "../../src/client/ui/hud/moments";
 import { renderLobby } from "../../src/client/ui/screens/lobby";
 import { shopPanel } from "../../src/client/ui/shop";
 import { soloPanel } from "../../src/client/ui/start";
@@ -85,6 +86,15 @@ const SCREENS: Record<string, () => void> = {
     renderPause(l, { resume: noop, leave: noop, settings: noop, secondsLeft: () => 98, role: () => (q.get("role") ?? "hider") as "hider", touch: q.get("touch") === "1" });
   },
   reconnecting: () => renderConn(layer("conn"), "reconnecting", { playHere: noop, reload: noop, toStart: noop }),
+  moments: () => {
+    const w = document.createElement("div");
+    w.className = "room";
+    w.style.background = "linear-gradient(#c8a070, #6b4a2a)";
+    app.append(w);
+    const m = new Moments();
+    w.append(m.el);
+    (window as unknown as { __harness: Record<string, unknown> }).__harness.moments = m;
+  },
   hud: () => {
     const r = room("seeking", { long, lang });
     const role = (q.get("role") ?? "hider") as "hider" | "seeker" | "ghost" | "spectator";

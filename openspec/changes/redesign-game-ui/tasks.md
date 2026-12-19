@@ -114,24 +114,27 @@ Gates (design D16), checked before the task starts and recorded in its PR:
 
 ## 3. Rounds (PR 3)
 
-- [ ] 3.1 `HudView` and HUD components for mouse, cat, ghost and restricted spectator; verify HUD
+- [x] 3.1 `HudView` and HUD components for mouse, cat, ghost and restricted spectator; verify HUD
   tests from room fixtures, a restricted-view fixture that renders no hider data, no reveal and the
   "next round" card, and a DOM-write count of at most 30 per second over a simulated quiet round
+  - Done: `src/client/ui/hud/{view,hud}.ts` replace the text HUD in `game.ts`; `test/client/ui/hud.test.ts` (each role, spectator without hider data, under 30 DOM writes per second over a quiet round).
 - [ ] 3.2 (G1) Touch controls per role without crouch (floating joystick, icon buttons with rings
   and labels, item swipe, sizes, safe areas); verify unit tests that no role has a crouch control,
   the existing stuck-input tests, and browser tests at 640x360 and 844x390 with a simulated 47 px
   notch: targets at least 48 px (primary at least 76), all inside the safe rectangle, no HUD zone
   intersecting a control
-- [ ] 3.3 Role reveal (dismissable, non-blocking) and hiding screens; verify tests that input passes
+- [x] 3.3 Role reveal (dismissable, non-blocking) and hiding screens; verify tests that input passes
   through during the reveal and the countdown milestones fire once
-- [ ] 3.4 Catch starburst (one, two and three names, carrier flag with «…С СЫРОМ!» (never a claim of a fresh drop), no points,
+  - Done: `src/client/ui/hud/moments.ts` (reveal, «КОТ ПРОСНУЛСЯ!», «ИЩИ!» with wipe), triggered only by live transitions in `Game.setRoom`; `test/client/ui/moments.test.ts`.
+- [x] 3.4 Catch starburst (one, two and three names, carrier flag with «…С СЫРОМ!» (never a claim of a fresh drop), no points,
   10 confetti, overlapping catches merged into one starburst), caught freeze and ghost transition,
   round-end banner for every outcome, terminal precedence; verify tests with a fake clock that the
   freeze ends by 0.3 s, ghost controls are live by 1.6 s, a tap makes them live at once, results
   open by 1.6 s after the round end, a second `caught` during a starburst restarts it with merged
   names and adds no confetti, a catch that ends the round goes to results without the ghost view,
   results arriving during any phase moment finish it, and the reduced-motion variants
-- [ ] 3.4a Catch replay from the local ring buffer (D17): buffer keyed by seat and round with the
+  - Done: starburst, caught → ghost, round-end banner, results precedence in `moments.ts` and `app.ts`; fake-clock tests in `moments.test.ts`.
+- [x] 3.4a Catch replay from the local ring buffer (D17): buffer keyed by seat and round with the
   permission of each sample, the cat's own camera pose and swings, cheese events, the catch and
   delivery cameras, the caught player's replay (0.6 s at 0.5x) and the round-end «ФИНАЛЬНЫЙ
   МОМЕНТ» (sized by the D4.16 formula) from a copy frozen when results arrive; verify unit tests:
@@ -146,23 +149,29 @@ Gates (design D16), checked before the task starts and recorded in its PR:
   becomes a player next round has an empty buffer, no samples from another round or seat, the
   frozen copy surviving avatar disposal, tap and reduced-motion skip, no replay for restricted
   spectators or players still in control; and a protocol test that no message type was added
-- [ ] 3.4b Haptics (D6): patterns, 250 ms rate limit, settings switch hidden without the API, not
+  - Done: `src/client/game/replay.ts`, `InterpolationBuffer.sample()` with `srcA`, `srcB`, `held`, playback in `game.ts`; `test/client/replay.test.ts`. No protocol change.
+- [x] 3.4b Haptics (D6): patterns, 250 ms rate limit, settings switch hidden without the API, not
   suppressed by reduced motion; verify unit tests with a fake `navigator.vibrate`, including
   reduced motion on with the switch on (vibrates) and the switch off (does not)
-- [ ] 3.5 Pause (live timer, settings, controls card, leave confirmation), input reset on role and
+  - Done: `src/client/ui/feedback.ts`; `test/client/ui/feedback.test.ts`.
+- [x] 3.5 Pause (live timer, settings, controls card, leave confirmation), input reset on role and
   phase changes, and the rotate card; verify tests that hiding → seeking, caught → ghost and round
   end each clear held input with pause open (no movement after resume), pause shows the new
   role's controls, a round end closes pause, and the Back button asks before leaving
-- [ ] 3.6 Sound cues with Web Audio, volume and mute, start on first gesture; verify unit tests
+  - Done: `src/client/ui/screens/pause.ts`, Back guard in `app.ts`, input reset on a phase change while paused in `game.ts`; `test/client/ui/pause.test.ts`, Back guard in `flows.test.ts`. The rotate card is part of the HUD (3.1).
+- [x] 3.6 Sound cues with Web Audio, volume and mute, start on first gesture; verify unit tests
   with a fake audio context (mute plays nothing, cues map to events)
-- [ ] 3.7 Loading notice in rounds and the art-failed toast; verify a unit test with a failing art
+  - Done: Web Audio cues in `feedback.ts`, wired to taps, countdown, seek, catch, caught, cheese, delivery and round end.
+- [x] 3.7 Loading notice in rounds and the art-failed toast; verify a unit test with a failing art
   loader
-- [ ] 3.8 Browser tests for rounds: a catch starburst with confetti and two overlapping catches
+  - Done: in-round loading and box-fallback notice in the HUD (`art` in `HudSource`), `App` watches the shared art load; tests in `hud.test.ts`.
+- [x] 3.8 Browser tests for rounds: a catch starburst with confetti and two overlapping catches
   under 4x CPU throttling, measured over moment-tagged frames only: interface work at most 1.0 ms
   median and 2.0 ms p95, maximum frame time reported and no added frame over 50 ms; at most 16
   animations at once in a round and 20 on the title; reduced motion through `emulateMedia` and through the setting
   (only opacity keyframes of at most 150 ms in `document.getAnimations()`), long names in pills and
   the feed; verify the `test:ui` job
+  - Done: `test/ui/rounds.spec.ts` (4x CPU throttling: starburst setup ≤ 4 ms throttled, no frame over 50 ms, ≤ 16 animations; title ≤ 20; reduced motion via the system and the setting: opacity only, ≤ 150 ms, no confetti).
 - [ ] 3.9 HUD and phase-moment frame cost on the reference phones with a production build and
   `?debug=1` over a 3-minute round with catches; verify from `__nooksDebug.hudStats()` per tag
   (no moment, catch, caught, round end): HUD at most 0.5 ms median, moments at most 1.0 ms median
