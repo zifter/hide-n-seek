@@ -162,13 +162,13 @@ describe("replay harness (add-solo-bots 1.7)", () => {
     e.create("RPLY", t, "th", { level: "kitchen-pilot", setup: { bots: 4, difficulty: "normal", role: "mouse", start: true } });
     const j = e.join(t, { v: 1, t: "join", name: "Human", color: 0 }, "tok", "th");
     const me = j.ok ? j.playerId : "";
-    // A scripted human mouse: walks west along the table, crouches, then waits.
+    // A scripted human mouse: walks west along the table, then waits.
     const path: [number, number, number][] = [];
     for (let i = 0; i < 30; i++) path.push([-2.8 - i * 0.1, 0, -5]);
     for (let i = 0; i < 450; i++) {
       t += 100;
       const p = path[Math.min(i, path.length - 1)]!;
-      if (i < 40) e.handle(t - 37, me, { v: 1, t: "move", p, yaw: 1.5, pitch: 0, posture: i > 30 ? Posture.crouching : Posture.standing } as ClientMsg);
+      if (i < 40) e.handle(t - 37, me, { v: 1, t: "move", p, yaw: 1.5, pitch: 0, posture: Posture.standing } as ClientMsg);
       if (restartAt !== null && i === restartAt) e.wake(structuredClone(e.state!), e.checkpoint(t), new Map([[me, { epoch: 1 }]]), t);
       step(e, t);
     }

@@ -250,7 +250,7 @@ export class BotDriver {
       // Movement (not while frozen or held).
       const frozen = role === "seeker" && s.phase === "hiding";
       const held = (host.vol.heldUntil[id] ?? 0) > now;
-      if (!frozen && !held) this.walk(level, rt, out.goal, out.crouch, !!out.carrier || carrying, !!self.disguised, role === "seeker" ? "seeker" : "mouse", now);
+      if (!frozen && !held) this.walk(level, rt, out.goal, !!out.carrier || carrying, !!self.disguised, role === "seeker" ? "seeker" : "mouse", now);
       if (out.face !== undefined && (!out.goal || flat(out.goal, rt.walker.pos) < 0.3)) rt.yaw = out.face;
       const moveMsg: ClientMsg = { v: 1, t: "move", p: [rt.walker.pos[0], rt.walker.pos[1], rt.walker.pos[2]], yaw: rt.yaw, pitch: 0, posture: rt.walker.posture };
       const res = this.record(now, id, moveMsg, rt);
@@ -268,7 +268,7 @@ export class BotDriver {
   }
 
   /** Path following with the shared controller, three 1/30 s substeps per 100 ms tick. */
-  private walk(level: LevelAdapter, rt: Runtime, goal: Vec3 | null, crouchAtGoal: boolean, carrier: boolean, disguised: boolean, body: Body, now: number): void {
+  private walk(level: LevelAdapter, rt: Runtime, goal: Vec3 | null, carrier: boolean, disguised: boolean, body: Body, now: number): void {
     const map = this.host.map;
     const dims = disguised ? DISGUISED_DIMS : dimsOf(body);
     for (const [k, until] of rt.blocked) if (now >= until) rt.blocked.delete(k);
@@ -314,7 +314,7 @@ export class BotDriver {
         target = rt.goal;
         move = rt.goal[1] > rt.walker.pos[1] + 0.28 ? "jump" : "walk";
       }
-      // In the air, keep steering at the last target (never crouch or stop mid-jump).
+      // In the air, keep steering at the last target (never stop mid-jump).
       if (!rt.walker.onGround && rt.lastTarget && (!target || waiting)) {
         target = rt.lastTarget.pos;
         move = rt.lastTarget.move;
@@ -322,14 +322,12 @@ export class BotDriver {
       if (target) rt.lastTarget = { pos: target, move };
       const atGoal = !target || (rt.walker.onGround && rt.goal && !next && flat(rt.goal, rt.walker.pos) < 0.12 && Math.abs(rt.goal[1] - rt.walker.pos[1]) < 0.2);
       if (atGoal) {
-        // Stand (or crouch) still.
-        const r = steerStep(map, dims, rt.walker, rt.walker.pos, { move: crouchAtGoal ? "crouch" : "walk" }, rt.mem, STEP_DT);
+        // Stand still.
+        const r = steerStep(map, dims, rt.walker, rt.walker.pos, { move: "walk" }, rt.mem, STEP_DT);
         rt.walker = r.state;
         continue;
       }
-      // Crouch for the last metre only on the level of the goal (a crouched body cannot jump).
-      const effMove: Move = crouchAtGoal && !next && flat(target!, rt.walker.pos) < 1 && target![1] <= rt.walker.pos[1] + 0.1 ? "crouch" : move;
-      const r = steerStep(map, dims, rt.walker, target!, { move: effMove, carrier, ...(disguised ? { speedFactor: 0.4 / 1 } : {}) }, rt.mem, STEP_DT);
+      const r = steerStep(map, dims, rt.walker, target!, { move, carrier, ...(disguised ? { speedFactor: 0.4 / 1 } : {}) }, rt.mem, STEP_DT);
       const dx = r.state.pos[0] - rt.walker.pos[0];
       const dz = r.state.pos[2] - rt.walker.pos[2];
       if (Math.hypot(dx, dz) > 0.005) rt.yaw = Math.atan2(-dx, -dz);

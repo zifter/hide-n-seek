@@ -3,8 +3,8 @@
 //   npm run bots -- [--room ABCD] [--count 9] [--url http://localhost:5173] [--minutes 5] [--start]
 // Without --room, the first bot creates a room (and gets the host ticket) and prints the code.
 // --start makes the host bot start the game once everyone joined and start the next round after results.
-// Bots walk scripted circles at the real upload rate (10 Hz, only on change), crouch now and
-// then, swing the net as the seeker, and fly and prank as ghosts.
+// Bots walk scripted circles at the real upload rate (10 Hz, only on change), swing the net as
+// the seeker, and fly and prank as ghosts.
 import WebSocket from "ws";
 import { PALETTE, Posture } from "../src/shared/constants";
 import type { Vec3 } from "../src/shared/map";
@@ -65,9 +65,8 @@ function runBot(index: number, room: string, ticket: string | null): BotStats {
     if (role === "hider" || (role === "seeker" && phase === "seeking")) {
       const a = t * 1.2 + index;
       const r = 1.2;
-      const crouch = Math.floor(t / 6 + index) % 5 === 0;
       const next: Vec3 = [center[0] + Math.cos(a) * r, center[1], center[2] + Math.sin(a) * r];
-      const msg: ClientMsg = { v: 1, t: "move", p: next, yaw: -a, pitch: 0, posture: crouch ? Posture.crouching : Posture.standing };
+      const msg: ClientMsg = { v: 1, t: "move", p: next, yaw: -a, pitch: 0, posture: Posture.standing };
       const key = JSON.stringify(msg.p.map((x) => x.toFixed(2)));
       if (key !== lastSent) {
         lastSent = key;

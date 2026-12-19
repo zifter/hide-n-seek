@@ -1,13 +1,13 @@
 // Characters made in code (rich-house-art D6; owner decisions of 2026-12-19): the mouse in the
 // player's color on a scarf and a small backpack, and the seeker, a big ginger cat in a nightcap
-// with a butterfly net. Low-poly, matte, each under 3k triangles, with keyframed clips (idle,
-// run, crouch, crouch walk for the mouse; idle, walk, crouch for the cat) played by an
+// with a butterfly net. Low-poly, matte, each under 3k triangles, with keyframed clips (idle and
+// run for the mouse; idle and walk for the cat; no crouch clips since remove-crouch) played by an
 // AnimationMixer. Bots wear a small antenna (the bot marker). Both face -z (the game's forward).
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { BODY, Posture } from "../../shared/constants";
 
-export type ClipName = "idle" | "run" | "crouch" | "crouchWalk" | "walk";
+export type ClipName = "idle" | "run" | "walk";
 
 export interface CharacterRig {
   root: THREE.Group;
@@ -15,16 +15,14 @@ export interface CharacterRig {
   net: THREE.Group | null;
   clipNames: ClipName[];
   current: ClipName;
-  update(dt: number, speed: number, posture: Posture): void;
+  update(dt: number, speed: number): void;
   triangles(): number;
   dispose(): void;
 }
 
 /** Clip from the interpolated state. */
-export function clipFor(speed: number, posture: Posture, seeker = false): ClipName {
-  const moving = speed > 0.25;
-  if (posture === Posture.crouching) return moving ? (seeker ? "walk" : "crouchWalk") : "crouch";
-  if (!moving) return "idle";
+export function clipFor(speed: number, seeker = false): ClipName {
+  if (speed <= 0.25) return "idle";
   return seeker ? "walk" : "run";
 }
 
@@ -198,8 +196,8 @@ class Rig implements CharacterRig {
   get clipNames(): ClipName[] {
     return [...this.actions.keys()];
   }
-  update(dt: number, speed: number, posture: Posture): void {
-    const want = clipFor(speed, posture, this.seeker);
+  update(dt: number, speed: number): void {
+    const want = clipFor(speed, this.seeker);
     if (want !== this.current && this.actions.has(want)) {
       const next = this.actions.get(want)!;
       next.reset().play();
@@ -318,7 +316,6 @@ export function makeMouse(color: number, bot = false): CharacterRig {
   pose.add(tailPivot);
   root.add(blobShadow(BODY.hider.radius * 1.3));
 
-  const crouchY = BODY.hider.crouchHeight / H;
   const ft = (f: THREE.Mesh, amp: number, phase: number, period: number): THREE.KeyframeTrack => {
     const t = [0, period / 4, period / 2, (3 * period) / 4, period];
     const z0 = f.position.z;
@@ -339,15 +336,7 @@ export function makeMouse(color: number, bot = false): CharacterRig {
     ft(feet[2]!, 0.04, Math.PI, 0.36),
     ft(feet[3]!, 0.04, 0, 0.36),
   ]);
-  const crouchTracks = (moving: boolean): THREE.KeyframeTrack[] => [
-    track("pose.scale", [0, 1], [1, crouchY, 1, 1, crouchY, 1]),
-    track("earL.quaternion", [0, 1], [...qx(0.7), ...qx(0.7)], "quaternion"),
-    track("earR.quaternion", [0, 1], [...qx(0.7), ...qx(0.7)], "quaternion"),
-    track("tail.quaternion", moving ? [0, 0.3, 0.6] : [0, 1, 2], [...qy(-0.2), ...qy(0.2), ...qy(-0.2)], "quaternion"),
-  ];
-  const crouch = new THREE.AnimationClip("crouch", 2, crouchTracks(false));
-  const crouchWalk = new THREE.AnimationClip("crouchWalk", 0.6, [...crouchTracks(true), ft(feet[0]!, 0.03, 0, 0.6), ft(feet[1]!, 0.03, Math.PI, 0.6), ft(feet[2]!, 0.03, Math.PI, 0.6), ft(feet[3]!, 0.03, 0, 0.6)]);
-  return new Rig(rigidSkin(root, (o) => o.name === "blob"), null, [idle, run, crouch, crouchWalk], false);
+  return new Rig(rigidSkin(root, (o) => o.name === "blob"), null, [idle, run], false);
 }
 
 /** The seeker: a big ginger house cat in a nightcap with a butterfly net; collar in the player color. */
@@ -450,6 +439,5 @@ export function makeSeeker(color: number, bot = false, net: THREE.Group | null =
     track("head.quaternion", [0, 1.2, 2.4], [...qy(-0.05), ...qy(0.05), ...qy(-0.05)], "quaternion"),
   ]);
   const walk = new THREE.AnimationClip("walk", 0.6, [track("pose.position", [0, 0.15, 0.3, 0.45, 0.6], [0, 0, 0, 0, 0.02, 0, 0, 0, 0, 0, 0.02, 0, 0, 0, 0]), ...legs(0.5, 0.6), track("tail.quaternion", [0, 0.3, 0.6], [...qy(-0.4), ...qy(0.4), ...qy(-0.4)], "quaternion")]);
-  const crouch = new THREE.AnimationClip("crouch", 1, [track("pose.scale", [0, 1], [1, BODY.seeker.crouchHeight / H, 1, 1, BODY.seeker.crouchHeight / H, 1])]);
-  return new Rig(rigidSkin(root, (o) => o.name === "blob" || o === net), net, [idle, walk, crouch], true);
+  return new Rig(rigidSkin(root, (o) => o.name === "blob" || o === net), net, [idle, walk], true);
 }

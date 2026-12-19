@@ -68,7 +68,7 @@ Chrome**) over LAN. Two full rounds. Tick each item:
 - [ ] The host leaves: the next player becomes host
 - [ ] A server restart mid-round (stop and restart `npm run dev`): everyone rejoins
 - [ ] Touch: joystick + look with two thumbs; a notification or app switch during a drag leaves no
-      stuck input; toggle crouch; ghost up/down; the item button swipe never uses an item
+      stuck input; no crouch button for any role; ghost up/down; the item button swipe never uses an item
 - [ ] Touch laptop or tablet: the touch controls appear on the first touch
 - [ ] Phone: fullscreen/landscape on round start (Android), rotate hint in portrait
 - [ ] Russian and English UI on different devices in the same room
@@ -83,9 +83,9 @@ Record findings; change constants only with the owner's sign-off.
   45 s / 60 s recharge / 40% speed fun?
 - Ghost pranks: distracting but not spoiling? Include a session with 8 ghosts and 2 living players.
 - Equal-speed chases around two-exit loops: can a hider escape, can the seeker corner?
-- Every hiding spot reachable (jumps, crouch gaps): checklist per room (kitchen, pantry, hall,
+- Every hiding spot reachable standing (jumps, gaps under furniture; there is no crouch): checklist per room (kitchen, pantry, hall,
   living room, attic, garden).
-- Two-thumb play on a phone per role: hider (move + turn + transform, toggle crouch), seeker
+- Two-thumb play on a phone per role: hider (move + turn + transform + cheese), seeker
   (move + turn + swing), ghost (fly + turn + up/down + prank).
 - Is the 0.15 s wind-up dodgeable? (May grow to about 0.25 s.)
 - Cheese with 4 and 10 players: how many pieces get delivered, three runners at once, each spot's

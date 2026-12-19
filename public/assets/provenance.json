@@ -256,7 +256,7 @@
    "inputs": [
     {
      "level": "kitchen-pilot",
-     "hash": "386b324541daeabf2d34de3552a125a6826b7b7335d3d1e51b3767fd4626def6"
+     "hash": "b226411d930cef1ee1fc6bd593e55d3d5f12f92426689258333ad4cb48730a47"
     },
     {
      "catalog": "assets/catalog.json",
@@ -282,7 +282,7 @@
    "license": "MIT (own work, derived data)"
   },
   "manifest.json": {
-   "sha256": "3c92ca507f37cc09d760fa0d28ae9eda2c1d5eac85cef95fd9c212bbdf55fe7c",
+   "sha256": "8e1b4599ac34768de09f7733b3e57058fb09ab8cab4eacb5e1a53b514b4f455d",
    "inputs": [
     {
      "generator": "scripts/assets/generate.ts",

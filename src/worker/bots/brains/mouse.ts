@@ -1,4 +1,4 @@
-// Mouse brain (add-solo-bots D6): claims a distinct hiding spot (room blackboard), crouches or
+// Mouse brain (add-solo-bots D6): claims a distinct hiding spot (room blackboard), stays or
 // disguises there, stays still, flees from a seeker it sees within its flee distance, and makes
 // cheese runs when it has been calm long enough, dropping the cheese on danger.
 import { CHEESE, Posture } from "../../../shared/constants";
@@ -61,7 +61,7 @@ export class MouseBrain {
   }
 
   think(p: Percept, ctx: BrainContext): BrainOutput {
-    const out: BrainOutput = { goal: null, crouch: false, actions: [] };
+    const out: BrainOutput = { goal: null, actions: [] };
     const me = p.self.pos;
     for (const c of p.cheese) this.knownCheese.set(c.id, c.pos);
     if (p.self.role !== "hider") return out;
@@ -134,7 +134,7 @@ export class MouseBrain {
       }
     }
 
-    // Hide: go to the claimed spot, crouch there; disguise at prop clusters.
+    // Hide: go to the claimed spot and stay still there; disguise at prop clusters.
     this.mode = "hide";
     if (!this.spot) this.spot = this.claim(p, ctx);
     if (!this.spot) return out;
@@ -143,7 +143,6 @@ export class MouseBrain {
       out.goal = this.spot.pos;
       return out;
     }
-    out.crouch = !this.spot.tags?.includes("prop-cluster");
     if (this.spot.tags?.includes("prop-cluster") && !this.noDisguise.has(this.spot.id) && !p.self.disguised && p.self.charges > 0 && p.self.posture !== Posture.airborne) out.actions.push({ t: "disguise" });
     return out;
   }

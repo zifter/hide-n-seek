@@ -45,7 +45,7 @@ async function main(): Promise<void> {
     const carry = Object.entries(m.carry)
       .map(([k, v]) => `${k.replace("c-kitchen-", "")} ${v.nearest}`)
       .join(", ");
-    console.log(`${t.tier} | ${t.boxes} | ${t.compileMs.toFixed(2)} | ${t.physicsMs.toFixed(0)} | ${t.rulesMs.toFixed(0)} | ${m.cells.mouseCrouched}/${m.cells.seekerStanding} | ${m.hiderSamples} | ${m.sweepsTested} | ${carry}`);
+    console.log(`${t.tier} | ${t.boxes} | ${t.compileMs.toFixed(2)} | ${t.physicsMs.toFixed(0)} | ${t.rulesMs.toFixed(0)} | ${m.cells.mouse}/${m.cells.seeker} | ${m.hiderSamples} | ${m.sweepsTested} | ${carry}`);
   }
   for (const i of report.issues) console.log(`ERROR [${i.tier ?? "-"}] ${i.check}: ${i.message}`);
   const stamp: ContractStamp = { contract: CONTRACT_VERSION, level: await levelHash(KITCHEN_PILOT), physics: await physicsHash(), sources: sourcesHash() };

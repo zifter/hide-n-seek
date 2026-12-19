@@ -146,8 +146,8 @@ the level data, the manifest and the built meshes, places every item, and runs f
 1. **Bounds**: the art bounds of every item with `solid: true` lie within 5 cm of the union of its
    `colliders`; nothing that looks solid lacks a collider; items with `solid: false` are below the
    mouse step height or attached to a wall.
-2. **Gaps**: for every navigation move, a capsule of each allowed body (crouched for `crouch`
-   moves) is swept along the move against the *art* triangles. Art may not block a passage that
+2. **Gaps**: for every navigation move, a capsule of each allowed body (at its one height; there
+   is no crouching since `remove-crouch`) is swept along the move against the *art* triangles. Art may not block a passage that
    the collision allows. Any hit is an error naming the move and the item.
 3. **False gaps**: for every collision box that blocks the mouse, rays from the box's sides at
    mouse height must hit art within 5 cm. Art may not show an opening where the collision is
@@ -208,7 +208,7 @@ Made in the repository by `scripts/build-characters.ts`: procedural low-poly mes
 triangles for the mouse, 2,500 for the seeker) with a small bone rig and keyframed clips written in
 code, exported to glTF.
 - **Mouse**: big round ears, pink nose, whiskers, a long tail, grey-brown body; the player color on
-  the scarf, ear insides and a small backpack. Clips: idle, run, crouch idle, crouch walk, jump,
+  the scarf, ear insides and a small backpack. Clips: idle, run, jump,
   carry, caught, ghost.
 - **Bot marker**: bots wear a small antenna on the mouse's ear band (and on the seeker's hat), so
   bots that share a color are still told apart (`add-solo-bots` D11).

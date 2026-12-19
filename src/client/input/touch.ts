@@ -7,12 +7,11 @@ import { releaseAll, type InputState } from "./state";
 
 export type TouchRole = "seeker" | "hider" | "ghost" | "spectator" | "none";
 
-type Act = "pause" | "jump" | "crouch" | "net" | "transform" | "cheese" | "up" | "down" | "prank" | "item";
+type Act = "pause" | "jump" | "net" | "transform" | "cheese" | "up" | "down" | "prank" | "item";
 
 const BUTTONS: { act: Act; label: MessageKey; roles: TouchRole[] }[] = [
   { act: "pause", label: "touch.pause", roles: ["seeker", "hider", "ghost", "spectator", "none"] },
   { act: "jump", label: "touch.jump", roles: ["seeker", "hider"] },
-  { act: "crouch", label: "touch.crouch", roles: ["seeker", "hider"] },
   { act: "net", label: "touch.net", roles: ["seeker"] },
   { act: "item", label: "touch.net", roles: [] }, // shown by the economy UI when the seeker has items
   { act: "transform", label: "touch.transform", roles: ["hider"] },
@@ -235,9 +234,6 @@ export class TouchInput {
       case "jump":
         i.jump = true;
         break;
-      case "crouch":
-        i.crouch = this.settings().toggleCrouch ? !i.crouch : true;
-        break;
       case "net":
         i.edges.add("net"); // one swing per press
         break;
@@ -267,9 +263,6 @@ export class TouchInput {
     switch (act) {
       case "jump":
         i.jump = false;
-        break;
-      case "crouch":
-        if (!this.settings().toggleCrouch) i.crouch = false;
         break;
       case "cheese":
         i.cheese = false;

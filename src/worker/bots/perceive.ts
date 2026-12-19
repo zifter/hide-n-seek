@@ -3,8 +3,8 @@
 //    `viewCheese` build for this bot, never round state or other volatile data.
 // 2. It is screen-filtered: a virtual camera like the client's (the seeker's first-person view;
 //    for a mouse, free look within 15 m), line of sight to one of the object's sample points,
-//    at least 6 px tall at 720 px, range halved in dark zones, crouched bodies at 0.7 height,
-//    and a reaction delay.
+//    at least 6 px tall at 720 px, range halved in dark zones, and a reaction delay. Every body
+//    has one height (there is no crouching: remove-crouch).
 // 3. It is anonymous: observations carry local track numbers, matched frame to frame within 1 m.
 import { BODY, BOTS, PROP_SIZE, Posture, type BotDifficultyRow, type PropKind } from "../../shared/constants";
 import type { FlawWindow } from "../../shared/flaw";
@@ -90,7 +90,7 @@ export class PerceptBuilder {
   /** Camera eye and whether a point is on screen. */
   private camera(self: SelfView): { eye: Vec3; onScreen: (p: Vec3) => boolean; range: number } {
     if (self.role === "seeker") {
-      const h = bodyHeight(BODY.seeker, self.posture) * BOTS.eyeFraction;
+      const h = bodyHeight(BODY.seeker) * BOTS.eyeFraction;
       const eye: Vec3 = [self.pos[0], self.pos[1] + h, self.pos[2]];
       const [fx, fz] = forward(self.yaw);
       return {
@@ -109,7 +109,7 @@ export class PerceptBuilder {
       };
     }
     // Mouse free look (documented simplification): any direction, 15 m.
-    const eye: Vec3 = [self.pos[0], self.pos[1] + bodyHeight(BODY.hider, self.posture) + 0.22, self.pos[2]];
+    const eye: Vec3 = [self.pos[0], self.pos[1] + bodyHeight(BODY.hider) + 0.22, self.pos[2]];
     return { eye, range: BOTS.mouseFreeLookRange, onScreen: () => true };
   }
 
@@ -125,7 +125,7 @@ export class PerceptBuilder {
       if (ghost) continue; // ghosts are not something a bot reacts to in the pilot
       if (prop) {
         // A disguise must look exactly like a real prop: normalized pose and values (a disguised
-        // hider may still carry its crouched posture in the snapshot; real props have none).
+        // hider may still carry its airborne posture in the snapshot; real props have none).
         const [, sy] = PROP_SIZE[prop];
         const flaw = sp[12];
         const p2: Vec3 = [r2(pos[0]), r2(pos[1]), r2(pos[2])];
@@ -135,9 +135,8 @@ export class PerceptBuilder {
       // The seeker is drawn as the seeker (the room view names it); everyone else is a mouse.
       const isSeeker = !seekerView && this.seekerIds.has(sp[0]);
       const dims = isSeeker ? BODY.seeker : BODY.hider;
-      // Crouched bodies count at 0.7 of their standing height (D3).
-      const h = dims.height * (posture === Posture.crouching ? BOTS.crouchedSizeFactor : 1);
-      out.push({ kind: isSeeker ? "seeker" : "mouse", pos, posture, carrying: !!sp[9], height: h, samples: capsuleSamples(pos, dims.radius, bodyHeight(dims, posture), inp.self.pos) });
+      const h = bodyHeight(dims);
+      out.push({ kind: isSeeker ? "seeker" : "mouse", pos, posture, carrying: !!sp[9], height: h, samples: capsuleSamples(pos, dims.radius, h, inp.self.pos) });
     }
     // Real props in view: map knowledge says where they are; on screen they look the same as a
     // disguised hider of that kind (no flaw).

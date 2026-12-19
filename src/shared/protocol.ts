@@ -178,7 +178,8 @@ export const MAX_ABS_NUMBER = 1000;
 const num = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x) && Math.abs(x) <= MAX_ABS_NUMBER;
 const str = (x: unknown, max = 64): x is string => typeof x === "string" && x.length <= max;
 const vec3 = (x: unknown): x is Vec3 => Array.isArray(x) && x.length === 3 && x.every(num);
-const posture = (x: unknown): x is Posture => x === 0 || x === 1 || x === 2;
+// 1 was "crouching" before remove-crouch; a stale client may still send it, read as standing.
+const posture = (x: unknown): x is Posture | 1 => x === 0 || x === 1 || x === 2;
 const item = (x: unknown): x is ItemKind => typeof x === "string" && (ITEM_KINDS as readonly string[]).includes(x);
 
 export type ParseResult = { ok: true; msg: ClientMsg } | { ok: false; error: "version" | "malformed" };
@@ -217,7 +218,7 @@ export function parseClientMsg(raw: unknown): ParseResult {
       return ok({ v: 1, t: o.t } as ClientMsg);
     case "move":
       if (!vec3(o.p) || !num(o.yaw) || !num(o.pitch) || !posture(o.posture)) return bad;
-      return ok({ v: 1, t: "move", p: o.p, yaw: wrapAngle(o.yaw), pitch: clampPitch(o.pitch), posture: o.posture, ...(o.resync === true ? { resync: true } : {}) });
+      return ok({ v: 1, t: "move", p: o.p, yaw: wrapAngle(o.yaw), pitch: clampPitch(o.pitch), posture: o.posture === 1 ? 0 : o.posture, ...(o.resync === true ? { resync: true } : {}) });
     case "swingStart":
       return num(o.yaw) ? ok({ v: 1, t: "swingStart", yaw: wrapAngle(o.yaw) }) : bad;
     case "takeStart":

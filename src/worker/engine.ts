@@ -579,7 +579,7 @@ export class RoomEngine {
     } else {
       if ((disguised || carrying) && msg.p[1] > prev.pos[1] + MOVE.stepUp + 0.05 && posture === Posture.airborne) return correct("no_jump");
       if (disguised) posture = Posture.standing;
-      const maxSpeed = walkerMaxSpeed({ posture, prevPosture: prev.posture, disguised, carrying, held: false });
+      const maxSpeed = walkerMaxSpeed({ disguised, carrying, held: false });
       const v = checkMove(this.map, prev.pos, prev.at, msg.p, now, { maxSpeed }, prev.tol ?? MOVE.tolerance);
       if (!v.ok) return correct(v.reason);
       if (disguised && h?.disguise && disguiseOverlaps(this.map, h.disguise.prop, msg.p, h.disguise.yaw, this.otherDisguises(id))) return correct("overlap");
@@ -641,10 +641,10 @@ export class RoomEngine {
       const d = r.hiders[hid]!.disguise;
       targets.push({
         id: hid,
-        samples: d ? disguiseSamples(d, ps.pos) : capsuleSamples(ps.pos, BODY.hider.radius, bodyHeight(BODY.hider, ps.posture), seekerPos.pos),
+        samples: d ? disguiseSamples(d, ps.pos) : capsuleSamples(ps.pos, BODY.hider.radius, bodyHeight(BODY.hider), seekerPos.pos),
       });
     }
-    const caught = sweep({ pos: seekerPos.pos, yaw: seekerPos.yaw, dims: BODY.seeker, posture: seekerPos.posture }, targets, this.map.grid ?? this.map.boxes);
+    const caught = sweep({ pos: seekerPos.pos, yaw: seekerPos.yaw, dims: BODY.seeker }, targets, this.map.grid ?? this.map.boxes);
     this.vol.swing.nextAllowedAt = caught.length ? pending.resolveAt + NET.swingMs : pending.resolveAt + NET.missCooldownMs;
     // The cooldown is volatile (no state write, so no roomState broadcast): tell the seeker directly.
     this.sendRoomState(r.seekerId, now);
@@ -846,7 +846,7 @@ export class RoomEngine {
     }
     // Popper: straight throw along the facing to the first box hit or 10 m, landing on the floor below.
     r.items.used.popper++;
-    const origin = netOrigin(ps.pos, BODY.seeker, ps.posture);
+    const origin = netOrigin(ps.pos, BODY.seeker);
     const [fx, fz] = forward(yaw);
     const cp = Math.cos(pitch);
     const dir: Vec3 = [fx * cp, Math.sin(pitch), fz * cp];

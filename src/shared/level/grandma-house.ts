@@ -182,7 +182,7 @@ export const KITCHEN_MOVES: NavMove[] = [
   // Pilot fix: onto the table over a chair (the layout jumped from under the table).
   ...pair("k_c", "k_chair3", "jump", mouse, "drop"),
   ...pair("k_chair3", "k_table", "jump", mouse, "drop"),
-  ...pair("k_c", "s:h-kitchen-1", "crouch", mouse),
+  ...pair("k_c", "s:h-kitchen-1", "walk", mouse),
   ...pair("k_w", "s:h-kitchen-2", "walk", mouse),
   // Pilot fix: the plate rack is reached from the scuttle; the dresser's side panel blocks the crack side.
   ...pair("k_e", "k_scuttle", "jump", mouse, "drop"),

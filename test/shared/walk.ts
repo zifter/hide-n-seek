@@ -5,7 +5,7 @@ import { stepWalker, type WalkerState } from "../../src/shared/physics";
 
 export function settle(map: GameMap, dims: BodyDims, pos: Vec3): WalkerState {
   let s: WalkerState = { pos: [...pos] as Vec3, vy: 0, posture: Posture.standing, onGround: false };
-  for (let i = 0; i < 60; i++) s = stepWalker(map, dims, s, { vx: 0, vz: 0, jump: false, crouch: false }, 1 / 60);
+  for (let i = 0; i < 60; i++) s = stepWalker(map, dims, s, { vx: 0, vz: 0, jump: false }, 1 / 60);
   return s;
 }
 
@@ -20,7 +20,7 @@ export function walkRoute(
   map: GameMap,
   start: Vec3,
   waypoints: [number, number][],
-  opts: { dims?: BodyDims; speed?: number; crouch?: boolean } = {},
+  opts: { dims?: BodyDims; speed?: number } = {},
 ): WalkResult {
   const dims = opts.dims ?? BODY.hider;
   const speed = opts.speed ?? MOVE.walkSpeed;
@@ -35,7 +35,7 @@ export function walkRoute(
       const d = Math.hypot(dx, dz);
       if (d < 0.08) break;
       const v = Math.min(speed, d / dt);
-      s = stepWalker(map, dims, s, { vx: (dx / d) * v, vz: (dz / d) * v, jump: false, crouch: !!opts.crouch }, dt);
+      s = stepWalker(map, dims, s, { vx: (dx / d) * v, vz: (dz / d) * v, jump: false }, dt);
       if (d < best - 0.01) {
         best = d;
         stall = 0;

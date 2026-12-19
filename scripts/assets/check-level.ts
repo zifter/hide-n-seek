@@ -1,8 +1,8 @@
 // `npm run assets:check-level` (rich-house-art D4, task 1.5): the art must agree with the collision.
 // 1. Bounds: a solid item's art lies within 5 cm of the union of its colliders; nothing solid lacks
 //    colliders; decor-only items stay below the mouse step height or on a wall.
-// 2. Gaps: along every nav move (the physics trace of each allowed body, crouched for crouch
-//    moves) the body capsule must not hit art triangles: art may not block a passage.
+// 2. Gaps: along every nav move (the physics trace of each allowed body) the body capsule must not
+//    hit art triangles: art may not block a passage.
 // 3. False gaps: rays at mouse height towards every furniture collider must hit art within 5 cm.
 // 4. Sightlines: from five mouse samples at every hide spot to the seeker eye at every nav node
 //    within 16 m, collision and art must agree (at most 2% mismatches per zone, 10% per spot);
@@ -241,7 +241,7 @@ export function checkLevelArt(scene: ArtScene, qualities: QualityLevel[] = ["low
       const dims = body === "mouse" ? BODY.hider : BODY.seeker;
       const run = runMove(map, body, a.pos, b.pos, { move: m.move });
       if (!run.ok) continue;
-      const h = m.move === "crouch" ? dims.crouchHeight : dims.height;
+      const h = dims.height;
       const r = dims.radius - 0.01;
       let hit: string | null = null;
       for (const pos of run.trace) {
@@ -315,7 +315,7 @@ export function checkLevelArt(scene: ArtScene, qualities: QualityLevel[] = ["low
         const viewerZone = zoneAt(def, n.pos)?.id ?? null;
         const drawn = drawnItems(scene, viewerZone, eye, q);
         const drawnZones = new Set(drawn.map((d) => d.item.zone));
-        for (const sample of capsuleSamples(s.pos, BODY.hider.radius, BODY.hider.crouchHeight, eye)) {
+        for (const sample of capsuleSamples(s.pos, BODY.hider.radius, BODY.hider.height, eye)) {
           if (inWindow(eye, sample, windows)) {
             rep.skippedWindow++;
             continue;
@@ -356,7 +356,7 @@ export function checkLevelArt(scene: ArtScene, qualities: QualityLevel[] = ["low
         const d = Math.hypot((it.min[0] + it.max[0]) / 2 - eye[0], (it.min[2] + it.max[2]) / 2 - eye[2]);
         const lod = it.lods!.filter((l) => d >= l.from).sort((a, b) => b.from - a.from)[0];
         if (!lod) continue;
-        for (const sample of capsuleSamples(s.pos, BODY.hider.radius, BODY.hider.crouchHeight, eye)) {
+        for (const sample of capsuleSamples(s.pos, BODY.hider.radius, BODY.hider.height, eye)) {
           const full = artBlocks(eye, sample, [{ item: it, tris: it.tris }]) !== null;
           const low = artBlocks(eye, sample, [{ item: it, tris: lod.tris }]) !== null;
           if (full !== low) {

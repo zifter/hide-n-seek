@@ -134,7 +134,6 @@ export class Avatar {
   private bot: boolean;
   private last: { x: number; z: number } | null = null;
   private speed = 0;
-  private posture: Posture = Posture.standing;
 
   constructor(
     readonly id: string,
@@ -204,14 +203,9 @@ export class Avatar {
     (this.label.material as THREE.SpriteMaterial).depthTest = !throughWalls;
   }
 
-  setPose(x: number, y: number, z: number, yaw: number, posture: Posture): void {
+  setPose(x: number, y: number, z: number, yaw: number): void {
     this.root.position.set(x, y, z);
     this.root.rotation.y = yaw;
-    this.posture = posture;
-    if (this.rig) return; // the rig's clips crouch the body
-    const crouch = posture === Posture.crouching;
-    const base = this.kind === "seeker" ? BODY.seeker : BODY.hider;
-    this.body.scale.y = crouch ? base.crouchHeight / base.height : 1;
   }
 
   /** Advances the character's clips from its movement (half rate beyond 15 m is the caller's choice). */
@@ -223,7 +217,7 @@ export class Avatar {
       this.speed = this.speed * 0.7 + v * 0.3;
     }
     this.last = { x: p.x, z: p.z };
-    this.rig.update(dt, this.speed, this.posture);
+    this.rig.update(dt, this.speed);
   }
 
   /** Disguise rendering; `outline` adds the faint mouse outline and name (hiders and ghosts). */

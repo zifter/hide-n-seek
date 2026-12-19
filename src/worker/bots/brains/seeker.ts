@@ -1,7 +1,7 @@
 // Seeker brain (add-solo-bots D6): searches hiding spots by priority and memory, reacts only to
 // what it observes (mice in view, noticed wobbles, misplaced props), chases and swings with aim
 // error. Small state machine; all randomness from the bot's seeded RNG.
-import { NET, Posture } from "../../../shared/constants";
+import { NET } from "../../../shared/constants";
 import type { LevelAdapter } from "../../../shared/level/adapter";
 import type { SpotDef } from "../../../shared/level/types";
 import type { Vec3 } from "../../../shared/map";
@@ -37,7 +37,7 @@ export class SeekerBrain {
   think(p: Percept, ctx: BrainContext): BrainOutput {
     const dt = Math.max(0, Math.min(1, (p.now - (this.lastThink || p.now)) / 1000));
     this.lastThink = p.now;
-    const out: BrainOutput = { goal: null, crouch: false, actions: [] };
+    const out: BrainOutput = { goal: null, actions: [] };
     if (p.phase !== "seeking") {
       this.state = "wait";
       this.scanYaw += dt * 0.8;
@@ -58,12 +58,9 @@ export class SeekerBrain {
       this.state = "chase";
       this.spot = null;
       const d = flat(target.pos, me);
-      const low = target.pos[1] <= me[1] + 0.15;
       out.goal = target.pos;
-      out.crouch = low && d < 2.5;
       out.face = yawTo(me, target.pos);
-      const crouchedOk = !out.crouch || p.self.posture === Posture.crouching;
-      if (d <= NET.reach - 0.1 && p.now >= p.self.swingReadyAt && crouchedOk) {
+      if (d <= NET.reach - 0.1 && p.now >= p.self.swingReadyAt) {
         const err = ((ctx.rng() * 2 - 1) * ctx.difficulty.aimErrorDeg * Math.PI) / 180;
         out.actions.push({ t: "swingStart", yaw: yawTo(me, target.pos) + err });
         out.goal = null;
@@ -94,9 +91,8 @@ export class SeekerBrain {
       out.goal = s.stand;
       return out;
     }
-    // Check the spot: face it, crouch for low spots, sweep the net once, then move on.
+    // Check the spot: face it, sweep the net once, then move on.
     out.face = yawTo(me, s.def.pos);
-    out.crouch = s.def.pos[1] <= me[1] + 0.1;
     if (!s.swung && p.now - s.arrivedAt > 300 && p.now >= p.self.swingReadyAt && flat(me, s.def.pos) <= NET.reach + 0.3) {
       out.actions.push({ t: "swingStart", yaw: out.face });
       s.swung = true;

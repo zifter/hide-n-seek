@@ -154,7 +154,7 @@ export function renderPause(root: HTMLElement, settings: Settings, handlers: Pau
     s.quality = quality.value as Settings["quality"];
     handlers.change({ ...s });
   });
-  const check = (key: "invertY" | "toggleCrouch" | "showFps" | "showStats", label: MessageKey) => {
+  const check = (key: "invertY" | "showFps" | "showStats", label: MessageKey) => {
     const input = h("input", { type: "checkbox", checked: s[key] }) as HTMLInputElement;
     input.addEventListener("change", () => {
       s[key] = input.checked;
@@ -170,7 +170,6 @@ export function renderPause(root: HTMLElement, settings: Settings, handlers: Pau
       h("h2", { text: t("pause.title") }),
       touch ? slider("touchSensitivity", "pause.touchSensitivity") : slider("mouseSensitivity", "pause.mouseSensitivity"),
       check("invertY", "pause.invertY"),
-      touch ? check("toggleCrouch", "pause.toggleCrouch") : null,
       h("label", { class: "setting" }, h("span", { text: t("settings.quality") }), quality),
       check("showFps", "pause.showFps"),
       check("showStats", "pause.showStats"),

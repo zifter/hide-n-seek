@@ -1,5 +1,5 @@
 // Keyboard and mouse with Pointer Lock (player-controls). WASD/arrows move, mouse looks,
-// Space jump, Shift crouch. Role actions: seeker net = LMB or E (one swing per press); hider
+// Space jump (there is no crouch). Role actions: seeker net = LMB or E (one swing per press); hider
 // transform = Q, cheese = E (hold); ghost up/down = Space/Shift, prank = LMB or E.
 // Items: 1-5 or the wheel select, Q or RMB use (seeker).
 import type { Settings } from "../settings";
@@ -85,10 +85,8 @@ export class KeyboardInput {
       this.input.up = space;
       this.input.down = shift;
       this.input.jump = false;
-      this.input.crouch = false;
     } else {
       this.input.jump = space;
-      this.input.crouch = shift;
     }
   }
 

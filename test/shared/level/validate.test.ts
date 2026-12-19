@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { BODY } from "../../../src/shared/constants";
 import { compileLevel } from "../../../src/shared/level/compile";
+import { freeSpace } from "../../../src/shared/level/freespace";
 import { KITCHEN_PILOT, KITCHEN_PILOT_LIMITS } from "../../../src/shared/level/kitchen-pilot";
 import { levelRules, physicsChecks, structuralChecks, validateBotLevel, FULL_LEVEL_LIMITS, type Issue } from "../../../src/shared/level/validate";
 import type { LevelDef } from "../../../src/shared/level/types";
@@ -17,10 +19,19 @@ describe("validator core (redesign-house-level 1.4, add-solo-bots 1.2)", () => {
     expect(rules(def)).toEqual([]);
   });
 
-  it("fails a 0.22 m gap under a 0.25 m shelf (clearance rule)", () => {
+  it("fails a deep 0.40 m gap under a shelf (clearance rule: a mouse walks in, the net may not reach)", () => {
+    const def = baseLevel();
+    def.instances.push(block("shelf", [1, 1, 3, 3], [0.4, 0.43], "raised"));
+    expect(checks(rules(def))).toContain("clearance");
+  });
+
+  it("a 0.22 m gap (crouch-only before remove-crouch) is closed to the mouse: no free space, no clearance issue", () => {
     const def = baseLevel();
     def.instances.push(block("shelf", [1, 1, 3, 3], [0.22, 0.25], "raised"));
-    expect(checks(rules(def))).toContain("clearance");
+    const map = compileLevel(def, "S");
+    expect(checks(levelRules(def, "S", map, OPEN_LIMITS).issues)).not.toContain("clearance");
+    const under = freeSpace(map, BODY.hider, BODY.hider.height).cells.filter((c) => c.y < 0.1 && c.x1 > 1.2 && c.x0 < 2.8 && c.z1 > 1.2 && c.z0 < 2.8);
+    expect(under).toEqual([]);
   });
 
   it("fails a 0.08 m lane behind a tall sack that the seeker cannot enter (catchability, exact free space)", () => {
@@ -122,8 +133,8 @@ describe("validator core (redesign-house-level 1.4, add-solo-bots 1.2)", () => {
     def.spots.find((x) => x.kind === "hiderSpawn")!.pos = [3.99925, 0, 1.5];
     const issue = rules(def).find((i) => i.check === "catchability");
     expect(issue).toBeDefined();
-    expect(issue!.message).toMatch(/crouched 3, standing 3/);
-    expect(issue!.message).toMatch(/crouched at \(4\.00, 0\.00, 1\.\d\d\)/);
+    expect(issue!.message).toMatch(/mouse 3/);
+    expect(issue!.message).toMatch(/mouse at \(4\.00, 0\.00, 1\.\d\d\)/);
   });
 
   describe("bot contract checks, one broken fixture per check (add-solo-bots D4)", () => {

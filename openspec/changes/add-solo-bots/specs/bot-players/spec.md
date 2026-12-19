@@ -164,8 +164,8 @@ observable clues of the shared clue rules.
 - **THEN** it swings at it, with the aim error of its difficulty
 
 ### Requirement: Mouse bot behaviour
-During hiding, mouse bots SHALL each choose a different hiding spot and get there; they SHALL
-crouch in low spots and MAY disguise next to matching props when they have a charge. During
+During hiding, mouse bots SHALL each choose a different hiding spot and get there; they MAY
+disguise next to matching props when they have a charge (there is no crouching: remove-crouch). During
 seeking they SHALL stay still while they do not perceive the seeker, flee along mouse routes when
 the seeker comes close, and attempt cheese runs after the seeker has not been perceived for a
 while.

@@ -81,8 +81,8 @@ player's screen:
 - an object is visible when a line of sight from the camera to at least one of its sample points
   (five for bodies, four corners and center for props) is free in the shared map, and its
   projected height at the reference resolution (1280x720) is at least 6 px;
-- range scaling by the zone's `mood` from the level data (`dark` moods halve the range) and
-  by posture (crouched bodies count at 0.7 of their height);
+- range scaling by the zone's `mood` from the level data (`dark` moods halve the range); every
+  body counts at its one height (`remove-crouch` removed the crouched 0.7 size factor);
 - a reaction delay: an object must stay visible for the difficulty's reaction time before it
   enters the percept.
 
@@ -156,10 +156,10 @@ seeking time from the shared table for the round's player count and never hard-c
 | Field | Check |
 |---|---|
 | `nav.nodes`: list of `{ id, pos, zone }` | every node lies in exactly one zone, on walkable ground for the bodies of its moves (a body of that kind placed at the node does not intersect colliders and stands on a floor within 0.05 m) |
-| `nav.moves` (directed): `from`, `to`, `move` (`walk`, `crouch`, `jump`, `drop`), `bodies` (`mouse`, `seeker`), `carrierOk`, optional `gate` (a zone class) | every move is traversed, per tier in which it is open, by a simulated body of each allowed kind using the shared physics and a scripted input for its move type within 3 s; `carrierOk` moves need no jump. There is no climbing: vertical routes are walks on steps, jumps and drops |
+| `nav.moves` (directed): `from`, `to`, `move` (`walk`, `jump`, `drop`; `crouch` was removed by `remove-crouch`), `bodies` (`mouse`, `seeker`), `carrierOk`, optional `gate` (a zone class) | every move is traversed, per tier in which it is open, by a simulated body of each allowed kind using the shared physics and a scripted input for its move type within 3 s; `carrierOk` moves need no jump. There is no climbing: vertical routes are walks on steps, jumps and drops |
 | connectivity, per tier (S, M, L, LG) | from every hider spawn, every hide spot and every cheese spot are reachable for a mouse; from every cheese spot a hole is reachable by `carrierOk` moves; the seeker spawn reaches every zone open to the seeker |
 | `spots`: id, `kind` (`hide`, `cheese`, `hole`, `hiderSpawn`, `seekerSpawn`), zone, pos, node | every spot lies in exactly one zone and has a node within 0.5 m (for hides, the spot's own node) |
-| hide spots: tags, exposure, capacity, `quality` (`obvious`, `clever`, `risky`), `cover` (instance ids) | tags are from the closed list (`under`, `behind`, `inside`, `high`, `dark`, `prop-cluster`); exposure is in [0, 1]; capacity is 1-3; quality is set; every `cover` id names an existing instance; a crouched mouse fits at the spot |
+| hide spots: tags, exposure, capacity, `quality` (`obvious`, `clever`, `risky`), `cover` (instance ids) | tags are from the closed list (`under`, `behind`, `inside`, `high`, `dark`, `prop-cluster`); exposure is in [0, 1]; capacity is 1-3; quality is set; every `cover` id names an existing instance; a mouse (full height) fits at the spot |
 | `props`: id, zone, kind, pos, yaw | every real prop is in a zone and at least 0.5 m from the next one (already in `game-map`) |
 | `zones`: id, tier, `bounds` (a list of disjoint boxes), neighbours, `mood` | neighbours are symmetric; the boxes of a zone do not overlap; every node and spot is in exactly one zone |
 | `version`, `hash`, `stamp` | the bot tests pin the hash; the stamp is checked as below |
@@ -197,7 +197,7 @@ data.
 ### D6. Role behaviour and difficulty
 Brains are small hand-written state machines, as described in the proposal: the seeker searches by
 priority and memory, follows observed clues, chases and swings with aim error; mice claim distinct
-spots, crouch or disguise, stay still, flee along mouse routes and make cheese runs when calm;
+spots, disguise where they can, stay still, flee along mouse routes and make cheese runs when calm;
 ghosts wander near the seeker and prank within the cooldowns, never lingering next to a hider.
 All random choices use the seeded RNG of D10.
 

@@ -8,7 +8,9 @@ describe("protocol v1 guards", () => {
     expect(p({ v: 1, t: "join", name: "Masha", color: 2 })).toEqual({ ok: true, msg: { v: 1, t: "join", name: "Masha", color: 2 } });
     expect(p({ v: 1, t: "join", name: "M", color: 2, ticket: "abc" }).ok).toBe(true);
     expect(p({ v: 1, t: "rejoin", token: "tok" }).ok).toBe(true);
-    expect(p({ v: 1, t: "move", p: [1, 2, 3], yaw: 0.1, pitch: 0, posture: 1 })).toMatchObject({ ok: true });
+    expect(p({ v: 1, t: "move", p: [1, 2, 3], yaw: 0.1, pitch: 0, posture: 2 })).toMatchObject({ ok: true, msg: { posture: 2 } });
+    // 1 was "crouching" before remove-crouch: a stale client's value is read as standing.
+    expect(p({ v: 1, t: "move", p: [1, 2, 3], yaw: 0.1, pitch: 0, posture: 1 })).toMatchObject({ ok: true, msg: { posture: 0 } });
     expect(p({ v: 1, t: "move", p: [1, 2, 3], yaw: 0.1, pitch: 0, posture: 0, resync: true })).toMatchObject({ ok: true, msg: { resync: true } });
     for (const t of ["start", "nextRound", "toLobby", "disguise", "undisguise", "prank", "takeCancel", "takeCommit", "dropCheese"]) {
       expect(p({ v: 1, t }).ok, t).toBe(true);

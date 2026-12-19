@@ -25,11 +25,10 @@ describe("assets:check-level, art against collision (rich-house-art 1.5)", () =>
     expect(checkLevelArt(scene(def), ["medium"]).issues).toEqual([]);
   });
 
-  it("fails on art blocking a crouch move", () => {
+  it("fails on low art blocking a walk move (the mouse has one height, no crouch)", () => {
     const def = baseLevel();
-    for (const m of def.nav.moves) if ((m.from === "n_h" && m.to === "n_h1") || (m.from === "n_h1" && m.to === "n_h")) m.move = "crouch";
     const rubble = item("rubble", "decor", "room", boxTris({ min: [6.3, 0, 2.3], max: [6.7, 0.25, 2.7] }));
-    expect(checkLevelArt(scene(def, [rubble]), ["medium"]).issues.some((i) => i.check === "gaps" && /crouch n_h -> n_h1.*rubble/.test(i.message))).toBe(true);
+    expect(checkLevelArt(scene(def, [rubble]), ["medium"]).issues.some((i) => i.check === "gaps" && /walk n_h -> n_h1.*rubble/.test(i.message))).toBe(true);
   });
 
   it("fails on a solid item without colliders", () => {

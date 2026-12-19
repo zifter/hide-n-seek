@@ -58,7 +58,7 @@ nearest).
 
 #### Scenario: Carrier route
 - **WHEN** a carrier, who cannot jump, leaves any cheese spot by any edge they can drop from
-- **THEN** they can reach either mouse hole by walking, crouching, stepping up at most 0.3 m,
+- **THEN** they can reach either mouse hole by walking, stepping up at most 0.3 m,
   dropping down and passing mouse-only gaps
 
 #### Scenario: Route length check
@@ -132,9 +132,9 @@ gates for that tier.
 
 ### Requirement: Every reachable spot is catchable
 For every place a hider can occupy, including places reachable only by a well-timed jump, thin
-rails, lanes of any width and mouse-only spaces, and for each hider body (standing mouse,
-crouched mouse, and each disguise prop box), there SHALL be a place the seeker can stand or
-crouch, reachable by walking, steps and hops of at most 0.5 m, from which the shared net sweep
+rails, lanes of any width and mouse-only spaces, and for each hider body (the mouse and each
+disguise prop box; there is no crouching), there SHALL be a place the seeker can stand,
+reachable by walking, steps and hops of at most 0.5 m, from which the shared net sweep
 catches that body there.
 
 #### Scenario: High shelf
@@ -150,13 +150,13 @@ catches that body there.
 - **THEN** the level check fails in CI and names the spot
 
 ### Requirement: Clearances and out-of-reach heights
-Gaps under furniture SHALL be either at most 0.20 m high (lower than a crouched mouse) or at
-least 0.45 m high, unless no point under them is more than 0.6 m from an open edge. Surfaces meant to be out of reach SHALL
+Gaps under furniture SHALL be either lower than the mouse (0.36 m; the validator measures this
+as no free space for the mouse body) or at least 0.45 m high, unless no point under them is more than 0.6 m from an open edge. Surfaces meant to be out of reach SHALL
 be more than 1.05 m above every neighbouring standable surface.
 
 #### Scenario: Under the bed
 - **WHEN** a hider hides in the middle of the space under the bed (0.45 m clearance)
-- **THEN** a crouched seeker at the edge of the bed catches them with the net
+- **THEN** the seeker at the edge of the bed catches them with the net
 
 #### Scenario: Shelf top out of reach
 - **WHEN** a hider on the top pantry shelf (1.35 m) jumps toward the shelf unit's top (2.5 m)
