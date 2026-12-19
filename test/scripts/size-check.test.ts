@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -44,5 +45,30 @@ describe("size:check (rich-house-art 1.6)", () => {
     const b = budget(8_000_000);
     b.perFile = 100_000;
     expect(checkSizes(dist(), b).errors.join("\n")).toMatch(/kitchen\.123\.glb: 300000 B over the per-file budget/);
+  });
+});
+
+describe("size:check interface limits (redesign-game-ui 1.7)", () => {
+  it("maps the interface chunk and the title stills to their own categories", () => {
+    expect(category("assets/ui-CiljkBVh.js")).toBe("ui");
+    expect(category("assets/index-abc.js")).toBe("js");
+    expect(category("ui/title-1600.webp")).toBe("ui-images");
+  });
+
+  it("fails when the interface chunk is missing or over its limit", () => {
+    const d = dist();
+    const b = budget(8_000_000);
+    b.required = ["ui"];
+    b.categories.ui = 30_720;
+    expect(checkSizes(d, b).errors.join("\n")).toMatch(/ui: no file of this category/);
+    writeFileSync(join(d, "assets/ui-x.js"), randomBytes(60_000));
+    expect(checkSizes(d, b).errors.join("\n")).toMatch(/ui: \d+ B over the budget of 30720 B/);
+  });
+
+  it("the repository budget keeps the interface limits", async () => {
+    const { readFileSync } = await import("node:fs");
+    const b = JSON.parse(readFileSync(new URL("../../size-budget.json", import.meta.url), "utf8")) as Budget;
+    expect(b.categories).toMatchObject({ ui: 30_720, css: 10_240, html: 3_584, "ui-images": 133_120, fonts: 0 });
+    expect(b.required).toContain("ui");
   });
 });

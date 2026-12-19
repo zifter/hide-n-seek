@@ -17,5 +17,12 @@ export default defineConfig({
   build: {
     sourcemap: true,
     chunkSizeWarningLimit: 800,
+    rolldownOptions: {
+      output: {
+        // The whole interface ships as its own chunk so CI can hold it to its own budget
+        // (redesign-game-ui D14, `ui` category in size-budget.json).
+        codeSplitting: { groups: [{ name: "ui", test: /src[\\/]client[\\/]ui[\\/]/ }] },
+      },
+    },
   },
 });

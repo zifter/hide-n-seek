@@ -13,6 +13,8 @@ export interface Budget {
   total: number;
   perFile: number;
   categories: Record<string, number>;
+  /** Categories that must exist in a build (the interface chunk must never fall back into the main bundle). */
+  required?: string[];
   deploy: { maxFiles: number; maxFileBytes: number };
 }
 
@@ -31,6 +33,9 @@ export function category(file: string): string | null {
   if (/^assets\/.*\.(glb|bin|ktx2|png|webp)$/.test(file)) return "level";
   if (/\.(woff2?|ttf|otf)$/.test(file)) return "fonts";
   if (/(meshopt|basis|ktx2|draco).*\.(js|wasm)$/.test(file)) return "decoders";
+  // The interface chunk and the title stills have their own limits (redesign-game-ui D14).
+  if (/^assets\/ui-[^/]*\.js$/.test(file)) return "ui";
+  if (/^ui\/.*\.(webp|png|jpg)$/.test(file)) return "ui-images";
   if (file.endsWith(".html")) return "html";
   if (file.endsWith(".js")) return "js";
   if (file.endsWith(".css")) return "css";
@@ -65,6 +70,7 @@ export function checkSizes(dist: string, budget: Budget): { rows: Row[]; totals:
     const lim = budget.categories[c];
     if (lim !== undefined && v > lim) errors.push(`${c}: ${v} B over the budget of ${lim} B`);
   }
+  for (const c of budget.required ?? []) if (!(c in totals)) errors.push(`${c}: no file of this category in the build`);
   if (total > budget.total) errors.push(`total ${total} B over the budget of ${budget.total} B`);
   for (const r of rows) if (r.sent > budget.perFile) errors.push(`${r.file}: ${r.sent} B over the per-file budget of ${budget.perFile} B`);
   if (all.length > budget.deploy.maxFiles) errors.push(`${all.length} files exceed the Workers Static Assets limit of ${budget.deploy.maxFiles}`);
@@ -86,6 +92,15 @@ function main(): void {
   console.log("category | sent (Brotli for text) | budget");
   for (const c of Object.keys({ ...budget.categories, ...r.totals })) console.log(`${c} | ${kb(r.totals[c] ?? 0)} | ${budget.categories[c] !== undefined ? kb(budget.categories[c]!) : "-"}`);
   console.log(`total | ${kb(r.total)} | ${kb(budget.total)}   (${r.fileCount} files)`);
+  const baselinePath = join(root, "size-baseline.json");
+  try {
+    const base = JSON.parse(readFileSync(baselinePath, "utf8")) as { commit: string; categories: Record<string, number> };
+    const d = (n: number) => `${n >= 0 ? "+" : ""}${kb(n)}`;
+    console.log(`delta against size-baseline.json (${base.commit}):`);
+    for (const c of Object.keys({ ...base.categories, ...r.totals })) console.log(`  ${c}: ${d((r.totals[c] ?? 0) - (base.categories[c] ?? 0))}`);
+  } catch {
+    // no baseline: nothing to compare
+  }
   for (const row of [...r.rows].sort((a, b) => b.sent - a.sent).slice(0, 8)) console.log(`  ${row.file}: ${kb(row.sent)} (raw ${kb(row.raw)})`);
   for (const e of r.errors) console.error(`ERROR ${e}`);
   if (r.errors.length) process.exit(1);
