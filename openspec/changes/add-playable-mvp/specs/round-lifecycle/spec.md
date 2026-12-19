@@ -129,6 +129,15 @@ remaining hider is caught or has forfeited, the round ends at once.
 - **WHEN** every hider forfeits before any catch
 - **THEN** the round ends with no winner and no points
 
+### Requirement: Cheese victory ends the round
+The round SHALL also end at once as a hider win when the third cheese piece is delivered (see
+cheese-heist). Within one server check, the delivery and other deadlines are applied in their
+timestamp order like any other event.
+
+#### Scenario: Delivery and timeout together
+- **WHEN** the third piece is delivered at 179.9 s and the seeking deadline is at 180.0 s
+- **THEN** the delivery applies first and the round ends as a cheese victory
+
 ### Requirement: Round end conditions
 The round SHALL end with a seeker win when no hider is left in play and at least one was
 caught, and with a hider win when the seeking deadline passes while at least one hider is in
@@ -163,9 +172,9 @@ After an aborted round, the room goes to the results screen, or to the lobby if 
 - **THEN** at 50.0 s the last hider forfeits and the round ends as a seeker win, and the seeker's expiry at 55.0 s only removes the seeker
 
 ### Requirement: Scoring
-Each hider SHALL earn 1 point for every full 30 seconds of the seeking phase survived, and 2
-bonus points for surviving to the end. The seeker SHALL earn 3 points per hider caught, and 2
-bonus points if every hider of the round was caught. Scores add up across rounds in the room.
+Hiders SHALL earn 1 point per full 30 s of seeking survived and 2 for surviving to the end. The
+seeker SHALL earn 3 per hider caught, 2 if every hider was caught, and 1 per carrier caught with
+cheese. Cheese rewards are in cheese-heist. Scores add up in the room.
 
 #### Scenario: Hider caught after 95 seconds
 - **WHEN** a hider is caught 95 seconds into the seeking phase
@@ -176,9 +185,9 @@ bonus points if every hider of the round was caught. Scores add up across rounds
 - **THEN** the seeker earns 11 points for the round
 
 ### Requirement: Results screen
-After each round, all players SHALL see a results screen with the winner side (or "no winner"),
-each player's round points, the cumulative leaderboard, and who was caught, forfeited, and
-when. The host can start the next round or return everyone to the lobby.
+After each round, all players SHALL see a results screen with the winner side (or "no winner",
+or "cheese victory"), each player's round points, cheese deliveries, the leaderboard, wallets,
+the shop, and who was caught, forfeited, and when. The host can start the next round or return everyone to the lobby.
 
 #### Scenario: Round ends
 - **WHEN** a round ends for any reason

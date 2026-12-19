@@ -9,7 +9,8 @@ still spot it.
 ## ADDED Requirements
 
 ### Requirement: Disguise charges
-Each hider SHALL start every round with one disguise charge and hold at most one. Using a charge
+Each hider SHALL start every round with one disguise charge (two with a bought spare charge)
+and hold at most that many. Using a charge
 starts a 60-second timer, after which a new charge becomes available. The server SHALL track
 charges and timers, and SHALL reject a transform without a charge.
 

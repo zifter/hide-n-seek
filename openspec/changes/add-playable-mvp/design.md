@@ -303,7 +303,7 @@ The Workers Free plan limits are separate counters. All of them must hold:
 |---|---|---|
 | 100k Worker + DO requests | 10 × 10 uploads/s × 3600 = 360k WS messages ÷ 20 = **18k** requests | ~5.5 |
 | 13,000 GB-s DO duration | 128 MB × 3600 s = **450 GB-s** (the snapshot loop keeps the object awake) | ~28 |
-| 100k SQLite rows written (each `put` and each `setAlarm`/`deleteAlarm` counts) | position checkpoints 720 + disguises 9 hiders × 4 uses × 2 writes × (3600 / 210 s rounds) ≈ 1,234 = **≈ 1,954**, plus a few dozen for phases, catches, joins and alarm re-arms (D2) | ~50 |
+| 100k SQLite rows written (each `put` and each `setAlarm`/`deleteAlarm` counts) | position checkpoints 720 + disguises 9 hiders × 4 uses × 2 writes × (3600 / 210 s rounds) ≈ 1,234 + cheese ~15 writes/round ≈ 257 + shop and items (~8 purchases + 4 trap writes per round) ≈ 206 = **≈ 2,420**, plus a few dozen for phases, catches, joins and alarm re-arms (D2) | ~40 |
 | 5M SQLite rows read | state loaded on wake only | not a limit |
 
 Without the D2 re-arm guard, writes would be ~396k/hour (Free exhausted in ~15 minutes), so the
@@ -418,6 +418,58 @@ Pure rules live in the shared module (`disguise.ts`), and the room server is aut
   server-side simulation or trust in clients, and scripted motion is enough to catch the
   seeker's eye.
 
+### D17. Cheese heist
+- **State** (room state, written on each change): pieces `{ id, spot, state: home|carried|dropped|
+  delivered, carrier?, droppedAt?, pos? }`, plus the round's delivery count. About 3 pickups, 2
+  drops and 3 deliveries per round, so ~15 writes per round (D13).
+- **Placement:** at the hiding→seeking transition, `advance()` picks 3 of the 8 map spots with a
+  seeded RNG stored in the round, so it is replayable and identical for all clients.
+- **Pickup:** the client sends `takeStart {pieceId}` and, 1 s later, `takeCommit`. The server
+  records `takeStartAt` and accepts the commit only if at least 0.95 s passed, the hider stayed
+  within 0.2 m and 0.7 m of the piece, is in play, not disguised and not carrying, and the
+  piece is still free. The single-threaded DO decides ties: the first commit wins.
+- **Carrying:** the carrier's speed limit drops to 75% and jump is rejected (D5 check). The
+  disguise request is rejected while carrying. The carried piece is part of the carrier's
+  snapshot entry. Crumbs are not sent as data: every client spawns a crumb every 0.4 s along
+  the interpolated carrier path and fades it after 8 s, so they cost no bandwidth or writes.
+- **Drop and return:** `dropCheese {}`, a catch (inside the swing resolution, D6) and a
+  disconnect all set `dropped` at the last accepted position. A return happens 20 s later and
+  is a deadline in the D2 table (one alarm change per drop at most), so it also works with no
+  traffic.
+- **Delivery:** checked on each accepted move of a carrier: the position is inside a mouse
+  hole's 0.5 m zone. Rewards are applied in the same state write. The third delivery ends the
+  round through `advance()`'s end-condition check, in timestamp order with other deadlines.
+- **Views:** pieces and carriers go to everyone who can see the map. Restricted spectators see
+  pieces at home or dropped, but not carriers, because the carrier would reveal a hider.
+
+### D18. Room economy and items
+- **State:** per player `score`, `wallet` (≤ 15), and `purchases` for the current/next round
+  `{ item, count }`, all in room state. `buy {item}` is validated by the pure `shop.ts`: role in
+  that round, price with the leader surcharge (`ceil(price × 1.5)` for everyone at the top
+  score), per-item limit, the seeker's 10-coin round cap, and wallet. Catch-up coins are
+  applied by `advance()` at round start from the previous round's result.
+- **Shop windows:** the results phase (for the known next role) and the seeker's own hiding
+  phase. Purchases outside these windows are rejected. Unused items are cleared at round end.
+- **Mousetrap:** `useItem {mousetrap}` places a trap 0.6 m in front of the seeker's accepted
+  position (on the floor below, via the map boxes). Trigger: an accepted move of a hider in play
+  whose body overlaps the 0.25 m trap disc. The server then sets `heldUntil = now + 4 s`, and the
+  D5 check rejects any position change until then (with corrections). A disguise ends, and the
+  seeker gets a marker event via `viewFor()`. Traps are in room state (2 writes each). Ghost
+  pranks may pick an armed trap as a random target and disarm it.
+- **Popper:** `useItem {popper}`. The server computes a straight throw along the seeker's
+  facing to the first box hit or 10 m, with a landing point on the floor below. It broadcasts
+  the flight (0.6 s) to everyone, then schedules the pop 1 s after landing with an in-memory
+  timer (the round is active). At the pop it runs `settleDisguises` and the latest accepted
+  positions, and sends `reveal { ids, until: now + 1 s }` to the seeker only. The reveal is a
+  render hint. The seeker's client already receives hider positions in seeking (D8), so a
+  modified client could wallhack anyway; that is accepted for a friends game (D5).
+- **Spare charge:** sets the hider's charge cap and starting charges to 2 for that round
+  (D15).
+- **Later items** (not in this change): cheese bait, cat whistle, springs, quiet paws, cheese
+  sniff. They are described in the game design document and will get their own change.
+- **Persistence:** score and wallet die with the room. Persistent cosmetics with accounts are a
+  later idea.
+
 ## Risks / Trade-offs
 
 - [Free-plan request cap hit during a long session] → movement sent only on change, 10 Hz cap,
@@ -448,6 +500,11 @@ Pure rules live in the shared module (`disguise.ts`), and the room server is aut
   10 s per-ghost and 3 s room-wide cooldowns, object locks, no player targeting. Ghosts can
   still roughly hint at an area; that is accepted as part of the social fun. Review at the
   playtest.
+- [Economy snowballs to the leader] → score and wallet are separate, the leader pays +50%,
+  the losing side gets catch-up coins, the wallet is capped at 15, items last one round, and
+  the seeker spends at most 10 per round. Watch at the playtest.
+- [Cheese victory too easy or impossible] → 3 pieces, 8 spots, 8 m hole distance, 75% carry
+  speed and an 8 s crumb trail are constants tuned at the playtest.
 - [Provisional scoring feels off] → values in shared constants; revisit after playtests.
 
 ## Migration Plan

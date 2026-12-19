@@ -30,6 +30,15 @@ not block movement or the net.
 - **WHEN** a door is swinging after a ghost prank
 - **THEN** players walk through the doorway and the net passes through it as if it were open
 
+### Requirement: Cheese spots and mouse holes
+The map SHALL define 8 cheese spots in exposed places (kitchen 3, pantry 2, living room 1, attic
+1, garden 1) and 2 mouse holes (living room and attic). Every mouse hole is at least 8 m from
+every cheese spot.
+
+#### Scenario: Distance check
+- **WHEN** the map data is loaded
+- **THEN** every cheese spot is at least 8 m from both mouse holes
+
 ### Requirement: One map definition for client and server
 The map geometry used for client collision, the client's net preview, and server line-of-sight and
 bounds checks SHALL come from the same versioned map definition, so all of them agree.

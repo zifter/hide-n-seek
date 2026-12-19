@@ -37,6 +37,15 @@ results) on a gray-box map. Art, sound and extra mechanics come after that.
   ghost and 3 s room-wide, are scripted and server-synced, and have no sound
   in the MVP. Ghosts still cannot catch, block or point at players. Late joiners get a
   restricted spectator view until the next round.
+- Cheese heist: 3 cheese pieces appear at the start of seeking. A hider can carry one to a mouse
+  hole, slowed, unable to jump or disguise, showing the cheese and a crumb trail. A caught
+  carrier drops it. Each delivery gives points and a refilled disguise charge. Delivering all 3
+  is an instant hider "cheese victory".
+- Room economy: points also fill a coin wallet (capped at 15) that is spent in a shop on the
+  results screen and during the seeker's hiding phase. The first version sells a mousetrap and
+  a popper to the seeker and a spare disguise charge to hiders. Anti-snowball rules apply: the
+  leader pays +50%, the losing side gets catch-up coins, and there are per-round limits.
+  Everything lives per room and evening, with no accounts.
 - Gray-box map: one small two-floor "grandma's house" made of boxes and stairs, defined once as
   shared data and used for client collision and server line-of-sight checks.
 - Controls: keyboard and mouse with pointer lock, plus touch controls in the same version
@@ -47,7 +56,8 @@ results) on a gray-box map. Art, sound and extra mechanics come after that.
   deploy workflow. The first production deploy happens only after the owner approves it.
 
 Out of scope for this change: real models, textures and animations; sound and the "squeak"
-mechanic (and sounds for pranks and disguises); a physics engine; emotes and chat; ghost
+mechanic (and sounds for pranks and disguises); a physics engine; the later shop items (cheese bait, cat whistle, springs, quiet paws, cheese
+sniff); accounts and persistent cosmetics; emotes and chat; ghost
 pings or markers; more than one map; accounts,
 persistence across sessions, matchmaking or public room lists; strict anti-cheat; Workers Paid
 plan features.
@@ -66,6 +76,10 @@ plan features.
 - `seeker-tagging`: the net swing, its swept volume, cover rules, cooldown and server validation.
 - `hider-disguise`: disguise charges, allowed objects, disguised movement and duration, the
   visible flaw, who sees what, and catching disguised hiders.
+- `cheese-heist`: cheese placement, pickup, carrying, dropping, delivery, rewards and cheese
+  victory.
+- `room-economy`: score and wallet, shop windows, items and limits, leader surcharge, catch-up
+  coins, mousetrap, popper and spare charge.
 - `ghost-spectators`: what caught players can do (including object pranks and their limits) and
   who can see them.
 - `game-map`: the gray-box map, spawn points, disguise props, interactive objects, collision and
@@ -101,6 +115,8 @@ None (no existing specs).
 
 - Hiding phase 30 s, seeking 180 s (a round is 3.5 minutes plus results).
 - Disguise and ghost pranks are part of the first playable version (owner decision).
+- Cheese heist and the basic economy (wallet, shop, mousetrap, popper, spare charge) are
+  recommended for the first playable version; the rest of the shop comes later.
 
 - Stay on the Workers Free plan.
 - Minimum 2 players per round (for testing); 4 or more recommended for normal play.

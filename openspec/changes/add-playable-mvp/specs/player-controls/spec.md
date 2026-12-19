@@ -9,10 +9,8 @@ or tablets (touch), with cameras suited to each role.
 
 ### Requirement: Keyboard and mouse controls
 On devices with a fine pointer, the game SHALL use WASD or arrow keys to move, the mouse to look
-(with pointer lock after a click on the game view), Space to jump, Shift to crouch, and left
-mouse button or E to swing the net when the player is the seeker. Hiders transform with Q.
-Ghosts fly up with Space and down with Shift and prank with left mouse button or E. Esc SHALL release pointer lock and open a pause
-overlay without pausing the round.
+(with pointer lock after a click on the game view), Space to jump and Shift to crouch. Esc SHALL
+release pointer lock and open a pause overlay without pausing the round.
 
 #### Scenario: Enter the game view
 - **WHEN** a desktop player clicks the game view
@@ -23,10 +21,25 @@ overlay without pausing the round.
 - **THEN** pointer lock is released and an overlay with settings and "Leave room" is shown
 - **AND** the round keeps running
 
+### Requirement: Role actions on keyboard and mouse
+Role actions SHALL use these keys: the seeker swings the net with the left mouse button or E,
+picks an item with 1-5 or the wheel and uses it with Q or the right mouse button. Hiders
+transform with Q and take or drop cheese with E. Ghosts fly up with Space and down with Shift,
+and prank with the left mouse button or E.
+
+#### Scenario: Hider takes cheese
+- **WHEN** a desktop hider stands next to cheese and holds E for 1 second
+- **THEN** the hider picks up the cheese
+
+#### Scenario: Seeker uses a mousetrap
+- **WHEN** the seeker selects the mousetrap with 1 and presses Q
+- **THEN** the mousetrap is placed on the floor in front of the seeker
+
 ### Requirement: Touch controls
 On touch devices, the game SHALL show a virtual joystick on the left side for movement, use
 drags on the right side to turn the camera, and show a pause button and buttons for jump and
-crouch (hold, or toggle in settings), plus a large net button for the seeker, a transform button with a charge indicator for hiders,
+crouch (hold, or toggle in settings), plus a large net button for the seeker, a transform button with a charge indicator and a cheese button for hiders, an item button for
+the seeker,
 and "Up"/"Down" and "Prank" for ghosts. Touch controls SHALL ship in the
 same release as keyboard controls.
 

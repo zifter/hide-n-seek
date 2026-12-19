@@ -162,6 +162,15 @@ the hiding phase. The seeker and hiders in play get no ghost or spectator states
 - **WHEN** there are ghosts in the room during a round
 - **THEN** snapshots sent to the seeker and to hiders still in play contain no ghost states
 
+### Requirement: Item and cheese visibility
+Cheese pieces, crumb trails, mousetraps and poppers in flight SHALL be sent to every player who
+can see the map. Popper reveals and trap markers SHALL be sent only to the seeker. Wallets and
+purchases SHALL be shown on the results screen to everyone.
+
+#### Scenario: Popper reveal
+- **WHEN** a popper reveals two hiders
+- **THEN** only the seeker receives the reveal, and the hiders' own messages do not say they were revealed
+
 ### Requirement: Restricted spectator view
 Late joiners SHALL receive only the map, the seeker's state, the timer and the scoreboard until
 the round ends. They SHALL NOT receive any hider or ghost states.
