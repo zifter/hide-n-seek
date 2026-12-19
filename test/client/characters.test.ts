@@ -7,8 +7,12 @@ describe("characters (rich-house-art 1.4, D6)", () => {
     const m = makeMouse(0xe6194b);
     expect(m.clipNames.sort()).toEqual(["crouch", "crouchWalk", "idle", "run"]);
     expect(m.triangles()).toBeLessThanOrEqual(3000);
-    expect(m.root.getObjectByName("scarf")).toBeDefined();
-    expect(m.root.getObjectByName("backpack")).toBeDefined();
+    const parts = m.root.getObjectByName("body")!.userData.parts as string[];
+    expect(parts).toContain("scarf");
+    expect(parts).toContain("backpack");
+    // One skinned mesh plus the blob shadow: two draw calls per mouse.
+    expect((m as unknown as { drawCalls(): number }).drawCalls()).toBe(2);
+    for (const bone of ["pose", "head", "tail", "earL", "footFL"]) expect(m.root.getObjectByName(bone)).toBeDefined();
     expect(m.root.getObjectByName("botMarker")).toBeUndefined();
     expect(makeMouse(0x3cb44b, true).root.getObjectByName("botMarker")).toBeDefined();
   });
@@ -17,7 +21,7 @@ describe("characters (rich-house-art 1.4, D6)", () => {
     const s = makeSeeker(0x4363d8);
     expect(s.clipNames.sort()).toEqual(["crouch", "idle", "walk"]);
     expect(s.triangles()).toBeLessThanOrEqual(3000);
-    expect(s.root.getObjectByName("nightcap")).toBeDefined();
+    expect(s.root.getObjectByName("body")!.userData.parts as string[]).toContain("nightcap");
   });
 
   it("selects clips from the interpolated state", () => {

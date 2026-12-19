@@ -4,6 +4,7 @@
 // run, crouch, crouch walk for the mouse; idle, walk, crouch for the cat) played by an
 // AnimationMixer. Bots wear a small antenna (the bot marker). Both face -z (the game's forward).
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { BODY, Posture } from "../../shared/constants";
 
 export type ClipName = "idle" | "run" | "crouch" | "crouchWalk" | "walk";
@@ -41,12 +42,19 @@ function sphere(r: number, sx: number, sy: number, sz: number, m: THREE.Material
   return s;
 }
 
-function whiskers(len: number, y: number, z: number, x0: number): THREE.LineSegments {
-  const pts: number[] = [];
-  for (const side of [-1, 1]) for (const dy of [-0.012, 0, 0.012]) pts.push(side * x0, y, z, side * (x0 + len), y + dy * 2, z + 0.01);
-  const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
-  return new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x3a3330 }));
+function whiskers(len: number, y: number, z: number, x0: number): THREE.Group {
+  const g = new THREE.Group();
+  const m = mat(0x3a3330);
+  for (const side of [-1, 1]) {
+    for (const dy of [-0.012, 0, 0.012]) {
+      const w = mesh(new THREE.BoxGeometry(len, 0.002, 0.002), m);
+      w.position.set(side * (x0 + len / 2), y + dy, z);
+      w.rotation.z = side * dy * 1.5;
+      g.add(w);
+    }
+  }
+  g.name = "";
+  return g;
 }
 
 function tail(points: THREE.Vector3[], r: number, m: THREE.Material): THREE.Mesh {
@@ -94,6 +102,85 @@ function track(name: string, times: number[], values: number[], kind: "vector" |
 const qy = (a: number) => new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), a).toArray();
 const qx = (a: number) => new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), a).toArray();
 
+/**
+ * Rigid skinning: the part hierarchy (groups and meshes) becomes one SkinnedMesh whose bones keep
+ * the group names, so the clips that animate "pose", "head", "tail", ... drive the bones and a
+ * character costs one draw call (plus its blob shadow and name label) instead of one per part.
+ * Colors move from the part materials into vertex colors.
+ */
+export function rigidSkin(root: THREE.Group, keep: (o: THREE.Object3D) => boolean = () => false): THREE.Group {
+  root.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
+  const bones: THREE.Bone[] = [];
+  const boneOf = new Map<THREE.Object3D, THREE.Bone>();
+  const rootBone = new THREE.Bone();
+  rootBone.name = "rigRoot";
+  bones.push(rootBone);
+  boneOf.set(root, rootBone);
+  const parts: THREE.BufferGeometry[] = [];
+  const names: string[] = [];
+  const kept: THREE.Object3D[] = [];
+  const visit = (o: THREE.Object3D, parentBone: THREE.Bone) => {
+    for (const c of [...o.children]) {
+      if (keep(c)) {
+        kept.push(c);
+        continue;
+      }
+      if (c instanceof THREE.Mesh) {
+        const g = (c.geometry as THREE.BufferGeometry).index ? (c.geometry as THREE.BufferGeometry).toNonIndexed() : (c.geometry as THREE.BufferGeometry).clone();
+        g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, c.matrixWorld));
+        const n = g.getAttribute("position").count;
+        const col = (c.material as THREE.MeshLambertMaterial).color ?? new THREE.Color(1, 1, 1);
+        const colors = new Float32Array(n * 3);
+        const si = new Uint16Array(n * 4);
+        const sw = new Float32Array(n * 4);
+        const bi = bones.indexOf(parentBone);
+        for (let i = 0; i < n; i++) {
+          colors.set([col.r, col.g, col.b], i * 3);
+          si[i * 4] = bi;
+          sw[i * 4] = 1;
+        }
+        for (const k of Object.keys(g.attributes)) if (k !== "position" && k !== "normal") g.deleteAttribute(k);
+        g.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+        g.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(si, 4));
+        g.setAttribute("skinWeight", new THREE.BufferAttribute(sw, 4));
+        parts.push(g);
+        if (c.name) names.push(c.name);
+        // A mesh's own children (rare) follow the same bone.
+        if (c.children.length) visit(c, parentBone);
+        continue;
+      }
+      // Groups become bones with the same name and local transform.
+      const b = new THREE.Bone();
+      b.name = c.name;
+      b.position.copy(c.position);
+      b.quaternion.copy(c.quaternion);
+      b.scale.copy(c.scale);
+      parentBone.add(b);
+      bones.push(b);
+      boneOf.set(c, b);
+      visit(c, b);
+    }
+  };
+  visit(root, rootBone);
+  const geo = mergeGeometries(parts, false)!;
+  for (const g of parts) g.dispose();
+  const skinned = new THREE.SkinnedMesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }));
+  skinned.name = "body";
+  skinned.userData.parts = names;
+  skinned.frustumCulled = false;
+  skinned.add(rootBone);
+  skinned.bind(new THREE.Skeleton(bones));
+  const out = new THREE.Group();
+  out.add(skinned);
+  // Kept objects (blob shadow, the net) stay separate; the net follows its bone.
+  for (const k of kept) {
+    const parentBone = boneOf.get(k.parent!) ?? rootBone;
+    parentBone.add(k);
+  }
+  return out;
+}
+
 class Rig implements CharacterRig {
   readonly mixer: THREE.AnimationMixer;
   private actions = new Map<ClipName, THREE.AnimationAction>();
@@ -124,7 +211,7 @@ class Rig implements CharacterRig {
   triangles(): number {
     let t = 0;
     this.root.traverse((o) => {
-      if (o instanceof THREE.Mesh && o.name !== "blob") {
+      if (o instanceof THREE.Mesh && o.name !== "blob" && !(this.net && isInside(o, this.net))) {
         const g = o.geometry as THREE.BufferGeometry;
         t += (g.index ? g.index.count : g.getAttribute("position").count) / 3;
       }
@@ -134,9 +221,21 @@ class Rig implements CharacterRig {
   dispose(): void {
     this.mixer.stopAllAction();
     this.root.traverse((o) => {
-      if (o instanceof THREE.Mesh || o instanceof THREE.LineSegments) o.geometry.dispose();
+      if (o instanceof THREE.Mesh) o.geometry.dispose();
     });
   }
+
+  /** Draw calls this character costs (meshes). */
+  drawCalls(): number {
+    let n = 0;
+    this.root.traverse((o) => o instanceof THREE.Mesh && n++);
+    return n;
+  }
+}
+
+function isInside(o: THREE.Object3D, ancestor: THREE.Object3D): boolean {
+  for (let p: THREE.Object3D | null = o; p; p = p.parent) if (p === ancestor) return true;
+  return false;
 }
 
 /** The mouse: grey-brown body, big round ears, pink nose, whiskers, long tail; scarf and backpack in the player color. */
@@ -205,11 +304,12 @@ export function makeMouse(color: number, bot = false): CharacterRig {
     [-0.065, 0.08, "footBL"],
     [0.065, 0.08, "footBR"],
   ] as const) {
-    const f = sphere(0.028, 1, 0.6, 1.4, pink, 6, 4);
+    const f = new THREE.Group();
     f.name = n;
     f.position.set(x, 0.015, z);
+    f.add(sphere(0.028, 1, 0.6, 1.4, pink, 6, 4));
     pose.add(f);
-    feet.push(f);
+    feet.push(f as unknown as THREE.Mesh);
   }
   const tailPivot = new THREE.Group();
   tailPivot.name = "tail";
@@ -247,7 +347,7 @@ export function makeMouse(color: number, bot = false): CharacterRig {
   ];
   const crouch = new THREE.AnimationClip("crouch", 2, crouchTracks(false));
   const crouchWalk = new THREE.AnimationClip("crouchWalk", 0.6, [...crouchTracks(true), ft(feet[0]!, 0.03, 0, 0.6), ft(feet[1]!, 0.03, Math.PI, 0.6), ft(feet[2]!, 0.03, Math.PI, 0.6), ft(feet[3]!, 0.03, 0, 0.6)]);
-  return new Rig(root, null, [idle, run, crouch, crouchWalk], false);
+  return new Rig(rigidSkin(root, (o) => o.name === "blob"), null, [idle, run, crouch, crouchWalk], false);
 }
 
 /** The seeker: a big ginger house cat in a nightcap with a butterfly net; collar in the player color. */
@@ -351,5 +451,5 @@ export function makeSeeker(color: number, bot = false, net: THREE.Group | null =
   ]);
   const walk = new THREE.AnimationClip("walk", 0.6, [track("pose.position", [0, 0.15, 0.3, 0.45, 0.6], [0, 0, 0, 0, 0.02, 0, 0, 0, 0, 0, 0.02, 0, 0, 0, 0]), ...legs(0.5, 0.6), track("tail.quaternion", [0, 0.3, 0.6], [...qy(-0.4), ...qy(0.4), ...qy(-0.4)], "quaternion")]);
   const crouch = new THREE.AnimationClip("crouch", 1, [track("pose.scale", [0, 1], [1, BODY.seeker.crouchHeight / H, 1, 1, BODY.seeker.crouchHeight / H, 1])]);
-  return new Rig(root, net, [idle, walk, crouch], true);
+  return new Rig(rigidSkin(root, (o) => o.name === "blob" || o === net), net, [idle, walk, crouch], true);
 }
