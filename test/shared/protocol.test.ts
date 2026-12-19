@@ -51,3 +51,18 @@ describe("protocol v1 guards", () => {
     expect(r).toEqual({ ok: true, msg: { v: 1, t: "start" } });
   });
 });
+
+describe("bounded inputs (regression: unbounded yaw froze peers)", () => {
+  it("rejects huge numbers and normalizes angles", () => {
+    expect(p({ v: 1, t: "move", p: [1, 0, 1], yaw: 1e300, pitch: 0, posture: 0 }).ok).toBe(false);
+    expect(p({ v: 1, t: "move", p: [1e6, 0, 1], yaw: 0, pitch: 0, posture: 0 }).ok).toBe(false);
+    expect(p({ v: 1, t: "swingStart", yaw: -5e5 }).ok).toBe(false);
+    const r = p({ v: 1, t: "move", p: [1, 0, 1], yaw: 100, pitch: 9, posture: 0 });
+    if (!r.ok || r.msg.t !== "move") throw new Error();
+    expect(Math.abs(r.msg.yaw)).toBeLessThanOrEqual(Math.PI);
+    expect(r.msg.pitch).toBeCloseTo(Math.PI / 2);
+    const s = p({ v: 1, t: "swingStart", yaw: 7 });
+    if (!s.ok || s.msg.t !== "swingStart") throw new Error();
+    expect(s.msg.yaw).toBeCloseTo(7 - 2 * Math.PI);
+  });
+});

@@ -195,6 +195,8 @@ export const LIMITS = {
   messagesPerSecond: 30,
   createPerMinute: 10,
   maxMessageBytes: 4096,
+  /** One profile change (name or color) per player per this interval: each one is a state write. */
+  profileIntervalMs: 2_000,
 } as const;
 
 // ---- Client feel -------------------------------------------------------------------------------------------

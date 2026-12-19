@@ -1,5 +1,6 @@
 // Protocol v1 (design D8). Messages are `{ v: 1, t: "<type>", ... }` JSON. Client messages are
 // validated with hand-written guards; anything malformed is dropped.
+import { clampPitch, wrapAngle } from "./angle";
 import { ITEM_KINDS, LIMITS, PROTOCOL_VERSION, type ItemKind, type Posture, type PropKind } from "./constants";
 import type { Vec3 } from "./map";
 import type { Outcome, Phase, Results } from "./state";
@@ -163,7 +164,9 @@ export const CLOSE = {
 } as const;
 
 // ---- Guards ------------------------------------------------------------------------------
-const num = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
+/** Largest magnitude accepted for any number (positions, angles); the map is about 30 m. */
+export const MAX_ABS_NUMBER = 1000;
+const num = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x) && Math.abs(x) <= MAX_ABS_NUMBER;
 const str = (x: unknown, max = 64): x is string => typeof x === "string" && x.length <= max;
 const vec3 = (x: unknown): x is Vec3 => Array.isArray(x) && x.length === 3 && x.every(num);
 const posture = (x: unknown): x is Posture => x === 0 || x === 1 || x === 2;
@@ -205,15 +208,15 @@ export function parseClientMsg(raw: unknown): ParseResult {
       return ok({ v: 1, t: o.t } as ClientMsg);
     case "move":
       if (!vec3(o.p) || !num(o.yaw) || !num(o.pitch) || !posture(o.posture)) return bad;
-      return ok({ v: 1, t: "move", p: o.p, yaw: o.yaw, pitch: o.pitch, posture: o.posture, ...(o.resync === true ? { resync: true } : {}) });
+      return ok({ v: 1, t: "move", p: o.p, yaw: wrapAngle(o.yaw), pitch: clampPitch(o.pitch), posture: o.posture, ...(o.resync === true ? { resync: true } : {}) });
     case "swingStart":
-      return num(o.yaw) ? ok({ v: 1, t: "swingStart", yaw: o.yaw }) : bad;
+      return num(o.yaw) ? ok({ v: 1, t: "swingStart", yaw: wrapAngle(o.yaw) }) : bad;
     case "takeStart":
       return str(o.piece, 32) ? ok({ v: 1, t: "takeStart", piece: o.piece }) : bad;
     case "buy":
       return item(o.item) ? ok({ v: 1, t: "buy", item: o.item }) : bad;
     case "useItem":
-      return item(o.item) && num(o.yaw) && num(o.pitch) ? ok({ v: 1, t: "useItem", item: o.item, yaw: o.yaw, pitch: o.pitch }) : bad;
+      return item(o.item) && num(o.yaw) && num(o.pitch) ? ok({ v: 1, t: "useItem", item: o.item, yaw: wrapAngle(o.yaw), pitch: clampPitch(o.pitch) }) : bad;
     default:
       return bad;
   }

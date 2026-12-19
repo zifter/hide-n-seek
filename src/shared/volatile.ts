@@ -10,6 +10,8 @@ export interface PosState {
   /** Server time this position was accepted. */
   at: number;
   prevPosture: Posture;
+  /** Remaining movement tolerance budget in meters (see checkMove). */
+  tol?: number;
 }
 
 export type PieceState = "home" | "carried" | "dropped" | "delivered";

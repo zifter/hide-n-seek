@@ -3,7 +3,7 @@
 // storage, the alarm, sockets and timers. Every entry point calls advance(now) first (design D2).
 import { advance as advanceState, chooseCheeseSpots, successor, type AdvanceEvent } from "../shared/advance";
 import { applyReturns, carriedBy, commitTake, deliverPiece, dropPiece, holeAt, initPieces, startTake, takeStillValid } from "../shared/cheese";
-import { BODY, CHEESE, ECONOMY, MOVE, NET, Posture, ROOM, ROUND, type ItemKind, type PropKind } from "../shared/constants";
+import { BODY, CHEESE, ECONOMY, LIMITS, MOVE, NET, Posture, ROOM, ROUND, type ItemKind, type PropKind } from "../shared/constants";
 import { disguiseOverlaps, disguiseSamples, settleCharges, settleDisguises, tryDisguise, tryUndisguise, type OtherDisguise } from "../shared/disguise";
 import { dedupeName, hasRoomFor, isValidColor, sanitizeName, takenColors } from "../shared/identity";
 import { capsuleSamples, firstHitFraction, netOrigin, sweep, type SweepTarget } from "../shared/los";
@@ -40,6 +40,9 @@ export class RoomEngine {
   out: Out[] = [];
   /** Set when the round's volatile data should be checkpointed at once (round start, phase change). */
   checkpointNow = false;
+  /** Last profile change per player (volatile write throttle). */
+  private profileAt = new Map<string, number>();
+  private lastNow = 0;
   private economyDefault: boolean;
 
   constructor(opts: EngineOptions = {}) {
@@ -292,6 +295,7 @@ export class RoomEngine {
   // ---- Messages ----------------------------------------------------------------------------
 
   handle(now: number, playerId: string, msg: ClientMsg): void {
+    this.lastNow = now;
     this.advance(now);
     const s = this.live();
     const p = s?.players.find((x) => x.id === playerId);
@@ -352,6 +356,9 @@ export class RoomEngine {
   private setProfile(p: PlayerRec, msg: Extract<ClientMsg, { t: "setProfile" }>): void {
     const s = this.state!;
     if (s.phase !== "lobby" && s.phase !== "results") return;
+    const now = this.lastNow;
+    if (now - (this.profileAt.get(p.id) ?? -Infinity) < LIMITS.profileIntervalMs) return this.error(p.id, "not_allowed", { retryAt: (this.profileAt.get(p.id) ?? 0) + LIMITS.profileIntervalMs });
+    this.profileAt.set(p.id, now);
     if (msg.name !== undefined) {
       const n = sanitizeName(msg.name);
       if (!n) return this.error(p.id, "name_invalid");
@@ -413,29 +420,32 @@ export class RoomEngine {
       return;
     }
     const held = (this.vol.heldUntil[id] ?? 0) > now;
+    if (held) {
+      // Fixed trap anchor: the position never changes while held, only the facing may.
+      if (dist3(msg.p, prev.pos) > 0.05) return correct("held");
+      prev.yaw = msg.yaw;
+      prev.pitch = msg.pitch;
+      return;
+    }
     const disguised = role === "hider" && !!h?.disguise;
     const carrying = role === "hider" && !!carriedBy(this.vol.pieces, id);
     let posture = msg.posture;
+    let budget: number;
     if (role === "ghost") {
-      const v = checkMove(this.map, prev.pos, prev.at, msg.p, now, { maxSpeed: MOVE.ghostSpeed, flying: true });
+      const v = checkMove(this.map, prev.pos, prev.at, msg.p, now, { maxSpeed: MOVE.ghostSpeed, flying: true }, prev.tol ?? MOVE.tolerance);
       if (!v.ok) return correct(v.reason);
+      budget = v.budget;
     } else {
       if ((disguised || carrying) && msg.p[1] > prev.pos[1] + MOVE.stepUp + 0.05 && posture === Posture.airborne) return correct("no_jump");
       if (disguised) posture = Posture.standing;
-      const maxSpeed = walkerMaxSpeed({ posture, prevPosture: prev.posture, disguised, carrying, held });
-      const v = checkMove(this.map, prev.pos, prev.at, msg.p, now, { maxSpeed });
-      if (!v.ok) {
-        // Facing may still change while held.
-        if (held && v.reason === "frozen") {
-          prev.yaw = msg.yaw;
-          prev.pitch = msg.pitch;
-        }
-        return correct(held ? "held" : v.reason);
-      }
+      const maxSpeed = walkerMaxSpeed({ posture, prevPosture: prev.posture, disguised, carrying, held: false });
+      const v = checkMove(this.map, prev.pos, prev.at, msg.p, now, { maxSpeed }, prev.tol ?? MOVE.tolerance);
+      if (!v.ok) return correct(v.reason);
       if (disguised && h?.disguise && disguiseOverlaps(this.map, h.disguise.prop, msg.p, h.disguise.yaw, this.otherDisguises(id))) return correct("overlap");
+      budget = v.budget;
     }
     const from = prev.pos;
-    this.vol.pos[id] = { pos: [msg.p[0], msg.p[1], msg.p[2]], yaw: msg.yaw, pitch: msg.pitch, posture, at: now, prevPosture: prev.posture };
+    this.vol.pos[id] = { pos: [msg.p[0], msg.p[1], msg.p[2]], yaw: msg.yaw, pitch: msg.pitch, posture, at: now, prevPosture: prev.posture, tol: budget };
     if (role !== "hider") return;
     const t = this.vol.takes[id];
     if (t && !takeStillValid(t, msg.p)) delete this.vol.takes[id];
@@ -495,6 +505,8 @@ export class RoomEngine {
     }
     const caught = sweep({ pos: seekerPos.pos, yaw: seekerPos.yaw, dims: BODY.seeker, posture: seekerPos.posture }, targets, this.map.boxes);
     this.vol.swing.nextAllowedAt = caught.length ? pending.resolveAt + NET.swingMs : pending.resolveAt + NET.missCooldownMs;
+    // The cooldown is volatile (no state write, so no roomState broadcast): tell the seeker directly.
+    this.sendRoomState(r.seekerId, now);
     if (!caught.length) return;
     const positions: Vec3[] = [];
     let anyCarrier = false;
@@ -598,10 +610,11 @@ export class RoomEngine {
     if (!r || s.phase !== "seeking" || roleOf(s, id) !== "hider" || !t) return;
     const ps = this.vol.pos[id]!;
     const p = s.players.find((x) => x.id === id)!;
+    const fromHome = this.vol.pieces.find((x) => x.id === t.pieceId)?.state === "home";
     const res = commitTake(this.map, this.vol.pieces, t, { roundId: r.id, playerId: id, epoch: p.epoch, pos: ps.pos, now, disguised: !!r.hiders[id]!.disguise });
     if (!res.ok) return this.error(id, "take_failed", { reason: res.error });
     for (const [other, ot] of Object.entries(this.vol.takes)) if (ot.pieceId === res.piece.id) delete this.vol.takes[other];
-    this.cheeseEvent("pickup", res.piece.id, id, null);
+    this.cheeseEvent("pickup", res.piece.id, id, null, fromHome);
   }
 
   private dropCheese(now: number, id: string): void {
@@ -634,14 +647,23 @@ export class RoomEngine {
     if (checkEnd(s, now)) this.onRoundEnd(s.results!.outcome);
   }
 
-  private cheeseEvent(kind: Extract<ServerMsg, { t: "cheeseEvent" }>["kind"], piece: string, by: string | null, pos: Vec3 | null): void {
+  /**
+   * Cheese events. Restricted spectators get only what happens at the spots: a piece leaving its
+   * home spot, a piece returning home, and deliveries (the count) — never drops, pickups of
+   * dropped pieces, carriers or positions.
+   */
+  private cheeseEvent(kind: Extract<ServerMsg, { t: "cheeseEvent" }>["kind"], piece: string, by: string | null, pos: Vec3 | null, fromHome = false): void {
     const s = this.live();
     if (!s) return;
     const delivered = s.round?.deliveries.length ?? 0;
     for (const p of this.connected()) {
-      const full = seesHiders(s, p.id);
-      const publicPos = kind === "return" ? pos : null; // a returned piece is at its home spot
-      this.send(p.id, { v: 1, t: "cheeseEvent", kind, piece, by: full ? by : null, pos: full ? (pos ? r3v(pos) : null) : publicPos, delivered });
+      if (seesHiders(s, p.id)) {
+        this.send(p.id, { v: 1, t: "cheeseEvent", kind, piece, by, pos: pos ? r3v(pos) : null, delivered });
+        continue;
+      }
+      const publicEvent = kind === "deliver" || kind === "return" || (kind === "pickup" && fromHome);
+      if (!publicEvent) continue;
+      this.send(p.id, { v: 1, t: "cheeseEvent", kind, piece, by: null, pos: kind === "return" && pos ? r3v(pos) : null, delivered });
     }
   }
 
@@ -721,6 +743,7 @@ export class RoomEngine {
       if (segmentPointDist2D(from, to, trap.pos) > reach) continue;
       this.vol.traps = this.vol.traps.filter((t) => t.id !== trap.id);
       this.vol.heldUntil[id] = now + ECONOMY.trapHoldMs;
+      this.sendRoomState(id, now); // volatile hold deadline: the hider learns it directly
       const h = s.round!.hiders[id]!;
       if (h.disguise) {
         h.disguise = null;
@@ -779,30 +802,54 @@ export class RoomEngine {
         this.vol.pieces = initPieces(this.map, round.cheeseSpots.length ? round.cheeseSpots : chooseCheeseSpots(round.seed, this.map));
       }
     }
-    // Live sockets (hibernation wake) override with their attachment positions.
-    for (const [id, a] of live) {
-      if (a.pos && this.vol.pos[id] && (a.at ?? 0) >= this.vol.pos[id]!.at) {
-        this.vol.pos[id] = { ...this.vol.pos[id]!, pos: a.pos, at: a.at ?? now, yaw: a.yaw ?? 0, posture: a.posture ?? Posture.standing };
-      }
-    }
-    // Reconcile every session without a live socket of its current epoch into grace.
+    // Newest known position per player: checkpoint, disconnect position or live attachment.
+    const active = !!round && isActive(s.phase);
     for (const p of s.players) {
-      const l = live.get(p.id);
-      const isLive = !!l && l.epoch === p.epoch;
+      const cands: { pos: Vec3; at: number; yaw: number; posture: Posture }[] = [];
+      const ck = this.vol.pos[p.id];
+      if (ck) cands.push({ pos: ck.pos, at: ck.at, yaw: ck.yaw, posture: ck.posture });
+      if (p.lastPos) cands.push({ pos: p.lastPos, at: p.lastPosAt ?? 0, yaw: p.lastYaw, posture: p.lastPosture });
+      const a = live.get(p.id);
+      if (a?.pos && a.epoch === p.epoch) cands.push({ pos: a.pos, at: a.at ?? 0, yaw: a.yaw ?? 0, posture: a.posture ?? Posture.standing });
+      if (!cands.length) continue;
+      const best = cands.reduce((x, y) => (y.at > x.at ? y : x));
+      if (active) this.vol.pos[p.id] = { pos: [...best.pos] as Vec3, yaw: best.yaw, pitch: 0, posture: best.posture, at: best.at, prevPosture: best.posture };
+      // Reconcile every session without a live socket of its current epoch into grace.
+      const isLive = !!a && a.epoch === p.epoch;
       if (p.connected && !isLive) {
         p.connected = false;
         p.graceUntil = now + ROOM.graceMs;
-        const ps = this.vol.pos[p.id];
-        if (ps && (p.lastPosAt === null || ps.at >= p.lastPosAt)) {
-          p.lastPos = [...ps.pos] as Vec3;
-          p.lastPosAt = ps.at;
-          p.lastPosture = ps.posture;
-        } else if (p.lastPos && round && isActive(s.phase)) {
-          this.vol.pos[p.id] = { pos: [...p.lastPos] as Vec3, yaw: p.lastYaw, pitch: 0, posture: p.lastPosture, at: p.lastPosAt ?? now, prevPosture: p.lastPosture };
-        }
-        this.dropCarried(p.id, now);
-      } else if (!p.connected && p.lastPos && round && isActive(s.phase) && !this.vol.pos[p.id]) {
-        this.vol.pos[p.id] = { pos: [...p.lastPos] as Vec3, yaw: p.lastYaw, pitch: 0, posture: p.lastPosture, at: p.lastPosAt ?? now, prevPosture: p.lastPosture };
+        p.lastPos = [...best.pos] as Vec3;
+        p.lastPosAt = best.at;
+        p.lastPosture = best.posture;
+        p.lastYaw = best.yaw;
+      }
+    }
+    for (const p of s.players) {
+      const a = live.get(p.id);
+      if (p.connected && !(a && a.epoch === p.epoch)) {
+        p.connected = false;
+        p.graceUntil = now + ROOM.graceMs;
+      }
+    }
+    // A piece can only stay carried by a hider in play with a live connection. A stale checkpoint
+    // may show it carried by someone who disconnected, was caught or left since: drop it at that
+    // carrier's newest position (or send it home if the carrier is gone).
+    for (const piece of this.vol.pieces) {
+      if (piece.state !== "carried" || !piece.carrier) continue;
+      const c = s.players.find((x) => x.id === piece.carrier);
+      const eligible = !!c && c.connected && round?.hiders[c.id]?.status === "in";
+      if (eligible) continue;
+      const pos = this.vol.pos[piece.carrier]?.pos;
+      if (pos) {
+        dropPiece(piece, pos, now);
+        this.vol.lastDropAt[piece.carrier] = now;
+      } else {
+        piece.state = "home";
+        piece.carrier = null;
+        piece.pos = [...piece.home] as Vec3;
+        piece.version++;
+        piece.returnAt = null;
       }
     }
     if (s.hostId && !s.players.some((p) => p.id === s.hostId)) s.hostId = successor(s);
@@ -843,6 +890,12 @@ export class RoomEngine {
     const s = this.live();
     if (!s) return;
     for (const p of this.connected()) this.send(p.id, { v: 1, t: "phase", phase: s.phase, endsAt: s.phaseEndsAt, roundId: s.round?.id ?? null, now });
+  }
+
+  /** roomState for one player (volatile deadlines that cause no persisted change). */
+  sendRoomState(id: string, now: number): void {
+    const s = this.live();
+    if (s) this.send(id, { v: 1, t: "roomState", now, room: roomView(s, this.vol, id, now) });
   }
 
   /** Sends roomState to every connected player (after a persisted change). */

@@ -187,8 +187,12 @@ export class Game {
     this.room = room;
     const role = room.self.role;
     const touchRole: TouchRole = role;
-    this.keyboard.setRole(touchRole);
-    this.touch.setRole(touchRole);
+    // Room updates arrive often (scores, timers, other players). Input is reset only when this
+    // player's role changes, never on an unrelated update, so held keys and touches survive.
+    if (role !== prevRole) {
+      this.keyboard.setRole(touchRole);
+      this.touch.setRole(touchRole);
+    }
     this.touch.setVisible(this.touchMode && this.isPlaying());
     if (role !== prevRole || room.phase !== prevPhase) {
       this.uploader.force();
