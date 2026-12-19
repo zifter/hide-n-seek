@@ -152,3 +152,48 @@ describe("settings", () => {
     expect(loadSettings(store)).toEqual(DEFAULT_SETTINGS);
   });
 });
+
+describe("review regressions", () => {
+  it("a swipe that returns to its start before release is still a swipe, never a use", () => {
+    touch.setRole("seeker");
+    touch.setItemVisible(true);
+    ptr("pointerdown", 20, 500, 500, btn("item"));
+    ptr("pointermove", 20, 545, 500, btn("item"));
+    ptr("pointermove", 20, 502, 500, btn("item"));
+    ptr("pointerup", 20, 502, 500, btn("item"));
+    const c = consume(input);
+    expect(c.edges.has("itemUse")).toBe(false);
+    expect(c.itemSelect).toBe(1);
+  });
+
+  it("repeated role and visibility updates keep held touches (room updates must not cancel input)", () => {
+    touch.setRole("hider");
+    touch.setVisible(true);
+    ptr("pointerdown", 21, 100, 400);
+    ptr("pointermove", 21, 160, 400);
+    ptr("pointerdown", 22, 0, 0, btn("jump"));
+    for (let i = 0; i < 5; i++) {
+      touch.setRole("hider");
+      touch.setVisible(true);
+    }
+    expect(input.moveX).toBeCloseTo(1);
+    expect(input.jump).toBe(true);
+    touch.setRole("ghost"); // a real role change resets
+    expect(input.moveX).toBe(0);
+  });
+
+  it("keyboard: setting the same role again keeps held keys", async () => {
+    const { KeyboardInput } = await import("../../src/client/input/keyboard");
+    const canvas = document.createElement("canvas");
+    document.body.append(canvas);
+    const kb = new KeyboardInput(canvas, input, () => settings, window);
+    kb.setRole("hider");
+    window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyW" }));
+    expect(input.moveZ).toBe(-1);
+    kb.setRole("hider");
+    expect(input.moveZ).toBe(-1);
+    kb.setRole("ghost");
+    expect(input.moveZ).toBe(0);
+    kb.destroy();
+  });
+});

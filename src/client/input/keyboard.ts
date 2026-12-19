@@ -59,6 +59,7 @@ export class KeyboardInput {
   }
 
   setRole(role: TouchRole): void {
+    if (role === this.role) return; // same role: keep held keys
     this.role = role;
     this.reset();
   }

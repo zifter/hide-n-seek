@@ -77,12 +77,15 @@ export function viewPlayers(state: RoomState, vol: Volatile, recipient: string, 
 export function viewCheese(state: RoomState, vol: Volatile, recipient: string): CheeseView[] {
   if (state.phase !== "seeking") return [];
   const full = seesHiders(state, recipient);
-  return vol.pieces.map((p) => {
-    if (p.state === "home") return { id: p.id, state: "home", pos: p.pos, carrier: null };
-    if (p.state === "delivered") return { id: p.id, state: "delivered", pos: null, carrier: null };
-    if (!full) return { id: p.id, state: p.state, pos: null, carrier: null };
-    return { id: p.id, state: p.state, pos: p.state === "dropped" ? p.pos : null, carrier: p.carrier };
-  });
+  const out: CheeseView[] = [];
+  for (const p of vol.pieces) {
+    if (p.state === "home") out.push({ id: p.id, state: "home", pos: p.pos, carrier: null });
+    else if (p.state === "delivered") out.push({ id: p.id, state: "delivered", pos: null, carrier: null });
+    // Restricted spectators see only pieces at their spots and deliveries: a carried or dropped
+    // piece is simply absent for them (its state would hint where hiders are or were caught).
+    else if (full) out.push({ id: p.id, state: p.state, pos: p.state === "dropped" ? p.pos : null, carrier: p.carrier });
+  }
+  return out;
 }
 
 /** Traps are visible to everyone (room-economy). */
