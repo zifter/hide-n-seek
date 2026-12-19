@@ -1,0 +1,64 @@
+// UI harness (redesign-game-ui D15): renders screens from fixtures for browser tests and
+// screenshots. Never part of the production build (it is not a Vite input of the game).
+// ?s=<screen>&lang=ru|en&long=1&host=0&safe=notch|homebar&rm=1
+import "../../src/client/ui/styles/tokens.css";
+import "../../src/client/ui/styles/base.css";
+import "../../src/client/ui/styles/hud.css";
+import "../../src/client/ui/styles/show.css";
+import { setLang } from "../../src/client/i18n";
+import { injectSprite } from "../../src/client/ui/icons";
+import { setReduceMotion } from "../../src/client/ui/motion";
+import { renderConn, renderLobby, renderPause, renderResults } from "../../src/client/ui/panels";
+import { shopPanel } from "../../src/client/ui/shop";
+import { joinForm, soloPanel, startScreen } from "../../src/client/ui/start";
+import { DEFAULT_SETTINGS } from "../../src/client/settings";
+import { room } from "./fixtures";
+
+const q = new URLSearchParams(location.search);
+const lang = q.get("lang") === "en" ? "en" : "ru";
+const memory = { getItem: () => null, setItem: () => {} };
+setLang(lang, memory);
+if (q.get("rm") === "1") setReduceMotion("on");
+const safe = q.get("safe");
+if (safe === "homebar") document.documentElement.style.setProperty("--safe-b", "34px");
+if (safe === "notch") {
+  document.documentElement.style.setProperty("--safe-l", "47px");
+  document.documentElement.style.setProperty("--safe-r", "47px");
+}
+injectSprite();
+const app = document.getElementById("app")!;
+const long = q.get("long") === "1";
+const host = q.get("host") !== "0";
+const noop = () => {};
+const wrap = () => {
+  const w = document.createElement("div");
+  w.className = "screen-wrap";
+  app.append(w);
+  return w;
+};
+const layer = (cls = "panel-layer") => {
+  const w = document.createElement("div");
+  w.className = cls;
+  app.append(w);
+  return w;
+};
+
+const SCREENS: Record<string, () => void> = {
+  title: () => startScreen(wrap(), { create: async () => null, join: async () => null, solo: noop }),
+  solo: () => soloPanel(wrap(), { start: async () => null, back: noop, progress: (cb) => (cb(0.64), noop) }),
+  join: () =>
+    joinForm(wrap(), { code: "KRQV", lookup: { exists: true, phase: "lobby", playerCount: 3, takenColors: [3, 4, 6] }, submit: async () => null, back: noop, refresh: async () => null }),
+  lobby: () => renderLobby(layer(), room("lobby", { host, long, lang }), { start: noop, copyLink: async () => true }, false),
+  results: () => renderResults(layer(), room("results", { host, long, lang }), { next: noop, lobby: noop, extra: (r) => shopPanel(r, noop) }),
+  pause: () => {
+    const l = layer("pause-layer");
+    renderPause(l, DEFAULT_SETTINGS, { resume: noop, leave: noop, change: noop }, q.get("touch") === "1");
+  },
+  reconnecting: () => renderConn(layer("conn"), "reconnecting", { playHere: noop, reload: noop, toStart: noop }),
+  replaced: () => renderConn(layer("conn"), "replaced", { playHere: noop, reload: noop, toStart: noop }),
+  failed: () => renderConn(layer("conn"), "failed", { playHere: noop, reload: noop, toStart: noop }),
+};
+
+
+(SCREENS[q.get("s") ?? "title"] ?? SCREENS.title!)();
+document.body.dataset.ready = "1";

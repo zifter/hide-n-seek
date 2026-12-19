@@ -29,7 +29,9 @@
     "assets:rebuild-check": "tsx scripts/assets/build.ts --check",
     "assets:check": "tsx scripts/assets/check.ts",
     "assets:check-level": "tsx scripts/assets/check-level.ts",
-    "size:check": "tsx scripts/size-check.ts"
+    "size:check": "tsx scripts/size-check.ts",
+    "test:ui": "playwright test",
+    "bundle:check": "tsx scripts/bundle-check.ts"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "^1.72.3",
@@ -38,6 +40,7 @@
     "@gltf-transform/core": "^4.5.1",
     "@gltf-transform/extensions": "^4.5.1",
     "@gltf-transform/functions": "^4.5.1",
+    "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.12",
     "@types/three": "^0.187.0",
     "@types/ws": "^8.18.2",
