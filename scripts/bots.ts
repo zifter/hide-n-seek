@@ -96,6 +96,7 @@ function runBot(index: number, room: string, ticket: string | null): BotStats {
         break;
       case "roomState": {
         role = msg.room.self.role;
+        if (msg.room.phase !== phase) lastSnap = 0; // measure gaps only within a phase
         phase = msg.room.phase;
         host = msg.room.players.find((p) => p.id === me)?.host ?? false;
         players = msg.room.players.filter((p) => p.connected).length;
