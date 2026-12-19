@@ -9,8 +9,8 @@ server confirming every catch so clients cannot simply claim them.
 
 ### Requirement: Catch attempt by crosshair
 During the seeking phase, the seeker SHALL be able to attempt a catch by clicking (desktop) or
-pressing the "Catch" button (touch). The client casts a ray from the center of the seeker's
-view up to 4 m and sends the server the id of the first hider hit, or a miss.
+pressing the "Catch" button (touch). The client casts a ray from the seeker's eye point, the
+same point the server uses (position plus the eye height for the current posture), through the crosshair up to 4 m and sends the id of the first hider hit, or a miss.
 
 #### Scenario: Hider under the crosshair
 - **WHEN** the seeker clicks while a hider 3 m away is under the crosshair with nothing in between
@@ -21,10 +21,10 @@ view up to 4 m and sends the server the id of the first hider hit, or a miss.
 - **THEN** the client treats the attempt as a miss
 
 ### Requirement: Server validation of catches
-The server SHALL accept a catch only if the round is in the seeking phase, the sender is the
-seeker, the target is a hider still in play, the distance between their last accepted positions
-is at most 4 m plus a 0.75 m latency tolerance, and the line between their eye points is not
-blocked by map geometry.
+The server SHALL accept a catch only in the seeking phase, from the seeker, of a hider in play
+(connected or in grace). The distance from the seeker's eye point to the target's body must be
+at most 4 m plus 0.75 m tolerance, and the line from that eye point to the target's head or
+body center must not be blocked by the map.
 
 #### Scenario: Valid catch
 - **WHEN** the seeker sends a catch for a hider 3.5 m away in clear line of sight
@@ -33,6 +33,14 @@ blocked by map geometry.
 #### Scenario: Catch through a wall
 - **WHEN** the seeker sends a catch for a hider 2 m away behind a wall
 - **THEN** the server rejects the catch and the hider stays in play
+
+#### Scenario: Crouching seeker
+- **WHEN** the seeker is crouching and catches a hider visible under a table
+- **THEN** both the client ray and the server check start from the crouched eye height, and the catch is accepted
+
+#### Scenario: Disconnected hider
+- **WHEN** the seeker catches a hider who is in their grace period, at that hider's last accepted position
+- **THEN** the server accepts the catch
 
 #### Scenario: Catch from a non-seeker
 - **WHEN** a hider sends a catch attempt

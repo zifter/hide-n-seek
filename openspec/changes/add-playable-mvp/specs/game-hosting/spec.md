@@ -27,26 +27,44 @@ filled in. Other unknown paths SHALL return 404.
 - **WHEN** a visitor opens `https://game.zifter.dev/wp-admin`
 - **THEN** the response is 404
 
-### Requirement: Room endpoints
-The Worker SHALL expose an HTTP endpoint to create a room, an HTTP endpoint to check if a room
-exists, and a WebSocket endpoint for a room. All of them SHALL accept only requests whose Origin
-is `https://game.zifter.dev` (or a local development origin in development).
+### Requirement: Room API uses POST and WebSocket only
+The Worker SHALL expose room creation and room lookup as POST endpoints and the room session as
+a WebSocket endpoint. Room creation returns the code and the host ticket. Room lookup returns
+whether the room exists, its phase, its player count and the colors already taken.
+
+#### Scenario: Create a room
+- **WHEN** the client sends a POST to create a room
+- **THEN** the response contains a new room code and a one-use host ticket
+
+#### Scenario: Look up a missing room
+- **WHEN** the client sends a POST to look up room `ABCD` and the room has no state
+- **THEN** the response says that the room does not exist
+
+#### Scenario: GET on an API path
+- **WHEN** anyone sends a GET request to the create or lookup endpoint
+- **THEN** the response is 405 and no room is created or looked up
+
+### Requirement: Origin check
+The room API and the WebSocket endpoint SHALL accept only requests whose `Origin` header is
+present and equal to `https://game.zifter.dev`, or a local development origin in development.
+Requests with a missing or different `Origin` SHALL be rejected with 403.
 
 #### Scenario: WebSocket from another site
 - **WHEN** a page on another origin opens a WebSocket to the room endpoint
 - **THEN** the Worker rejects the upgrade with 403
 
-#### Scenario: Room existence check
-- **WHEN** the client asks whether room `ABCD` exists and it has no state
-- **THEN** the response says that the room does not exist
+#### Scenario: Request without Origin
+- **WHEN** a script sends a lookup POST with no `Origin` header
+- **THEN** the Worker responds with 403
 
 ### Requirement: Abuse limits
-The Worker SHALL limit room creation to 10 rooms per minute per client IP and SHALL limit each
-WebSocket connection to 30 incoming messages per second, closing connections that exceed it.
+The Worker SHALL limit room creation per client IP to about 10 rooms per minute (the limit is
+counted per Cloudflare location, so it is approximate) and SHALL limit each WebSocket connection
+to 30 incoming messages per second, closing connections that exceed it.
 
 #### Scenario: Room creation flood
-- **WHEN** one IP requests an 11th new room within one minute
-- **THEN** the Worker responds with 429
+- **WHEN** the rate limiter reports that an IP is over its room-creation limit
+- **THEN** the Worker responds with 429 and creates no room
 
 #### Scenario: Message flood
 - **WHEN** a connection sends 100 messages within one second

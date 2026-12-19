@@ -9,20 +9,24 @@ without letting them affect or reveal the game.
 
 ### Requirement: Caught hiders become ghosts
 When a hider is caught, that player SHALL become a ghost for the rest of the round. Late
-joiners SHALL also be ghosts until the next round.
+joiners are not ghosts: they get the restricted spectator view until the next round.
 
 #### Scenario: Hider is caught
 - **WHEN** the server accepts a catch of a hider
 - **THEN** that player becomes a ghost and starts at the place where they were caught
 
 ### Requirement: Ghost movement
-Ghosts SHALL fly freely in three dimensions, pass through map geometry, and stay inside the map
-bounds. Ghost movement is not checked against the walking speed limit, but ghosts have their own
-maximum flying speed.
+Ghosts SHALL fly freely in three dimensions, including straight up and down, pass through map
+geometry, and stay inside the map bounds. Ghost movement is not checked against the walking
+speed limit, but ghosts have their own maximum flying speed.
 
 #### Scenario: Ghost flies through a wall
 - **WHEN** a ghost moves into a wall
 - **THEN** the ghost passes through it
+
+#### Scenario: Ghost flies up to the attic
+- **WHEN** a ghost holds the "up" control
+- **THEN** the ghost rises through the ceiling into the attic
 
 #### Scenario: Ghost leaves the map
 - **WHEN** a ghost flies toward the map bounds

@@ -13,18 +13,24 @@ results) on a gray-box map. Art, sound and extra mechanics come after that.
   upgrades WebSocket connections to a per-room Durable Object.
 - Room lobby: create a room, get a 4-letter code and a shareable link
   (`game.zifter.dev/ABCD`), join by code or link, pick a name and color, host starts the game.
+  The creator is reserved as host with a one-use ticket. A round needs at least 2 players; 4 or
+  more are recommended.
 - Real-time sync: clients send their own movement state, the room broadcasts snapshots at a
-  fixed rate, and clients interpolate remote players. Reconnecting keeps the player's slot.
+  fixed rate, and clients interpolate remote players. A 30-second reconnect grace period
+  keeps the player's slot. Each player only receives the state their role may see.
 - Server-run rounds: seeker rotation, a hiding phase (seeker blinded and frozen), a seeking
-  phase, win conditions, per-round and cumulative scoring, and a results screen.
+  phase, win conditions, per-round and cumulative scoring (provisional values), and a results
+  screen. Deadlines fire from one server alarm. Disconnects, forfeits, seeker loss and
+  all-offline rooms have defined outcomes.
 - Catching: the seeker aims a crosshair and catches a hider with a short-range ray. The server
   checks phase, distance, line of sight and a miss cooldown before it accepts the catch.
 - Ghosts: caught players become free-flying spectators that the seeker and hiders
-  cannot see.
+  cannot see. Late joiners get a restricted spectator view until the next round.
 - Gray-box map: one small two-floor "grandma's house" made of boxes and stairs, defined once as
   shared data and used for client collision and server line-of-sight checks.
 - Controls: keyboard and mouse with pointer lock, plus touch controls in the same version
-  (virtual joystick, swipe camera, jump, crouch and catch buttons).
+  (virtual joystick, swipe camera, pause, jump, crouch, catch and ghost up/down buttons),
+  with a 30 fps target for 10 players on a mid-range phone.
 - Bilingual UI (Russian and English) with auto-detection and a manual switch.
 - Project scaffolding: TypeScript monorepo layout, tests, CI (typecheck, test, build) and a
   deploy workflow. The first production deploy happens only after the owner approves it.
@@ -39,17 +45,19 @@ plan features.
 ### New Capabilities
 
 - `game-rooms`: creating rooms by code, joining by code or link, player identity (name,
-  color), host role, capacity, late joiners, reconnect, room expiry.
+  color), host ticket and succession, capacity, late joiners, reconnect grace, room expiry.
 - `realtime-sync`: the WebSocket session protocol, movement state upload, server snapshots,
-  interpolation, server sanity checks on movement, and what each role is allowed to see.
+  interpolation, resync after wake, stale-connection fencing, server movement checks, and what
+  each role is allowed to see.
 - `round-lifecycle`: seeker selection, hiding and seeking phases with server timers, win
-  conditions, scoring and the results screen.
+  conditions, deadlines, disconnects and forfeits, scoring and the results screen.
 - `seeker-tagging`: how the seeker catches a hider and how the server validates the attempt.
 - `ghost-spectators`: what caught players can do and who can see them.
 - `game-map`: the gray-box map, spawn points, collision and line-of-sight geometry.
-- `player-controls`: keyboard/mouse and touch input, cameras per role, movement rules.
+- `player-controls`: keyboard/mouse and touch input, interruption handling, mobile performance,
+  cameras per role, movement rules.
 - `game-localization`: Russian and English UI text, language detection and switching.
-- `game-hosting`: serving the game on `game.zifter.dev`, deep links and the WebSocket endpoint.
+- `game-hosting`: serving the game on `game.zifter.dev`, deep links, the POST room API, Origin checks and the WebSocket endpoint.
 
 ### Modified Capabilities
 
@@ -63,6 +71,23 @@ None (no existing specs).
   `@cloudflare/vitest-pool-workers`, `@cloudflare/workers-types`.
 - Cloudflare: new Worker with a SQLite-backed Durable Object class and a custom domain
   `game.zifter.dev`; a GitHub Actions secret `CLOUDFLARE_API_TOKEN` for deploys.
-- Free-plan budget: 100k requests/day; incoming WebSocket messages count 20:1, which is
-  about 5 hours of a full 10-player room per day at the planned rate (see design.md).
+- Free plan (owner decision). Per full hour of a 10-player round: about 18k requests (of
+  100k/day) and 450 GB-s DO duration (of 13,000 GB-s/day). SQLite rows written (100k/day) are
+  counted separately and stay low because positions are never stored. Requests are the binding
+  limit: about 5 hours of a full room per day (see design.md D13).
 - No changes to zifter.dev or feed.zifter.dev.
+
+## Decisions taken
+
+- Stay on the Workers Free plan.
+- Minimum 2 players per round (for testing); 4 or more recommended for normal play.
+- Scoring values are provisional and will be tuned after playtests.
+- Hiders can see each other.
+- Client-authoritative movement with server speed and bounds checks is acceptable.
+
+## Open Questions (owner)
+
+- License for the public repository.
+- Cloudflare secrets setup for the deploy job: a dedicated API token for this Worker (Workers
+  Scripts, Durable Objects and custom domain edit on zifter.dev), or reuse of the newsfeed
+  token, plus the account id.

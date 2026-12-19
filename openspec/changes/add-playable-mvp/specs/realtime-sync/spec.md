@@ -14,24 +14,46 @@ movement messages for the room SHALL go over that connection as versioned JSON m
 #### Scenario: Client connects
 - **WHEN** a player submits the join form
 - **THEN** the client opens a WebSocket to the room endpoint and sends a join message
-- **AND** the server replies with the player's id, a reconnect token and the full room state
+- **AND** the server replies with the player's id, a reconnect token and the room state that this player is allowed to see
 
 #### Scenario: Protocol version mismatch
 - **WHEN** a client sends a protocol version the server does not support
 - **THEN** the server closes the connection with a reason that asks the player to reload the page
 
+### Requirement: Stale connections are fenced
+The server SHALL accept messages only from a player's current connection. When a player
+rejoins, the server SHALL close the previous connection and ignore any message or close event
+that still arrives from it, including after the room wakes from hibernation.
+
+#### Scenario: Old tab sends a move
+- **WHEN** a player rejoined from a new tab and the old tab sends a movement message
+- **THEN** the server ignores the message and the player's position does not change
+
+#### Scenario: Old connection closes late
+- **WHEN** the replaced connection's close event arrives after the new connection is active
+- **THEN** the player stays connected and no grace period starts
+
 ### Requirement: Movement state upload
 While a round is in progress, each client SHALL send its own position, facing, and posture
 (standing, crouching, airborne) to the server at most 10 times per second, and only when the
-state has changed.
+state has changed or the server asks for a resync.
 
 #### Scenario: Player stands still
-- **WHEN** a player does not move or turn
+- **WHEN** a player does not move or turn and the server has not asked for a resync
 - **THEN** the client sends no movement messages
 
 #### Scenario: Player moves
 - **WHEN** a player moves continuously
 - **THEN** the client sends movement messages no more often than 10 per second
+
+### Requirement: Position resync
+After the room server restarts or wakes from hibernation during a round, and after every
+rejoin, the server SHALL ask the client for a resync. The client SHALL then send its full
+movement state at once, even if it is standing still.
+
+#### Scenario: Room wakes while a hider stands still
+- **WHEN** the room wakes during the seeking phase and a hider has not moved for a minute
+- **THEN** the server asks for a resync and the hider's client sends its current position immediately
 
 ### Requirement: Server snapshots
 During the hiding and seeking phases, the server SHALL broadcast a snapshot of player states at
@@ -46,6 +68,10 @@ screen, the server SHALL send state only when it changes.
 - **WHEN** the room is in the lobby and nothing changes
 - **THEN** the server sends no messages
 
+#### Scenario: Room wakes during a round
+- **WHEN** the room wakes from hibernation during a round
+- **THEN** exactly one snapshot stream runs, so clients do not receive duplicate snapshots
+
 ### Requirement: Smooth remote movement
 Clients SHALL render remote players by interpolating between received snapshots with a fixed
 render delay of about 100 ms, so remote movement looks continuous at 10 snapshots per second.
@@ -59,29 +85,50 @@ render delay of about 100 ms, so remote movement looks continuous at 10 snapshot
 - **THEN** the client keeps the remote avatar at its last known state for up to 250 ms instead of predicting far ahead
 
 ### Requirement: Server sanity checks on movement
-The server SHALL reject movement updates that move a player faster than the maximum movement
-speed plus a tolerance, or outside the map bounds, and SHALL send the player a correction to
-their last accepted position.
+The server SHALL reject movement updates that move a player farther than the maximum speed
+allows for the elapsed time, plus a tolerance, or outside the map bounds. Elapsed time counts
+for at most 0.5 seconds. On rejection, the server sends a correction to the last accepted position.
 
 #### Scenario: Teleport attempt
 - **WHEN** a client reports a position 20 m away from its last accepted position 100 ms earlier
 - **THEN** the server keeps the last accepted position and sends a correction to that client
+
+#### Scenario: Teleport after standing still
+- **WHEN** a client stands still for 60 seconds and then reports a position 20 m away
+- **THEN** the server allows only 0.5 seconds of movement, rejects the update and sends a correction
 
 #### Scenario: Seeker moves during hiding phase
 - **WHEN** the seeker reports a new position during the hiding phase
 - **THEN** the server keeps the seeker at the seeker spawn point and sends a correction
 
 ### Requirement: Role-based visibility of state
-The server SHALL NOT send the seeker any hider positions during the hiding phase, and SHALL
-NOT send ghost positions to the seeker or to hiders who are still in play.
+Every message that carries player states (welcome, rejoin, room state and snapshots) SHALL be
+filtered per recipient. Hiders see the seeker and each other. The seeker gets no hider states in
+the hiding phase. The seeker and hiders in play get no ghost or spectator states.
 
 #### Scenario: Seeker during hiding phase
 - **WHEN** the hiding phase is running
 - **THEN** snapshots sent to the seeker contain no hider states
 
+#### Scenario: Seeker reconnects during hiding phase
+- **WHEN** the seeker rejoins during the hiding phase
+- **THEN** the rejoin payload contains no hider states
+
+#### Scenario: Hiders see each other
+- **WHEN** two hiders are in play
+- **THEN** each one's snapshots contain the other hider's state
+
 #### Scenario: Ghosts are hidden from the living
 - **WHEN** there are ghosts in the room during a round
 - **THEN** snapshots sent to the seeker and to hiders still in play contain no ghost states
+
+### Requirement: Restricted spectator view
+Late joiners SHALL receive only the map, the seeker's state, the timer and the scoreboard until
+the round ends. They SHALL NOT receive any hider or ghost states.
+
+#### Scenario: Second-tab scouting
+- **WHEN** a hider opens the room in a second tab during the seeking phase
+- **THEN** the second tab joins as a restricted spectator and its messages contain no hider positions
 
 ### Requirement: Connection status feedback
 The client SHALL show a visible "reconnecting" indicator when the connection drops and SHALL

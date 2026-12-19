@@ -10,7 +10,7 @@ or tablets (touch), with cameras suited to each role.
 ### Requirement: Keyboard and mouse controls
 On devices with a fine pointer, the game SHALL use WASD or arrow keys to move, the mouse to look
 (with pointer lock after a click on the game view), Space to jump, Shift to crouch, and left
-click to catch when the player is the seeker. Esc SHALL release pointer lock and open a pause
+click to catch when the player is the seeker. Ghosts fly up with Space and down with Shift. Esc SHALL release pointer lock and open a pause
 overlay without pausing the round.
 
 #### Scenario: Enter the game view
@@ -23,18 +23,47 @@ overlay without pausing the round.
 - **AND** the round keeps running
 
 ### Requirement: Touch controls
-On touch devices, the game SHALL show a virtual joystick on the left side of the screen for
-movement, use drags on the right side to turn the camera, and show buttons for jump and crouch,
-plus a "Catch" button for the seeker. Touch controls SHALL be available in the same release as
-keyboard controls.
+On touch devices, the game SHALL show a virtual joystick on the left side for movement, use
+drags on the right side to turn the camera, and show a pause button and buttons for jump and
+crouch, plus "Catch" for the seeker and "Up"/"Down" for ghosts. Touch controls SHALL ship in the
+same release as keyboard controls.
 
 #### Scenario: Phone player moves and looks
 - **WHEN** a phone player drags the left joystick and drags a finger on the right side at the same time
 - **THEN** the avatar moves in the joystick direction while the camera turns with the drag
 
+#### Scenario: Pause on a phone
+- **WHEN** a phone player taps the pause button
+- **THEN** the same overlay as Esc on desktop opens, and the round keeps running
+
+#### Scenario: Ghost on a phone
+- **WHEN** a ghost on a phone holds "Up" or "Down"
+- **THEN** the ghost flies up or down
+
 #### Scenario: Seeker on a phone
 - **WHEN** the seeker presses the "Catch" button
 - **THEN** a catch attempt is made from the center crosshair, the same as a desktop click
+
+### Requirement: Touch interruptions do not leave stuck input
+When a touch is cancelled by the system (incoming call, notification, system gesture, app
+switch) or the page loses focus or visibility, the game SHALL release the joystick, stop
+movement and camera turning, and clear held buttons.
+
+#### Scenario: Notification during a joystick drag
+- **WHEN** a player is holding the joystick and the system cancels the touch
+- **THEN** the avatar stops and the joystick returns to its center
+
+#### Scenario: App switch while holding a button
+- **WHEN** a player switches apps while holding "Down" as a ghost and later comes back
+- **THEN** no control is still active
+
+### Requirement: Mobile performance
+The game SHALL keep at least 30 frames per second, sustained over a full round, with 10
+players on a mid-range phone (the reference device is named in design), on the gray-box map.
+
+#### Scenario: Full room on the reference phone
+- **WHEN** a 10-player round runs for 3 minutes on the reference phone
+- **THEN** the median frame rate is 30 fps or higher and fewer than 5% of frames take longer than 50 ms
 
 ### Requirement: Input mode detection
 The game SHALL choose touch or keyboard/mouse controls from the device's primary pointer and
