@@ -9,4 +9,17 @@ const app = new App(document.getElementById("app")!, { plugins: defaultPlugins, 
 app.route();
 
 // Development-only hook for scripted browser checks (never in production builds).
-if (import.meta.env.DEV) (window as unknown as { __nooks: App }).__nooks = app;
+if (import.meta.env.DEV) {
+  const w = window as unknown as { __nooks: App & { botDebug?: (on: boolean) => Promise<void> } };
+  w.__nooks = app;
+  // Bot debug overlay (add-solo-bots 5.2): paths, percepts and brain state per bot.
+  let stop: (() => void) | null = null;
+  w.__nooks.botDebug = async (on: boolean) => {
+    stop?.();
+    stop = null;
+    if (!on) return;
+    const { startBotDebug } = await import("./dev/bot-debug");
+    const dev = app as unknown as { room: { code: string } | null; game: { parts: { scene: import("three").Scene } } | null };
+    stop = startBotDebug(() => dev.room?.code ?? null, () => dev.game?.parts.scene ?? null);
+  };
+}

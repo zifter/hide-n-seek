@@ -53,7 +53,10 @@ export function t(key: MessageKey, params?: Record<string, string | number>, lan
 /** Renders a server notice code (e.g. "left") as "notice.left". Unknown codes render nothing. */
 export function tNotice(code: string, params?: Record<string, string | number>, lang: Lang = current): string {
   const key = `notice.${code}` as MessageKey;
-  return key in en ? t(key, params, lang) : "";
+  // A bot's name comes as a localized key (`params.bot`, add-solo-bots D1).
+  const bot = params?.bot;
+  const p = typeof bot === "string" && bot in en ? { ...params, name: t(bot as MessageKey, undefined, lang) } : params;
+  return key in en ? t(key, p, lang) : "";
 }
 
 export function dictionaries(): Record<Lang, Record<string, string>> {

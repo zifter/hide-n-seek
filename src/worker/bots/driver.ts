@@ -68,6 +68,8 @@ interface Runtime {
   /** Set when the current goal cannot be reached (no path, or stuck again and again). */
   unreachable: boolean;
   inbox: ServerMsg[];
+  /** Last percept observations (dev debug overlay only). */
+  seen: { kind: string; pos: Vec3; track: number }[];
 }
 
 const flat = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[2] - b[2]);
@@ -152,6 +154,7 @@ export class BotDriver {
         goalStuck: 0,
         unreachable: false,
         inbox: [],
+        seen: [],
       };
       this.rt.set(id, r);
       if (index === 0) this.claims.clear();
@@ -275,6 +278,7 @@ export class BotDriver {
         }).filter((c) => c.id),
       };
     });
+    rt.seen = percept.observations.filter((o) => o.kind !== "prop" || o.visible).slice(0, 16).map((o) => ({ kind: o.kind, pos: o.pos, track: o.track }));
     const ctx: BrainContext = { difficulty: diff, rng: rt.rng, claims: this.claims, botId: id };
     if (rt.unreachable && rt.goal) {
       // Tell the brain before it thinks, so it picks another goal this tick (D5 fallback).
@@ -417,11 +421,20 @@ export class BotDriver {
   }
 
   /** Debug view of a bot (tests and the dev endpoint). */
-  debug(id: string): { role: SelfRole; mode: string; path: string[]; moves: NavMove[]; goal: Vec3 | null; pos: Vec3 } | null {
+  debug(id: string): { role: SelfRole; mode: string; path: string[]; moves: NavMove[]; goal: Vec3 | null; pos: Vec3; seen: Runtime["seen"] } | null {
     const r = this.rt.get(id);
     if (!r) return null;
     const mode = r.brain instanceof MouseBrain ? r.brain.mode : r.brain instanceof SeekerBrain ? r.brain.state : r.brain instanceof GhostBrain ? r.brain.mode : "none";
-    return { role: r.role, mode, path: r.path.map((m) => m.to), moves: [...r.path], goal: r.goal, pos: r.walker.pos };
+    return { role: r.role, mode, path: r.path.map((m) => m.to), moves: [...r.path], goal: r.goal, pos: r.walker.pos, seen: r.seen };
+  }
+
+  /** A navigation node's position on the room's level (debug overlay). */
+  nodePos(id: string): Vec3 | null {
+    for (const a of this.adapters.values()) {
+      const n = a.nodes.get(id);
+      if (n) return n.pos;
+    }
+    return null;
   }
 
   get planned(): { solved: number; expansions: number } {
