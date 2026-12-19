@@ -232,3 +232,27 @@ describe("stale checkpoint carriers (review: cheese trapped forever)", () => {
     expect(h.e.vol.pieces[0]!.state).toBe("carried");
   });
 });
+
+describe("restored drops keep the carrier id (re-review)", () => {
+  it("a carrier caught within 1 s of a restore drop still gives the seeker the recovery point", () => {
+    const h = new Harness({ seed: 5 });
+    const seeker = h.startWith(["a", "b", "c"]);
+    const [b] = names(h, seeker);
+    h.toSeeking();
+    h.place(b!, [0, 0, 9]);
+    const piece = h.e.vol.pieces[0]!;
+    piece.state = "carried";
+    piece.carrier = h.id(b!);
+    const ck = h.e.checkpoint(h.t);
+    h.t += 1000;
+    h.e.restore(structuredClone(h.e.state!), ck, new Map(), h.t);
+    expect(h.e.vol.pieces[0]!.state).toBe("dropped");
+    expect(h.e.vol.lastDropAt[h.id(b!)]).toBe(h.t);
+    expect(h.e.vol.lastDropAt.null).toBeUndefined();
+    h.rejoin(seeker);
+    h.place(seeker, [0, 0, 10.2], 0);
+    h.send(seeker, { t: "swingStart", yaw: 0 });
+    h.run(200);
+    expect(h.e.state!.round!.catches[0]).toMatchObject({ id: h.id(b!), carrier: true });
+  });
+});

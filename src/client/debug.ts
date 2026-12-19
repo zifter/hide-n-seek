@@ -8,6 +8,7 @@ import { HOUSE, type Vec3 } from "../shared/map";
 import { stepWalker, type WalkerState } from "../shared/physics";
 import type { ClientMsg, RoomView, ServerMsg } from "../shared/protocol";
 import { InterpolationBuffer } from "./game/interpolation";
+import { wrapAngle } from "../shared/angle";
 
 export async function startDebug(root: HTMLElement): Promise<void> {
   let code = (/^\/([A-Za-z]{4})$/.exec(location.pathname)?.[1] ?? "").toUpperCase();
@@ -64,7 +65,7 @@ export async function startDebug(root: HTMLElement): Promise<void> {
   let pitch = -0.2;
   addEventListener("mousemove", (e) => {
     if (document.pointerLockElement !== renderer.domElement) return;
-    yaw -= e.movementX * 0.003;
+    yaw = wrapAngle(yaw - e.movementX * 0.003); // the server rejects |yaw| > 1000, so never let it grow
     pitch = Math.max(-1.4, Math.min(1.4, pitch - e.movementY * 0.003));
   });
 
