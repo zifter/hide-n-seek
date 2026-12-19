@@ -157,6 +157,9 @@ Gates (design D16), checked before the task starts and recorded in its PR:
 
 ## 5. Award statistics on the server (PR 5, independent of groups 1-4)
 
+Kept by the owner's decision of 2026-12-19, on the condition of no extra storage writes and no
+new messages (verified in 5.2).
+
 - [ ] 5.1 Count per round in the room engine: ghost `pranks` and `disguisedMs` per hider, `swings`
   and `hits` for the seeker, kept in the round state; verify engine tests for each counter, a
   multi-catch swing counting one hit, and a warm restart continuing from the checkpoint

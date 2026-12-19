@@ -708,11 +708,9 @@ or addressed to the player.
 
 ## Open Questions
 
-The five questions of the first plan are answered by the owner (see Context): no extra font
-(decided here, D1), the 12 player colors unchanged, "кот" everywhere, haptics on by default with a
-toggle, a pre-rendered title still. Remaining:
-
-1. The three awards that need new server statistics (D18) are planned as group 5; the owner may
-   drop them and keep only the awards computed from existing results.
-2. The round-end «ФИНАЛЬНЫЙ МОМЕНТ» replay (D17) plays for every player who received the data;
-   restricted spectators and players without it see the banner only. Acceptable?
+None. Decisions recorded on 2026-12-19 (owner, delegated to the coordinator):
+- The five questions of the first plan: no extra font (D1), the 12 player colors unchanged,
+  "кот" everywhere, haptics on by default with a toggle, a pre-rendered title still.
+- The three awards that need server counters (D18) stay, as task group 5, on the condition already
+  in the plan: no extra storage writes and no new messages.
+- Restricted spectators see the round-end banner without a replay (D17).
