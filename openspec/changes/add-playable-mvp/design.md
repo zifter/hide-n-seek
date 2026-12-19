@@ -219,8 +219,10 @@ Canonical message names (specs, design and tasks use exactly these):
   `swingStart`, `disguise`, `undisguise`, `prank`, `takeStart`, `takeCancel`, `takeCommit`,
   `dropCheese`; with the room economy also `buy` and `useItem`;
 - server → client: `welcome`, `roomState`, `phase`, `snapshot`, `resync`, `swing`, `caught`,
-  `objectEvent`, `cheeseEvent`, `correction`, `results`, `error`; with the room economy also
-  `itemEvent` and `reveal`. Swing animations and the
+  `objectEvent`, `cheeseEvent`, `correction`, `results`, `error`, `notice` (message code plus
+  params, e.g. a player left) and `poof` (disguise change effect, sent only to recipients who see
+  that hider); with the room economy also `itemEvent` and `reveal`. `swingStart` carries the
+  seeker's current facing. Swing animations and the
 catch position or effect inside `caught` also go through `viewFor()`. Restricted spectators get
 only the caught player's name and the remaining count.
 
@@ -361,8 +363,7 @@ Pure rules live in the shared module (`disguise.ts`), and the room server is aut
   `charges`, `cap` (1, or 2 with a confirmed spare charge), `nextChargeAt`, and
   `disguise: { prop, since } | null`. Charges are settled lazily: while `charges < cap` and
   `now >= nextChargeAt`, add one charge and, if still below the cap, set
-  `nextChargeAt += 60 s`. Using a charge sets `nextChargeAt = now + 60 s` if no timer was
-  running. A cheese delivery adds one charge up to the cap and does not touch a running timer
+  `nextChargeAt += 60 s`. Using a charge sets `nextChargeAt = now + 60 s`. A cheese delivery adds one charge up to the cap and does not touch a running timer
   (D17). No alarm and no write is needed for a charge to "arrive".
 - **Overlaps while moving:** client collision treats other disguised boxes and real props as
   obstacles for a disguised hider. The server rejects (with a correction) a disguised move whose

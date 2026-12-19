@@ -46,7 +46,7 @@ round, and later deadlines do not apply to it.
 
 #### Scenario: Seeker grace and seeking deadline at the same moment
 - **WHEN** the seeker disconnected at 150.0 s into seeking, so their grace ends at 180.0 s, exactly when the seeking deadline passes, and no earlier event ended the round
-- **THEN** the grace expiry applies first and the round is aborted with no winner and no points
+- **THEN** the grace expiry applies first and the round is aborted with no winner: the seeker gets nothing and hiders in play keep their points so far without the survival bonus
 
 #### Scenario: Deadlines checked late
 - **WHEN** the server processes the seeker's grace expiry (179.0 s) and the seeking deadline (180.0 s) in one late check at 181.0 s

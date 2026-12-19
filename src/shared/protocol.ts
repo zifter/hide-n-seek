@@ -1,0 +1,223 @@
+// Protocol v1 (design D8). Messages are `{ v: 1, t: "<type>", ... }` JSON. Client messages are
+// validated with hand-written guards; anything malformed is dropped.
+import { ITEM_KINDS, LIMITS, PROTOCOL_VERSION, type ItemKind, type Posture, type PropKind } from "./constants";
+import type { Vec3 } from "./map";
+import type { Outcome, Phase, Results } from "./state";
+import type { PrankAnim } from "./volatile";
+
+// ---- Client → server ---------------------------------------------------------------------
+export type ClientMsg =
+  | { v: 1; t: "join"; name: string; color: number; ticket?: string }
+  | { v: 1; t: "rejoin"; token: string }
+  | { v: 1; t: "setProfile"; name?: string; color?: number }
+  | { v: 1; t: "start" }
+  | { v: 1; t: "nextRound" }
+  | { v: 1; t: "toLobby" }
+  | { v: 1; t: "move"; p: Vec3; yaw: number; pitch: number; posture: Posture; resync?: boolean }
+  | { v: 1; t: "swingStart"; yaw: number }
+  | { v: 1; t: "disguise" }
+  | { v: 1; t: "undisguise" }
+  | { v: 1; t: "prank" }
+  | { v: 1; t: "takeStart"; piece: string }
+  | { v: 1; t: "takeCancel" }
+  | { v: 1; t: "takeCommit" }
+  | { v: 1; t: "dropCheese" }
+  | { v: 1; t: "buy"; item: ItemKind }
+  | { v: 1; t: "useItem"; item: ItemKind; yaw: number; pitch: number };
+
+export type ClientMsgType = ClientMsg["t"];
+
+// ---- Server → client ---------------------------------------------------------------------
+/** Compact snapshot entry: id, x, y, z, yaw, pitch, posture, prop kind or "", prop yaw, carried piece or "", flags. */
+export type SnapPlayer = [string, number, number, number, number, number, Posture, PropKind | "", number, string, number];
+
+export const SNAP_FLAG = { outline: 1, held: 2, ghost: 4, grace: 8 } as const;
+
+export interface PlayerInfo {
+  id: string;
+  name: string;
+  color: number;
+  host: boolean;
+  connected: boolean;
+  score: number;
+  /** Role in the current round as seen by the recipient ("hider" or "ghost" only if allowed). */
+  role: "seeker" | "hider" | "ghost" | "spectator" | "none";
+  leader: boolean;
+}
+
+export interface CheeseView {
+  id: string;
+  state: "home" | "carried" | "dropped" | "delivered";
+  pos: Vec3 | null;
+  carrier: string | null;
+}
+
+export interface SelfView {
+  id: string;
+  role: PlayerInfo["role"];
+  wallet: number;
+  reservations: ItemKind[];
+  /** Hider-only disguise charge state. */
+  charges?: { charges: number; cap: number; nextChargeAt: number | null; disguisedSince: number | null; prop: PropKind | null };
+  /** Seeker-only item state. */
+  items?: { mousetrap: number; popper: number; used: { mousetrap: number; popper: number }; spent: number };
+  shop: "seeker" | "hider" | null;
+  prices: Record<ItemKind, number>;
+  swingReadyAt: number;
+  prankReadyAt: number;
+  heldUntil: number;
+}
+
+export interface RoomView {
+  code: string;
+  phase: Phase;
+  phaseEndsAt: number | null;
+  roundId: number | null;
+  seekerId: string | null;
+  hidersLeft: number;
+  hidersTotal: number;
+  seekingMs: number | null;
+  delivered: number;
+  economy: boolean;
+  players: PlayerInfo[];
+  results: Results | null;
+  ticketLive: boolean;
+  self: SelfView;
+}
+
+export interface ObjectView {
+  id: string;
+  anim: PrankAnim;
+  startAt: number;
+}
+
+export interface TrapView {
+  id: string;
+  pos: Vec3;
+}
+
+export type ErrorCode =
+  | "room_not_found"
+  | "room_full"
+  | "color_taken"
+  | "name_invalid"
+  | "bad_token"
+  | "not_allowed"
+  | "bad_version"
+  | DisguiseNoticeCode
+  | "prank_cooldown"
+  | "prank_room_cooldown"
+  | "prank_nothing_near"
+  | "take_failed"
+  | "buy_failed"
+  | "item_failed";
+
+export type DisguiseNoticeCode = "disguise_no_charge" | "disguise_nothing_near" | "disguise_no_room" | "disguise_busy" | "disguise_carrying";
+
+export type ServerMsg =
+  | {
+      v: 1;
+      t: "welcome";
+      you: { id: string; token: string };
+      now: number;
+      room: RoomView;
+      /** Rejoin seed: last accepted position, posture and facing. */
+      seed: { p: Vec3; yaw: number; pitch: number; posture: Posture } | null;
+      objects: ObjectView[];
+      cheese: CheeseView[];
+      traps: TrapView[];
+    }
+  | { v: 1; t: "roomState"; now: number; room: RoomView }
+  | { v: 1; t: "phase"; phase: Phase; endsAt: number | null; roundId: number | null; now: number }
+  | { v: 1; t: "snapshot"; at: number; players: SnapPlayer[]; cheese: CheeseView[] }
+  | { v: 1; t: "resync" }
+  | { v: 1; t: "swing"; seeker: string; startAt: number; yaw: number; resolveAt: number }
+  | { v: 1; t: "caught"; ids: string[]; names: string[]; remaining: number; pos: Vec3[] | null; carrier: boolean }
+  | { v: 1; t: "objectEvent"; id: string; anim: PrankAnim; startAt: number }
+  | { v: 1; t: "cheeseEvent"; kind: "spawn" | "pickup" | "drop" | "return" | "deliver"; piece: string; by: string | null; pos: Vec3 | null; delivered: number }
+  | { v: 1; t: "correction"; p: Vec3; yaw: number; posture: Posture; reason: string }
+  | { v: 1; t: "results"; results: Results; outcome: Outcome }
+  | { v: 1; t: "error"; code: ErrorCode; params?: Record<string, unknown> }
+  | { v: 1; t: "notice"; code: string; params?: Record<string, string | number> }
+  | { v: 1; t: "poof"; id: string; pos: Vec3; into: PropKind | null }
+  | {
+      v: 1;
+      t: "itemEvent";
+      kind: "trapPlaced" | "trapTriggered" | "trapDisarmed" | "trapGone" | "popperThrown" | "popperPopped";
+      id: string;
+      pos: Vec3 | null;
+      to?: Vec3;
+      at: number;
+      landAt?: number;
+      target?: string;
+    }
+  | { v: 1; t: "reveal"; ids: string[]; pos: Vec3[]; until: number };
+
+/** WebSocket close codes. */
+export const CLOSE = {
+  replaced: 4001,
+  badVersion: 4002,
+  rateLimit: 4003,
+  roomGone: 4004,
+  protocol: 4005,
+} as const;
+
+// ---- Guards ------------------------------------------------------------------------------
+const num = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
+const str = (x: unknown, max = 64): x is string => typeof x === "string" && x.length <= max;
+const vec3 = (x: unknown): x is Vec3 => Array.isArray(x) && x.length === 3 && x.every(num);
+const posture = (x: unknown): x is Posture => x === 0 || x === 1 || x === 2;
+const item = (x: unknown): x is ItemKind => typeof x === "string" && (ITEM_KINDS as readonly string[]).includes(x);
+
+export type ParseResult = { ok: true; msg: ClientMsg } | { ok: false; error: "version" | "malformed" };
+
+export function parseClientMsg(raw: unknown): ParseResult {
+  if (typeof raw !== "string" || raw.length > LIMITS.maxMessageBytes) return { ok: false, error: "malformed" };
+  let m: unknown;
+  try {
+    m = JSON.parse(raw);
+  } catch {
+    return { ok: false, error: "malformed" };
+  }
+  if (!m || typeof m !== "object" || Array.isArray(m)) return { ok: false, error: "malformed" };
+  const o = m as Record<string, unknown>;
+  if (o.v !== PROTOCOL_VERSION) return { ok: false, error: "version" };
+  const ok = (msg: ClientMsg): ParseResult => ({ ok: true, msg });
+  const bad: ParseResult = { ok: false, error: "malformed" };
+  switch (o.t) {
+    case "join":
+      if (!str(o.name, 64) || !num(o.color) || (o.ticket !== undefined && !str(o.ticket, 128))) return bad;
+      return ok({ v: 1, t: "join", name: o.name, color: o.color, ...(o.ticket !== undefined ? { ticket: o.ticket as string } : {}) });
+    case "rejoin":
+      return str(o.token, 128) && o.token.length > 0 ? ok({ v: 1, t: "rejoin", token: o.token }) : bad;
+    case "setProfile":
+      if ((o.name !== undefined && !str(o.name, 64)) || (o.color !== undefined && !num(o.color))) return bad;
+      return ok({ v: 1, t: "setProfile", ...(o.name !== undefined ? { name: o.name as string } : {}), ...(o.color !== undefined ? { color: o.color as number } : {}) });
+    case "start":
+    case "nextRound":
+    case "toLobby":
+    case "disguise":
+    case "undisguise":
+    case "prank":
+    case "takeCancel":
+    case "takeCommit":
+    case "dropCheese":
+      return ok({ v: 1, t: o.t } as ClientMsg);
+    case "move":
+      if (!vec3(o.p) || !num(o.yaw) || !num(o.pitch) || !posture(o.posture)) return bad;
+      return ok({ v: 1, t: "move", p: o.p, yaw: o.yaw, pitch: o.pitch, posture: o.posture, ...(o.resync === true ? { resync: true } : {}) });
+    case "swingStart":
+      return num(o.yaw) ? ok({ v: 1, t: "swingStart", yaw: o.yaw }) : bad;
+    case "takeStart":
+      return str(o.piece, 32) ? ok({ v: 1, t: "takeStart", piece: o.piece }) : bad;
+    case "buy":
+      return item(o.item) ? ok({ v: 1, t: "buy", item: o.item }) : bad;
+    case "useItem":
+      return item(o.item) && num(o.yaw) && num(o.pitch) ? ok({ v: 1, t: "useItem", item: o.item, yaw: o.yaw, pitch: o.pitch }) : bad;
+    default:
+      return bad;
+  }
+}
+
+export const r2 = (n: number) => Math.round(n * 100) / 100;
+export const r3v = (v: Vec3): Vec3 => [r2(v[0]), r2(v[1]), r2(v[2])];
