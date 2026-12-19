@@ -303,4 +303,15 @@ describe("state from before remove-crouch", () => {
     expect(bodyBlocked(HOUSE.boxes, out, BODY.seeker.radius, BODY.seeker.height)).toBe(false);
     expect(out[1]).toBeCloseTo(0, 3);
   });
+
+  it("fitPose ranks free spots by settled 3D distance: a v1 mouse under the attic rail stays in the attic", () => {
+    // A v1 mouse walked crouched under the MVP attic stair rail. The nearest free column horizontally
+    // drops to the stairs 2.6 m below; a standing spot on the attic floor is 0.19 m away.
+    const at: [number, number, number] = [-4.63, 3, -0.62];
+    expect(bodyBlocked(HOUSE.boxes, at, BODY.hider.radius, BODY.hider.height)).toBe(true);
+    const out = fitPose(HOUSE, BODY.hider, at)!;
+    expect(bodyBlocked(HOUSE.boxes, out, BODY.hider.radius, BODY.hider.height)).toBe(false);
+    expect(out[1]).toBeCloseTo(3, 3);
+    expect(Math.hypot(out[0] - at[0], out[1] - at[1], out[2] - at[2])).toBeLessThan(0.25);
+  });
 });

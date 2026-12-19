@@ -34,7 +34,9 @@ Checkpoints, socket attachments and disconnect positions written by the old vers
 posture 1 and a crouched pose. On restore (cold start and hibernation wake) the posture is
 normalized (anything but airborne becomes standing) and every seeker or hider position where the
 body does not fit is moved to the nearest place within 3 m where it does (rings of 5 cm at the same
-height, then settled onto the surface below), or to the role's spawn if there is none. Ghosts keep
+height, each free point settled onto the surface below; among the supported settled poses where the
+body fits, the one nearest in 3D wins, so a spot on the same floor beats a closer column that drops
+to the floor below), or to the role's spawn if there is none. Ghosts keep
 their position. Snapshots, welcome seeds and checkpoints therefore never carry the old value.
 
 ### D2. Disguised body is the mouse body
