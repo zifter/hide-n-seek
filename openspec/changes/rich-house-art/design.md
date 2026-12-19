@@ -226,7 +226,7 @@ code, exported to glTF.
 
 Auto starts at Medium on phones and High on desktops. It steps down one level when the frame rate
 stays **below 30 fps** for a sustained period: over a sliding 5 s window, the median frame time is
-above 33.3 ms. It skips the first 3 s after loading and after a quality change, steps down at most
+above 1000/30 ms (about 33.33 ms). It skips the first 3 s after loading and after a quality change, steps down at most
 twice per session, and never steps up during a round.
 
 ### D9. Budgets: frame, memory and download
@@ -250,7 +250,8 @@ actually uploaded, from the real formats and sizes):
 
 *Device measurement*: Chrome on Android through remote debugging (the memory panel and
 `performance.measureUserAgentSpecificMemory()` where available), and Safari Web Inspector's Memory
-timeline on the iPhone. Samples are taken every 10 s during a 10-player round:
+timeline on the iPhone. Samples are taken every 10 s during a 10-player round that runs for at least 190 s, so the
+minute-3 window is complete:
 - **minute-1 sample**: the median of the samples from 50 s to 70 s after the round starts (after
   loading, the first zone changes and the shader warm-up);
 - **minute-3 sample**: the median from 170 s to 190 s;

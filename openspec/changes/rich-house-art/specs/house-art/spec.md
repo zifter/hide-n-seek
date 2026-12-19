@@ -178,7 +178,7 @@ per-file limit and the Workers Static Assets deploy limits, and report the diffe
 ### Requirement: Graphics quality setting
 The pause menu SHALL offer Auto, Low, Medium and High graphics quality, remembered on the device.
 Auto SHALL start at Medium on phones and High on desktops and step down one level when the frame
-rate stays below 30 fps (median frame time above 33.3 ms over a sliding 5 s window, ignoring 3 s
+rate stays below 30 fps (median frame time above 1000/30 ms (about 33.33 ms) over a sliding 5 s window, ignoring 3 s
 after loading or a change), at most twice per session and never upward during a round.
 
 #### Scenario: Weak phone

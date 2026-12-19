@@ -237,8 +237,10 @@ Ties at exactly the same millisecond use the existing rank: grace expiries (by j
 the phase deadline, then the ticket, then room expiry, and player and bot events after the deadlines
 of the same millisecond. Grace therefore wins only on an exact tie. `advance(now)` applies every
 deadline with `at <= now` in that order, so a late alarm or a delayed tick gives the same result as
-one on time. After each applied deadline, the end condition is checked, and the rest of the batch is
-dropped when the round has ended (as today).
+one on time. After each applied deadline, the end condition is checked. When the round has ended,
+only the remaining events that belong to that round are discarded as stale (its phase deadline,
+swing resolutions, takes and bot intents of that round); deadlines that do not depend on the round,
+such as other grace expiries, the ticket and room expiry, are still applied in order (as today).
 
 **End of round.** The end condition is the existing `checkEnd()` in `rules.ts`: the round ends when
 all 3 cheese pieces are delivered or when no hider is in play. Bot mice are hiders in play, so the

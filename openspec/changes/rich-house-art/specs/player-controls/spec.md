@@ -25,5 +25,5 @@ most 10% above the minute-1 sample.
 - **THEN** shadow maps and antialiasing are off, the render scale drops, and the frame budget falls to at most 100 draw calls and 150,000 triangles
 
 #### Scenario: Memory over a round
-- **WHEN** memory is sampled every 10 s on the reference phones during a 10-player round at Medium
+- **WHEN** memory is sampled every 10 s on the reference phones during a 10-player round at Medium that runs for at least 190 s
 - **THEN** texture, geometry, render-target and total tab memory are within the budget, and the median of the samples from 170-190 s is at most 10% above the median from 50-70 s
