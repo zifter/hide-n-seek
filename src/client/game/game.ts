@@ -15,6 +15,9 @@ import { Hud } from "../ui/hud/hud";
 import { buildHudView } from "../ui/hud/view";
 import { Moments } from "../ui/hud/moments";
 import type { Cue } from "../ui/feedback";
+import { catchCamera, continuousTail, deliveryCamera, poseAt, ReplayBuffer, type EntitySample, type ReplayFrame } from "./replay";
+import { finalReplayMs } from "../ui/hud/moments";
+import { reducedMotion } from "../ui/motion";
 import { SNAP_FLAG, type ClientMsg, type RoomView, type ServerMsg, type SnapPlayer } from "../../shared/protocol";
 import { t, tNotice, type MessageKey } from "../i18n";
 import { KeyboardInput, prefersTouch } from "../input/keyboard";
@@ -72,6 +75,11 @@ export class Game {
   private statsAt = 0;
   private statsLine = "";
   private lastTick = 0;
+  /** What this client drew in the last 2.5 s, for the catch replay (D17). */
+  readonly replay = new ReplayBuffer();
+  private playback: { tail: ReplayFrame[]; t0: number; from: number; to: number; cam: "catch" | "delivery"; cat: string; mouse: string; hole: [number, number, number] | null; end: () => void } | null = null;
+  private lastDecisive: { kind: "catch" | "delivery"; at: number; ids: string[] } | null = null;
+  private keepAvatars = false;
   readonly me = new LocalPlayer();
   readonly input: InputState = newInput();
   readonly keyboard: KeyboardInput;
@@ -287,6 +295,76 @@ export class Game {
     this.moments.destroy();
   }
 
+  // ---- Catch replay (D17) ---------------------------------------------------------------------
+
+  /** Plays `ms` of buffer at half speed from `frames`; false when there is no continuous data. */
+  private startPlayback(frames: ReplayFrame[], ms: number, endT: number, kind: "catch" | "delivery", ids: string[], onEnd: () => void = () => {}): boolean {
+    if (reducedMotion()) return false;
+    const tail = continuousTail(frames, ms, endT);
+    if (!tail) return false;
+    const room = this.room;
+    const seeker = room?.seekerId ?? "";
+    let mouse = ids[0] ?? "";
+    let hole: [number, number, number] | null = null;
+    if (kind === "delivery") {
+      const last = tail[tail.length - 1]!;
+      const courier = [...tail].reverse().flatMap((f) => f.ents).find((e) => e.carrying);
+      if (!courier) return false;
+      mouse = courier.id;
+      const c: [number, number, number] = [courier.x, courier.y, courier.z];
+      hole = this.map.mouseHoles.reduce<[number, number, number] | null>((best, h) => (!best || Math.hypot(h.pos[0] - c[0], h.pos[2] - c[2]) < Math.hypot(best[0] - c[0], best[2] - c[2]) ? (h.pos as [number, number, number]) : best), null);
+      if (!last.ents.some((e) => e.id === mouse) && !tail[0]!.ents.some((e) => e.id === mouse)) return false;
+    } else if (!tail.some((f) => f.ents.some((e) => e.id === mouse))) return false;
+    this.playback = { tail, t0: performance.now(), from: tail[0]!.t, to: tail[tail.length - 1]!.t, cam: kind, cat: seeker, mouse, hole, end: onEnd };
+    return true;
+  }
+
+  stopPlayback(): void {
+    const p = this.playback;
+    this.playback = null;
+    if (p) this.syncMyAvatar();
+    p?.end();
+  }
+
+  get replaying(): boolean {
+    return this.playback !== null;
+  }
+
+  private applyPlayback(now: number): void {
+    const p = this.playback;
+    if (!p) return;
+    const t = p.from + (now - p.t0) * 0.5;
+    if (t > p.to) return this.stopPlayback();
+    for (const [id, r] of this.remotes) {
+      const e = poseAt(p.tail, id, t);
+      if (!e) continue;
+      r.avatar.setPose(e.x, e.y, e.z, e.yaw, e.posture as never);
+      r.avatar.setDisguise((e.prop || null) as never, e.propYaw, false, e.variant, 0);
+      r.avatar.setCarrying(e.carrying);
+    }
+    const mine = this.room ? poseAt(p.tail, this.room.self.id, t) : null;
+    if (mine && this.myAvatar) {
+      this.myAvatar.setKind("mouse");
+      this.myAvatar.setVisible(true);
+      this.myAvatar.setPose(mine.x, mine.y, mine.z, mine.yaw, mine.posture as never);
+    }
+    const pt = (id: string): [number, number, number] | null => {
+      const e = poseAt(p.tail, id, t);
+      if (e) return [e.x, e.y, e.z];
+      if (id === this.room?.self.id) {
+        const f = p.tail.find((x) => x.t >= t) ?? p.tail[p.tail.length - 1]!;
+        return [f.cam.x, f.cam.y - 1, f.cam.z];
+      }
+      return null;
+    };
+    const mouse = pt(p.mouse);
+    if (!mouse) return;
+    const view = p.cam === "delivery" && p.hole ? deliveryCamera(mouse, p.hole) : catchCamera(pt(p.cat) ?? mouse, mouse, (now - p.t0) / 4000);
+    this.camera.position.set(...view.pos);
+    this.camera.lookAt(...view.target);
+    this.fpNet.visible = false;
+  }
+
   /** Clears every held key, touch and button (phase change while paused, caught → ghost). */
   resetInput(): void {
     this.keyboard.reset();
@@ -340,13 +418,37 @@ export class Game {
       this.uploader.force();
       if (role === "ghost" && prevRole === "hider") this.addNotice(t("notice.caughtYou"));
     }
+    // Replay buffer: one seat and round; cleared when the role ends (D17).
+    if (this.isPlaying() && role !== "spectator" && role !== "none") this.replay.begin(room.self.id, room.roundId);
+    // Final moment (D4.16): freeze the buffer before avatars go, and play the deciding catch or
+    // delivery under the round-end banner when this client has the data (never for spectators).
+    if ((prevPhase === "hiding" || prevPhase === "seeking") && room.phase === "results") {
+      const frames = this.replay.freeze();
+      const d = this.lastDecisive;
+      const freezeLeft = this.moments.tag === "caught" ? 300 : 0;
+      const { replayMs } = finalReplayMs(freezeLeft);
+      if (d && performance.now() - d.at < 1500 && prevRole !== "spectator" && prevRole !== "none") {
+        this.stopPlayback();
+        this.keepAvatars = this.startPlayback(frames, replayMs, d.at, d.kind, d.ids, () => {
+          this.keepAvatars = false;
+          this.disposeRemotesIfIdle();
+        });
+      }
+      this.lastDecisive = null;
+    }
     if (!this.isPlaying()) {
-      for (const r of this.remotes.values()) r.avatar.dispose();
-      this.remotes.clear();
-      this.hasPosition = false;
+      if (role === "none") this.replay.clear();
+      this.disposeRemotesIfIdle();
     }
     this.syncMyAvatar();
     for (const p of this.deps.plugins ?? []) p.room?.(room);
+  }
+
+  private disposeRemotesIfIdle(): void {
+    if (this.isPlaying() || this.keepAvatars) return;
+    for (const r of this.remotes.values()) r.avatar.dispose();
+    this.remotes.clear();
+    this.hasPosition = false;
   }
 
   private syncMyAvatar(): void {
@@ -407,8 +509,15 @@ export class Game {
         for (const p of msg.pos ?? []) this.effects.poof(p);
         const names = msg.ids.map((id, i) => displayName(this.room?.players.find((p) => p.id === id), msg.names[i]));
         const me = this.room?.self.id ?? "";
+        this.lastDecisive = { kind: "catch", at: performance.now(), ids: msg.ids };
         if (msg.ids.includes(me)) {
-          this.moments.caught(() => this.resetInput());
+          const frames = this.replay.snapshot();
+          const at = performance.now();
+          const tl = this.moments.caught(() => {
+            this.stopPlayback();
+            this.resetInput();
+          }, !reducedMotion() && continuousTail(frames, 600, at) !== null);
+          if (tl.replay) window.setTimeout(() => this.startPlayback(frames, 600, at, "catch", [me]), 300);
           this.deps.cue?.("caught");
         } else if (this.role === "seeker" || this.role === "hider" || this.role === "ghost") {
           this.moments.starburst(names, !!msg.carrier);
@@ -421,7 +530,10 @@ export class Game {
         this.effects.poof(msg.pos);
         break;
       case "notice": {
-        if (msg.code === "delivered" || msg.code === "deliveredAnon") this.deps.cue?.("delivered");
+        if (msg.code === "delivered" || msg.code === "deliveredAnon") {
+          this.deps.cue?.("delivered");
+          this.lastDecisive = { kind: "delivery", at: performance.now(), ids: [] };
+        }
         if (msg.code === "pickup") this.deps.cue?.("cheese");
         const text = tNotice(msg.code, msg.params);
         if (text) this.addNotice(text);
@@ -605,10 +717,12 @@ export class Game {
     else placeCamera(this.camera, role === "hider" ? "third" : role === "ghost" ? "free" : "first", pos, this.me.yaw, this.me.pitch, this.me.state.posture, role === "seeker", this.map.boxes);
 
     // Remote avatars
-    for (const r of this.remotes.values()) {
+    const ents: EntitySample[] = [];
+    for (const [id, r] of this.remotes) {
       const st = r.buf.sample(serverNow);
       if (!st) continue;
       const sp = r.last;
+      ents.push({ id, x: st.x, y: st.y, z: st.z, yaw: st.yaw, posture: sp[6], prop: sp[7] || "", propYaw: sp[8], variant: sp[11] || "a", carrying: !!sp[9], srcA: st.srcA, srcB: st.srcB, held: st.held || st.stale });
       r.avatar.setPose(st.x, st.y, st.z, st.yaw, sp[6]);
       // Remote characters beyond 15 m animate at half rate (D6).
       const far = Math.hypot(st.x - this.camera.position.x, st.z - this.camera.position.z) > 15;
@@ -622,6 +736,12 @@ export class Game {
       r.avatar.setLabelVisible(!disguisedRemote || outline, role === "ghost");
       if (r.avatar.net) netSwingPose(r.avatar.net, r.avatar.swingStartAt === null ? -1 : now - r.avatar.swingStartAt);
     }
+    const room = this.room;
+    if (this.isPlaying() && room) {
+      if (this.myAvatar) ents.push({ id: room.self.id, x: pos[0], y: pos[1], z: pos[2], yaw: this.me.yaw, posture: this.me.state.posture, prop: this.myDisguise() ?? "", propYaw: this.me.yaw, variant: this.myVariant ?? "a", carrying, srcA: serverNow - 50, srcB: serverNow, held: false });
+      this.replay.record({ t: now, role, phase: room.phase, cam: { x: this.camera.position.x, y: this.camera.position.y, z: this.camera.position.z, yaw: this.me.yaw, pitch: this.me.pitch }, ents, events: now - this.lastSwingAt < 60 ? ["swing"] : [] });
+    }
+    this.applyPlayback(now);
     this.effects.update(now, dt);
     const hudStart = performance.now();
     this.updateHud(now, serverNow);
