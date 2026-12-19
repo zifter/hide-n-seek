@@ -4,8 +4,9 @@ One sheet per zone. Coordinates in meters (x east, z south toward the garden); h
 above the zone floor. "Clutter" lists gameplay pieces (with colliders, in
 `layout/level-layout.json`) first, then **soft decor** (art-only, no collider, no line-of-sight
 blocking; the art change may add or move it freely as long as D11 holds). Hiding-spot quality:
-**O** obvious (first place a seeker checks; floor level, reached by a crouch sweep or walking
-around), **C** clever (needs attention: disguise clusters, mouse-only pockets, escape hatches),
+**O** obvious (first place a seeker checks; floor level, reached by a net sweep from the edge or walking
+around; there is no crouching since `remove-crouch`, so every spot is checked against a standing
+mouse (0.36 m) and a standing seeker whose net starts at its chest, 0.70 m), **C** clever (needs attention: disguise clusters, mouse-only pockets, escape hatches),
 **R** risky (high and visible; safe only from a lazy seeker; always has a seeker perch).
 
 Tier: S = always open (2-5 players), M = 6+ players; at 9-10 players rounds alternate between
@@ -63,7 +64,7 @@ L (attic round: bathroom, sewing room, attic) and LG (garden round: garden and s
   0.5-1.6, bucket 0.4, wellies 0.35. Soft: pegs basket, ironing pile, umbrellas, garden gloves,
   dog lead, seed catalogues.
 - **Hiding**: O under the boot bench. C in the laundry heap; C behind the hanging coats
-  (crouch to look under). R on the washer (tub perch).
+  (the net sweeps under them from the floor). R on the washer (tub perch).
 - **Vertical**: tub 0.45 → washer 0.85; chute landing (one-way from the bathroom).
 - **Exits**: pantry door, hall door, back door with cat flap (garden rounds).
 - **Disguise props**: none (inside the seeker's 6 m spawn circle; boots are not a disguise).
@@ -87,12 +88,12 @@ L (attic round: bathroom, sewing room, attic) and LG (garden round: garden and s
 ### Living room (x -1..10, z -8..-1)
 - **Landmarks**: fireplace with a mantel of photo frames; upright piano; sofa on tall legs.
 - **Clutter**: fireplace (mantel 1.2), hearth 0.1, log basket 0.75, footstool 0.4, sofa (seat
-  0.7, back 1.0, 0.45 m legs), cushion 0.3, side table 0.6, coffee table 0.45, rocker 0.45,
-  armchair 0.45, piano 1.2 with keyboard 0.75, bench 0.55, music stack 0.3, bookcase
-  0.4/0.8/1.2 (top 2.3) with a step 0.6, radio cabinet 0.9, floor lamp, yarn basket 0.3,
+  0.7, back 1.0, four 0.45 m legs), cushion 0.3, side table 0.6, coffee table 0.45, rocker
+  (seat 0.45 on legs, back to 1.0), armchair (seat 0.45, back 0.95), piano 1.2 with keyboard 0.75, bench 0.55, music stack 0.3, bookcase
+  0.3/0.8/1.3 (top 2.3; the bottom shelf is a 0.3 m step into a 0.47 m space) with a step 0.6, radiogram 0.9 (to the east wall), floor lamp, yarn basket 0.3,
   curtains. Soft: big oval rug, doilies, knitting needles, photo frames, clock on the mantel,
   fire irons, newspapers, a cat-shaped doorstop.
-- **Hiding**: O under the sofa (crouch sweep); O behind the rocker. C bookcase among books; C
+- **Hiding**: O under the sofa (open front and back: the net reaches the whole underside from either side); O behind the rocker. C bookcase among books; C
   yarn basket; C the crack behind the piano (escape to the kitchen). R on the piano (bench
   perch); R on the mantel (log basket perch).
 - **Vertical**: footstool 0.4 → logs 0.75 → mantel 1.2; music 0.3 → bench 0.55 → keys 0.75 →
@@ -105,13 +106,14 @@ L (attic round: bathroom, sewing room, attic) and LG (garden round: garden and s
 - **Pranks**: 2 doors, floor lamp, 10 props. **Spawns**: hiders 6, 7, 8.
 
 ### Dining room (x -1..5, z -1..6)
-- **Landmarks**: long table with a lace tablecloth to 0.45 m; grandfather clock; china cabinet.
-- **Clutter**: table 0.75, 6 chairs 0.45, china cabinet 1.9, sideboard 0.9, clock 2.1, fern
-  stand 0.6, tea trolley 0.7 (lower tray 0.35). Soft: candlesticks, fruit bowl, napkin rings,
+- **Landmarks**: long table with a lace tablecloth (it hangs no lower than 0.6 m, so the net sees under the table); grandfather clock; china cabinet.
+- **Clutter**: table 0.75, 6 chairs 0.45 (0.45 m square, so a mouse walks between the legs), china cabinet 1.9,
+  sideboard 0.9 with a pouffe 0.45 as its step, clock 2.1, fern stand 0.6, tea trolley 0.8
+  (lower tray 0.35, 0.42 m under the top: a standing mouse fits). Soft: candlesticks, fruit bowl, napkin rings,
   a fallen napkin on the floor.
-- **Hiding**: O under the tablecloth (crouched seeker sees under it, cannot walk in). C
+- **Hiding**: O under the dining table (the seeker sweeps under it from the edge, cannot walk in). C
   sideboard teacups (mug disguise); C tea trolley lower tray. R on the table among cups.
-- **Vertical**: chair 0.45 → table 0.75 (step, carrier-legal down).
+- **Vertical**: chair 0.45 → table 0.75 (step, carrier-legal down); pouffe 0.45 → sideboard 0.9.
 - **Exits**: hall door, wide arch to the living room, double door to the sunroom.
 - **Disguise props**: mug ×5, jar ×1.
 - **Cheese**: none (the spot moved to the kitchen table).
@@ -202,7 +204,7 @@ L (attic round: bathroom, sewing room, attic) and LG (garden round: garden and s
 - **Clutter**: bed (0.45 m clearance, top 0.75), bed bench 0.45, nightstands 0.6 with books
   0.3, wardrobe 2.1, chest of drawers 0.9, rocker 0.45, vanity 0.75 and stool, hat-box stack
   0.3/0.6/0.9 (0.4 m per level), chimney breast. Soft: chamber pot, slippers, alarm clock, knitting, quilts.
-- **Hiding**: O under the bed (crouch sweep). C slippers by the bed (slipper disguise); C
+- **Hiding**: O under the bed (0.45 m clearance; the net sweeps it from the edge). C slippers by the bed (slipper disguise); C
   hat-box stack. R among the pillows (bed bench perch).
 - **Vertical**: books 0.3 → nightstand 0.6 → bed 0.75; stool → vanity; hat boxes in steps.
   Chimney chase: lands from the attic, continues down to the living room (one-way).
@@ -225,14 +227,17 @@ L (attic round: bathroom, sewing room, attic) and LG (garden round: garden and s
 
 ## Attic (y = 6.0, ridge 2.6 m along z = -1, eaves 0.3 m) — attic rounds (L)
 - **Landmarks**: round gable window; chimney; mountains of trunks and suitcases.
-- **Roof**: the seeker walks upright where the roof is ≥ 1.0 m (z -5.9..3.9), crouches in the
-  0.6-1.0 m bands, and cannot enter the eaves (< 0.6 m, about 0.9 m deep), which the net
-  sweeps from the crouch band.
+- **Roof**: the seeker walks where the roof is ≥ 1.0 m (z -5.9..3.9) and cannot enter the
+  lower bands (about 1.95 m deep on each side; a mouse fits up to about z -7.8 and 5.8); the net
+  reaches them from the 1.0 m line, so no clutter may stand between that line and the eaves
+  (the Christmas boxes, the book crate and the broken chairs moved to keep it clear, and the low
+  pocket behind the attic-stair rail is boxed in).
 - **Clutter**: trunks 0.5, suitcase tower 0.3/0.6/0.9 (0.4 m per level), old wardrobe 1.5, dress form, rolled
-  carpets 0.35, Christmas boxes 0.6, rocking horse 0.6, crate of books 0.3, water tank 1.2,
-  chimney, leaning mattress 1.2, gramophone 0.6, broken chairs 0.9, birdcage 0.6. Soft:
+  carpets 0.35, Christmas boxes 0.6 and crate of books 0.3 (both moved 1 m north, off the eave line), rocking horse 0.6, water tank 1.2,
+  chimney, leaning mattress 1.2, gramophone 0.6, broken chairs 0.9 (moved 0.9 m south of the north eave line), birdcage 0.6,
+  boxed eave 0.75 behind the attic-stair rail. Soft:
   lampshades, picture frames, a sewing dummy head, hat boxes, a moth-eaten fur coat.
-- **Hiding**: O behind the trunks. C under the eaves; C book crate (book disguise). R top of
+- **Hiding**: O behind the trunks. C under the eaves (the open east strip, z 5.4); C book crate (book disguise). R top of
   the suitcase tower.
 - **Exits**: attic stair (attic-round gate), chimney chase (one-way down to the bedroom).
 - **Sightline**: ridge corridor 13 m.
@@ -247,7 +252,8 @@ L (attic round: bathroom, sewing room, attic) and LG (garden round: garden and s
 ### Garden (x -14..14, z 6..20)
 - **Landmarks**: apple tree; washing line with sheets; vegetable beds; the shed.
 - **Clutter**: porch deck 0.2 with rocker and cactus pots, rain barrel 1.2, cellar bulkhead,
-  woodpile 1.2 (four log blocks, two 0.42 m tunnels under 0.45 m roofs, 2.0 and 2.4 m long),
+  woodpile 1.2 (four log blocks, two 0.42 m tunnels under 0.75 m roofs, 2.0 and 2.4 m long, so the net from a standing
+  seeker's chest sees along them),
   cabbage/carrot/strawberry beds 0.4, sheets
   0.4-1.8, birdbath 0.8 with a flowerpot 0.4, wheelbarrow (0.45 clearance), compost 1.2, cold
   frame 0.5, bench 0.45, gnome line-up 0.35, hedges 1.2, picket fence at the bounds. Soft:

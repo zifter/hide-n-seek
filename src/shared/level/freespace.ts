@@ -286,6 +286,9 @@ export function shortest(fs: FreeSpace, adj: Adjacency, sources: Map<number, num
  * touching cell that a simulated carrier actually completes. A drop edge leads to the cell the body
  * really lands in, so nothing is bridged that the physics does not do.
  */
+/** Shortest scripted walk between neighbouring cells of the carrier graph, metres. */
+export const MIN_CARRIER_WALK = 0.3;
+
 export function carrierAdjacency(map: Pick<GameMap, "boxes" | "bounds">, fs: FreeSpace, walk: (from: Vec3, to: Vec3) => { end: Vec3; length: number }): Adjacency {
   const touching = adjacency(fs, 0);
   const idx = new CellIndex(fs.cells);
@@ -299,7 +302,15 @@ export function carrierAdjacency(map: Pick<GameMap, "boxes" | "bounds">, fs: Fre
       }
       if (e.rise > 0.3 + 1e-6) continue;
       const b = fs.cells[e.to]!;
-      const r = walk(a.samples[0]!, b.samples[0]!);
+      // Walk at least 0.3 m: between close cells (a 0.1 m hearth edge) the scripted walk would
+      // count as arrived before it moved (0.2 m / 0.15 m arrival), and the step would be lost.
+      const from = a.samples[0]!;
+      const to = b.samples[0]!;
+      const dx = to[0] - from[0];
+      const dz = to[2] - from[2];
+      const len = Math.hypot(dx, dz);
+      const ext = len > 1e-9 ? Math.max(0, MIN_CARRIER_WALK - len) / len : 0;
+      const r = walk(from, [to[0] + dx * ext, to[1], to[2] + dz * ext]);
       const end = idx.at(r.end);
       if (!end || end.id === a.id || seen.has(end.id)) continue;
       seen.add(end.id);

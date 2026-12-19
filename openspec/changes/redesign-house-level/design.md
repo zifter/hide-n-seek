@@ -123,13 +123,19 @@ height layers:
 
 | Tier | Players | Open zones | Spots | Seeker tour (walk + checks) | Seeking (decided) | Spare |
 |---|---|---|---|---|---|---|
-| S | 2-5 | ground floor + cellar | 39 | 118 m: 39 + 48 s | 120-125 s | 28-31% |
-| M | 6-8 | + landing, bedroom, spare room | 49 | 156 m: 52 + 60 s | 150-175 s | 26-36% |
-| L (attic round) | 9-10 | M + bathroom, sewing room, attic | 61 | 203 m: 68 + 75 s | 200-210 s | 29-32% |
-| LG (garden round) | 9-10 | M + garden, shed | 60 | 225 m: 75 + 73 s | 200-210 s | 26-30% |
+| S | 2-5 | ground floor + cellar | 39 | 116 m: 39 + 48 s | 120-125 s | 28-31% |
+| M | 6-8 | + landing, bedroom, spare room | 49 | 160 m: 53 + 60 s | 150-175 s | 25-36% |
+| L (attic round) | 9-10 | M + bathroom, sewing room, attic | 61 | 206 m: 69 + 75 s | 200-210 s | 28-32% |
+| LG (garden round) | 9-10 | M + garden, shed | 60 | 241 m: 80 + 73 s | 200-210 s | 23-27% |
+
+Standing re-run (2026-12-19, D16): without crouching the seeker can no longer walk under the
+0.7 m tables, so the tours are longer (was 118 / 156 / 203 / 225 m). The spare time is 24.7% at 6
+players (tier M, 150 s) and 23% at 9 players in a garden round (LG, 200 s), just under the 25%
+target; the other counts keep 25% or more. This is an open question for the owner (see Open
+Questions); the playtest matrix (7.1) measures it first.
 
 - **How the tour is measured** (`layout/metrics.md`): the seeker walks continuously on a 0.1 m
-  grid (body radius 0.25 m, crouched height 0.6 m) from the spawn to a real standing cell near
+  grid (body radius 0.25 m, height 1.0 m; there is no crouching since `remove-crouch`) from the spawn to a real standing cell near
   each open hiding spot and on from that cell (within 1.0 m in the same room; 1.5 m for spots
   under or inside furniture, swept from the edge; 1.6 m for high spots, from a perch). Two orders
   are walked (nearest neighbour plus 2-opt, and a continuous greedy tour) and the shorter is
@@ -351,6 +357,66 @@ Level only, excluding art and bots (Astra's review: about 4-6 engineer-weeks):
 | Playtest matrix and tuning | 0.5-1.0 |
 | **Total** | **4.5-6.5** |
 
+### D15. Building the house in slices: ground floor east
+
+After the kitchen pilot, the rooms are built as playable slices, each a `LevelDef` that passes
+the full validator with the full-level limits (carry routes 10-40 m, props 6 m from the seeker
+spawn). The first slice, `ground-east` (`src/shared/level/ground-east.ts`), is the kitchen, hall,
+living room, dining room and sunroom: the hall is the seeker's hub, the east loop (kitchen,
+living room, dining room, hall) and the sunroom side loop are complete, and the carry routes end
+at the real sunroom hole. The room data lives in `grandma-house.ts` as the full level will use it;
+the slice adds only what a partial house needs, each item marked "slice" in the data:
+
+- doors to rooms that are not built yet (pantry, mudroom) and the garden-gated doors are closed,
+  with a seal block behind each (the floor slab runs under the wall, so a mouse could otherwise
+  stand outside the house behind a closed door's thin panel; the compiler must close gated doors
+  the same way in task 2.2);
+- the two stairs are solid stairwell blocks until the compiler builds stairs (task 2.2);
+- a fourth cheese spot (the pilot's onion sack) and two more kitchen hider spawns.
+
+The level is gray-box only (`LEVELS["ground-east"].dressed` is false): the client keeps the
+collision boxes as placeholders until the art covers its rooms. The art needs list per room,
+with the collider sizes the art must match, is generated from the data into `art-needs.md`, and
+the top-down map of every room into `maps/rooms/` (`npm run level:docs`, checked in CI).
+
+Validator findings fixed while building the slice (marked "east fix" in the data): nodes clear of
+walls and furniture for the seeker body, routes to high spots over steps of at most 0.55 m (shoe
+rack and umbrella stand to the console; music stack, bench and keys to the piano; footstool and
+log basket to the mantel; a pouffe to the sideboard), the bookcase shelves at 0.3/0.8/1.2 (the top
+stays more than 1.05 m above the last shelf, and the bottom shelf is a step), a 0.45 m step stool
+as the seeker perch for the radio cabinet and the upper shelves, 0.45 m dining chairs (0.40 m
+chairs left exactly the mouse's width between the legs), a 0.8 m tea trolley (the lower tray fits
+a standing mouse), and, at the 3D artist's request, sofa legs and seat and back colliders for the
+rocker and the armchair. One validator bug was fixed: a carrier step between neighbouring cells
+less than 0.2 m apart and 0.15 m lower was never walked (the scripted walk counted as arrived), so
+every low platform such as the 0.1 m hearth looked like a carrier trap.
+
+### D16. Standing re-check of the layout (remove-crouch)
+
+Crouching is removed (owner decision of 2026-12-19, change `remove-crouch`). The layout was
+re-checked with the standing bodies by `npm run layout:audit` (`layout/standing-audit.md`): every
+hiding spot of `level-layout.json` with the shared compiler, free space, physics and net sweep, one
+floor at a time, plus every mouse position on the attic floor. Results and changes:
+
+- under-furniture spots (kitchen and dining tables, console, sofa, boot bench, workbench, sinks,
+  treadle machine, beds, wheelbarrow) are all caught by a standing seeker's net from their edges:
+  the low samples of a mouse under a 0.45 m gap are visible from a 0.70 m chest. The 28 `crouch`
+  moves are walks; no spot needed one;
+- woodpile tunnels: under the 0.45 m roofs the net reached only about 0.4 m into each tunnel; the
+  roofs are now 0.75 m, so the net sees along the whole tunnel from either end;
+- attic: the seeker stands only where the roof is at least 1.0 m (z -5.9..3.9), and the net must
+  reach the eaves from that line. The low pocket behind the attic-stair rail is boxed in (0.75 m
+  block), the eave hide spot moved to the open east strip (z 5.4, reached from a new node), and
+  the Christmas boxes, the book crate (1 m north) and the broken chairs (0.9 m south) moved off the
+  eave line; the whole attic floor then has no uncaught position;
+- the dining tablecloth hangs no lower than 0.6 m (an art constraint), and the spot is "under the
+  dining table";
+- the planning router (`gen-maps.mjs`) uses the standing bodies: carry routes are unchanged, the
+  tours are longer (D4).
+
+Remaining audit failures are data slips that the port fixes per room, as the kitchen and the east
+rooms did (spots a centimetre inside a wall, moves from the wrong node).
+
 ## Risks / Trade-offs
 
 - [Bigger house makes the seeker too weak at 9-10 players] → alternating attic and garden
@@ -373,5 +439,7 @@ Level only, excluding art and bots (Astra's review: about 4-6 engineer-weeks):
 
 ## Open Questions
 
-None. The owner decided the tiers, the route rule and the seeking times on 2026-12-19 (see the
-proposal).
+The owner decided the tiers, the route rule and the seeking times on 2026-12-19 (see the
+proposal). New since `remove-crouch` (D4, D16): the standing seeker's tours leave 24.7% spare time
+at 6 players and 23% at 9 players in a garden round, under the 25% target. Options: keep the table
+and let the playtest decide (recommended), or raise 6 players to 155 s and 9 players to 205 s.

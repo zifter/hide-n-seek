@@ -6,6 +6,8 @@ import { KITCHEN_PILOT, KITCHEN_PILOT_LIMITS } from "../../../src/shared/level/k
 import { levelRules, physicsChecks, structuralChecks, validateBotLevel, FULL_LEVEL_LIMITS, type Issue } from "../../../src/shared/level/validate";
 import type { LevelDef } from "../../../src/shared/level/types";
 import { baseLevel, block, OPEN_LIMITS } from "./fixtures";
+import { carrierAdjacency, MIN_CARRIER_WALK, type FreeSpace } from "../../../src/shared/level/freespace";
+import type { Vec3 } from "../../../src/shared/map";
 
 const checks = (issues: Issue[]) => [...new Set(issues.map((i) => i.check))].sort();
 const rules = (def: LevelDef, limits = OPEN_LIMITS) => levelRules(def, "S", compileLevel(def, "S"), limits).issues;
@@ -110,6 +112,29 @@ describe("validator core (redesign-house-level 1.4, add-solo-bots 1.2)", () => {
     hole.pos = [4.5, 0.4, 2.5];
     def.nav.nodes.find((n) => n.id === "n_hole")!.pos = [4.5, 0.4, 2.5];
     expect(rules(def).some((i) => i.check === "carry" && /c1: no carrier route to hole/.test(i.message))).toBe(true);
+  });
+
+  it("walks a carrier step between close cells (the hearth finding: a 0.1 m platform is no trap)", () => {
+    // Two neighbouring cells as on the living-room hearth edge: the top of a 0.1 m slab and the
+    // floor beside it, centres 8 cm apart. The scripted walk arrives within 0.2 m / 0.15 m, so a
+    // walk aimed at the floor cell's centre ended where it started and the step was lost.
+    const dims = { radius: 0.16, height: 0.36 };
+    const fs: FreeSpace = {
+      dims,
+      cells: [
+        { id: 0, y: 0.1, x0: 1.64, z0: 0, x1: 1.76, z1: 0.1, samples: [[1.7, 0.1, 0.05]] },
+        { id: 1, y: 0, x0: 1.6, z0: 0, x1: 1.64, z1: 0.1, samples: [[1.62, 0, 0.05]] },
+      ],
+    };
+    const walks: [Vec3, Vec3][] = [];
+    const adj = carrierAdjacency({ boxes: [], bounds: { min: [0, -1, 0], max: [4, 3, 4] } }, fs, (from, to) => {
+      walks.push([from, to]);
+      return { end: [1.62, 0, 0.05], length: Math.hypot(to[0] - from[0], to[2] - from[2]) };
+    });
+    expect(MIN_CARRIER_WALK).toBe(0.3);
+    expect(walks.length).toBe(2);
+    for (const [from, to] of walks) expect(Math.hypot(to[0] - from[0], to[2] - from[2])).toBeCloseTo(0.3, 6);
+    expect(adj.out[0]!.some((e) => e.to === 1)).toBe(true);
   });
 
   it("reports a miss that only shows at a corner 1 mm behind an occlusion edge (exact samples, no rounding)", () => {
