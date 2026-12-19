@@ -341,7 +341,6 @@ export class Game {
         this.remotes.delete(id);
       }
     }
-    for (const p of this.deps.plugins ?? []) p.message?.({ ...msg, t: "snapshot" });
   }
 
   /** Remote players currently known (for plugins). */
@@ -422,6 +421,7 @@ export class Game {
       }
       if (edges.has("prank") && role === "ghost") this.deps.send({ v: 1, t: "prank" });
     }
+    this.contextHint = "";
     for (const p of this.deps.plugins ?? []) p.frame?.(dt, edges as Set<string>, itemSelect);
 
     // Local avatar and camera
@@ -439,7 +439,6 @@ export class Game {
     else placeCamera(this.camera, role === "hider" ? "third" : role === "ghost" ? "free" : "first", pos, this.me.yaw, this.me.pitch, this.me.state.posture, role === "seeker", HOUSE.boxes);
 
     // Remote avatars
-    const meId = self?.id;
     for (const r of this.remotes.values()) {
       const st = r.buf.sample(serverNow);
       if (!st) continue;
@@ -452,15 +451,27 @@ export class Game {
       const disguisedRemote = !!sp[7];
       r.avatar.setLabelVisible(!disguisedRemote || outline, role === "ghost");
       if (r.avatar.net) netSwingPose(r.avatar.net, r.avatar.swingStartAt === null ? -1 : now - r.avatar.swingStartAt);
-      void meId;
     }
     this.effects.update(now, dt);
     this.updateHud(now, serverNow);
     this.renderer.render(this.parts.scene, this.camera);
   }
 
+  /** Set by the cheese plugin from cheese views. */
+  carrying = false;
+  /** Contextual hint set by plugins each frame (shown when no transient hint is active). */
+  contextHint = "";
+
   isCarrying(): boolean {
-    return false; // set by the cheese plugin
+    return this.carrying;
+  }
+
+  send(msg: ClientMsg): void {
+    this.deps.send(msg);
+  }
+
+  serverNow(): number {
+    return this.deps.serverNow();
   }
 
   private spectatorCamera(): void {
@@ -522,7 +533,7 @@ export class Game {
     this.notices = this.notices.filter((n) => n.until > now);
     set("notices", this.notices.map((n) => n.text).join("\n"));
     // Hints: transient messages, otherwise context hints.
-    let hint = this.hintUntil > now ? this.hint : "";
+    let hint = this.hintUntil > now ? this.hint : this.contextHint;
     if (!hint && role === "hider" && !this.myDisguise() && !this.touchMode) {
       const prop = nearestProp(HOUSE, this.me.state.pos);
       if (prop && (room.self.charges?.charges ?? 0) > 0) hint = t("hint.transform", { prop: t(`prop.${prop.kind}` as MessageKey) });
@@ -545,8 +556,6 @@ export class Game {
       const slow = this.frameTimes.filter((f) => f > 50).length / this.frameTimes.length;
       set("fps", `${t("hud.fps", { fps: Math.round(1000 / median) })} · ${median.toFixed(1)} ms · >50 ms ${(slow * 100).toFixed(0)}%`);
     } else set("fps", "");
-    void PALETTE;
-    void BODY;
   }
 }
 

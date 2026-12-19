@@ -1,9 +1,11 @@
 import "./style.css";
 import { App } from "./app";
+import { defaultPlugins } from "./game/features";
+import { shopPanel } from "./ui/shop";
 import { initLang } from "./i18n";
 
 initLang();
-const app = new App(document.getElementById("app")!);
+const app = new App(document.getElementById("app")!, { plugins: defaultPlugins, resultsExtra: (room, send) => shopPanel(room, send) });
 app.route();
 
 // Development-only hook for scripted browser checks (never in production builds).
