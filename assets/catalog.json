@@ -224,6 +224,11 @@
           "parts": [
             "gen:slipper_b"
           ]
+        },
+        "c": {
+          "parts": [
+            "gen:slipper_c"
+          ]
         }
       }
     },
@@ -239,6 +244,11 @@
           "parts": [
             "f:cactus_small_B"
           ]
+        },
+        "c": {
+          "parts": [
+            "gen:succulent"
+          ]
         }
       }
     },
@@ -248,6 +258,16 @@
         "a": {
           "parts": [
             "f:book_single"
+          ]
+        },
+        "b": {
+          "parts": [
+            "gen:book_b"
+          ]
+        },
+        "c": {
+          "parts": [
+            "gen:book_c"
           ]
         }
       }
@@ -308,6 +328,476 @@
         "a": {
           "parts": [
             "f:pictureframe_medium"
+          ]
+        }
+      }
+    },
+    "living/fireplace": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:fireplace"
+          ]
+        }
+      }
+    },
+    "living/hearth": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:hearth"
+          ]
+        }
+      }
+    },
+    "living/logs": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:log_basket"
+          ]
+        }
+      }
+    },
+    "living/footstool": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:footstool"
+          ]
+        }
+      }
+    },
+    "living/sofa": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:sofa_seat"
+          ]
+        }
+      }
+    },
+    "living/sofa-back": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:sofa_back"
+          ]
+        }
+      }
+    },
+    "living/cushion": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:floor_cushion"
+          ]
+        }
+      }
+    },
+    "living/side": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:side_table"
+          ]
+        }
+      }
+    },
+    "living/coffee": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:coffee_table"
+          ]
+        }
+      }
+    },
+    "living/rocker": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:rocker"
+          ]
+        }
+      }
+    },
+    "living/armchair": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:armchair"
+          ]
+        }
+      }
+    },
+    "living/piano": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:piano"
+          ]
+        }
+      }
+    },
+    "living/keys": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:piano_keys"
+          ]
+        }
+      }
+    },
+    "living/bench": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:piano_bench"
+          ]
+        }
+      }
+    },
+    "living/music": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:music_stack"
+          ]
+        }
+      }
+    },
+    "living/bookcase": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:bookcase"
+          ]
+        }
+      }
+    },
+    "living/stepstool": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:step_stool"
+          ]
+        }
+      }
+    },
+    "living/radio": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:radiogram"
+          ]
+        },
+        "b": {
+          "parts": [
+            "gen:tv_stand"
+          ]
+        }
+      }
+    },
+    "living/lamp": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:floor_lamp"
+          ]
+        }
+      }
+    },
+    "living/basket": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:yarn_basket"
+          ]
+        }
+      }
+    },
+    "living/curtains": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:curtains"
+          ]
+        }
+      }
+    },
+    "hall/console": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:console_table"
+          ]
+        }
+      }
+    },
+    "hall/umbrella": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:umbrella_stand"
+          ]
+        }
+      }
+    },
+    "hall/coatstand": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:coat_stand"
+          ]
+        }
+      }
+    },
+    "hall/shoerack": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:shoe_rack"
+          ]
+        }
+      }
+    },
+    "hall/radiator": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:radiator"
+          ]
+        }
+      }
+    },
+    "hall/banister": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:banister"
+          ]
+        }
+      }
+    },
+    "hall/papers": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:papers"
+          ]
+        }
+      }
+    },
+    "hall/stairwall": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:stair_wall"
+          ]
+        }
+      }
+    },
+    "lamp/living": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:bulb_glow"
+          ]
+        }
+      }
+    },
+    "lamp/hall": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:table_lamp"
+          ]
+        }
+      }
+    },
+    "decor/rug-oval": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "f:rug_oval_A"
+          ]
+        },
+        "b": {
+          "parts": [
+            "f:rug_oval_B"
+          ]
+        }
+      }
+    },
+    "decor/runner": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:runner"
+          ]
+        }
+      }
+    },
+    "decor/shoes": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:shoes_brown"
+          ]
+        },
+        "b": {
+          "parts": [
+            "gen:shoes_black"
+          ]
+        }
+      }
+    },
+    "decor/wellies": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:wellies"
+          ]
+        }
+      }
+    },
+    "decor/plant": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:fern"
+          ]
+        },
+        "b": {
+          "parts": [
+            "f:cactus_medium_A"
+          ]
+        }
+      }
+    },
+    "decor/boxes": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:boxes"
+          ]
+        }
+      }
+    },
+    "decor/mirror": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:mirror"
+          ]
+        }
+      }
+    },
+    "decor/clock": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:mantel_clock"
+          ]
+        }
+      }
+    },
+    "decor/telephone": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:telephone"
+          ]
+        }
+      }
+    },
+    "decor/pillow": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "f:pillow_A"
+          ]
+        },
+        "b": {
+          "parts": [
+            "f:pillow_B"
+          ]
+        }
+      }
+    },
+    "decor/frame": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "f:pictureframe_large_A"
+          ]
+        },
+        "b": {
+          "parts": [
+            "f:pictureframe_standing_A"
+          ]
+        }
+      }
+    },
+    "decor/books": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "f:book_set"
+          ]
+        }
+      }
+    },
+    "living/sofa-legs": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:sofa_legs"
           ]
         }
       }

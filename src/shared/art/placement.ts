@@ -103,11 +103,23 @@ export interface PlacedPart {
   matrix: Mat4;
 }
 
+/**
+ * Yaw for an item away from walls: models are authored long along x, so a box that is clearly
+ * longer along z turns the model a quarter (front to +x) instead of stretching it sideways.
+ */
+export function freeYaw(b: PartBounds, box: { min: Vec3; max: Vec3 }): number {
+  const mw = b.max[0] - b.min[0];
+  const md = b.max[2] - b.min[2];
+  const bw = box.max[0] - box.min[0];
+  const bd = box.max[2] - box.min[2];
+  return mw > md * 1.2 && bd > bw * 1.2 ? Math.PI / 2 : 0;
+}
+
 /** Parts and matrices for a placed instance box. */
 export function placeItem(item: CatalogItem, variant: string, box: { min: Vec3; max: Vec3 }, back: ReturnType<typeof backSide>, bounds: (part: string) => PartBounds): PlacedPart[] {
   const v = item.variants[variant] ?? Object.values(item.variants)[0]!;
   const yaw = yawAway(back);
-  if (item.layout === "fit" || !item.module) return v.parts.map((part) => ({ part, matrix: fitMatrix(bounds(part), yaw, box.min, box.max) }));
+  if (item.layout === "fit" || !item.module) return v.parts.map((part) => ({ part, matrix: fitMatrix(bounds(part), back ? yaw : freeYaw(bounds(part), box), box.min, box.max) }));
   const alongX = box.max[0] - box.min[0] >= box.max[2] - box.min[2];
   const len = alongX ? box.max[0] - box.min[0] : box.max[2] - box.min[2];
   const n = Math.max(1, Math.round(len / item.module));
