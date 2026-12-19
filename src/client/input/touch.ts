@@ -33,6 +33,8 @@ interface Pointer {
   y0: number;
   x: number;
   y: number;
+  /** Item button: once the finger has travelled a swipe distance, the gesture stays a swipe. */
+  swipeDir?: number;
 }
 
 export class TouchInput {
@@ -114,6 +116,7 @@ export class TouchInput {
   }
 
   setVisible(v: boolean): void {
+    if (this.el.hidden === !v) return; // unchanged: keep held controls
     this.el.hidden = !v;
     if (!v) this.resetAll();
   }
@@ -177,6 +180,14 @@ export class TouchInput {
     const dy = e.clientY - p.y;
     p.x = e.clientX;
     p.y = e.clientY;
+    if (p.kind === "button" && p.act === "item" && p.swipeDir === undefined) {
+      const sx = p.x - p.x0;
+      const sy = p.y - p.y0;
+      if (Math.hypot(sx, sy) >= SWIPE_PX) {
+        const dir = Math.abs(sx) >= Math.abs(sy) ? Math.sign(sx) : Math.sign(sy);
+        p.swipeDir = dir >= 0 ? 1 : -1;
+      }
+    }
     if (p.kind === "joy") {
       let jx = (p.x - p.x0) / JOY_RADIUS;
       let jy = (p.y - p.y0) / JOY_RADIUS;
@@ -267,12 +278,16 @@ export class TouchInput {
         break;
       case "item": {
         if (cancelled) break;
-        const dx = p.x - p.x0;
-        const dy = p.y - p.y0;
-        if (Math.hypot(dx, dy) >= SWIPE_PX) {
-          const dir = Math.abs(dx) >= Math.abs(dy) ? Math.sign(dx) : Math.sign(dy);
-          i.itemSelect = dir >= 0 ? 1 : -1;
-          this.onItemSwipe?.(i.itemSelect);
+        let dir = p.swipeDir;
+        if (dir === undefined) {
+          const dx = p.x - p.x0;
+          const dy = p.y - p.y0;
+          if (Math.hypot(dx, dy) >= SWIPE_PX) dir = (Math.abs(dx) >= Math.abs(dy) ? Math.sign(dx) : Math.sign(dy)) >= 0 ? 1 : -1;
+        }
+        if (dir !== undefined) {
+          // A swipe (even one that came back to where it started) never uses an item.
+          i.itemSelect = dir;
+          this.onItemSwipe?.(dir);
         } else {
           i.edges.add("itemUse");
         }
