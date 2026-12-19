@@ -10,17 +10,32 @@ clip. The owner removed it on 2026-12-19. No hiding place may depend on it.
 
 ## Decisions
 
-### D1. One body height, posture is standing or airborne
+### D1. One body height, posture is standing or airborne, protocol v2
 
 `BodyDims` keeps `radius` and `height` only (mouse 0.16 / 0.36 m, seeker 0.25 / 1.0 m).
 `bodyHeight(dims)` returns the height. `stepWalker` has no crouch input and no forced crouch.
-`Posture` is `{ standing: 0, airborne: 2 }`: the wire values do not move, so snapshots and
-checkpoints keep their layout. The client move parser accepts the old value 1 and stores it as
-standing: a cached client from before the deploy keeps playing instead of having every move
-rejected. `PROTOCOL_VERSION` stays 1 for the same reason.
+`Posture` is `{ standing: 0, airborne: 2 }`: the wire values do not move, so the snapshot layout
+stays the same.
 
-Alternative considered: bump the protocol version to force a reload. Rejected: the stale value is
-harmless (the server does not check walls, and the crouch speed was lower than the walking speed).
+`PROTOCOL_VERSION` goes from 1 to 2, and every message carries `v: 2`. The physics changed, so a
+client still running the old code must not play: its movement is simulated with crouch bodies (a
+v1 seeker walks crouched under a 0.77 m table where the 1.0 m body cannot go), and the server does
+not check walls, so it cannot tell. The server checks the version on every message, not only on
+join, so an already open v1 socket is closed with code 4002 "reload" on its first message (usually
+its next move, within 100 ms) and none of its moves is applied; the client shows the reload prompt.
+v2 rejects the posture value 1 as malformed.
+
+Rejected (review of d5c9ad8): keeping v1 and reading the old value 1 as standing. A stale client
+would keep its crouch physics and the server would accept its crouched positions as standing.
+
+### D1a. Restoring state written before the update
+
+Checkpoints, socket attachments and disconnect positions written by the old version may hold the
+posture 1 and a crouched pose. On restore (cold start and hibernation wake) the posture is
+normalized (anything but airborne becomes standing) and every seeker or hider position where the
+body does not fit is moved to the nearest place within 3 m where it does (rings of 5 cm at the same
+height, then settled onto the surface below), or to the role's spawn if there is none. Ghosts keep
+their position. Snapshots, welcome seeds and checkpoints therefore never carry the old value.
 
 ### D2. Disguised body is the mouse body
 

@@ -1,4 +1,4 @@
-// Headless bot clients for load and phone tests (task 2.2, design D12), protocol v1.
+// Headless bot clients for load and phone tests (task 2.2, design D12), protocol v2.
 // Usage:
 //   npm run bots -- [--room ABCD] [--count 9] [--url http://localhost:5173] [--minutes 5] [--start]
 // Without --room, the first bot creates a room (and gets the host ticket) and prints the code.
@@ -56,7 +56,7 @@ function runBot(index: number, room: string, ticket: string | null): BotStats {
   const t0 = Date.now() + index * 137;
   let lastSent = "";
 
-  const join = () => send({ v: 1, t: "join", name: stats.name, color, ...(ticket ? { ticket } : {}) });
+  const join = () => send({ v: 2, t: "join", name: stats.name, color, ...(ticket ? { ticket } : {}) });
   ws.on("open", join);
 
   const timer = setInterval(() => {
@@ -66,20 +66,20 @@ function runBot(index: number, room: string, ticket: string | null): BotStats {
       const a = t * 1.2 + index;
       const r = 1.2;
       const next: Vec3 = [center[0] + Math.cos(a) * r, center[1], center[2] + Math.sin(a) * r];
-      const msg: ClientMsg = { v: 1, t: "move", p: next, yaw: -a, pitch: 0, posture: Posture.standing };
+      const msg: ClientMsg = { v: 2, t: "move", p: next, yaw: -a, pitch: 0, posture: Posture.standing };
       const key = JSON.stringify(msg.p.map((x) => x.toFixed(2)));
       if (key !== lastSent) {
         lastSent = key;
         pos = next;
         send(msg);
       }
-      if (role === "seeker" && Math.floor(t * 10) % 20 === 0) send({ v: 1, t: "swingStart", yaw: -a });
+      if (role === "seeker" && Math.floor(t * 10) % 20 === 0) send({ v: 2, t: "swingStart", yaw: -a });
     } else if (role === "ghost") {
       const a = t * 0.8 + index;
       const next: Vec3 = [center[0] + Math.cos(a) * 2, center[1] + 1 + Math.sin(t) * 0.5, center[2] + Math.sin(a) * 2];
       pos = next;
-      send({ v: 1, t: "move", p: next, yaw: -a, pitch: 0, posture: Posture.standing });
-      if (Math.floor(t * 10) % 50 === 0) send({ v: 1, t: "prank" });
+      send({ v: 2, t: "move", p: next, yaw: -a, pitch: 0, posture: Posture.standing });
+      if (Math.floor(t * 10) % 50 === 0) send({ v: 2, t: "prank" });
     }
   }, 100);
 
@@ -99,8 +99,8 @@ function runBot(index: number, room: string, ticket: string | null): BotStats {
         phase = msg.room.phase;
         host = msg.room.players.find((p) => p.id === me)?.host ?? false;
         players = msg.room.players.filter((p) => p.connected).length;
-        if (autoStart && host && phase === "lobby" && players >= Math.min(count, 10)) send({ v: 1, t: "start" });
-        if (autoStart && host && phase === "results") setTimeout(() => send({ v: 1, t: "nextRound" }), 3000);
+        if (autoStart && host && phase === "lobby" && players >= Math.min(count, 10)) send({ v: 2, t: "start" });
+        if (autoStart && host && phase === "results") setTimeout(() => send({ v: 2, t: "nextRound" }), 3000);
         break;
       }
       case "correction":
@@ -109,7 +109,7 @@ function runBot(index: number, room: string, ticket: string | null): BotStats {
         center = [...msg.p] as Vec3;
         break;
       case "resync":
-        send({ v: 1, t: "move", p: pos, yaw: 0, pitch: 0, posture: Posture.standing, resync: true });
+        send({ v: 2, t: "move", p: pos, yaw: 0, pitch: 0, posture: Posture.standing, resync: true });
         break;
       case "snapshot": {
         const now = Date.now();

@@ -252,7 +252,7 @@ export class BotDriver {
       const held = (host.vol.heldUntil[id] ?? 0) > now;
       if (!frozen && !held) this.walk(level, rt, out.goal, !!out.carrier || carrying, !!self.disguised, role === "seeker" ? "seeker" : "mouse", now);
       if (out.face !== undefined && (!out.goal || flat(out.goal, rt.walker.pos) < 0.3)) rt.yaw = out.face;
-      const moveMsg: ClientMsg = { v: 1, t: "move", p: [rt.walker.pos[0], rt.walker.pos[1], rt.walker.pos[2]], yaw: rt.yaw, pitch: 0, posture: rt.walker.posture };
+      const moveMsg: ClientMsg = { v: 2, t: "move", p: [rt.walker.pos[0], rt.walker.pos[1], rt.walker.pos[2]], yaw: rt.yaw, pitch: 0, posture: rt.walker.posture };
       const res = this.record(now, id, moveMsg, rt);
       if (res.startsWith("correction")) {
         const p2 = host.vol.pos[id]!;
@@ -260,7 +260,7 @@ export class BotDriver {
         rt.path = [];
       }
       for (const a of out.actions) {
-        const msg = { v: 1, ...a } as ClientMsg & BotAction;
+        const msg = { v: 2, ...a } as ClientMsg & BotAction;
         const result = this.record(now, id, msg, rt);
         if (result !== "ok") rt.brain!.onRejected(a.t, result);
       }

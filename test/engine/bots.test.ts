@@ -13,7 +13,7 @@ const T0 = 1_000_000;
 function solo(role: "seeker" | "mouse", bots: number, seed = 1) {
   const e = new RoomEngine({ random: mulberry32(seed) });
   e.create("KTCH", T0, "th", { level: "kitchen-pilot", setup: { bots, difficulty: "normal", role, start: true } });
-  const j = e.join(T0, { v: 1, t: "join", name: "Human", color: 0 }, "tok", "th");
+  const j = e.join(T0, { v: 2, t: "join", name: "Human", color: 0 }, "tok", "th");
   if (!j.ok) throw new Error("join failed");
   e.drain();
   return { e, me: j.playerId };
@@ -129,7 +129,7 @@ describe("timing instrumentation (add-solo-bots 1.5)", () => {
     let clock = 0;
     const e = new RoomEngine({ random: mulberry32(1), perf: () => (clock += 0.01) });
     e.create("KTCH", T0, "th", { level: "kitchen-pilot", setup: { bots: 5, difficulty: "normal", role: "seeker", start: true } });
-    e.join(T0, { v: 1, t: "join", name: "H", color: 0 }, "tok", "th");
+    e.join(T0, { v: 2, t: "join", name: "H", color: 0 }, "tok", "th");
     runTicks(e, T0, 32_000);
     for (const stage of ["advance", "settle", "percepts", "planning", "brains", "intents", "snapshotBuild", "tick"] as const) {
       const t = e.timings.get(stage);
@@ -160,7 +160,7 @@ describe("replay harness (add-solo-bots 1.7)", () => {
     const e = r.e;
     let t = T0;
     e.create("RPLY", t, "th", { level: "kitchen-pilot", setup: { bots: 4, difficulty: "normal", role: "mouse", start: true } });
-    const j = e.join(t, { v: 1, t: "join", name: "Human", color: 0 }, "tok", "th");
+    const j = e.join(t, { v: 2, t: "join", name: "Human", color: 0 }, "tok", "th");
     const me = j.ok ? j.playerId : "";
     // A scripted human mouse: walks west along the table, then waits.
     const path: [number, number, number][] = [];
@@ -168,7 +168,7 @@ describe("replay harness (add-solo-bots 1.7)", () => {
     for (let i = 0; i < 450; i++) {
       t += 100;
       const p = path[Math.min(i, path.length - 1)]!;
-      if (i < 40) e.handle(t - 37, me, { v: 1, t: "move", p, yaw: 1.5, pitch: 0, posture: Posture.standing } as ClientMsg);
+      if (i < 40) e.handle(t - 37, me, { v: 2, t: "move", p, yaw: 1.5, pitch: 0, posture: Posture.standing } as ClientMsg);
       if (restartAt !== null && i === restartAt) e.wake(structuredClone(e.state!), e.checkpoint(t), new Map([[me, { epoch: 1 }]]), t);
       step(e, t);
     }

@@ -2,7 +2,7 @@
 // module"). Times are in milliseconds, distances in meters, angles in degrees unless named *Rad.
 // Score values are provisional and tuned after playtests (design D19).
 
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 2;
 
 // ---- Rooms ---------------------------------------------------------------------------------
 export const ROOM = {

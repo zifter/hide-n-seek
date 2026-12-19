@@ -110,7 +110,7 @@ async function play(code: string, label: string, opts: { record?: Script; replay
         const ps = r.engine.vol.pos[id];
         if (!ps) continue;
         const dx = ticks % 2 ? 0.05 : -0.05;
-        await send(ws, { v: 1, t: "move", p: [ps.pos[0] + dx, ps.pos[1], ps.pos[2]], yaw: ps.yaw, pitch: 0, posture: ps.posture });
+        await send(ws, { v: 2, t: "move", p: [ps.pos[0] + dx, ps.pos[1], ps.pos[2]], yaw: ps.yaw, pitch: 0, posture: ps.posture });
       }
       if (opts.replay) {
         const mine = [...r.engine.state.players].sort((x, y) => x.joinSeq - y.joinSeq);

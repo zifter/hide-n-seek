@@ -1,4 +1,4 @@
-// Protocol v1 (design D8). Messages are `{ v: 1, t: "<type>", ... }` JSON. Client messages are
+// Protocol v2 (design D8; v2 since remove-crouch). Messages are `{ v: 2, t: "<type>", ... }` JSON. Client messages are
 // validated with hand-written guards; anything malformed is dropped.
 import { clampPitch, wrapAngle } from "./angle";
 import { ITEM_KINDS, LIMITS, PROTOCOL_VERSION, type ItemKind, type Posture, type PropKind } from "./constants";
@@ -8,23 +8,23 @@ import type { PrankAnim } from "./volatile";
 
 // ---- Client → server ---------------------------------------------------------------------
 export type ClientMsg =
-  | { v: 1; t: "join"; name: string; color: number; ticket?: string }
-  | { v: 1; t: "rejoin"; token: string }
-  | { v: 1; t: "setProfile"; name?: string; color?: number }
-  | { v: 1; t: "start" }
-  | { v: 1; t: "nextRound" }
-  | { v: 1; t: "toLobby" }
-  | { v: 1; t: "move"; p: Vec3; yaw: number; pitch: number; posture: Posture; resync?: boolean }
-  | { v: 1; t: "swingStart"; yaw: number }
-  | { v: 1; t: "disguise" }
-  | { v: 1; t: "undisguise" }
-  | { v: 1; t: "prank" }
-  | { v: 1; t: "takeStart"; piece: string }
-  | { v: 1; t: "takeCancel" }
-  | { v: 1; t: "takeCommit" }
-  | { v: 1; t: "dropCheese" }
-  | { v: 1; t: "buy"; item: ItemKind }
-  | { v: 1; t: "useItem"; item: ItemKind; yaw: number; pitch: number };
+  | { v: 2; t: "join"; name: string; color: number; ticket?: string }
+  | { v: 2; t: "rejoin"; token: string }
+  | { v: 2; t: "setProfile"; name?: string; color?: number }
+  | { v: 2; t: "start" }
+  | { v: 2; t: "nextRound" }
+  | { v: 2; t: "toLobby" }
+  | { v: 2; t: "move"; p: Vec3; yaw: number; pitch: number; posture: Posture; resync?: boolean }
+  | { v: 2; t: "swingStart"; yaw: number }
+  | { v: 2; t: "disguise" }
+  | { v: 2; t: "undisguise" }
+  | { v: 2; t: "prank" }
+  | { v: 2; t: "takeStart"; piece: string }
+  | { v: 2; t: "takeCancel" }
+  | { v: 2; t: "takeCommit" }
+  | { v: 2; t: "dropCheese" }
+  | { v: 2; t: "buy"; item: ItemKind }
+  | { v: 2; t: "useItem"; item: ItemKind; yaw: number; pitch: number };
 
 export type ClientMsgType = ClientMsg["t"];
 
@@ -126,7 +126,7 @@ export type DisguiseNoticeCode = "disguise_no_charge" | "disguise_nothing_near" 
 
 export type ServerMsg =
   | {
-      v: 1;
+      v: 2;
       t: "welcome";
       you: { id: string; token: string };
       now: number;
@@ -137,21 +137,21 @@ export type ServerMsg =
       cheese: CheeseView[];
       traps: TrapView[];
     }
-  | { v: 1; t: "roomState"; now: number; room: RoomView }
-  | { v: 1; t: "phase"; phase: Phase; endsAt: number | null; roundId: number | null; now: number }
-  | { v: 1; t: "snapshot"; at: number; players: SnapPlayer[]; cheese: CheeseView[] }
-  | { v: 1; t: "resync" }
-  | { v: 1; t: "swing"; seeker: string; startAt: number; yaw: number; resolveAt: number }
-  | { v: 1; t: "caught"; ids: string[]; names: string[]; remaining: number; pos: Vec3[] | null; carrier: boolean }
-  | { v: 1; t: "objectEvent"; id: string; anim: PrankAnim; startAt: number }
-  | { v: 1; t: "cheeseEvent"; kind: "spawn" | "pickup" | "drop" | "return" | "deliver"; piece: string; by: string | null; pos: Vec3 | null; delivered: number }
-  | { v: 1; t: "correction"; p: Vec3; yaw: number; posture: Posture; reason: string }
-  | { v: 1; t: "results"; results: Results; outcome: Outcome }
-  | { v: 1; t: "error"; code: ErrorCode; params?: Record<string, unknown> }
-  | { v: 1; t: "notice"; code: string; params?: Record<string, string | number> }
-  | { v: 1; t: "poof"; id: string; pos: Vec3; into: PropKind | null }
+  | { v: 2; t: "roomState"; now: number; room: RoomView }
+  | { v: 2; t: "phase"; phase: Phase; endsAt: number | null; roundId: number | null; now: number }
+  | { v: 2; t: "snapshot"; at: number; players: SnapPlayer[]; cheese: CheeseView[] }
+  | { v: 2; t: "resync" }
+  | { v: 2; t: "swing"; seeker: string; startAt: number; yaw: number; resolveAt: number }
+  | { v: 2; t: "caught"; ids: string[]; names: string[]; remaining: number; pos: Vec3[] | null; carrier: boolean }
+  | { v: 2; t: "objectEvent"; id: string; anim: PrankAnim; startAt: number }
+  | { v: 2; t: "cheeseEvent"; kind: "spawn" | "pickup" | "drop" | "return" | "deliver"; piece: string; by: string | null; pos: Vec3 | null; delivered: number }
+  | { v: 2; t: "correction"; p: Vec3; yaw: number; posture: Posture; reason: string }
+  | { v: 2; t: "results"; results: Results; outcome: Outcome }
+  | { v: 2; t: "error"; code: ErrorCode; params?: Record<string, unknown> }
+  | { v: 2; t: "notice"; code: string; params?: Record<string, string | number> }
+  | { v: 2; t: "poof"; id: string; pos: Vec3; into: PropKind | null }
   | {
-      v: 1;
+      v: 2;
       t: "itemEvent";
       kind: "trapPlaced" | "trapTriggered" | "trapDisarmed" | "trapGone" | "popperThrown" | "popperPopped";
       id: string;
@@ -161,7 +161,7 @@ export type ServerMsg =
       landAt?: number;
       target?: string;
     }
-  | { v: 1; t: "reveal"; ids: string[]; pos: Vec3[]; until: number };
+  | { v: 2; t: "reveal"; ids: string[]; pos: Vec3[]; until: number };
 
 /** WebSocket close codes. */
 export const CLOSE = {
@@ -178,8 +178,8 @@ export const MAX_ABS_NUMBER = 1000;
 const num = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x) && Math.abs(x) <= MAX_ABS_NUMBER;
 const str = (x: unknown, max = 64): x is string => typeof x === "string" && x.length <= max;
 const vec3 = (x: unknown): x is Vec3 => Array.isArray(x) && x.length === 3 && x.every(num);
-// 1 was "crouching" before remove-crouch; a stale client may still send it, read as standing.
-const posture = (x: unknown): x is Posture | 1 => x === 0 || x === 1 || x === 2;
+// 1 was "crouching" before remove-crouch (protocol v1); v2 clients never send it.
+const posture = (x: unknown): x is Posture => x === 0 || x === 2;
 const item = (x: unknown): x is ItemKind => typeof x === "string" && (ITEM_KINDS as readonly string[]).includes(x);
 
 export type ParseResult = { ok: true; msg: ClientMsg } | { ok: false; error: "version" | "malformed" };
@@ -200,12 +200,12 @@ export function parseClientMsg(raw: unknown): ParseResult {
   switch (o.t) {
     case "join":
       if (!str(o.name, 64) || !num(o.color) || (o.ticket !== undefined && !str(o.ticket, 128))) return bad;
-      return ok({ v: 1, t: "join", name: o.name, color: o.color, ...(o.ticket !== undefined ? { ticket: o.ticket as string } : {}) });
+      return ok({ v: 2, t: "join", name: o.name, color: o.color, ...(o.ticket !== undefined ? { ticket: o.ticket as string } : {}) });
     case "rejoin":
-      return str(o.token, 128) && o.token.length > 0 ? ok({ v: 1, t: "rejoin", token: o.token }) : bad;
+      return str(o.token, 128) && o.token.length > 0 ? ok({ v: 2, t: "rejoin", token: o.token }) : bad;
     case "setProfile":
       if ((o.name !== undefined && !str(o.name, 64)) || (o.color !== undefined && !num(o.color))) return bad;
-      return ok({ v: 1, t: "setProfile", ...(o.name !== undefined ? { name: o.name as string } : {}), ...(o.color !== undefined ? { color: o.color as number } : {}) });
+      return ok({ v: 2, t: "setProfile", ...(o.name !== undefined ? { name: o.name as string } : {}), ...(o.color !== undefined ? { color: o.color as number } : {}) });
     case "start":
     case "nextRound":
     case "toLobby":
@@ -215,18 +215,18 @@ export function parseClientMsg(raw: unknown): ParseResult {
     case "takeCancel":
     case "takeCommit":
     case "dropCheese":
-      return ok({ v: 1, t: o.t } as ClientMsg);
+      return ok({ v: 2, t: o.t } as ClientMsg);
     case "move":
       if (!vec3(o.p) || !num(o.yaw) || !num(o.pitch) || !posture(o.posture)) return bad;
-      return ok({ v: 1, t: "move", p: o.p, yaw: wrapAngle(o.yaw), pitch: clampPitch(o.pitch), posture: o.posture === 1 ? 0 : o.posture, ...(o.resync === true ? { resync: true } : {}) });
+      return ok({ v: 2, t: "move", p: o.p, yaw: wrapAngle(o.yaw), pitch: clampPitch(o.pitch), posture: o.posture, ...(o.resync === true ? { resync: true } : {}) });
     case "swingStart":
-      return num(o.yaw) ? ok({ v: 1, t: "swingStart", yaw: wrapAngle(o.yaw) }) : bad;
+      return num(o.yaw) ? ok({ v: 2, t: "swingStart", yaw: wrapAngle(o.yaw) }) : bad;
     case "takeStart":
-      return str(o.piece, 32) ? ok({ v: 1, t: "takeStart", piece: o.piece }) : bad;
+      return str(o.piece, 32) ? ok({ v: 2, t: "takeStart", piece: o.piece }) : bad;
     case "buy":
-      return item(o.item) ? ok({ v: 1, t: "buy", item: o.item }) : bad;
+      return item(o.item) ? ok({ v: 2, t: "buy", item: o.item }) : bad;
     case "useItem":
-      return item(o.item) && num(o.yaw) && num(o.pitch) ? ok({ v: 1, t: "useItem", item: o.item, yaw: wrapAngle(o.yaw), pitch: clampPitch(o.pitch) }) : bad;
+      return item(o.item) && num(o.yaw) && num(o.pitch) ? ok({ v: 2, t: "useItem", item: o.item, yaw: wrapAngle(o.yaw), pitch: clampPitch(o.pitch) }) : bad;
     default:
       return bad;
   }

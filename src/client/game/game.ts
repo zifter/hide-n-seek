@@ -463,7 +463,7 @@ export class Game {
     if (force) this.uploader.force();
     if (!this.hasPosition && !force) return;
     if (this.uploader.shouldSend(now, key)) {
-      this.deps.send({ v: 1, t: "move", p: [s.pos[0], s.pos[1], s.pos[2]], yaw: this.me.yaw, pitch: this.me.pitch, posture: s.posture, ...(force ? { resync: true } : {}) });
+      this.deps.send({ v: 2, t: "move", p: [s.pos[0], s.pos[1], s.pos[2]], yaw: this.me.yaw, pitch: this.me.pitch, posture: s.posture, ...(force ? { resync: true } : {}) });
     }
   }
 
@@ -519,19 +519,19 @@ export class Game {
     if (!this.paused && this.isPlaying()) {
       if (edges.has("net") && role === "seeker" && this.room?.phase === "seeking" && now - this.lastSwingAt > 300 && serverNow >= (self?.swingReadyAt ?? 0)) {
         this.lastSwingAt = now;
-        this.deps.send({ v: 1, t: "swingStart", yaw: this.me.yaw });
+        this.deps.send({ v: 2, t: "swingStart", yaw: this.me.yaw });
       }
       if (edges.has("transform") && role === "hider") {
-        if (disguised) this.deps.send({ v: 1, t: "undisguise" });
+        if (disguised) this.deps.send({ v: 2, t: "undisguise" });
         else {
           const prop = nearestProp(this.map, this.me.state.pos);
           if (!prop) this.showHint(t("hint.nothingNear"));
           else if (carrying) this.showHint(t("hint.carrying"));
           else if (disguiseOverlaps(this.map, prop.kind, this.me.state.pos, this.me.yaw, [])) this.showHint(t("hint.noRoom"));
-          else this.deps.send({ v: 1, t: "disguise" });
+          else this.deps.send({ v: 2, t: "disguise" });
         }
       }
-      if (edges.has("prank") && role === "ghost") this.deps.send({ v: 1, t: "prank" });
+      if (edges.has("prank") && role === "ghost") this.deps.send({ v: 2, t: "prank" });
     }
     this.contextHint = "";
     for (const p of this.deps.plugins ?? []) p.frame?.(dt, edges as Set<string>, itemSelect);

@@ -5,7 +5,8 @@
 - [x] 1.1 Remove the crouch height, crouch speed and crouching posture (`BodyDims`, `MOVE`, `Posture`), the crouch input and forced crouch in `stepWalker`, and the posture argument of `bodyHeight`, `netOrigin` and the sweep; verify `test/shared/physics.test.ts` (a gap lower than the mouse blocks it, a 0.45 m gap lets a mouse in and keeps the seeker out), `test/shared/los.test.ts`, `npm run typecheck`
 - [x] 1.2 One walking speed in the server speed check; verify `test/shared/movement.test.ts`
 - [x] 1.3 Disguised body = mouse body; verify `test/shared/disguise.test.ts` (a disguise cannot slide under a gap lower than the mouse, and where it stops a mouse fits)
-- [x] 1.4 Movement upload posture standing or airborne; the old value 1 is read as standing; verify `test/shared/protocol.test.ts`
+- [x] 1.4 Protocol v2: posture standing or airborne, the old value 1 is malformed, v1 messages (including moves on an open socket) close with 4002 "reload"; verify `test/shared/protocol.test.ts` and `test/worker/room.test.ts` (an open v1 seeker socket walking crouched under the MVP table is closed and none of its ten moves is applied)
+- [x] 1.5 Restore repairs old state: postures normalized, seeker and hider positions that do not fit moved to the nearest free place (`src/shared/pose.ts`); verify `test/engine/restore.test.ts` (a crouched seeker under the MVP table is moved next to it, posture 1 in checkpoint, attachment and disconnect state is normalized, no snapshot carries it)
 
 ## 2. Level format, validator and levels
 

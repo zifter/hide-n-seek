@@ -76,7 +76,7 @@ describe("Room storage and the single alarm (design D2)", () => {
       const start = room.engine.vol.pos[hider]!.pos;
       for (let i = 0; i < 1000; i++) {
         T += 10;
-        room.engine.handle(T, hider, { v: 1, t: "move", p: [start[0], start[1], start[2] + (i % 2 ? 0.02 : 0)], yaw: 0, pitch: 0, posture: 0 });
+        room.engine.handle(T, hider, { v: 2, t: "move", p: [start[0], start[1], start[2] + (i % 2 ? 0.02 : 0)], yaw: 0, pitch: 0, posture: 0 });
         await room.commit(T);
         if (i % 10 === 0) await room.onTick();
       }
@@ -126,6 +126,21 @@ describe("sessions over real sockets", () => {
     const c = await connect(code);
     c.ws.send(JSON.stringify({ v: 9, t: "join", name: "x", color: 0 }));
     expect(await c.waitClosed()).toEqual({ code: 4002, reason: "reload" });
+  });
+
+  it("an already open socket of a protocol v1 client (crouch physics) is closed on its first move; the move is not applied", async () => {
+    const { code, players } = await lobby(2);
+    players[0]!.c.send({ t: "start" });
+    await players[1]!.c.wait("phase");
+    const s0 = (await stored(code))!;
+    const stale = players.find((p) => p.id === s0.round!.seekerId)!;
+    const posOf = () => inRoom(code, (r) => structuredClone(r.engine.vol.pos[stale.id]?.pos ?? null));
+    const before = await posOf();
+    expect(before).not.toBeNull();
+    // A v1 client (before remove-crouch) walking crouched under the MVP kitchen table.
+    for (let i = 0; i < 10; i++) stale.c.ws.send(JSON.stringify({ v: 1, t: "move", p: [-5, 0, -4.5 - i * 0.1], yaw: 0, pitch: 0, posture: 1 }));
+    expect(await stale.c.waitClosed()).toEqual({ code: 4002, reason: "reload" });
+    expect(await posOf()).toEqual(before);
   });
 
   it("exactly one snapshot loop after start, wake and rejoin", async () => {

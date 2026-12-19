@@ -58,7 +58,7 @@ function setup(token?: string) {
   return { gs, sockets, session, states, msgs, advance, setNow: (n: number) => (now = n), getNow: () => now };
 }
 
-const welcome = (token = "tok", now = 5000) => ({ v: 1, t: "welcome", you: { id: "p1", token }, now, room: {} as never, seed: null, objects: [], cheese: [], traps: [] }) as unknown as ServerMsg;
+const welcome = (token = "tok", now = 5000) => ({ v: 2, t: "welcome", you: { id: "p1", token }, now, room: {} as never, seed: null, objects: [], cheese: [], traps: [] }) as unknown as ServerMsg;
 
 describe("GameSocket", () => {
   it("joins fresh without a token, stores the token and drops the ticket", () => {
@@ -66,7 +66,7 @@ describe("GameSocket", () => {
     session.setTicket("ABCD", "tkt");
     gs.start({ name: "Masha", color: 2 });
     sockets[0]!.open();
-    expect(sockets[0]!.sent[0]).toEqual({ v: 1, t: "join", name: "Masha", color: 2, ticket: "tkt" });
+    expect(sockets[0]!.sent[0]).toEqual({ v: 2, t: "join", name: "Masha", color: 2, ticket: "tkt" });
     sockets[0]!.recv(welcome("secret"));
     expect(session.token("ABCD")).toBe("secret");
     expect(session.ticket("ABCD")).toBeNull();
@@ -77,7 +77,7 @@ describe("GameSocket", () => {
     const { gs, sockets } = setup("tok");
     gs.start({ name: "Masha", color: 2 });
     sockets[0]!.open();
-    expect(sockets[0]!.sent[0]).toEqual({ v: 1, t: "rejoin", token: "tok" });
+    expect(sockets[0]!.sent[0]).toEqual({ v: 2, t: "rejoin", token: "tok" });
   });
 
   it("reconnects with backoff using the token, shows reconnecting, hides it after the welcome", () => {
@@ -90,7 +90,7 @@ describe("GameSocket", () => {
     advance(BACKOFF_MS[0]!);
     expect(sockets).toHaveLength(2);
     sockets[1]!.open();
-    expect(sockets[1]!.sent[0]).toEqual({ v: 1, t: "rejoin", token: "tok" });
+    expect(sockets[1]!.sent[0]).toEqual({ v: 2, t: "rejoin", token: "tok" });
     sockets[1]!.recv(welcome(""));
     expect(states).toEqual(["open", "reconnecting", "open"]);
   });
@@ -119,7 +119,7 @@ describe("GameSocket", () => {
     expect(sockets).toHaveLength(1);
     gs.playHere();
     sockets[1]!.open();
-    expect(sockets[1]!.sent[0]).toEqual({ v: 1, t: "rejoin", token: "tok" });
+    expect(sockets[1]!.sent[0]).toEqual({ v: 2, t: "rejoin", token: "tok" });
   });
 
   it("4002 asks for a reload; an expired slot forgets the token", () => {
@@ -131,7 +131,7 @@ describe("GameSocket", () => {
     const b = setup("old");
     b.gs.start(null);
     b.sockets[0]!.open();
-    b.sockets[0]!.recv({ v: 1, t: "error", code: "bad_token" });
+    b.sockets[0]!.recv({ v: 2, t: "error", code: "bad_token" });
     expect(b.gs.state).toBe("expired");
     expect(b.session.token("ABCD")).toBeNull();
   });
@@ -143,7 +143,7 @@ describe("GameSocket", () => {
     setNow(1000);
     sockets[0]!.recv(welcome("tok", 61_000)); // server ahead by ~60 s
     setNow(1100);
-    sockets[0]!.recv({ v: 1, t: "snapshot", at: 61_090, players: [], cheese: [] }); // 10 ms latency
+    sockets[0]!.recv({ v: 2, t: "snapshot", at: 61_090, players: [], cheese: [] }); // 10 ms latency
     expect(gs.clock.offset).toBe(60_000);
     expect(gs.clock.serverNow(2000)).toBe(62_000);
   });

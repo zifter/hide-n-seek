@@ -34,7 +34,7 @@ export function shopPanel(room: RoomView, send: (m: ClientMsg) => void, title?: 
         { class: "shop-item" },
         h("div", {}, h("strong", { text: t(`item.${k}` as MessageKey) }), h("div", { class: "muted small", text: t(`item.${k}.desc` as MessageKey) })),
         h("span", { class: "muted", text: t("shop.limit", { n, max: limit }) }),
-        h("button", { type: "button", class: "primary", disabled: !can, onclick: () => send({ v: 1, t: "buy", item: k }), text: t("shop.buy", { price }) + (leader ? ` · ${t("shop.leaderPrice")}` : "") }),
+        h("button", { type: "button", class: "primary", disabled: !can, onclick: () => send({ v: 2, t: "buy", item: k }), text: t("shop.buy", { price }) + (leader ? ` · ${t("shop.leaderPrice")}` : "") }),
       ),
     );
   }

@@ -16,9 +16,11 @@ one mouse body: a mouse either fits somewhere or it does not.
   crouch speed, crouched heights and the stand-up-only-with-headroom rule are gone.
 - **Disguise**: a disguised hider moves with the mouse body (not a crouched one), so returning to
   mouse form always fits where the disguise went.
-- **Netcode**: the movement upload's posture is standing or airborne. The wire values stay the same
-  (0 standing, 2 airborne); a stale client that still sends the old crouching value 1 is read as
-  standing instead of being rejected.
+- **Netcode**: protocol version 2. The movement upload's posture is standing or airborne (wire
+  values 0 and 2 unchanged; the old crouching value 1 is malformed). A client still running the
+  crouch physics (v1) is closed with "reload" on its next message, including already open sockets.
+  State restored from before the update is repaired: postures normalized, bodies that no longer
+  fit moved to the nearest free place.
 - **Bots**: seeker and mouse brains never crouch; perception counts every body at its one height
   (the 0.7 crouched size factor is gone); the planner has no crouch move cost.
 - **Level format and validator**: the nav move `crouch` is removed (`walk`, `jump`, `drop`); free
