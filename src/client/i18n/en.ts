@@ -71,6 +71,7 @@ export const en = {
   "notice.caught": "{names} caught! {n} left",
   "notice.caughtYou": "You were caught!",
   "notice.delivered": "{name} delivered cheese: {n} of {of}",
+  "notice.deliveredAnon": "Cheese delivered: {n} of {of}",
   "notice.pickup": "{name} took cheese",
   "notice.cheeseDropped": "Cheese dropped",
   "notice.refund": "Refunded {coins} coins",

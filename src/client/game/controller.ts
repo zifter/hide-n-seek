@@ -1,5 +1,6 @@
 // Local player controller: own movement simulated with the shared physics (design D5).
 import { BODY, CHEESE, DISGUISE, MOVE, Posture } from "../../shared/constants";
+import { wrapAngle } from "../../shared/angle";
 import { DISGUISED_DIMS } from "../../shared/disguise";
 import type { Box, GameMap, Vec3 } from "../../shared/map";
 import { stepGhost, stepWalker, type WalkerState } from "../../shared/physics";
@@ -32,7 +33,8 @@ export class LocalPlayer {
   }
 
   look(dYaw: number, dPitch: number): void {
-    this.yaw += dYaw;
+    // Keep yaw in [-PI, PI): the server rejects |yaw| > 1000 rad, which endless turning would reach.
+    this.yaw = wrapAngle(this.yaw + dYaw);
     this.pitch = Math.max(-1.45, Math.min(1.45, this.pitch + dPitch));
   }
 
