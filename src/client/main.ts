@@ -1,4 +1,4 @@
 import "./style.css";
-import { startSlice } from "./slice";
+import { startDebug } from "./debug";
 
-startSlice(document.getElementById("app")!);
+void startDebug(document.getElementById("app")!);
