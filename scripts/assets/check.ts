@@ -84,6 +84,11 @@ export function checkAssets(paths: CheckPaths = DEFAULT_PATHS): string[] {
         for (const ext of ["gltf", "bin"]) {
           if (!entry.inputs.some((i) => i.pack === catalog.packs[prefix] && String(i.file) === `${pack?.base ?? ""}${model}.${ext}`)) errors.push(`public/assets/${f}: part ${part} has no evidence for ${model}.${ext}`);
         }
+        // Texture dependencies: the KayKit models share their pack's palette textures, so every
+        // locked texture of a pack a part comes from must be listed too.
+        for (const tex of Object.keys(pack?.files ?? {}).filter((x) => /\.(png|jpe?g|webp|ktx2)$/i.test(x))) {
+          if (!entry.inputs.some((i) => i.pack === catalog.packs[prefix] && String(i.file) === `${pack!.base}${tex}`)) errors.push(`public/assets/${f}: part ${part} has no evidence for its texture ${tex}`);
+        }
       }
     }
     for (const input of entry.inputs ?? []) {

@@ -157,3 +157,22 @@ describe("last-human grace (review finding 5)", () => {
     back.ws.close();
   });
 });
+
+describe("room instrumentation counters (review finding 3)", () => {
+  it("counts every socket message and tick cumulatively, past the 10,000-sample percentile window", async () => {
+    const { code } = await soloRoom("seeker", 1);
+    const r = await inRoom(code, async (room, st) => {
+      room.stopLoop();
+      const ws = st.getWebSockets()[0]!;
+      const m0 = (await room.timings()).messages.count;
+      for (let i = 0; i < 10_050; i++) await room.webSocketMessage(ws, "x");
+      for (let i = 0; i < 10_020; i++) {
+        T += 1;
+        await room.onTick();
+      }
+      return { t: await room.timings(), m0 };
+    });
+    expect(r.t.messages.count - r.m0).toBe(10_050);
+    expect(r.t.onTick.count).toBeGreaterThanOrEqual(10_020);
+  }, 120_000);
+});

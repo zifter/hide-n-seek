@@ -72,6 +72,22 @@ describe("validator core (redesign-house-level 1.4, add-solo-bots 1.2)", () => {
     expect(issues.some((i) => /c1: \d+ cells a carrier can reach .* strand it/.test(i.message))).toBe(true);
   });
 
+  it("checks every pickup and every drop against every hole: floor pickups that cannot reach an upper hole fail", () => {
+    const def = baseLevel();
+    // Cheese at the edge of a 0.45 m ledge; a second hole on the ledge. Ledge pickups reach both
+    // holes (the floor one by dropping); floor pickups cannot step 0.45 m up to the ledge hole.
+    def.instances.push(block("ledge", [2, 2, 4, 4], [0, 0.45]));
+    const c = def.spots.find((x) => x.id === "c1")!;
+    c.pos = [2.05, 0.45, 3];
+    def.nav.nodes.find((n) => n.id === "n_c")!.pos = [2.05, 0.45, 3];
+    def.spots.push({ id: "hole2", kind: "hole", zone: "room", pos: [3.6, 0.45, 3.6], node: "n_hole2" });
+    def.nav.nodes.push({ id: "n_hole2", pos: [3.6, 0.45, 3.6], zone: "room" });
+    const issues = rules(def).filter((i) => i.check === "carry");
+    expect(issues.some((i) => /c1: a carrier picking up at \([01]\.\d+, 0\.00, \d\.\d+\) cannot reach hole2/.test(i.message))).toBe(true);
+    expect(issues.some((i) => /c1: \d+ cells a carrier can reach from a pickup cannot reach hole2/.test(i.message))).toBe(true);
+    expect(issues.some((i) => /cannot reach hole\b(?!2)/.test(i.message))).toBe(false);
+  });
+
   it("does not bridge a gap without physics: a carrier cannot drop across 0.6 m onto a higher hole platform", () => {
     const def = baseLevel();
     // Cheese on platform A (0.6 m); the hole on platform C (0.4 m, too high to step onto) 0.6 m away.
@@ -85,16 +101,29 @@ describe("validator core (redesign-house-level 1.4, add-solo-bots 1.2)", () => {
     expect(rules(def).some((i) => i.check === "carry" && /c1: no carrier route to hole/.test(i.message))).toBe(true);
   });
 
-  it("sweeps every disguise pose (all samples, yaws every 45 degrees), not only the cell centre at yaw 0", () => {
+  it("reports a miss that only shows at a corner 1 mm behind an occlusion edge (exact samples, no rounding)", () => {
     const def = baseLevel();
-    // A 0.36 m slot along z between the west wall and a tall block, 4 m deep; the seeker cannot enter.
-    def.instances.push(block("tall", [0.46, 0.1, 1.2, 4.5], [0, 1.4]));
-    const issues = rules(def).filter((i) => i.check === "catchability");
-    expect(issues.length).toBe(1);
-    for (const yaw of [0, 45, 90, 135]) expect(issues[0]!.message).toMatch(new RegExp(`prop:slipper@${yaw} \\d+`));
-    const n = (yaw: number) => Number(new RegExp(`prop:slipper@${yaw} (\\d+)`).exec(issues[0]!.message)![1]);
-    // More slipper poses than cells: the inset corners are swept too.
-    expect(n(0) + n(45) + n(90) + n(135)).toBeGreaterThan(Number(/prop:jar@0 (\d+)/.exec(issues[0]!.message)![1]) * 4 - 1);
+    const H = 2.8;
+    // The seeker is held in a 1 mm lane (x 3.9985-3.9995) aligned with post A's west edge (x 4.0)
+    // and looks north through a 0.1 m slit between posts B and A. Behind the posts a 3 mm mouse
+    // lane (x 3.9985-4.0015) is split at x = 4.0: the corners 0.75 mm west of the edge are seen
+    // through the slit, the corners 0.75 mm east of it are hidden by post A. Rounded to 5 mm the
+    // two merge and only the visible one would be tested.
+    def.instances.push(
+      block("postA", [4.0, 1.85, 4.6, 2.6], [0, H]),
+      block("postB", [3.3, 1.85, 3.9, 2.6], [0, H]),
+      block("seekW", [3.2, 2.6, 3.7485, 7.9], [0, H]),
+      block("seekE", [4.2495, 2.6, 4.8, 7.9], [0, H]),
+      block("mouseW", [3.5, 1.24, 3.8385, 1.85], [0, H]),
+      block("mouseE", [4.1615, 1.24, 4.5, 1.85], [0, H]),
+      block("mouseN", [3.5, 1.0, 4.5, 1.24], [0, H]),
+    );
+    def.spots.find((x) => x.kind === "seekerSpawn")!.pos = [3.999, 0, 3.0];
+    def.spots.find((x) => x.kind === "hiderSpawn")!.pos = [3.99925, 0, 1.5];
+    const issue = rules(def).find((i) => i.check === "catchability");
+    expect(issue).toBeDefined();
+    expect(issue!.message).toMatch(/crouched 3, standing 3/);
+    expect(issue!.message).toMatch(/crouched at \(4\.00, 0\.00, 1\.\d\d\)/);
   });
 
   describe("bot contract checks, one broken fixture per check (add-solo-bots D4)", () => {

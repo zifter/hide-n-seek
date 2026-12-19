@@ -303,10 +303,11 @@ export function levelRules(def: LevelDef, tier: TierId, map: GameMap, limits: Le
   }
 
   {
-    // Coincident samples (shared cell corners) are tested once.
+    // Exactly coincident samples are tested once. Corners of neighbouring cells are inset 1 mm on
+    // either side of a split line (often an occlusion edge), so they are distinct samples.
     const seen = new Set<string>();
     const kept = hiderSamples.filter((h) => {
-      const k = `${h.body}|${Math.round((h.yaw ?? 0) * 100)}|${Math.round(h.pos[0] * 200)}|${Math.round(h.pos[1] * 200)}|${Math.round(h.pos[2] * 200)}`;
+      const k = `${h.body}|${h.yaw ?? 0}|${h.pos[0]}|${h.pos[1]}|${h.pos[2]}`;
       if (seen.has(k)) return false;
       seen.add(k);
       return true;
@@ -465,10 +466,13 @@ export function levelRules(def: LevelDef, tier: TierId, map: GameMap, limits: Le
         perHole[h.id] = Math.round(best * 10) / 10;
         if (!Number.isFinite(best)) issues.push({ check: "carry", tier, message: `${c.id}: no carrier route to ${h.id}` });
       }
-      // Every pickup on its own.
+      // Every pickup on its own, against every hole (D3: both holes reachable from every pickup).
       let nearest = Infinity;
       let worst = -Infinity;
       for (const [id, off] of pickups) {
+        for (const h of holes) {
+          if (Number.isFinite(nearestFrom(id)) && !Number.isFinite(toHole.get(h.id)![id]!)) issues.push({ check: "carry", tier, message: `${c.id}: a carrier picking up at ${where(id)} cannot reach ${h.id}` });
+        }
         const d = nearestFrom(id) + off;
         if (!Number.isFinite(d)) {
           issues.push({ check: "carry", tier, message: `${c.id}: a carrier picking up at ${where(id)} cannot reach any hole` });
@@ -484,6 +488,11 @@ export function levelRules(def: LevelDef, tier: TierId, map: GameMap, limits: Le
       while (q.length) for (const e of carrierAdj.out[q.pop()!]!) if (!reach.has(e.to)) reach.add(e.to), q.push(e.to);
       const stranded = [...reach].filter((id) => !Number.isFinite(nearestFrom(id)));
       if (stranded.length) issues.push({ check: "carry", tier, message: `${c.id}: ${stranded.length} cells a carrier can reach (by walking or dropping) strand it with no route to a hole, e.g. ${where(stranded[0]!)}` });
+      // Every edge a carrier may drop from (every cell it can reach) must still reach every hole.
+      for (const h of holes) {
+        const cut = [...reach].filter((id) => Number.isFinite(nearestFrom(id)) && !Number.isFinite(toHole.get(h.id)![id]!));
+        if (cut.length) issues.push({ check: "carry", tier, message: `${c.id}: ${cut.length} cells a carrier can reach from a pickup cannot reach ${h.id}, e.g. ${where(cut[0]!)}` });
+      }
       carry[c.id] = { nearest: Math.round(nearest * 10) / 10, worst: Math.round(worst * 10) / 10, perHole };
     }
   }

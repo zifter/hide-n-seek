@@ -98,4 +98,12 @@ describe("assets:check, the license evidence chain (rich-house-art 1.2)", () => 
     expect(out).toMatch(/lists no steps/);
     expect(out).toMatch(/lists no tool versions/);
   });
+
+  it("fails when the texture inputs are missing (review finding 5)", () => {
+    const p = fixture();
+    glbEntry(p, (e) => (e.inputs = e.inputs.filter((i: { file?: string }) => !String(i.file ?? "").endsWith(".png"))));
+    const out = checkAssets(p).join("\n");
+    expect(out).toMatch(/has no evidence for its texture restaurantbits_texture\.png/);
+    expect(out).toMatch(/has no evidence for its texture furniturebits_texture\.png/);
+  });
 });

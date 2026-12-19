@@ -109,13 +109,13 @@ export class Room extends DurableObject<Env> {
     };
     const sorted = [...e.tickMs].sort((a, b) => a - b);
     const q = (f: number) => pct(sorted, f);
-    const sum = (a: number[]) => a.reduce((x, y) => x + y, 0);
     return {
       ticks: sorted.length,
       tickMedianMs: q(0.5),
       tickP99Ms: q(0.99),
-      onTick: { count: this.onTickMs.length, medianMs: pct(this.onTickMs, 0.5), p99Ms: pct(this.onTickMs, 0.99), totalMs: sum(this.onTickMs) },
-      messages: { count: this.messageMs.length, medianMs: pct(this.messageMs, 0.5), p99Ms: pct(this.messageMs, 0.99), totalMs: sum(this.messageMs) },
+      // Counts and totals are cumulative; percentiles come from the last 10,000 samples.
+      onTick: { count: this.onTickStats.count, totalMs: this.onTickStats.totalMs, medianMs: pct(this.onTickMs, 0.5), p99Ms: pct(this.onTickMs, 0.99) },
+      messages: { count: this.messageStats.count, totalMs: this.messageStats.totalMs, medianMs: pct(this.messageMs, 0.5), p99Ms: pct(this.messageMs, 0.99) },
       stages: Object.fromEntries([...e.timings].map(([k, v]) => [k, { ...v, avgMs: v.count ? v.totalMs / v.count : 0 }])),
       bots: e.state?.players.filter((p) => p.bot).length ?? 0,
       writes: { ...this.writes },
@@ -146,7 +146,10 @@ export class Room extends DurableObject<Env> {
     try {
       await this.onMessage(ws, data);
     } finally {
-      this.messageMs.push(performance.now() - t0);
+      const ms = performance.now() - t0;
+      this.messageStats.count++;
+      this.messageStats.totalMs += ms;
+      this.messageMs.push(ms);
       if (this.messageMs.length > 10_000) this.messageMs.splice(0, this.messageMs.length - 10_000);
     }
   }
@@ -241,13 +244,27 @@ export class Room extends DurableObject<Env> {
     this.engine.tick(now);
     await this.commit(now);
     // The whole tick as the platform runs it: engine, storage, alarm and every socket send.
-    this.onTickMs.push(performance.now() - t0);
+    const ms = performance.now() - t0;
+    this.onTickStats.count++;
+    this.onTickStats.totalMs += ms;
+    this.onTickMs.push(ms);
     if (this.onTickMs.length > 10_000) this.onTickMs.splice(0, this.onTickMs.length - 10_000);
   }
 
   /** Whole onTick durations (ms) and socket message handling durations (instrumentation). */
   onTickMs: number[] = [];
   messageMs: number[] = [];
+  /** Cumulative counters (never truncated). */
+  onTickStats = { count: 0, totalMs: 0 };
+  messageStats = { count: 0, totalMs: 0 };
+
+  /** Clears the instrumentation (benchmarks). */
+  resetInstrumentation(): void {
+    this.onTickMs = [];
+    this.messageMs = [];
+    this.onTickStats = { count: 0, totalMs: 0 };
+    this.messageStats = { count: 0, totalMs: 0 };
+  }
 
   private armTimer(now: number): void {
     const at = this.engine.nextTimerAt();
