@@ -4,91 +4,10 @@
 // bottom centre at the origin, front facing +z. Deterministic.
 import { instanceBoxes } from "../../src/shared/level/compile";
 
-type V3 = [number, number, number];
+import { HOUSE_GENERATED } from "./generate-house";
+import { Builder, hex, type GenMesh, type V3 } from "./mesh";
 
-export interface GenMesh {
-  positions: number[];
-  normals: number[];
-  colors: number[];
-  indices: number[];
-  /** Emissive parts (lamp bulb) are a separate mesh. */
-  emissive?: boolean;
-}
-
-const hex = (c: number): V3 => {
-  const f = (v: number) => {
-    const s = v / 255;
-    return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; // sRGB -> linear (glTF vertex colors are linear)
-  };
-  return [f((c >> 16) & 255), f((c >> 8) & 255), f(c & 255)];
-};
-
-class Builder {
-  m: GenMesh = { positions: [], normals: [], colors: [], indices: [] };
-  private v(p: V3, n: V3, c: V3): number {
-    const i = this.m.positions.length / 3;
-    this.m.positions.push(...p);
-    this.m.normals.push(...n);
-    this.m.colors.push(c[0], c[1], c[2], 1);
-    return i;
-  }
-  quad(a: V3, b: V3, c: V3, d: V3, n: V3, col: V3): void {
-    const i = this.v(a, n, col), j = this.v(b, n, col), k = this.v(c, n, col), l = this.v(d, n, col);
-    this.m.indices.push(i, j, k, i, k, l);
-  }
-  box(min: V3, max: V3, col: number | ((face: string) => number)): void {
-    const [x0, y0, z0] = min;
-    const [x1, y1, z1] = max;
-    const c = (f: string) => hex(typeof col === "number" ? col : col(f));
-    this.quad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], [0, 0, 1], c("front"));
-    this.quad([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], [0, 0, -1], c("back"));
-    this.quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], [-1, 0, 0], c("left"));
-    this.quad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [1, 0, 0], c("right"));
-    this.quad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], [0, 1, 0], c("top"));
-    this.quad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], [0, -1, 0], c("bottom"));
-  }
-  /** Cylinder (or frustum) around y; colour per ring band via `col(t)` with t in [0,1] of height. */
-  cylinder(cx: number, cz: number, y0: number, y1: number, r0: number, r1: number, seg: number, col: number | ((t: number, a: number) => number), bands = 1, caps = true): void {
-    const c = (t: number, a: number) => hex(typeof col === "number" ? col : col(t, a));
-    for (let b = 0; b < bands; b++) {
-      const ta = b / bands;
-      const tb = (b + 1) / bands;
-      const ya = y0 + (y1 - y0) * ta;
-      const yb = y0 + (y1 - y0) * tb;
-      const ra = r0 + (r1 - r0) * ta;
-      const rb = r0 + (r1 - r0) * tb;
-      for (let i = 0; i < seg; i++) {
-        const a0 = (i / seg) * Math.PI * 2;
-        const a1 = ((i + 1) / seg) * Math.PI * 2;
-        const am = (a0 + a1) / 2;
-        const n: V3 = [Math.sin(am), (r0 - r1) / Math.max(1e-6, y1 - y0) * 0.5, Math.cos(am)];
-        const l = Math.hypot(...n);
-        const col0 = c((ta + tb) / 2, am);
-        this.quad([cx + Math.sin(a0) * ra, ya, cz + Math.cos(a0) * ra], [cx + Math.sin(a1) * ra, ya, cz + Math.cos(a1) * ra], [cx + Math.sin(a1) * rb, yb, cz + Math.cos(a1) * rb], [cx + Math.sin(a0) * rb, yb, cz + Math.cos(a0) * rb], [n[0] / l, n[1] / l, n[2] / l], col0);
-      }
-    }
-    if (caps) {
-      for (const [y, r, up] of [
-        [y1, r1, 1],
-        [y0, r0, -1],
-      ] as const) {
-        const col0 = c(up > 0 ? 1 : 0, 0);
-        const centre = this.vPublic([cx, y, cz], [0, up, 0], col0);
-        for (let i = 0; i < seg; i++) {
-          const a0 = (i / seg) * Math.PI * 2;
-          const a1 = ((i + 1) / seg) * Math.PI * 2;
-          const p0 = this.vPublic([cx + Math.sin(a0) * r, y, cz + Math.cos(a0) * r], [0, up, 0], col0);
-          const p1 = this.vPublic([cx + Math.sin(a1) * r, y, cz + Math.cos(a1) * r], [0, up, 0], col0);
-          if (up > 0) this.m.indices.push(centre, p0, p1);
-          else this.m.indices.push(centre, p1, p0);
-        }
-      }
-    }
-  }
-  vPublic(p: V3, n: V3, c: V3): number {
-    return this.v(p, n, c);
-  }
-}
+export type { GenMesh };
 
 const CREAM = 0xf3e6c8;
 const WOOD = 0xb07a45;
@@ -284,4 +203,7 @@ export const GENERATED: Record<string, () => GenMesh[]> = {
   "gen:mop_bucket": () => [mopBucket()],
   "gen:lamp_pendant": () => [lampShade(), lampBulb()],
   "gen:mouse_hole": () => [mouseHole()],
+  ...HOUSE_GENERATED,
 };
+
+export { GENERATOR_FILES } from "./lock";

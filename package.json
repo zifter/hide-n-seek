@@ -31,7 +31,8 @@
     "assets:check-level": "tsx scripts/assets/check-level.ts",
     "size:check": "tsx scripts/size-check.ts",
     "test:ui": "playwright test",
-    "bundle:check": "tsx scripts/bundle-check.ts"
+    "bundle:check": "tsx scripts/bundle-check.ts",
+    "art:shots": "tsx scripts/art-shots.ts"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "^1.72.3",

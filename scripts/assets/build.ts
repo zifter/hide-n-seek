@@ -19,7 +19,7 @@ import { canonicalJson } from "../../src/shared/level/hash";
 import { KITCHEN_PILOT } from "../../src/shared/level/kitchen-pilot";
 import type { Vec3 } from "../../src/shared/map";
 import { ambientOcclusion } from "./ao";
-import { GENERATED } from "./generate";
+import { GENERATED, GENERATOR_FILES } from "./generate";
 import { p, readLock, sha256, srcDir } from "./lock";
 import { decodePng, downscale, encodePng } from "./png";
 
@@ -233,7 +233,7 @@ export async function buildArt(): Promise<{ glb: Uint8Array; ao: Uint8Array; man
   };
   const manifestText = JSON.stringify(manifest, null, 1) + "\n";
   const genInputs = [
-    { generator: "scripts/assets/generate.ts", gitBlob: gitBlob("scripts/assets/generate.ts"), license: "MIT (own work)" },
+    ...GENERATOR_FILES.map((f) => ({ generator: f, gitBlob: gitBlob(f), license: "MIT (own work)" })),
     { generator: "scripts/assets/build.ts", gitBlob: gitBlob("scripts/assets/build.ts"), license: "MIT (own work)" },
     { generator: "scripts/assets/png.ts", gitBlob: gitBlob("scripts/assets/png.ts"), license: "MIT (own work)" },
   ];
@@ -271,7 +271,7 @@ export async function buildArt(): Promise<{ glb: Uint8Array; ao: Uint8Array; man
     "## Made in this repository",
     "",
     "- License: MIT (this repository's license)",
-    `- Models from \`scripts/assets/generate.ts\` (${Object.keys(GENERATED).join(", ")}) in \`${glbName}\`; the AO bake \`${aoName}\`.`,
+    `- Models from ${GENERATOR_FILES.map((f) => `\`${f}\``).join(", ")} (${Object.keys(GENERATED).join(", ")}) in \`${glbName}\`; the AO bake \`${aoName}\`.`,
     "- Characters (mouse, cat seeker, net) are built in code at runtime (`src/client/art/characters.ts`).",
     "",
   ].join("\n");
