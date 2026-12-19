@@ -270,3 +270,14 @@ describe("movement checks in the room", () => {
     expect(h.last(hider, "correction")!.p).toEqual(before);
   });
 });
+
+describe("late wake across several deadlines", () => {
+  it("one advance() past both the hiding and the seeking deadline ends the round without errors", () => {
+    const h = new Harness();
+    h.startWith(["a", "b", "c"]);
+    expect(() => h.advanceBy(10 * 60_000 - 1)).not.toThrow();
+    expect(h.s.phase).toBe("results");
+    expect(h.s.results!.outcome).toBe("hiders");
+    expect(h.e.vol.pieces).toEqual([]);
+  });
+});
