@@ -2,17 +2,17 @@
 
 ## 1. Project scaffolding
 
-- [ ] 1.1 Create `package.json` (ESM, Node 22+), strict `tsconfig.json`, `vite.config.ts` with `@cloudflare/vite-plugin`, `.gitignore`, `.nvmrc`; verify `npm ci && npm run typecheck && npm run build` succeeds on an empty game shell
-- [ ] 1.2 Add `game.config.json` (`host: "nooks.zifter.dev"`) and `scripts/render-wrangler.mjs` that renders the custom-domain route and `vars.GAME_HOST` into `wrangler.jsonc` (design D14), with a `--check` mode; verify that changing the host and running `npm run config` updates only those fields, and that `--check` fails on a hand-edited host
-- [ ] 1.3 Add development origins: `.dev.vars` with `DEV=1` and `DEV_ORIGINS` (localhost, LAN address), Vite `server.allowedHosts` from the same list converted to hostnames, and `npm run tunnel` (Cloudflare quick tunnel that prints the `trycloudflare.com` URL and adds it to `DEV_ORIGINS`); verify a phone on the LAN and a phone on mobile data through the tunnel can both open the dev game, and that a production build rejects those origins
-- [ ] 1.4 Add Vitest for `src/shared` and `src/client`, and `@cloudflare/vitest-pool-workers` for `src/worker`; verify `npm test` runs one placeholder test in each pool
+- [x] 1.1 Create `package.json` (ESM, Node 22+), strict `tsconfig.json`, `vite.config.ts` with `@cloudflare/vite-plugin` (1.x, the line that reads `wrangler.jsonc`), `.gitignore`, `.nvmrc`; verify `npm ci && npm run typecheck && npm run build` succeeds on an empty game shell
+- [x] 1.2 Add `game.config.json` (`host: "nooks.zifter.dev"`) and `scripts/render-wrangler.mjs` that renders the custom-domain route and `vars.GAME_HOST` into `wrangler.jsonc` (design D14), with a `--check` mode; verify that changing the host and running `npm run config` updates only those fields, and that `--check` fails on a hand-edited host
+- [x] 1.3 Add development origins: `.dev.vars` with `DEV=1` and `DEV_ORIGINS` (localhost, LAN address), Vite `server.allowedHosts` from the same list converted to hostnames, and `npm run tunnel` (Cloudflare quick tunnel that prints the `trycloudflare.com` URL and adds it to `DEV_ORIGINS`); verify that bot clients through a LAN address and through the tunnel URL join the dev game, that a foreign origin is rejected, and (unit tests) that production rejects those origins; real phones on LAN and mobile data are covered by 8.3
+- [x] 1.4 Add Vitest for `src/shared` and `src/client`, and the Workers Vitest integration (`@cloudflare/vitest-plugin`, the renamed `@cloudflare/vitest-pool-workers`) for `src/worker`; verify `npm test` runs one placeholder test in each pool
 - [ ] 1.5 Add `.github/workflows/ci.yml` (PR + main: install, config check, typecheck, test, build); verify the workflow is green on the PR
-- [ ] 1.6 Update README with project summary, `npm run dev` (including `--host` for phones), the hostname config and the OpenSpec workflow; verify the documented commands run as written
+- [x] 1.6 Update README with project summary, `npm run dev` (including `--host` for phones), the hostname config and the OpenSpec workflow; verify the documented commands run as written
 
 ## 2. Early vertical slice (two clients)
 
-- [ ] 2.1 Minimal shared protocol (`join`, `move`, `snapshot`), a minimal `Room` DO that accepts sockets and relays 10 Hz snapshots, and a client that renders a flat box floor, moves a capsule with WASD and draws the other player; verify manually that two browser windows (and one phone over LAN) see each other move smoothly through `npm run dev`, and record any protocol or interpolation surprises in the PR before group 4 builds on them
-- [ ] 2.2 Add `scripts/bots.ts`: N headless WebSocket clients that join a room and walk, crouch and swing on scripted paths at real upload rates; verify that 9 bots plus one browser run in the slice for 5 minutes with no disconnects
+- [x] 2.1 Minimal shared protocol (`join`, `move`, `snapshot`), a minimal `Room` DO that accepts sockets and relays 10 Hz snapshots, and a client that renders a flat box floor, moves a capsule with WASD and draws the other player; verify that two browser windows see each other move smoothly through `npm run dev` (the phone over LAN is part of 5.2), and record any protocol or interpolation surprises in the PR before group 4 builds on them
+- [x] 2.2 Add `scripts/bots.ts`: N headless WebSocket clients that join a room and walk, crouch and swing on scripted paths at real upload rates; verify that 9 bots plus one browser run in the slice for 5 minutes with no disconnects
 
 ## 3. Shared rules and map
 

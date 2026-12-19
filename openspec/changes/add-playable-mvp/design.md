@@ -274,7 +274,8 @@ returns 404 otherwise. Vite emits hashed files under `/assets/`, served with
 - `@cloudflare/vite-plugin` runs the Worker and DO inside the Vite dev server, so one
   `npm run dev` serves client, API and WebSockets with HMR, and `vite build` outputs both
   bundles for `wrangler deploy`. `npm run dev -- --host` lets phones on the LAN join.
-- Tests: Vitest for `src/shared` and client logic; `@cloudflare/vitest-pool-workers` for the
+- Tests: Vitest for `src/shared` and client logic; `@cloudflare/vitest-plugin` (formerly
+  `@cloudflare/vitest-pool-workers`) for the
   Worker and room DO, with an injectable clock and a fast-rounds config. DO tests drive
   `alarm()` and simulate eviction directly.
 - Client modules, no framework:

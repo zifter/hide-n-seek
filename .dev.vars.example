@@ -1,0 +1,6 @@
+# Copy to .dev.vars for local development (never deployed; .dev.vars is git-ignored).
+# DEV=1 enables the development origins below in the Worker's Origin check.
+DEV=1
+# Comma-separated full origins allowed in development: localhost, LAN addresses of this
+# machine (for phones on the same Wi-Fi) and the current `npm run tunnel` URL.
+DEV_ORIGINS=http://localhost:5173,http://127.0.0.1:5173,http://192.168.1.20:5173

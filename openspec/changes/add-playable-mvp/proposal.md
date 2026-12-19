@@ -99,7 +99,7 @@ None (no existing specs).
 - New code: `src/shared` (protocol, constants, map, game math), `src/worker` (Worker entry and
   room Durable Object), `src/client` (three.js game, HUD, lobby, input).
 - New dependencies: `three`, `vite`, `typescript`, `wrangler`, `vitest`,
-  `@cloudflare/vitest-pool-workers`, `@cloudflare/workers-types`.
+  `@cloudflare/vitest-plugin` (formerly `@cloudflare/vitest-pool-workers`), `@cloudflare/workers-types`.
 - Cloudflare: new Worker with a SQLite-backed Durable Object class and a custom domain
   `nooks.zifter.dev`; a GitHub Actions secret `CLOUDFLARE_API_TOKEN` for deploys.
 - Free plan (owner decision). Per full hour of a 10-player round: about 18k requests (of
