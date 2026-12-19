@@ -11,6 +11,8 @@ import { Fxaa } from "../art/post";
 import { AutoQuality, initialLevel, QUALITY, type QualityLevel } from "../art/quality";
 import { gpuMemory, mb } from "../art/stats";
 import { debugState, FrameProbe } from "../ui/debug";
+import { Hud } from "../ui/hud/hud";
+import { buildHudView } from "../ui/hud/view";
 import { SNAP_FLAG, type ClientMsg, type RoomView, type ServerMsg, type SnapPlayer } from "../../shared/protocol";
 import { t, tNotice, type MessageKey } from "../i18n";
 import { KeyboardInput, prefersTouch } from "../input/keyboard";
@@ -18,7 +20,6 @@ import { consume, newInput, type InputState } from "../input/state";
 import { TouchInput, type TouchRole } from "../input/touch";
 import { moveKey, Uploader } from "../net/upload";
 import type { Settings } from "../settings";
-import { h } from "../ui/dom";
 import { displayName } from "../ui/panels";
 import { Avatar, netModel, netSwingPose } from "./avatar";
 import { placeCamera } from "./camera";
@@ -65,6 +66,7 @@ export class Game {
   private fxaa: Fxaa | null = null;
   private artState: "none" | "loading" | "ready" | "failed" = "none";
   private statsAt = 0;
+  private statsLine = "";
   readonly me = new LocalPlayer();
   readonly input: InputState = newInput();
   readonly keyboard: KeyboardInput;
@@ -85,7 +87,10 @@ export class Game {
   private frameTimes: number[] = [];
   /** Interface cost per frame, tagged by phase moment (redesign-game-ui D14; read via __nooksDebug). */
   readonly probe = new FrameProbe();
-  private els: Record<string, HTMLElement> = {};
+  private hudView: Hud;
+  /** Filled each frame by the cheese and item plugins for the desktop action bar (redesign-game-ui D5). */
+  hudCheese: { carrying: boolean; inRange: boolean; progress: number } | undefined;
+  hudItem: { kind: string; left: number } | null = null;
   private running = false;
   private hasPosition = false;
   /** Seeded rejoin position applied before answering a resync (realtime-sync). */
@@ -113,11 +118,8 @@ export class Game {
     this.camera.add(this.fpNet);
     this.parts.scene.add(this.camera);
 
-    this.hud = h("div", { class: "hud" });
-    for (const k of ["top", "role", "timer", "status", "notices", "hint", "fps", "stats", "blackout", "rotate", "center"]) {
-      this.els[k] = h("div", { class: `hud-${k}` });
-      this.hud.append(this.els[k]!);
-    }
+    this.hudView = new Hud(() => this.probe.write());
+    this.hud = this.hudView.el;
     root.appendChild(this.hud);
 
     this.keyboard = new KeyboardInput(this.renderer.domElement, this.input, deps.settings);
@@ -676,78 +678,58 @@ export class Game {
 
   private updateHud(now: number, serverNow: number): void {
     const room = this.room;
-    const e = this.els;
-    const set = (k: string, text: string) => {
-      if (e[k]!.textContent !== text) {
-        e[k]!.textContent = text;
-        this.probe.write();
-      }
-    };
-    if (!room || !this.isPlaying()) {
-      this.hud.hidden = true;
-      return;
-    }
-    this.hud.hidden = false;
     const role = this.role;
-    set("role", role === "none" ? "" : t(`role.${role}` as MessageKey));
-    const left = room.phaseEndsAt ? Math.max(0, Math.ceil((room.phaseEndsAt - serverNow) / 1000)) : 0;
-    set("timer", `${t(`phase.${room.phase}` as MessageKey)} ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`);
-    const status: string[] = [t("hud.hidersLeft", { n: room.hidersLeft, total: room.hidersTotal })];
-    if (room.phase === "seeking") status.push(t("hud.cheese", { n: room.delivered, of: 3 }));
-    if (role === "seeker") {
-      const cd = Math.max((room.self.swingReadyAt - serverNow) / 1000, this.lastSwingAt + NET.windUpMs + NET.swingMs > now ? 0.1 : 0);
-      status.push(cd > 0.05 ? t("hud.netCooldown", { s: cd.toFixed(1) }) : t("hud.net"));
-      this.touch.setButtonState("net", { disabled: cd > 0.05 || room.phase !== "seeking", progress: cd > 0 ? 1 - cd : 1 });
+    // Touch buttons keep their own state until the touch redesign (task 3.2).
+    if (room && this.isPlaying()) {
+      if (role === "seeker") {
+        const cd = Math.max((room.self.swingReadyAt - serverNow) / 1000, this.lastSwingAt + NET.windUpMs + NET.swingMs > now ? 0.1 : 0);
+        this.touch.setButtonState("net", { disabled: cd > 0.05 || room.phase !== "seeking", progress: cd > 0 ? 1 - cd : 1 });
+      }
+      if (role === "hider" && room.self.charges) {
+        const c = room.self.charges;
+        const ready = c.charges > 0 || !!c.prop;
+        this.touch.setButtonLabel("transform", c.prop ? t("touch.back") : t("touch.transform"));
+        const pct = c.nextChargeAt ? 1 - Math.max(0, c.nextChargeAt - serverNow) / 60_000 : 1;
+        this.touch.setButtonState("transform", { disabled: !ready, progress: c.charges > 0 ? 1 : pct, active: !!c.prop });
+      }
+      if (role === "ghost") this.touch.setButtonState("prank", { disabled: room.self.prankReadyAt > serverNow });
     }
-    if (role === "hider" && room.self.charges) {
-      const c = room.self.charges;
-      if (c.prop && c.disguisedSince) status.push(t("hud.disguised", { s: Math.max(0, Math.ceil((c.disguisedSince + 45_000 - serverNow) / 1000)) }));
-      else if (c.charges > 0) status.push(`${t("hud.charge")} ×${c.charges}`);
-      else if (c.nextChargeAt) status.push(t("hud.chargeIn", { s: Math.max(0, Math.ceil((c.nextChargeAt - serverNow) / 1000)) }));
-      const ready = c.charges > 0 || !!c.prop;
-      this.touch.setButtonLabel("transform", c.prop ? t("touch.back") : t("touch.transform"));
-      const pct = c.nextChargeAt ? 1 - Math.max(0, c.nextChargeAt - serverNow) / 60_000 : 1;
-      this.touch.setButtonState("transform", { disabled: !ready, progress: c.charges > 0 ? 1 : pct, active: !!c.prop });
-    }
-    if (role === "ghost") {
-      const wait = Math.ceil((room.self.prankReadyAt - serverNow) / 1000);
-      if (wait > 0) status.push(t("hud.prankIn", { s: wait }));
-      this.touch.setButtonState("prank", { disabled: wait > 0 });
-    }
-    if ((room.self.heldUntil ?? 0) > serverNow) status.push(t("hud.held", { s: Math.ceil((room.self.heldUntil - serverNow) / 1000) }));
-    set("status", status.join("  ·  "));
     this.notices = this.notices.filter((n) => n.until > now);
-    set("notices", this.notices.map((n) => n.text).join("\n"));
-    // Hints: transient messages, otherwise context hints.
     let hint = this.hintUntil > now ? this.hint : this.contextHint;
-    if (!hint && role === "hider" && !this.myDisguise() && !this.touchMode) {
+    if (!hint && room && role === "hider" && !this.myDisguise() && !this.touchMode) {
       const prop = nearestProp(this.map, this.me.state.pos);
       if (prop && (room.self.charges?.charges ?? 0) > 0) hint = t("hint.transform", { prop: t(`prop.${prop.kind}` as MessageKey) });
     }
-    if (!hint && role === "spectator") hint = t("hud.spectator");
-    if (!hint && role === "ghost") hint = t("hud.ghost");
-    set("hint", hint);
-    const blind = role === "seeker" && room.phase === "hiding";
-    e.blackout!.hidden = !blind;
-    if (blind) e.blackout!.textContent = `${t("hud.seekerBlind")}\n${left}\n${t("hud.seekerBlindHint")}`;
-    const portrait = this.touchMode && window.innerHeight > window.innerWidth;
-    e.rotate!.hidden = !portrait;
-    if (portrait) set("rotate", t("hint.rotate"));
-    const needLock = !this.touchMode && !this.keyboard.locked && !this.paused && (role === "seeker" || role === "hider" || role === "ghost");
-    set("center", needLock ? t("hud.clickToPlay") : "");
-    e.center!.hidden = !needLock;
     const dbg = debugState();
+    let fps = "";
     if (dbg.fps && this.frameTimes.length > 10) {
       const sorted = [...this.frameTimes].sort((a, b) => a - b);
       const median = sorted[Math.floor(sorted.length / 2)]!;
       const slow = this.frameTimes.filter((f) => f > 50).length / this.frameTimes.length;
-      set("fps", `${t("hud.fps", { fps: Math.round(1000 / median) })} · ${median.toFixed(1)} ms · >50 ms ${(slow * 100).toFixed(0)}%`);
-    } else set("fps", "");
+      fps = `${t("hud.fps", { fps: Math.round(1000 / median) })} · ${median.toFixed(1)} ms · >50 ms ${(slow * 100).toFixed(0)}%`;
+    }
     if (dbg.stats && now - this.statsAt > 500) {
       this.statsAt = now;
       const st = this.stats();
-      set("stats", `${st.quality} · ${st.art} · ${st.drawCalls} calls · ${Math.round(Number(st.triangles) / 1000)}k tris · tex ${mb(Number(st.gpuTextures))} · geo ${mb(Number(st.gpuGeometry))} · rt ${mb(Number(st.gpuRenderTargets))} · shadow ${mb(Number(st.gpuShadow))}`);
-    } else if (!dbg.stats) set("stats", "");
+      this.statsLine = `${st.quality} · ${st.art} · ${st.drawCalls} calls · ${Math.round(Number(st.triangles) / 1000)}k tris · tex ${mb(Number(st.gpuTextures))} · geo ${mb(Number(st.gpuGeometry))} · rt ${mb(Number(st.gpuRenderTargets))} · shadow ${mb(Number(st.gpuShadow))}`;
+    } else if (!dbg.stats) this.statsLine = "";
+    this.hudView.update(
+      buildHudView({
+        room,
+        serverNow,
+        now,
+        touchMode: this.touchMode,
+        needLock: !this.touchMode && !this.keyboard.locked && !this.paused,
+        portrait: this.touchMode && window.innerHeight > window.innerWidth,
+        lastSwingAt: this.lastSwingAt,
+        hint,
+        feed: this.notices.map((n) => n.text),
+        ...(this.hudCheese ? { cheese: this.hudCheese } : {}),
+        item: this.hudItem,
+        fps,
+        stats: this.statsLine,
+      }),
+    );
   }
 }
 

@@ -39,7 +39,7 @@ test("keyboard only: typing a code fills the tiles in order and Enter joins", as
 
 for (const lang of ["ru", "en"]) {
   // Results are redesigned in task 4.1 and join this list then.
-  for (const s of ["lobby", "join", "friends", "settings"]) {
+  for (const s of ["lobby", "join", "friends", "settings", "hud"]) {
     test(`long names in ${lang} do not overflow on ${s}`, async ({ page }) => {
       await page.setViewportSize({ width: 360, height: 640 });
       await open(page, `s=${s}&lang=${lang}&long=1`);

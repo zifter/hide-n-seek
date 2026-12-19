@@ -238,4 +238,12 @@ export const ru: Record<MessageKey, string> = {
   "lobby.share": "Поделиться",
   "lobby.art": "Ставим декорации",
   "conn.rejoining": "Возвращаемся в эфир…",
+  "hud.live": "В эфире",
+  "hud.role.seeker": "Чемпион: кот",
+  "hud.role.hider": "Участник: мышь",
+  "hud.role.ghost": "Вне игры: призрак",
+  "hud.role.spectator": "В зале",
+  "key.lmb": "ЛКМ",
+  "hint.carry": "Неси сыр в норку! Зал не дышит",
+  "hud.soon": "До эфира",
 };

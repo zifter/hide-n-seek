@@ -237,6 +237,14 @@ export const en = {
   "lobby.share": "Share",
   "lobby.art": "Building the set",
   "conn.rejoining": "Back on air…",
+  "hud.live": "Live",
+  "hud.role.seeker": "Champion: cat",
+  "hud.role.hider": "Contestant: mouse",
+  "hud.role.ghost": "Out: ghost",
+  "hud.role.spectator": "Audience",
+  "key.lmb": "LMB",
+  "hint.carry": "Get the cheese home! Nobody is breathing",
+  "hud.soon": "Before the show",
 } as const;
 
 export type MessageKey = keyof typeof en;

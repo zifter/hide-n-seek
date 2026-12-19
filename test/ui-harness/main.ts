@@ -11,6 +11,8 @@ import { injectSprite } from "../../src/client/ui/icons";
 import { setReduceMotion } from "../../src/client/ui/motion";
 import { rejoinCard, renderConn, renderPause, renderResults } from "../../src/client/ui/panels";
 import { Router } from "../../src/client/ui/router";
+import { Hud } from "../../src/client/ui/hud/hud";
+import { buildHudView } from "../../src/client/ui/hud/view";
 import { renderLobby } from "../../src/client/ui/screens/lobby";
 import { shopPanel } from "../../src/client/ui/shop";
 import { soloPanel } from "../../src/client/ui/start";
@@ -82,6 +84,22 @@ const SCREENS: Record<string, () => void> = {
     renderPause(l, DEFAULT_SETTINGS, { resume: noop, leave: noop, change: noop }, q.get("touch") === "1");
   },
   reconnecting: () => renderConn(layer("conn"), "reconnecting", { playHere: noop, reload: noop, toStart: noop }),
+  hud: () => {
+    const r = room("seeking", { long, lang });
+    const role = (q.get("role") ?? "hider") as "hider" | "seeker" | "ghost" | "spectator";
+    const now = 1_000_000;
+    r.phaseEndsAt = now + 102_000;
+    r.delivered = 1;
+    r.self = { ...r.self, role, swingReadyAt: now + 400, prankReadyAt: now + 4000, charges: { charges: 1, cap: 2, nextChargeAt: null, disguisedSince: null, prop: null } };
+    const w = document.createElement("div");
+    w.className = "room";
+    w.style.background = "linear-gradient(#c8a070, #6b4a2a)";
+    app.append(w);
+    const hud = new Hud();
+    w.append(hud.el);
+    const feed = [`В сачке: ${r.players[2]!.name}! Осталось: 3`, `Сыр в норке: ${r.players[0]!.name}! 1 из 3`];
+    hud.update(buildHudView({ room: r, serverNow: now, now: 0, touchMode: q.get("touch") === "1", needLock: false, portrait: false, lastSwingAt: -1e9, hint: "Держи E! Зал замер!", feed, cheese: { carrying: false, inRange: true, progress: 0.55 }, item: role === "seeker" ? { kind: "mousetrap", left: 2 } : null }));
+  },
   rejoin: () => layer().append(rejoinCard("KRQV")),
   replaced: () => renderConn(layer("conn"), "replaced", { playHere: noop, reload: noop, toStart: noop }),
   failed: () => renderConn(layer("conn"), "failed", { playHere: noop, reload: noop, toStart: noop }),

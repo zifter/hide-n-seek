@@ -140,6 +140,7 @@ export class CheesePlugin implements GamePlugin {
       if (a) g.send({ v: 1, ...a } as never);
       g.touch.setButtonLabel("cheese", g.carrying ? t("touch.drop") : t("touch.cheese"));
       g.touch.setButtonState("cheese", { progress: this.hold.progress(now), disabled: !g.carrying && !this.pieceInRange() });
+      g.hudCheese = { carrying: g.carrying, inRange: !!this.pieceInRange(), progress: this.hold.progress(now) };
       if (!g.touchMode) {
         if (g.carrying) g.contextHint = t("hint.drop");
         else if (this.pieceInRange() && !g.myDisguise()) g.contextHint = t("hint.take");
@@ -148,6 +149,7 @@ export class CheesePlugin implements GamePlugin {
       const a = this.hold.release();
       if (a) g.send({ v: 1, ...a } as never);
     }
+    if (!hider) g.hudCheese = undefined;
     // Spin the pieces a little so they catch the eye.
     for (const m of this.meshes.values()) m.rotation.y += dt * 0.8;
     this.updateCrumbs(now);
@@ -406,10 +408,12 @@ export class ItemsPlugin implements GamePlugin {
       g.send({ v: 1, t: "useItem", item: this.selected, yaw: g.me.yaw, pitch: g.me.pitch });
     }
     g.touch.setItemVisible(seeker && avail.length > 0);
+    if (!seeker || !avail.length) g.hudItem = null;
     if (seeker && avail.length) {
       const left = room!.self.items![this.selected as "mousetrap" | "popper"] - room!.self.items!.used[this.selected as "mousetrap" | "popper"];
       const label = t("item.hud", { item: t(`item.${this.selected}` as MessageKey), n: left });
       g.touch.setButtonLabel("item", label);
+      g.hudItem = { kind: this.selected, left };
       if (!g.touchMode && !g.contextHint && room?.phase === "seeking") g.contextHint = t("hint.useItem", { item: label });
     }
     // Popper flights (a flight whose pop we never heard about expires on its own)

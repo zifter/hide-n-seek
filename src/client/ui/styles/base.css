@@ -91,6 +91,8 @@ input[type="checkbox"] { accent-color: var(--magenta); width: 24px; height: 24px
 .shop-item { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; }
 .small { font-size: 0.85rem; }
 .hiding-shop { position: absolute; z-index: 30; left: 50%; bottom: 20px; transform: translateX(-50%); width: min(460px, 94vw); }
+/* Desktop: the backstage shop sits on the right, clear of the countdown and the tip (D4.10). */
+@media (min-width: 900px) { .hiding-shop { left: auto; right: max(40px, var(--safe-r)); top: 50%; bottom: auto; transform: translateY(-50%); width: 420px; } }
 
 @media (prefers-reduced-motion: reduce) {
   button { transition: none; }
