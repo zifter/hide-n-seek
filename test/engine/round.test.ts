@@ -281,3 +281,67 @@ describe("late wake across several deadlines", () => {
     expect(h.e.vol.pieces).toEqual([]);
   });
 });
+
+describe("movement tolerance budget and trap anchors (review)", () => {
+  it("spending the tolerance on every message cannot add speed", () => {
+    const h = new Harness();
+    const seeker = h.startWith(["a", "b"]);
+    const hider = seeker === "a" ? "b" : "a";
+    h.toSeeking();
+    h.place(hider, [-12, 0, 0]);
+    let corrections = 0;
+    for (let i = 0; i < 20; i++) {
+      h.t += 100;
+      const cur = h.e.vol.pos[h.id(hider)]!.pos;
+      h.move(hider, [cur[0] + 0.3 + 0.25, 0, 0]); // 3 m/s * 0.1 s + 0.25 m every message
+      if (h.msgs(hider, "correction").some((c) => c.reason === "speed")) corrections++;
+    }
+    expect(corrections).toBeGreaterThan(0);
+    expect(h.e.vol.pos[h.id(hider)]!.pos[0]).toBeLessThan(-12 + 20 * 0.3 + 0.31);
+  });
+
+  it("jittered honest updates are accepted (slack refills the budget)", () => {
+    const h = new Harness();
+    const seeker = h.startWith(["a", "b"]);
+    const hider = seeker === "a" ? "b" : "a";
+    h.toSeeking();
+    h.place(hider, [-12, 0, 0]);
+    h.clear();
+    for (let i = 0; i < 20; i++) {
+      h.t += i % 2 ? 20 : 180; // bunched arrivals, 2.9 m/s on average
+      const cur = h.e.vol.pos[h.id(hider)]!.pos;
+      h.move(hider, [cur[0] + 0.29, 0, 0]);
+    }
+    expect(h.msgs(hider, "correction")).toHaveLength(0);
+  });
+
+  it("a held hider cannot creep: the trap anchor stays fixed", () => {
+    const h = new Harness();
+    const seeker = h.startWith(["a", "b"]);
+    const hider = seeker === "a" ? "b" : "a";
+    h.toSeeking();
+    h.place(hider, [0, 0, 12]);
+    h.e.vol.heldUntil[h.id(hider)] = h.t + 4000;
+    for (let i = 1; i <= 20; i++) {
+      h.t += 100;
+      h.move(hider, [0.04 * i, 0, 12]);
+    }
+    expect(h.e.vol.pos[h.id(hider)]!.pos[0]).toBe(0);
+  });
+});
+
+describe("trap hold deadline is sent directly (review)", () => {
+  it("a trapped hider immediately gets a roomState with heldUntil", () => {
+    const h = new Harness();
+    const seeker = h.startWith(["a", "b"]);
+    const hider = seeker === "a" ? "b" : "a";
+    h.toSeeking();
+    h.place(hider, [0, 0, 12]);
+    h.e.vol.traps.push({ id: "t1", pos: [0.6, 0, 12], placedAt: h.t });
+    h.clear();
+    h.t += 300;
+    h.move(hider, [0.6, 0, 12]);
+    const rs = h.last(hider, "roomState")!;
+    expect(rs.room.self.heldUntil).toBe(h.t + 4000);
+  });
+});

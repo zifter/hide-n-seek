@@ -182,3 +182,53 @@ describe("cold restart from stored state in each phase", () => {
     expect(h.e.state!.results!.outcome).toBe("cheese");
   });
 });
+
+describe("stale checkpoint carriers (review: cheese trapped forever)", () => {
+  function setup() {
+    const h = new Harness({ seed: 5 });
+    const seeker = h.startWith(["a", "b", "c", "d"]);
+    const [b, c, d] = names(h, seeker);
+    h.toSeeking();
+    const pieces = h.e.vol.pieces;
+    for (const [i, n] of [b, c, d].entries()) {
+      pieces[i]!.state = "carried";
+      pieces[i]!.carrier = h.id(n!);
+    }
+    const stale = h.e.checkpoint(h.t); // shows all three carried
+    return { h, b: b!, c: c!, d: d!, stale };
+  }
+
+  it("drops cheese of a carrier who disconnected after the checkpoint, at the newer disconnect position", () => {
+    const { h, b, stale } = setup();
+    h.t += 2000;
+    h.place(b, [1, 0, 1]);
+    h.drop(b); // disconnect writes lastPos (1, 0, 1), newer than the checkpoint
+    h.t += 1000;
+    h.e.restore(structuredClone(h.e.state!), stale, new Map(), h.t);
+    const piece = h.e.vol.pieces.find((p) => p.carrier === null && p.id === stale.pieces[0]!.id)!;
+    expect(piece.state).toBe("dropped");
+    expect(piece.pos).toEqual([1, 0, 1]);
+    expect(piece.returnAt).toBe(h.t + 20_000);
+  });
+
+  it("drops cheese of a carrier caught after the checkpoint or who left the room", () => {
+    const { h, c, d, stale } = setup();
+    h.s.round!.hiders[h.id(c)]!.status = "caught";
+    h.s.players = h.s.players.filter((p) => p.id !== h.id(d));
+    h.t += 1000;
+    h.e.restore(structuredClone(h.e.state!), stale, new Map(), h.t);
+    expect(h.e.vol.pieces[1]!.state).toBe("dropped");
+    expect(h.e.vol.pieces[2]).toMatchObject({ state: "dropped", carrier: null });
+    expect(h.e.vol.pieces.every((p) => p.state !== "carried")).toBe(true);
+    h.t += 21_000;
+    h.e.tick(h.t);
+    expect(h.e.vol.pieces[1]!.state).toBe("home");
+  });
+
+  it("keeps cheese with a carrier whose socket is still live (hibernation wake)", () => {
+    const { h, b, stale } = setup();
+    const live = new Map([[h.id(b), { epoch: h.s.players.find((p) => p.id === h.id(b))!.epoch }]]);
+    h.e.restore(structuredClone(h.e.state!), stale, live, h.t + 500);
+    expect(h.e.vol.pieces[0]!.state).toBe("carried");
+  });
+});
