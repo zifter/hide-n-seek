@@ -16,11 +16,25 @@ import { checkMove, walkerMaxSpeed } from "../shared/movement";
 import { bodyHeight, forward } from "../shared/physics";
 import { fitPose, normalizePosture } from "../shared/pose";
 import { activeObjects, tryPrank } from "../shared/prank";
-import { CLOSE, r3v, type ClientMsg, type ErrorCode, type ServerMsg } from "../shared/protocol";
+import { CLOSE, r3v, type BotsView, type ClientMsg, type ErrorCode, type RoomView, type ServerMsg } from "../shared/protocol";
 import { mulberry32, pickDistinct } from "../shared/rng";
 import { checkEnd, endRound, isCarrierCatch, recordDelivery, startRound } from "../shared/rules";
 import { buy } from "../shared/shop";
-import { hidersInPlay, isActive, newRoomState, roleOf, type BotDifficulty, type Outcome, type PlayerRec, type RoomSetup, type RoomState } from "../shared/state";
+import {
+  activeCount,
+  hidersInPlay,
+  isActive,
+  newRoomState,
+  reservationCount,
+  roleOf,
+  soloSeekerMode,
+  type BotDifficulty,
+  type BotSettings,
+  type Outcome,
+  type PlayerRec,
+  type RoomSetup,
+  type RoomState,
+} from "../shared/state";
 import { canSee, catchPositionsFor, roomView, seesHiders, viewCheese, viewPlayers, viewTraps } from "../shared/view";
 import { newVolatile, type Checkpoint, type Volatile } from "../shared/volatile";
 
@@ -33,6 +47,8 @@ export interface EngineOptions {
   random?: () => number;
   /** Clock for the timing instrumentation (tests may inject one). */
   perf?: () => number;
+  /** Bots allowed (the Worker's BOTS_ENABLED flag; default on for engine tests). */
+  bots?: boolean;
 }
 
 /** Per-stage timing totals (add-solo-bots D13 instrumentation). */
@@ -74,12 +90,19 @@ export class RoomEngine {
   private profileAt = new Map<string, number>();
   private lastNow = 0;
   private economyDefault: boolean;
+  /** Bots allowed by the Worker (BOTS_ENABLED); the room also needs a validated level. */
+  botsEnabled: boolean;
+  /** Last accepted host bot setting (D12 throttle, one per 2 s per room; memory only). */
+  private botSettingAt = -Infinity;
+  /** Times of recent bot roster changes (at most 10 per minute per room; memory only). */
+  private rosterAt: number[] = [];
 
   constructor(opts: EngineOptions = {}) {
     this.baseMap = opts.map ?? HOUSE;
     this.random = opts.random ?? Math.random;
     this.economyDefault = opts.economy ?? true;
     this.perf = opts.perf ?? (() => performance.now());
+    this.botsEnabled = opts.bots ?? true;
     this.bots = new BotDriver(this);
   }
 
@@ -125,22 +148,50 @@ export class RoomEngine {
 
   // ---- Bots (add-solo-bots D1, D12) ------------------------------------------------------------
 
+  /** Bots can run in this room: the Worker allows them and the room plays a validated level. */
+  botsAvailable(): boolean {
+    const s = this.live();
+    return this.botsEnabled && !!s?.level && isLevelId(s.level);
+  }
+
+  /** Most bots the room can hold now: 10 places minus humans and an unused host ticket's place. */
+  botRoom(s: RoomState): number {
+    const humans = s.players.filter((p) => !p.bot && !s.players.some((b) => b.bot?.reservedBy === p.id)).length;
+    return Math.max(0, Math.min(BOTS.maxBots, ROOM.maxPlayers - humans - (s.ticket ? 1 : 0)));
+  }
+
+  /** The room's bot settings for the host controls (sent in every room view). */
+  botsView(s: RoomState): BotsView {
+    return {
+      available: this.botsAvailable(),
+      solo: !!s.solo,
+      count: s.players.filter((p) => p.bot).length,
+      max: this.botRoom(s),
+      difficulty: s.botDifficulty ?? "normal",
+      seekerMode: s.seekerMode ?? "rotate",
+      botsSeek: !!s.botsSeek,
+      reservations: reservationCount(s),
+      readyAt: this.botSettingAt + BOTS.settingIntervalMs,
+    };
+  }
+
+  /** The room view for one recipient (with the bot settings). */
+  view(id: string, now: number): RoomView {
+    const s = this.state!;
+    return roomView(s, this.vol, id, now, this.botsView(s));
+  }
+
   /** Adds a bot player (lobby or results only, never more than 10 players). */
   addBot(difficulty: BotDifficulty): PlayerRec | null {
     const s = this.live();
-    if (!s || (s.phase !== "lobby" && s.phase !== "results") || s.players.length >= ROOM.maxPlayers) return null;
+    if (!s || (s.phase !== "lobby" && s.phase !== "results") || activeCount(s) >= ROOM.maxPlayers) return null;
     const used = new Set(s.players.filter((p) => p.bot).map((p) => p.bot!.nameKey));
     const n = BOT_NAMES.findIndex((_, i) => !used.has(`bot.name.${i + 1}`));
     const idx = n < 0 ? s.players.filter((p) => p.bot).length % BOT_NAMES.length : n;
-    // A palette color no human and no other bot holds, else one shared with another bot.
-    const held = new Set(s.players.map((p) => p.color));
-    const humanHeld = new Set(s.players.filter((p) => !p.bot).map((p) => p.color));
-    let color = PALETTE.findIndex((_, i) => !held.has(i));
-    if (color < 0) color = PALETTE.findIndex((_, i) => !humanHeld.has(i));
     const p: PlayerRec = {
       id: this.newId(),
       name: dedupeName(BOT_NAMES[idx]!, s.players.map((x) => x.name)),
-      color: Math.max(0, color),
+      color: this.botColor(s),
       joinSeq: s.nextJoinSeq++,
       tokenHash: "",
       epoch: 0,
@@ -160,16 +211,137 @@ export class RoomEngine {
     return p;
   }
 
+  /**
+   * A palette color no human and no other bot holds, else one no human holds, shared with the
+   * fewest other bots (D11: humans have distinct colors; bots are told apart by the badge, the
+   * name label and the bot marker).
+   */
+  private botColor(s: RoomState, except?: PlayerRec): number {
+    const others = s.players.filter((p) => p !== except);
+    const human = new Set(others.filter((p) => !p.bot).map((p) => p.color));
+    const free = PALETTE.findIndex((_, i) => !others.some((p) => p.color === i));
+    if (free >= 0) return free;
+    let best = 0;
+    let bestN = Infinity;
+    PALETTE.forEach((_, i) => {
+      if (human.has(i)) return;
+      const n = others.filter((p) => p.color === i).length;
+      if (n < bestN) {
+        bestN = n;
+        best = i;
+      }
+    });
+    return best;
+  }
+
+  /** A human took a color: bots holding it switch to another color. */
+  private recolorBots(s: RoomState, color: number): void {
+    for (const b of s.players) if (b.bot && b.color === color) b.color = this.botColor(s, b);
+  }
+
+  /** Removes a bot (host roster change, replacement by a human, or a reserved bot at the round end). */
+  private removeBot(s: RoomState, b: PlayerRec, notice: boolean): void {
+    s.players = s.players.filter((p) => p !== b);
+    delete this.vol.pos[b.id];
+    if (notice) this.notice("left", { name: b.name, bot: b.bot!.nameKey });
+  }
+
+  /** The newest bot no waiting human has reserved yet. */
+  private newestFreeBot(s: RoomState): PlayerRec | null {
+    let best: PlayerRec | null = null;
+    for (const p of s.players) if (p.bot && !p.bot.reservedBy && (!best || p.joinSeq > best.joinSeq)) best = p;
+    return best;
+  }
+
+  /** Sets the number of bots (clamped to the room's free places), newest bots leave first. */
+  private setBotCount(s: RoomState, wanted: number): void {
+    const target = Math.max(0, Math.min(wanted, this.botRoom(s)));
+    const bots = () => s.players.filter((p) => p.bot);
+    while (bots().length > target) this.removeBot(s, bots().reduce((a, b) => (b.joinSeq > a.joinSeq ? b : a)), false);
+    while (bots().length < target && this.addBot(s.botDifficulty ?? "normal")) {
+      /* added */
+    }
+  }
+
+  /**
+   * Checks a host bot request against the D12 rules without changing anything. Returns null when
+   * it may apply, or the error to answer with.
+   */
+  private botRequestError(s: RoomState, now: number, change: BotSettings): { code: ErrorCode; params?: Record<string, unknown> } | null {
+    const count = s.players.filter((p) => p.bot).length;
+    const wantsBots = change.bots !== undefined && change.bots > 0;
+    if ((wantsBots || change.difficulty !== undefined) && !this.botsAvailable()) return { code: "bots_unavailable" };
+    if (now - this.botSettingAt < BOTS.settingIntervalMs) return { code: "rate_limited", params: { retryAt: this.botSettingAt + BOTS.settingIntervalMs } };
+    const roster = change.bots !== undefined && Math.min(change.bots, this.botRoom(s)) !== count;
+    if (roster) {
+      if (change.bots! > count && reservationCount(s) > 0) return { code: "bots_reserved" };
+      const recent = this.rosterAt.filter((t) => now - t < 60_000);
+      if (recent.length >= BOTS.rosterChangesPerMinute) return { code: "rate_limited", params: { retryAt: recent[0]! + 60_000 } };
+    }
+    return null;
+  }
+
+  /** Applies checked bot settings (one accepted request). */
+  private applyBotSettings(s: RoomState, now: number, change: BotSettings): void {
+    this.botSettingAt = now;
+    if (change.difficulty !== undefined) {
+      s.botDifficulty = change.difficulty;
+      for (const p of s.players) if (p.bot) p.bot.difficulty = change.difficulty;
+    }
+    if (change.seekerMode !== undefined) s.seekerMode = change.seekerMode;
+    if (change.botsSeek !== undefined) s.botsSeek = change.botsSeek;
+    if (change.bots !== undefined) {
+      const before = s.players.filter((p) => p.bot).length;
+      this.setBotCount(s, change.bots);
+      if (s.players.filter((p) => p.bot).length !== before) {
+        this.rosterAt = this.rosterAt.filter((t) => now - t < 60_000);
+        this.rosterAt.push(now);
+      }
+    }
+  }
+
+  /** setBots / setSeekerMode (host, lobby or results; anything else is ignored, D11/D12). */
+  private botSettings(now: number, p: PlayerRec, change: BotSettings): void {
+    const s = this.state!;
+    if (s.hostId !== p.id || (s.phase !== "lobby" && s.phase !== "results")) return;
+    const err = this.botRequestError(s, now, change);
+    if (err) return this.error(p.id, err.code, err.params);
+    this.applyBotSettings(s, now, change);
+  }
+
+  /** "Next round" with settings: the settings and the round start apply together or not at all (D12). */
+  private nextRound(now: number, p: PlayerRec, settings: BotSettings | undefined): void {
+    const s = this.state!;
+    if (s.hostId !== p.id || s.phase !== "results") return;
+    if (!settings) return this.startRound(now);
+    const err = this.botRequestError(s, now, settings);
+    if (err) return this.error(p.id, err.code === "rate_limited" ? "rate_limited" : "settings_invalid", { ...err.params, reason: err.code });
+    const backup = structuredClone(s);
+    const throttle = { at: this.botSettingAt, roster: [...this.rosterAt] };
+    const out = this.out.length;
+    this.applyBotSettings(s, now, settings);
+    this.startRound(now);
+    if (this.state!.phase === "results") {
+      // The round could not start: nothing changes.
+      this.state = backup;
+      this.botSettingAt = throttle.at;
+      this.rosterAt = throttle.roster;
+      this.out.length = out;
+      this.error(p.id, "settings_invalid", { reason: "cannot_start" });
+    }
+  }
+
   /** Applies the stored room setup in one turn when the creator joins (D12). */
   private applySetup(now: number): void {
     const s = this.state!;
     const setup = s.setup;
     if (!setup) return;
     s.setup = null;
-    const n = Math.max(0, Math.min(BOTS.maxBots, ROOM.maxPlayers - s.players.length, Math.floor(setup.bots)));
-    for (let i = 0; i < n; i++) this.addBot(setup.difficulty);
-    s.seekerMode = setup.role === "seeker" ? "me" : "notMe";
-    s.botsSeek = setup.role === "mouse";
+    if (!this.botsAvailable()) return; // bots switched off since the room was created: a plain room
+    s.solo = true;
+    s.botDifficulty = setup.difficulty;
+    Object.assign(s, soloSeekerMode(setup.role));
+    this.setBotCount(s, Math.floor(setup.bots));
     if (setup.start && s.phase === "lobby") this.startRound(now);
   }
 
@@ -177,7 +349,8 @@ export class RoomEngine {
     this.advance(now);
     const s = this.live();
     if (!s) return { exists: false, phase: null, playerCount: 0, takenColors: [] };
-    return { exists: true, phase: s.phase, playerCount: s.players.length, takenColors: takenColors(s.players), ...(s.level ? { level: s.level } : {}) };
+    // Only human-held colors are taken for a joining human (D11): a bot switches color instead.
+    return { exists: true, phase: s.phase, playerCount: s.players.length, takenColors: takenColors(s.players.filter((p) => !p.bot)), ...(s.level ? { level: s.level } : {}) };
   }
 
   live(): RoomState | null {
@@ -248,6 +421,8 @@ export class RoomEngine {
   private onRoundEnd(outcome: Outcome): void {
     this.clearRoundVolatile();
     const s = this.state!;
+    // Reserved bots played and scored (their points are in these results), then leave (D8, D11).
+    for (const b of s.players.filter((p) => p.bot?.reservedBy)) this.removeBot(s, b, true);
     if (s.results) {
       for (const p of this.connected()) this.send(p.id, { v: 2, t: "results", results: s.results, outcome });
     }
@@ -325,10 +500,21 @@ export class RoomEngine {
     if (!s) return { ok: false, code: "room_not_found" };
     const name = sanitizeName(msg.name);
     if (!name) return { ok: false, code: "name_invalid" };
-    if (!isValidColor(msg.color)) return { ok: false, code: "color_taken", params: { taken: takenColors(s.players) } };
+    const humans = s.players.filter((p) => !p.bot);
+    if (!isValidColor(msg.color)) return { ok: false, code: "color_taken", params: { taken: takenColors(humans) } };
     const withTicket = !!ticketHash && !!s.ticket && s.ticket.hash === ticketHash && now < s.ticket.expiresAt;
-    if (!hasRoomFor(s.players.length, !!s.ticket, withTicket)) return { ok: false, code: "room_full" };
-    if (s.players.some((p) => p.color === msg.color)) return { ok: false, code: "color_taken", params: { taken: takenColors(s.players) } };
+    // Capacity counts active players (humans and bots); a room full only because of bots gives a
+    // bot's place to the human: at once between rounds, or reserved to the round end (D11).
+    let replace: PlayerRec | null = null;
+    if (!hasRoomFor(activeCount(s), !!s.ticket, withTicket)) {
+      replace = this.newestFreeBot(s);
+      if (!replace || (isActive(s.phase) && reservationCount(s) >= BOTS.maxReservations)) return { ok: false, code: "room_full" };
+    }
+    if (humans.some((p) => p.color === msg.color)) return { ok: false, code: "color_taken", params: { taken: takenColors(humans) } };
+    if (replace && !isActive(s.phase)) {
+      this.removeBot(s, replace, true);
+      replace = null;
+    }
     const id = this.newId();
     const p: PlayerRec = {
       id,
@@ -349,6 +535,8 @@ export class RoomEngine {
       lastPosAt: null,
     };
     s.players.push(p);
+    if (replace?.bot) replace.bot.reservedBy = id;
+    this.recolorBots(s, p.color);
     s.emptyExpiresAt = null;
     if (withTicket) {
       s.hostId = id;
@@ -417,7 +605,7 @@ export class RoomEngine {
       t: "welcome",
       you: { id, token: "" }, // the Room fills in the raw token for fresh joins
       now,
-      room: roomView(s, this.vol, id, now),
+      room: this.view(id, now),
       seed,
       objects: activeObjects(this.vol, now),
       cheese: viewCheese(s, this.vol, id),
@@ -449,8 +637,11 @@ export class RoomEngine {
         if (s.hostId === playerId && s.phase === "lobby") this.startRound(now);
         return;
       case "nextRound":
-        if (s.hostId === playerId && s.phase === "results") this.startRound(now);
-        return;
+        return this.nextRound(now, p, msg.settings);
+      case "setBots":
+        return this.botSettings(now, p, { ...(msg.count !== undefined ? { bots: msg.count } : {}), ...(msg.difficulty !== undefined ? { difficulty: msg.difficulty } : {}) });
+      case "setSeekerMode":
+        return this.botSettings(now, p, { seekerMode: msg.mode, ...(msg.botsSeek !== undefined ? { botsSeek: msg.botsSeek } : {}) });
       case "toLobby":
         if (s.hostId === playerId && s.phase === "results") {
           s.phase = "lobby";
@@ -506,10 +697,12 @@ export class RoomEngine {
       p.name = dedupeName(n, s.players.filter((x) => x.id !== p.id).map((x) => x.name));
     }
     if (msg.color !== undefined) {
-      if (!isValidColor(msg.color) || s.players.some((x) => x.id !== p.id && x.color === msg.color)) {
-        return this.error(p.id, "color_taken", { taken: takenColors(s.players) });
+      const humans = s.players.filter((x) => !x.bot);
+      if (!isValidColor(msg.color) || humans.some((x) => x.id !== p.id && x.color === msg.color)) {
+        return this.error(p.id, "color_taken", { taken: takenColors(humans) });
       }
       p.color = msg.color;
+      this.recolorBots(s, p.color);
     }
   }
 
@@ -725,11 +918,11 @@ export class RoomEngine {
       const trap = this.vol.traps.find((t) => t.id === res.prank.id);
       this.vol.traps = this.vol.traps.filter((t) => t.id !== res.prank.id);
       for (const p of this.connected()) this.send(p.id, { v: 2, t: "itemEvent", kind: "trapDisarmed", id: res.prank.id, pos: trap?.pos ?? null, at: now });
-      this.send(id, { v: 2, t: "roomState", now, room: roomView(s, this.vol, id, now) });
+      this.send(id, { v: 2, t: "roomState", now, room: this.view(id, now) });
       return;
     }
     for (const p of this.connected()) this.send(p.id, { v: 2, t: "objectEvent", id: res.prank.id, anim: res.prank.anim, startAt: res.prank.startAt });
-    this.send(id, { v: 2, t: "roomState", now, room: roomView(s, this.vol, id, now) });
+    this.send(id, { v: 2, t: "roomState", now, room: this.view(id, now) });
   }
 
   // ---- Cheese ------------------------------------------------------------------------------------
@@ -1073,14 +1266,14 @@ export class RoomEngine {
   /** roomState for one player (volatile deadlines that cause no persisted change). */
   sendRoomState(id: string, now: number): void {
     const s = this.live();
-    if (s) this.send(id, { v: 2, t: "roomState", now, room: roomView(s, this.vol, id, now) });
+    if (s) this.send(id, { v: 2, t: "roomState", now, room: this.view(id, now) });
   }
 
   /** Sends roomState to every connected player (after a persisted change). */
   broadcastRoom(now: number): void {
     const s = this.live();
     if (!s) return;
-    for (const p of this.connected()) this.send(p.id, { v: 2, t: "roomState", now, room: roomView(s, this.vol, p.id, now) });
+    for (const p of this.connected()) this.send(p.id, { v: 2, t: "roomState", now, room: this.view(p.id, now) });
   }
 
   private newId(): string {

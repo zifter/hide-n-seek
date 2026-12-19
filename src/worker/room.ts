@@ -71,6 +71,8 @@ export class Room extends DurableObject<Env> {
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
+    // Bot messages and the solo setup work only with the flag on (add-solo-bots 6.1).
+    this.engine.botsEnabled = env.BOTS_ENABLED === "1";
     void ctx.blockConcurrencyWhile(() => this.load());
   }
 

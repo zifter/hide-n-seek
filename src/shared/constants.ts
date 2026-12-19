@@ -216,14 +216,20 @@ export interface BotDifficultyRow {
   misplacedNoticePerS: number;
   fleeDistance: number;
   calmBeforeCheeseMs: number;
+  /**
+   * Mouse spot choice (D6): `nearest5` random of the nearest 5, mostly `obvious`; `exposure`
+   * weighted by exposure, any quality; `best` best free by exposure and distance, preferring
+   * `clever` and `risky`.
+   */
+  spotChoice: "nearest5" | "exposure" | "best";
 }
 
 export const BOTS = {
   maxBots: 9,
   difficulty: {
-    easy: { reactionMs: 900, viewRange: 8, aimErrorDeg: 20, checkedSpotMemoryMs: 20_000, wobbleNotice: 0.1, misplacedNoticePerS: 0.02, fleeDistance: 3, calmBeforeCheeseMs: 40_000 },
-    normal: { reactionMs: 500, viewRange: 12, aimErrorDeg: 10, checkedSpotMemoryMs: 45_000, wobbleNotice: 0.35, misplacedNoticePerS: 0.06, fleeDistance: 5, calmBeforeCheeseMs: 25_000 },
-    hard: { reactionMs: 250, viewRange: 16, aimErrorDeg: 4, checkedSpotMemoryMs: 90_000, wobbleNotice: 0.7, misplacedNoticePerS: 0.12, fleeDistance: 7, calmBeforeCheeseMs: 12_000 },
+    easy: { reactionMs: 900, viewRange: 8, aimErrorDeg: 20, checkedSpotMemoryMs: 20_000, wobbleNotice: 0.1, misplacedNoticePerS: 0.02, fleeDistance: 3, calmBeforeCheeseMs: 40_000, spotChoice: "nearest5" },
+    normal: { reactionMs: 500, viewRange: 12, aimErrorDeg: 10, checkedSpotMemoryMs: 45_000, wobbleNotice: 0.35, misplacedNoticePerS: 0.06, fleeDistance: 5, calmBeforeCheeseMs: 25_000, spotChoice: "exposure" },
+    hard: { reactionMs: 250, viewRange: 16, aimErrorDeg: 4, checkedSpotMemoryMs: 90_000, wobbleNotice: 0.7, misplacedNoticePerS: 0.12, fleeDistance: 7, calmBeforeCheeseMs: 12_000, spotChoice: "best" },
   } as Record<"easy" | "normal" | "hard", BotDifficultyRow>,
   /** D5 caps. */
   astarExpansions: 2_000,
@@ -237,6 +243,14 @@ export const BOTS = {
   stuckFailures: 3,
   blockedMoveMs: 10_000,
   maxReservations: 3,
+  /** D12 throttles: host bot messages share the profile change interval; roster changes per minute. */
+  settingIntervalMs: 2_000,
+  rosterChangesPerMinute: 10,
+  /** Ghost bots (D6, bot-players "Ghost bots"): never within 1 m of a hiding hider for more than 2 s. */
+  ghostHiderClearM: 1,
+  ghostHiderMaxMs: 2_000,
+  /** A ghost pranks near the seeker: it hovers this far from the seeker's last seen place. */
+  ghostSeekerDistM: 3,
   /** D3 perception. */
   minProjectedPx: 6,
   referenceHeightPx: 720,
