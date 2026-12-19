@@ -1,0 +1,52 @@
+# Tasks
+
+## 0. Approval
+
+- [ ] 0.1 Astra re-reviews the reworked plan (D3, D4, D6, D10, D13, D14, metrics, continuous tours, pickup range); verify every review point is answered in the PR description
+- [ ] 0.2 Owner approves the layout and answers the open questions (tiers, route rule, garden tier); verify the answers are recorded in proposal.md and the PR is marked ready
+
+## 1. Kitchen pilot and vertical slice (shared with `add-solo-bots` group 1 and `rich-house-art` group 1)
+
+- [ ] 1.1 Add `src/shared/level/types.ts` with `LevelDef` exactly as in design D10, agreed with the #7 owners; verify `npm run typecheck`, and that `LevelAdapter` (bots) and the dresser (art) compile against the same types
+- [ ] 1.2 Port the kitchen zone (instances, openings, spots, nav, props expanded to per-instance `artId`/`variant` with 0.5 m spacing) from `layout/level-layout.json` to `src/shared/level/grandma-house.ts`; verify a unit test that ids resolve, positions are world space, every node and spot is in exactly one zone, and neighbours are symmetric
+- [ ] 1.3 Implement the compiler subset the kitchen needs (walls with door gaps and lintels, mouse gaps, tables, shelves, raised bodies, steps, hanging items) and the uniform-grid broadphase; verify unit tests that broadphase and brute-force results are identical on random samples, and record compile time, box count and average boxes tested per substep and per sweep segment
+- [ ] 1.4 Implement the validator core on the kitchen: exact free-space cells per body (inflated colliders split at every edge), catchability for standing, crouched and disguised hider bodies with the shared `sweep()`, the clearance rule (0.20 / 0.45 m), carry routes from every pickup and drop edge with the shared physics, traversal budget; verify fixtures that fail for a 0.22 m gap under a 0.25 m shelf, a 0.08 m lane behind a sack, a hiding spot inside a solid block, and a carry route shorter than 10 m
+- [ ] 1.5 Gray-box kitchen playtest with 2 desktop players and 1 phone, plus the bots kitchen prototype on the same data; verify findings, timings and the revised estimate for groups 2-7 are posted at the pilot gate, and nothing after group 1 starts before the owner and coordinator accept them
+
+## 2. Level data and compiler
+
+- [ ] 2.1 Port the remaining zones from the layout, with props expanded per instance; verify the same structural tests as 1.2 on the whole level and the contract stamp (level hash + physics hash + contract version) generated and checked in CI
+- [ ] 2.2 Complete `compileLevel(def, tier)`: floors and ceilings with stair holes, stair steps, enclosed stairs, the attic roof as stepped boxes, closed gates per tier; verify unit tests: a mouse walks through every door and mouse gap, the seeker is stopped by every mouse gap, gates are solid only in tiers that close them, compiled boxes per tier are at most 1,500
+- [ ] 2.3 Replace the six-name `AreaName` with `ZoneId` and `GameMap.areas` with zones built from `bounds`; keep map version 1 available and add `MAP_VERSION = 2` to the protocol; verify existing map, physics and sweep tests pass on version 1 and a protocol test rejects a version mismatch
+
+## 3. Validator (CI, `npm run level:check`)
+
+- [ ] 3.1 Catchability over the whole level per tier for the three hider bodies, including jump-reachable surfaces up to 1.0 m above a neighbour and thin rails; verify it passes on the level and fails on a deliberately broken fixture per rule
+- [ ] 3.2 Physics edge walk of every nav move for each allowed body (bots D4) and stair-side probes: hops from every surface adjacent to a stair or gate must not enter a gated or one-way volume; verify a fixture with an open stair side fails
+- [ ] 3.3 Carry routes per tier from every legal pickup position within the 0.7 m pickup range and every drop edge to both holes, 10-40 m to the nearest; verify the results are within 20% of `layout/metrics.md` or the layout is updated
+- [ ] 3.4 Clearance, reach and traversal rules (0.20 / 0.45 m gaps, tops more than 1.05 m above neighbours, rises and gaps, 0.40-0.44 m mouse gaps with 0.8 m mouths, 0.40 m landings, 0.8 m stair-foot landings); verify fixtures
+- [ ] 3.5 Connectivity, counts and spacing: hider graph strongly connected per tier, ≥ 2 exits per zone, drops land where a carrier walks out, ≥ 4 props per kind in tier S and ≥ 9 overall, props ≥ 0.5 m apart and ≥ 6 m from the seeker spawn, ≥ 12 hider spawns in tier S zones, ≥ 12 doors and lamps, ≥ 5 cheese spots per tier, every room with a landmark and ≥ 3 hiding spots; verify unit tests
+
+## 4. Build the level
+
+- [ ] 4.1 Rest of the ground floor and the cellar (tier S); verify `level:check` for tier S
+- [ ] 4.2 Landing, bedroom and spare room (tier M); verify `level:check` for tier M and the chimney chase lands as designed
+- [ ] 4.3 Bathroom, sewing room and attic (tier L) and the garden and shed (tier LG); verify `level:check` for both and that the laundry chute lands on the heap
+- [ ] 4.4 Gray-box readability until art lands: color by height band, mark mouse gaps and gates; verify on desktop and in mobile emulation
+
+## 5. Tiers in the game
+
+- [ ] 5.1 Pick the tier at the hiding-phase start (S 2-5, M 6-8, and L/LG alternating by round number for 9-10 players), store it in the round and send it in round state; verify DO tests for 2, 5, 6, 8, 9 and 10 players, two consecutive 10-player rounds getting L then LG, and a join mid-round that keeps the tier
+- [ ] 5.4 Apply the seeking-time table from the `round-lifecycle` delta (120 s at 2-4, 150 s at 6, 200 s at 9) after owner approval; verify the constants test and the round-lifecycle scenarios
+- [ ] 5.2 Clients compile the map for the received tier; the server uses the same compiled map for movement checks, sweeps and cheese line of sight; verify a DO test where a move through a closed gate is corrected and a swing through it misses
+- [ ] 5.3 Cheese placement and hider spawns use only open zones; verify seeded tests that tier S rounds never place cheese upstairs or outdoors
+
+## 6. Handoff
+
+- [ ] 6.1 Hand the compiled zones, instance `artId`s, landmarks, windows, lamps and `spots[].cover` to `rich-house-art`, and the nav graph and spots to `add-solo-bots`; verify both owners confirm the stamp they pin
+
+## 7. Playtest matrix and tuning
+
+- [ ] 7.1 Run sessions at 2, 4, 5, 6, 7, 8, 9 and 10 players (attic and garden rounds at 9 and 10), each with at least one phone (bots may fill seats once `add-solo-bots` lands); record per session: seeker win rate, time to first and last catch, spots never found or always found, cheese runs per spot, gaps that felt fiddly on a phone, time the seeker spent walking versus searching; verify the results are in `docs/playtest.md` and compared with the tour table in `layout/metrics.md`
+- [ ] 7.2 Tune tier boundaries first and the D19 seeking table only if needed; verify changes are recorded in this change before archiving
+- [ ] 7.3 No production deploy without the owner's explicit approval in the `production` environment; verify the deploy job waits for approval
