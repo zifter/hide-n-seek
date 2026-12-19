@@ -60,8 +60,9 @@ of its zone.
 
 #### Scenario: Route length check
 - **WHEN** the level data is validated for each tier
-- **THEN** every open cheese spot's shortest carrier route to its nearest hole, over all legal
-  exits and checked with the shared physics, is between 10 m and 40 m
+- **THEN** every open cheese spot's shortest carrier route to its nearest hole, over every
+  legal pickup position within the pickup range and every exit, checked with the shared
+  physics, is between 10 m and 40 m
 
 #### Scenario: Cheese only in open zones
 - **WHEN** the server places the 3 cheese pieces in a tier S round
@@ -81,14 +82,19 @@ distinct hider spawn point.
 ### Requirement: Play area scales with player count
 The level SHALL define three play-area tiers chosen by the number of players in the round when
 the hiding phase starts: tier S for 2-5 players (ground floor and cellar), tier M for 6-8
-players (adds the landing, bedroom and spare room) and tier L for 9-10 players (adds the
-bathroom, sewing room, attic, garden and shed). Zones that the tier does not open SHALL be
-closed by solid gates that block movement and line of sight for players.
+players (adds the landing, bedroom and spare room), and for 9-10 players either tier L (adds
+the bathroom, sewing room and attic) or tier LG (adds the garden and shed), alternating by round
+number. Zones that the tier does not open SHALL be closed by solid gates that block movement and
+line of sight for players.
 
 #### Scenario: Four players
 - **WHEN** a round starts with 5 players
 - **THEN** the stair door and the exterior doors are closed and nobody can walk upstairs or
   into the garden
+
+#### Scenario: Ten players alternate wings
+- **WHEN** two consecutive rounds start with 10 players
+- **THEN** one round opens the attic wing (tier L) and the other the garden and shed (tier LG)
 
 #### Scenario: Ghosts ignore gates
 - **WHEN** a ghost flies toward a closed zone

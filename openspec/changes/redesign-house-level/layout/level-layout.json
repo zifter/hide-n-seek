@@ -67,9 +67,22 @@
     "core",
     "upper",
     "upper-west",
-    "garden",
     "attic"
-   ]
+   ],
+   "note": "attic round: alternates with LG by round number"
+  },
+  {
+   "id": "LG",
+   "players": [
+    9,
+    10
+   ],
+   "opens": [
+    "core",
+    "upper",
+    "garden"
+   ],
+   "note": "garden round: alternates with L by round number"
   }
  ],
  "zones": [
@@ -845,7 +858,7 @@
     -5.2,
     -4.0
    ],
-   "gate": "L"
+   "gate": "garden"
   },
   {
    "id": "d-back",
@@ -857,7 +870,7 @@
     -7.2,
     -6.2
    ],
-   "gate": "L",
+   "gate": "garden",
    "note": "cat flap in the door"
   },
   {
@@ -870,7 +883,7 @@
     7.2,
     8.4
    ],
-   "gate": "L"
+   "gate": "garden"
   },
   {
    "id": "g-sunroom-vent",
@@ -882,7 +895,7 @@
     9.2,
     9.6
    ],
-   "gate": "L",
+   "gate": "garden",
    "note": "broken vent under the glass wall"
   },
   {
@@ -895,7 +908,7 @@
     -2.3,
     -1.1
    ],
-   "gate": "M",
+   "gate": "upper",
    "note": "door at the stair foot, closed in tier S"
   },
   {
@@ -942,7 +955,7 @@
     -9.0,
     -7.8
    ],
-   "gate": "L"
+   "gate": "garden"
   },
   {
    "id": "d-landing-bathroom",
@@ -954,7 +967,7 @@
     5.0,
     5.9
    ],
-   "gate": "L"
+   "gate": "upper-west"
   },
   {
    "id": "d-landing-sewing",
@@ -966,7 +979,7 @@
     -5.7,
     -4.7
    ],
-   "gate": "L"
+   "gate": "upper-west"
   },
   {
    "id": "d-landing-bedroom",
@@ -1000,7 +1013,7 @@
     -3.2,
     -2.2
    ],
-   "gate": "L"
+   "gate": "upper-west"
   },
   {
    "id": "d-bedroom-spare",
@@ -1046,7 +1059,7 @@
     -6.0,
     -4.8
    ],
-   "gate": "L",
+   "gate": "attic",
    "note": "attic stair foot, closed below tier L"
   },
   {
@@ -4197,7 +4210,7 @@
    "variant": "a",
    "transform": {
     "pos": [
-     -7.4,
+     -9.3,
      -2.6,
      -0.45
     ],
@@ -4212,9 +4225,9 @@
    "colliders": "auto",
    "shape": "block",
    "rect": [
-    -8.0,
+    -9.9,
     -0.9,
-    -6.8,
+    -8.7,
     0.0
    ],
    "y": [
@@ -4296,7 +4309,7 @@
    "variant": "a",
    "transform": {
     "pos": [
-     -7.55,
+     -9.05,
      -2.6,
      0.4
     ],
@@ -4311,9 +4324,9 @@
    "colliders": "auto",
    "shape": "block",
    "rect": [
-    -7.9,
+    -9.4,
     0.1,
-    -7.2,
+    -8.7,
     0.7
    ],
    "y": [
@@ -9285,7 +9298,7 @@
    "kind": "hide",
    "zone": "cellar-west",
    "pos": [
-    -7.4,
+    -9.3,
     -2.0,
     -0.45
    ],
@@ -10178,12 +10191,12 @@
    "kind": "cheese",
    "zone": "cellar-west",
    "pos": [
-    -7.4,
+    -9.6,
     -2.0,
-    -0.45
+    -0.5
    ],
    "node": "c_coal",
-   "label": "top of the coal bin next to the glowing boiler"
+   "label": "top of the coal bin in the far west corner of the boiler cellar (moved after review: a legal pickup from the old position was 9.4 m from the cellar hole)"
   },
   {
    "id": "c-bedroom-night",
@@ -10761,7 +10774,7 @@
    {
     "id": "c_nw",
     "pos": [
-     -6.9,
+     -8.3,
      -2.6,
      1.0
     ],
@@ -10770,7 +10783,7 @@
    {
     "id": "c_coal",
     "pos": [
-     -7.4,
+     -9.3,
      -2.0,
      -0.45
     ],
@@ -11562,7 +11575,7 @@
    {
     "id": "s:h-cellar-west-4",
     "pos": [
-     -7.4,
+     -9.3,
      -2.0,
      -0.45
     ],
@@ -12484,7 +12497,7 @@
      "seeker"
     ],
     "carrierOk": true,
-    "gate": "M"
+    "gate": "upper"
    },
    {
     "from": "u_top",
@@ -12495,7 +12508,7 @@
      "seeker"
     ],
     "carrierOk": true,
-    "gate": "M"
+    "gate": "upper"
    },
    {
     "from": "dr_dH",
@@ -12924,7 +12937,7 @@
      "seeker"
     ],
     "carrierOk": true,
-    "gate": "L"
+    "gate": "garden"
    },
    {
     "from": "g_sr",
@@ -12935,7 +12948,7 @@
      "seeker"
     ],
     "carrierOk": true,
-    "gate": "L"
+    "gate": "garden"
    },
    {
     "from": "sr_vent",
@@ -12945,7 +12958,7 @@
      "mouse"
     ],
     "carrierOk": true,
-    "gate": "L"
+    "gate": "garden"
    },
    {
     "from": "g_vent",
@@ -12955,7 +12968,7 @@
      "mouse"
     ],
     "carrierOk": true,
-    "gate": "L"
+    "gate": "garden"
    },
    {
     "from": "h_front",
@@ -12966,7 +12979,7 @@
      "seeker"
     ],
     "carrierOk": true,
-    "gate": "L"
+    "gate": "garden"
    },
    {
     "from": "g_porch",
@@ -12977,7 +12990,7 @@
      "seeker"
     ],
     "carrierOk": true,
-    "gate": "L"
+    "gate": "garden"
    },
    {
     "from": "m_back",
@@ -12988,7 +13001,7 @@
      "seeker"
     ],
     "carrierOk": true,
-    "gate": "L"
+    "gate": "garden"
    },
    {
     "from": "g_back",
@@ -12999,7 +13012,7 @@
      "seeker"
     ],
     "carrierOk": true,
-    "gate": "L"
+    "gate": "garden"
    },
    {
     "from": "c_foot",
@@ -13148,7 +13161,7 @@
      "seeker"
     ],
     "carrierOk": true,
-    "gate": "L"
+    "gate": "garden"
    },
    {
     "from": "g_bulk",
@@ -13159,7 +13172,7 @@
      "seeker"
     ],
     "carrierOk": true,
-    "gate": "L"
+    "gate": "garden"
    },
    {
     "from": "c_nw",
@@ -13746,7 +13759,7 @@
      "seeker"
     ],
     "carrierOk": true,
-    "gate": "L"
+    "gate": "upper-west"
    },
    {
     "from": "ba_c",
@@ -13757,7 +13770,7 @@
      "seeker"
     ],
     "carrierOk": true,
-    "gate": "L"
+    "gate": "upper"
    },
    {
     "from": "ba_c",
@@ -13855,7 +13868,7 @@
      "seeker"
     ],
     "carrierOk": true,
-    "gate": "L"
+    "gate": "upper-west"
    },
    {
     "from": "sw_c",
@@ -13866,7 +13879,7 @@
      "seeker"
     ],
     "carrierOk": true,
-    "gate": "L"
+    "gate": "upper"
    },
    {
     "from": "sw_c",
@@ -13897,7 +13910,7 @@
      "seeker"
     ],
     "carrierOk": true,
-    "gate": "L"
+    "gate": "upper"
    },
    {
     "from": "br_c",
@@ -13908,7 +13921,7 @@
      "seeker"
     ],
     "carrierOk": true,
-    "gate": "L"
+    "gate": "upper-west"
    },
    {
     "from": "u_dBR",
@@ -14146,7 +14159,7 @@
      "seeker"
     ],
     "carrierOk": true,
-    "gate": "L"
+    "gate": "attic"
    },
    {
     "from": "a_top",
@@ -14157,7 +14170,7 @@
      "seeker"
     ],
     "carrierOk": true,
-    "gate": "L"
+    "gate": "upper"
    },
    {
     "from": "a_top",
@@ -14264,7 +14277,8 @@
     "bodies": [
      "mouse"
     ],
-    "carrierOk": true
+    "carrierOk": true,
+    "gate": "upper"
    },
    {
     "from": "k_c",
@@ -16276,15 +16290,15 @@
    "kind": "climb",
    "pts": [
     [
-     -7.55,
-     1.2
+     -9.05,
+     1.0
     ],
     [
-     -7.55,
+     -9.05,
      0.4
     ],
     [
-     -7.4,
+     -9.3,
      -0.45
     ]
    ],
@@ -16515,6 +16529,17 @@
    "clever": 1.5,
    "risky": 1.0
   },
-  "spareTarget": 0.25
+  "spareTarget": 0.25,
+  "seeking": {
+   "2": 120,
+   "3": 120,
+   "4": 120,
+   "5": 125,
+   "6": 150,
+   "7": 160,
+   "8": 175,
+   "9": 200,
+   "10": 210
+  }
  }
 }

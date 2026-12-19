@@ -117,28 +117,42 @@ height layers:
 
 ### D4. Play area scales with player count
 
-| Tier | Players | Open zones | Hiding spots | Seeker tour (walk + checks) | Seeking (D19) | Spare |
+| Tier | Players | Open zones | Spots | Seeker tour (walk + checks) | Seeking (proposed) | Spare |
 |---|---|---|---|---|---|---|
-| S | 2-5 | ground floor + cellar | 39 | 21 + 48 s | 100-125 s | 32-45% |
-| M | 6-8 | + landing, bedroom, spare room | 49 | 28 + 60 s | 145-175 s | 40-50% |
-| L | 9-10 | + bathroom, sewing room, attic, garden, shed | 72 | 51 + 88 s | 195-210 s | 29-34% |
+| S | 2-5 | ground floor + cellar | 39 | 118 m: 39 + 48 s | 120-125 s | 28-31% |
+| M | 6-8 | + landing, bedroom, spare room | 49 | 156 m: 52 + 60 s | 150-175 s | 26-36% |
+| L (attic round) | 9-10 | M + bathroom, sewing room, attic | 61 | 203 m: 68 + 75 s | 200-210 s | 29-32% |
+| LG (garden round) | 9-10 | M + garden, shed | 60 | 225 m: 75 + 73 s | 200-210 s | 26-30% |
 
-- The seeker tour visits every open hiding spot once (grid router, nearest neighbour plus
-  2-opt; 1.0 / 1.5 / 1.0 s to check an obvious / clever / risky spot; checking from within 1.0 m,
-  1.5 m for spots under or inside furniture, 1.6 m from a perch for high spots). Target: at least
-  25% of the seeking time spare for revisits, chases and pranks.
-- Rebalance after the review: the first plan (S 2-4, M 5-7 with the whole upper floor, L 8-10)
-  left 5 and 8 players with too little spare time. Shifting each boundary up by one player and
-  opening the bathroom and sewing room only in tier L fixes it **without changing the D19 seeking
-  table**. The playtest matrix (tasks 7.x) confirms or tunes the boundaries.
-- Gates are solid closed doors: stair door at the main stair foot (open from M); doors from the
-  landing to the bathroom and sewing room and from the bedroom to the sewing room (open in L);
-  attic stair foot (open in L); front, back and sunroom garden doors, the sunroom vent and the
-  cellar bulkhead (open in L).
-- The server picks the tier from the number of players in the round when hiding starts, stores
-  it in the round and sends it to clients; it never changes mid-round.
+- **How the tour is measured** (`layout/metrics.md`): the seeker walks continuously on a 0.1 m
+  grid (body radius 0.25 m, crouched height 0.6 m) from the spawn to a real standing cell near
+  each open hiding spot and on from that cell (within 1.0 m in the same room; 1.5 m for spots
+  under or inside furniture, swept from the edge; 1.6 m for high spots, from a perch). Two orders
+  are walked (nearest neighbour plus 2-opt, and a continuous greedy tour) and the shorter is
+  used. Checking a spot costs 1.0 / 1.5 / 1.0 s (obvious / clever / risky). Target: at least 25%
+  of the seeking time spare for revisits, chases and pranks.
+- **Review fix**: the previous tour measured distances between approach sets as if the seeker
+  could jump from one side of a set to the other, which shortened the tours to 63 / 85 / 153 m.
+  Walked continuously they are 118 / 156 / 203-225 m, which left only 13% spare at 2-3 players
+  and 10-17% at 9-10 players with the D19 table and the old single L tier.
+- **Rebalance**:
+  1. For 9-10 players the house no longer opens everything at once. Rounds alternate by round
+     number between an **attic round** (L: bathroom, sewing room, attic) and a **garden round**
+     (LG: garden and shed). Both wings get played and each round stays searchable.
+  2. Proposed seeking times (modifies the `round-lifecycle` requirement from `add-playable-mvp`
+     D19; owner decision): 120 s for 2-4 players (was 100/100/110), 150 s for 6 (was 145), 200 s
+     for 9 (was 195); 5, 7, 8 and 10 unchanged. With D19 unchanged, the spare time would be
+     13-21% at 2-4 players, 23% at 6 and 24% at 9 (garden round).
+  3. The playtest matrix (task 7.1) checks the margins at 2, 4, 5, 6, 7, 8, 9 and 10 players.
+     Tune tier boundaries first and seeking times second.
+- **Gates** are named after the zone class behind them and open when the tier opens that class:
+  `upper` (stair door at the main stair foot), `upper-west` (doors from the landing and bedroom to
+  the bathroom and sewing room), `attic` (attic stair foot), `garden` (front, back and sunroom
+  garden doors, sunroom vent, cellar bulkhead). They are solid closed doors.
+- The server picks the tier when hiding starts (S, M, or L/LG alternating for 9-10 players),
+  stores it in the round and sends it to clients; it never changes mid-round.
 - Cheese placement, hider spawns and prop availability use only open zones. Both holes are in
-  tier S zones. Cheese spots per tier: S 5, M 6, L 8.
+  tier S zones. Cheese spots per tier: S 5, M 6, L 7, LG 7.
 - Ghosts fly anywhere; pranks in closed zones are harmless.
 
 ### D5. Zones and flow (details in `zones.md`)
@@ -162,21 +176,23 @@ Every zone has at least two hider exits; the hider nav graph is strongly connect
 
 ### D6. Cheese spots and mouse holes
 
-| # | Spot | Height | Tier | Carry to sunroom / cellar hole (grid router, every exit) |
+| # | Spot | Height | Tiers | Carry to sunroom / cellar hole (grid router, every pickup and exit) |
 |---|---|---|---|---|
-| C1 | kitchen counter by the stove | 0.90 m | S | 20.1 / 20.6 m |
-| C2 | pantry flour sacks | 0.50 m | S | 22.5 / 18.9 m (20.6 / 18.9 in L) |
-| C3 | living-room hearth | 0.10 m | S | 14.7 / 22.7 m |
-| C4 | kitchen table | 0.75 m | S | 18.2 / 17.4 m |
-| C5 | cellar coal bin | 0.60 m | S | 25.5 / 10.1 m |
-| C6 | bedroom nightstand | 0.60 m | M | 20.3 / 29.1 m |
-| C7 | shed potting bench | 0.90 m | L | 14.2 / 36.5 m |
-| C8 | attic trunk | 0.50 m | L | 25.3 / 34.1 m |
+| C1 | kitchen counter by the stove | 0.90 m | all | 19.6 / 20.0 m |
+| C2 | pantry flour sacks | 0.50 m | all | 21.9 / 18.3 m (20.1 / 18.3 in LG) |
+| C3 | living-room hearth | 0.10 m | all | 14.2 / 22.3 m |
+| C4 | kitchen table | 0.75 m | all | 17.5 / 16.7 m |
+| C5 | coal bin, west corner of the boiler cellar | 0.60 m | all | 26.1 / 11.3 m |
+| C6 | bedroom nightstand | 0.60 m | M, L, LG | 20.0 / 28.7 m |
+| C7 | shed potting bench | 0.90 m | LG | 13.7 / 35.9 m |
+| C8 | attic trunk | 0.50 m | L | 24.6 / 33.4 m |
 
 - Holes: **sunroom** (foot of the plant theatre) and **jam cellar** (behind the jam shelves), on
   different floors, about 19-20 m from the seeker spawn.
 - Rule: from every spot, the shortest carrier route to the nearest hole is 10-40 m in every tier
-  where the spot is open, and both holes are reachable. Carrier routes may crouch under
+  where the spot is open, and both holes are reachable. The route starts at **any legal pickup
+  position**: within the 0.7 m pickup range of the piece (3D, so also from the floor next to a
+  low surface), then the carrier walks to any edge and drops. Carrier routes may crouch under
   furniture, step over surfaces up to 0.3 m (seed trays, laundry heap), pass mouse gaps and
   take one-way drops; the carrier may drop off any edge of the connected surface it picked the
   cheese from.
@@ -184,6 +200,10 @@ Every zone has at least two hider exits; the hider nav graph is strongly connect
   (5, 3.6), past (7, 4) and over the 0.25 m seed trays), below the 10 m minimum. The old metric
   only followed the designed nav edges. The spot moved to the kitchen table, and the router now
   searches every exit geometrically.
+- Second review fix: the router measured from the cheese centre and ignored the 0.7 m pickup
+  range. A legal pickup at the east edge of the old coal bin gave 9.4 m to the cellar hole. The
+  coal bin moved to the west corner of the boiler cellar (11.3 m), and all spots are now measured
+  from every legal pickup position.
 - The old "8 m straight line" rule is dropped because it ignores floors.
 
 ### D7. Spawns
@@ -217,7 +237,8 @@ are relative to the zone floor because they describe the furniture, not a positi
 ```ts
 // src/shared/level/types.ts (proposal; names reconciled with add-solo-bots D4 and rich-house-art D4/D7)
 export type ZoneId = string;            // replaces the six-name AreaName union: 17 ids, e.g. "kitchen", "cellar-west"
-export type TierId = "S" | "M" | "L";
+export type TierId = "S" | "M" | "L" | "LG";   // L = attic round, LG = garden round (9-10 players, alternating)
+export type ZoneTier = "core" | "upper" | "upper-west" | "attic" | "garden";  // zone class; gates are named after it
 export type Body = "mouse" | "seeker";
 export type Move = "walk" | "crouch" | "jump" | "drop";
 export type SpotTag = "under" | "behind" | "inside" | "high" | "dark" | "prop-cluster";
@@ -227,7 +248,7 @@ export interface LevelDef {
   hash?: string;                         // sha256 of the canonical JSON without hash and stamp (generated)
   stamp?: string;                        // bots D4 contract stamp: level hash + physics hash + contract version (CI)
   floors: { id: FloorId; y: number; ceiling: number; roof?: Roof }[];
-  tiers: { id: TierId; players: [number, number]; opens: ZoneTier[] }[];
+  tiers: { id: TierId; players: [number, number]; opens: ZoneTier[] }[];  // L and LG share 9-10 players
   zones: {
     id: ZoneId; floor: FloorId; tier: ZoneTier; name: { en: string; ru: string };
     rect: Rect;                          // 2D footprint used for walls
@@ -247,7 +268,7 @@ export interface LevelDef {
   }[];
   openings: { id: string; kind: "door" | "arch" | "mouseGap" | "floorSlot" | "chute" | "gate" | "window";
     floor: FloorId; wall?: "x" | "z"; at?: number; span?: [number, number]; rect?: Rect;
-    gate?: TierId; sill?: number; top?: number }[];
+    gate?: ZoneTier; sill?: number; top?: number }[];  // a gate is open when the tier opens its zone class
   stairs: { id: string; floor: FloorId; rect: Rect; up: "N" | "S" | "E" | "W"; from: number; to: number; steps: number }[];
   props: { id: string; zone: ZoneId; kind: PropKind; artId: string; variant: string; pos: Vec3; yaw: number }[];
   lamps: { id: string; zone: ZoneId; pos: Vec3; artId: string }[];
@@ -260,7 +281,7 @@ export interface LevelDef {
   }[];
   nav: {
     nodes: { id: string; pos: Vec3; zone: ZoneId }[];
-    moves: { from: string; to: string; move: Move; bodies: Body[]; carrierOk: boolean; gate?: TierId }[];  // directed
+    moves: { from: string; to: string; move: Move; bodies: Body[]; carrierOk: boolean; gate?: ZoneTier }[];  // directed
   };
 }
 export function compileLevel(def: LevelDef, tier: TierId): GameMap; // boxes include the tier's closed gates
@@ -273,6 +294,9 @@ export function compileLevel(def: LevelDef, tier: TierId): GameMap; // boxes inc
 - The v1 layout keeps disguise props as clusters (`kind`, `n`, `variants`); the per-instance
   `props` list above (with `artId`, `variant` and 0.5 m spacing) is generated in task 2.1.
 - Fields #7 must change to match (see also the PR description):
+  - bots D4 `nav.edges` → `nav.moves` (directed; `from`, `to`, `move`, `bodies`, `carrierOk`,
+    optional `gate`), and `nav.nodes` is a list of `{ id, pos, zone }`;
+  - tiers are `S`, `M`, `L`, `LG`, and gates name a zone class, not a tier;
   - bots D4 `move` values: drop `climb` (there is no climbing mechanic; vertical routes are walk
     on steps, jump and drop);
   - bots D4 `carrier-ok` → `carrierOk`, `lighting mood` → `mood`, zone `bounds` is a list of
@@ -325,8 +349,9 @@ Level only, excluding art and bots (Astra's review: about 4-6 engineer-weeks):
 
 ## Risks / Trade-offs
 
-- [Bigger house makes the seeker too weak at 9-10 players] → tiers, two holes, sightlines; the
-  playtest matrix tunes tier boundaries before any change to D19.
+- [Bigger house makes the seeker too weak at 9-10 players] → alternating attic and garden
+  rounds, two holes, sightlines, the proposed seeking table; the playtest matrix tunes tier
+  boundaries first and seeking times second.
 - [Rich clutter hurts phone frame rate] → collider budget, merged gray-box meshes; the art
   change owns instancing and LOD.
 - [Validator cost] → exact cell decomposition per floor, cached seeker reach per room, CI only.

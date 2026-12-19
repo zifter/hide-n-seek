@@ -24,11 +24,13 @@ approves the layout before implementation starts.
   187 furniture instances (about 750 collider boxes after compilation, budget 1,500), 72 hiding
   spots in three quality tiers, 77 disguise props, 19 doors, 16 lamps and 17 windows.
 - **Play area scales with player count**: tier S (2-5 players) opens the ground floor and the
-  cellar; tier M (6-8) adds the landing, bedroom and spare room; tier L (9-10) adds the bathroom,
-  sewing room, attic, garden and shed. Closed areas are behind solid gates (closed doors), and
-  gated stairs are enclosed so they cannot be entered from the side. The tier is fixed at round
-  start. With these boundaries a seeker can visit every open hiding spot once and still keep
-  29-50% of the unchanged D19 seeking time.
+  cellar; tier M (6-8) adds the landing, bedroom and spare room; at 9-10 players rounds alternate
+  between an attic round (L: adds bathroom, sewing room, attic) and a garden round (LG: adds the
+  garden and shed). Closed areas are behind solid gates, and gated stairs are enclosed. The tier
+  is fixed at round start.
+- **Seeking times (proposed, modifies `round-lifecycle`)**: 120 s for 2-4 players (was
+  100/100/110), 150 s for 6 (was 145), 200 s for 9 (was 195), others unchanged, so that a seeker
+  who walks continuously to every open hiding spot still keeps 26-36% of the time.
 - **Fairness and traversal rules** the level must pass, checked by an automated level
   validator in CI that uses exact geometry and the shared physics: everything a standing,
   crouched or disguised hider can reach is catchable by the net from somewhere the seeker can
@@ -63,6 +65,7 @@ None.
 - `game-map`: the house layout, play-area tiers, fairness and traversal rules, cheese spot and
   mouse hole rules, props and interactive object counts, spawn points, and the level
   description format.
+- `round-lifecycle`: seeking-phase lengths at 2-4, 6 and 9 players.
 
 ## Impact
 
@@ -93,7 +96,8 @@ None.
 
 ## Open Questions (owner)
 
-1. Approve play-area tiers (S 2-5, M 6-8, L 9-10 players), or always open the whole house?
+1. Approve the tiers (S 2-5, M 6-8, and alternating attic and garden rounds at 9-10 players),
+   or always open the whole house?
 2. Approve replacing the straight-line 8 m cheese-to-hole rule with the 10-40 m carrier-route
    rule?
-3. Is the garden best in tier L (current plan, keeps the 6-8 player search compact) or in tier M?
+3. Approve the longer seeking times (120 s at 2-4 players, 150 s at 6, 200 s at 9)?

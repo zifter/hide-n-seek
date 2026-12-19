@@ -8,7 +8,8 @@ blocking; the art change may add or move it freely as long as D11 holds). Hiding
 around), **C** clever (needs attention: disguise clusters, mouse-only pockets, escape hatches),
 **R** risky (high and visible; safe only from a lazy seeker; always has a seeker perch).
 
-Tier: S = always open (2-5 players), M = 6+ players, L = 9+ players. All positions in
+Tier: S = always open (2-5 players), M = 6+ players; at 9-10 players rounds alternate between
+L (attic round: bathroom, sewing room, attic) and LG (garden round: garden and shed). All positions in
 `layout/level-layout.json` are world space; hiding spots there are `spots` with `kind: "hide"`.
 
 ---
@@ -64,7 +65,7 @@ Tier: S = always open (2-5 players), M = 6+ players, L = 9+ players. All positio
 - **Hiding**: O under the boot bench. C in the laundry heap; C behind the hanging coats
   (crouch to look under). R on the washer (tub perch).
 - **Vertical**: tub 0.45 → washer 0.85; chute landing (one-way from the bathroom).
-- **Exits**: pantry door, hall door, back door with cat flap (tier L).
+- **Exits**: pantry door, hall door, back door with cat flap (garden rounds).
 - **Disguise props**: none (inside the seeker's 6 m spawn circle; boots are not a disguise).
 - **Pranks**: 3 doors. **Spawns**: hider 5.
 
@@ -77,7 +78,7 @@ Tier: S = always open (2-5 players), M = 6+ players, L = 9+ players. All positio
   walking cane, hat on a hook, letters on the mat.
 - **Hiding**: O under the console. C among boots under the shoe rack by the west wall. R on the
   console table by the telephone (umbrella stand perch).
-- **Exits**: front door (tier L), kitchen, mudroom, dining room, main stair (0.8 m landing at its
+- **Exits**: front door (garden rounds), kitchen, mudroom, dining room, main stair (0.8 m landing at its
   foot; gate opens in M),
   cellar stair. The north vestibule is the house's main chokepoint: four routes meet there.
 - **Seeker spawn**: (-4.6, 0, 3.0) facing north; 6 m prop-free circle.
@@ -126,7 +127,7 @@ Tier: S = always open (2-5 players), M = 6+ players, L = 9+ players. All positio
 - **Hiding**: O behind the lemon pot. C plant theatre among cacti; C behind the watering cans.
   R on the wicker table in the middle of the glass room.
 - **Vertical**: plant theatre steps 0.3 each (no jumps, carrier-legal).
-- **Exits**: living room door, dining double door, garden door and vent (tier L).
+- **Exits**: living room door, dining double door, garden door and vent (garden rounds).
 - **Hole**: `hole-sunroom` (9.6, 0, 5.5).
 - **Disguise props**: cactus ×6, jar ×1. **Pranks**: 2-3 doors, lantern, 7 props.
   **Spawns**: hider 10.
@@ -139,14 +140,15 @@ Tier: S = always open (2-5 players), M = 6+ players, L = 9+ players. All positio
 - **Landmarks**: the glowing boiler; coal chute light from the bulkhead.
 - **Clutter**: boiler 1.8, coal bin 0.6, coal sacks 0.35, potato bins 0.5 (moved east to keep
   the bulkhead door clear), old mangle 0.6,
-  pillar, crate stair (0.3 rises) up to the pantry slot, hall stair, bulkhead stair (tier L).
+  pillar, crate stair (0.3 rises) up to the pantry slot, hall stair, bulkhead stair (garden rounds).
   Soft: pipes on the ceiling, cobwebs, a broken chair, paint tins, sledge, jam-jar boxes.
 - **Hiding**: O behind the boiler; O in the potato bins. C on the crate stair under the slot.
   R on the coal bin.
 - **Vertical**: sacks 0.35 → coal bin 0.6; crate stair to the pantry slot (carrier-legal).
-- **Exits**: hall stair, pantry slot (mouse, both ways), bulkhead to the garden (tier L), two
+- **Exits**: hall stair, pantry slot (mouse, both ways), bulkhead to the garden (garden rounds), two
   arches to the jam cellar.
-- **Cheese**: C5 on the coal bin (0.6 m).
+- **Cheese**: C5 on the coal bin in the west corner (0.6 m); moved there so that every legal
+  pickup is at least 10 m from the cellar hole.
 - **Pranks**: bulb lamp, bulkhead door. **Spawns**: hider 11.
 
 ### Jam cellar (x -1..3, z -1..6)
@@ -160,19 +162,19 @@ Tier: S = always open (2-5 players), M = 6+ players, L = 9+ players. All positio
 
 ---
 
-## Upper floor (y = 3.0, ceiling 2.6 m) — landing, bedroom, spare room tier M; bathroom and sewing room tier L
+## Upper floor (y = 3.0, ceiling 2.6 m) — landing, bedroom, spare room tier M; bathroom and sewing room in attic rounds (L)
 
 ### Landing (x -6..-1, z -1..6)
 - **Landmarks**: banister over the stairwell (looks down to the front door); attic stair behind
-  a full-height wall with its own door (tier L).
+  a full-height wall with its own door (attic rounds).
 - **Clutter**: linen chest 0.5, fern stand 0.6, hall chair 0.45, photo table 0.7, railing 1.1,
   attic stair wall. Soft: runner, family photos, a basket of clothes pegs.
 - **Hiding**: O behind the linen chest. C behind the fern stand in the corner. R on the photo table (chair perch).
-- **Exits**: main stair, bathroom, sewing room, bedroom, spare room, attic stair (tier L).
+- **Exits**: main stair, bathroom, sewing room, bedroom, spare room, attic stair (attic rounds).
 - **Sightline**: over the stairwell to the hall.
 - **Pranks**: 4-5 doors, sconce.
 
-### Bathroom (x -10..-6, z -1..6) — tier L
+### Bathroom (x -10..-6, z -1..6) — attic rounds (L)
 - **Landmarks**: claw-foot tub; laundry chute hatch.
 - **Clutter**: tub 0.6, bath-salt shelves 0.45/0.9, WC 0.45, pedestal sink 0.85, towel rail,
   hamper 0.6, scale, bath stool 0.45. Soft: rubber duck, toothbrush mug, soap, bath mat,
@@ -183,7 +185,7 @@ Tier: S = always open (2-5 players), M = 6+ players, L = 9+ players. All positio
 - **Exits**: landing door, pipe gap to the sewing room (mouse), laundry chute (mouse, down).
 - **Disguise props**: jar ×3. **Pranks**: door, bulb, 3 jars.
 
-### Sewing room (x -10..-4, z -8..-1) — tier L
+### Sewing room (x -10..-4, z -8..-1) — attic rounds (L)
 - **Landmarks**: treadle sewing machine; dress form with a half-made dress.
 - **Clutter**: machine table 0.75, chair 0.45, dress form 1.5, ironing board 0.85, basket
   0.45, yarn baskets 0.3, bookcase 0.4/0.8, armchair 0.45, fabric pile 0.35, pattern trunk
@@ -204,7 +206,7 @@ Tier: S = always open (2-5 players), M = 6+ players, L = 9+ players. All positio
   hat-box stack. R among the pillows (bed bench perch).
 - **Vertical**: books 0.3 → nightstand 0.6 → bed 0.75; stool → vanity; hat boxes in steps.
   Chimney chase: lands from the attic, continues down to the living room (one-way).
-- **Exits**: landing, spare room, chimney chase down; sewing room door in tier L.
+- **Exits**: landing, spare room, chimney chase down; sewing room door in attic rounds.
 - **Disguise props**: slipper ×3, book ×2, mug ×1.
 - **Cheese**: C6 on the nightstand (0.6 m) (tier M).
 - **Pranks**: 3 doors, bedside lamp, 6 props.
@@ -221,7 +223,7 @@ Tier: S = always open (2-5 players), M = 6+ players, L = 9+ players. All positio
 
 ---
 
-## Attic (y = 6.0, ridge 2.6 m along z = -1, eaves 0.3 m) — tier L
+## Attic (y = 6.0, ridge 2.6 m along z = -1, eaves 0.3 m) — attic rounds (L)
 - **Landmarks**: round gable window; chimney; mountains of trunks and suitcases.
 - **Roof**: the seeker walks upright where the roof is ≥ 1.0 m (z -5.9..3.9), crouches in the
   0.6-1.0 m bands, and cannot enter the eaves (< 0.6 m, about 0.9 m deep), which the net
@@ -232,7 +234,7 @@ Tier: S = always open (2-5 players), M = 6+ players, L = 9+ players. All positio
   lampshades, picture frames, a sewing dummy head, hat boxes, a moth-eaten fur coat.
 - **Hiding**: O behind the trunks. C under the eaves; C book crate (book disguise). R top of
   the suitcase tower.
-- **Exits**: attic stair (tier L gate), chimney chase (one-way down to the bedroom).
+- **Exits**: attic stair (attic-round gate), chimney chase (one-way down to the bedroom).
 - **Sightline**: ridge corridor 13 m.
 - **Disguise props**: book ×3, jar ×2, mug ×1.
 - **Cheese**: C8 on a trunk (0.5 m).
@@ -240,7 +242,7 @@ Tier: S = always open (2-5 players), M = 6+ players, L = 9+ players. All positio
 
 ---
 
-## Garden and shed (y = 0) — tier L
+## Garden and shed (y = 0) — garden rounds (LG)
 
 ### Garden (x -14..14, z 6..20)
 - **Landmarks**: apple tree; washing line with sheets; vegetable beds; the shed.

@@ -23,18 +23,21 @@ mkdirSync(outDir, { recursive: true });
 
 const BODY = { mouse: { r: 0.16, h: 0.22 }, seeker: { r: 0.25, h: 0.6 } };
 const SPEED = { walk: 3.0, carry: 2.25 };
+const PICKUP = 0.7; // CHEESE.pickupRange
 const SEEKING = { 2: 100, 3: 100, 4: 110, 5: 125, 6: 145, 7: 160, 8: 175, 9: 195, 10: 210 };
 const INSPECT = L.metrics.inspectSeconds; // seconds to check one hiding spot by quality
 const SPARE_TARGET = L.metrics.spareTarget;
 const floors = Object.fromEntries(L.floors.map((f) => [f.id, f]));
 const zoneById = Object.fromEntries(L.zones.map((z) => [z.id, z]));
-const tierOf = (players) => L.tiers.find((t) => players >= t.players[0] && players <= t.players[1]).id;
+const tiersOf = (players) => L.tiers.filter((t) => players >= t.players[0] && players <= t.players[1]).map((t) => t.id);
 const TIERS = L.tiers.map((t) => t.id);
 const opens = Object.fromEntries(L.tiers.map((t) => [t.id, new Set(t.opens)]));
-const tierRank = Object.fromEntries(L.tiers.map((t, i) => [t.id, i]));
-const gateOpen = (gate, tier) => !gate || tierRank[tier] >= tierRank[gate];
+// A gate is named after the zone class behind it and is open when the tier opens that class.
+const gateOpen = (gate, tier) => !gate || opens[tier].has(gate);
 const zoneOpen = (zid, tier) => opens[tier].has(zoneById[zid].tier);
-const firstTierOfZone = (zid) => TIERS.find((t) => zoneOpen(zid, t));
+const tiersOfZone = (zid) => TIERS.filter((t) => zoneOpen(zid, t));
+const firstTierOfZone = (zid) => tiersOfZone(zid)[0];
+const SEEK_NEW = L.metrics.seeking;
 const md = [];
 const issues = [];
 const f1 = (x) => (x === undefined || !isFinite(x) ? "—" : x.toFixed(1));
@@ -129,9 +132,9 @@ const nodeById = Object.fromEntries(L.nav.nodes.map((n) => [n.id, n]));
 for (const m of L.nav.moves) {
   // A move that crosses from an earlier-tier zone into a later-tier zone must carry that tier's gate.
   // (one-way moves from a later tier back into an earlier one need no gate: their source is closed anyway)
-  const [ta, tb] = [nodeById[m.from].zone, nodeById[m.to].zone].map(firstTierOfZone);
-  if (tierRank[tb] <= tierRank[ta]) continue;
-  if (!m.gate || tierRank[m.gate] < tierRank[tb]) issues.push(`move ${m.from}->${m.to} gate ${m.gate || "none"} but enters tier ${tb}`);
+  const [ca, cb] = [nodeById[m.from].zone, nodeById[m.to].zone].map((z) => zoneById[z].tier);
+  if (ca === cb || cb === "core") continue;
+  if (m.gate !== cb) issues.push(`move ${m.from}->${m.to} gate ${m.gate || "none"} but enters zone class ${cb}`);
 }
 function navAdj(tier, pred) {
   const adj = {};
@@ -272,14 +275,14 @@ function buildGrid(body, res, tier) {
     for (const c of [p.a, p.b]) if (g.blocked[c]) issues.push(`${body} grid tier ${tier}: portal ${name} end blocked`);
     P.push(p);
   };
-  add("ground", [-1.7, 5.5], "upper", [-1.7, 0.2], 4.8, ["mouse", "seeker"], false, "M", "main stair");
+  add("ground", [-1.7, 5.5], "upper", [-1.7, 0.2], 4.8, ["mouse", "seeker"], false, "upper", "main stair");
   add("ground", [-2.9, 0.2], "cellar", [-2.9, 4.9], 4.2, ["mouse", "seeker"], false, null, "cellar stair");
   add("ground", [-9.64, 1.6], "cellar", [-9.55, 4.95], 4.2, ["mouse"], false, null, "pantry slot + crate stair");
-  add("cellar", [-8.4, 5.6], "ground", [-8.4, 10.2], 4.3, ["mouse", "seeker"], false, "L", "bulkhead");
-  add("upper", [-5.4, 5.15], "attic", [-5.4, -0.2], 4.8, ["mouse", "seeker"], false, "L", "attic stair");
-  add("upper", [-9.49, 5.3], "ground", [-9.3, 5.3], 0.5, ["mouse"], true, "L", "laundry chute");
-  add("attic", [3.62, -7.2], "upper", [3.62, -7.2], 0.5, ["mouse"], true, "L", "chimney chase (attic)");
-  add("upper", [3.62, -6.55], "ground", [3.62, -6.55], 0.5, ["mouse"], true, "M", "chimney chase (bedroom)");
+  add("cellar", [-8.4, 5.6], "ground", [-8.4, 10.2], 4.3, ["mouse", "seeker"], false, "garden", "bulkhead");
+  add("upper", [-5.4, 5.15], "attic", [-5.4, -0.2], 4.8, ["mouse", "seeker"], false, "attic", "attic stair");
+  add("upper", [-9.49, 5.3], "ground", [-9.3, 5.3], 0.5, ["mouse"], true, "upper-west", "laundry chute");
+  add("attic", [3.62, -7.2], "upper", [3.62, -7.2], 0.5, ["mouse"], true, "attic", "chimney chase (attic)");
+  add("upper", [3.62, -6.55], "ground", [3.62, -6.55], 0.5, ["mouse"], true, "upper", "chimney chase (bedroom)");
   g.portals = P;
   return g;
 }
@@ -363,7 +366,11 @@ const cheese = spotsOf("cheese");
 function exitSources(g, s) {
   const fid = zoneById[s.zone].floor;
   const rel = s.pos[1] - floors[fid].y;
-  if (rel < 0.31) return discCells(g, fid, s.pos[0], s.pos[2], 0.3).map((k) => [k, 0]);
+  // Pickup: the hider may stand anywhere within PICKUP m (3D, feet to piece) of the piece.
+  // Floor positions within range start at cost 0; on a raised surface the carrier walks from
+  // the nearest legal pickup point to an edge and drops (cost = max(0, edge distance - PICKUP)).
+  const floorSrc = discCells(g, fid, s.pos[0], s.pos[2], Math.sqrt(Math.max(0, PICKUP ** 2 - rel ** 2))).map((k) => [k, 0]);
+  if (rel < 0.31) return floorSrc;
   const tops = L.instances.filter((i) => i.solid && i.shape !== "hang" && zoneById[i.zone].floor === fid);
   const topOf = (i) => (i.shape === "shelves" ? (i.levels || []).concat([i.y[1]]).reduce((a, b) => (Math.abs(b - rel) < Math.abs(a - rel) ? b : a)) : i.y[1]);
   const start = tops.find((i) => s.pos[0] >= i.rect[0] - 0.05 && s.pos[0] <= i.rect[2] + 0.05 && s.pos[2] >= i.rect[1] - 0.05 && s.pos[2] <= i.rect[3] + 0.05 && Math.abs(topOf(i) - rel) < 0.06);
@@ -389,9 +396,10 @@ function exitSources(g, s) {
         const k = cellOf(g, fid, x, z);
         if (g.blocked[k]) continue;
         const cx = Math.max(a, Math.min(x, c)), cz = Math.max(b, Math.min(z, d));
-        src.push([k, Math.hypot(cx - s.pos[0], cz - s.pos[2])]);
+        src.push([k, Math.max(0, Math.hypot(cx - s.pos[0], cz - s.pos[2]) - PICKUP)]);
       }
   }
+  src.push(...floorSrc);
   s._group = group.map((u) => u.id);
   return src;
 }
@@ -409,7 +417,7 @@ for (const t of TIERS) {
       return { d: best, k: bk };
     });
     carry[c.id + "|" + t] = res.map((r) => r.d);
-    if (t === TIERS[TIERS.length - 1]) {
+    if (t === tiersOfZone(c.zone).slice(-1)[0]) {
       const hi = res[0].d <= res[1].d ? 0 : 1;
       const path = [];
       for (let k = res[hi].k, n = 0; k >= 0 && n < 200000; k = fields[hi].prev[k], n++) path.push(k);
@@ -420,13 +428,13 @@ for (const t of TIERS) {
 md.push("# Layout metrics (generated by layout/gen-maps.mjs)\n");
 md.push(`Data hash (sha256 of level-layout.json, first 16 hex): \`${createHash("sha256").update(raw).digest("hex").slice(0, 16)}\`\n`);
 md.push("## Carry distance from every legal exit (grid router)\n");
-md.push("Mouse grid 0.05 m, crouched carrier (r 0.16 m, h 0.22 m): steps ≤ 0.3 m, under tables and raised furniture, through mouse gaps and one-way drops. The carrier may leave the cheese surface by dropping off any edge of its surface group (tops within 0.3 m that touch). Distances in m; time at 2.25 m/s. Rule: nearest hole 10-40 m in every tier where the spot is open.\n");
+md.push("Mouse grid 0.05 m, crouched carrier (r 0.16 m, h 0.22 m): steps ≤ 0.3 m, under tables and raised furniture, through mouse gaps and one-way drops. Pickup from any legal position within the 0.7 m pickup range (3D, including from the floor next to a low surface); the carrier then leaves the surface by dropping off any edge of its surface group (tops within 0.3 m that touch). Distances in m; time at 2.25 m/s. Rule: nearest hole 10-40 m in every tier where the spot is open.\n");
 md.push("| Spot | Opens in | " + TIERS.map((t) => `${t}: sunroom / cellar`).join(" | ") + " | nearest (s) |");
 md.push("|---|---|" + TIERS.map(() => "---|").join("") + "---|");
 for (const c of cheese) {
   const cells = TIERS.map((t) => (carry[c.id + "|" + t] ? carry[c.id + "|" + t].map(f1).join(" / ") : "closed"));
   const near = Math.min(...TIERS.flatMap((t) => carry[c.id + "|" + t] || []));
-  md.push(`| ${c.id} | ${firstTierOfZone(c.zone)} | ${cells.join(" | ")} | ${(near / SPEED.carry).toFixed(1)} |`);
+  md.push(`| ${c.id} | ${tiersOfZone(c.zone).join(", ")} | ${cells.join(" | ")} | ${(near / SPEED.carry).toFixed(1)} |`);
   for (const t of TIERS) {
     const r = carry[c.id + "|" + t];
     if (!r) continue;
@@ -441,9 +449,10 @@ md.push("");
 const hides = spotsOf("hide");
 const spawn = L.spots.find((s) => s.kind === "seekerSpawn");
 md.push("## Seeker tour of every hiding spot (grid router)\n");
-md.push(`Seeker grid 0.1 m (r 0.25 m, crouched height 0.6 m, no mouse gaps). A spot counts as checked from any seeker cell in the same room within 1.0 m (1.5 m for under and inside spots swept from the edge, 1.6 m for high spots checked from a perch), plus ${INSPECT.obvious} / ${INSPECT.clever} / ${INSPECT.risky} s per obvious / clever / risky spot. Tour: nearest neighbour from the spawn, then 2-opt. "Spare" is seeking time (unchanged D19 table) left after visiting every spot once; the target is at least ${SPARE_TARGET * 100}% of the seeking time, so the seeker can revisit, chase and react to pranks.\n`);
+md.push(`Seeker grid 0.1 m (r 0.25 m, crouched height 0.6 m, no mouse gaps). A spot counts as checked from any seeker cell in the same room within 1.0 m (1.5 m for under and inside spots swept from the edge, 1.6 m for high spots checked from a perch), plus ${INSPECT.obvious} / ${INSPECT.clever} / ${INSPECT.risky} s per obvious / clever / risky spot. Tour: a continuous walk (the seeker really stands at one cell near each spot and walks on from there), the shorter of the nearest-neighbour/2-opt order walked continuously and a continuous greedy tour. "Spare" is the seeking time left after visiting every spot once, for the current D19 table and the proposed one (design D4); the target is at least ${SPARE_TARGET * 100}% of the seeking time, so the seeker can revisit, chase and react to pranks.\n`);
 if (!FAST) {
   const tourByTier = {};
+  const tourLines = [];
   for (const t of TIERS) {
     const g = buildGrid("seeker", 0.1, t);
     const open = hides.filter((h) => zoneOpen(h.zone, t));
@@ -460,6 +469,8 @@ if (!FAST) {
       if (!cells.length) issues.push(`tier ${t}: the seeker cannot get within ${rad} m of ${p.id}`);
       return cells;
     });
+    // Order by set-to-set distances (nearest neighbour + 2-opt), then walk it continuously:
+    // the seeker moves to a real cell of each spot's approach set and continues from there.
     const D = pts.map((_, i) => {
       const f = dijkstra(g, approach[i].map((k) => [k, 0]));
       return pts.map((__, j) => approach[j].reduce((a, k) => Math.min(a, f.dist[k]), Infinity));
@@ -485,18 +496,47 @@ if (!FAST) {
           if (len(o2) < len(order) - 1e-6) ((order = o2), (improved = true));
         }
     }
-    tourByTier[t] = { n: open.length, walk: len(order), checks: open.reduce((a, h) => a + INSPECT[h.quality], 0) };
+    const walkOrder = (o) => {
+      let cur = approach[0][0], total = 0;
+      for (const j of o.slice(1)) {
+        const f = dijkstra(g, [[cur, 0]]);
+        let bk = -1, bd = Infinity;
+        for (const k of approach[j]) if (f.dist[k] < bd) ((bd = f.dist[k]), (bk = k));
+        if (bk < 0) { total += 60; continue; }
+        total += bd;
+        cur = bk;
+      }
+      return total;
+    };
+    const continuousOrdered = walkOrder(order);
+    // Greedy continuous tour: always walk to the nearest unvisited spot from the current cell.
+    let cur = approach[0][0], greedy = 0;
+    const rest = new Set(pts.map((_, i) => i).slice(1));
+    while (rest.size) {
+      const f = dijkstra(g, [[cur, 0]]);
+      let bj = -1, bk = -1, bd = Infinity;
+      for (const j of rest) for (const k of approach[j]) if (f.dist[k] < bd) ((bd = f.dist[k]), (bk = k), (bj = j));
+      if (bj < 0) break;
+      greedy += bd;
+      cur = bk;
+      rest.delete(bj);
+    }
+    const walk = Math.min(continuousOrdered, greedy);
+    tourLines.push(`- Tier ${t}: set-to-set lower bound ${len(order).toFixed(0)} m (not walkable); continuous walk of that order ${continuousOrdered.toFixed(0)} m; continuous greedy ${greedy.toFixed(0)} m; used ${walk.toFixed(0)} m.`);
+    tourByTier[t] = { n: open.length, walk, checks: open.reduce((a, h) => a + INSPECT[h.quality], 0) };
   }
-  md.push("| Players | Tier | Spots | Tour (m) | Walk (s) | Checks (s) | Seeking (s, D19) | Spare |");
-  md.push("|---|---|---|---|---|---|---|---|");
-  for (const p of [2, 3, 4, 5, 6, 7, 8, 9, 10]) {
-    const t = tierOf(p);
-    const r = tourByTier[t];
-    const walk = r.walk / SPEED.walk;
-    const spare = SEEKING[p] - walk - r.checks;
-    md.push(`| ${p} | ${t} | ${r.n} | ${r.walk.toFixed(0)} | ${walk.toFixed(0)} | ${r.checks.toFixed(0)} | ${SEEKING[p]} | ${spare.toFixed(0)} s (${((100 * spare) / SEEKING[p]).toFixed(0)}%) |`);
-    if (spare < SPARE_TARGET * SEEKING[p]) issues.push(`${p} players: spare below ${SPARE_TARGET * 100}%`);
-  }
+  md.push(...tourLines, "");
+  md.push("| Players | Tier | Spots | Tour (m) | Walk (s) | Checks (s) | Seeking D19 (s) | Spare D19 | Seeking proposed (s) | Spare proposed |");
+  md.push("|---|---|---|---|---|---|---|---|---|---|");
+  for (const p of [2, 3, 4, 5, 6, 7, 8, 9, 10])
+    for (const t of tiersOf(p)) {
+      const r = tourByTier[t];
+      const walk = r.walk / SPEED.walk;
+      const need = walk + r.checks;
+      const sp = (S) => `${(S - need).toFixed(0)} s (${((100 * (S - need)) / S).toFixed(0)}%)`;
+      md.push(`| ${p} | ${t} | ${r.n} | ${r.walk.toFixed(0)} | ${walk.toFixed(0)} | ${r.checks.toFixed(0)} | ${SEEKING[p]} | ${sp(SEEKING[p])} | ${SEEK_NEW[p]} | ${sp(SEEK_NEW[p])} |`);
+      if (SEEK_NEW[p] - need < SPARE_TARGET * SEEK_NEW[p]) issues.push(`${p} players, tier ${t}: proposed spare below ${SPARE_TARGET * 100}%`);
+    }
   md.push("");
 }
 
@@ -525,9 +565,9 @@ writeFileSync(join(here, "metrics.md"), md.join("\n") + "\n");
 const PX = 32;
 const views = [
   { floor: "cellar", file: "floor-0-cellar.svg", title: "Cellar (y = -2.6 m), tier S+", box: [-10.6, -1.6, 10.6, 10.6] },
-  { floor: "ground", file: "floor-1-ground-garden.svg", title: "Ground floor + garden (y = 0): house tier S+, garden + shed tier L", box: [-14.6, -8.6, 14.6, 20.6] },
-  { floor: "upper", file: "floor-2-upper.svg", title: "Upper floor (y = 3.0 m): landing, bedroom, spare room tier M+; bathroom, sewing room tier L", box: [-10.6, -8.6, 10.6, 6.6] },
-  { floor: "attic", file: "floor-3-attic.svg", title: "Attic (y = 6.0 m, ridge along z = -1), tier L", box: [-10.6, -8.6, 10.6, 6.6] },
+  { floor: "ground", file: "floor-1-ground-garden.svg", title: "Ground floor + garden (y = 0): house tier S+; garden + shed in garden rounds (LG, 9-10 players)", box: [-14.6, -8.6, 14.6, 20.6] },
+  { floor: "upper", file: "floor-2-upper.svg", title: "Upper floor (y = 3.0 m): landing, bedroom, spare room tier M+; bathroom, sewing room in attic rounds (L)", box: [-10.6, -8.6, 10.6, 6.6] },
+  { floor: "attic", file: "floor-3-attic.svg", title: "Attic (y = 6.0 m, ridge along z = -1): attic rounds (L, 9-10 players)", box: [-10.6, -8.6, 10.6, 6.6] },
 ];
 const tierFill = { core: "#fbf6ec", upper: "#eef4fb", "upper-west": "#e3ecf8", garden: "#eef7e8", attic: "#f6effa" };
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -630,7 +670,7 @@ for (const v of views) {
     o.push(`<line x1="${pts[0]}" y1="${pts[1]}" x2="${pts[2]}" y2="${pts[3]}" stroke="${col}" stroke-width="${op.kind === "mouseGap" ? 4 : 3}" ${op.kind === "arch" ? 'stroke-dasharray="4 3"' : ""}/>`);
     if (op.gate) {
       const mx = (Number(pts[0]) + Number(pts[2])) / 2, my = (Number(pts[1]) + Number(pts[3])) / 2;
-      o.push(`<rect x="${(mx - 9).toFixed(1)}" y="${(my - 18).toFixed(1)}" width="18" height="13" rx="3" fill="#c92a2a"/><text x="${mx.toFixed(1)}" y="${(my - 8).toFixed(1)}" font-size="9" fill="#fff" text-anchor="middle" class="nh">${op.gate}+</text>`);
+      o.push(`<rect x="${(mx - 10).toFixed(1)}" y="${(my - 18).toFixed(1)}" width="20" height="13" rx="3" fill="#c92a2a"/><text x="${mx.toFixed(1)}" y="${(my - 8).toFixed(1)}" font-size="9" fill="#fff" text-anchor="middle" class="nh">${{ upper: "M+", "upper-west": "L", attic: "L", garden: "LG" }[op.gate] || op.gate}</text>`);
     }
   }
   for (const s of L.sightlines.filter((ss) => ss.floor === v.floor)) {
@@ -732,7 +772,7 @@ for (const v of views) {
   leg(`<line x1="LX" y1="LY" x2="${lx + 18}" y2="LY" stroke="#adb5bd" stroke-width="3" stroke-dasharray="4 3"/>`, "archway");
   leg(`<line x1="LX" y1="LY" x2="${lx + 18}" y2="LY" stroke="#74c0fc" stroke-width="3"/>`, "window (glass blocks the net)");
   leg(`<line x1="LX" y1="LY" x2="${lx + 18}" y2="LY" stroke="#2b8a3e" stroke-width="4"/>`, "mouse-only gap 0.40-0.44 m");
-  leg(`<rect x="LX" y="${ly - 8}" width="18" height="13" rx="3" fill="#c92a2a"/>`, "gate: open from tier M / L");
+  leg(`<rect x="LX" y="${ly - 8}" width="18" height="13" rx="3" fill="#c92a2a"/>`, "gate (named after the zone class behind it)");
   leg(`<polyline points="LX,LY ${lx + 18},LY" stroke="#0c8599" stroke-width="2.2" marker-end="url(#arr)"/>`, "climb route (heights in m)");
   leg(`<polyline points="LX,LY ${lx + 18},LY" stroke="#2b8a3e" stroke-width="2.2" stroke-dasharray="4 2" marker-end="url(#arrg)"/>`, "mouse-only route");
   leg(`<circle cx="${lx + 9}" cy="${ly - 1}" r="6" fill="none" stroke="#9c36b5" stroke-width="2"/>`, "one-way drop (chute / gap)");
@@ -750,7 +790,7 @@ for (const v of views) {
   leg(`<circle cx="${lx + 9}" cy="${ly - 1}" r="6" fill="#37b24d"/>`, "hider spawn (numbered)");
   leg(`<text x="LX" y="${ly + 4}" font-size="12">★</text>`, "landmark (art focus)");
   ly += 6;
-  for (const line of ["Room fill: beige = tier S, blue = upper floor,", "darker blue = bathroom + sewing (L), green = garden + shed (L), lilac = attic (L).", "Mouse: r 0.16, h 0.36 (crouch 0.22), jump ≈0.7 m.", "Seeker: r 0.25, h 1.0 (crouch 0.6).", "Net: 1.8 m (+0.3), 90° (+20°), feet −0.2…+1.0 m."]) {
+  for (const line of ["Room fill: beige = tier S, blue = upper floor,", "darker blue = bathroom + sewing (L), lilac = attic (L), green = garden + shed (LG).", "Mouse: r 0.16, h 0.36 (crouch 0.22), jump ≈0.7 m.", "Seeker: r 0.25, h 1.0 (crouch 0.6).", "Net: 1.8 m (+0.3), 90° (+20°), feet −0.2…+1.0 m."]) {
     o.push(`<text x="${lx}" y="${ly}" font-size="10" fill="#555">${esc(line)}</text>`);
     ly += 13;
   }
