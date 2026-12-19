@@ -237,4 +237,5 @@ export const ru: Record<MessageKey, string> = {
   "art.failed": "Декорации не загрузились — играем в коробках",
   "lobby.share": "Поделиться",
   "lobby.art": "Ставим декорации",
+  "conn.rejoining": "Возвращаемся в эфир…",
 };

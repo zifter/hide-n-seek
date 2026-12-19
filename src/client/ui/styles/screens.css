@@ -31,12 +31,12 @@ button.round { width: var(--target); height: var(--target); min-width: var(--tar
 .sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .settings-section { display: flex; flex-direction: column; gap: 8px; }
 .settings-section h3 { display: flex; align-items: center; gap: 8px; font-size: var(--fs-16); }
-.settings .setting { display: flex; align-items: center; gap: 10px; justify-content: space-between; min-height: var(--target); }
+.settings .setting { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; justify-content: space-between; min-height: var(--target); }
 .settings .setting > span:first-child { flex: 1; text-align: left; }
-.settings .setting input[type="range"] { flex: 1; min-width: 100px; }
+.settings .setting input[type="range"] { flex: 1 1 140px; min-width: 0; }
 .settings .value { font-family: var(--font-led); min-width: 3.5em; text-align: right; }
-.seg { display: flex; gap: 4px; padding: 4px; border: 3px solid var(--stage); border-radius: 999px; background: var(--panel-2); }
-.seg button { flex: 1; min-width: 0; padding: 8px 6px; font-size: var(--fs-12); border: 0; box-shadow: none; background: transparent; color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.seg { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; border: 3px solid var(--stage); border-radius: 24px; background: var(--panel-2); }
+.seg button { flex: 1 1 auto; padding: 8px 10px; font-size: var(--fs-12); border: 0; box-shadow: none; background: transparent; color: var(--ink-soft); white-space: nowrap; }
 .seg button.on { background: var(--lemon); color: var(--stage); border: 2px solid var(--stage); }
 .switch { width: 60px; min-width: 60px; height: var(--target); padding: 0; position: relative; background: var(--panel-2); box-shadow: none; border: 3px solid var(--stage); border-radius: 999px; }
 .switch::after { content: ""; position: absolute; top: 50%; left: 6px; width: 26px; height: 26px; margin-top: -13px; border-radius: 50%; background: var(--white); border: 3px solid var(--stage); transition: transform var(--dur-1) var(--ease-out); }
@@ -73,3 +73,10 @@ button > svg.i + span { margin-left: 8px; }
 .badge svg.i { width: 14px; height: 14px; }
 .badge.you { background: var(--magenta); color: var(--white); }
 .badge.off { opacity: 0.8; }
+
+/* Connection and error cards */
+.conn-card { max-width: 420px; align-items: center; text-align: center; }
+.conn-card h2 { font-size: var(--fs-20); }
+.emblem { width: 72px; height: 72px; border-radius: 50%; background: var(--lemon); border: 4px solid var(--stage); box-shadow: var(--sole); display: inline-flex; align-items: center; justify-content: center; color: var(--stage); }
+.emblem svg.i { width: 36px; height: 36px; }
+.conn.toast svg.i { color: var(--lemon); }

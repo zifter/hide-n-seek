@@ -9,7 +9,8 @@ import "../../src/client/ui/styles/screens.css";
 import { setLang } from "../../src/client/i18n";
 import { injectSprite } from "../../src/client/ui/icons";
 import { setReduceMotion } from "../../src/client/ui/motion";
-import { renderConn, renderPause, renderResults } from "../../src/client/ui/panels";
+import { rejoinCard, renderConn, renderPause, renderResults } from "../../src/client/ui/panels";
+import { Router } from "../../src/client/ui/router";
 import { renderLobby } from "../../src/client/ui/screens/lobby";
 import { shopPanel } from "../../src/client/ui/shop";
 import { soloPanel } from "../../src/client/ui/start";
@@ -21,6 +22,7 @@ import { DEFAULT_SETTINGS } from "../../src/client/settings";
 import { room } from "./fixtures";
 
 const q = new URLSearchParams(location.search);
+(window as unknown as { __harness: Record<string, unknown> }).__harness = {};
 const lang = q.get("lang") === "en" ? "en" : "ru";
 const memory = { getItem: () => null, setItem: () => {} };
 setLang(lang, memory);
@@ -55,8 +57,12 @@ const mountScreen = (sc: { el: HTMLElement; enter?: () => void }) => {
 };
 
 const SCREENS: Record<string, () => void> = {
-  title: () => mountScreen(titleScreen({ friends: noop, settings: noop, ...(q.get("bots") === "0" ? {} : { solo: noop }) })),
-  friends: () => mountScreen(friendsScreen({ create: async () => null, join: async () => null, back: noop })),
+  title: () => {
+    const router = new Router(app);
+    const w = window as unknown as { __harness: Record<string, unknown> };
+    router.show("title", () => titleScreen({ friends: () => (w.__harness.friends = true), settings: () => router.open("settings", () => settingsSheet(DEFAULT_SETTINGS, { change: noop, close: () => router.close("settings") }, { touch: false, vibrate: false })), ...(q.get("bots") === "0" ? {} : { solo: noop }) }));
+  },
+  friends: () => mountScreen(friendsScreen({ create: async () => null, join: async (c) => ((window as unknown as { __harness: Record<string, unknown> }).__harness.joined = c, null), back: noop })),
   settings: () => mountScreen(settingsSheet(DEFAULT_SETTINGS, { change: noop, close: noop }, { touch: q.get("touch") === "1", vibrate: q.get("vibrate") === "1" })),
   solo: () => soloPanel(wrap(), { start: async () => null, back: noop, progress: (cb) => (cb(0.64), noop) }),
   join: () =>
@@ -76,6 +82,7 @@ const SCREENS: Record<string, () => void> = {
     renderPause(l, DEFAULT_SETTINGS, { resume: noop, leave: noop, change: noop }, q.get("touch") === "1");
   },
   reconnecting: () => renderConn(layer("conn"), "reconnecting", { playHere: noop, reload: noop, toStart: noop }),
+  rejoin: () => layer().append(rejoinCard("KRQV")),
   replaced: () => renderConn(layer("conn"), "replaced", { playHere: noop, reload: noop, toStart: noop }),
   failed: () => renderConn(layer("conn"), "failed", { playHere: noop, reload: noop, toStart: noop }),
 };

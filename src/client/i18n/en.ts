@@ -236,6 +236,7 @@ export const en = {
   "art.failed": "The set did not load: we play with boxes",
   "lobby.share": "Share",
   "lobby.art": "Building the set",
+  "conn.rejoining": "Back on air…",
 } as const;
 
 export type MessageKey = keyof typeof en;

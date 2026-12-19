@@ -11,7 +11,7 @@ import { Session } from "./net/session";
 import { GameSocket, type ConnState } from "./net/socket";
 import { loadSettings, saveSettings, type Settings } from "./settings";
 import { clear, h } from "./ui/dom";
-import { renderConn, renderPause, renderResults, type ResultsHandlers } from "./ui/panels";
+import { rejoinCard, renderConn, renderPause, renderResults, type ResultsHandlers } from "./ui/panels";
 import { renderLobby } from "./ui/screens/lobby";
 import { soloPanel } from "./ui/start";
 import { joinForm } from "./ui/screens/join";
@@ -283,6 +283,11 @@ export class RoomSession {
       message: (m) => this.onMessage(m),
       state: (s) => this.onConn(s),
     });
+    // A stored token returns straight to the room: say so until the welcome arrives (D4.21).
+    if (!join) {
+      this.panel.hidden = false;
+      this.panel.append(rejoinCard(code));
+    }
     this.socket.start(join);
     this.offLang = onLangChange(() => {
       this.renderPanels();

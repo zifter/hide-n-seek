@@ -2,7 +2,7 @@
 // every harness screen renders in both languages without errors, swatches fit a 360 px phone.
 import { expect, test, type Page } from "@playwright/test";
 
-const SCREENS = ["title", "friends", "settings", "solo", "join", "lobby", "results", "pause", "reconnecting", "replaced", "failed"];
+const SCREENS = ["title", "friends", "settings", "solo", "join", "lobby", "results", "pause", "reconnecting", "rejoin", "replaced", "failed"];
 
 async function open(page: Page, query: string) {
   const errors: string[] = [];
