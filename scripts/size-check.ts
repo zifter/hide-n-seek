@@ -8,6 +8,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { brotliCompressSync, constants } from "node:zlib";
+import { SourceMapConsumer, type RawSourceMap } from "source-map-js";
 
 export interface Budget {
   total: number;
@@ -33,8 +34,7 @@ export function category(file: string): string | null {
   if (/^assets\/.*\.(glb|bin|ktx2|png|webp)$/.test(file)) return "level";
   if (/\.(woff2?|ttf|otf)$/.test(file)) return "fonts";
   if (/(meshopt|basis|ktx2|draco).*\.(js|wasm)$/.test(file)) return "decoders";
-  // The interface chunk and the title stills have their own limits (redesign-game-ui D14).
-  if (/^assets\/ui-[^/]*\.js$/.test(file)) return "ui";
+  // The title stills have their own limit (redesign-game-ui D14).
   if (/^ui\/.*\.(webp|png|jpg)$/.test(file)) return "ui-images";
   if (file.endsWith(".html")) return "html";
   if (file.endsWith(".js")) return "js";
@@ -59,6 +59,39 @@ export function measure(dist: string): Row[] {
   });
 }
 
+const brotli = (buf: Buffer | string) => brotliCompressSync(buf, { params: { [constants.BROTLI_PARAM_QUALITY]: 11 } }).byteLength;
+
+/**
+ * Interface code inside the JS bundles (redesign-game-ui D14): the generated code that the source
+ * maps attribute to `src/client/ui/`, Brotli-compressed together. A sub-measure of `js`, so it is
+ * reported and limited but not added to the total.
+ */
+export function interfaceBytes(dist: string, test: RegExp = /src\/client\/ui\//): number {
+  let code = "";
+  for (const file of walk(dist)) {
+    if (!file.endsWith(".js") || !all(dist).includes(`${file}.map`)) continue;
+    const js = readFileSync(join(dist, file), "utf8").split("\n");
+    let map: SourceMapConsumer;
+    try {
+      map = new SourceMapConsumer(JSON.parse(readFileSync(join(dist, `${file}.map`), "utf8")) as RawSourceMap);
+    } catch {
+      continue; // not a source map we can read: nothing attributed
+    }
+    const segs: { line: number; col: number; ui: boolean }[] = [];
+    map.eachMapping((m) => segs.push({ line: m.generatedLine, col: m.generatedColumn, ui: !!m.source && test.test(m.source) }), null, SourceMapConsumer.GENERATED_ORDER);
+    for (let i = 0; i < segs.length; i++) {
+      const a = segs[i]!;
+      if (!a.ui) continue;
+      const b = segs[i + 1];
+      const line = js[a.line - 1] ?? "";
+      code += b && b.line === a.line ? line.slice(a.col, b.col) : line.slice(a.col) + "\n";
+    }
+  }
+  return code ? brotli(code) : 0;
+}
+
+const all = (dist: string) => walk(dist);
+
 export function checkSizes(dist: string, budget: Budget): { rows: Row[]; totals: Record<string, number>; total: number; errors: string[]; fileCount: number } {
   const rows = measure(dist);
   const all = walk(dist);
@@ -70,7 +103,13 @@ export function checkSizes(dist: string, budget: Budget): { rows: Row[]; totals:
     const lim = budget.categories[c];
     if (lim !== undefined && v > lim) errors.push(`${c}: ${v} B over the budget of ${lim} B`);
   }
-  for (const c of budget.required ?? []) if (!(c in totals)) errors.push(`${c}: no file of this category in the build`);
+  // Derived: interface code inside the bundles (not part of the total).
+  if (budget.categories.ui !== undefined) {
+    const ui = interfaceBytes(dist);
+    if (ui > 0) totals.ui = ui;
+    if (ui > budget.categories.ui) errors.push(`ui: ${ui} B over the budget of ${budget.categories.ui} B`);
+  }
+  for (const c of budget.required ?? []) if (!(c in totals)) errors.push(`${c}: no interface code found in the build (source maps attribute nothing to src/client/ui)`);
   if (total > budget.total) errors.push(`total ${total} B over the budget of ${budget.total} B`);
   for (const r of rows) if (r.sent > budget.perFile) errors.push(`${r.file}: ${r.sent} B over the per-file budget of ${budget.perFile} B`);
   if (all.length > budget.deploy.maxFiles) errors.push(`${all.length} files exceed the Workers Static Assets limit of ${budget.deploy.maxFiles}`);

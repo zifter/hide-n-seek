@@ -537,17 +537,19 @@ changes only in a commit that says why.
 
 Dedicated CI limits (enforced by `npm run size:check`, which CI already runs):
 - All interface code moves under `src/client/ui/` (including the HUD now in `game.ts` and the
-  touch layout) and is built into its own chunk `assets/ui-[hash].js` (a Rolldown chunk group in
-  `vite.config.ts`, loaded statically next to the entry). A new `ui` category in
-  `size-budget.json` limits it to 30 KB Brotli (icons and the bulb and starburst graphics are inline in it).
+  touch layout). `size:check` measures it from the production source maps: the generated code that
+  the maps attribute to `src/client/ui/`, Brotli-compressed together, as a derived `ui` category
+  in `size-budget.json` limited to 30 KB (icons included). It is a sub-measure of `js` and not
+  added to the total. (A separate `ui` chunk was tried first; the bundler's chunk groups pulled the
+  interface's imports, including three.js, into it, so the source-map measure replaced it.)
 - `css` drops from 20,000 to 10,240 bytes and `html` from 20,000 to 3,584 bytes (boot splash).
 - `fonts` stays 0. The overall `js` category (450,000) stays for the rest of the game.
-- A unit test for `size-check.ts` checks the `ui` category mapping and that the chunk exists, so
-  UI code cannot silently fall back into the main bundle.
+- A unit test for `size-check.ts` builds a bundle with a source map and checks the attribution,
+  the limit and that a build with no interface code fails.
 
 | Budget | Limit | Measured today | How it is checked |
 |---|---|---|---|
-| UI chunk (Brotli) | ≤ 30 KB | not split yet | `size:check` category `ui` (CI) |
+| Interface code (Brotli, from source maps) | ≤ 30 KB | 0 before; 8.6 KB after group 2 | `size:check` derived category `ui` (CI) |
 | CSS (Brotli) | ≤ 10 KB | 2.2 KB | `size:check` category `css` lowered (CI) |
 | HTML with boot splash (Brotli) | ≤ 3.5 KB | 0.2 KB | `size:check` category `html` lowered (CI) |
 | Fonts | 0 bytes | 0 | category `fonts` (CI) |
