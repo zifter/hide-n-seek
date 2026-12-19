@@ -5,19 +5,22 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { archPanels } from "../../shared/art/arch";
-import { KITCHEN_DECOR } from "../../shared/art/decor";
+import { KITCHEN_DECOR, LIVING_HALL_DECOR } from "../../shared/art/decor";
 import { backSide, fitMatrix, placeItem, type Mat4, type PartBounds } from "../../shared/art/placement";
 import { PROP_SIZE, type PropKind } from "../../shared/constants";
 import type { LevelDef } from "../../shared/level/types";
 import type { GameMap, Vec3 } from "../../shared/map";
 import type { SceneParts } from "../game/scene";
 import type { ArtPack } from "./assets";
-import { makeMouse, makeSeeker, type CharacterRig } from "./characters";
+import { makeNet } from "../game/net";
+import { makeGhost, makeMouse, makeSeeker, type CharacterRig } from "./characters";
 import type { QualityParams } from "./quality";
 
 export interface AvatarKit {
   mouse(color: number, bot: boolean): CharacterRig;
+  /** The cat seeker; with `net` null it gets the art net (makeNet). */
   seeker(color: number, bot: boolean, net: THREE.Group | null): CharacterRig;
+  ghost(color: number, bot: boolean): CharacterRig;
   /** The same model, variant, scale and material as a real prop of that kind (D7). */
   prop(kind: PropKind, variant: string): THREE.Object3D;
   cheese(): THREE.Object3D;
@@ -342,11 +345,13 @@ export function dressLevel(def: LevelDef, map: GameMap, pack: ArtPack, q: Qualit
     const box = { min: [inst.rect[0], fy + inst.y[0], inst.rect[1]] as Vec3, max: [inst.rect[2], fy + inst.y[1], inst.rect[3]] as Vec3 };
     placeItem(item, inst.variant, box, backSide(inst.rect, z.rect), bounds).forEach((pp, k) => addStatic(place(clonePart(pp.part), pp.matrix), `${inst.id}#${k}`));
   }
-  for (const inst of KITCHEN_DECOR) {
+  // Soft decor of every zone present in the level (zones not compiled are skipped below).
+  for (const inst of [...KITCHEN_DECOR, ...LIVING_HALL_DECOR]) {
     const item = pack.manifest.items[inst.artId];
     const z = zoneOf.get(inst.zone);
     if (!item || !z) continue;
-    const box = { min: [inst.rect[0], inst.y[0], inst.rect[1]] as Vec3, max: [inst.rect[2], inst.y[1], inst.rect[3]] as Vec3 };
+    const dfy = def.floors.find((f) => f.id === z.floor)?.y ?? 0;
+    const box = { min: [inst.rect[0], dfy + inst.y[0], inst.rect[1]] as Vec3, max: [inst.rect[2], dfy + inst.y[1], inst.rect[3]] as Vec3 };
     for (const pp of placeItem(item, inst.variant, box, backSide(inst.rect, z.rect), bounds)) {
       const obj = place(clonePart(pp.part), pp.matrix);
       obj.traverse((o) => {
@@ -471,7 +476,8 @@ export function dressLevel(def: LevelDef, map: GameMap, pack: ArtPack, q: Qualit
   const cheeseItem = pack.manifest.items["cheese"];
   const kit: AvatarKit = {
     mouse: (color, bot) => makeMouse(color, bot),
-    seeker: (color, bot, net) => makeSeeker(color, bot, net),
+    seeker: (color, bot, net) => makeSeeker(color, bot, net ?? makeNet()),
+    ghost: (color, bot) => makeGhost(color, bot),
     prop: (kind, variant) => propModel(kind, variant),
     cheese: () => {
       const g = new THREE.Group();

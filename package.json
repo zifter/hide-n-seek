@@ -29,7 +29,8 @@
     "assets:rebuild-check": "tsx scripts/assets/build.ts --check",
     "assets:check": "tsx scripts/assets/check.ts",
     "assets:check-level": "tsx scripts/assets/check-level.ts",
-    "size:check": "tsx scripts/size-check.ts"
+    "size:check": "tsx scripts/size-check.ts",
+    "art:shots": "tsx scripts/art-shots.ts"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "^1.72.3",

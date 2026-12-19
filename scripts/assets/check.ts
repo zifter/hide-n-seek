@@ -4,7 +4,7 @@
 // a license is not CC0-1.0 or own work; or the catalog references a pack that is not in the lock.
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { ALLOWED_LICENSES, p, sha256, type SourcesLock } from "./lock";
+import { ALLOWED_LICENSES, GENERATOR_FILES, p, sha256, type SourcesLock } from "./lock";
 
 export interface CheckPaths {
   /** Repository root (generator scripts are resolved against it). */
@@ -77,7 +77,7 @@ export function checkAssets(paths: CheckPaths = DEFAULT_PATHS): string[] {
       for (const part of parts) {
         const [prefix, model] = part.split(":") as [string, string];
         if (prefix === "gen") {
-          if (!entry.inputs.some((i) => i.generator === "scripts/assets/generate.ts")) errors.push(`public/assets/${f}: generated part ${part} has no generator evidence`);
+          for (const gen of GENERATOR_FILES) if (!entry.inputs.some((i) => i.generator === gen)) errors.push(`public/assets/${f}: generated part ${part} has no generator evidence for ${gen}`);
           continue;
         }
         const pack = lock.packs[catalog.packs[prefix] ?? ""];

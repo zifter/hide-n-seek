@@ -14,7 +14,7 @@ import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
 import { MeshoptDecoder } from "meshoptimizer";
 import { readFileSync } from "node:fs";
 import { KITCHEN_DECOR } from "../../src/shared/art/decor";
-import { backSide, fitMatrix, multiply, placeItem, transformPoint, type Mat4, type PartBounds } from "../../src/shared/art/placement";
+import { backSide, fitMatrix, multiply, placeItem, rotationY, transformPoint, translation, type Mat4, type PartBounds } from "../../src/shared/art/placement";
 import { BODY, MOVE, PROP_SIZE } from "../../src/shared/constants";
 import { compileLevel, instanceBoxes, zoneAt } from "../../src/shared/level/compile";
 import { KITCHEN_PILOT } from "../../src/shared/level/kitchen-pilot";
@@ -23,6 +23,7 @@ import { runMove } from "../../src/shared/level/walk";
 import { capsuleSamples, segmentBlocked } from "../../src/shared/los";
 import type { Box, GameMap, Vec3 } from "../../src/shared/map";
 import { QUALITY, type QualityLevel } from "../../src/client/art/quality";
+import { archPanels } from "../../src/shared/art/arch";
 import { primitivesOf, type Manifest } from "./build";
 import { p } from "./lock";
 
@@ -45,6 +46,8 @@ export interface ArtScene {
   def: LevelDef;
   map: GameMap;
   items: ArtItem[];
+  /** Soft decor placed by the art (defaults to the kitchen's). */
+  decor?: InstanceDef[];
 }
 
 export interface LevelArtIssue {
@@ -65,6 +68,31 @@ export interface SightReport {
 const SIGHT_RANGE = 16;
 const BOUNDS_TOL = 0.05;
 const EYE = BODY.seeker.height * 0.9;
+
+/** Distance from a point to a box (0 inside). */
+function boxDistance(p: Vec3, b: Box): number {
+  let d2 = 0;
+  for (let k = 0; k < 3; k++) {
+    const v = p[k]! < b.min[k]! ? b.min[k]! - p[k]! : p[k]! > b.max[k]! ? p[k]! - b.max[k]! : 0;
+    d2 += v * v;
+  }
+  return Math.sqrt(d2);
+}
+
+/** The art vertex farthest from the union of the colliders, and its distance. */
+export function farthestVertex(tris: Float32Array, boxes: Box[]): { p: Vec3; d: number } {
+  let best: { p: Vec3; d: number } = { p: [0, 0, 0], d: 0 };
+  for (let i = 0; i < tris.length; i += 3) {
+    const p: Vec3 = [tris[i]!, tris[i + 1]!, tris[i + 2]!];
+    let d = Infinity;
+    for (const b of boxes) {
+      d = Math.min(d, boxDistance(p, b));
+      if (d === 0) break;
+    }
+    if (d > best.d) best = { p, d };
+  }
+  return best;
+}
 
 function aabb(tris: Float32Array): { min: Vec3; max: Vec3 } {
   const min: Vec3 = [Infinity, Infinity, Infinity];
@@ -206,7 +234,7 @@ export function checkLevelArt(scene: ArtScene, qualities: QualityLevel[] = ["low
   const zoneRect = new Map(def.zones.map((z) => [z.id, z.rect]));
 
   // 1. Bounds.
-  for (const inst of [...def.instances, ...KITCHEN_DECOR.filter((d) => def.zones.some((z) => z.id === d.zone))]) {
+  for (const inst of [...def.instances, ...(scene.decor ?? KITCHEN_DECOR).filter((d) => def.zones.some((z) => z.id === d.zone))]) {
     const art = byId.get(inst.id);
     if (!art) continue;
     if (inst.solid) {
@@ -219,6 +247,12 @@ export function checkLevelArt(scene: ArtScene, qualities: QualityLevel[] = ["low
       const cmax: Vec3 = [Math.max(...boxes.map((b) => b.max[0])), Math.max(...boxes.map((b) => b.max[1])), Math.max(...boxes.map((b) => b.max[2]))];
       const out = [0, 1, 2].filter((k) => art.min[k]! < cmin[k]! - BOUNDS_TOL || art.max[k]! > cmax[k]! + BOUNDS_TOL);
       if (out.length) issues.push({ check: "bounds", message: `${inst.id}: art bounds exceed the colliders by more than 5 cm on ${out.map((k) => "xyz"[k]).join(", ")}` });
+      else {
+        // Every art vertex within 5 cm of the actual union of colliders, not just their enclosing
+        // box (art between the shelves of a bookcase or under a table top looks solid there).
+        const far = farthestVertex(art.tris, boxes);
+        if (far.d > BOUNDS_TOL) issues.push({ check: "bounds", message: `${inst.id}: art vertex [${far.p.map((v) => v.toFixed(3)).join(", ")}] is ${(far.d * 100).toFixed(0)} cm from the nearest collider (more than 5 cm)` });
+      }
     } else {
       const rect = zoneRect.get(inst.zone);
       const back = rect ? backSide(inst.rect, rect) : null;
@@ -382,12 +416,16 @@ function dedupe(issues: LevelArtIssue[]): LevelArtIssue[] {
 
 /** The shipped kitchen: placed art from the built GLB and the manifest. */
 export async function kitchenArtScene(): Promise<ArtScene> {
+  return levelArtScene(KITCHEN_PILOT, KITCHEN_DECOR);
+}
+
+/** The art of a level as the client would place it: every instance, soft decor item and prop. */
+export async function levelArtScene(def: LevelDef, decor: InstanceDef[]): Promise<ArtScene> {
   await MeshoptDecoder.ready;
   const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ "meshopt.decoder": MeshoptDecoder });
   const manifest = JSON.parse(readFileSync(p("public/assets/manifest.json"), "utf8")) as Manifest;
   const doc = await io.read(p(`public/assets/${manifest.glb.file}`));
   const parts = new Map(doc.getRoot().listScenes()[0]!.listChildren().map((n) => [n.getName(), n]));
-  const def = KITCHEN_PILOT;
   const map = compileLevel(def, "S");
   const bounds = (part: string): PartBounds => manifest.parts[part]!.bounds;
   const partTris = (part: string, m: Mat4): number[] => {
@@ -407,15 +445,18 @@ export async function kitchenArtScene(): Promise<ArtScene> {
   };
   const items: ArtItem[] = [];
   const zone = def.zones[0]!;
+  const zoneOf = (id: string) => def.zones.find((z) => z.id === id) ?? zone;
   const placeInst = (inst: InstanceDef, kind: ArtItem["kind"]) => {
     const it = manifest.items[inst.artId];
     if (!it) return;
-    const box = { min: [inst.rect[0], inst.y[0], inst.rect[1]] as Vec3, max: [inst.rect[2], inst.y[1], inst.rect[3]] as Vec3 };
-    const tris = placeItem(it, inst.variant, box, backSide(inst.rect, zone.rect), bounds).flatMap((pp) => partTris(pp.part, pp.matrix));
-    items.push(item(inst.id, kind, inst.zone, Float32Array.from(tris), kind === "solid" ? { colliders: instanceBoxes(inst, 0, zone.rect) } : {}));
+    const z = zoneOf(inst.zone);
+    const fy = def.floors.find((f) => f.id === z.floor)?.y ?? 0;
+    const box = { min: [inst.rect[0], fy + inst.y[0], inst.rect[1]] as Vec3, max: [inst.rect[2], fy + inst.y[1], inst.rect[3]] as Vec3 };
+    const tris = placeItem(it, inst.variant, box, backSide(inst.rect, z.rect), bounds).flatMap((pp) => partTris(pp.part, pp.matrix));
+    items.push(item(inst.id, kind, inst.zone, Float32Array.from(tris), kind === "solid" ? { colliders: instanceBoxes(inst, fy, z.rect) } : {}));
   };
   for (const inst of def.instances) placeInst(inst, inst.solid ? "solid" : "decor");
-  for (const inst of KITCHEN_DECOR) placeInst(inst, "decor");
+  for (const inst of decor.filter((d) => def.zones.some((z) => z.id === d.zone))) placeInst(inst, "decor");
   for (const pr of map.props) {
     const it = manifest.items[`prop/${pr.kind}`];
     if (!it) continue;
@@ -424,8 +465,28 @@ export async function kitchenArtScene(): Promise<ArtScene> {
     const toWorld: Mat4 = multiply([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, pr.pos[0], pr.pos[1], pr.pos[2], 1], [Math.cos(pr.yaw), 0, -Math.sin(pr.yaw), 0, 0, 1, 0, 0, Math.sin(pr.yaw), 0, Math.cos(pr.yaw), 0, 0, 0, 0, 1]);
     items.push(item(pr.id, "prop", pr.id.startsWith("kitchen") ? "kitchen" : zone.id, Float32Array.from(placed.flatMap((pp) => partTris(pp.part, multiply(toWorld, pp.matrix))))));
   }
+  // Doors as the client draws them (open against the wall, or shut across the doorway when the
+  // door is closed: a gate or a door to a zone outside the compiled level).
+  const doorItem = manifest.items["door"];
+  if (doorItem) {
+    for (const d of map.doors) {
+      const yaw = d.closed ? (d.closedYaw ?? 0) : d.openYaw;
+      const toWorld = multiply(translation(d.hinge[0], d.hinge[1], d.hinge[2]), rotationY(yaw));
+      const tris = placeItem(doorItem, "a", { min: [0, 0, -0.05], max: [d.width, d.height, 0.05] }, null, bounds).flatMap((pp) => partTris(pp.part, multiply(toWorld, pp.matrix)));
+      const z = def.zones.find((zz) => d.hinge[0] >= zz.rect[0] - 0.2 && d.hinge[0] <= zz.rect[2] + 0.2 && d.hinge[2] >= zz.rect[1] - 0.2 && d.hinge[2] <= zz.rect[3] + 0.2) ?? zone;
+      items.push(item(d.id, "door", z.id, Float32Array.from(tris)));
+    }
+  }
+  // Architecture: the inner wall faces the client draws (with holes for doors and windows), so
+  // walls between zones block art sightlines as their colliders block the server's.
+  for (const panel of archPanels(def, map)) {
+    if (panel.kind !== "wall") continue;
+    const tris: number[] = [];
+    for (const i of panel.indices) tris.push(...panel.positions[i]!);
+    items.push(item(panel.id, "arch", panel.id.split(":")[0]!, Float32Array.from(tris)));
+  }
   void fitMatrix;
-  return { def, map, items };
+  return { def, map, items, decor };
 }
 
 async function main(): Promise<void> {

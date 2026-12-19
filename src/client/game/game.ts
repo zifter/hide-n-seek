@@ -47,6 +47,8 @@ interface Remote {
   avatar: Avatar;
   buf: InterpolationBuffer;
   last: SnapPlayer;
+  /** Server time of the snapshot `last` came from. */
+  lastAt: number;
 }
 
 export class Game {
@@ -435,12 +437,13 @@ export class Game {
       if (!r) {
         const avatar = new Avatar(id, displayName(info), info?.color ?? 0, kind, this.kit(), !!info?.bot);
         this.parts.scene.add(avatar.root);
-        r = { avatar, buf: new InterpolationBuffer(), last: sp };
+        r = { avatar, buf: new InterpolationBuffer(), last: sp, lastAt: msg.at };
         this.remotes.set(id, r);
       }
       r.avatar.setKind(kind);
       r.buf.push({ at: msg.at, x, y, z, yaw });
       r.last = sp;
+      r.lastAt = msg.at;
     }
     for (const [id, r] of this.remotes) {
       if (!seen.has(id)) {
@@ -567,7 +570,7 @@ export class Game {
       if (!far || (this.frameNo & 1) === 0) r.avatar.animate(far ? dt * 2 : dt);
       const outline = (sp[10] & SNAP_FLAG.outline) !== 0;
       r.avatar.flaw = sp[12] ?? 0;
-      r.avatar.setDisguise(sp[7] || null, sp[8], outline, sp[11] || "a");
+      r.avatar.setDisguise(sp[7] || null, sp[8], outline, sp[11] || "a", r.lastAt);
       r.avatar.animateFlaw(serverNow);
       r.avatar.setCarrying(!!sp[9]);
       const disguisedRemote = !!sp[7];

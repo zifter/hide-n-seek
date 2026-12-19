@@ -1,9 +1,21 @@
 {
  "version": 1,
  "files": {
-  "kitchen.54b2f57adf.glb": {
-   "sha256": "54b2f57adffd1387e348397740f9f051ad9b6412560b7874f2e7f7275e627b65",
+  "kitchen.01698e6994.glb": {
+   "sha256": "01698e6994acfdeb6a38b24b87abd42eaaf130488678e35071c5df228999969e",
    "inputs": [
+    {
+     "pack": "kaykit-furniture",
+     "file": "addons/kaykit_furniture_bits/Assets/gltf/book_set.bin",
+     "sha256": "3aa3fcc774b46c7ffe2b1a3109bf006749163bbb392cfca930b34bfba4b67853",
+     "license": "CC0-1.0"
+    },
+    {
+     "pack": "kaykit-furniture",
+     "file": "addons/kaykit_furniture_bits/Assets/gltf/book_set.gltf",
+     "sha256": "437bfaba3f3413a0b825627a1cb905765a191f4708be51838c9b60c8132cbe61",
+     "license": "CC0-1.0"
+    },
     {
      "pack": "kaykit-furniture",
      "file": "addons/kaykit_furniture_bits/Assets/gltf/book_single.bin",
@@ -14,6 +26,18 @@
      "pack": "kaykit-furniture",
      "file": "addons/kaykit_furniture_bits/Assets/gltf/book_single.gltf",
      "sha256": "7b86695b060681fc6de8ac70fc1f24b870edcaf84bfe4ed98b7e706ae594d464",
+     "license": "CC0-1.0"
+    },
+    {
+     "pack": "kaykit-furniture",
+     "file": "addons/kaykit_furniture_bits/Assets/gltf/cactus_medium_A.bin",
+     "sha256": "be9378a1328b82751ac651de9387d7b20db4ffbb5e1c087b0e634a00ebf7cc0f",
+     "license": "CC0-1.0"
+    },
+    {
+     "pack": "kaykit-furniture",
+     "file": "addons/kaykit_furniture_bits/Assets/gltf/cactus_medium_A.gltf",
+     "sha256": "902c48a87bf8e48a2d72055485eaaeae3aefd91224e5af914aeb42fca99759a8",
      "license": "CC0-1.0"
     },
     {
@@ -48,6 +72,18 @@
     },
     {
      "pack": "kaykit-furniture",
+     "file": "addons/kaykit_furniture_bits/Assets/gltf/pictureframe_large_A.bin",
+     "sha256": "85368442c0af0cc12cd32fa512284391905219dd7a88e3360d69a1a25db2262c",
+     "license": "CC0-1.0"
+    },
+    {
+     "pack": "kaykit-furniture",
+     "file": "addons/kaykit_furniture_bits/Assets/gltf/pictureframe_large_A.gltf",
+     "sha256": "b12aadc4e0179aa9c27a18cd31f5a980159188a20d11cc62b9c5a97e4381c59f",
+     "license": "CC0-1.0"
+    },
+    {
+     "pack": "kaykit-furniture",
      "file": "addons/kaykit_furniture_bits/Assets/gltf/pictureframe_medium.bin",
      "sha256": "ae120086448ad5f8c8a2e1a360355f9052f4b7848e5b422b00398827b9355e8d",
      "license": "CC0-1.0"
@@ -56,6 +92,66 @@
      "pack": "kaykit-furniture",
      "file": "addons/kaykit_furniture_bits/Assets/gltf/pictureframe_medium.gltf",
      "sha256": "768ebf5e81d2d4dfe87276e70b7373ee541592ca409a57067e5e76626a010926",
+     "license": "CC0-1.0"
+    },
+    {
+     "pack": "kaykit-furniture",
+     "file": "addons/kaykit_furniture_bits/Assets/gltf/pictureframe_standing_A.bin",
+     "sha256": "5c1f0b5344fea1938b5058bc6f1f5b402593728a6d0b926e3eb542e1de0807d3",
+     "license": "CC0-1.0"
+    },
+    {
+     "pack": "kaykit-furniture",
+     "file": "addons/kaykit_furniture_bits/Assets/gltf/pictureframe_standing_A.gltf",
+     "sha256": "214ae94eacc35984cfec9185ef05e6c930bea45c974b3cec013e991b841fae1b",
+     "license": "CC0-1.0"
+    },
+    {
+     "pack": "kaykit-furniture",
+     "file": "addons/kaykit_furniture_bits/Assets/gltf/pillow_A.bin",
+     "sha256": "9a295dd293a96e518b0388d3cfcbc7c0ce491e46cfe2c5e3affa016b99e8c0ff",
+     "license": "CC0-1.0"
+    },
+    {
+     "pack": "kaykit-furniture",
+     "file": "addons/kaykit_furniture_bits/Assets/gltf/pillow_A.gltf",
+     "sha256": "c24247361c709675257b516dfab950708adf8c086710e8a1fc85e572ea5ebb61",
+     "license": "CC0-1.0"
+    },
+    {
+     "pack": "kaykit-furniture",
+     "file": "addons/kaykit_furniture_bits/Assets/gltf/pillow_B.bin",
+     "sha256": "4cf9482b7fc816e038da3f25a793761b30d60880cb24b4f04ce1aee5f07f9d53",
+     "license": "CC0-1.0"
+    },
+    {
+     "pack": "kaykit-furniture",
+     "file": "addons/kaykit_furniture_bits/Assets/gltf/pillow_B.gltf",
+     "sha256": "cf47391e684e93241ba5f9db6bb1e518700fe3a7a79b7f58c40e38ee62e9e36d",
+     "license": "CC0-1.0"
+    },
+    {
+     "pack": "kaykit-furniture",
+     "file": "addons/kaykit_furniture_bits/Assets/gltf/rug_oval_A.bin",
+     "sha256": "4d55cba0cc3e86c930b320a14a25d2742e8bd214f298bfbf23f73329b0cea32e",
+     "license": "CC0-1.0"
+    },
+    {
+     "pack": "kaykit-furniture",
+     "file": "addons/kaykit_furniture_bits/Assets/gltf/rug_oval_A.gltf",
+     "sha256": "5d49e065dcb89c0585a17c41823b19788c6e41ab2d8dd45299250241911b1231",
+     "license": "CC0-1.0"
+    },
+    {
+     "pack": "kaykit-furniture",
+     "file": "addons/kaykit_furniture_bits/Assets/gltf/rug_oval_B.bin",
+     "sha256": "57804d2de6c6ce964b5e597d288492912d99fc90a311e86ea6e80a6a22087a55",
+     "license": "CC0-1.0"
+    },
+    {
+     "pack": "kaykit-furniture",
+     "file": "addons/kaykit_furniture_bits/Assets/gltf/rug_oval_B.gltf",
+     "sha256": "34e61ec3d96e4af2de6691fa376796469d157f82f91fbc69d69a2e364ce95851",
      "license": "CC0-1.0"
     },
     {
@@ -222,12 +318,22 @@
     },
     {
      "generator": "scripts/assets/generate.ts",
-     "gitBlob": "223f7ab15caf262a1652defd7f8d5fe3b83f75b4",
+     "gitBlob": "eaa5b9ce0fa7b8c95d62d1ece9f54ffa30006ba1",
+     "license": "MIT (own work)"
+    },
+    {
+     "generator": "scripts/assets/generate-house.ts",
+     "gitBlob": "d9894484cb5c13459815e2f8a94e39680e65bc96",
+     "license": "MIT (own work)"
+    },
+    {
+     "generator": "scripts/assets/mesh.ts",
+     "gitBlob": "b67a3f9745218eb340cbc4daca1f0a95227ea1fa",
      "license": "MIT (own work)"
     },
     {
      "generator": "scripts/assets/build.ts",
-     "gitBlob": "10629f6814101e03936ef9493200e0abbbea48b8",
+     "gitBlob": "68a39b94a1a5533a890b4bc4bdaf7e2e4bf040c9",
      "license": "MIT (own work)"
     },
     {
@@ -260,10 +366,10 @@
     },
     {
      "catalog": "assets/catalog.json",
-     "sha256": "9fe090373f763e205a7081425a30d3209d87b09594f154720e8d0ea1eb998db8"
+     "sha256": "a370cdd05b7c779a2f9a40e151920c8a2183fdbc3939330d0c07d9b54fe0603e"
     },
     {
-     "derivedFrom": "kitchen.54b2f57adf.glb"
+     "derivedFrom": "kitchen.01698e6994.glb"
     },
     {
      "generator": "scripts/assets/ao.ts",
@@ -282,16 +388,26 @@
    "license": "MIT (own work, derived data)"
   },
   "manifest.json": {
-   "sha256": "8e1b4599ac34768de09f7733b3e57058fb09ab8cab4eacb5e1a53b514b4f455d",
+   "sha256": "6c9e8999aecc9567f14bb669af14a7ef452b0c658bc835081e0abf040acacf05",
    "inputs": [
     {
      "generator": "scripts/assets/generate.ts",
-     "gitBlob": "223f7ab15caf262a1652defd7f8d5fe3b83f75b4",
+     "gitBlob": "eaa5b9ce0fa7b8c95d62d1ece9f54ffa30006ba1",
+     "license": "MIT (own work)"
+    },
+    {
+     "generator": "scripts/assets/generate-house.ts",
+     "gitBlob": "d9894484cb5c13459815e2f8a94e39680e65bc96",
+     "license": "MIT (own work)"
+    },
+    {
+     "generator": "scripts/assets/mesh.ts",
+     "gitBlob": "b67a3f9745218eb340cbc4daca1f0a95227ea1fa",
      "license": "MIT (own work)"
     },
     {
      "generator": "scripts/assets/build.ts",
-     "gitBlob": "10629f6814101e03936ef9493200e0abbbea48b8",
+     "gitBlob": "68a39b94a1a5533a890b4bc4bdaf7e2e4bf040c9",
      "license": "MIT (own work)"
     },
     {

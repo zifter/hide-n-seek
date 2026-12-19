@@ -39,6 +39,18 @@ describe("assets:check-level, art against collision (rich-house-art 1.5)", () =>
     expect(checkLevelArt(s, ["medium"]).issues.map((i) => i.message)).toContain("crate: solid art without colliders");
   });
 
+  it("fails on art inside the enclosing box but away from the colliders (books between the shelves)", () => {
+    const def = baseLevel();
+    def.instances.push(block("shelf", [2, 2, 3.8, 2.5], [0, 2.0], "shelves"));
+    const s = scene(def, [], ["shelf"]);
+    const inst = def.instances.find((i) => i.id === "shelf")!;
+    const boxes = instanceBoxes(inst, 0, def.zones[0]!.rect);
+    // The collider art plus a block of books 20 cm in front of the back panel, mid-way between boards.
+    const books = boxTris({ min: [2.4, 0.5, 2.25], max: [2.6, 0.7, 2.3] });
+    s.items.push(item("shelf", "solid", "room", Float32Array.from([...boxes.flatMap((b) => [...boxTris(b)]), ...books]), { colliders: boxes }));
+    expect(checkLevelArt(s, ["medium"]).issues.some((i) => i.check === "bounds" && /^shelf: art vertex .* cm from the nearest collider/.test(i.message))).toBe(true);
+  });
+
   it("fails on a false opening (a collider side without art)", () => {
     const def = baseLevel();
     def.instances.push(block("crate", [2, 2, 3, 3], [0, 0.6]));

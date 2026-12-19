@@ -2,14 +2,22 @@
 // ghost, and disguises with the flaw (hider-disguise): a wobble at random 3-7 s intervals seeded
 // by the player id, a mouse tail tip peeking out, and a slight hue shift.
 import * as THREE from "three";
-import { BODY, DISGUISE, NET, PALETTE, PROP_SIZE, Posture, type PropKind } from "../../shared/constants";
+import { BODY, DISGUISE, NET, PALETTE, PROP_SIZE, type PropKind } from "../../shared/constants";
 import { wobbleTilt as sharedWobbleTilt } from "../../shared/flaw";
 import { hashString, mulberry32 } from "../../shared/rng";
 import type { CharacterRig } from "../art/characters";
 import type { AvatarKit } from "../art/dress";
+import { makeNet, netSwingPose } from "./net";
 import { cheeseMesh, propMesh } from "./scene";
 
 export type AvatarKind = "mouse" | "seeker" | "ghost";
+
+/** Length of the disguise poof in seconds (the mouse's "disguise" clip). */
+const POOF_S = 0.35;
+/** A disguise counts as observed when the mouse was seen undisguised at most this long before. */
+const OBSERVED_MS = 250;
+/** Vertical speed above which a character plays its jump clip. */
+const AIRBORNE_VY = 0.6;
 
 function labelSprite(text: string, color: number): THREE.Sprite {
   if (typeof document === "undefined") return new THREE.Sprite();
@@ -78,40 +86,12 @@ function seekerBody(color: number): { body: THREE.Group; net: THREE.Group } {
   return { body: g, net };
 }
 
-/** A simple butterfly net: handle plus hoop and a translucent bag. */
+/** The butterfly net (src/client/game/net.ts): first person, the fallback and the cat rig share it. */
 export function netModel(): THREE.Group {
-  const g = new THREE.Group();
-  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.9, 6), new THREE.MeshLambertMaterial({ color: 0x8a6a3a }));
-  handle.rotation.x = Math.PI / 2;
-  handle.position.z = -0.45;
-  g.add(handle);
-  const hoop = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.012, 6, 20), new THREE.MeshLambertMaterial({ color: 0x555555 }));
-  hoop.position.z = -1.05;
-  g.add(hoop);
-  const bag = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.4, 14, 1, true), new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0.45, side: THREE.DoubleSide }));
-  bag.rotation.x = -Math.PI / 2;
-  bag.position.z = -1.05;
-  bag.position.y = 0;
-  g.add(bag);
-  return g;
+  return makeNet();
 }
 
-/** Net swing pose over time since the swing start (wind-up then sweep). */
-export function netSwingPose(net: THREE.Object3D, msSinceStart: number): void {
-  const w = NET.windUpMs;
-  const s = NET.swingMs;
-  if (msSinceStart < 0 || msSinceStart > w + s) {
-    net.rotation.set(0, 0, 0);
-    return;
-  }
-  if (msSinceStart < w) {
-    const k = msSinceStart / w;
-    net.rotation.set(0.4 * k, 0.9 * k, 0);
-  } else {
-    const k = (msSinceStart - w) / s;
-    net.rotation.set(0.4 - 1.0 * k, 0.9 - 1.8 * k, 0);
-  }
-}
+export { netSwingPose };
 
 export class Avatar {
   readonly root = new THREE.Group();
@@ -134,6 +114,18 @@ export class Avatar {
   private bot: boolean;
   private last: { x: number; z: number } | null = null;
   private speed = 0;
+  private lastSwing: number | null = null;
+  /** Seconds left of the disguise poof (the mouse spins into the prop). */
+  private poof = 0;
+  /** When this client last saw the mouse undisguised (ms, `clock`). */
+  private plainSeenAt = -Infinity;
+  /** Page clock (tests replace it). */
+  clock: () => number = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
+  /** Vertical speed estimate for the airborne clip (m/s), from the interpolated height. */
+  private vy = 0;
+  private lastY: number | null = null;
+  /** The caught mouse's body playing its last clip while the ghost appears. */
+  private leaving: { rig: CharacterRig; body: THREE.Object3D; left: number } | null = null;
 
   constructor(
     readonly id: string,
@@ -156,11 +148,9 @@ export class Avatar {
   }
 
   private makeBody(kind: AvatarKind, color: number): THREE.Object3D {
-    this.rig?.dispose();
     this.rig = null;
-    if (this.kit && kind !== "ghost") {
-      const net = kind === "seeker" ? netModel() : null;
-      this.rig = kind === "seeker" ? this.kit.seeker(color, this.bot, net) : this.kit.mouse(color, this.bot);
+    if (this.kit) {
+      this.rig = kind === "seeker" ? this.kit.seeker(color, this.bot, null) : kind === "ghost" ? this.kit.ghost(color, this.bot) : this.kit.mouse(color, this.bot);
       this.net = this.rig.net;
       return this.rig.root;
     }
@@ -186,9 +176,41 @@ export class Avatar {
 
   setKind(kind: AvatarKind): void {
     if (kind === this.kind) return;
-    this.root.remove(this.body);
+    this.dropLeaving();
+    // A caught mouse plays its "caught" clip while its ghost appears (rich-house-art D6), but only
+    // for an observer who could see the mouse (its avatar was shown). The body moves out of the
+    // avatar into the scene, so hiding the ghost from this observer does not hide the clip; a
+    // disguised mouse is revealed for it (the prop drops), since the catch exposes it.
+    const canSee = this.root.visible && !!this.root.parent;
+    if (kind === "ghost" && this.kind === "mouse" && canSee && this.rig?.play("caught")) {
+      const holder = new THREE.Group();
+      this.root.updateMatrixWorld(true);
+      holder.matrixAutoUpdate = false;
+      holder.matrix.copy(this.root.matrixWorld);
+      holder.add(this.body);
+      this.body.visible = true;
+      this.root.parent!.add(holder);
+      this.leaving = { rig: this.rig, body: holder, left: this.rig.duration("caught") + 0.25 };
+      if (this.disguise) {
+        this.root.remove(this.disguise.mesh);
+        this.disguise = null;
+        this.poof = 0;
+      }
+    } else {
+      this.rig?.dispose();
+      this.root.remove(this.body);
+    }
+    this.rig = null;
     this.kind = kind;
+    this.plainSeenAt = -Infinity;
+    // A rebuild ends any disguise poof: the new body starts hidden and the prop at full size.
+    if (this.poof > 0) {
+      this.poof = 0;
+      this.disguise?.mesh.scale.setScalar(1);
+    }
     this.body = this.makeBody(kind, PALETTE[this.colorIndex] ?? 0xffffff);
+    // A rebuilt body under an existing disguise stays hidden (no one-frame reveal).
+    this.body.visible = !this.disguise;
     this.root.add(this.body);
     this.placeLabel();
   }
@@ -217,21 +239,57 @@ export class Avatar {
       this.speed = this.speed * 0.7 + v * 0.3;
     }
     this.last = { x: p.x, z: p.z };
-    this.rig.update(dt, this.speed);
+    // Airborne from the interpolated height (no posture needed: remove-crouch drops it from setPose).
+    if (this.lastY !== null) this.vy = this.vy * 0.5 + ((p.y - this.lastY) / dt) * 0.5;
+    this.lastY = p.y;
+    const airborne = Math.abs(this.vy) > AIRBORNE_VY;
+    if (this.swingStartAt !== this.lastSwing) {
+      this.lastSwing = this.swingStartAt;
+      if (this.swingStartAt !== null) this.rig.play("catch");
+    }
+    if (this.poof > 0) {
+      this.poof = Math.max(0, this.poof - dt);
+      if (this.disguise) this.disguise.mesh.scale.setScalar(Math.min(1, 1 - this.poof / POOF_S + 0.05));
+      this.body.visible = this.poof > 0 || !this.disguise;
+    }
+    this.rig.update(dt, { speed: this.speed, airborne, carrying: !!this.cheese });
+    if (this.leaving) {
+      this.leaving.rig.update(dt, { speed: 0, airborne: false });
+      this.leaving.left -= dt;
+      if (this.leaving.left <= 0) this.dropLeaving();
+    }
   }
 
-  /** Disguise rendering; `outline` adds the faint mouse outline and name (hiders and ghosts). */
-  setDisguise(kind: PropKind | null, propYaw: number, outline: boolean, variant = "a"): void {
+  private dropLeaving(): void {
+    if (!this.leaving) return;
+    this.leaving.body.removeFromParent();
+    this.leaving.rig.dispose();
+    this.leaving = null;
+  }
+
+  /**
+   * Disguise rendering; `outline` adds the faint mouse outline and name (hiders and ghosts).
+   * `snapAt` is the server time of the snapshot this state comes from (remote avatars): the
+   * game replays the last snapshot every frame, so the disguise gate counts distinct snapshots,
+   * not render frames. Without it (the local avatar, live state) the page clock is used.
+   */
+  setDisguise(kind: PropKind | null, propYaw: number, outline: boolean, variant = "a", snapAt?: number): void {
+    const t = snapAt ?? this.clock();
     if (!kind) {
       if (this.disguise) {
         this.root.remove(this.disguise.mesh);
         this.disguise = null;
+        this.poof = 0;
+        this.rig?.settle();
       }
       if (this.outline) {
         this.root.remove(this.outline);
         this.outline = null;
       }
       this.body.visible = true;
+      // This client saw the mouse undisguised in this snapshot (or now): a disguise in a snapshot
+      // that follows within OBSERVED_MS is a transition it observed (and may animate).
+      this.plainSeenAt = t;
       return;
     }
     if (!this.disguise || this.disguise.kind !== kind || this.disguiseVariant !== variant) {
@@ -262,11 +320,21 @@ export class Avatar {
       tail.position.set(sx / 2 + 0.03, 0.012, 0);
       pivot.add(tail);
       this.root.add(pivot);
+      // Animate only a transition this client observed: the mouse was seen undisguised in the
+      // previous update. A disguise that already exists when the avatar first appears (the
+      // seeker's first snapshot in the seeking phase, a rebuilt avatar) is shown silently, so the
+      // mouse is never revealed by the animation.
+      const observed = !this.disguise && t - this.plainSeenAt <= OBSERVED_MS;
       this.disguise = { kind, mesh: pivot, tail };
       this.wobbleTimes = [];
+      // Taking a disguise: the mouse spins and shrinks while the prop grows in its place.
+      if (observed && this.rig?.play("disguise")) {
+        this.poof = POOF_S;
+        pivot.scale.setScalar(0.05);
+      }
     }
     this.disguise.mesh.rotation.y = propYaw - this.root.rotation.y;
-    this.body.visible = false;
+    this.body.visible = this.poof > 0;
     if (outline && !this.outline) {
       const { radius, height } = BODY.hider;
       this.outline = new THREE.Mesh(
@@ -303,6 +371,7 @@ export class Avatar {
   }
 
   dispose(): void {
+    this.dropLeaving();
     this.rig?.dispose();
     this.root.traverse((o) => {
       if (o instanceof THREE.Mesh || o instanceof THREE.Sprite) {
