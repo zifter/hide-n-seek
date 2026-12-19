@@ -1,0 +1,43 @@
+# Spec Delta
+
+## Purpose
+
+Provides the single playable gray-box level and the geometry that both the client and the
+room server use for movement, collision and line-of-sight checks.
+
+## ADDED Requirements
+
+### Requirement: Gray-box house map
+The game SHALL ship one map: a two-floor house of about 30 x 30 m built from untextured boxes. It has at least a kitchen, a pantry, a living room with a sofa, an attic reached by
+stairs, and a garden with bushes. Player avatars are small, so furniture gives cover.
+
+#### Scenario: Map loads
+- **WHEN** a round starts
+- **THEN** every client renders the same house layout with the listed areas
+
+### Requirement: One map definition for client and server
+The map geometry used for client collision, client catch rays, and server line-of-sight and
+bounds checks SHALL come from the same versioned map definition, so all of them agree.
+
+#### Scenario: Wall blocks both sides
+- **WHEN** a wall blocks movement on the client
+- **THEN** the same wall also blocks line of sight in the server's catch validation
+
+### Requirement: Spawn points
+The map SHALL define one seeker spawn point and at least 10 hider spawn points. At round
+start, the server SHALL assign each hider a distinct hider spawn point.
+
+#### Scenario: Ten players
+- **WHEN** a round starts with 9 hiders
+- **THEN** each hider spawns at a different hider spawn point
+
+### Requirement: Collision with the map
+Walking players SHALL collide with walls, floors, furniture and stairs, can walk up stairs, and cannot leave the map bounds or fall through floors.
+
+#### Scenario: Walking into a wall
+- **WHEN** a player walks into a wall
+- **THEN** the player stops at the wall or slides along it
+
+#### Scenario: Taking the stairs to the attic
+- **WHEN** a player walks up the stairs to the attic
+- **THEN** the player reaches the attic floor

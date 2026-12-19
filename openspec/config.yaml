@@ -1,0 +1,46 @@
+schema: spec-driven
+skillsScope: project
+
+context: |
+  Project: hide-n-seek, working title "Тише, мыши" ("Hush, Mice").
+  A browser 3D multiplayer hide-and-seek game for an evening with friends
+  (4-10 players per room, joined by a short room code or link).
+  Public repository: github.com/zifter/hide-n-seek. Production: https://game.zifter.dev.
+
+  Language:
+  - All code, comments, commit messages, OpenSpec artifacts and docs are in English.
+  - The game UI is bilingual: Russian and English. Every user-facing string lives in
+    the localization tables; no hard-coded UI text in components.
+  - Keep OpenSpec structural headings and SHALL/MUST keywords in English.
+
+  Stack:
+  - Server: one Cloudflare Worker (TypeScript) plus one Durable Object instance per
+    room (idFromName(roomCode)), using the WebSocket Hibernation API and a
+    SQLite-backed Durable Object class. The room DO is authoritative for roles,
+    phases, timers, scoring and tag validation.
+  - Client: vanilla three.js + Vite + TypeScript. No UI framework, no physics engine
+    (simple capsule-vs-AABB collision against shared map data).
+  - Shared code (protocol message types, constants, map geometry, pure game math)
+    lives in one module imported by both the Worker and the client.
+  - Static client assets are served by the same Worker via Workers Static Assets.
+  - Deployment: wrangler, custom domain game.zifter.dev, separate Worker modelled on
+    the owner's newsfeed Worker (feed.zifter.dev). Cloudflare Workers Free plan for
+    now: design must stay within free-plan request and duration limits.
+
+  Conventions:
+  - Node 22+, npm, ESM, TypeScript strict mode. Lint/format with the project's
+    configured tools; CI runs typecheck, tests and build on every PR.
+  - Tests: Vitest for shared logic and client modules; the Workers Vitest pool for
+    the Worker and Durable Object.
+  - Development only through OpenSpec: every feature is a change with proposal,
+    design, tasks and spec deltas; implement by tasks.md; archive when merged.
+  - Game constants (timers, distances, cooldowns, limits) are defined once in the
+    shared module and referenced by specs by meaning, not by code name.
+  - Small, reviewable PRs; draft PRs until the owner approves the plan.
+
+rules:
+  proposal:
+    - State explicitly what is out of scope for the change.
+  tasks:
+    - Every task names how it is verified (test, command, or observable behavior).
+    - Never include production deploys in tasks without an explicit owner approval step.
