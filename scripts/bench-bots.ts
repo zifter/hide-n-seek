@@ -1,7 +1,9 @@
-// `npm run bench:bots`: the full engine loop (advance, settling, bots, snapshot building) with 1
-// human and 9 bots on the kitchen pilot, timed with a fine clock in Node (the Workers test runtime
-// clock has about 1 ms resolution). Several seeds per human role; prints the whole-tick median and
-// p99, the bot share and the per-stage split. `--json <file>` writes the numbers.
+// `npm run bench:bots`: the full room loop in Node with a fine clock (the Workers test runtime
+// clock has about 1 ms resolution). Each 100 ms tick is timed end to end as the Room runs it: the
+// humans' `move` messages through handle(), timer fires, the engine tick (advance, settling, bots,
+// snapshot building) and the serialization of every outgoing message (the send). Runs 1 human + 9
+// bots (5 seeds per human role) and 10 humans on the kitchen pilot, and prints both.
+// `--json <file>` writes the numbers.
 import { writeFileSync } from "node:fs";
 import { mulberry32 } from "../src/shared/rng";
 import { RoomEngine } from "../src/worker/engine";
@@ -12,51 +14,78 @@ const q = (a: number[], f: number) => {
 };
 
 interface Run {
-  role: string;
+  label: string;
   seed: number;
   ticks: number;
   outcome: string | undefined;
   tickMs: number[];
   botMs: number[];
-  stages: Record<string, number>;
+  sendBytes: number;
 }
 
-function runOnce(role: "mouse" | "seeker", seed: number): Run {
+const BOT_STAGES = ["percepts", "planning", "brains", "intents"] as const;
+
+function runOnce(kind: "mouse" | "seeker" | "humans", seed: number): Run {
   const e = new RoomEngine({ random: mulberry32(seed) });
   let t = 1_000_000;
-  e.create("BNCH", t, "th", { level: "kitchen-pilot", setup: { bots: 9, difficulty: "normal", role, start: true } });
-  e.join(t, { v: 1, t: "join", name: "Human", color: 0 }, "tok", "th");
+  const humans: string[] = [];
+  if (kind === "humans") {
+    e.create("BNCH", t, "th", { level: "kitchen-pilot" });
+    for (let i = 0; i < 10; i++) {
+      const j = e.join(t, { v: 1, t: "join", name: `h${i}`, color: i }, `tok${i}`, i === 0 ? "th" : null);
+      if (j.ok) humans.push(j.playerId);
+    }
+    e.handle(t, humans[0]!, { v: 1, t: "start" });
+  } else {
+    e.create("BNCH", t, "th", { level: "kitchen-pilot", setup: { bots: 9, difficulty: "normal", role: kind, start: true } });
+    const j = e.join(t, { v: 1, t: "join", name: "Human", color: 0 }, "tok", "th");
+    if (j.ok) humans.push(j.playerId);
+  }
   e.drain();
   e.resetTimings();
+  const tickMs: number[] = [];
   const botMs: number[] = [];
+  let sendBytes = 0;
   let ticks = 0;
+  const botTotal = () => BOT_STAGES.reduce((a, k) => a + (e.timings.get(k)?.totalMs ?? 0), 0);
   while (e.state && (e.state.phase === "hiding" || e.state.phase === "seeking") && ticks < 3000) {
     t += 100;
-    e.runTimers(t);
-    const before = ["percepts", "planning", "brains", "intents"].reduce((a, k) => a + (e.timings.get(k as never)?.totalMs ?? 0), 0);
+    const t0 = performance.now();
+    for (const id of humans) {
+      const ps = e.vol.pos[id];
+      if (ps) e.handle(t - 30, id, { v: 1, t: "move", p: [ps.pos[0] + (ticks % 2 ? 0.05 : -0.05), ps.pos[1], ps.pos[2]], yaw: ps.yaw, pitch: 0, posture: ps.posture });
+    }
+    const due = e.nextTimerAt();
+    if (due !== null && due <= t) e.runTimers(due);
+    const b0 = botTotal();
     e.tick(t);
-    const after = ["percepts", "planning", "brains", "intents"].reduce((a, k) => a + (e.timings.get(k as never)?.totalMs ?? 0), 0);
-    botMs.push(after - before);
-    e.drain();
+    const b1 = botTotal();
+    for (const o of e.drain()) if ("msg" in o) sendBytes += JSON.stringify(o.msg).length;
+    tickMs.push(performance.now() - t0);
+    botMs.push(b1 - b0);
     ticks++;
   }
-  const stages = Object.fromEntries([...e.timings].map(([k, v]) => [k, v.totalMs / Math.max(1, ticks)]));
-  return { role, seed, ticks, outcome: e.state?.results?.outcome, tickMs: [...e.tickMs], botMs, stages };
+  return { label: kind === "humans" ? "10 humans" : `1 human (${kind}) + 9 bots`, seed, ticks, outcome: e.state?.results?.outcome, tickMs, botMs, sendBytes };
 }
 
 const runs: Run[] = [];
-for (const role of ["mouse", "seeker"] as const) for (const seed of [1, 2, 3, 4, 5]) runs.push(runOnce(role, seed));
-const all = runs.flatMap((r) => r.tickMs);
-const bots = runs.flatMap((r) => r.botMs);
-console.log("role | seed | ticks | outcome | tick median ms | tick p99 ms | bots median ms");
-for (const r of runs) console.log(`${r.role} | ${r.seed} | ${r.ticks} | ${r.outcome} | ${q(r.tickMs, 0.5).toFixed(3)} | ${q(r.tickMs, 0.99).toFixed(3)} | ${q(r.botMs, 0.5).toFixed(3)}`);
-const stageNames = Object.keys(runs[0]!.stages);
-const stageAvg = Object.fromEntries(stageNames.map((k) => [k, runs.reduce((a, r) => a + (r.stages[k] ?? 0) * r.ticks, 0) / runs.reduce((a, r) => a + r.ticks, 0)]));
-console.log(`all ticks: ${all.length}; whole tick median ${q(all, 0.5).toFixed(3)} ms, p99 ${q(all, 0.99).toFixed(3)} ms, max ${Math.max(...all).toFixed(3)} ms; bots median ${q(bots, 0.5).toFixed(3)} ms, p99 ${q(bots, 0.99).toFixed(3)} ms`);
-console.log(`per-tick stage averages (ms): ${Object.entries(stageAvg).map(([k, v]) => `${k} ${v.toFixed(4)}`).join(", ")}`);
-const budget = { tickMedian: 5, tickP99: 12, botsMedian: 3 };
-const ok = q(all, 0.5) <= budget.tickMedian && q(all, 0.99) <= budget.tickP99 && q(bots, 0.5) <= budget.botsMedian;
-console.log(`budget (D7: tick <= 5 ms median, <= 12 ms p99, bots <= 3 ms median): ${ok ? "met" : "NOT met"}`);
+for (const kind of ["mouse", "seeker", "humans"] as const) for (const seed of [1, 2, 3, 4, 5]) runs.push(runOnce(kind, seed));
+console.log("run | seed | ticks | outcome | tick median ms | tick p99 ms | bots median ms | sent KB per tick");
+for (const r of runs) console.log(`${r.label} | ${r.seed} | ${r.ticks} | ${r.outcome} | ${q(r.tickMs, 0.5).toFixed(3)} | ${q(r.tickMs, 0.99).toFixed(3)} | ${q(r.botMs, 0.5).toFixed(3)} | ${(r.sendBytes / r.ticks / 1024).toFixed(1)}`);
+const summary: Record<string, { ticks: number; tickMedian: number; tickP99: number; tickMax: number; botsMedian: number; botsP99: number; cpuPer240s: number }> = {};
+for (const label of [...new Set(runs.map((r) => r.label))]) {
+  const rs = runs.filter((r) => r.label === label);
+  const all = rs.flatMap((r) => r.tickMs);
+  const bots = rs.flatMap((r) => r.botMs);
+  summary[label] = { ticks: all.length, tickMedian: q(all, 0.5), tickP99: q(all, 0.99), tickMax: Math.max(...all), botsMedian: q(bots, 0.5), botsP99: q(bots, 0.99), cpuPer240s: (all.reduce((a, b) => a + b, 0) / all.length) * 2400 };
+  const s = summary[label]!;
+  console.log(`${label}: ${s.ticks} ticks; whole tick median ${s.tickMedian.toFixed(3)} ms, p99 ${s.tickP99.toFixed(3)} ms, max ${s.tickMax.toFixed(2)} ms; bots median ${s.botsMedian.toFixed(3)} ms, p99 ${s.botsP99.toFixed(3)} ms; CPU per 240 s round ${s.cpuPer240s.toFixed(0)} ms`);
+}
+const botRuns = runs.filter((r) => r.label !== "10 humans");
+const all = botRuns.flatMap((r) => r.tickMs);
+const bots = botRuns.flatMap((r) => r.botMs);
+const ok = q(all, 0.5) <= 5 && q(all, 0.99) <= 12 && q(bots, 0.5) <= 3;
+console.log(`budget with bots (D7: tick <= 5 ms median, <= 12 ms p99, bots <= 3 ms median): ${ok ? "met" : "NOT met"}`);
 const at = process.argv.indexOf("--json");
-if (at > 0) writeFileSync(process.argv[at + 1]!, JSON.stringify({ tickMedian: q(all, 0.5), tickP99: q(all, 0.99), botsMedian: q(bots, 0.5), botsP99: q(bots, 0.99), stageAvg, runs: runs.map(({ tickMs: _t, botMs: _b, ...r }) => r) }, null, 2));
+if (at > 0) writeFileSync(process.argv[at + 1]!, JSON.stringify({ summary, runs: runs.map(({ tickMs: _t, botMs: _b, ...r }) => r) }, null, 2));
 if (!ok) process.exit(1);

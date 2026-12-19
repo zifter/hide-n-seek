@@ -10,7 +10,7 @@ function fixture(): CheckPaths {
   cpSync(DEFAULT_PATHS.licensesDir, join(dir, "licenses/"), { recursive: true });
   cpSync(DEFAULT_PATHS.lock, join(dir, "lock.json"));
   cpSync(DEFAULT_PATHS.catalog, join(dir, "catalog.json"));
-  return { assetsDir: join(dir, "public/"), licensesDir: join(dir, "licenses/"), lock: join(dir, "lock.json"), catalog: join(dir, "catalog.json") };
+  return { root: DEFAULT_PATHS.root, assetsDir: join(dir, "public/"), licensesDir: join(dir, "licenses/"), lock: join(dir, "lock.json"), catalog: join(dir, "catalog.json") };
 }
 
 const edit = (file: string, f: (j: Record<string, any>) => void) => {
@@ -60,5 +60,42 @@ describe("assets:check, the license evidence chain (rich-house-art 1.2)", () => 
     const glb = Object.keys(prov.files).find((f) => f.endsWith(".glb"))!;
     writeFileSync(p.assetsDir + glb, "tampered");
     expect(checkAssets(p).join("\n")).toMatch(/sha256 differs from its provenance entry/);
+  });
+
+  const glbEntry = (p: CheckPaths, f: (e: Record<string, any>) => void) =>
+    edit(p.assetsDir + "provenance.json", (j) => f(j.files[Object.keys(j.files).find((k) => k.endsWith(".glb"))!]));
+
+  it("fails on a provenance entry with an empty input list (review finding 8)", () => {
+    const p = fixture();
+    glbEntry(p, (e) => (e.inputs = []));
+    expect(checkAssets(p).join("\n")).toMatch(/provenance lists no inputs/);
+  });
+
+  it("fails when a catalog part's source file is missing from the evidence", () => {
+    const p = fixture();
+    glbEntry(p, (e) => (e.inputs = e.inputs.filter((i: { file?: string }) => !String(i.file ?? "").endsWith("crate_buns.bin"))));
+    expect(checkAssets(p).join("\n")).toMatch(/part r:crate_buns has no evidence for crate_buns\.bin/);
+  });
+
+  it("fails on an unknown kind of input and on a generator that changed since the build", () => {
+    const p = fixture();
+    glbEntry(p, (e) => {
+      e.inputs.push({ note: "trust me" });
+      e.inputs.find((i: { generator?: string }) => i.generator === "scripts/assets/generate.ts").gitBlob = "0".repeat(40);
+    });
+    const out = checkAssets(p).join("\n");
+    expect(out).toMatch(/is not a known kind of evidence/);
+    expect(out).toMatch(/generator scripts\/assets\/generate\.ts changed since the build/);
+  });
+
+  it("fails on missing steps or tool versions", () => {
+    const p = fixture();
+    glbEntry(p, (e) => {
+      e.steps = [];
+      e.tools = {};
+    });
+    const out = checkAssets(p).join("\n");
+    expect(out).toMatch(/lists no steps/);
+    expect(out).toMatch(/lists no tool versions/);
   });
 });

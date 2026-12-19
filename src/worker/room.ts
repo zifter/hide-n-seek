@@ -22,6 +22,9 @@ export interface RoomTimings {
   ticks: number;
   tickMedianMs: number;
   tickP99Ms: number;
+  /** Whole onTick (engine + commit + sends) and socket message handling. */
+  onTick: { count: number; medianMs: number; p99Ms: number; totalMs: number };
+  messages: { count: number; medianMs: number; p99Ms: number; totalMs: number };
   stages: Record<string, { totalMs: number; count: number; maxMs: number; avgMs: number }>;
   bots: number;
   writes: Record<string, number>;
@@ -83,9 +86,7 @@ export class Room extends DurableObject<Env> {
       const a = ws.deserializeAttachment() as Attachment | null;
       if (a?.playerId) live.set(a.playerId, { epoch: a.epoch, ...(a.pos ? { pos: a.pos, at: a.at ?? 0, yaw: a.yaw ?? 0, posture: a.posture ?? 0 } : {}) });
     }
-    this.engine.restore(structuredClone(state), ckpt, live, now);
-    this.engine.advance(now);
-    this.engine.requestResync();
+    this.engine.wake(structuredClone(state), ckpt, live, now);
     if (ckpt && this.engine.state?.round && ckpt.roundId === this.engine.state.round.id) this.lastCkptAt = ckpt.at;
     await this.commit(now);
   }
@@ -102,12 +103,19 @@ export class Room extends DurableObject<Env> {
   /** Tick timings (dev endpoint and tests; add-solo-bots 1.5). */
   async timings(): Promise<RoomTimings> {
     const e = this.engine;
+    const pct = (a: number[], f: number) => {
+      const s2 = [...a].sort((x, y) => x - y);
+      return s2.length ? s2[Math.min(s2.length - 1, Math.floor(s2.length * f))]! : 0;
+    };
     const sorted = [...e.tickMs].sort((a, b) => a - b);
-    const q = (f: number) => (sorted.length ? sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * f))]! : 0);
+    const q = (f: number) => pct(sorted, f);
+    const sum = (a: number[]) => a.reduce((x, y) => x + y, 0);
     return {
       ticks: sorted.length,
       tickMedianMs: q(0.5),
       tickP99Ms: q(0.99),
+      onTick: { count: this.onTickMs.length, medianMs: pct(this.onTickMs, 0.5), p99Ms: pct(this.onTickMs, 0.99), totalMs: sum(this.onTickMs) },
+      messages: { count: this.messageMs.length, medianMs: pct(this.messageMs, 0.5), p99Ms: pct(this.messageMs, 0.99), totalMs: sum(this.messageMs) },
       stages: Object.fromEntries([...e.timings].map(([k, v]) => [k, { ...v, avgMs: v.count ? v.totalMs / v.count : 0 }])),
       bots: e.state?.players.filter((p) => p.bot).length ?? 0,
       writes: { ...this.writes },
@@ -134,6 +142,16 @@ export class Room extends DurableObject<Env> {
   }
 
   override async webSocketMessage(ws: WebSocket, data: string | ArrayBuffer): Promise<void> {
+    const t0 = performance.now();
+    try {
+      await this.onMessage(ws, data);
+    } finally {
+      this.messageMs.push(performance.now() - t0);
+      if (this.messageMs.length > 10_000) this.messageMs.splice(0, this.messageMs.length - 10_000);
+    }
+  }
+
+  private async onMessage(ws: WebSocket, data: string | ArrayBuffer): Promise<void> {
     const now = this.now();
     if (!this.allowRate(ws, now)) {
       ws.close(CLOSE.rateLimit, "rate limit");
@@ -196,7 +214,7 @@ export class Room extends DurableObject<Env> {
   override async alarm(): Promise<void> {
     this.armedAt = null; // a fired alarm is consumed by the platform
     const now = this.now();
-    this.engine.advance(now);
+    this.engine.alarm(now);
     await this.commit(now);
   }
 
@@ -218,10 +236,18 @@ export class Room extends DurableObject<Env> {
   }
 
   async onTick(): Promise<void> {
+    const t0 = performance.now();
     const now = this.now();
     this.engine.tick(now);
     await this.commit(now);
+    // The whole tick as the platform runs it: engine, storage, alarm and every socket send.
+    this.onTickMs.push(performance.now() - t0);
+    if (this.onTickMs.length > 10_000) this.onTickMs.splice(0, this.onTickMs.length - 10_000);
   }
+
+  /** Whole onTick durations (ms) and socket message handling durations (instrumentation). */
+  onTickMs: number[] = [];
+  messageMs: number[] = [];
 
   private armTimer(now: number): void {
     const at = this.engine.nextTimerAt();
@@ -272,7 +298,11 @@ export class Room extends DurableObject<Env> {
       this.lastWritten = json;
       this.engine.broadcastRoom(now);
     }
-    if (isActive(s.phase) && s.round) {
+    // The 10 Hz loop and checkpoints run only while a human is connected. In the last human's
+    // grace nothing moves (bots freeze, nobody receives snapshots); the alarm still applies the
+    // deadlines, and a pending phase-change checkpoint is written when a human is back.
+    const humanConnected = s.players.some((p) => p.connected && !p.bot);
+    if (isActive(s.phase) && s.round && humanConnected) {
       if (this.engine.checkpointNow || now - this.lastCkptAt >= ROUND.checkpointMs) {
         this.engine.checkpointNow = false;
         this.lastCkptAt = now;

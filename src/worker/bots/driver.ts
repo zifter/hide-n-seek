@@ -161,9 +161,17 @@ export class BotDriver {
     order.forEach((id, index) => this.stepBot(s, level, id, index, now));
   }
 
+  /** True while the driver submits bot intents (they are outputs, not recorded inputs). */
+  inside = false;
+
   private record(at: number, bot: string, msg: ClientMsg, rt: Runtime): string {
     rt.inbox = [];
-    this.host.handle(at, bot, msg);
+    this.inside = true;
+    try {
+      this.host.handle(at, bot, msg);
+    } finally {
+      this.inside = false;
+    }
     const answer = rt.inbox.find((m) => m.t === "error" || m.t === "correction");
     const result = !answer ? "ok" : answer.t === "error" ? answer.code : `correction:${answer.reason}`;
     this.trace?.push({ at, bot, msg, result });

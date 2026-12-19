@@ -126,3 +126,34 @@ describe("timing instrumentation in the Workers runtime (add-solo-bots 1.5)", ()
     expect(res.t.ticks).toBe(400);
   });
 });
+
+describe("last-human grace (review finding 5)", () => {
+  it("stops the 10 Hz loop and checkpoints while the last human is in grace, keeps the alarm, resumes on rejoin", async () => {
+    const res = await createSolo({ solo: { role: "mouse", bots: 3, difficulty: "normal" } });
+    const { code, hostTicket } = (await res.json()) as { code: string; hostTicket: string };
+    const c = await connect(code);
+    c.send({ t: "join", name: "Me", color: 0, ticket: hostTicket });
+    const w = await c.wait("welcome");
+    expect(await inRoom(code, (r) => r.loopRunning)).toBe(true);
+    c.ws.close();
+    // Wait for the close to reach the room.
+    for (let i = 0; i < 100 && (await inRoom(code, (r) => r.engine.state!.players.find((p) => p.id === w.you.id)!.connected)); i++) await new Promise((r) => setTimeout(r, 10));
+    const st = await inRoom(code, async (r) => {
+      const ck0 = r.writes.ckpt ?? 0;
+      for (let i = 0; i < 100; i++) {
+        T += 100;
+        await r.commit(T);
+      }
+      return { loop: r.loopRunning, ckpt: (r.writes.ckpt ?? 0) - ck0, alarm: r.armedAt, grace: r.engine.state!.players.find((p) => !p.bot)!.graceUntil };
+    });
+    expect(st.loop).toBe(false);
+    expect(st.ckpt).toBe(0);
+    expect(st.alarm).not.toBeNull();
+    expect(st.alarm).toBeLessThanOrEqual(st.grace!);
+    const back = await connect(code);
+    back.send({ t: "rejoin", token: w.you.token });
+    await back.wait("welcome");
+    expect(await inRoom(code, (r) => r.loopRunning)).toBe(true);
+    back.ws.close();
+  });
+});

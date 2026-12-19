@@ -7,6 +7,10 @@ import type { ClientMsg } from "../../shared/protocol";
 import { hashString } from "../../shared/rng";
 import type { IntentRecord } from "./driver";
 import type { CreateOptions, EngineOptions, RoomEngine } from "../engine";
+import type { Posture } from "../../shared/constants";
+import type { Vec3 } from "../../shared/map";
+import type { RoomState } from "../../shared/state";
+import type { Checkpoint } from "../../shared/volatile";
 
 export type RecordedInput =
   | { at: number; kind: "create"; code: string; ticketHash: string; opts: CreateOptions }
@@ -16,7 +20,9 @@ export type RecordedInput =
   | { at: number; kind: "msg"; player: string; msg: ClientMsg }
   | { at: number; kind: "tick" }
   | { at: number; kind: "timers" }
-  | { at: number; kind: "alarm" };
+  | { at: number; kind: "alarm" }
+  /** A wake or cold restart: the stored state and checkpoint and the live sockets, as the Room loads them. */
+  | { at: number; kind: "restart"; state: RoomState; ckpt: Checkpoint | null; live: [string, { epoch: number; pos?: Vec3; at?: number; yaw?: number; posture?: Posture }][] };
 
 export interface TickTrace {
   at: number;
@@ -36,47 +42,50 @@ export function stateHash(e: RoomEngine): string {
   return (hashString(json) >>> 0).toString(16).padStart(8, "0") + ":" + json.length.toString(16);
 }
 
-/** Wraps an engine: every external input is recorded and then applied. */
+/**
+ * Records every call the Room makes into an engine, at the time the Room makes it: socket
+ * messages, joins and closes, snapshot ticks, in-memory timer fires (swing resolution, poppers),
+ * alarms and restarts. Nothing is synthesized: a timer is recorded only when it really fires.
+ */
+export function recordInputs(e: RoomEngine, sink: (i: RecordedInput, after: () => void) => void): void {
+  const wrap = <K extends keyof RoomEngine>(name: K, input: (...args: never[]) => RecordedInput | null) => {
+    const orig = (e[name] as (...a: unknown[]) => unknown).bind(e);
+    (e as unknown as Record<string, unknown>)[name] = (...args: unknown[]) => {
+      const i = input(...(args as never[]));
+      let result: unknown;
+      if (!i) return orig(...args);
+      sink(structuredClone(i), () => (result = orig(...args)));
+      return result;
+    };
+  };
+  wrap("create", (code: string, at: number, ticketHash: string, opts: CreateOptions = {}) => ({ at, kind: "create", code, ticketHash, opts }));
+  wrap("join", (at: number, msg: Extract<ClientMsg, { t: "join" }>, tokenHash: string, ticketHash: string | null) => ({ at, kind: "join", msg, tokenHash, ticketHash }));
+  wrap("rejoin", (at: number, tokenHash: string) => ({ at, kind: "rejoin", tokenHash }));
+  wrap("disconnect", (at: number, player: string, epoch: number) => ({ at, kind: "disconnect", player, epoch }));
+  wrap("handle", (at: number, player: string, msg: ClientMsg) => (e.bots.inside ? null : { at, kind: "msg", player, msg }));
+  wrap("tick", (at: number) => ({ at, kind: "tick" }));
+  wrap("runTimers", (at: number) => ({ at, kind: "timers" }));
+  wrap("wake", (state: RoomState, ckpt: Checkpoint | null, live: Map<string, never>, at: number) => ({ at, kind: "restart", state, ckpt, live: [...live] }));
+  // Alarms: the Room calls advance() from alarm(); internal advance() calls from other entry
+  // points are not inputs and are not recorded.
+  const origAlarm = e.advance.bind(e);
+  e.alarm = (at: number) => {
+    sink({ at, kind: "alarm" }, () => origAlarm(at));
+  };
+}
+
+/** Records a run: the engine's inputs and, after every tick, the state hash and bot intents. */
 export class Recorder {
   readonly rec: Recording = { inputs: [], expected: [] };
 
   constructor(readonly e: RoomEngine) {
     e.bots.trace = [];
-  }
-
-  private apply(i: RecordedInput): void {
-    this.rec.inputs.push(structuredClone(i));
-    applyInput(this.e, i);
-    if (i.kind === "tick") {
-      this.rec.expected.push({ at: i.at, hash: stateHash(this.e), intents: this.e.bots.trace!.splice(0) });
-    }
-    this.e.drain();
-  }
-
-  create(at: number, code: string, ticketHash: string, opts: CreateOptions = {}): void {
-    this.apply({ at, kind: "create", code, ticketHash, opts });
-  }
-  join(at: number, msg: Extract<ClientMsg, { t: "join" }>, tokenHash: string, ticketHash: string | null = null): string | null {
-    this.apply({ at, kind: "join", msg, tokenHash, ticketHash });
-    const p = this.e.state?.players.find((x) => x.tokenHash === tokenHash);
-    return p?.id ?? null;
-  }
-  disconnect(at: number, player: string): void {
-    const epoch = this.e.state?.players.find((p) => p.id === player)?.epoch ?? 0;
-    this.apply({ at, kind: "disconnect", player, epoch });
-  }
-  rejoin(at: number, tokenHash: string): void {
-    this.apply({ at, kind: "rejoin", tokenHash });
-  }
-  msg(at: number, player: string, msg: ClientMsg): void {
-    this.apply({ at, kind: "msg", player, msg });
-  }
-  tick(at: number): void {
-    this.apply({ at, kind: "timers" });
-    this.apply({ at, kind: "tick" });
-  }
-  alarm(at: number): void {
-    this.apply({ at, kind: "alarm" });
+    recordInputs(e, (i, apply) => {
+      this.rec.inputs.push(i);
+      apply();
+      if (i.kind === "tick") this.rec.expected.push({ at: i.at, hash: stateHash(this.e), intents: this.e.bots.trace!.splice(0) });
+      this.e.drain();
+    });
   }
 }
 
@@ -104,7 +113,10 @@ export function applyInput(e: RoomEngine, i: RecordedInput): void {
       e.runTimers(i.at);
       break;
     case "alarm":
-      e.advance(i.at);
+      e.alarm(i.at);
+      break;
+    case "restart":
+      e.wake(structuredClone(i.state), structuredClone(i.ckpt), new Map(i.live), i.at);
       break;
   }
 }

@@ -191,6 +191,18 @@ export class RoomEngine {
 
   // ---- Time --------------------------------------------------------------------------------
 
+  /** Wake after hibernation or a cold restart (a recorded input): restore, apply deadlines, ask clients to resync. */
+  wake(state: RoomState, ckpt: Checkpoint | null, live: Map<string, { epoch: number; pos?: Vec3; at?: number; yaw?: number; posture?: Posture }>, now: number): void {
+    this.restore(state, ckpt, live, now);
+    this.advance(now);
+    this.requestResync();
+  }
+
+  /** The Room's alarm fired (a recorded input; other entry points advance internally). */
+  alarm(now: number): void {
+    this.advance(now);
+  }
+
   /** Applies passed deadlines and the volatile consequences of their events. */
   advance(now: number): AdvanceEvent[] {
     if (!this.state || this.state.deleted) return [];

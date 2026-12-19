@@ -6,6 +6,7 @@ import type { ClientMsg } from "../../src/shared/protocol";
 import { RoomEngine } from "../../src/worker/engine";
 import { SeekerBrain } from "../../src/worker/bots/brains/seeker";
 import { replay, Recorder, stateHash } from "../../src/worker/bots/replay";
+import { nextAlarmAt } from "../../src/shared/advance";
 
 const T0 = 1_000_000;
 
@@ -141,23 +142,37 @@ describe("timing instrumentation (add-solo-bots 1.5)", () => {
 });
 
 describe("replay harness (add-solo-bots 1.7)", () => {
-  function record(seed: number) {
+  /** Drives the engine like the Room: timers fire at their own times, alarms at the deadlines. */
+  function step(e: RoomEngine, t: number): void {
+    for (let n = 0; n < 10; n++) {
+      const due = e.nextTimerAt();
+      if (due === null || due > t) break;
+      e.runTimers(due);
+    }
+    const alarm = e.state ? nextAlarmAt(e.state) : null;
+    if (alarm !== null && alarm <= t) e.alarm(alarm);
+    e.tick(t);
+  }
+
+  function record(seed: number, restartAt: number | null = null) {
     const make = () => new RoomEngine({ random: mulberry32(seed) });
     const r = new Recorder(make());
+    const e = r.e;
     let t = T0;
-    r.create(t, "RPLY", "th", { level: "kitchen-pilot", setup: { bots: 4, difficulty: "normal", role: "mouse", start: true } });
-    const me = r.join(t, { v: 1, t: "join", name: "Human", color: 0 }, "tok", "th")!;
+    e.create("RPLY", t, "th", { level: "kitchen-pilot", setup: { bots: 4, difficulty: "normal", role: "mouse", start: true } });
+    const j = e.join(t, { v: 1, t: "join", name: "Human", color: 0 }, "tok", "th");
+    const me = j.ok ? j.playerId : "";
     // A scripted human mouse: walks west along the table, crouches, then waits.
     const path: [number, number, number][] = [];
     for (let i = 0; i < 30; i++) path.push([-2.8 - i * 0.1, 0, -5]);
     for (let i = 0; i < 450; i++) {
       t += 100;
       const p = path[Math.min(i, path.length - 1)]!;
-      if (i < 40) r.msg(t, me, { v: 1, t: "move", p, yaw: 1.5, pitch: 0, posture: i > 30 ? Posture.crouching : Posture.standing } as ClientMsg);
-      r.tick(t);
-      if (i % 100 === 50) r.alarm(t);
+      if (i < 40) e.handle(t - 37, me, { v: 1, t: "move", p, yaw: 1.5, pitch: 0, posture: i > 30 ? Posture.crouching : Posture.standing } as ClientMsg);
+      if (restartAt !== null && i === restartAt) e.wake(structuredClone(e.state!), e.checkpoint(t), new Map([[me, { epoch: 1 }]]), t);
+      step(e, t);
     }
-    return { rec: r.rec, make, roles: r.e.state };
+    return { rec: r.rec, make };
   }
 
   it("a recorded kitchen round with 1 scripted human, 1 seeker bot and 3 mouse bots replays identically", () => {
@@ -166,6 +181,25 @@ describe("replay harness (add-solo-bots 1.7)", () => {
     expect(rec.expected.some((t) => t.intents.some((x) => x.msg.t === "swingStart"))).toBe(true);
     const r = replay(rec, make);
     expect(r).toEqual({ ok: true, ticks: 450 });
+  });
+
+  it("records timer fires at their own times, never synthesized per tick (review finding 6)", () => {
+    const { rec } = record(11);
+    const timers = rec.inputs.filter((i) => i.kind === "timers");
+    const swings = rec.expected.flatMap((x) => x.intents).filter((x) => x.msg.t === "swingStart" && x.result === "ok").length;
+    expect(timers.length).toBeGreaterThan(0);
+    expect(timers.length).toBeLessThanOrEqual(swings + 5);
+    // Swing resolutions fire 150 ms after the tick that swung, between ticks.
+    expect(timers.every((x) => (x.at - T0) % 100 !== 0)).toBe(true);
+    expect(rec.inputs.some((i) => i.kind === "alarm")).toBe(true);
+  });
+
+  it("records a restart and replays it identically; dropping it reports the divergence", () => {
+    const { rec, make } = record(13, 200);
+    expect(rec.inputs.filter((i) => i.kind === "restart")).toHaveLength(1);
+    expect(replay(rec, make)).toEqual({ ok: true, ticks: 450 });
+    const without = { ...rec, inputs: rec.inputs.filter((i) => i.kind !== "restart") };
+    expect(replay(without, make).ok).toBe(false);
   });
 
   it("an altered brain reports the first diverging tick and bot", () => {
