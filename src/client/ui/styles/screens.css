@@ -55,3 +55,21 @@ button > svg.i + span { margin-left: 8px; }
 .led-bar i { display: block; height: 100%; background: repeating-linear-gradient(90deg, var(--lemon) 0 10px, transparent 10px 13px); transition: width var(--dur-2) var(--ease-out); }
 .note.info { background: var(--cyan); }
 .join-form button.primary { display: flex; align-items: center; justify-content: center; }
+
+/* Lobby */
+.lobby-grid { display: flex; flex-wrap: wrap; gap: 20px; justify-content: center; align-items: flex-start; width: 100%; max-width: 980px; padding-bottom: 20px; }
+.lobby-code { width: min(400px, 100%); align-items: center; text-align: center; }
+.lobby-players { width: min(480px, 100%); }
+.lobby-players h2 { display: flex; align-items: baseline; gap: 6px; }
+.lobby-players .count { font-size: var(--fs-16); }
+.code-tiles { display: flex; gap: 10px; justify-content: center; }
+.code-tiles .led { width: 58px; height: 70px; display: flex; align-items: center; justify-content: center; font-size: 40px; background: var(--stage); border: 4px solid var(--lemon); border-radius: 10px; }
+.lobby-actions { width: 100%; }
+.lobby-actions button { flex: 1 1 0; display: flex; align-items: center; justify-content: center; min-width: 0; font-size: var(--fs-12); padding: 8px 10px; white-space: normal; line-height: 1.1; text-align: left; border-radius: 18px; }
+.art-row { width: 100%; display: flex; flex-direction: column; gap: 4px; text-align: left; }
+.lobby-players button.primary { display: flex; align-items: center; justify-content: center; }
+.wait { display: flex; justify-content: center; padding: 8px 0; }
+.badge { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+.badge svg.i { width: 14px; height: 14px; }
+.badge.you { background: var(--magenta); color: var(--white); }
+.badge.off { opacity: 0.8; }

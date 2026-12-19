@@ -9,7 +9,8 @@ import "../../src/client/ui/styles/screens.css";
 import { setLang } from "../../src/client/i18n";
 import { injectSprite } from "../../src/client/ui/icons";
 import { setReduceMotion } from "../../src/client/ui/motion";
-import { renderConn, renderLobby, renderPause, renderResults } from "../../src/client/ui/panels";
+import { renderConn, renderPause, renderResults } from "../../src/client/ui/panels";
+import { renderLobby } from "../../src/client/ui/screens/lobby";
 import { shopPanel } from "../../src/client/ui/shop";
 import { soloPanel } from "../../src/client/ui/start";
 import { joinForm } from "../../src/client/ui/screens/join";
@@ -68,7 +69,7 @@ const SCREENS: Record<string, () => void> = {
       expired: q.get("expired") === "1",
       ...(q.get("art") ? { art: (p: (f: number) => void, st: (s: { type: "retry"; attempt: number } | { type: "failed" }) => void) => (q.get("art") === "fail" ? st({ type: "failed" }) : q.get("art") === "retry" ? (p(0.3), st({ type: "retry", attempt: 1 })) : p(0.64), noop) } : {}),
     }),
-  lobby: () => renderLobby(layer(), room("lobby", { host, long, lang }), { start: noop, copyLink: async () => true }, false),
+  lobby: () => renderLobby(layer(), room("lobby", { host, long, lang }), { start: noop, copyLink: async () => true, share: noop }, false, q.get("art") ? Number(q.get("art")) : undefined),
   results: () => renderResults(layer(), room("results", { host, long, lang }), { next: noop, lobby: noop, extra: (r) => shopPanel(r, noop) }),
   pause: () => {
     const l = layer("pause-layer");

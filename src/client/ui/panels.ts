@@ -15,33 +15,6 @@ export function displayName(p: { name: string; bot?: string } | undefined, fallb
   return p.bot ? t(p.bot as MessageKey) : p.name;
 }
 
-export interface LobbyHandlers {
-  start(): void;
-  copyLink(): Promise<boolean>;
-}
-
-export function renderLobby(root: HTMLElement, room: RoomView, h_: LobbyHandlers, copied: boolean): void {
-  clear(root);
-  const me = room.self.id;
-  const isHost = room.players.find((p) => p.id === me)?.host ?? false;
-  const connected = room.players.filter((p) => p.connected).length;
-  const link = `${location.origin}/${room.code}`;
-  root.append(
-    h(
-      "div",
-      { class: "panel lobby" },
-      h("div", { class: "code-box" }, h("span", { class: "muted", text: t("lobby.code") }), h("strong", { class: "code", text: room.code })),
-      h("div", { class: "link-row" }, h("code", { text: link }), h("button", { type: "button", onclick: () => void h_.copyLink(), text: copied ? t("lobby.copied") : t("lobby.copyLink") })),
-      h("h3", { text: t("lobby.players") }),
-      playerList(room),
-      isHost
-        ? h("button", { type: "button", class: "primary big", disabled: connected < ROOM.minPlayersToStart, onclick: h_.start, text: t("lobby.start") })
-        : h("p", { class: "muted", text: t("lobby.waitHost") }),
-      connected < ROOM.minPlayersToStart ? h("p", { class: "note", text: t("lobby.needTwo") }) : connected < ROOM.recommendedPlayers ? h("p", { class: "note", text: t("lobby.recommend4") }) : null,
-    ),
-  );
-}
-
 export function playerList(room: RoomView, scores = false): HTMLElement {
   const ul = h("ul", { class: "players" });
   for (const p of room.players) {

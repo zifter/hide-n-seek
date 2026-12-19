@@ -3,7 +3,7 @@
 import type { ServerMsg, RoomView } from "../shared/protocol";
 import { DEEP_LINK_PATH, normalizeRoomCode } from "../shared/roomCode";
 import { Game, type GamePlugin } from "./game/game";
-import { onLangChange, t } from "./i18n";
+import { onLangChange, t, type MessageKey } from "./i18n";
 import { createRoom, features, lookupRoom } from "./net/api";
 import { loadArt } from "./art/assets";
 import { initialLevel } from "./art/quality";
@@ -11,7 +11,8 @@ import { Session } from "./net/session";
 import { GameSocket, type ConnState } from "./net/socket";
 import { loadSettings, saveSettings, type Settings } from "./settings";
 import { clear, h } from "./ui/dom";
-import { renderConn, renderLobby, renderPause, renderResults, type ResultsHandlers } from "./ui/panels";
+import { renderConn, renderPause, renderResults, type ResultsHandlers } from "./ui/panels";
+import { renderLobby } from "./ui/screens/lobby";
 import { soloPanel } from "./ui/start";
 import { joinForm } from "./ui/screens/join";
 import { Router } from "./ui/router";
@@ -251,6 +252,8 @@ export class RoomSession {
   private conn: HTMLElement;
   private joined = false;
   private copied = false;
+  /** Art loading progress shown in the lobby (0..1), undefined before it starts. */
+  private art: number | undefined;
   private offLang: () => void;
   private plugins: GamePlugin[];
 
@@ -332,6 +335,10 @@ export class RoomSession {
 
   private setRoom(room: RoomView): void {
     const prevPhase = this.room?.phase;
+    // Host migration (redesign-game-ui D4.6): controls follow `host`; everyone sees who it is now.
+    const prevHost = this.room?.players.find((p) => p.host)?.id;
+    const host = room.players.find((p) => p.host);
+    if (prevHost && host && host.id !== prevHost) this.game?.addNotice(t("notice.newHost", { name: host.bot ? t(host.bot as MessageKey) : host.name }));
     this.room = room;
     const g = this.ensureGame();
     g.setRoom(room);
@@ -344,7 +351,23 @@ export class RoomSession {
     if (!room) return;
     if (room.phase === "lobby") {
       this.panel.hidden = false;
+      if (room.level && this.art === undefined) {
+        this.art = 0;
+        void loadArt((l, total) => {
+          this.art = total ? l / total : 0;
+          if (this.room?.phase === "lobby") this.renderPanels();
+        }).then(
+          () => {
+            this.art = 1;
+            if (this.room?.phase === "lobby") this.renderPanels();
+          },
+          () => {},
+        );
+      }
+      const link = `${location.origin}/${room.code}`;
+      const nav = navigator as Navigator & { share?: (d: ShareData) => Promise<void> };
       renderLobby(this.panel, room, {
+        ...(typeof nav.share === "function" ? { share: () => void nav.share!({ title: t("app.title"), url: link }).catch(() => {}) } : {}),
         start: () => this.socket.send({ v: 1, t: "start" }),
         copyLink: async () => {
           try {
@@ -360,7 +383,7 @@ export class RoomSession {
             return false;
           }
         },
-      }, this.copied);
+      }, this.copied, this.art);
     } else if (room.phase === "results") {
       this.panel.hidden = false;
       const handlers: ResultsHandlers = {

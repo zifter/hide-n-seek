@@ -234,6 +234,8 @@ export const en = {
   "join.expired": "Your seat was released: join again",
   "art.retry": "Trying again ({n}/2)",
   "art.failed": "The set did not load: we play with boxes",
+  "lobby.share": "Share",
+  "lobby.art": "Building the set",
 } as const;
 
 export type MessageKey = keyof typeof en;

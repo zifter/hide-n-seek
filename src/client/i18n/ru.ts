@@ -235,4 +235,6 @@ export const ru: Record<MessageKey, string> = {
   "join.expired": "Твоё место освободилось — зайди снова",
   "art.retry": "Пробуем ещё раз ({n}/2)",
   "art.failed": "Декорации не загрузились — играем в коробках",
+  "lobby.share": "Поделиться",
+  "lobby.art": "Ставим декорации",
 };
