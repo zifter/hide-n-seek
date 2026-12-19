@@ -7,7 +7,7 @@
 // Pure; the CI script `npm run level:check` runs everything and writes the contract stamp.
 import { BODY, CHEESE, PROP_KINDS, PROP_SIZE, type BodyDims } from "../constants";
 import { DISGUISED_DIMS, propAabb, boxesOverlap } from "../disguise";
-import { capsuleSamples, propSamples, sweep, type SweepTarget } from "../los";
+import { capsuleSamples, propSamples, segmentBlocked, sweep, type SweepTarget } from "../los";
 import type { Box, GameMap, Vec3 } from "../map";
 import { forward } from "../physics";
 import { cheeseVisible } from "../cheese";
@@ -258,7 +258,9 @@ export const DISGUISE_YAWS = [0, Math.PI / 4, Math.PI / 2, (3 * Math.PI) / 4];
 function reachableSpace(map: GameMap, dims: BodyDims, starts: Vec3[], maxRise: number, gap: number) {
   const space = freeSpace(map, dims, dims.height);
   const cIdx = new CellIndex(space.cells);
-  const adj = adjacency(space, gap);
+  // Moves between heights need a clear path (no reach through a floor slab, a board or a wall).
+  const colliders = map.grid ?? map.boxes;
+  const adj = adjacency(space, gap, (a, b) => segmentBlocked(a, b, colliders));
   const startCells = starts.map((p) => cIdx.at([p[0], p[1], p[2]])?.id).filter((x): x is number => x !== undefined);
   const reach = reachable(space, adj, startCells, maxRise);
   return { space, cIdx, adj, reach, startCells };
@@ -364,7 +366,17 @@ export function levelRules(def: LevelDef, tier: TierId, map: GameMap, limits: Le
     const byBody = new Map<string, number>();
     for (const u of uncaught) byBody.set(label(u), (byBody.get(label(u)) ?? 0) + 1);
     const show = uncaught.slice(0, 5).map((u) => `${label(u)} at (${u.pos.map((v) => v.toFixed(2)).join(", ")})`).join("; ");
-    issues.push({ check: "catchability", tier, message: `${uncaught.length} reachable hider positions cannot be caught by the net (${[...byBody].map(([b, n]) => `${b} ${n}`).join(", ")}): ${show}` });
+    // Per zone: the count of uncaught mouse positions and one example, to find every pocket at once.
+    const byZone = new Map<string, { n: number; at: Vec3 }>();
+    for (const u of uncaught) {
+      if (u.body !== "mouse") continue;
+      const z = zonesAt(def, u.pos)[0]?.id ?? "outside";
+      const e = byZone.get(z);
+      if (e) e.n++;
+      else byZone.set(z, { n: 1, at: u.pos });
+    }
+    const zones = [...byZone].map(([z, e]) => `${z} ${e.n} e.g. (${e.at.map((v) => v.toFixed(2)).join(", ")})`).join("; ");
+    issues.push({ check: "catchability", tier, message: `${uncaught.length} reachable hider positions cannot be caught by the net (${[...byBody].map(([b, n]) => `${b} ${n}`).join(", ")}): ${show}${zones ? `; mouse positions by zone: ${zones}` : ""}` });
   }
 
   // Clearance rule: gaps of 0.21-0.44 m only where every point under them is within 0.6 m of an open edge.

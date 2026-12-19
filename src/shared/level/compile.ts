@@ -1,11 +1,12 @@
-// LevelDef -> GameMap compiler (redesign-house-level D10, D12). Kitchen pilot subset: floor and
-// ceiling slabs, walls with door gaps and lintels, mouse gaps, closed doors and gates, and the
-// instance shapes the kitchen uses (block, table, raised, shelves, hang; steps and bush too).
+// LevelDef -> GameMap compiler (redesign-house-level D10, D12, D17): floor and ceiling slabs with
+// holes over open stairs, floor slots and chutes; walls with door gaps and lintels; mouse gaps;
+// closed doors and gates (on zone walls or off them) solid at the full wall thickness; stairs as
+// steps, or boxed in behind a closed gate; the attic roof as stepped bands; and the instance shapes.
 // Pure and deterministic: the client, the server and the validator compile the same boxes.
 import { CHEESE } from "../constants";
 import type { Box, BoxTag, DoorInstance, GameMap, Spot, Vec3 } from "../map";
 import { Broadphase } from "./broadphase";
-import type { InstanceDef, LevelDef, OpeningDef, TierId, ZoneDef, ZoneTier } from "./types";
+import type { InstanceDef, LevelDef, OpeningDef, Rect, StairDef, TierId, ZoneDef, ZoneTier } from "./types";
 
 export const WALL_HALF = 0.1;
 export const DOOR_HEIGHT = 2.1;
@@ -151,6 +152,99 @@ export function instanceBoxes(inst: InstanceDef, fy: number, zoneRect?: [number,
   return out;
 }
 
+/** Pieces of `r` outside `h` (axis-aligned rectangles, world [x0, z0, x1, z1]). */
+export function subtractRect(r: Rect, h: Rect): Rect[] {
+  const [x0, z0, x1, z1] = r;
+  const [hx0, hz0, hx1, hz1] = h;
+  if (hx1 <= x0 || hx0 >= x1 || hz1 <= z0 || hz0 >= z1) return [r];
+  const out: Rect[] = [];
+  if (hx0 > x0) out.push([x0, z0, hx0, z1]);
+  if (hx1 < x1) out.push([hx1, z0, x1, z1]);
+  const mx0 = Math.max(x0, hx0);
+  const mx1 = Math.min(x1, hx1);
+  if (hz0 > z0) out.push([mx0, z0, mx1, hz0]);
+  if (hz1 < z1) out.push([mx0, hz1, mx1, z1]);
+  return out;
+}
+
+const subtractAll = (r: Rect, holes: Rect[]): Rect[] => holes.reduce<Rect[]>((acc, h) => acc.flatMap((x) => subtractRect(x, h)), [r]);
+
+/** The ends of a stair: the foot (at `from`) and the top (at `to`), as points just inside the rect. */
+export function stairEnds(st: StairDef): { foot: [number, number]; top: [number, number] } {
+  const [x0, z0, x1, z1] = st.rect;
+  const cx = (x0 + x1) / 2;
+  const cz = (z0 + z1) / 2;
+  const e = 0.05;
+  switch (st.up) {
+    case "N":
+      return { foot: [cx, z1 - e], top: [cx, z0 + e] };
+    case "S":
+      return { foot: [cx, z0 + e], top: [cx, z1 - e] };
+    case "E":
+      return { foot: [x0 + e, cz], top: [x1 - e, cz] };
+    case "W":
+      return { foot: [x1 - e, cz], top: [x0 + e, cz] };
+  }
+}
+
+/** Step boxes of an open stair: step k (1..n) rises (to - from) * k / n, nearest the top for the highest. */
+export function stairBoxes(st: StairDef): Box[] {
+  const [x0, z0, x1, z1] = st.rect;
+  const n = st.steps;
+  const rise = (st.to - st.from) / n;
+  const out: Box[] = [];
+  for (let k = 1; k <= n; k++) {
+    const top = st.from + rise * k;
+    // Band of step k along the up axis, counted from the foot.
+    const f0 = (k - 1) / n;
+    const f1 = k / n;
+    if (st.up === "N") out.push(mk("stairs", x0, st.from, z1 - (z1 - z0) * f1, x1, top, z1 - (z1 - z0) * f0));
+    if (st.up === "S") out.push(mk("stairs", x0, st.from, z0 + (z1 - z0) * f0, x1, top, z0 + (z1 - z0) * f1));
+    if (st.up === "E") out.push(mk("stairs", x0 + (x1 - x0) * f0, st.from, z0, x0 + (x1 - x0) * f1, top, z1));
+    if (st.up === "W") out.push(mk("stairs", x1 - (x1 - x0) * f1, st.from, z0, x1 - (x1 - x0) * f0, top, z1));
+  }
+  return out;
+}
+
+/**
+ * How a stair compiles in a tier: "open" when the zones at both ends are open (steps, and holes in
+ * the slabs between the floors), "boxed" when only its foot is open (a solid block up to that
+ * floor's ceiling, behind its closed gate), "none" otherwise.
+ */
+export function stairState(def: LevelDef, st: StairDef, openIds: Set<string>): { state: "open" | "boxed" | "none"; bottom: ZoneDef | null; top: ZoneDef | null } {
+  const { foot, top } = stairEnds(st);
+  const bottom = zoneAt(def, [foot[0], st.from + 0.1, foot[1]]);
+  // Just above the top step; a stair that ends within its own floor (the crate stair, up to the
+  // ceiling slab under the pantry slot) belongs to the zone just below its top.
+  const footFloor = bottom ? def.floors.find((f) => f.id === bottom.floor) : undefined;
+  const within = !!footFloor && st.to <= footFloor.y + footFloor.ceiling + SLAB + 1e-6;
+  const upper = zoneAt(def, [top[0], st.to + 0.02, top[1]]) ?? (within ? zoneAt(def, [top[0], st.to - 0.1, top[1]]) : null);
+  const bOpen = !!bottom && openIds.has(bottom.id);
+  const tOpen = !!upper && openIds.has(upper.id);
+  return { state: bOpen && tOpen ? "open" : bOpen ? "boxed" : "none", bottom, top: upper };
+}
+
+/** Stepped roof bands (0.1 m across z) over a floor with a roof, from the roof surface up. */
+export function roofBoxes(def: LevelDef, floorId: string, rect: Rect): Box[] {
+  const f = def.floors.find((x) => x.id === floorId);
+  if (!f?.roof) return [];
+  const { ridgeZ, ridgeH, eaveH, eaveZ } = f.roof;
+  const out: Box[] = [];
+  const height = (zz: number) => {
+    const half = zz < ridgeZ ? ridgeZ - eaveZ[0] : eaveZ[1] - ridgeZ;
+    return eaveH + (ridgeH - eaveH) * Math.max(0, 1 - Math.abs(zz - ridgeZ) / half);
+  };
+  const za = Math.max(eaveZ[0], rect[1] - WALL_HALF);
+  const zb = Math.min(eaveZ[1], rect[3] + WALL_HALF);
+  for (let z = za; z < zb - 1e-9; z += 0.1) {
+    const z1 = Math.min(z + 0.1, zb);
+    // The band's lower edge is the lowest roof point across it (no mouse fits under a band edge).
+    const low = Math.min(height(z), height(z1));
+    out.push(mk("ceiling", rect[0] - WALL_HALF, f.y + low, z, rect[2] + WALL_HALF, f.y + ridgeH + SLAB, z1));
+  }
+  return out;
+}
+
 export interface CompileStats {
   boxes: number;
   ms: number;
@@ -164,12 +258,62 @@ export function compileLevel(def: LevelDef, tier: TierId): GameMap {
   const floorY = (id: string) => def.floors.find((f) => f.id === id)?.y ?? 0;
   const ceiling = (id: string) => def.floors.find((f) => f.id === id)?.ceiling ?? 2.8;
 
-  // Floor and ceiling slabs per open zone.
+  const openIds = new Set(open.map((z) => z.id));
+  // Holes between floors: open stairs whose top is a floor, and floor slots and chutes between
+  // two open zones. A hole cuts the floor slabs of the upper floor and the ceiling slabs below.
+  const floorHoles = new Map<string, Rect[]>();
+  const ceilingHoles = new Map<string, Rect[]>();
+  const hole = (m: Map<string, Rect[]>, floor: string, r: Rect) => (m.get(floor) ?? m.set(floor, []).get(floor)!).push(r);
+  const floorAt = (y: number) => def.floors.find((f) => Math.abs(f.y - y) < 1e-6);
+  const stairPlans = def.stairs.map((st) => ({ st, ...stairState(def, st, openIds) }));
+  for (const p of stairPlans) {
+    if (p.state !== "open") continue;
+    const upper = floorAt(p.st.to);
+    const lower = floorAt(p.st.from);
+    if (upper && lower && upper.id !== lower.id) {
+      hole(floorHoles, upper.id, p.st.rect);
+      hole(ceilingHoles, lower.id, p.st.rect);
+    }
+  }
+  for (const o of def.openings) {
+    if ((o.kind !== "floorSlot" && o.kind !== "chute") || !o.rect) continue;
+    const fl = def.floors.find((f) => f.id === o.floor);
+    if (!fl) continue;
+    const below = [...def.floors].filter((f) => f.y < fl.y - 1e-6).sort((p, q) => q.y - p.y)[0];
+    const cx = (o.rect[0] + o.rect[2]) / 2;
+    const cz = (o.rect[1] + o.rect[3]) / 2;
+    const zu = zoneAt(def, [cx, fl.y + 0.1, cz]);
+    const zl = below ? zoneAt(def, [cx, below.y + 0.1, cz]) : null;
+    if (zu && zl && openIds.has(zu.id) && openIds.has(zl.id)) {
+      hole(floorHoles, fl.id, o.rect);
+      hole(ceilingHoles, below!.id, o.rect);
+    }
+  }
+
+  // Floor and ceiling slabs per open zone (a roof floor gets stepped roof bands instead).
   for (const z of open) {
     const [x0, z0, x1, z1] = z.rect;
     const fy = floorY(z.floor);
-    boxes.push(mk("floor", x0 - WALL_HALF, fy - SLAB, z0 - WALL_HALF, x1 + WALL_HALF, fy, z1 + WALL_HALF));
-    boxes.push(mk("ceiling", x0 - WALL_HALF, fy + ceiling(z.floor), z0 - WALL_HALF, x1 + WALL_HALF, fy + ceiling(z.floor) + SLAB, z1 + WALL_HALF));
+    const slab: Rect = [x0 - WALL_HALF, z0 - WALL_HALF, x1 + WALL_HALF, z1 + WALL_HALF];
+    for (const r of subtractAll(slab, floorHoles.get(z.floor) ?? [])) boxes.push(mk("floor", r[0], fy - SLAB, r[1], r[2], fy, r[3]));
+    if (def.floors.find((f) => f.id === z.floor)?.roof) {
+      boxes.push(...roofBoxes(def, z.floor, z.rect));
+      continue;
+    }
+    const cy = fy + ceiling(z.floor);
+    for (const r of subtractAll(slab, ceilingHoles.get(z.floor) ?? [])) boxes.push(mk("ceiling", r[0], cy, r[1], r[2], cy + SLAB, r[3]));
+  }
+
+  // Stairs: steps when open, a solid block behind the closed gate when only the foot is open.
+  for (const p of stairPlans) {
+    if (p.state === "open") boxes.push(...stairBoxes(p.st));
+    // Only inside its foot room: a stair beyond a closed outer door (the bulkhead) is left out.
+    const inside = (z: ZoneDef, st: StairDef) => st.rect[0] >= z.rect[0] - 1e-6 && st.rect[2] <= z.rect[2] + 1e-6 && st.rect[1] >= z.rect[1] - 1e-6 && st.rect[3] <= z.rect[3] + 1e-6;
+    if (p.state === "boxed" && p.bottom && inside(p.bottom, p.st)) {
+      const [x0, z0, x1, z1] = p.st.rect;
+      const fy = floorY(p.bottom.floor);
+      boxes.push(mk("stairs", x0, fy, z0, x1, fy + ceiling(p.bottom.floor), z1));
+    }
   }
 
   // Walls on every edge of every open zone rect, merged per line and floor.
@@ -192,7 +336,10 @@ export function compileLevel(def: LevelDef, tier: TierId): GameMap {
     const spans = unionIntervals(l.spans);
     const ops = def.openings.filter((o) => o.floor === l.floor && o.wall === l.axis && o.at === l.at && o.span && o.kind !== "window");
     // Cut each span at the openings, as (from, to, bottom, top) pieces.
-    for (const s of spans) {
+    for (const s0 of spans) {
+      // Each wall run reaches past its ends by the half thickness, so outer corners are closed
+      // (no open square at a corner where a body could stand outside the house).
+      const s = { a: s0.a - WALL_HALF, b: s0.b + WALL_HALF };
       let cur = s.a;
       const here = ops.filter((o) => o.span![1] > s.a && o.span![0] < s.b).sort((p, q) => p.span![0] - q.span![0]);
       const wall = (a: number, b: number, y0: number, y1: number, tag: BoxTag = "wall") => {
@@ -207,8 +354,9 @@ export function compileLevel(def: LevelDef, tier: TierId): GameMap {
         if (isOpen) {
           wall(a, b, fy + gapTop, top);
         } else if (o.kind === "door" || o.kind === "gate") {
-          // A closed door: the panel is the collider (thinner than the wall), lintel above.
-          boxes.push(l.axis === "z" ? mk("door", a, fy, l.at - 0.03, b, fy + DOOR_HEIGHT, l.at + 0.03) : mk("door", l.at - 0.03, fy, a, l.at + 0.03, fy + DOOR_HEIGHT, b));
+          // A closed door or gate is solid at the full wall thickness (no standable sliver behind a
+          // thin panel, no gap for the mouse or the line of sight), with the lintel above.
+          boxes.push(l.axis === "z" ? mk("door", a, fy, l.at - WALL_HALF, b, fy + DOOR_HEIGHT, l.at + WALL_HALF) : mk("door", l.at - WALL_HALF, fy, a, l.at + WALL_HALF, fy + DOOR_HEIGHT, b));
           wall(a, b, fy + DOOR_HEIGHT, top);
         } else {
           wall(a, b, fy, top);
@@ -225,9 +373,32 @@ export function compileLevel(def: LevelDef, tier: TierId): GameMap {
     }
   }
 
+  // Doors and gates off the zone walls (a stair-foot gate, an attic hatch): solid at the full wall
+  // thickness up to the ceiling while closed, nothing while open.
+  const opensClass = new Set<ZoneTier>(tierDef(def, tier).opens);
+  for (const o of def.openings) {
+    if ((o.kind !== "door" && o.kind !== "gate") || !o.wall || o.at === undefined || !o.span) continue;
+    if (lines.has(`${o.floor}|${o.wall}|${o.at}`)) continue;
+    const fl = def.floors.find((f) => f.id === o.floor);
+    if (!fl) continue;
+    const [a, b] = o.span;
+    const mid: Vec3 = o.wall === "z" ? [(a + b) / 2, fl.y + 0.1, o.at - 0.2] : [o.at - 0.2, fl.y + 0.1, (a + b) / 2];
+    const zone = zoneAt(def, mid) ?? zoneAt(def, o.wall === "z" ? [(a + b) / 2, fl.y + 0.1, o.at + 0.2] : [o.at + 0.2, fl.y + 0.1, (a + b) / 2]);
+    if (!zone || !openIds.has(zone.id)) continue;
+    // Open when the tier opens the class behind it and a zone of that class is built and open.
+    const isOpen = !o.gate || (opensClass.has(o.gate) && open.some((z) => z.tier === o.gate));
+    const top = fl.y + ceiling(o.floor);
+    if (!isOpen) {
+      boxes.push(o.wall === "z" ? mk("door", a, fl.y, o.at - WALL_HALF, b, fl.y + DOOR_HEIGHT, o.at + WALL_HALF) : mk("door", o.at - WALL_HALF, fl.y, a, o.at + WALL_HALF, fl.y + DOOR_HEIGHT, b));
+      boxes.push(o.wall === "z" ? mk("wall", a, fl.y + DOOR_HEIGHT, o.at - WALL_HALF, b, top, o.at + WALL_HALF) : mk("wall", o.at - WALL_HALF, fl.y + DOOR_HEIGHT, a, o.at + WALL_HALF, top, b));
+    }
+    const hinge: Vec3 = o.wall === "z" ? [a, fl.y, o.at] : [o.at, fl.y, a];
+    const closedYaw = o.wall === "z" ? 0 : -Math.PI / 2;
+    doors.push({ id: o.id, hinge, width: r4(b - a), height: DOOR_HEIGHT, openYaw: closedYaw + Math.PI / 2, swingSign: 1, closed: !isOpen, closedYaw });
+  }
+
   // Instances in open zones.
   const zoneById = new Map(def.zones.map((z) => [z.id, z]));
-  const openIds = new Set(open.map((z) => z.id));
   for (const inst of def.instances) {
     if (!openIds.has(inst.zone)) continue;
     const z = zoneById.get(inst.zone)!;

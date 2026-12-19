@@ -6,7 +6,8 @@ import { KITCHEN_PILOT, KITCHEN_PILOT_LIMITS } from "../../../src/shared/level/k
 import { levelRules, physicsChecks, structuralChecks, validateBotLevel, FULL_LEVEL_LIMITS, type Issue } from "../../../src/shared/level/validate";
 import type { LevelDef } from "../../../src/shared/level/types";
 import { baseLevel, block, OPEN_LIMITS } from "./fixtures";
-import { carrierAdjacency, MIN_CARRIER_WALK, type FreeSpace } from "../../../src/shared/level/freespace";
+import { adjacency, carrierAdjacency, MIN_CARRIER_WALK, type FreeSpace } from "../../../src/shared/level/freespace";
+import { segmentBlocked } from "../../../src/shared/los";
 import type { Vec3 } from "../../../src/shared/map";
 
 const checks = (issues: Issue[]) => [...new Set(issues.map((i) => i.check))].sort();
@@ -112,6 +113,20 @@ describe("validator core (redesign-house-level 1.4, add-solo-bots 1.2)", () => {
     hole.pos = [4.5, 0.4, 2.5];
     def.nav.nodes.find((n) => n.id === "n_hole")!.pos = [4.5, 0.4, 2.5];
     expect(rules(def).some((i) => i.check === "carry" && /c1: no carrier route to hole/.test(i.message))).toBe(true);
+  });
+
+  it("does not let the generous reach pass through a slab or a wall (the boiler-top finding)", () => {
+    const fs: FreeSpace = {
+      dims: { radius: 0.16, height: 0.36 },
+      cells: [
+        { id: 0, y: 0, x0: 0, z0: 0, x1: 1, z1: 1, samples: [[0.5, 0, 0.5]] },
+        { id: 1, y: -0.8, x0: 0, z0: 0, x1: 1, z1: 1, samples: [[0.5, -0.8, 0.5]] },
+      ],
+    };
+    const slab = { tag: "floor" as const, min: [-1, -0.05, -1] as Vec3, max: [2, 0, 2] as Vec3 };
+    const test = (a: Vec3, b: Vec3) => segmentBlocked(a, b, [slab]);
+    expect(adjacency(fs, 0.8).out[0]!.some((e) => e.to === 1)).toBe(true);
+    expect(adjacency(fs, 0.8, test).out[0]!.some((e) => e.to === 1)).toBe(false);
   });
 
   it("walks a carrier step between close cells (the hearth finding: a 0.1 m platform is no trap)", () => {

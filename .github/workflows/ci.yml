@@ -13,6 +13,34 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # The level validator (redesign-house-level D3) takes minutes, so it runs in its own job. On pull
+  # requests it is skipped when no input changed since a green run (cache keyed by a hash of the
+  # level data, the validator and the shared physics); on main it always runs in full.
+  level:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Level inputs cache
+        id: level-cache
+        uses: actions/cache@v4
+        with:
+          path: .level-check-ok
+          key: level-check-${{ hashFiles('src/shared/**/*.ts', 'scripts/level-check.ts', 'package-lock.json', '.nvmrc') }}
+      - name: Install
+        if: steps.level-cache.outputs.cache-hit != 'true' || github.ref == 'refs/heads/main'
+        run: npm ci
+      - name: Level validator and contract stamp
+        if: steps.level-cache.outputs.cache-hit != 'true' || github.ref == 'refs/heads/main'
+        run: npm run level:check && echo ok > .level-check-ok
+      - name: Level validator skipped (no level input changed since a green run)
+        if: steps.level-cache.outputs.cache-hit == 'true' && github.ref != 'refs/heads/main'
+        run: echo "level:check skipped; cache key ${{ hashFiles('src/shared/**/*.ts', 'scripts/level-check.ts', 'package-lock.json', '.nvmrc') }}"
+
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -34,8 +62,6 @@ jobs:
         run: npm run assets:check
       - name: Asset rebuild check (identical to the committed outputs)
         run: npm run assets:rebuild-check
-      - name: Level validator and contract stamp
-        run: npm run level:check
       - name: Level documents (art needs list, room maps) match the level data
         run: npm run level:docs -- --check
       - name: Art against collision (gaps, false gaps, sightlines)

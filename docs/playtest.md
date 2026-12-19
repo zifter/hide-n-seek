@@ -153,18 +153,19 @@ On a Galaxy A52-class Android (Chrome, remote debugging: `chrome://inspect`) and
 Desktop Chrome in Pixel 7 emulation (not a phone GPU; numbers for comparison only) are in the
 pilot PR description.
 
-## Ground floor east slice (redesign-house-level 4.1)
+## The house, tier S (redesign-house-level 4.1)
 
-The kitchen, hall, living room, dining room and sunroom as one gray-box level (`ground-east`), with
-the real sunroom mouse hole. Start a solo room on it from a dev server:
-`http://localhost:5173/?level=ground-east` → Solo (the `level` parameter works in dev builds only;
-without it solo rooms play the kitchen pilot). Play at least one round as the mouse and one as the
-seeker on desktop and one of each on a phone (touch controls), and note:
+The ground floor and the cellar of the redesigned house as one gray-box level (`grandma-house`),
+with both mouse holes (sunroom and jam cellar), the cellar stair and the pantry slot. Start a solo
+room on it from a dev server: `http://localhost:5173/?level=grandma-house` → Solo (the `level`
+parameter works in dev builds only; without it solo rooms play the kitchen pilot). Play at least
+one round as the mouse and one as the seeker on desktop and one of each on a phone (touch
+controls), and note:
 
 | Check | Desktop | Phone | Notes |
 |---|---|---|---|
-| Seeker finds the under-furniture spots (sofa, dining table, console) without crouching | | | |
-| Mouse reaches the risky spots (console, piano, mantel, sideboard) by the step routes | | | |
-| Carrying cheese from the hearth, the kitchen table and the counter to the sunroom hole (16.8-27.6 m) | | | |
-| Mouse-only crack between the kitchen and the living room found and used | | | |
-| The seeker spawn in the hall feels central (all rooms within about 15 s) | | | |
+| Seeker finds the under-furniture spots (sofa, tables, console, boot bench, workbench) without crouching | | | |
+| Mouse reaches the risky spots (console, piano, mantel, sideboard, pantry top shelf, washer, workbench) by the step routes | | | |
+| Carrying cheese to the nearer hole (12.5-18.5 m): counter, kitchen table, sacks, hearth, coal bin | | | |
+| The pantry slot and the crate stair used as an escape to the cellar | | | |
+| The cellar stair walked both ways; the seeker spawn in the hall feels central | | | |

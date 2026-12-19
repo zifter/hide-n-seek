@@ -36,21 +36,20 @@
 <rect x="144.0" y="339.6" width="2.4" height="2.4" fill="#9c7a43" stroke="#5c4a2e" stroke-width="0.5"/>
 <rect x="171.6" y="339.6" width="2.4" height="2.4" fill="#9c7a43" stroke="#5c4a2e" stroke-width="0.5"/>
 <rect x="144.0" y="312.0" width="30.0" height="30.0" fill="#9c7a43" fill-opacity="0.55" stroke="#5c4a2e" stroke-width="0.5"/>
-<rect x="204.0" y="490.2" width="72.0" height="3.6" fill="#b5651d" stroke="#5c4a2e" stroke-width="0.5"/>
+<rect x="204.0" y="486.0" width="72.0" height="12.0" fill="#b5651d" stroke="#5c4a2e" stroke-width="0.5"/>
 <rect x="36.0" y="420.0" width="30.0" height="30.0" fill="#6b5230" stroke="#5c4a2e" stroke-width="0.5"/>
-<rect x="366.0" y="-348.0" width="12.0" height="840.0" fill="#3b3b3b" stroke="#5c4a2e" stroke-width="0.5"/>
-<rect x="66.0" y="72.0" width="12.0" height="180.0" fill="#3b3b3b" stroke="#5c4a2e" stroke-width="0.5"/>
+<rect x="366.0" y="-354.0" width="12.0" height="852.0" fill="#3b3b3b" stroke="#5c4a2e" stroke-width="0.5"/>
+<rect x="66.0" y="66.0" width="12.0" height="186.0" fill="#3b3b3b" stroke="#5c4a2e" stroke-width="0.5"/>
 <rect x="66.0" y="252.0" width="12.0" height="120.0" fill="#3b3b3b" stroke="#5c4a2e" stroke-width="0.5"/>
-<rect x="66.0" y="372.0" width="12.0" height="120.0" fill="#3b3b3b" stroke="#5c4a2e" stroke-width="0.5"/>
+<rect x="66.0" y="372.0" width="12.0" height="126.0" fill="#3b3b3b" stroke="#5c4a2e" stroke-width="0.5"/>
 <rect x="-18.0" y="66.0" width="222.0" height="12.0" fill="#3b3b3b" stroke="#5c4a2e" stroke-width="0.5"/>
 <rect x="204.0" y="66.0" width="72.0" height="12.0" fill="#3b3b3b" stroke="#5c4a2e" stroke-width="0.5"/>
-<rect x="276.0" y="66.0" width="96.0" height="12.0" fill="#3b3b3b" stroke="#5c4a2e" stroke-width="0.5"/>
+<rect x="276.0" y="66.0" width="102.0" height="12.0" fill="#3b3b3b" stroke="#5c4a2e" stroke-width="0.5"/>
 <rect x="-468.0" y="486.0" width="672.0" height="12.0" fill="#3b3b3b" stroke="#5c4a2e" stroke-width="0.5"/>
 <rect x="204.0" y="486.0" width="72.0" height="12.0" fill="#3b3b3b" stroke="#5c4a2e" stroke-width="0.5"/>
 <rect x="276.0" y="486.0" width="48.0" height="12.0" fill="#3b3b3b" stroke="#5c4a2e" stroke-width="0.5"/>
 <rect x="324.0" y="486.0" width="24.0" height="12.0" fill="#3b3b3b" stroke="#5c4a2e" stroke-width="0.5"/>
-<rect x="348.0" y="486.0" width="24.0" height="12.0" fill="#3b3b3b" stroke="#5c4a2e" stroke-width="0.5"/>
-<rect x="204.0" y="493.8" width="72.0" height="10.2" fill="#6b5230" stroke="#5c4a2e" stroke-width="0.5"/>
+<rect x="348.0" y="486.0" width="30.0" height="12.0" fill="#3b3b3b" stroke="#5c4a2e" stroke-width="0.5"/>
 <text x="156.0" y="156.0" font-size="9" text-anchor="middle" fill="#222">Wicker chair 0.45</text>
 <text x="276.0" y="156.0" font-size="9" text-anchor="middle" fill="#222">Wicker chair 0.45</text>
 <text x="234.0" y="246.0" font-size="9" text-anchor="middle" fill="#222">Wicker table 0.5</text>
@@ -59,7 +58,6 @@
 <text x="159.0" y="327.0" font-size="9" text-anchor="middle" fill="#222">Birdcage stand 1.2</text>
 <text x="96.0" y="222.0" font-size="9" text-anchor="middle" fill="#222">Watering cans 0.35</text>
 <text x="258.0" y="426.0" font-size="9" text-anchor="middle" fill="#222">Seed trays 0.25</text>
-<text x="240.0" y="498.9" font-size="9" text-anchor="middle" fill="#222">seal 2.8</text>
 <line x1="324.0" y1="492.0" x2="348.0" y2="492.0" stroke="#e03131" stroke-width="7" stroke-dasharray="4 3"/>
 <line x1="372.0" y1="-78.0" x2="372.0" y2="12.0" stroke="#74c0fc" stroke-width="4"/>
 <line x1="372.0" y1="84.0" x2="372.0" y2="480.0" stroke="#74c0fc" stroke-width="4"/>
@@ -97,7 +95,7 @@
 <text x="222.0" y="286.0" font-size="14" text-anchor="middle" fill="#e8590c">✦</text>
 </g>
 <line x1="10" y1="582" x2="70" y2="582" stroke="#000" stroke-width="2"/><text x="74" y="586" font-size="10">1 m</text>
-<text x="10" y="606" font-size="15" font-weight="bold">Sunroom / Веранда — ground-east, x 5..10, z -1..6 (north is up, z grows south)</text>
+<text x="10" y="606" font-size="15" font-weight="bold">Sunroom / Веранда — grandma-house, floor ground (y 0), x 5..10, z -1..6 (north is up)</text>
 <rect x="10" y="619" width="12" height="12" fill="#f08c00"/><text x="26" y="629" font-size="11">obvious hide</text>
 <rect x="170" y="619" width="12" height="12" fill="#1971c2"/><text x="186" y="629" font-size="11">clever hide</text>
 <rect x="330" y="619" width="12" height="12" fill="#c2255c"/><text x="346" y="629" font-size="11">risky hide</text>

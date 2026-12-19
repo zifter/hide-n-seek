@@ -8,8 +8,8 @@ import { CONTRACT_VERSION, levelHash, physicsHash, type ContractStamp } from "..
 import { KITCHEN_PILOT, KITCHEN_PILOT_LIMITS } from "../src/shared/level/kitchen-pilot";
 import { KITCHEN_PILOT_STAMP } from "../src/shared/level/kitchen-pilot.stamp";
 import { FULL_LEVEL_LIMITS, validateLevel, type LevelLimits } from "../src/shared/level/validate";
-import { GROUND_EAST } from "../src/shared/level/ground-east";
-import { GROUND_EAST_STAMP } from "../src/shared/level/ground-east.stamp";
+import { GRANDMA_HOUSE } from "../src/shared/level/house";
+import { GRANDMA_HOUSE_STAMP } from "../src/shared/level/house.stamp";
 import type { LevelDef } from "../src/shared/level/types";
 import { fileURLToPath } from "node:url";
 
@@ -37,7 +37,7 @@ export function sourcesHash(): string {
 /** Every shipped level with its limits and its committed stamp module. */
 export const LEVEL_CHECKS: { def: LevelDef; limits: LevelLimits; stamp: ContractStamp; file: string; name: string }[] = [
   { def: KITCHEN_PILOT, limits: KITCHEN_PILOT_LIMITS, stamp: KITCHEN_PILOT_STAMP, file: "src/shared/level/kitchen-pilot.stamp.ts", name: "KITCHEN_PILOT_STAMP" },
-  { def: GROUND_EAST, limits: FULL_LEVEL_LIMITS, stamp: GROUND_EAST_STAMP, file: "src/shared/level/ground-east.stamp.ts", name: "GROUND_EAST_STAMP" },
+  { def: GRANDMA_HOUSE, limits: FULL_LEVEL_LIMITS, stamp: GRANDMA_HOUSE_STAMP, file: "src/shared/level/house.stamp.ts", name: "GRANDMA_HOUSE_STAMP" },
 ];
 
 async function main(): Promise<void> {
