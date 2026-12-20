@@ -4,7 +4,7 @@
 import { BOT_LEVEL, MOVE, NET } from "../../shared/constants";
 import { yawTo, type Vec3 } from "../../shared/geom";
 import type { BodyTag, HidingSpot, MapDef } from "../../shared/maps/types";
-import { arrived, findPath, linksFor, nearestWaypoint, pathLength, speedOf, steer } from "../../shared/nav";
+import { arrived, distancesFrom, findPath, linksFor, nearestWaypoint, speedOf, steer } from "../../shared/nav";
 import { swingCatches } from "../../shared/net-check";
 import type { Body } from "../../shared/physics";
 import type { Intent, Percept } from "./types";
@@ -39,6 +39,11 @@ export class PathFollower {
   ) {
     this.lastProgress.at = now;
     this.jumpNext = false;
+  }
+
+  /** The first waypoint of the path (its first leg). */
+  firstId(): string | null {
+    return this.ids[0] ?? null;
   }
 
   /** The waypoint being walked to, then the final point, then nothing. */
@@ -78,8 +83,8 @@ export class PathFollower {
  * A path from where the body stands to a point near `goal`, via the waypoint graph. `startNear`
  * leaves from a known waypoint (the tested leg out of a hiding spot) instead of the nearest one.
  */
-export function planTo(map: MapDef, tag: BodyTag, from: Vec3, goal: Vec3, goalNear: string | null, final: Vec3 | null, now: number, startNear: string | null = null): PathFollower | null {
-  const start = startNear ?? nearestWaypoint(map, from, tag)?.id ?? null;
+export function planTo(map: MapDef, tag: BodyTag, from: Vec3, goal: Vec3, goalNear: string | null, final: Vec3 | null, now: number, startNear: string | null = null, avoid?: ReadonlySet<string>): PathFollower | null {
+  const start = (startNear && !avoid?.has(startNear) ? startNear : null) ?? nearestWaypoint(map, from, tag, 0.3, avoid)?.id ?? null;
   const end = goalNear ?? nearestWaypoint(map, goal, tag)?.id ?? null;
   if (!start || !end) return null;
   const ids = findPath(map, tag, start, end);
@@ -214,6 +219,8 @@ export class MouseBrain implements Brain {
   private fleeing = false;
   /** The approach waypoint to leave by: the spot the mouse is at. */
   private at: HidingSpot | null = null;
+  /** Start waypoints whose first leg got stuck, skipped on the next tries. */
+  private avoid = new Set<string>();
 
   constructor(
     private readonly map: MapDef,
@@ -244,15 +251,24 @@ export class MouseBrain implements Brain {
         }
       }
     }
-    if (!this.path && !arrived(body, this.spot.pos)) this.path = planTo(this.map, "mouse", body.pos, this.spot.pos, this.spot.near, this.spot.pos, p.now, this.at?.near ?? null);
+    if (!this.path && !arrived(body, this.spot.pos)) {
+      this.path = planTo(this.map, "mouse", body.pos, this.spot.pos, this.spot.near, this.spot.pos, p.now, this.at?.near ?? null, this.avoid);
+      // Nothing left to try from here: start over with every waypoint allowed.
+      if (!this.path) this.avoid.clear();
+    }
     if (!this.path || this.path.done) {
-      if (this.path?.done || arrived(body, this.spot.pos)) this.at = this.spot;
+      if (this.path?.done || arrived(body, this.spot.pos)) {
+        this.at = this.spot;
+        this.avoid.clear();
+      }
       this.path = null;
       this.fleeing = false;
       return { ...STILL, yaw };
     }
     if (this.path.stuck) {
-      // Try again from the nearest waypoint next time.
+      // Retry from another waypoint than the one whose first leg failed.
+      const failed = this.path.firstId();
+      if (failed) this.avoid.add(failed);
       this.path = null;
       this.at = null;
       return { ...STILL, yaw };
@@ -268,6 +284,8 @@ export class MouseBrain implements Brain {
    */
   private escapeSpot(catPos: Vec3, flee: number): HidingSpot | null {
     const catStart = nearestWaypoint(this.map, catPos, "cat");
+    // One bounded search for the cat's route lengths to every spot (shared per decision).
+    const catDist = catStart ? distancesFrom(this.map, "cat", catStart.id) : new Map<string, number>();
     let best: { s: HidingSpot; score: number } | null = null;
     for (const s of this.map.hidingSpots) {
       if (s.id === this.spot.id) continue;
@@ -275,9 +293,8 @@ export class MouseBrain implements Brain {
       if (owner && owner !== this.id) continue;
       if (Math.hypot(s.pos[0] - catPos[0], s.pos[2] - catPos[2]) < flee) continue;
       const view = catViewPoint(this.map, s);
-      const route = catStart && view ? findPath(this.map, "cat", catStart.id, view) : null;
-      const catDist = route ? pathLength(this.map, route) : 30;
-      const score = catDist * (0.75 + this.random() * 0.5);
+      const d = (view ? catDist.get(view) : undefined) ?? 30;
+      const score = d * (0.75 + this.random() * 0.5);
       if (!best || score > best.score) best = { s, score };
     }
     return best?.s ?? null;

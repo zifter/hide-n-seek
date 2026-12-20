@@ -44,7 +44,8 @@ export function onScreen(kind: "mouse" | "cat", pos: Vec3, yaw: number, target: 
     const fwd = dx * Math.sin(yaw) + dz * Math.cos(yaw);
     if (fwd <= 0.01) return false;
     const side = dx * Math.cos(yaw) - dz * Math.sin(yaw);
-    return Math.abs(Math.atan2(side, fwd)) <= halfH && Math.abs(Math.atan2(dy, Math.hypot(fwd, side))) <= halfV;
+    // Both angles against the camera's forward depth, as a perspective projection does.
+    return Math.abs(Math.atan2(side, fwd)) <= halfH && Math.abs(Math.atan2(dy, fwd)) <= halfV;
   };
   return points.some((p) => inView(p) && lineOfSight(eye, p, boxes));
 }

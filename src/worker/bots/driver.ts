@@ -104,7 +104,9 @@ export class BotDriver {
     let next = 0;
     for (const bot of e.bots()) {
       const random = rng(hash(`${e.state.code}:${e.state.round}:${bot.id}`));
-      const brain: Brain = bot.role === "seeker" ? new SeekerBrain(e.map, random) : new MouseBrain(e.map, spots[next++]!, bot.id, claims, random);
+      // Ghosts (after a restore mid-round) only drift: no brain, no hiding spot, no claim.
+      const brain: Brain =
+        bot.role === "seeker" ? new SeekerBrain(e.map, random) : bot.role === "hider" && spots[next] ? new MouseBrain(e.map, spots[next++]!, bot.id, claims, random) : { think: (p) => ({ vx: 0, vz: 0, jump: false, swing: false, yaw: p.self.yaw }) };
       this.bots.set(bot.id, { brain, body: { pos: [...bot.pos] as Vec3, vy: 0, onGround: true }, sight: new Sight(), role: bot.role });
     }
   }

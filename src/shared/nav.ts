@@ -121,15 +121,41 @@ export function findPath(map: MapDef, tag: BodyTag, from: string, to: string, ma
 }
 
 /**
+ * Route lengths from one waypoint to every waypoint a body can reach, in one bounded search
+ * (Dijkstra, at most `maxExpansions` nodes): one search serves many goals in a tick.
+ */
+export function distancesFrom(map: MapDef, tag: BodyTag, from: string, maxExpansions = 200): Map<string, number> {
+  const adj = linksFor(map, tag);
+  const pos = new Map(map.waypoints.map((w) => [w.id, w.pos]));
+  const dist = new Map<string, number>([[from, 0]]);
+  const done = new Set<string>();
+  for (let n = 0; n < maxExpansions; n++) {
+    let cur = "";
+    let best = Infinity;
+    for (const [id, d] of dist) if (!done.has(id) && d < best) (best = d), (cur = id);
+    if (!cur) break;
+    done.add(cur);
+    for (const { to } of adj.get(cur) ?? []) {
+      const a = pos.get(cur)!;
+      const b = pos.get(to)!;
+      const nd = best + Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+      if (nd < (dist.get(to) ?? Infinity)) dist.set(to, nd);
+    }
+  }
+  return dist;
+}
+
+/**
  * The waypoint nearest to a point at about the same height (within `dy` m), for a body tag. With
  * `dy = Infinity` the height is ignored (a cat looking up at a shelf).
  */
-export function nearestWaypoint(map: MapDef, p: Vec3, tag?: BodyTag, dy = 0.3): Waypoint | null {
+export function nearestWaypoint(map: MapDef, p: Vec3, tag?: BodyTag, dy = 0.3, exclude?: ReadonlySet<string>): Waypoint | null {
   const usable = tag ? new Set(map.links.filter((l) => l.bodies.includes(tag)).flatMap((l) => [l.a, l.b])) : null;
   let best: Waypoint | null = null;
   let bd = Infinity;
   for (const w of map.waypoints) {
     if (usable && !usable.has(w.id)) continue;
+    if (exclude?.has(w.id)) continue;
     if (Math.abs(w.pos[1] - p[1]) > dy) continue;
     const d = Math.hypot(w.pos[0] - p[0], w.pos[2] - p[2]);
     if (d < bd) (bd = d), (best = w);

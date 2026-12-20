@@ -23,3 +23,27 @@ describe("bots in the Room Durable Object (spec bot-players)", () => {
     expect(res.t === "room" && res.room.results!.autoNextAt).not.toBeNull();
   });
 });
+
+describe("bot cost in the Durable Object (spec bot-players, bot cost limits)", () => {
+  it("a round with 1 human and 9 bots writes storage no more than the round's own events need", async () => {
+    const { code, hostTicket } = await createRoom({ role: "seeker", bots: 9, difficulty: "hard" });
+    await joinAs(code, "Me", 1, { ticket: hostTicket });
+    const stub = env.ROOMS.get(env.ROOMS.idFromName(code));
+    const { puts, seconds } = await runInDurableObject(stub, async (room: Room) => {
+      let puts = 0;
+      const put = room.ctx.storage.put.bind(room.ctx.storage);
+      (room.ctx.storage as unknown as { put: typeof put }).put = ((...a: Parameters<typeof put>) => {
+        puts++;
+        return put(...a);
+      }) as typeof put;
+      const e = room.engine!;
+      const t0 = Date.now();
+      let now = t0;
+      for (; now <= t0 + ROUND.hidingMs + e.state.seekingMs + 200 && e.state.phase !== "results"; now += 50) await room.tick(now);
+      return { puts, seconds: (now - t0) / 1000 };
+    });
+    // Checkpoints every 5 s, two phase changes, the round end and at most one write per catch:
+    // bots add nothing beyond what the same events cost with humans.
+    expect(puts).toBeLessThanOrEqual(Math.ceil(seconds / 5) + 3 + 9);
+  });
+});

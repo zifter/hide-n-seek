@@ -151,3 +151,33 @@ describe("bounded bot work", () => {
     expect(q(bots, 0.5)).toBeLessThan(3);
   });
 });
+
+describe("re-review of PR #38", () => {
+  it("the first tick after a restore with a ghost bot does not crash, and the ghost drifts", () => {
+    const e = newRoom({ role: "seeker", bots: 3, difficulty: "normal" });
+    join(e, "c1", "Me", 1, T0, { ticket: "ticket" });
+    let now = T0;
+    const first = new BotDriver();
+    for (; now < T0 + ROUND.hidingMs + 100; now += 50) {
+      e.advance(now);
+      first.tick(e, now);
+      e.out = [];
+    }
+    const g = e.bots().find((b) => b.role === "hider")!;
+    g.role = "ghost";
+    g.caughtAt = 0;
+    const start = [...g.pos];
+    // A restart: a fresh driver meets a round with a ghost bot.
+    const d = new BotDriver();
+    for (const end = now + 2000; now < end; now += 50) {
+      e.advance(now);
+      d.tick(e, now);
+      e.out = [];
+    }
+    expect(Math.hypot(g.pos[0] - start[0]!, g.pos[1] - start[1]!, g.pos[2] - start[2]!)).toBeGreaterThan(0.5);
+  });
+
+  it("the cat does not see a mouse diagonally below its frame", () => {
+    expect(onScreen("cat", [7, 0, 8], 0, { id: "m", kind: "mouse", pos: [7.72, 0, 8.7] }, FLAT.boxes, "hard")).toBe(false);
+  });
+});
