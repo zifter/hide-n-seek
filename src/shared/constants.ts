@@ -112,3 +112,13 @@ export const BOTS = {
 
 /** Incoming WebSocket messages per connection per second before it is closed (spec game-hosting). */
 export const MESSAGE_RATE_LIMIT = 30;
+
+/** Bot difficulty (spec bot-players): reaction, sight, aim, memory and nerve. */
+export const BOT_LEVEL = {
+  easy: { reactionMs: 900, viewRange: 6, aimErrorDeg: 22, fleeDistance: 2.5, memory: 2, swingRange: 1.3 },
+  normal: { reactionMs: 500, viewRange: 9, aimErrorDeg: 12, fleeDistance: 3.5, memory: 5, swingRange: 1.5 },
+  hard: { reactionMs: 300, viewRange: 12, aimErrorDeg: 5, fleeDistance: 4.5, memory: 9, swingRange: 1.6 },
+} as const;
+
+/** Half the horizontal field of view of the cat's camera, degrees (the same for every difficulty). */
+export const BOT_VIEW_HALF_DEG = 48;

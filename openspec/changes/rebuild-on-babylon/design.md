@@ -117,7 +117,12 @@ cost for nothing the game needs.
 Bots live in the room Durable Object (spec `bot-players`). They move with the shared `step()` along
 waypoints from the map definition, see through the shared line-of-sight check, and act through the
 same server paths as humans. A seeker bot patrols and chases what it sees; a mouse bot runs to a
-hiding spot and flees when seen. A Vitest test walks every waypoint link with the shared movement;
+hiding spot and flees when seen. Milestone 1 perception follows `bot-players` with these simplifications, each covered by a test
+in `test/engine/bots.test.ts`: the 6 px size test is replaced by the difficulty's view range; a
+mouse bot sees the cat all around within its view range (its third-person camera turns freely);
+there are no zone lighting ranges yet (one lit flat). Bot state is not part of the recorded-replay
+determinism yet: bots draw only from seeds of the room code, round and bot id, and re-plan after a
+restart. A Vitest test walks every waypoint link with the shared movement;
 it replaces the old level stamp (spec delta).
 
 ### D9. The first map: the flat

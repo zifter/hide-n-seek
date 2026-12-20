@@ -55,11 +55,11 @@
   `seeker-tagging`, `realtime-sync`). Verify: Workers Vitest tests of a round to the end both ways.
 - [ ] 5.3 Client net: snapshots, interpolation, local prediction with `step()`. Verify: two browsers
   see each other move smoothly; a catch shows on both.
-- [ ] 5.4 Caught mice become free-flying ghosts (no pranks yet). Verify: by hand.
+- [x] 5.4 Caught mice become free-flying ghosts (no pranks yet). Verify: by hand.
 
 ## 6. Bots and solo
 
-- [ ] 6.1 Bots in the room: seeker and mouse behaviour on the flat's waypoints. Verify: Vitest walks
+- [x] 6.1 Bots in the room: seeker and mouse behaviour on the flat's waypoints. Verify: Vitest walks
   every waypoint link with `step()`; a Workers test plays a bot round to the end.
 - [ ] 6.2 Play solo from the title screen as cat or mouse (spec `solo-play`). Verify: by hand on
   desktop and phone.
