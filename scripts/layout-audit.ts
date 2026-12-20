@@ -68,7 +68,8 @@ export interface FloorAudit {
   uncaught: Vec3[];
 }
 
-export function auditLayout(layout: Layout, fullFloors: string[] = [], floorsOut: FloorAudit[] = [], only: string[] = []): SpotAudit[] {
+/** `radius`: how far around a spot free-space samples are tested (0 = the exact hide position only). */
+export function auditLayout(layout: Layout, fullFloors: string[] = [], floorsOut: FloorAudit[] = [], only: string[] = [], radius = 0.6): SpotAudit[] {
   const out: SpotAudit[] = [];
   for (const floor of layout.floors) {
     if (only.length && !only.includes(floor.id)) continue;
@@ -125,7 +126,7 @@ export function auditLayout(layout: Layout, fullFloors: string[] = [], floorsOut
       const fits = standsAt(map.boxes, BODY.hider, BODY.hider.height, s.pos[0], s.pos[2], s.pos[1]);
       // The space of the spot: samples at its height near it, or anywhere under its cover.
       const coverRects = (s.tags ?? []).some((t) => t === "under" || t === "inside") ? (s.cover ?? []).map((c) => instances.get(c)?.rect).filter((r): r is NonNullable<typeof r> => !!r) : [];
-      const near = (p: Vec3) => Math.abs(p[1] - s.pos[1]) < 0.06 && (Math.hypot(p[0] - s.pos[0], p[2] - s.pos[2]) <= 0.6 || coverRects.some((r) => p[0] >= r[0] && p[0] <= r[2] && p[2] >= r[1] && p[2] <= r[3]));
+      const near = (p: Vec3) => Math.abs(p[1] - s.pos[1]) < 0.06 && (Math.hypot(p[0] - s.pos[0], p[2] - s.pos[2]) <= radius || (radius > 0 && coverRects.some((r) => p[0] >= r[0] && p[0] <= r[2] && p[2] >= r[1] && p[2] <= r[3])));
       // The exact hide position first, then the free-space samples around it.
       const samples = [...(fits ? [s.pos] : []), ...mouse.cells.flatMap((c) => c.samples).filter(near)];
       let uncaught = 0;
