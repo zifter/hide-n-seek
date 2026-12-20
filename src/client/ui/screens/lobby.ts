@@ -17,6 +17,8 @@ export interface LobbyHandlers {
   share?: () => void;
   /** Host bot settings (setBots / setSeekerMode, add-solo-bots D11). */
   send?(msg: ClientMsg): void;
+  /** Why the last map choice or start was refused (add-map-choice), shown by the start button. */
+  status?: string | null;
 }
 
 export { displayName } from "../panels";
@@ -82,6 +84,7 @@ export function renderLobby(root: HTMLElement, room: RoomView, handlers: LobbyHa
         h(
           "div",
           { class: "lobby-foot" },
+          handlers.status ? h("p", { class: "caption panel-status", role: "alert", text: handlers.status }) : null,
           reason ? h("p", { class: "caption", id: "lobby-reason", text: reason }) : null,
           isHost && room.bots?.available && connected < ROOM.recommendedPlayers ? h("p", { class: "caption", text: t("bots.offer") }) : null,
           isHost

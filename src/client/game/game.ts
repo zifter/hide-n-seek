@@ -491,6 +491,9 @@ export class Game {
     }
     // Phase moments, only for transitions seen live (a rejoin mid-round replays nothing).
     if ((prevPhase === "lobby" || prevPhase === "results") && room.phase === "hiding" && (role === "seeker" || role === "hider")) this.moments.reveal(role, this.touchMode, offersMapChoice(room) ? mapName(room.level) : undefined);
+    // A direct arrival into a running round (a solo welcome already in hiding, a late spectator, a
+    // reconnect) has no intro: the map is named in the feed (pause keeps it too; review of PR #23).
+    else if (prevPhase === undefined && (room.phase === "hiding" || room.phase === "seeking") && offersMapChoice(room)) this.addNotice(t("reveal.map", { map: mapName(room.level) }));
     if (prevPhase === "hiding" && room.phase === "seeking") {
       if (role === "hider") this.moments.banner("moment.catAwake", "cyan");
       else if (role === "seeker") this.moments.banner("moment.seek", "magenta", true);
@@ -665,7 +668,11 @@ export class Game {
           this.lastDecisive = { kind: "delivery", at: performance.now(), ids: [] };
         }
         if (msg.code === "pickup") this.deps.cue?.("cheese");
-        const text = msg.code === "map_fallback" ? t("notice.map_fallback", { map: mapName(String(msg.params?.level ?? "")) }) : tNotice(msg.code, msg.params);
+        const why = `map.reason.${String(msg.params?.reason ?? "")}`;
+        const text =
+          msg.code === "map_fallback"
+            ? t("notice.map_fallback", { map: mapName(String(msg.params?.level ?? "")), why: hasMessage(why) ? t(why) : t("map.reason.unknown") })
+            : tNotice(msg.code, msg.params);
         if (text) this.addNotice(text);
         break;
       }

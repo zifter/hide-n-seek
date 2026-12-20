@@ -23,7 +23,8 @@ Phase 1 of 5 (`add-map-choice`, `add-halt-s-tier`, `add-mechanism-lift`, `add-ha
 
 ## 4. Art packs and UI
 
-- [ ] 4.1 (partly done, see the notes below) Split the pack into shared and per-map packs; lobby stills and box previews; full packs only on resolution (no speculative download); dispose old GPU resources; verify with network logs for a cold first visit, a cold direct join, a choice held for a minute then changed (nothing fetched), a fallback, «Random», and three consecutive switches (memory flat), and `npm run size:check` with every current cold-path category
+- [x] 4.1a Full packs only on resolution (no speculative download): verified for a cold direct link to a lobby, a cold direct join into a running round and the solo panel; the lobby draws the compiled boxes until a round resolves its map
+- [ ] 4.1b (open, staged: lands with the first map that has its own art, and is required before this change is archived or distinct packs ship) Split the pack into a shared pack and per-map packs; per-map lobby stills and selectable box previews in the map row; dispose the old map's GPU resources on a switch; `npm run size:check` with every current cold-path category, counting the shared pack plus the largest map pack; network traces for a cold first visit, a cold direct join, a choice held for a minute then changed (nothing fetched), a fallback and «Random»; three consecutive switches with memory flat
 - [x] 4.2 Lobby map row (host and read-only), disabled maps with ranges, refusal reasons, the map in the round intro and on results, the solo map control; verify with client tests and the UI Playwright specs in both languages, on desktop and in phone emulation with safe areas
 
 ## Implementation notes (phase 1)
@@ -33,9 +34,8 @@ Phase 1 of 5 (`add-map-choice`, `add-halt-s-tier`, `add-mechanism-lift`, `add-ha
   `src/worker/index.ts` (solo map, `/api/features` `botMaps`). Tests: `test/engine/map-choice.test.ts`
   (house, pilot and a test fixture map), `test/worker/bots.test.ts`, `test/shared/protocol.test.ts`.
 - `mapRng` is seeded from the engine's random source when «Random» is first chosen (at creation for
-  a solo «Random» room) rather than at every room creation: rooms that never use «Random» draw
-  nothing extra, so the pinned golden runs keep their intent traces. It is stored with the room and
-  advanced only by a committed start, as designed.
+  a solo «Random» room); design D2 now says so. Rooms that never use «Random» draw nothing extra,
+  so the pinned golden runs keep their intent traces.
 - `setLevel` also refuses with `phase` during a round. The lobby's `maps` view lists each choosable
   map with its reason (`range`, `client_support`, `bots`) for the players connected now.
 - 3.2: `scripts/stamp-sources.mjs` builds the manifests from value imports (type-only imports carry
@@ -44,12 +44,19 @@ Phase 1 of 5 (`add-map-choice`, `add-halt-s-tier`, `add-mechanism-lift`, `add-ha
   on a stale stamp. Both maps were restamped.
 - 3.3: the golden test already runs every registered map; the pilot pins kept their intent traces
   (only the state halves changed, for the new `nextLevel`/`lastLevel` fields).
-- 4.1 (partly): no pack download before resolution is implemented and tested for a cold direct
-  link to a lobby, a cold direct join into a running round, and the solo panel; the game draws the
-  compiled boxes in the lobby until a round resolves its map. Still open, with the first map that has
-  its own art (the halt): the physical split into a shared pack and per-map packs, lobby stills,
-  the size budget as shared plus the largest map pack, and the switching and memory checks. Every
-  map uses the one house pack today, so `size:check` is unchanged.
+- 4.1: 4.1a is done; 4.1b stays open (see its acceptance criteria above). Every map uses the one
+  house pack today, so `size:check` is unchanged.
+
+## Review of PR #23 (c8e8d96)
+
+- [x] R.1 Bots act only when the round's own map is ready (`botsRunHere`); a warm restore on a failed map with another map ready keeps bots still (engine test)
+- [x] R.2 `client_update` at the session boundary: no retries, the seat token kept, a fresh join form settled with the reason, the «getting back in» card replaced by a reload card (socket and App tests, both languages)
+- [x] R.3 Solo sends its resolved map even with one option; a refusal names the map (`bots_unavailable` with `level`); an explicit map the Worker does not offer is refused with `unknown_level`
+- [x] R.4 Refused starts and choices shown on the lobby and results panel; the fallback notice names the reason
+- [x] R.5 Rooms stored before map choice: the last map inferred from a played round, L/LG continued from the recorded tier
+- [x] R.6 The source scanner strips comments and fails closed on imports it cannot read (dynamic import, require, an unread `from`)
+- [x] R.7 The solo change form starts from the room's choice and sends the map inside the `nextRound` settings, checked against the new roster
+- [x] R.8 Disabled-map reasons as visible text; the map named in pause and, for direct arrivals into a running round, in the feed
 
 ## Workflow follow-up
 

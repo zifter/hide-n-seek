@@ -7,7 +7,8 @@ import { CLOSE, type ClientMsg, type ServerMsg } from "../../shared/protocol";
 import { ClockSync } from "./clock";
 import type { Session } from "./session";
 
-export type ConnState = "connecting" | "open" | "reconnecting" | "replaced" | "reload" | "gone" | "expired" | "failed";
+/** `update`: the round in play needs a map feature this client lacks (add-map-choice): reload, the seat token stays. */
+export type ConnState = "connecting" | "open" | "reconnecting" | "replaced" | "reload" | "update" | "gone" | "expired" | "failed";
 
 export interface SocketLike {
   readyState: number;
@@ -141,6 +142,13 @@ export class GameSocket {
         this.session.clearToken(this.code);
         this.stopped = true;
         this.setState("expired");
+      } else if (msg.t === "error" && msg.code === "client_update") {
+        // The round in play needs a map feature this build lacks: no retries (each would be refused
+        // the same way); keep the seat token so the reloaded page rejoins it.
+        this.stopped = true;
+        this.ws = null;
+        ws.close(1000, "update");
+        this.setState("update");
       }
       this.handlers.message(msg);
     };

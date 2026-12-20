@@ -75,8 +75,12 @@ async function createRoom(request: Request, env: Env): Promise<Response> {
       if (!check.ok) console.error(`bots disabled on ${id}: level contract check failed: ${check.reason}`);
       return check.ok;
     };
-    // A level this Worker does not offer plays the default house (as before map choice).
-    const want = b.level === RANDOM_LEVEL ? RANDOM_LEVEL : typeof b.level === "string" && choosable(b.level) ? b.level : DEFAULT_LEVEL;
+    // No level: the default house. A level this Worker does not offer (a private map in production,
+    // an unknown id) is refused with its id, never silently swapped for another game (review of #23).
+    if (b.level !== undefined && b.level !== RANDOM_LEVEL && (typeof b.level !== "string" || !choosable(b.level))) {
+      return json({ error: "unknown_level", ...(typeof b.level === "string" ? { level: b.level.slice(0, 32) } : {}) }, 404);
+    }
+    const want = b.level === undefined ? DEFAULT_LEVEL : (b.level as string);
     if (want === RANDOM_LEVEL) {
       // «Random» plays only among the maps bots can play here and this client can draw.
       const pool: string[] = [];

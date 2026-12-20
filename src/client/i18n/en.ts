@@ -340,8 +340,10 @@ export const en = {
   "map.none.no_map_for_clients": "Someone needs to update the game to play",
   "map.none.no_map_for_bots": "No map is ready for bots: remove the bots or wait for players",
   "map.update": "This round needs a newer version: reload the page",
-  "notice.map_fallback": "This round plays {map} instead",
+  "notice.map_fallback": "{why}. This round plays {map}",
   "reveal.map": "Map: {map}",
+  "solo.unavailableMap": "Bots can’t play {map} right now. Pick another map",
+  "map.played": "Played: {map}",
 } as const;
 
 export type MessageKey = keyof typeof en;

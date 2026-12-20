@@ -8,3 +8,5 @@ export declare function manifest(id: string, read?: (rel: string) => string): st
 export declare function sourceHash(id: string, read?: (rel: string) => string): string;
 export declare function allSourceHashes(read?: (rel: string) => string): Record<string, string>;
 export declare function generatedModule(hashes: Record<string, string>): string;
+export declare function stripComments(src: string): string;
+export declare function runtimeImports(file: string, src: string): string[];

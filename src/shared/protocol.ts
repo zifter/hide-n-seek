@@ -250,11 +250,13 @@ export function parseBotSettings(raw: unknown): BotSettings | null {
   if (o.difficulty !== undefined && !difficulty(o.difficulty)) return null;
   if (o.seekerMode !== undefined && !seekerMode(o.seekerMode)) return null;
   if (o.botsSeek !== undefined && typeof o.botsSeek !== "boolean") return null;
+  if (o.level !== undefined && !(str(o.level, 32) && o.level.length > 0)) return null;
   return {
     ...(o.bots !== undefined ? { bots: o.bots as number } : {}),
     ...(o.difficulty !== undefined ? { difficulty: o.difficulty as BotDifficulty } : {}),
     ...(o.seekerMode !== undefined ? { seekerMode: o.seekerMode as SeekerMode } : {}),
     ...(o.botsSeek !== undefined ? { botsSeek: o.botsSeek as boolean } : {}),
+    ...(o.level !== undefined ? { level: o.level as string } : {}),
   };
 }
 

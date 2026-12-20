@@ -29,6 +29,11 @@ export interface BotSettings {
   difficulty?: BotDifficulty;
   seekerMode?: SeekerMode;
   botsSeek?: boolean;
+  /**
+   * `nextRound` only (add-map-choice, review of PR #23): the map for this round, a level id or
+   * "random", checked against the roster these settings make, in the same all-or-nothing change.
+   */
+  level?: string;
 }
 
 export interface PlayerRec {

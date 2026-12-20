@@ -341,6 +341,8 @@ export const ru: Record<MessageKey, string> = {
   "map.none.no_map_for_clients": "Кому-то нужно обновить игру, чтобы играть",
   "map.none.no_map_for_bots": "Ни одна карта не готова для ботов: уберите ботов или дождитесь игроков",
   "map.update": "Для этого раунда нужна новая версия: перезагрузите страницу",
-  "notice.map_fallback": "В этом раунде играем на карте «{map}»",
+  "notice.map_fallback": "{why}. В этом раунде играем на карте «{map}»",
   "reveal.map": "Карта: {map}",
+  "solo.unavailableMap": "Боты сейчас не могут играть на карте «{map}». Выберите другую",
+  "map.played": "Сыграли: {map}",
 };

@@ -37,11 +37,88 @@ export const MAP_MODULES = {
 /** The generated module the Worker reads (`STAMP_SOURCE_HASH[id]`). */
 export const GENERATED = "src/shared/level/stamp-sources.gen.ts";
 
-// Value imports and re-exports only: an `import type` / `export type` carries no behaviour (it is
-// erased), so a change to a type-only dependency does not need a new stamp.
-const IMPORT = /(?:^|[\s;])(?:import|export)\s+(?!type\s)(?:[\w*{}\s,$]+?\s+from\s+)?["'](\.{1,2}\/[^"']+)["']/g;
+/**
+ * The code of a module with its comments blanked (strings, template literals and regular
+ * expressions kept as they are), so a commented-out import never counts and a comment inside an
+ * import clause never hides one (review of PR #23).
+ */
+export function stripComments(src) {
+  let out = "";
+  let i = 0;
+  let prev = ""; // the last significant character, to tell a regular expression from a division
+  while (i < src.length) {
+    const c = src[i];
+    const d = src[i + 1];
+    if (c === "/" && d === "/") {
+      while (i < src.length && src[i] !== "\n") i++;
+      continue;
+    }
+    if (c === "/" && d === "*") {
+      const e = src.indexOf("*/", i + 2);
+      const stop = e < 0 ? src.length : e + 2;
+      out += src.slice(i, stop).replace(/[^\n]/g, " ");
+      i = stop;
+      continue;
+    }
+    if (c === '"' || c === "'" || c === "`") {
+      let j = i + 1;
+      while (j < src.length && src[j] !== c) j += src[j] === "\\" ? 2 : 1;
+      out += src.slice(i, j + 1);
+      i = j + 1;
+      prev = c;
+      continue;
+    }
+    if (c === "/" && (prev === "" || "(,=:[!&|?{};+-*%<>~^".includes(prev))) {
+      let j = i + 1;
+      let cls = false;
+      while (j < src.length && src[j] !== "\n" && (src[j] !== "/" || cls)) {
+        if (src[j] === "\\") j++;
+        else if (src[j] === "[") cls = true;
+        else if (src[j] === "]") cls = false;
+        j++;
+      }
+      out += src.slice(i, j + 1);
+      i = j + 1;
+      prev = "/";
+      continue;
+    }
+    out += c;
+    if (!/\s/.test(c)) prev = c;
+    i++;
+  }
+  return out;
+}
 
-/** Repo-relative paths of `roots` and every relative module they import, sorted. */
+// Static imports and re-exports (`import ... from`, `export ... from`), side-effect imports, and
+// type-only forms. A type-only import or re-export carries no behaviour (it is erased), so a change
+// to a type-only dependency does not need a new stamp.
+const FROM = /\b(import|export)\s+(type\s+(?!from\b))?([^;"'`]*?)\bfrom\s*(["'])([^"']+)\4/g;
+const SIDE = /\bimport\s*(["'])([^"']+)\1/g;
+
+/**
+ * The relative modules a source imports at runtime. Fails closed: any other module reference (a
+ * dynamic import, a require, a `from` the patterns did not take) stops the build, so a dependency
+ * can never be left out of a stamp or a cache key.
+ */
+export function runtimeImports(file, src) {
+  const code = stripComments(src);
+  const out = [];
+  let taken = 0;
+  for (const m of code.matchAll(FROM)) {
+    taken++;
+    if (!m[2] && m[5].startsWith(".")) out.push(m[5]);
+  }
+  for (const m of code.matchAll(SIDE)) {
+    taken++;
+    if (m[2].startsWith(".")) out.push(m[2]);
+  }
+  const all = (code.match(/\bfrom\s*["']/g) ?? []).length + (code.match(/\bimport\s*["']/g) ?? []).length;
+  if (all !== taken) throw new Error(`${file}: an import or re-export the source graph cannot read (${all} found, ${taken} read)`);
+  if (/\bimport\s*\(|\brequire\s*\(/.test(code)) throw new Error(`${file}: a dynamic import or require; the source graph needs static imports`);
+  return out;
+}
+
+/** Repo-relative paths of `roots` and every relative module they import at runtime, sorted. */
 export function graph(roots, read = defaultRead) {
   const seen = new Set();
   const todo = [...roots];
@@ -49,9 +126,7 @@ export function graph(roots, read = defaultRead) {
     const f = todo.pop();
     if (seen.has(f)) continue;
     seen.add(f);
-    const src = read(f);
-    for (const m of src.matchAll(IMPORT)) {
-      const spec = m[1];
+    for (const spec of runtimeImports(f, read(f))) {
       const base = normalize(join(dirname(f), spec)).replace(/\\/g, "/");
       const cand = [base, `${base}.ts`, `${base.replace(/\.js$/, "")}.ts`, `${base}/index.ts`].find((c) => c.endsWith(".ts") && exists(c));
       if (!cand) throw new Error(`${f}: cannot resolve import ${spec}`);

@@ -15,17 +15,30 @@ export interface SoloRequest {
   difficulty?: "easy" | "normal" | "hard";
 }
 
+export type CreateError = { error: "rate_limited" | "network" | "generic" | "bots_unavailable" | "client_update" | "unknown_level"; level?: string };
+
 /**
- * `level` (solo rooms only): a public map id or "random" (add-map-choice D2); the server plays the
- * default house for a map it does not offer. The body carries this client's map features.
+ * `level` (solo rooms only): a map id or "random" (add-map-choice D2); a map this server does not
+ * offer is refused. The body carries this client's map features. A refusal for one map names it
+ * (`level`), so the solo panel can say which map bots cannot play.
  */
-export async function createRoom(solo?: SoloRequest, level?: string | null): Promise<{ code: string; hostTicket: string } | { error: "rate_limited" | "network" | "generic" | "bots_unavailable" | "client_update" }> {
+export async function createRoom(solo?: SoloRequest, level?: string | null): Promise<{ code: string; hostTicket: string } | CreateError> {
   try {
     const body = { solo, ...(level ? { level } : {}), features: [...CLIENT_FEATURES] };
     const res = solo ? await fetch("/api/rooms", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }) : await fetch("/api/rooms", { method: "POST" });
     if (res.status === 429) return { error: "rate_limited" };
-    if (res.status === 409) return { error: "client_update" };
-    if (res.status === 403 || res.status === 503) return { error: "bots_unavailable" };
+    const failed = async (error: CreateError["error"]): Promise<CreateError> => {
+      let lv: unknown;
+      try {
+        lv = ((await res.json()) as { level?: unknown }).level;
+      } catch {
+        // no body
+      }
+      return typeof lv === "string" ? { error, level: lv } : { error };
+    };
+    if (res.status === 409) return failed("client_update");
+    if (res.status === 404) return failed("unknown_level");
+    if (res.status === 403 || res.status === 503) return failed("bots_unavailable");
     if (!res.ok) return { error: "generic" };
     return (await res.json()) as { code: string; hostTicket: string };
   } catch {

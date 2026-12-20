@@ -6,7 +6,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../../../src/client/app";
 import { resetArtLoad } from "../../../src/client/art/assets";
 import { dictionaries, setLang } from "../../../src/client/i18n";
-import { mapName, mapRow } from "../../../src/client/ui/panels";
+import { mapName, mapRefusalText, mapRow } from "../../../src/client/ui/panels";
+import { renderLobby } from "../../../src/client/ui/screens/lobby";
+import { renderPause } from "../../../src/client/ui/screens/pause";
+import { renderResults } from "../../../src/client/ui/screens/results";
 import { soloPanel, type SoloSettings } from "../../../src/client/ui/start";
 import type { ClientMsg, RoomView } from "../../../src/shared/protocol";
 
@@ -59,6 +62,8 @@ describe("map row (add-map-choice 4.2)", () => {
     const pilot = el.querySelector<HTMLButtonElement>('button[data-map="kitchen-pilot"]')!;
     expect(pilot.disabled).toBe(true);
     expect(pilot.title).toBe("Not for this many players");
+    // The reason is in view, not only in the hover title (touch screens).
+    expect(el.querySelector('.map-why[data-map="kitchen-pilot"]')!.textContent).toBe("Kitchen: Not for this many players");
     expect(el.querySelector(".map-reason")).toBeNull();
     const chosen = mapRow(room({ next: "kitchen-pilot", maps: [{ id: "grandma-house" }, { id: "kitchen-pilot", reason: "client_support" }] }), () => {})!;
     expect(chosen.querySelector(".map-reason")!.textContent).toBe("Someone needs to update the game first");
@@ -69,7 +74,8 @@ describe("map row (add-map-choice 4.2)", () => {
     expect(guest.querySelector("button")).toBeNull();
     expect(guest.textContent).toContain("Random");
     const results = mapRow(room({ phase: "results", next: "kitchen-pilot" }), () => {}, true)!;
-    expect(results.querySelector("h3")!.textContent).toBe("Next map: Kitchen");
+    expect(results.querySelector("h3")!.textContent).toBe("Next map: Kitchen · Played: House");
+    expect(mapRow(room(), () => {})!.querySelector(".map-current")).toBeNull();
   });
 
   it("both languages name the maps and every reason", () => {
@@ -193,5 +199,166 @@ describe("no art download before the round's map is resolved (add-map-choice 4.1
     await flush();
     expect(document.querySelector(".solo-screen")).not.toBeNull();
     expect(art()).toEqual([]);
+  });
+});
+
+describe("a round on a map this client cannot play (review of PR #23)", () => {
+  const sockets: Live[] = [];
+  class Live {
+    readyState = 0;
+    onopen: (() => void) | null = null;
+    onmessage: ((e: { data: string }) => void) | null = null;
+    onclose: ((e: { code: number; reason: string }) => void) | null = null;
+    onerror: (() => void) | null = null;
+    sent: string[] = [];
+    closed = false;
+    constructor(readonly url: string) {
+      sockets.push(this);
+    }
+    send(d: string) {
+      this.sent.push(d);
+    }
+    close() {
+      this.closed = true;
+    }
+    refuse() {
+      this.readyState = 1;
+      this.onopen?.();
+      this.onmessage?.({ data: JSON.stringify({ v: 2, t: "error", code: "client_update", params: { level: "halt" } }) });
+    }
+  }
+  beforeEach(() => {
+    sockets.length = 0;
+    document.body.innerHTML = '<div id="app"></div>';
+    sessionStorage.clear();
+    vi.stubGlobal("WebSocket", Live);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => (String(url).includes("lookup") ? { ok: true, json: async () => ({ exists: true, phase: "seeking", playerCount: 3, takenColors: [] }) } : new Response("no", { status: 500 }))),
+    );
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    resetArtLoad();
+    history.replaceState(null, "", "/");
+  });
+  const card = () => document.querySelector<HTMLElement>(".conn-card");
+
+  for (const lang of ["en", "ru"] as const) {
+    it(`a fresh join is settled with the reason and offered a reload, without retries (${lang})`, async () => {
+      setLang(lang, mem);
+      history.replaceState(null, "", "/KRQV");
+      const app = new App(document.getElementById("app")!, {});
+      app.route();
+      await flush();
+      const input = document.querySelector<HTMLInputElement>("#join-name")!;
+      input.value = "Masha";
+      input.dispatchEvent(new Event("input"));
+      document.querySelector<HTMLFormElement>(".join-form")!.dispatchEvent(new Event("submit", { cancelable: true }));
+      await flush();
+      expect(sockets).toHaveLength(1);
+      sockets[0]!.refuse();
+      await flush();
+      const text = lang === "ru" ? "Для этого раунда нужна новая версия: перезагрузите страницу" : "This round needs a newer version: reload the page";
+      expect(document.querySelector(".join-screen .error")?.textContent).toBe(text);
+      expect(document.querySelector<HTMLButtonElement>(".join-form button[type=submit]")!.disabled).toBe(false);
+      expect(card()?.textContent).toContain(text);
+      expect(card()?.querySelector("button.primary")?.textContent).toBe(lang === "ru" ? "Перезагрузить" : "Reload");
+      expect(sockets[0]!.closed).toBe(true);
+      await new Promise((r) => setTimeout(r, 50));
+      expect(sockets).toHaveLength(1);
+      app.current?.destroy();
+    });
+  }
+
+  it("a reload with a stored seat is offered a reload card instead of a stuck connection card, and keeps the seat token", async () => {
+    sessionStorage.setItem("nooks:token:KRQV", "tok");
+    history.replaceState(null, "", "/KRQV");
+    const app = new App(document.getElementById("app")!, {});
+    app.route();
+    await flush();
+    sockets[0]!.refuse();
+    await flush();
+    // Only the reload card: the «getting back in» card is gone.
+    expect([...document.querySelectorAll(".conn-card")].map((c) => c.textContent)).toEqual([expect.stringContaining("This round needs a newer version")]);
+    expect(sessionStorage.getItem("nooks:token:KRQV")).toBe("tok");
+    expect(sockets).toHaveLength(1);
+    app.current?.destroy();
+  });
+});
+
+describe("solo when only a non-default map is ready (review of PR #23)", () => {
+  let bodies: unknown[] = [];
+  beforeEach(() => {
+    bodies = [];
+    document.body.innerHTML = '<div id="app"></div>';
+    sessionStorage.clear();
+    vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (String(url).includes("/api/features")) return { ok: true, json: async () => ({ bots: true, botMaps: ["kitchen-pilot"], build: "dev" }) };
+        if (String(url) === "/api/rooms") {
+          bodies.push(JSON.parse(String(init?.body)));
+          return new Response(JSON.stringify({ error: "bots_unavailable", level: "kitchen-pilot" }), { status: 503 });
+        }
+        return new Response("no", { status: 500 });
+      }),
+    );
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    history.replaceState(null, "", "/");
+  });
+
+  it("sends the one ready map even though the picker is hidden, and names a map that became unavailable", async () => {
+    setLang("en", mem);
+    const app = new App(document.getElementById("app")!, {});
+    app.route();
+    await flush();
+    (app as unknown as { showSolo(): void }).showSolo();
+    await flush();
+    expect(document.querySelector(".solo-map")).toBeNull(); // a single map: no picker
+    document.querySelector<HTMLButtonElement>(".solo-screen button.primary")!.click();
+    await flush();
+    expect(bodies).toEqual([expect.objectContaining({ level: "kitchen-pilot" })]);
+    expect(document.querySelector(".solo-screen .error")?.textContent).toBe("Bots can’t play Kitchen right now. Pick another map");
+  });
+});
+
+describe("refusals and the current map on the panels (review of PR #23)", () => {
+  it("a refused start or choice is shown on the lobby and the results panel, in both languages", () => {
+    for (const [lang, start, choice] of [
+      ["en", "No map is ready for bots: remove the bots or wait for players", "Bots can’t play this map yet"],
+      ["ru", "Ни одна карта не готова для ботов: уберите ботов или дождитесь игроков", "Боты пока не умеют играть на этой карте"],
+    ] as const) {
+      setLang(lang, mem);
+      expect(mapRefusalText("no_map", { reason: "no_map_for_bots" })).toBe(start);
+      expect(mapRefusalText("level_refused", { reason: "bots" })).toBe(choice);
+      expect(mapRefusalText("settings_invalid", { reason: "x" })).toBeNull();
+      const lobby = document.createElement("div");
+      renderLobby(lobby, room(), { start: () => {}, copyLink: async () => true, status: start }, false);
+      expect(lobby.querySelector(".panel-status")!.textContent).toBe(start);
+      expect(lobby.querySelector(".panel-status")!.getAttribute("role")).toBe("alert");
+      const results = document.createElement("div");
+      const r = { ...room({ phase: "results" }), results: { roundId: 1, outcome: "hiders", delivered: 1, entries: [], awards: [], endedAt: 0 } } as unknown as RoomView;
+      renderResults(results, r, { next: () => {}, lobby: () => {}, status: choice });
+      expect(results.querySelector(".panel-status")!.textContent).toBe(choice);
+    }
+  });
+
+  it("pause names the round's map", () => {
+    const root = document.createElement("div");
+    const stop = renderPause(root, { resume: () => {}, settings: () => {}, leave: () => {}, secondsLeft: () => 30, role: () => "hider", touch: false, map: "Kitchen" });
+    expect(root.querySelector(".pause-map")!.textContent).toBe("Map: Kitchen");
+    stop();
+  });
+
+  it("the solo change panel shows the room's choice, not the remembered map", () => {
+    vi.stubGlobal("localStorage", { getItem: () => JSON.stringify({ map: "grandma-house" }), setItem: () => {} });
+    const root = document.createElement("div");
+    soloPanel(root, { back: () => {}, change: true, maps: ["grandma-house", "kitchen-pilot"], map: "kitchen-pilot", start: async () => null });
+    expect(root.querySelector('.solo-map button[aria-pressed="true"]')!.getAttribute("data-map")).toBe("kitchen-pilot");
+    vi.unstubAllGlobals();
   });
 });

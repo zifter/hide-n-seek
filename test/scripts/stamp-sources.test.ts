@@ -7,7 +7,7 @@ import { MOVE } from "../../src/shared/constants";
 import { stampMatches } from "../../src/shared/level/hash";
 import { LEVELS } from "../../src/shared/level/levels";
 import { STAMP_SOURCE_HASH } from "../../src/shared/level/stamp-sources.gen";
-import { allSourceHashes, generatedModule, GENERATED, MAP_MODULES, manifest, ROOT, sourceHash } from "../../scripts/stamp-sources.mjs";
+import { allSourceHashes, generatedModule, GENERATED, graph, MAP_MODULES, manifest, ROOT, runtimeImports, sourceHash } from "../../scripts/stamp-sources.mjs";
 
 const read = (rel: string) => readFileSync(ROOT + rel, "utf8").replace(/\r\n/g, "\n");
 /** Reads the sources with one file edited (a comment appended). */
@@ -52,5 +52,26 @@ describe("stamp source manifests (add-map-choice 3.2)", () => {
     const l = LEVELS["grandma-house"]!;
     expect(await stampMatches(l.def, l.stamp, sourceHash("grandma-house", edited("src/shared/los.ts")))).toEqual({ ok: false, reason: "sources hash differs from the stamp" });
     expect(await stampMatches(l.def, l.stamp, undefined)).toEqual({ ok: false, reason: "sources hash differs from the stamp" });
+  });
+});
+
+describe("the import scanner fails closed (review of PR #23)", () => {
+  it("reads imports with comments inside or around them, re-exports and side-effect imports; skips type-only forms", () => {
+    expect(runtimeImports("x.ts", `import { /* note */ BODY } from "./constants";`)).toEqual(["./constants"]);
+    expect(runtimeImports("x.ts", `// import { A } from "./gone";\nimport {\n  B, // why\n  C,\n} from "./b";`)).toEqual(["./b"]);
+    expect(runtimeImports("x.ts", `/* import "./gone" */ export * from "./all";\nexport { X } from "./x";\nexport type { T } from "./t";\nimport type { U } from "./u";\nimport "./side";`)).toEqual(["./all", "./x", "./side"]);
+    expect(runtimeImports("x.ts", `import { type A, B } from "./mixed"; const s = "// not a comment"; const r = /["']from/; import { C } from "./c";`)).toEqual(["./mixed", "./c"]);
+    expect(runtimeImports("x.ts", `import { A } from "three";`)).toEqual([]);
+  });
+
+  it("refuses what it cannot read: a dynamic import, a require", () => {
+    expect(() => runtimeImports("x.ts", `const m = await import("./lazy");`)).toThrow(/dynamic import/);
+    expect(() => runtimeImports("x.ts", `const m = require("./lazy");`)).toThrow(/dynamic import or require/);
+  });
+
+  it("a helper imported with a comment in its clause is part of the graph (and of the stamp)", () => {
+    const files: Record<string, string> = { "src/shared/physics.ts": `import { /* note */ BODY } from "./constants";` };
+    const read = (rel: string) => files[rel] ?? readFileSync(ROOT + rel, "utf8");
+    expect(graph(["src/shared/physics.ts"], read)).toContain("src/shared/constants.ts");
   });
 });

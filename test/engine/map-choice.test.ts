@@ -301,3 +301,100 @@ describe("client features (2.3)", () => {
     expect(h.s.level).toBe(DEFAULT_LEVEL);
   });
 });
+
+describe("bots on a restored round (review of PR #23)", () => {
+  it("a warm restore of a round on a map that failed its bot contract never steps bots, even though another map passed", () => {
+    const h = room(["a"]);
+    h.send("a", { t: "setBots", count: 3 });
+    h.send("a", { t: "start" });
+    expect(h.s.phase).toBe("hiding");
+    expect(h.s.level).toBe(DEFAULT_LEVEL);
+    h.run(500);
+    const stored = structuredClone(h.s);
+    const ckpt = h.e.checkpoint(h.t);
+    const restore = (ready: (id: string) => boolean) => {
+      const g = new Harness({ seed: 5, engine: { levelReady: ready } });
+      g.e.wake(structuredClone(stored), ckpt, new Map([[h.id("a"), { epoch: 1 }]]), h.t + 100);
+      let steps = 0;
+      const step = g.e.bots.step.bind(g.e.bots);
+      g.e.bots.step = (now: number) => {
+        steps++;
+        step(now);
+      };
+      g.at(h.t + 100).run(1000);
+      return { g, steps };
+    };
+    // Only the pilot passed: the house round keeps its bots still; the room still offers bots.
+    const failed = restore((id) => id === "kitchen-pilot");
+    expect(failed.g.s.phase).toBe("hiding");
+    expect(failed.g.e.botsAvailable()).toBe(true);
+    expect(failed.g.e.botsRunHere()).toBe(false);
+    expect(failed.steps).toBe(0);
+    // Both passed: the same restore steps the bots.
+    expect(restore(() => true).steps).toBeGreaterThan(0);
+  });
+});
+
+describe("rooms stored before map choice (review of PR #23)", () => {
+  /** A room that played rounds before map choice: no lastLevel, no largeRounds, no mapRng. */
+  function legacyRoom(names: string[], tier: string, seed: number): Harness {
+    const h = room(names, { seed });
+    h.send("a", { t: "start" });
+    finishRound(h);
+    delete h.s.lastLevel;
+    delete h.s.largeRounds;
+    delete h.s.mapRng;
+    h.s.results!.tier = tier;
+    return h;
+  }
+
+  it("the first «Random» round after the upgrade never repeats the map the room last played", () => {
+    addTestMap();
+    for (let seed = 1; seed <= 12; seed++) {
+      const h = legacyRoom(["a", "b", "c"], "S", seed);
+      h.e.devLevels = false; // the house and the test map
+      h.send("a", { t: "setLevel", level: RANDOM_LEVEL });
+      h.send("a", { t: "nextRound" });
+      expect(h.s.level, `seed ${seed}`).toBe(TEST_MAP);
+    }
+  });
+
+  it("a never-played lobby has no last map; the next choice stays the default", () => {
+    const h = room(["a", "b"]);
+    delete h.s.nextLevel;
+    expect(h.e.view(h.id("a"), h.t).nextLevel).toBe(DEFAULT_LEVEL);
+    h.send("a", { t: "start" });
+    expect(h.s.level).toBe(DEFAULT_LEVEL);
+  });
+
+  it("the L/LG alternation continues from the last large tier the room played", () => {
+    for (const [last, next] of [["L", "LG"], ["LG", "L"]] as const) {
+      const h = legacyRoom(NINE, last, 3);
+      h.send("a", { t: "nextRound" });
+      expect(h.s.round!.tier).toBe(next);
+    }
+  });
+});
+
+describe("a map in the next-round settings (review of PR #23)", () => {
+  it("is checked against the roster the settings make, all or nothing", () => {
+    addTestMap({ players: { min: 2, max: 5 } });
+    const h = room(["a"]);
+    h.send("a", { t: "setBots", count: 8 });
+    h.send("a", { t: "start" });
+    finishRound(h);
+    expect(h.e.view(h.id("a"), h.t).maps).toContainEqual({ id: TEST_MAP, reason: "range" });
+    // Eight bots stay: the map does not fit, and nothing changes.
+    const before = structuredClone(h.s);
+    h.t += 3000;
+    h.send("a", { t: "nextRound", settings: { bots: 8, level: TEST_MAP } });
+    expect(h.last("a", "error")).toMatchObject({ code: "level_refused", params: { reason: "range", level: TEST_MAP } });
+    expect(h.s).toEqual(before);
+    // Fewer bots make it fit: the round starts on it.
+    h.t += 3000;
+    h.send("a", { t: "nextRound", settings: { bots: 3, level: TEST_MAP } });
+    expect(h.s.phase).toBe("hiding");
+    expect(h.s.level).toBe(TEST_MAP);
+    expect(h.s.nextLevel).toBe(TEST_MAP);
+  });
+});

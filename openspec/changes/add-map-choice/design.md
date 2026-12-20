@@ -53,15 +53,26 @@ The house is public with players 2-10. The kitchen pilot is private (the fixture
     global parity with a forced non-repeat would always give one map L and the other LG).
   - `lastLevel` remembers the previous round's map.
   - `mapRng = { seed, draws }` is a dedicated generator (mulberry32 from `seed`, advanced `draws`
-    times). The seed is set once at room creation from the engine's random source, and `draws`
-    increments only when a round start commits. A refused or failed start draws nothing, so a
-    restore replays exactly.
+    times). The seed is set once from the engine's random source when «Random» is first chosen
+    (at creation for a solo «Random» room) and stored with the room; rooms that never choose
+    «Random» draw nothing extra, so pinned replays keep their bot traces. `draws` increments only
+    when a round start commits. A refused or failed start draws nothing, so a restore replays
+    exactly.
+  - **Rooms stored before map choice** have no `lastLevel` or `largeRounds`. When such a room has
+    already played a round, its `level` is taken as the last map (so the first «Random» round never
+    repeats it), and when that round was a large round on the same map, its L/LG alternation
+    continues from the recorded tier. A never-played lobby has no last map.
 - **`setLevel`** comes from the host only, in the lobby or on results. The server validates:
   - the id is public, or the Worker is a dev Worker;
   - the player range fits the players connected now;
   - every connected client supports the map's features.
 
-  It replies with a reason on refusal (`not_host`, `unknown`, `range`, `client_support`).
+  It replies with a reason on refusal (`not_host`, `unknown`, `range`, `client_support`, or
+  `phase` during a round). The room view lists each choosable map with the reason the players
+  connected now could not play it (`range`, `client_support`, `bots`).
+- **Next round with settings.** The solo «change settings» form sends the map inside the
+  `nextRound` settings, only when the host changed it. The map is checked against the roster the
+  settings make (fewer bots may unlock a smaller map), all or nothing with the bot settings.
 - **Round start resolves the map atomically,** in this order, before anything else is committed:
   1. Take the entrants (connected players plus bots).
   2. Compute the eligible set: public (or dev); player range fits; every connected client supports
@@ -75,16 +86,23 @@ The house is public with players 2-10. The kitchen pilot is private (the fixture
   4. **Fallback:**
      - If the result is not eligible, use the default map when it is eligible, with a notice
        (`map_fallback` and the reason).
-     - If the default map is not eligible either, the round does not start. The lobby shows why:
-       `no_map_for_players`, `no_map_for_clients`, or `no_map_for_bots` (the host can remove bots
-       or wait for players).
+     - If the default map is not eligible either, the round does not start. The lobby (or the
+       results panel) shows why: `no_map_for_players`, `no_map_for_clients`, or `no_map_for_bots`
+       (the host can remove bots or wait for players). A refused map choice is shown there too.
+       The fallback notice names both the map played and the reason.
   5. Compute the tier from the entrants with that map's table and its `largeRounds` parity.
   6. Commit together: the roster, tier, `mapRng.draws`, `largeRounds`, `lastLevel`, spawns and
      timers.
 
-  A restore between rounds re-runs the same resolution from stored state.
+  A restore between rounds re-runs the same resolution from stored state. Bots act in a round only
+  when that round's own map is offered and passed its bot contract: a restored round on a map that
+  failed (while another map passed) keeps its bots still until the round ends.
 - **Solo.**
-  - The creation body may name a public map or `"random"`.
+  - The creation body may name a public map or `"random"`; without one, the default map plays. A
+    map the Worker does not offer (a private map in production, an unknown id) is refused with
+    `unknown_level` and the id, never replaced by another map.
+  - The panel always sends its resolved map, even when only one map is offered (it may not be the
+    default).
   - A map whose bot contract is not ready refuses solo creation with `bots_unavailable` and the
     map id. The panel offers the other maps.
   - «Random» in solo skips maps without bot readiness. If none is ready, solo is unavailable, as
@@ -93,8 +111,8 @@ The house is public with players 2-10. The kitchen pilot is private (the fixture
   - Clients declare `features` on join, on rejoin and in the solo creation body. A client that
     sends none supports none.
   - A late join or a rejoin while the current round plays a map whose features the client lacks
-    is refused with `client_update`. The client shows a reload prompt, and the round continues
-    unchanged.
+    is refused with `client_update`. The client stops reconnecting, keeps the seat token, settles
+    a pending join form with the reason, and shows a reload card; the round continues unchanged.
   - In the lobby, such a client makes those maps ineligible for the next round.
 
 ### D3. Per-map readiness

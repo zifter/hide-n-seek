@@ -52,7 +52,7 @@ describe("solo and dev bot rooms (add-solo-bots 1.3, D12)", () => {
     expect(rs.room.players.filter((p) => p.bot).map((p) => p.bot)).toEqual(["bot.name.1", "bot.name.2", "bot.name.3", "bot.name.4"]);
   });
 
-  it("a development Worker starts a room on another shipped level when asked, and on the default house otherwise", async () => {
+  it("a development Worker starts a room on another shipped level when asked, refuses an unknown one, and plays the default house without one", async () => {
     // The test bindings set DEV=1: the dev `?level=` override is honoured (kitchen pilot here).
     const res = await createSolo({ solo: { role: "seeker", bots: 3, difficulty: "normal" }, level: "kitchen-pilot" });
     expect(res.status).toBe(200);
@@ -63,8 +63,12 @@ describe("solo and dev bot rooms (add-solo-bots 1.3, D12)", () => {
     await c.wait("phase");
     const st = await inRoom(code, (r) => ({ level: r.engine.state!.level, phase: r.engine.state!.phase, spawn: r.engine.map.seekerSpawn.pos }));
     expect(st).toMatchObject({ level: "kitchen-pilot", phase: "hiding", spawn: [-4.9, 0, -1.6] });
+    // An unknown level is refused with its id (add-map-choice, review of PR #23); none = the house.
     const bad = await createSolo({ solo: { role: "seeker", bots: 1, difficulty: "normal" }, level: "no-such-level" });
-    const code2 = ((await bad.json()) as { code: string }).code;
+    expect(bad.status).toBe(404);
+    expect(await bad.json()).toEqual({ error: "unknown_level", level: "no-such-level" });
+    const plain = await createSolo({ solo: { role: "seeker", bots: 1, difficulty: "normal" } });
+    const code2 = ((await plain.json()) as { code: string }).code;
     expect(await inRoom(code2, (r) => r.engine.state!.level)).toBe("grandma-house");
     c.ws.close();
   });
@@ -134,8 +138,14 @@ describe("solo and dev bot rooms (add-solo-bots 1.3, D12)", () => {
     // A named public map, and «Random» (the room then draws at every round start).
     expect(await roomOf(await solo({ level: "grandma-house" }, prodEnv))).toEqual({ level: "grandma-house", next: "grandma-house", rng: false });
     expect(await roomOf(await solo({ level: "random" }, prodEnv))).toEqual({ level: "grandma-house", next: "random", rng: true });
-    // A private map on a production Worker plays the default house (as before map choice).
-    expect(await roomOf(await solo({ level: "kitchen-pilot" }, prodEnv))).toEqual({ level: "grandma-house", next: "grandma-house", rng: false });
+    // No level: the default house. A private or unknown map on a production Worker is refused with
+    // its id, never swapped for another game (review of PR #23).
+    expect(await roomOf(await solo({}, prodEnv))).toEqual({ level: "grandma-house", next: "grandma-house", rng: false });
+    for (const level of ["kitchen-pilot", "nowhere"]) {
+      const r = await solo({ level }, prodEnv);
+      expect(r.status).toBe(404);
+      expect(await r.json()).toEqual({ error: "unknown_level", level });
+    }
     // A client that lacks a map's features is told to update.
     const saved = LEVELS["grandma-house"]!.features;
     (LEVELS["grandma-house"] as { features: string[] }).features = ["lift"];

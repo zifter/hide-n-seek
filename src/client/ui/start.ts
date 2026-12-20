@@ -25,6 +25,8 @@ export interface SoloHandlers {
   change?: boolean;
   /** The maps bots can play (from the server); the map control shows when there is more than one. */
   maps?: readonly string[];
+  /** The map to show selected instead of the remembered one (the room's current choice, in change mode). */
+  map?: string;
 }
 
 const SOLO_KEY = "nooks:solo";
@@ -55,9 +57,10 @@ export function saveSoloSettings(s: SoloSettings): void {
 /** The solo panel (add-solo-bots 5.1): role, number of bots and difficulty, remembered. */
 export function soloPanel(root: HTMLElement, handlers: SoloHandlers): () => void {
   let { role, bots, difficulty, map } = loadSoloSettings();
+  if (handlers.map) map = handlers.map;
   const maps = handlers.maps ?? [];
   // A remembered map the server no longer offers for bots: the default (or the first offered).
-  if (map !== RANDOM_LEVEL && !maps.includes(map)) map = maps.includes(DEFAULT_LEVEL) || !maps.length ? DEFAULT_LEVEL : maps[0]!;
+  if (!handlers.map && map !== RANDOM_LEVEL && !maps.includes(map)) map = maps.includes(DEFAULT_LEVEL) || !maps.length ? DEFAULT_LEVEL : maps[0]!;
   let busy = false;
   let error = "";
   let progress = 0;
