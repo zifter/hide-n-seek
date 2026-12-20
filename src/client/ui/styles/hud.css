@@ -98,7 +98,10 @@
 .tbtn[hidden] { display: none; }
 /* On touch, the HUD's top right moves left of the pause button and the prompt sits centre bottom. */
 .room:has(.touch:not([hidden])) .hud-tr { right: max(76px, calc(var(--safe-r) + 64px)); top: max(var(--s4), calc(var(--safe-t) + 12px)); }
-.room:has(.touch:not([hidden])) .hud-hint { left: 50%; transform: translateX(-50%); bottom: max(var(--s4), calc(var(--safe-b) + 14px)); }
+/* Touch: the prompt lives in the band between the stick and the action cluster (both 12 px clear),
+   centred there, and wraps to two lines rather than reaching a control. */
+.room:has(.touch:not([hidden])) .hud-hint { left: calc(max(36px, calc(var(--safe-l) + 24px)) + 132px); right: calc(max(108px, calc(var(--safe-r) + 104px)) + 76px); bottom: max(var(--s4), calc(var(--safe-b) + 14px)); width: fit-content; max-width: none; margin: 0 auto; height: auto; min-height: 36px; padding: 6px var(--s3); font-size: var(--fs-13); line-height: 1.3; }
+.room:has(.touch:not([hidden])) .hud-hint > span { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 @media (max-height: 500px) {
   .hud-tl { top: max(10px, var(--safe-t)); left: max(var(--s4), calc(var(--safe-l) + 8px)); gap: 6px; }
   .stat .lbl { display: none; }
@@ -159,7 +162,7 @@
 @media (max-height: 500px) { .backstage-secs { font-size: 72px; } .backstage-title { font-size: var(--fs-22); } .hud-backstage { gap: var(--s2); } }
 /* Touch during the cat's hiding phase: the shop starts below the pause button, and the idle stick
    is hidden while the screen is dark (the cat cannot move yet). */
-.room:has(.touch:not([hidden])) .hiding-shop { top: max(68px, calc(var(--safe-t) + 60px)); }
+.room:has(.touch:not([hidden])) .hiding-shop { top: max(68px, calc(var(--safe-t) + 60px)); bottom: max(var(--s3), var(--safe-b)); transform: none; max-height: none; }
 .room:has(.hud-backstage:not([hidden])) .joy-base { display: none; }
 .hud-backstage { padding-left: max(var(--s4), calc(var(--safe-l) + var(--s3))); }
 .backstage-hint { max-width: 100%; }

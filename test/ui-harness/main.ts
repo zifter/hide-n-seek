@@ -126,6 +126,11 @@ const SCREENS: Record<string, () => void> = {
       w.append(box);
     }
     const feed = [tNotice("caught", { names: r.players[2]!.name, n: 3 }), tNotice("delivered", { name: r.players[0]!.name, n: 1, of: 3 })];
+    // The contextual hint as the game passes it: ?hint=none for none, ?hint=prank for the ghost's
+    // cooldown line; by default the cheese hold for mice and the cat, none for the ghost (the HUD then
+    // shows the ghost's own prompt, as in a round).
+    const hintQ = q.get("hint");
+    const contextHint = hintQ === "none" ? "" : hintQ === "prank" ? t("hint.prankCooldown", { s: 3 }) : role === "ghost" ? "" : t("hint.take");
     // Phones: the real touch layer over the HUD, as in a round (interface v3 thumb zones).
     if (q.get("touch") === "1") {
       const touch = new TouchInput(w, newInput(), () => DEFAULT_SETTINGS);
@@ -133,7 +138,7 @@ const SCREENS: Record<string, () => void> = {
       touch.setVisible(true);
       if (role === "seeker") touch.setItemVisible(true);
     }
-    hud.update(buildHudView({ room: r, serverNow: now, now: 0, touchMode: q.get("touch") === "1", needLock: false, portrait: false, lastSwingAt: -1e9, hint: t("hint.take"), feed, cheese: { carrying: false, inRange: true, progress: 0.55 }, item: role === "seeker" ? { kind: "mousetrap", left: 2 } : null }));
+    hud.update(buildHudView({ room: r, serverNow: now, now: 0, touchMode: q.get("touch") === "1", needLock: false, portrait: false, lastSwingAt: -1e9, hint: contextHint, feed, cheese: { carrying: false, inRange: true, progress: 0.55 }, item: role === "seeker" ? { kind: "mousetrap", left: 2 } : null }));
   },
   rejoin: () => layer().append(rejoinCard("KRQV")),
   replaced: () => renderConn(layer("conn"), "replaced", { playHere: noop, reload: noop, toStart: noop }),

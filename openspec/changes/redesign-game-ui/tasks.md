@@ -272,5 +272,10 @@ groups 1-5 stays.
   centred left of it at every size; the shop says «Покупки работают в этом раунде» during hiding;
   segmented controls and price buttons are 48 px; browser tests for touch roles, hiding and
   targets (`test/ui/layout.spec.ts`); main merged (PR #16)
-- [ ] 6.9 Review by Astra and the owner; CI green on the PR head
+- [x] 6.9 Review fixes (Astra, 933d275): on touch screens of 900 px and wider the hiding shop keeps
+  no centring transform and stays between Pause and the bottom edge; the touch prompt lives in the
+  band between the stick and the action cluster and wraps to two lines; browser tests tap Pause at
+  932x430 and 1024x768 with a notch and check the ghost's real prompt and the prank line in both
+  languages at 640x360, 844x390 and 932x430
+- [ ] 6.10 Review by Astra and the owner; CI green on the PR head
 

@@ -70,3 +70,42 @@ for (const [w, h] of [[360, 640], [640, 360], [844, 390]] as const) {
     });
   }
 }
+
+// Review of 933d275: wide touch screens (a phone held sideways at 932x430, a tablet at 1024x768)
+// with a notch. The hiding shop must stay inside the screen below Pause, and a tap on Pause must
+// reach Pause, never a Buy button.
+for (const [w, h] of [[932, 430], [1024, 768]] as const) {
+  test(`hiding on touch at ${w}x${h}: the shop stays on screen below Pause, and a tap on Pause hits Pause`, async ({ page }) => {
+    await page.setViewportSize({ width: w, height: h });
+    await open(page, "s=hud&phase=hiding&touch=1&safe=notch");
+    const shop = (await boxes(page, ".hiding-shop"))[0]!;
+    const pause = (await boxes(page, ".tbtn-pause"))[0]!;
+    expect(shop.y).toBeGreaterThanOrEqual(pause.y + pause.height);
+    expect(shop.y + shop.height).toBeLessThanOrEqual(h);
+    expect(overlap(shop, pause)).toBe(false);
+    const hit = await page.evaluate(([x, y]) => (document.elementFromPoint(x!, y!) as HTMLElement | null)?.closest("button")?.className ?? "", [pause.x + pause.width / 2, pause.y + pause.height / 2]);
+    expect(hit).toContain("tbtn-pause");
+    // Playwright's click fails if anything else would receive it.
+    await page.locator(".tbtn-pause").click({ timeout: 2000 });
+    for (const p of await boxes(page, ".backstage-title, .backstage-secs, .backstage-hint")) expect(overlap(p, shop)).toBe(false);
+  });
+}
+
+// The ghost's real prompt (and the prank cooldown line), in both languages, with no contextual
+// hint and with one: the prompt stays between the stick and the action cluster.
+for (const [w, h] of [[640, 360], [844, 390], [932, 430]] as const) {
+  for (const lang of ["ru", "en"]) {
+    for (const hint of ["none", "prank"]) {
+      test(`ghost prompt (${hint}) in ${lang} at ${w}x${h} with a notch overlaps no control`, async ({ page }) => {
+        await page.setViewportSize({ width: w, height: h });
+        await open(page, `s=hud&touch=1&safe=notch&role=ghost&lang=${lang}&hint=${hint}`);
+        const prompt = (await boxes(page, ".hud-hint"))[0]!;
+        expect(prompt, "the prompt shows").toBeTruthy();
+        const text = await page.locator(".hud-hint").textContent();
+        if (hint === "none") expect(text).toBe(lang === "ru" ? "Ты призрак. Роняй вещи рядом с котом" : "You’re a ghost. Knock things over near the cat");
+        for (const c of [...(await boxes(page, ".tbtn")), ...(await boxes(page, ".joy-base"))]) expect(overlap(prompt, c), JSON.stringify({ prompt, c })).toBe(false);
+        expect(prompt.y + prompt.height).toBeLessThanOrEqual(h);
+      });
+    }
+  }
+}
