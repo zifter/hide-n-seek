@@ -1,5 +1,5 @@
-// The shared movement (rebuild-on-babylon D3): a body is a vertical cylinder of one height (no
-// crouch) moving among axis-aligned boxes, with gravity, jumping, step-up and sliding along walls.
+// The shared movement (rebuild-on-babylon D3): a body is an upright cylinder of one height (no
+// crouch; the design's "capsule" with flat ends, so bodies stand on box edges) moving among axis-aligned boxes, with gravity, jumping, step-up and sliding along walls.
 // Pure and deterministic; the client runs it for the local player, the room server for checks and
 // for bots. Ghosts fly through everything inside the map bounds.
 import { MOVE, type BodyDims } from "./constants";
@@ -73,23 +73,62 @@ export function supportBelow(boxes: readonly Box[], x: number, z: number, r: num
   return best;
 }
 
-function clampBounds(map: Collision, p: Vec3, r: number): void {
+/** Keeps a body inside the map bounds; the top of the bounds is a ceiling for the head. */
+function clampBounds(map: Collision, p: Vec3, dims: BodyDims): void {
   const { min, max } = map.bounds;
+  const r = dims.radius;
   p[0] = Math.max(min[0] + r, Math.min(max[0] - r, p[0]));
   p[2] = Math.max(min[2] + r, Math.min(max[2] - r, p[2]));
-  p[1] = Math.max(min[1], Math.min(max[1], p[1]));
+  p[1] = Math.max(min[1], Math.min(max[1] - dims.height, p[1]));
+}
+
+/** Whether a body fits at `pos`: no box overlap and the head under the top of the bounds. */
+function fits(map: Collision, pos: Vec3, dims: BodyDims): boolean {
+  return pos[1] + dims.height <= map.bounds.max[1] + EPS && !bodyBlocked(map.boxes, pos, dims);
 }
 
 /**
- * Advances a walking body by `dt` seconds (normally MOVE.dt). Returns a new body. Horizontal motion
- * runs in substeps of at most half the radius; a box no higher than the step-up is climbed, anything
- * else pushes the body out along the shortest way, so walls slide.
+ * Moves the body horizontally by (dx, dz) from `pos` and resolves contacts: a grounded body climbs
+ * a box no higher than the step-up, anything else pushes it out along the shortest way, so walls
+ * slide. Returns the new position, or null if the body would still overlap something (a gap
+ * narrower than the body, or pushes that undo each other).
  */
-export function step(body: Body, input: WalkInput, dt: number, map: Collision, dims: BodyDims): Body {
+function moveAndResolve(map: Collision, dims: BodyDims, from: Vec3, dx: number, dz: number, grounded: boolean): { pos: Vec3; stepped: boolean } | null {
   const r = dims.radius;
   const h = dims.height;
+  const pos: Vec3 = [from[0] + dx, from[1], from[2] + dz];
+  let stepped = false;
+  for (let iter = 0; iter < 4; iter++) {
+    let moved = false;
+    for (const b of map.boxes) {
+      if (b.max[1] <= pos[1] + EPS || b.min[1] >= pos[1] + h - EPS) continue;
+      if (!overlapsFootprint(b, pos[0], pos[2], r)) continue;
+      const rise = b.max[1] - pos[1];
+      if (grounded && rise <= MOVE.stepUp + EPS && fits(map, [pos[0], b.max[1], pos[2]], dims)) {
+        pos[1] = b.max[1];
+        stepped = true;
+      } else {
+        [pos[0], pos[2]] = pushOut(b, pos[0], pos[2], r);
+      }
+      moved = true;
+    }
+    if (!moved) break;
+  }
+  clampBounds(map, pos, dims);
+  return fits(map, pos, dims) ? { pos, stepped } : null;
+}
+
+/**
+ * Advances a walking body by `dt` seconds (normally MOVE.dt). Returns a new body. The body is an
+ * upright cylinder (design D3). Horizontal motion runs in substeps of at most half the radius; a
+ * substep that cannot be resolved is retried along each axis alone and otherwise dropped, so a body
+ * never ends inside a box or squeezes through a gap narrower than itself. Only a grounded body steps
+ * up; an airborne one lands only by coming down onto a top.
+ */
+export function step(body: Body, input: WalkInput, dt: number, map: Collision, dims: BodyDims): Body {
+  const h = dims.height;
   const boxes = map.boxes;
-  const pos: Vec3 = [body.pos[0], body.pos[1], body.pos[2]];
+  let pos: Vec3 = [body.pos[0], body.pos[1], body.pos[2]];
   let vy = body.vy;
   let onGround = body.onGround;
 
@@ -100,36 +139,22 @@ export function step(body: Body, input: WalkInput, dt: number, map: Collision, d
 
   const mx = input.vx * dt;
   const mz = input.vz * dt;
-  const steps = Math.max(1, Math.ceil(Math.hypot(mx, mz) / (r * 0.5)));
+  const steps = Math.max(1, Math.ceil(Math.hypot(mx, mz) / (dims.radius * 0.5)));
   for (let i = 0; i < steps; i++) {
-    pos[0] += mx / steps;
-    pos[2] += mz / steps;
-    for (let iter = 0; iter < 4; iter++) {
-      let moved = false;
-      for (const b of boxes) {
-        if (b.max[1] <= pos[1] + EPS || b.min[1] >= pos[1] + h - EPS) continue;
-        if (!overlapsFootprint(b, pos[0], pos[2], r)) continue;
-        const rise = b.max[1] - pos[1];
-        if (rise <= MOVE.stepUp && vy <= 0.01 && !bodyBlocked(boxes, [pos[0], b.max[1], pos[2]], dims)) {
-          pos[1] = b.max[1];
-          onGround = true;
-          vy = 0;
-        } else {
-          [pos[0], pos[2]] = pushOut(b, pos[0], pos[2], r);
-        }
-        moved = true;
-      }
-      if (!moved) break;
-    }
-    clampBounds(map, pos, r);
+    const dx = mx / steps;
+    const dz = mz / steps;
+    const next = moveAndResolve(map, dims, pos, dx, dz, onGround) ?? moveAndResolve(map, dims, pos, dx, 0, onGround) ?? moveAndResolve(map, dims, pos, 0, dz, onGround);
+    if (!next) break;
+    pos = next.pos;
+    if (next.stepped) vy = 0;
   }
 
   const wasOnGround = onGround;
   vy = Math.max(-MOVE.maxFallSpeed, vy - MOVE.gravity * dt);
   const newY = pos[1] + vy * dt;
   if (vy <= 0) {
-    // Landing, or staying glued to the floor when walking down a step no higher than step-up.
-    const support = supportBelow(boxes, pos[0], pos[2], r, pos[1]);
+    // Landing, or staying on the floor when walking down a step no higher than the step-up.
+    const support = supportBelow(boxes, pos[0], pos[2], dims.radius, pos[1]);
     const snap = wasOnGround ? MOVE.stepUp : 0;
     if (support !== null && support >= newY - snap) {
       pos[1] = support;
@@ -140,19 +165,19 @@ export function step(body: Body, input: WalkInput, dt: number, map: Collision, d
       onGround = false;
     }
   } else {
-    let ceiling: number | null = null;
+    let ceiling = map.bounds.max[1];
     for (const b of boxes) {
       if (b.min[1] < pos[1] + h - EPS || b.min[1] > newY + h) continue;
-      if (!overlapsFootprint(b, pos[0], pos[2], r)) continue;
-      if (ceiling === null || b.min[1] < ceiling) ceiling = b.min[1];
+      if (!overlapsFootprint(b, pos[0], pos[2], dims.radius)) continue;
+      ceiling = Math.min(ceiling, b.min[1]);
     }
-    if (ceiling !== null) {
+    if (newY + h >= ceiling) {
       pos[1] = ceiling - h;
       vy = 0;
     } else pos[1] = newY;
     onGround = false;
   }
-  clampBounds(map, pos, r);
+  clampBounds(map, pos, dims);
   if (pos[1] <= map.bounds.min[1]) {
     vy = 0;
     onGround = true;

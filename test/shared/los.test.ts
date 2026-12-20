@@ -18,8 +18,20 @@ describe("line of sight", () => {
     expect(lineOfSight([0, 2.2, 0], [4, 2.2, 0], wall)).toBe(false);
   });
 
-  it("is clear along a wall face", () => {
-    expect(lineOfSight([2, 1, -6], [2, 1, -5.5], wall)).toBe(true);
+  it("is clear along an exposed wall face", () => {
+    expect(lineOfSight([2, 1, -4], [2, 1, -3], wall)).toBe(true);
+    expect(lineOfSight([1.9, 1, -4], [1.9, 1, -3], wall)).toBe(true);
+  });
+
+  it("is blocked along the seam where the lintel meets the wall", () => {
+    expect(lineOfSight([0, 2.2, 0.5], [4, 2.2, 0.5], wall)).toBe(false);
+    expect(lineOfSight([0, 2.2, -0.5], [4, 2.2, -0.5], wall)).toBe(false);
+  });
+
+  it("is blocked through two boxes stacked face to face", () => {
+    const stack = [box(0, 0, -1, 1, 1, 1), box(0, 1, -1, 1, 2, 1)];
+    expect(lineOfSight([-1, 1, 0], [2, 1, 0], stack)).toBe(false);
+    expect(lineOfSight([-1, 2, 0], [2, 2, 0], stack)).toBe(true);
   });
 });
 

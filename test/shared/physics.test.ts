@@ -118,6 +118,60 @@ describe("step: falling and jumping", () => {
   });
 });
 
+describe("step: review cases", () => {
+  const gap = (half: number) => room(box(1, 0, -3, 1.1, 2, -half), box(1, 0, half, 1.1, 2, 3));
+
+  for (const [name, dims] of [["mouse", BODY.mouse], ["cat", BODY.cat]] as const) {
+    it(`a ${name} cannot squeeze through a gap narrower than its body, and never overlaps a wall`, () => {
+      const map = gap(dims.radius - 0.01);
+      let b = at(0, 0, 0);
+      for (let i = 0; i < 120; i++) {
+        b = step(b, walk(3, 0), MOVE.dt, map, dims);
+        expect(bodyBlocked(map.boxes, b.pos, dims)).toBe(false);
+      }
+      expect(b.pos[0]).toBeLessThan(1);
+    });
+
+    it(`a ${name} walks through a gap wider than its body`, () => {
+      const map = gap(dims.radius + 0.02);
+      const b = simulate(at(0, 0, 0), walk(3, 0), 1, map, dims);
+      expect(b.pos[0]).toBeGreaterThan(1.1);
+    });
+  }
+
+  it("an airborne body does not step up onto a ledge it did not clear", () => {
+    const map = room(box(1, 0, -2, 3, 0.78, 2));
+    let b = step(at(0, 0, 0), walk(3, 0, true), MOVE.dt, map, mouse);
+    for (let i = 0; i < 90; i++) {
+      b = step(b, walk(3, 0), MOVE.dt, map, mouse);
+      expect(b.pos[1] === 0.78).toBe(false);
+    }
+    expect(b.pos[1]).toBe(0);
+  });
+
+  it("steps an exact step-up from a raised surface", () => {
+    const map = room(box(-2, 0, -2, 1, 0.08, 2), box(1, 0, -2, 3, 0.2, 2));
+    const b = simulate({ pos: [0, 0.08, 0], vy: 0, onGround: true }, walk(3, 0), 0.5, map, mouse);
+    expect(b.pos[1]).toBeCloseTo(0.2, 6);
+  });
+
+  it("refuses a rise just beyond the step-up", () => {
+    const map = room(box(1, 0, -2, 3, MOVE.stepUp + 0.002, 2));
+    const b = simulate(at(0, 0, 0), walk(3, 0), 0.5, map, mouse);
+    expect(b.pos[1]).toBe(0);
+  });
+
+  it("treats the top of the bounds as a ceiling for the head", () => {
+    const map: Collision = { boxes: [floor], bounds: { min: [-10, -1, -10], max: [10, 0.5, 10] } };
+    let b = step(at(0, 0, 0), walk(0, 0, true), MOVE.dt, map, mouse);
+    for (let i = 0; i < 60; i++) {
+      b = step(b, walk(0, 0), MOVE.dt, map, mouse);
+      expect(b.pos[1] + mouse.height).toBeLessThanOrEqual(0.5 + 1e-9);
+    }
+    expect(b.onGround).toBe(true);
+  });
+});
+
 describe("ghosts", () => {
   it("fly through walls but stop at the bounds", () => {
     const map = room(box(1, 0, -5, 1.2, 3, 5));

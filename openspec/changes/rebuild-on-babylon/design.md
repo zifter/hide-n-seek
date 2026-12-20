@@ -37,7 +37,9 @@ ray against the map boxes; the cat first-person with the net in view; ghosts fre
 Movement is a shared fixed-step function `step(body, input, dt, map)`: a capsule against
 axis-aligned boxes, with gravity, jumping, step-up and sliding along walls. The client runs it for
 the local player at 60 Hz; the room server runs the same code for bots and for checks on uploaded
-positions (spec `realtime-sync`).
+positions (spec `realtime-sync`). The "capsule" is modelled as an upright
+cylinder of the body's radius and height: flat feet stand on box edges and tops without sliding off,
+and the map is all boxes, so rounded ends would add work and no play value.
 
 Why not Havok: the server and the bots need the same movement, and Havok's WebAssembly in the Worker
 adds about 2 MB and start-up time for no gain on maps built from boxes. Babylon's own
