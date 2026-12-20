@@ -344,6 +344,7 @@ export const en = {
   "reveal.map": "Map: {map}",
   "solo.unavailableMap": "Bots can’t play {map} right now. Pick another map",
   "map.played": "Played: {map}",
+  "solo.unavailableMapNext": "Bots can’t play {map} right now. Start again to play {next}",
 } as const;
 
 export type MessageKey = keyof typeof en;

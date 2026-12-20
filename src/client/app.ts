@@ -210,13 +210,22 @@ export class App {
         // The panel's resolved map goes even when it is the only one offered (it may not be the
         // default house: review of PR #23); none offered = the server's default.
         const r = await createRoom({ role, bots, difficulty }, dev ?? (this.botMaps.length ? map : null));
+        // The player left the panel (Back) while the room was being created: a late answer acts on
+        // nothing, neither reopening solo nor entering a room (fix-solo-late-answer).
+        if (!screen.isConnected) return null;
         if ("error" in r) {
           if (r.error === "bots_unavailable" && r.level) {
             // Readiness changed since the title asked: forget that map and rebuild the panel with
             // the maps left (its picker and selection follow), naming the map; with none left,
             // solo is unavailable and Back returns (re-review of PR #23).
             this.botMaps = this.botMaps.filter((m) => m !== r.level);
-            const msg = this.botMaps.length ? t("solo.unavailableMap", { map: mapName(r.level) }) : t("solo.unavailable");
+            // One map left: the picker is hidden, so name the map the next start plays.
+            const msg =
+              this.botMaps.length === 1
+                ? t("solo.unavailableMapNext", { map: mapName(r.level), next: mapName(this.botMaps[0]) })
+                : this.botMaps.length
+                  ? t("solo.unavailableMap", { map: mapName(r.level) })
+                  : t("solo.unavailable");
             this.showSolo(msg);
             return msg;
           }

@@ -345,4 +345,5 @@ export const ru: Record<MessageKey, string> = {
   "reveal.map": "Карта: {map}",
   "solo.unavailableMap": "Боты сейчас не могут играть на карте «{map}». Выберите другую",
   "map.played": "Сыграли: {map}",
+  "solo.unavailableMapNext": "Боты сейчас не могут играть на карте «{map}». Нажмите «Начать», чтобы играть на карте «{next}»",
 };
