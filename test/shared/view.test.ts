@@ -106,14 +106,15 @@ describe("viewFor() per role and phase", () => {
 describe("view tier for the lobby and results backdrop (default-grandma-house D5)", async () => {
   const { viewTier } = await import("../../src/shared/view");
   const { newRoomState } = await import("../../src/shared/state");
-  const room = (n: number, roundCounter = 0) => {
+  const room = (n: number, largeRounds = 0) => {
     const s = newRoomState("ABCD", 0, null);
     s.level = "grandma-house";
-    s.roundCounter = roundCounter;
+    s.roundCounter = 7; // the round number no longer decides L or LG (add-map-choice 1.2)
+    s.largeRounds = { "grandma-house": largeRounds, "kitchen-pilot": 1 };
     for (let i = 0; i < n; i++) s.players.push({ id: `p${i}`, connected: true } as never);
     return s;
   };
-  it("previews the next round's tier from the connected players", () => {
+  it("previews the next round's tier on the room's map from the connected players and that map's large rounds", () => {
     expect(viewTier(room(1))).toBe("S");
     expect(viewTier(room(5))).toBe("S");
     expect(viewTier(room(6))).toBe("M");

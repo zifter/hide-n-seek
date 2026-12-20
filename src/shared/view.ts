@@ -1,11 +1,11 @@
 // Per-recipient views (design D8). Every message that carries player states is built here so the
 // filtering rules of realtime-sync are written and tested once.
 import { ITEM_KINDS, type ItemKind } from "./constants";
-import { tierForRound } from "./level/adapter";
+import { DEFAULT_LEVEL, tierFor } from "./level/levels";
 import { carriedBy } from "./cheese";
 import { settleCharges } from "./disguise";
 import type { Vec3 } from "./map";
-import { r2, SNAP_FLAG, type BotsView, type CheeseView, type PlayerInfo, type RoomView, type SnapPlayer, type TrapView } from "./protocol";
+import { r2, SNAP_FLAG, type BotsView, type CheeseView, type MapChoiceView, type PlayerInfo, type RoomView, type SnapPlayer, type TrapView } from "./protocol";
 import { priceFor, shopRole } from "./shop";
 import { hidersInPlay, isActive, roleOf, type RoleView, type RoomState } from "./state";
 import type { Volatile } from "./volatile";
@@ -109,17 +109,19 @@ function visibleRole(state: RoomState, recipient: string, subject: string): Play
 
 /**
  * The tier a client draws (default-grandma-house D5): the round's during a round, the finished
- * round's on the results screen, and in the lobby the tier the next round would get with the
- * players connected now (S 2-5, M 6-8, L or LG for 9-10 by the next round number).
+ * round's on the results screen, and in the lobby the tier the room's current map would get with
+ * the players connected now (its own table; L or LG by that map's large-round count). The lobby
+ * keeps drawing the current map: another map is drawn only once a round start resolves it
+ * (add-map-choice D4).
  */
 export function viewTier(state: RoomState): string | undefined {
   if (state.round && isActive(state.phase)) return state.round.tier;
   if (state.phase === "results") return state.results?.tier;
-  if (state.phase === "lobby" && state.level) return tierForRound(Math.max(2, state.players.filter((p) => p.connected).length), state.roundCounter + 1);
+  if (state.phase === "lobby" && state.level) return tierFor(state.level, Math.max(2, state.players.filter((p) => p.connected).length), state.largeRounds?.[state.level] ?? 0);
   return undefined;
 }
 
-export function roomView(state: RoomState, vol: Volatile, recipient: string, now: number, bots?: BotsView): RoomView {
+export function roomView(state: RoomState, vol: Volatile, recipient: string, now: number, bots?: BotsView, maps?: MapChoiceView[]): RoomView {
   const r = state.round;
   const me = state.players.find((p) => p.id === recipient);
   const myRole = roleOf(state, recipient);
@@ -131,6 +133,8 @@ export function roomView(state: RoomState, vol: Volatile, recipient: string, now
     code: state.code,
     ...(state.level ? { level: state.level } : {}),
     ...(viewTier(state) ? { tier: viewTier(state) } : {}),
+    ...(state.level ? { nextLevel: state.nextLevel ?? DEFAULT_LEVEL } : {}),
+    ...(maps ? { maps } : {}),
     phase: state.phase,
     phaseEndsAt: state.phaseEndsAt,
     roundId: r?.id ?? null,

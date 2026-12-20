@@ -19,8 +19,11 @@ export interface JoinFormOptions {
   refresh(): Promise<LookupResult | null>;
   /** The seat of a stored token expired: say so and prefill the last name and color. */
   expired?: boolean;
-  /** Art loading progress for a direct link (defaults to the shared art load when the room has a level). */
-  art?: (onProgress: (f: number) => void, onStatus: (s: { type: "retry"; attempt: number } | { type: "failed" }) => void) => () => void;
+  /**
+   * Art loading progress for a direct link (defaults to the shared art load when the room has a
+   * level); null = no art loads from this form (the room's next map is not resolved yet).
+   */
+  art?: null | ((onProgress: (f: number) => void, onStatus: (s: { type: "retry"; attempt: number } | { type: "failed" }) => void) => () => void);
 }
 
 const NAME_KEY = "nooks:name";
@@ -140,7 +143,7 @@ export function joinForm(root: HTMLElement, opts: JoinFormOptions): { setError(m
     if (!name) input.focus({ preventScroll: true });
   };
 
-  const stopArt = opts.lookup.level || opts.art
+  const stopArt = opts.art !== null && (opts.lookup.level || opts.art)
     ? (opts.art ?? defaultArt)(
         (f) => {
           const before = Math.round(progress * 20);

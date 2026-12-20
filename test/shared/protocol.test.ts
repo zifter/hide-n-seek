@@ -86,3 +86,22 @@ describe("build ids on join and rejoin (build-version-refresh)", () => {
     expect(p({ v: 2, t: "rejoin", token: "tok", build: "x".repeat(41) })).toEqual({ ok: false, error: "malformed" });
   });
 });
+
+describe("map choice messages (add-map-choice 2.1, 2.3)", () => {
+  const p = (o: object) => parseClientMsg(JSON.stringify(o));
+  it("parses setLevel and refuses an empty or oversized id", () => {
+    expect(p({ v: 2, t: "setLevel", level: "random" })).toEqual({ ok: true, msg: { v: 2, t: "setLevel", level: "random" } });
+    expect(p({ v: 2, t: "setLevel", level: "" }).ok).toBe(false);
+    expect(p({ v: 2, t: "setLevel", level: "x".repeat(33) }).ok).toBe(false);
+    expect(p({ v: 2, t: "setLevel" }).ok).toBe(false);
+  });
+  it("join and rejoin carry optional client features: at most 16 names of 1-32 characters", () => {
+    expect(p({ v: 2, t: "join", name: "A", color: 0, features: ["lift"] })).toEqual({ ok: true, msg: { v: 2, t: "join", name: "A", color: 0, features: ["lift"] } });
+    expect(p({ v: 2, t: "rejoin", token: "t", features: [] })).toEqual({ ok: true, msg: { v: 2, t: "rejoin", token: "t", features: [] } });
+    expect(p({ v: 2, t: "join", name: "A", color: 0 })).toEqual({ ok: true, msg: { v: 2, t: "join", name: "A", color: 0 } });
+    for (const bad of ["lift", [""], ["x".repeat(33)], [1], Array(17).fill("a")]) {
+      expect(p({ v: 2, t: "join", name: "A", color: 0, features: bad }).ok).toBe(false);
+      expect(p({ v: 2, t: "rejoin", token: "t", features: bad }).ok).toBe(false);
+    }
+  });
+});

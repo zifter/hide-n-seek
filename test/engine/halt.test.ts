@@ -15,7 +15,7 @@ const T0 = 1_000_000;
 function solo(role: "seeker" | "mouse", bots: number, seed = 1) {
   const e = new RoomEngine({ random: mulberry32(seed) });
   e.create("HALT", T0, "th", { level: "halt", setup: { bots, difficulty: "normal", role, start: true } });
-  const j = e.join(T0, { v: 2, t: "join", name: "Human", color: 0 }, "tok", "th");
+  const j = e.join(T0, { v: 2, t: "join", name: "Human", color: 0, features: ["belt"] }, "tok", "th");
   if (!j.ok) throw new Error("join failed");
   e.drain();
   return { e, me: j.playerId };
@@ -72,7 +72,7 @@ describe("the halt's tier S spawns", () => {
   it("gives nine hiders nine distinct points in a forced tier S (the 10-player stress roster)", () => {
     const e = new RoomEngine({ random: mulberry32(5), forceTier: "S" });
     e.create("HALT", T0, "th", { level: "halt", setup: { bots: 9, difficulty: "normal", role: "mouse", start: true } });
-    const j = e.join(T0, { v: 2, t: "join", name: "Human", color: 0 }, "tok", "th");
+    const j = e.join(T0, { v: 2, t: "join", name: "Human", color: 0, features: ["belt"] }, "tok", "th");
     if (!j.ok) throw new Error("join failed");
     e.drain();
     const r = e.state!.round!;

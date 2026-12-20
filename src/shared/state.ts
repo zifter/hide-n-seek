@@ -29,6 +29,11 @@ export interface BotSettings {
   difficulty?: BotDifficulty;
   seekerMode?: SeekerMode;
   botsSeek?: boolean;
+  /**
+   * `nextRound` only (add-map-choice, review of PR #23): the map for this round, a level id or
+   * "random", checked against the roster these settings make, in the same all-or-nothing change.
+   */
+  level?: string;
 }
 
 export interface PlayerRec {
@@ -53,6 +58,8 @@ export interface PlayerRec {
   lastPosAt: number | null;
   /** Set for bots (absent for humans and in rooms stored before bots). */
   bot?: BotInfo;
+  /** Map features the player's client declared on its last join or rejoin (add-map-choice D2); none when absent. */
+  features?: string[];
 }
 
 export type HiderStatus = "in" | "caught" | "forfeited";
@@ -174,8 +181,16 @@ export interface RoomState {
   /** Leaders fixed at the last completed rotation (economy surcharge). */
   leaders: string[];
   deleted: boolean;
-  /** Level id (compiled levels); absent = the MVP house. */
+  /** Level id (compiled levels); absent = the MVP house. The map of the round in play, or of the last one. */
   level?: string;
+  /** The map chosen for the next round: a level id or "random" (add-map-choice D2); absent = the default map. */
+  nextLevel?: string;
+  /** The map the last round started on (Random avoids it when another map is eligible). */
+  lastLevel?: string;
+  /** Large rounds (9-10 players) played per map, for that map's own L/LG alternation. */
+  largeRounds?: Record<string, number>;
+  /** The map draw: mulberry32 from `seed`, advanced `draws` times; `draws` grows only when a round start commits. */
+  mapRng?: { seed: number; draws: number };
   /** Seeker choice (add-solo-bots D9); absent = rotate. */
   seekerMode?: SeekerMode;
   /** Bots join the seeker rotation (host toggle, default off). */

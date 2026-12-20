@@ -9,7 +9,7 @@ import { t, type MessageKey } from "../../i18n";
 import { clear, colorHex, h } from "../dom";
 import { icon, type IconName } from "../icons";
 import { displayName } from "./lobby";
-import { botControls } from "../panels";
+import { botControls, mapRow } from "../panels";
 
 export const OUTCOME_KEY: Record<Outcome, MessageKey> = {
   seeker: "results.seeker",
@@ -29,6 +29,8 @@ export interface ResultsHandlers {
   changeSettings?(): void;
   /** The shop for this player's next role (room economy), if any. */
   extra?: (room: RoomView) => HTMLElement | null;
+  /** Why the last map choice or start was refused (add-map-choice), shown above the buttons. */
+  status?: string | null;
 }
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
@@ -132,8 +134,9 @@ export function renderResults(root: HTMLElement, room: RoomView, handlers: Resul
         "div",
         { class: "results-cols" },
         h("section", { class: "scoreboard" }, board, spectators.length ? h("p", { class: "muted small", text: `${t("results.audience")}: ${spectators.map((e) => displayName(room.players.find((p) => p.id === e.id), e.name)).join(", ")}` }) : null),
-        h("div", { class: "results-side" }, ceremony, shop ? h("section", { class: "shop-col" }, shop) : null, handlers.send && !room.bots?.solo ? botControls(room, handlers.send) : null),
+        h("div", { class: "results-side" }, ceremony, mapRow(room, handlers.send, true), shop ? h("section", { class: "shop-col" }, shop) : null, handlers.send && !room.bots?.solo ? botControls(room, handlers.send) : null),
       ),
+      handlers.status ? h("p", { class: "caption panel-status", role: "alert", text: handlers.status }) : null,
       buttons,
     ),
   );

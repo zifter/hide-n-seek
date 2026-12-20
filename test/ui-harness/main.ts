@@ -26,6 +26,7 @@ import { DEFAULT_SETTINGS } from "../../src/client/settings";
 import { TouchInput } from "../../src/client/input/touch";
 import { newInput } from "../../src/client/input/state";
 import { room } from "./fixtures";
+import type { ClientMsg, RoomView } from "../../src/shared/protocol";
 
 const q = new URLSearchParams(location.search);
 (window as unknown as { __harness: Record<string, unknown> }).__harness = {};
@@ -62,6 +63,17 @@ const mountScreen = (sc: { el: HTMLElement; enter?: () => void }) => {
   sc.enter?.();
 };
 
+/** `maps=1` (add-map-choice): the room offers the house and the kitchen; `mapReason=range` disables the kitchen. */
+const withMaps = (r: RoomView): RoomView =>
+  q.get("maps")
+    ? { ...r, level: "grandma-house", nextLevel: q.get("next") ?? "grandma-house", maps: [{ id: "grandma-house" }, { id: "kitchen-pilot", ...(q.get("mapReason") ? { reason: q.get("mapReason") as "range" } : {}) }] }
+    : r;
+/** Messages the screens sent (`window.__harness.sent`). */
+const sent = (m: ClientMsg) => {
+  const w = window as unknown as { __harness: { sent?: ClientMsg[] } };
+  (w.__harness.sent ??= []).push(m);
+};
+
 const SCREENS: Record<string, () => void> = {
   title: () => {
     const router = new Router(app);
@@ -70,7 +82,7 @@ const SCREENS: Record<string, () => void> = {
   },
   friends: () => mountScreen(friendsScreen({ create: async () => null, join: async (c) => ((window as unknown as { __harness: Record<string, unknown> }).__harness.joined = c, null), back: noop })),
   settings: () => mountScreen(settingsSheet(DEFAULT_SETTINGS, { change: noop, close: noop }, { touch: q.get("touch") === "1", vibrate: q.get("vibrate") === "1" })),
-  solo: () => soloPanel(wrap(), { start: async () => null, back: noop, progress: (cb) => (cb(0.64), noop) }),
+  solo: () => soloPanel(wrap(), { start: async () => null, back: noop, progress: (cb) => (cb(0.64), noop), ...(q.get("maps") ? { maps: ["grandma-house", "kitchen-pilot"] } : {}) }),
   join: () =>
     joinForm(app, {
       code: "KRQV",
@@ -81,11 +93,16 @@ const SCREENS: Record<string, () => void> = {
       expired: q.get("expired") === "1",
       ...(q.get("art") ? { art: (p: (f: number) => void, st: (s: { type: "retry"; attempt: number } | { type: "failed" }) => void) => (q.get("art") === "fail" ? st({ type: "failed" }) : q.get("art") === "retry" ? (p(0.3), st({ type: "retry", attempt: 1 })) : p(0.64), noop) } : {}),
     }),
-  lobby: () => renderLobby(layer(), room("lobby", { host, long, lang }), { start: noop, copyLink: async () => true, share: noop }, false, q.get("art") ? Number(q.get("art")) : undefined),
+  lobby: () => {
+    const l = layer();
+    const r = withMaps(room("lobby", { host, long, lang }));
+    const draw = () => renderLobby(l, r, { start: noop, copyLink: async () => true, share: noop, ...(q.get("maps") ? { send: (m: ClientMsg) => (sent(m), m.t === "setLevel" && ((r.nextLevel = m.level), draw())) } : {}) }, false, q.get("art") ? Number(q.get("art")) : undefined);
+    draw();
+  },
   results: () => {
     const l = layer();
-    const r = room("results", { host, long, lang });
-    const draw = (tab: "board" | "awards" | "shop") => renderResults(l, r, { next: noop, lobby: noop, extra: (x) => shopPanel(x, noop) }, tab, draw);
+    const r = withMaps(room("results", { host, long, lang }));
+    const draw = (tab: "board" | "awards" | "shop") => renderResults(l, r, { next: noop, lobby: noop, extra: (x) => shopPanel(x, noop), ...(q.get("maps") ? { send: sent } : {}) }, tab, draw);
     draw((q.get("tab") as "board") ?? "board");
   },
   pause: () => {

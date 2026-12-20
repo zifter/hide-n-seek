@@ -8,7 +8,8 @@ const others = (h: Harness, seeker: string) => [...h.ids.keys()].filter((n) => n
 /** Round 1 ends, everyone gets coins, returns the harness at the results screen with wallets set. */
 function atResults(names: string[], wallet = 15, seed = 1, level?: string) {
   const h = new Harness({ seed, level });
-  const first = h.startWith(names);
+  // The halt needs clients with belt support (add-halt-s-tier, add-map-choice D2).
+  const first = h.startWith(names, level === "halt" ? ["belt"] : undefined);
   h.toSeeking();
   h.advanceBy(h.s.phaseEndsAt! - h.t);
   for (const p of h.s.players) p.wallet = wallet;

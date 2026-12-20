@@ -15,6 +15,8 @@ export interface PauseHandlers {
   secondsLeft(): number | null;
   role(): PauseRole;
   touch: boolean;
+  /** The round's map, named when the room offers a choice (add-map-choice: a persistent label). */
+  map?: string;
 }
 
 const CONTROLS: Record<"seeker" | "hider" | "ghost", [string, IconName, MessageKey][]> = {
@@ -50,6 +52,7 @@ export function renderPause(root: HTMLElement, handlers: PauseHandlers): () => v
     } else {
       body = [
         h("p", { class: "muted", text: t("pause.live") }),
+        ...(handlers.map ? [h("p", { class: "caption pause-map", text: t("map.current", { map: handlers.map }) })] : []),
         h("button", { type: "button", class: "primary big block", onclick: handlers.resume }, h("span", { text: t("pause.resume") }), handlers.touch ? null : h("kbd", { class: "key", text: "Esc" })),
         h("div", { class: "row pause-row" }, iconButton("settings", t("settings.title"), { class: "secondary", onclick: handlers.settings }), h("button", { type: "button", class: "secondary", onclick: () => ((mode = "rules"), render()), text: t("pause.rules") })),
         iconButton("leave", t("pause.leave"), { class: "danger leave", onclick: () => ((mode = "confirm"), render()) }),

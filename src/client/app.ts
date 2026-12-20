@@ -2,18 +2,18 @@
 // location.origin (design D14); the code comes from the path (game-hosting deep links).
 import { BUILD } from "../shared/build";
 import { guardedSessionStore, isSafePhase, VersionWatch } from "./net/version";
-import type { ServerMsg, RoomView } from "../shared/protocol";
+import type { ClientMsg, ServerMsg, RoomView } from "../shared/protocol";
 import { DEEP_LINK_PATH, normalizeRoomCode } from "../shared/roomCode";
 import { Game, type GamePlugin } from "./game/game";
 import { onLangChange, t, type MessageKey } from "./i18n";
 import { createRoom, features, lookupRoom } from "./net/api";
-import { loadArt, onArtStatus } from "./art/assets";
+import { artLoaded, loadArt, onArtStatus } from "./art/assets";
 import { initialLevel } from "./art/quality";
 import { Session } from "./net/session";
 import { GameSocket, type ConnState } from "./net/socket";
 import { loadSettings, saveSettings, type Settings } from "./settings";
 import { clear, h } from "./ui/dom";
-import { rejoinCard, renderConn } from "./ui/panels";
+import { mapName, mapRefusalText, offersMapChoice, rejoinCard, renderConn } from "./ui/panels";
 import { OUTCOME_KEY, renderResults, type ResultsHandlers } from "./ui/screens/results";
 import { confirmLeave, renderPause } from "./ui/screens/pause";
 import { renderLobby } from "./ui/screens/lobby";
@@ -127,6 +127,8 @@ export class App {
 
   /** Bots are offered only when the server has them (BOTS_ENABLED and a matching level stamp). */
   private bots: boolean | null = null;
+  /** The maps bots can play on this server (the solo panel's map control). */
+  private botMaps: string[] = [];
 
   private showStart(error?: string): void {
     // The title is a safe moment: a waiting update reloads now (also when coming back from a room).
@@ -137,6 +139,7 @@ export class App {
         // room the welcome tells the build, at the room's own phase.
         if (this.router.screenName === "title" && !this.current) this.version.server(f.build, true);
         this.bots = f.bots;
+        this.botMaps = f.botMaps ?? [];
         if (f.bots && this.router.screenName === "title") this.route();
       });
     }
@@ -189,28 +192,36 @@ export class App {
   }
 
   /** Solo (add-solo-bots, kitchen pilot): the art starts loading when the panel opens (D10). */
-  private showSolo(): void {
+  private showSolo(error?: string): void {
     this.cleanup?.();
     this.router.clear();
     clear(this.root);
     const screen = h("div", { class: "screen-wrap" });
     this.root.append(screen);
-    const art = loadArt();
-    art.catch(() => {});
+    // No art before the room resolves the round's map (add-map-choice D4): the solo round starts at
+    // once, and its intro and hiding phase cover the pack load.
     this.cleanup = soloPanel(screen, {
+      ...(error ? { error } : {}),
       back: () => this.route(),
-      progress: (cb) => {
-        let live = true;
-        void loadArt((l, total) => live && cb(total ? l / total : 0)).then(() => live && cb(1), () => {});
-        return () => {
-          live = false;
-        };
-      },
-      start: async ({ role, bots, difficulty }) => {
+      maps: this.botMaps,
+      start: async ({ role, bots, difficulty, map }) => {
         // Dev and playtests: `?level=grandma-house` starts a solo room on another shipped level.
-        const level = import.meta.env.DEV ? new URLSearchParams(location.search).get("level") : null;
-        const r = await createRoom({ role, bots, difficulty }, level);
-        if ("error" in r) return r.error === "bots_unavailable" ? t("solo.unavailable") : r.error === "rate_limited" ? t("error.rateLimited") : r.error === "network" ? t("error.network") : t("error.generic");
+        const dev = import.meta.env.DEV ? new URLSearchParams(location.search).get("level") : null;
+        // The panel's resolved map goes even when it is the only one offered (it may not be the
+        // default house: review of PR #23); none offered = the server's default.
+        const r = await createRoom({ role, bots, difficulty }, dev ?? (this.botMaps.length ? map : null));
+        if ("error" in r) {
+          if (r.error === "bots_unavailable" && r.level) {
+            // Readiness changed since the title asked: forget that map and rebuild the panel with
+            // the maps left (its picker and selection follow), naming the map; with none left,
+            // solo is unavailable and Back returns (re-review of PR #23).
+            this.botMaps = this.botMaps.filter((m) => m !== r.level);
+            const msg = this.botMaps.length ? t("solo.unavailableMap", { map: mapName(r.level) }) : t("solo.unavailable");
+            this.showSolo(msg);
+            return msg;
+          }
+          return r.error === "bots_unavailable" ? t("solo.unavailable") : r.error === "client_update" ? t("map.update") : r.error === "rate_limited" ? t("error.rateLimited") : r.error === "network" ? t("error.network") : t("error.generic");
+        }
         this.session.setTicket(r.code, r.hostTicket);
         history.pushState(null, "", `/${r.code}`);
         this.cleanup?.();
@@ -250,8 +261,10 @@ export class App {
       this.showStartWithError(l ? t("start.notFound") : t("error.network"));
       return;
     }
-    // A direct link to a room with dressed art: start loading while the player types a name (D10).
-    if (l.level) loadArt().catch(() => {});
+    // A direct link into a running round: its map is resolved, so its art starts loading while the
+    // player types a name (D10). A lobby or results room fetches nothing yet (add-map-choice D4).
+    const running = !!l.level && (l.phase === "hiding" || l.phase === "seeking");
+    if (running) loadArt().catch(() => {});
     let pending: ((err: string | null) => void) | null = null;
     let room: RoomSession | null = null;
     const expired = this.expiredCode === code;
@@ -260,6 +273,7 @@ export class App {
       code,
       lookup: l,
       expired,
+      ...(running ? {} : { art: null }),
       back: () => this.go("/"),
       refresh: () => lookupRoom(code),
       submit: (name, color) =>
@@ -276,7 +290,7 @@ export class App {
               pending?.(null);
             },
             onJoinError: (code, params) => {
-              const msg = code === "color_taken" ? t("join.colorTaken") : code === "room_full" ? t("join.full") : code === "name_invalid" ? t("join.nameInvalid") : code === "room_not_found" ? t("start.notFound") : t("error.generic");
+              const msg = code === "client_update" ? t("map.update") : code === "color_taken" ? t("join.colorTaken") : code === "room_full" ? t("join.full") : code === "name_invalid" ? t("join.nameInvalid") : code === "room_not_found" ? t("start.notFound") : t("error.generic");
               form.setError(msg, Array.isArray(params?.taken) ? (params.taken as number[]) : undefined);
               pending?.(msg);
             },
@@ -403,9 +417,22 @@ export class RoomSession {
     return this.game;
   }
 
+  /** Why the last map choice or round start was refused, on the lobby or results panel (add-map-choice). */
+  private mapStatus: string | null = null;
+
   private onMessage(msg: ServerMsg): void {
     if (msg.t === "error" && !this.joined && ["color_taken", "room_full", "name_invalid", "room_not_found"].includes(msg.code)) {
       this.cb.onJoinError?.(msg.code, msg.params);
+      return;
+    }
+    // The socket turns this into the reload card (and settles a fresh join through onConn).
+    if (msg.t === "error" && msg.code === "client_update") return;
+    // A refused map choice or start: the host is on the lobby or results panel, where HUD hints do
+    // not show, so the panel says why (review of PR #23).
+    const refusal = msg.t === "error" ? mapRefusalText(msg.code, msg.params) : null;
+    if (refusal && this.room && (this.room.phase === "lobby" || this.room.phase === "results")) {
+      this.mapStatus = refusal;
+      this.renderPanels();
       return;
     }
     if (msg.t === "welcome") {
@@ -421,6 +448,7 @@ export class RoomSession {
 
   private setRoom(room: RoomView): void {
     const prevPhase = this.room?.phase;
+    if (room.phase !== prevPhase) this.mapStatus = null;
     if (room.phase !== prevPhase) this.app.onPhase(room.phase);
     const prevRole = this.room?.self.role;
     // Host migration (redesign-game-ui D4.6): controls follow `host`; everyone sees who it is now.
@@ -452,6 +480,8 @@ export class RoomSession {
   /** Art loading for the lobby bar and the in-round notice (D4.7, D12); one shared load. */
   private watchArt(room: RoomView): void {
     if (!room.level || this.art !== undefined) return;
+    // Only for a resolved round, or a pack already loaded: the lobby never starts a download (add-map-choice D4).
+    if (room.phase !== "hiding" && room.phase !== "seeking" && !artLoaded()) return;
     this.art = 0;
     const g = this.ensureGame();
     g.artStatus = 0;
@@ -497,9 +527,15 @@ export class RoomSession {
         this.soloChange = false;
         this.renderPanels();
       },
-      start: async ({ role, bots, difficulty }) => {
+      // The maps this room offers (add-map-choice D5). A player-range or bot reason depends on the
+      // roster, which these settings change, so the server checks the map with the new roster.
+      maps: (room.maps ?? []).filter((m) => m.reason !== "unknown" && m.reason !== "client_support").map((m) => m.id),
+      // The room's current choice, not the remembered one: unchanged, it is not sent at all.
+      ...(room.nextLevel ? { map: room.nextLevel } : {}),
+      start: async ({ role, bots, difficulty, map }) => {
         const mode = role === "seeker" ? { seekerMode: "me" as const, botsSeek: false } : role === "mouse" ? { seekerMode: "notMe" as const, botsSeek: true } : { seekerMode: "rotate" as const, botsSeek: true };
-        this.socket.send({ v: 2, t: "nextRound", settings: { bots, difficulty, ...mode } });
+        const level = offersMapChoice(room) && map !== room.nextLevel ? { level: map } : {};
+        this.sendFromPanel({ v: 2, t: "nextRound", settings: { bots, difficulty, ...mode, ...level } });
         close();
         this.soloChange = false;
         return null;
@@ -508,6 +544,15 @@ export class RoomSession {
   }
 
   private soloChange = false;
+
+  /** A host action from the lobby or results panel: the previous refusal no longer applies. */
+  private sendFromPanel(m: ClientMsg): void {
+    if (this.mapStatus) {
+      this.mapStatus = null;
+      this.renderPanels();
+    }
+    this.socket.send(m);
+  }
 
   private renderPanels(): void {
     const room = this.room;
@@ -521,8 +566,9 @@ export class RoomSession {
       const nav = navigator as Navigator & { share?: (d: ShareData) => Promise<void> };
       renderLobby(this.panel, room, {
         ...(typeof nav.share === "function" ? { share: () => void nav.share!({ title: t("app.title"), url: link }).catch(() => {}) } : {}),
-        start: () => this.socket.send({ v: 2, t: "start" }),
-        send: (m) => this.socket.send(m),
+        start: () => this.sendFromPanel({ v: 2, t: "start" }),
+        send: (m) => this.sendFromPanel(m),
+        status: this.mapStatus,
         copyLink: async () => {
           try {
             await navigator.clipboard.writeText(`${location.origin}/${room.code}`);
@@ -543,9 +589,10 @@ export class RoomSession {
     } else if (room.phase === "results") {
       this.panel.hidden = false;
       const handlers: ResultsHandlers = {
-        next: () => this.socket.send({ v: 2, t: "nextRound" }),
-        lobby: () => this.socket.send({ v: 2, t: "toLobby" }),
-        send: (m) => this.socket.send(m),
+        next: () => this.sendFromPanel({ v: 2, t: "nextRound" }),
+        lobby: () => this.sendFromPanel({ v: 2, t: "toLobby" }),
+        send: (m) => this.sendFromPanel(m),
+        status: this.mapStatus,
         changeSettings: () => this.showSoloChange(),
         ...(this.opts.resultsExtra ? { extra: (r: RoomView) => this.opts.resultsExtra!(r, (m) => this.socket.send(m)) } : {}),
       };
@@ -571,6 +618,7 @@ export class RoomSession {
     this.stopPause?.();
     this.stopPause = renderPause(this.pause, {
       touch: g?.touchMode ?? false,
+      ...(this.room && offersMapChoice(this.room) ? { map: mapName(this.room.level) } : {}),
       role: () => this.room?.self.role ?? "none",
       secondsLeft: () => (this.room?.phaseEndsAt ? Math.max(0, Math.ceil((this.room.phaseEndsAt - this.socket.clock.serverNow()) / 1000)) : null),
       resume: () => this.closePause(true),
@@ -603,6 +651,12 @@ export class RoomSession {
     if (state === "failed" && !this.joined) {
       this.cb.onJoinError?.("network");
       return;
+    }
+    // A fresh join refused for a missing map feature settles the join form with the reason; the
+    // reload card below offers the way out (a rejoin shows only the card).
+    if (state === "update" && !this.joined) {
+      this.cb.onJoinError?.("client_update");
+      clear(this.panel); // the «getting back in» card of a rejoin: no welcome will come
     }
     if (state === "expired") {
       // Our slot is gone: back to the join form for this room, with a notice.

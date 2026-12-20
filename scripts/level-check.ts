@@ -3,8 +3,7 @@
 // report, and checks the committed contract stamp. `--write` regenerates the stamp module after a
 // green run; `--json <file>` writes the report; `--level <id>` checks one level; `--tiers S` or
 // `--tiers M,L,LG` checks only those tiers.
-import { createHash } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { CONTRACT_VERSION, levelHash, physicsHash, type ContractStamp } from "../src/shared/level/hash";
 import { KITCHEN_PILOT, KITCHEN_PILOT_LIMITS } from "../src/shared/level/kitchen-pilot";
 import { KITCHEN_PILOT_STAMP } from "../src/shared/level/kitchen-pilot.stamp";
@@ -15,26 +14,18 @@ import { HALT } from "../src/shared/level/halt";
 import { HALT_STAMP } from "../src/shared/level/halt.stamp";
 import { TIER_IDS, type LevelDef, type TierId } from "../src/shared/level/types";
 import { fileURLToPath } from "node:url";
+import { sourceHash } from "./stamp-sources.mjs";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const path = (rel: string) => ROOT + rel;
 
-/** Sources whose behaviour the stamp vouches for. */
-export const STAMP_SOURCES = [
-  "src/shared/physics.ts",
-  "src/shared/los.ts",
-  "src/shared/constants.ts",
-  "src/shared/level/compile.ts",
-  "src/shared/level/broadphase.ts",
-  "src/shared/level/freespace.ts",
-  "src/shared/level/validate.ts",
-  "src/shared/level/walk.ts",
-];
-
-export function sourcesHash(): string {
-  const h = createHash("sha256");
-  for (const f of STAMP_SOURCES) h.update(f + "\0" + readFileSync(path(f), "utf8").replace(/\r\n/g, "\n") + "\0");
-  return h.digest("hex");
+/**
+ * The sources a map's stamp vouches for: its manifest from the import graph (the shared validator,
+ * compiler, physics, walker, disguise, line of sight, cheese and constants, plus the map's own
+ * module graph; scripts/stamp-sources.mjs, add-map-choice D3).
+ */
+export function sourcesHash(levelId: string): string {
+  return sourceHash(levelId);
 }
 
 /** Every shipped level with its limits and its committed stamp module. */
@@ -81,7 +72,7 @@ async function main(): Promise<void> {
       console.log(`${t.tier} | ${t.boxes} | ${t.compileMs.toFixed(2)} | ${t.physicsMs.toFixed(0)} | ${t.rulesMs.toFixed(0)} | ${m.cells.mouse}/${m.cells.seeker} | ${m.hiderSamples} | ${m.sweepsTested} | ${carry}`);
     }
     for (const i of report.issues) console.log(`ERROR [${def.id} ${i.tier ?? "-"}] ${i.check}: ${i.message}`);
-    const stamp: ContractStamp = { contract: CONTRACT_VERSION, level: await levelHash(def), physics: await physicsHash(), sources: sourcesHash() };
+    const stamp: ContractStamp = { contract: CONTRACT_VERSION, level: await levelHash(def), physics: await physicsHash(), sources: sourcesHash(def.id) };
     json.push({ level: def.id, totalMs, stamp, ...report });
     if (report.issues.length) {
       console.error(`level:check failed for ${def.id} with ${report.issues.length} issue(s)`);

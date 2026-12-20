@@ -9,8 +9,10 @@ import type { PrankAnim } from "./volatile";
 // ---- Client → server ---------------------------------------------------------------------
 export type ClientMsg =
   /** `build`: the client's build id (build-version-refresh); optional, older clients omit it. */
-  | { v: 2; t: "join"; name: string; color: number; ticket?: string; build?: string }
-  | { v: 2; t: "rejoin"; token: string; build?: string }
+  | { v: 2; t: "join"; name: string; color: number; ticket?: string; build?: string; features?: string[] }
+  | { v: 2; t: "rejoin"; token: string; build?: string; features?: string[] }
+  /** Host, lobby or results (add-map-choice D2): the next round's map, a level id or "random". */
+  | { v: 2; t: "setLevel"; level: string }
   | { v: 2; t: "setProfile"; name?: string; color?: number }
   | { v: 2; t: "start" }
   | { v: 2; t: "nextRound"; settings?: BotSettings }
@@ -103,6 +105,12 @@ export interface BotsView {
   readyAt: number;
 }
 
+/** A map in the lobby map row (add-map-choice D5). */
+export interface MapChoiceView {
+  id: string;
+  reason?: "unknown" | "range" | "client_support" | "bots";
+}
+
 export interface RoomView {
   code: string;
   /** Compiled level id (absent = the MVP house) and the round's tier. */
@@ -120,6 +128,10 @@ export interface RoomView {
   players: PlayerInfo[];
   results: Results | null;
   ticketLive: boolean;
+  /** The map chosen for the next round: a level id or "random" (add-map-choice). */
+  nextLevel?: string;
+  /** Each choosable map, with why the players connected now could not play it next (absent: playable). */
+  maps?: MapChoiceView[];
   /** Bot settings (absent on servers without bots). */
   bots?: BotsView;
   self: SelfView;
@@ -152,6 +164,12 @@ export type ErrorCode =
   | "bots_reserved"
   /** `nextRound` settings were rejected as a whole (nothing changed). */
   | "settings_invalid"
+  /** A map choice refused (add-map-choice D2); `params.reason`: not_host, unknown, range, client_support. */
+  | "level_refused"
+  /** No map can start the round; `params.reason`: no_map_for_players, no_map_for_clients, no_map_for_bots. */
+  | "no_map"
+  /** This client lacks a feature the round in play needs: update and reload. */
+  | "client_update"
   | DisguiseNoticeCode
   | "prank_cooldown"
   | "prank_room_cooldown"
@@ -232,13 +250,18 @@ export function parseBotSettings(raw: unknown): BotSettings | null {
   if (o.difficulty !== undefined && !difficulty(o.difficulty)) return null;
   if (o.seekerMode !== undefined && !seekerMode(o.seekerMode)) return null;
   if (o.botsSeek !== undefined && typeof o.botsSeek !== "boolean") return null;
+  if (o.level !== undefined && !(str(o.level, 32) && o.level.length > 0)) return null;
   return {
     ...(o.bots !== undefined ? { bots: o.bots as number } : {}),
     ...(o.difficulty !== undefined ? { difficulty: o.difficulty as BotDifficulty } : {}),
     ...(o.seekerMode !== undefined ? { seekerMode: o.seekerMode as SeekerMode } : {}),
     ...(o.botsSeek !== undefined ? { botsSeek: o.botsSeek as boolean } : {}),
+    ...(o.level !== undefined ? { level: o.level as string } : {}),
   };
 }
+
+/** Client map features (add-map-choice D2): at most 16 short names. */
+const features = (x: unknown): x is string[] => Array.isArray(x) && x.length <= 16 && x.every((f) => str(f, 32) && f.length > 0);
 
 const item = (x: unknown): x is ItemKind => typeof x === "string" && (ITEM_KINDS as readonly string[]).includes(x);
 
@@ -261,10 +284,24 @@ export function parseClientMsg(raw: unknown): ParseResult {
     case "join":
       if (!str(o.name, 64) || !num(o.color) || (o.ticket !== undefined && !str(o.ticket, 128))) return bad;
       if (o.build !== undefined && !str(o.build, 40)) return bad;
-      return ok({ v: 2, t: "join", name: o.name, color: o.color, ...(o.ticket !== undefined ? { ticket: o.ticket as string } : {}), ...(o.build !== undefined ? { build: o.build as string } : {}) });
+      if (o.features !== undefined && !features(o.features)) return bad;
+      return ok({
+        v: 2,
+        t: "join",
+        name: o.name,
+        color: o.color,
+        ...(o.ticket !== undefined ? { ticket: o.ticket as string } : {}),
+        ...(o.build !== undefined ? { build: o.build as string } : {}),
+        ...(o.features !== undefined ? { features: [...(o.features as string[])] } : {}),
+      });
     case "rejoin":
       if (o.build !== undefined && !str(o.build, 40)) return bad;
-      return str(o.token, 128) && o.token.length > 0 ? ok({ v: 2, t: "rejoin", token: o.token, ...(o.build !== undefined ? { build: o.build as string } : {}) }) : bad;
+      if (o.features !== undefined && !features(o.features)) return bad;
+      return str(o.token, 128) && o.token.length > 0
+        ? ok({ v: 2, t: "rejoin", token: o.token, ...(o.build !== undefined ? { build: o.build as string } : {}), ...(o.features !== undefined ? { features: [...(o.features as string[])] } : {}) })
+        : bad;
+    case "setLevel":
+      return str(o.level, 32) && o.level.length > 0 ? ok({ v: 2, t: "setLevel", level: o.level }) : bad;
     case "setProfile":
       if ((o.name !== undefined && !str(o.name, 64)) || (o.color !== undefined && !num(o.color))) return bad;
       return ok({ v: 2, t: "setProfile", ...(o.name !== undefined ? { name: o.name as string } : {}), ...(o.color !== undefined ? { color: o.color as number } : {}) });

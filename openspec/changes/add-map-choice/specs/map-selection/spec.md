@@ -45,7 +45,11 @@ the current map and the next one.
 
 #### Scenario: An old client joins a running round
 - **WHEN** a client without support for the current round's map joins or rejoins mid-round
-- **THEN** the client is asked to update and reload, and the round continues unchanged
+- **THEN** the client is asked to update and reload, keeps its seat for after the reload, does not keep retrying, and the round continues unchanged
+
+#### Scenario: A disabled map on a phone
+- **WHEN** a map cannot be played by the players connected now
+- **THEN** its reason is shown as text under the map row, not only on hover
 
 ### Requirement: The round start settles the map first
 At round start the server SHALL settle the map together with the players who enter the round
@@ -62,7 +66,7 @@ longer eligible, the round SHALL play the default map and the lobby SHALL show w
 
 #### Scenario: No map fits
 - **WHEN** neither the chosen map nor the default map can be played by the entrants (for example, bots are present and no map is ready for them)
-- **THEN** the round does not start, and the lobby shows the reason to the host
+- **THEN** the round does not start, and the lobby or results panel shows the reason to the host
 
 ### Requirement: Random map
 When «Random» is chosen, the server SHALL pick the map at each round start among the eligible
@@ -70,6 +74,10 @@ maps other than the last round's map whenever another eligible map exists, and S
 map to everyone when the round starts. «Random» SHALL stay chosen for the following
 rounds. Each map SHALL alternate its own large-round tiers (L and LG) by its own count of large
 rounds, so «Random» never pins a map to one of them.
+
+#### Scenario: Random in a room stored before map choice
+- **WHEN** a room that already played the house before this change chooses «Random» with two maps eligible
+- **THEN** the next round plays the other map
 
 #### Scenario: Two random rounds
 - **WHEN** «Random» is chosen, two maps are eligible and the last round played the house
@@ -87,6 +95,22 @@ start a solo game; «Random» in solo SHALL pick only maps on which bots can run
 #### Scenario: Solo on a map without bot readiness
 - **WHEN** a player starts solo on a map whose check result does not match what the server runs
 - **THEN** solo does not start, the panel names the map as unavailable, and the other maps stay available
+
+#### Scenario: Only one map is ready for bots
+- **WHEN** bots can run only on a map that is not the default
+- **THEN** the solo panel starts on that map, even though it shows no map choice
+
+#### Scenario: A map that is not offered
+- **WHEN** a solo request names a map that is not public on a production server
+- **THEN** solo does not start, and the reply names the refused map
+
+### Requirement: Bots run only on a ready map
+Bots SHALL act in a round only when the round's own map passed its checks on this server, also in
+a round restored from storage while another map passed.
+
+#### Scenario: A restored round on a failed map
+- **WHEN** a round with bots is restored on a map that no longer passes its checks, and another map passes
+- **THEN** the bots in that round do not act, and the next round settles a map whose checks pass
 
 ### Requirement: Every shipped map passes its own checks
 Each shipped map SHALL have its own committed level check result, bound to the exact physics and

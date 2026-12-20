@@ -8,7 +8,7 @@ import { t, type MessageKey } from "../../i18n";
 import { clear, colorHex, h } from "../dom";
 import { icon } from "../icons";
 import { iconButton } from "./common";
-import { botControls } from "../panels";
+import { botControls, mapRow } from "../panels";
 
 export interface LobbyHandlers {
   start(): void;
@@ -17,6 +17,8 @@ export interface LobbyHandlers {
   share?: () => void;
   /** Host bot settings (setBots / setSeekerMode, add-solo-bots D11). */
   send?(msg: ClientMsg): void;
+  /** Why the last map choice or start was refused (add-map-choice), shown by the start button. */
+  status?: string | null;
 }
 
 export { displayName } from "../panels";
@@ -77,10 +79,12 @@ export function renderLobby(root: HTMLElement, room: RoomView, handlers: LobbyHa
         { class: "lobby-players" },
         h("h2", { class: "list-head" }, h("span", { text: t("lobby.players") }), h("span", { class: "muted count", text: `${room.players.length}/${ROOM.maxPlayers}` })),
         list,
+        mapRow(room, handlers.send),
         handlers.send ? botControls(room, handlers.send) : null,
         h(
           "div",
           { class: "lobby-foot" },
+          handlers.status ? h("p", { class: "caption panel-status", role: "alert", text: handlers.status }) : null,
           reason ? h("p", { class: "caption", id: "lobby-reason", text: reason }) : null,
           isHost && room.bots?.available && connected < ROOM.recommendedPlayers ? h("p", { class: "caption", text: t("bots.offer") }) : null,
           isHost

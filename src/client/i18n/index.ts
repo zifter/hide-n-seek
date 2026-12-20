@@ -65,6 +65,11 @@ export function t(key: MessageKey, params?: Record<string, string | number>, lan
   return s;
 }
 
+/** Whether `key` is a known message key. */
+export function hasMessage(key: string): key is MessageKey {
+  return key in en;
+}
+
 /** Renders a server notice code (e.g. "left") as "notice.left". Unknown codes render nothing. */
 export function tNotice(code: string, params?: Record<string, string | number>, lang: Lang = current): string {
   const key = `notice.${code}` as MessageKey;
