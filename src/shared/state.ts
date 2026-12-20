@@ -185,6 +185,11 @@ export interface RoomState {
   level?: string;
   /** The map chosen for the next round: a level id or "random" (add-map-choice D2); absent = the default map. */
   nextLevel?: string;
+  /**
+   * Development Workers only (the stress harness of add-halt-s-tier 3.2): every round plays this
+   * tier whatever the player count. Never set in production.
+   */
+  devTier?: "S" | "M" | "L" | "LG";
   /** The map the last round started on (Random avoids it when another map is eligible). */
   lastLevel?: string;
   /** Large rounds (9-10 players) played per map, for that map's own L/LG alternation. */

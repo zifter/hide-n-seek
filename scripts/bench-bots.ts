@@ -3,10 +3,14 @@
 // humans' `move` messages through handle(), timer fires, the engine tick (advance, settling, bots,
 // snapshot building) and the serialization of every outgoing message (the send). Runs 1 human + 9
 // bots (5 seeds per human role) and 10 humans on a bot level (the kitchen pilot by default), and
-// prints both. `--level <id>` picks the level; `--json <file>` writes the numbers.
+// prints both. `--level <id>` picks the level; `--tier <S|M|L|LG>` forces the tier of every round;
+// `--json <file>` writes the numbers.
 import { writeFileSync } from "node:fs";
 import { mulberry32 } from "../src/shared/rng";
 import { RoomEngine } from "../src/worker/engine";
+// The simulated humans declare what the real client supports (the halt needs "belt"), or map
+// choice would quietly play the default house instead.
+import { CLIENT_FEATURES } from "../src/client/net/client-features";
 
 const q = (a: number[], f: number) => {
   const s = [...a].sort((x, y) => x - y);
@@ -28,25 +32,36 @@ const LEVEL = (() => {
   return i > 0 ? process.argv[i + 1]! : "kitchen-pilot";
 })();
 
+/** `--tier S`: every round plays that tier (the stress harness of add-halt-s-tier 3.2). */
+const TIER = (() => {
+  const i = process.argv.indexOf("--tier");
+  const t = i > 0 ? process.argv[i + 1] : undefined;
+  return t === "S" || t === "M" || t === "L" || t === "LG" ? t : undefined;
+})();
+
+const played = new Set<string>();
+
 const BOT_STAGES = ["percepts", "planning", "brains", "intents"] as const;
 
 function runOnce(kind: "mouse" | "seeker" | "humans", seed: number): Run {
-  const e = new RoomEngine({ random: mulberry32(seed) });
+  const e = new RoomEngine({ random: mulberry32(seed), ...(TIER ? { forceTier: TIER } : {}) });
   let t = 1_000_000;
   const humans: string[] = [];
   if (kind === "humans") {
     e.create("BNCH", t, "th", { level: LEVEL });
     for (let i = 0; i < 10; i++) {
-      const j = e.join(t, { v: 2, t: "join", name: `h${i}`, color: i }, `tok${i}`, i === 0 ? "th" : null);
+      const j = e.join(t, { v: 2, t: "join", name: `h${i}`, color: i, features: [...CLIENT_FEATURES] }, `tok${i}`, i === 0 ? "th" : null);
       if (j.ok) humans.push(j.playerId);
     }
     e.handle(t, humans[0]!, { v: 2, t: "start" });
   } else {
     e.create("BNCH", t, "th", { level: LEVEL, setup: { bots: 9, difficulty: "normal", role: kind, start: true } });
-    const j = e.join(t, { v: 2, t: "join", name: "Human", color: 0 }, "tok", "th");
+    const j = e.join(t, { v: 2, t: "join", name: "Human", color: 0, features: [...CLIENT_FEATURES] }, "tok", "th");
     if (j.ok) humans.push(j.playerId);
   }
   e.drain();
+  // The level and tier actually played (a map the clients cannot play falls back to the default).
+  played.add(`${e.state?.level} ${e.state?.round?.tier}`);
   e.resetTimings();
   const tickMs: number[] = [];
   const botMs: number[] = [];
@@ -75,7 +90,7 @@ function runOnce(kind: "mouse" | "seeker" | "humans", seed: number): Run {
 
 const runs: Run[] = [];
 for (const kind of ["mouse", "seeker", "humans"] as const) for (const seed of [1, 2, 3, 4, 5]) runs.push(runOnce(kind, seed));
-console.log(`level ${LEVEL}`);
+console.log(`level ${LEVEL}${TIER ? ` (forced tier ${TIER})` : ""}; played: ${[...played].join(", ")}`);
 console.log("run | seed | ticks | outcome | tick median ms | tick p99 ms | bots median ms | sent KB per tick");
 for (const r of runs) console.log(`${r.label} | ${r.seed} | ${r.ticks} | ${r.outcome} | ${q(r.tickMs, 0.5).toFixed(3)} | ${q(r.tickMs, 0.99).toFixed(3)} | ${q(r.botMs, 0.5).toFixed(3)} | ${(r.sendBytes / r.ticks / 1024).toFixed(1)}`);
 const summary: Record<string, { ticks: number; tickMedian: number; tickP99: number; tickMax: number; botsMedian: number; botsP99: number; cpuPer240s: number }> = {};

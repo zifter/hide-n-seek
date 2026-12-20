@@ -80,6 +80,8 @@ export interface CreateOptions {
   /** The first round's map choice: a level id or "random" (solo creation; default: `level`). */
   nextLevel?: string;
   setup?: RoomSetup;
+  /** Development Workers only: every round plays this tier (the stress harness, add-halt-s-tier 3.2). */
+  devTier?: TierId;
 }
 
 /** Cute mouse names for bots, localized on the client as `bot.name.N` (owner decision). */
@@ -172,6 +174,7 @@ export class RoomEngine {
     if (opts.nextLevel && (opts.nextLevel === RANDOM_LEVEL || isLevelId(opts.nextLevel))) this.state.nextLevel = opts.nextLevel;
     if (this.state.nextLevel === RANDOM_LEVEL) this.mapRngOf(this.state);
     if (opts.setup) this.state.setup = opts.setup;
+    if (opts.devTier) this.state.devTier = opts.devTier;
     this.vol = newVolatile();
     this.bots.reset();
     return true;
@@ -965,7 +968,7 @@ export class RoomEngine {
       const players = s.round!.hiderOrder.length + 1;
       const large = s.largeRounds?.[level] ?? 0;
       s.level = level;
-      s.round!.tier = this.forceTier ?? tierFor(level, players, large);
+      s.round!.tier = this.forceTier ?? s.devTier ?? tierFor(level, players, large);
       if (isLargeRound(level, players)) (s.largeRounds ??= {})[level] = large + 1;
       if (pick.drew) s.mapRng!.draws++;
       s.lastLevel = level;

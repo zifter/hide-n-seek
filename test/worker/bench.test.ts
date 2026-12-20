@@ -143,11 +143,11 @@ function report(r: Result): void {
   );
 }
 
-async function soloRoom(role: "mouse" | "seeker"): Promise<{ code: string; close: () => void }> {
-  const res = await exports.default.fetch(`${ORIGIN}/api/rooms`, { method: "POST", headers: { Origin: ORIGIN, "Content-Type": "application/json" }, body: JSON.stringify({ solo: { role, bots: 9, difficulty: "normal" } }) });
+async function soloRoom(role: "mouse" | "seeker", extra: { level?: string; tier?: string; features?: string[] } = {}): Promise<{ code: string; close: () => void }> {
+  const res = await exports.default.fetch(`${ORIGIN}/api/rooms`, { method: "POST", headers: { Origin: ORIGIN, "Content-Type": "application/json" }, body: JSON.stringify({ solo: { role, bots: 9, difficulty: "normal" }, ...extra }) });
   const { code, hostTicket } = (await res.json()) as { code: string; hostTicket: string };
   const c = await connect(code);
-  c.send({ t: "join", name: "Bench", color: 0, ticket: hostTicket });
+  c.send({ t: "join", name: "Bench", color: 0, ticket: hostTicket, ...(extra.features ? { features: extra.features } : {}) });
   await c.wait("welcome");
   return { code, close: () => c.ws.close() };
 }
@@ -211,5 +211,19 @@ describe("full-loop DO benchmark (add-solo-bots 1.8, review findings 7 and 4)", 
     expect(people.outcome).toBe(bots.outcome);
     for (const k of new Set([...Object.keys(bots.writes), ...Object.keys(people.writes)])) expect(bots.writes[k] ?? 0, k).toBeLessThanOrEqual(people.writes[k] ?? 0);
     expect(bots.writes.ckpt).toBe(people.writes.ckpt);
+  }, 240_000);
+
+  it("the halt's tier S with 10 players (add-halt-s-tier 3.3): the stress harness room, whole onTick timed", async () => {
+    const room = await soloRoom("mouse", { level: "halt", tier: "S", features: ["belt"] });
+    const stub = env.ROOMS.get(env.ROOMS.idFromName(room.code));
+    const played = await runInDurableObject(stub, (r: Room) => ({ level: r.engine.state!.level, tier: r.engine.state!.round?.tier, players: r.engine.state!.players.length }));
+    expect(played).toEqual({ level: "halt", tier: "S", players: 10 });
+    const r = await play(room.code, "halt S: 1 human (mouse) + 9 bots");
+    room.close();
+    report(r);
+    expect(r.ticks).toBeGreaterThan(300);
+    expect(r.t.onTick.count).toBe(r.ticks);
+    expect(r.t.onTick.p99Ms).toBeLessThan(12);
+    expect(r.handled).toBe(r.sent);
   }, 240_000);
 });

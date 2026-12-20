@@ -94,6 +94,10 @@ async function createRoom(request: Request, env: Env): Promise<Response> {
       opts.level = want;
     }
     opts.setup = solo;
+    // The stress harness (add-halt-s-tier 3.2): a development Worker may force the tier of a solo
+    // room (`?tier=S` in the dev client), so 10 players can play tier S on a reference phone.
+    const tier = (body as { tier?: unknown } | null)?.tier;
+    if (dev && (tier === "S" || tier === "M" || tier === "L" || tier === "LG")) opts.devTier = tier;
   }
   for (let i = 0; i < ROOM.createRetries; i++) {
     const code = generateRoomCode();

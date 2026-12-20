@@ -22,9 +22,9 @@ export type CreateError = { error: "rate_limited" | "network" | "generic" | "bot
  * offer is refused. The body carries this client's map features. A refusal for one map names it
  * (`level`), so the solo panel can say which map bots cannot play.
  */
-export async function createRoom(solo?: SoloRequest, level?: string | null): Promise<{ code: string; hostTicket: string } | CreateError> {
+export async function createRoom(solo?: SoloRequest, level?: string | null, tier?: string | null): Promise<{ code: string; hostTicket: string } | CreateError> {
   try {
-    const body = { solo, ...(level ? { level } : {}), features: [...CLIENT_FEATURES] };
+    const body = { solo, ...(level ? { level } : {}), ...(tier ? { tier } : {}), features: [...CLIENT_FEATURES] };
     const res = solo ? await fetch("/api/rooms", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }) : await fetch("/api/rooms", { method: "POST" });
     if (res.status === 429) return { error: "rate_limited" };
     const failed = async (error: CreateError["error"]): Promise<CreateError> => {

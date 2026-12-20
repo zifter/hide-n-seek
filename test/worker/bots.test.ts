@@ -52,6 +52,25 @@ describe("solo and dev bot rooms (add-solo-bots 1.3, D12)", () => {
     expect(rs.room.players.filter((p) => p.bot).map((p) => p.bot)).toEqual(["bot.name.1", "bot.name.2", "bot.name.3", "bot.name.4"]);
   });
 
+  it("the dev stress harness forces a solo room's tier (?tier=S, add-halt-s-tier 3.2); production ignores it", async () => {
+    const res = await createSolo({ solo: { role: "mouse", bots: 9, difficulty: "normal" }, level: "halt", tier: "S", features: ["belt"] });
+    expect(res.status).toBe(200);
+    const { code, hostTicket } = (await res.json()) as { code: string; hostTicket: string };
+    const c = await connect(code);
+    c.send({ t: "join", name: "Me", color: 0, ticket: hostTicket, features: ["belt"] });
+    await c.wait("welcome");
+    await c.wait("phase");
+    const st = await inRoom(code, (r) => ({ level: r.engine.state!.level, devTier: r.engine.state!.devTier, tier: r.engine.state!.round?.tier, players: r.engine.state!.players.length }));
+    expect(st).toEqual({ level: "halt", devTier: "S", tier: "S", players: 10 });
+    c.ws.close();
+    // Production: the field is ignored (and the private halt is not offered at all).
+    const prodEnv = { ...env, DEV: undefined } as unknown as Env;
+    const p = await worker.fetch(new Request(`${ORIGIN}/api/rooms`, { method: "POST", headers: { Origin: ORIGIN, "Content-Type": "application/json" }, body: JSON.stringify({ solo: { role: "mouse", bots: 9, difficulty: "normal" }, tier: "S" }) }), prodEnv);
+    expect(p.status).toBe(200);
+    const code2 = ((await p.json()) as { code: string }).code;
+    expect(await inRoom(code2, (r) => r.engine.state!.devTier)).toBeUndefined();
+  });
+
   it("a development Worker starts a room on another shipped level when asked, refuses an unknown one, and plays the default house without one", async () => {
     // The test bindings set DEV=1: the dev `?level=` override is honoured (kitchen pilot here).
     const res = await createSolo({ solo: { role: "seeker", bots: 3, difficulty: "normal" }, level: "kitchen-pilot" });

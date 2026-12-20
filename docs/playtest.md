@@ -207,3 +207,106 @@ see each bot's role, state, path and what it sees (dev builds only).
 6. **Host controls** in the lobby and on the results screen: bots −/+, difficulty, who seeks, bots
    seek too; a quick double tap is rejected politely ("too fast").
 7. Fun per difficulty (1-5) for both roles, with notes. Record the results in the PR.
+
+## The Branch-Line Halt, tier S (add-halt-s-tier 3.2 and 3.4)
+
+The halt is private: only a development server offers it. Measure it **dressed**, after the art
+(PR #25, `add-halt-art`) is merged; gray-box numbers are not representative.
+
+### Setup
+
+```sh
+git pull && npm ci
+npm run dev -- --host          # phones on the same Wi-Fi open http://<LAN-IP>:5173
+```
+
+- First run: `.dev.vars` gets your LAN addresses (delete it and restart if the IP changes).
+- **Stress harness URL** (one phone, 10 players in tier S): `http://<LAN-IP>:5173/?level=halt&tier=S&debug=1`
+  → **Practice with bots** → Mouse, **9 bots**, Normal → Start.
+  - `level=halt` picks the map.
+  - `tier=S` makes every round tier S, whatever the player count. A 10-player room would otherwise
+    play tier L.
+  - `debug=1` enables the developer tools.
+
+  The `level` and `tier` parameters work on development servers only.
+- In the round: Pause → Developer → **Show FPS** and **Show graphics stats**.
+- Logging: on Android, Chrome remote debugging (`chrome://inspect`) with the Memory panel. On the
+  iPhone, Safari Web Inspector → Timelines → Memory. In the console of either,
+  `window.__nooksDebug.hudStats()` gives the maximum whole-frame time per frame tag, and
+  `window.__nooksDebug.stats()` gives the draw calls, triangles and GPU bytes.
+
+### 3.2 Reference phones
+
+Devices: a **Galaxy A52**-class Android (Snapdragon 720G, Chrome) and an **iPhone 11** (Safari). On
+each, at quality **Medium** and then **Low**:
+
+1. Start the stress-harness room as above and play as the mouse. Ride the parcel belt, run through
+   the hall, the café and the corridor, and use the ticket hatch.
+2. Play at least **180 s** from the round start: one round is 30 s of hiding and 120 s of seeking, so
+   continue into the second round.
+3. Every 10 s note the frame median and the share of frames over 50 ms (Show FPS), plus the draw
+   calls and triangles (stats).
+4. Record the tab memory at minute 1 (the median of 50-70 s) and at minute 3 (170-190 s).
+5. Note any hitch right after a round starts: the maximum frame time from `hudStats()` in the first
+   10 s of each round.
+6. Then one round as the **cat**, at Medium only.
+
+| Device | Quality | Role | Frame median (fps) / > 50 ms | Max frame in the first 10 s of a round | Draw calls / triangles | Memory min-1 / min-3 | Notes |
+|---|---|---|---|---|---|---|---|
+| Galaxy A52 class | Medium | mouse | _to measure_ | | | | |
+| Galaxy A52 class | Low | mouse | _to measure_ | | | | |
+| Galaxy A52 class | Medium | cat | _to measure_ | | | | |
+| iPhone 11 | Medium | mouse | _to measure_ | | | | |
+| iPhone 11 | Low | mouse | _to measure_ | | | | |
+| iPhone 11 | Medium | cat | _to measure_ | | | | |
+
+To pass, at Medium on both phones:
+- a median of 30 fps or more;
+- fewer than 5% of frames over 50 ms;
+- no frame over 200 ms after a round starts;
+- memory growth from minute 1 to minute 3 of at most 10%.
+
+Already measured without a phone (add-halt-s-tier 3.3):
+- **Server tick on the halt's S tier with 10 players:**
+  - `npm run bench:bots -- --level halt --tier S`: p99 0.51 ms;
+  - the Workers-runtime benchmark (`test/worker/bench.test.ts`): `onTick` p99 1.0 ms, against the
+    12 ms budget.
+- **CI:** each of the halt's four level jobs takes 2-3.5 min.
+
+### 3.4 Playtest
+
+Who and what:
+- **People:** 3-5 players (tier S is for 2-5), at least one on a phone (touch) and one on desktop.
+  If fewer people come, fill the room with bots.
+- **Room:** on the development server, the host creates a room with friends. In the lobby map row
+  they pick **Branch-Line Halt** («Полустанок»). It is offered only on a development server, and
+  only to clients that support the belt: every current client does.
+- **Rounds:** at least 3 rounds in each role per person, about 45 minutes.
+
+Record, per round:
+- **Camping:** can the cat camp the staff corridor (three doors: ticket office, hall, kitchen),
+  or does a mouse always get round?
+- **Reading the way home on a phone:** do mice find the two holes (the platform west end and behind
+  the range in the café kitchen) without help? How long does a first carry take?
+- **The belt:**
+  - riding it west;
+  - walking against it;
+  - jumping on and off;
+  - carrying cheese on it;
+  - any rubber-banding or snap-back (a position correction) while on or near it;
+  - whether the cat on a phone can walk both walkways beside it with the joystick (touch
+    steering).
+- **Routes and spots:**
+  - the ticket hatch behind the clerk's desk and the café pass gap (mouse only);
+  - the timetable shelf by the crate steps, and the stove's warming shelf;
+  - hide spots never found, or found every time;
+  - times to the first and the last catch.
+- **Readability of the night look:** light per room, the stove and the counter as landmarks, the
+  belt's direction.
+- **Fun**, for both roles, in a sentence.
+
+| Round | Players (phones) | Seeker | Caught / delivered | First / last catch | Corridor camped? | Belt issues | Notes |
+|---|---|---|---|---|---|---|---|
+| 1 | | | | | | | |
+| 2 | | | | | | | |
+| 3 | | | | | | | |

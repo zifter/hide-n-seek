@@ -39,7 +39,9 @@ Phase 2 of 5. Needs `add-map-choice` (phase 1). The concept and sketches are don
 
 - [ ] 3.1 The S art (D8, the list in `art-needs.md`; 3D artist) with night lighting, the belt arrows and the home cues; verify the art pack checks and `npm run size:check` (the halt pack within its budget)
 - [ ] 3.2 A private stress harness forcing tier S with 10 players for 180 s (the engine's `forceTier` option exists; the 9-hider spawn test uses it); phone budget on the Galaxy A52 and the iPhone 11 under it (dressed S); verify the report: 30 fps median or more, fewer than 5% of frames over 50 ms, no stall over 200 ms, memory recorded
-- [ ] 3.3 Server and CI budgets; verify the full-loop benchmark on the halt S (onTick p99 under 12 ms) and the CI log (the halt S job under 60 minutes)
+  - Harness done: `?level=halt&tier=S` on a development server (the dev-only `tier` in the solo creation body, room state `devTier`; production ignores it, `test/worker/bots.test.ts`), and `bench:bots --tier`. The phone measurement waits for the dressed S (PR #25); the procedure, the devices and the table are in `docs/playtest.md` (The Branch-Line Halt, tier S).
+- [x] 3.3 Server and CI budgets; verify the full-loop benchmark on the halt S (onTick p99 under 12 ms) and the CI log (the halt S job under 60 minutes)
+  - Done: `npm run bench:bots -- --level halt --tier S` gives a tick p99 of 0.51 ms (median 0.17 ms, 1 human + 9 bots); the Workers-runtime full-loop benchmark on the halt's S tier (`test/worker/bench.test.ts`) gives an `onTick` p99 of 1.0 ms (the clock's resolution) against 12 ms; the halt's level jobs in CI take 2-3.5 min each.
 - [ ] 3.4 Playtest S with bots and friends; notes in `docs/playtest.md`; verify: the notes cover camping the corridor, reading the way home on a phone, and the belt
 
 ## Workflow follow-up

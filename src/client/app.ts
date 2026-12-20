@@ -207,9 +207,11 @@ export class App {
       start: async ({ role, bots, difficulty, map }) => {
         // Dev and playtests: `?level=grandma-house` starts a solo room on another shipped level.
         const dev = import.meta.env.DEV ? new URLSearchParams(location.search).get("level") : null;
+        // Dev stress harness (add-halt-s-tier 3.2): `?tier=S` plays every round in that tier.
+        const devTier = import.meta.env.DEV ? new URLSearchParams(location.search).get("tier") : null;
         // The panel's resolved map goes even when it is the only one offered (it may not be the
         // default house: review of PR #23); none offered = the server's default.
-        const r = await createRoom({ role, bots, difficulty }, dev ?? (this.botMaps.length ? map : null));
+        const r = await createRoom({ role, bots, difficulty }, dev ?? (this.botMaps.length ? map : null), devTier);
         // The player left the panel (Back) while the room was being created: a late answer acts on
         // nothing, neither reopening solo nor entering a room (fix-solo-late-answer).
         if (!screen.isConnected) return null;
