@@ -12,21 +12,27 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-# The game is being rebuilt on Babylon.js (openspec/changes/rebuild-on-babylon). Until the new
-# client and Worker land, CI checks what the repository holds: the rendered hostname config and
-# the OpenSpec specs and changes. The rebuild adds typecheck, tests and build back (its task 1.4).
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
+          cache: npm
+      - name: Install
+        run: npm ci
       - name: Hostname config is rendered
         run: npm run config:check
       - name: OpenSpec
         run: npx -y @fission-ai/openspec@2 validate --all --strict --no-interactive
       - name: Asset budgets and references
         run: npm run assets:check
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Test
+        run: npm test
+      - name: Build (prints the gzipped client size)
+        run: npm run build

@@ -9,10 +9,35 @@
     "node": ">=22"
   },
   "scripts": {
+    "predev": "node scripts/ensure-dev-vars.mjs",
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite build && wrangler dev",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p src/worker/tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
     "config": "node scripts/render-wrangler.mjs",
     "config:check": "node scripts/render-wrangler.mjs --check",
     "tunnel": "node scripts/tunnel.mjs",
     "spec": "npx -y @fission-ai/openspec@2 validate --all --strict",
     "assets:check": "node scripts/check-assets.mjs"
+  },
+  "allowScripts": {
+    "esbuild": true,
+    "workerd": true,
+    "fsevents": true
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^1.72.3",
+    "@cloudflare/vitest-plugin": "^1.13.0",
+    "@cloudflare/workers-types": "^5.20261217.1",
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.176.0"
+  },
+  "dependencies": {
+    "@babylonjs/core": "^9.40.0"
   }
 }

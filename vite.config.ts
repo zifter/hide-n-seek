@@ -1,0 +1,19 @@
+import { resolve } from "node:path";
+import { cloudflare } from "@cloudflare/vite-plugin";
+import { defineConfig } from "vite";
+import { clientSize } from "./scripts/client-size";
+// @ts-expect-error plain ESM helper without type declarations
+import { originsToHosts, readDevVars } from "./scripts/dev-vars.mjs";
+
+// Development origins come from the git-ignored .dev.vars. Vite needs hostnames, the Worker
+// compares full origins.
+const devVars = readDevVars(resolve(import.meta.dirname, ".dev.vars")) as Record<string, string>;
+const allowedHosts = ["localhost", "127.0.0.1", ...originsToHosts(devVars.DEV_ORIGINS)];
+
+export default defineConfig({
+  plugins: [cloudflare(), clientSize()],
+  server: { allowedHosts },
+  // Only the game entry; archived OpenSpec prototypes hold html files that import three.js.
+  optimizeDeps: { entries: ["index.html"] },
+  build: { sourcemap: true, chunkSizeWarningLimit: 2000 },
+});
