@@ -1,6 +1,6 @@
 import { BUILD } from "../shared/build";
 import { BOTS, ROOM } from "../shared/constants";
-import { DEFAULT_LEVEL, isLevelId } from "../shared/level/levels";
+import { DEFAULT_LEVEL, isLevelId, LEVELS, RANDOM_LEVEL } from "../shared/level/levels";
 import { checkBotLevel } from "./bot-level";
 import type { RoomSetup } from "../shared/state";
 import type { CreateOptions } from "./engine";
@@ -58,18 +58,36 @@ async function createRoom(request: Request, env: Env): Promise<Response> {
     if (!success) return json({ error: "rate_limited" }, 429);
   }
   const opts: CreateOptions = {};
-  // Every room plays a shipped level: the default house. Only a development Worker (DEV) honours a
-  // shipped level named in the body (the dev `?level=` parameter); production always plays the
-  // default (default-grandma-house). Never the gray-box MVP map.
-  const lv = (body as { level?: unknown } | null)?.level;
+  // Every room plays a shipped level, never the gray-box MVP map. A friend room starts on the
+  // default house and its host picks the map in the lobby; only a development Worker (DEV) honours a
+  // level named in the body (the dev `?level=` parameter). A solo room may name a public map or
+  // "random" (add-map-choice D2).
+  const b = (body ?? {}) as { level?: unknown; features?: unknown };
   const dev = env.DEV === "1" || env.DEV === "true";
-  opts.level = dev && isLevelId(lv) ? lv : DEFAULT_LEVEL;
+  opts.level = dev && isLevelId(b.level) ? b.level : DEFAULT_LEVEL;
   if (solo) {
     if (env.BOTS_ENABLED !== "1") return json({ error: "bots_unavailable" }, 403);
-    const check = await checkBotLevel(opts.level);
-    if (!check.ok) {
-      console.error(`bots disabled: level contract check failed: ${check.reason}`);
-      return json({ error: "bots_unavailable" }, 503);
+    const choosable = (id: string) => !!LEVELS[id] && (LEVELS[id]!.public || dev);
+    const features = Array.isArray(b.features) ? b.features.filter((f): f is string => typeof f === "string").slice(0, 16) : [];
+    const supported = (id: string) => LEVELS[id]!.features.every((f) => features.includes(f));
+    const ready = async (id: string) => {
+      const check = await checkBotLevel(id);
+      if (!check.ok) console.error(`bots disabled on ${id}: level contract check failed: ${check.reason}`);
+      return check.ok;
+    };
+    // A level this Worker does not offer plays the default house (as before map choice).
+    const want = b.level === RANDOM_LEVEL ? RANDOM_LEVEL : typeof b.level === "string" && choosable(b.level) ? b.level : DEFAULT_LEVEL;
+    if (want === RANDOM_LEVEL) {
+      // «Random» plays only among the maps bots can play here and this client can draw.
+      const pool: string[] = [];
+      for (const id of Object.keys(LEVELS).sort()) if (choosable(id) && supported(id) && (await ready(id))) pool.push(id);
+      if (!pool.length) return json({ error: "bots_unavailable" }, 503);
+      opts.level = pool.includes(DEFAULT_LEVEL) ? DEFAULT_LEVEL : pool[0]!;
+      opts.nextLevel = RANDOM_LEVEL;
+    } else {
+      if (!supported(want)) return json({ error: "client_update", level: want }, 409);
+      if (!(await ready(want))) return json({ error: "bots_unavailable", level: want }, 503);
+      opts.level = want;
     }
     opts.setup = solo;
   }
@@ -102,9 +120,12 @@ export default {
     const path = url.pathname;
 
     if (path === API_FEATURES && request.method === "GET") {
-      const bots = env.BOTS_ENABLED === "1" && (await checkBotLevel()).ok;
+      // Bots, and the public maps bots can play here (the solo panel's map control).
+      const dev = env.DEV === "1" || env.DEV === "true";
+      const botMaps: string[] = [];
+      if (env.BOTS_ENABLED === "1") for (const id of Object.keys(LEVELS).sort()) if ((LEVELS[id]!.public || dev) && (await checkBotLevel(id)).ok) botMaps.push(id);
       // The deployed build (build-version-refresh): the title screen reloads once when it differs.
-      return json({ bots, build: BUILD });
+      return json({ bots: botMaps.length > 0, botMaps, build: BUILD });
     }
 
     const dev = DEV_TIMINGS.exec(path);

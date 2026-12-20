@@ -34,6 +34,16 @@ export class Client {
     }
     return this.of(t)[n - 1]!;
   }
+  /** Waits for a message of type `t` matching `pred` (seen before or after the call). */
+  async waitFor<T extends ServerMsg["t"]>(t: T, pred: (m: Extract<ServerMsg, { t: T }>) => boolean, timeout = 3000): Promise<Extract<ServerMsg, { t: T }>> {
+    const end = Date.now() + timeout;
+    for (;;) {
+      const m = this.of(t).find(pred);
+      if (m) return m;
+      if (Date.now() > end) throw new Error(`timeout waiting for a matching ${t} (have ${this.msgs.map((x) => x.t).join(",")})`);
+      await sleep(5);
+    }
+  }
   async waitClosed(timeout = 3000) {
     const end = Date.now() + timeout;
     while (!this.closed) {

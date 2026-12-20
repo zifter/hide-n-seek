@@ -35,7 +35,10 @@ async function soloRoom(role: "seeker" | "mouse", bots: number) {
 describe("solo and dev bot rooms (add-solo-bots 1.3, D12)", () => {
   it("reports bots as available when the flag is on and the level stamp matches", async () => {
     const res = await exports.default.fetch(`${ORIGIN}/api/features`);
-    expect(await res.json()).toEqual({ bots: true, build: "dev" });
+    // The test bindings set DEV=1: the private kitchen pilot is offered too.
+    expect(await res.json()).toEqual({ bots: true, botMaps: ["grandma-house", "kitchen-pilot"], build: "dev" });
+    const prod = await worker.fetch(new Request(`${ORIGIN}/api/features`), { ...env, DEV: undefined } as unknown as Env);
+    expect(await prod.json()).toEqual({ bots: true, botMaps: ["grandma-house"], build: "dev" });
   });
 
   it("creates a room on the default house, and the creator's join adds the bots and starts the round with one state write", async () => {
@@ -83,20 +86,31 @@ describe("solo and dev bot rooms (add-solo-bots 1.3, D12)", () => {
       expect(await checkBotLevel()).toEqual({ ok: false, reason: "physics hash differs from the stamp" });
       const res = await worker.fetch(new Request(`${ORIGIN}/api/rooms`, { method: "POST", headers: { Origin: ORIGIN, "Content-Type": "application/json" }, body: JSON.stringify({ solo: { role: "mouse", bots: 3 } }) }), env as unknown as Env);
       expect(res.status).toBe(503);
-      const f = await worker.fetch(new Request(`${ORIGIN}/api/features`), env as unknown as Env);
-      expect(await f.json()).toEqual({ bots: false, build: "dev" });
-      // A room with friends on the same level: it plays the house, but bots stay off (the Room
-      // checks its own level at creation; review of default-grandma-house).
+      expect(await res.json()).toEqual({ error: "bots_unavailable", level: DEFAULT_LEVEL });
+      // A production Worker offers no other map: bots are off everywhere.
+      const prodEnv = { ...env, DEV: undefined } as unknown as Env;
+      const f = await worker.fetch(new Request(`${ORIGIN}/api/features`), prodEnv);
+      expect(await f.json()).toEqual({ bots: false, botMaps: [], build: "dev" });
+      // A development Worker still offers the kitchen pilot (add-map-choice D2): bots are on for the
+      // maps that passed, and a round with bots never resolves to the failed house.
+      const fd = await worker.fetch(new Request(`${ORIGIN}/api/features`), env as unknown as Env);
+      expect(await fd.json()).toEqual({ bots: true, botMaps: ["kitchen-pilot"], build: "dev" });
       const fr = await exports.default.fetch(`${ORIGIN}/api/rooms`, { method: "POST", headers: { Origin: ORIGIN } });
       const { code: fcode, hostTicket: fticket } = (await fr.json()) as { code: string; hostTicket: string };
       const host = await connect(fcode);
       host.send({ t: "join", name: "Host", color: 0, ticket: fticket });
       const hw = await host.wait("welcome");
       expect(hw.room.level).toBe(DEFAULT_LEVEL);
-      expect(hw.room.bots?.available).toBe(false);
+      expect(hw.room.bots?.available).toBe(true);
       host.send({ t: "setBots", count: 3 });
-      expect((await host.wait("error")).code).toBe("bots_unavailable");
-      expect(await inRoom(fcode, (r) => ({ enabled: r.engine.botsEnabled, bots: r.engine.state!.players.filter((p) => p.bot).length }))).toEqual({ enabled: false, bots: 0 });
+      await host.waitFor("roomState", (m) => m.room.bots?.count === 3);
+      host.send({ t: "start" });
+      expect(await host.wait("error")).toMatchObject({ code: "no_map", params: { reason: "no_map_for_bots" } });
+      host.send({ t: "setLevel", level: "kitchen-pilot" });
+      await host.waitFor("roomState", (m) => m.room.nextLevel === "kitchen-pilot");
+      host.send({ t: "start" });
+      await host.waitFor("phase", (m) => m.phase === "hiding");
+      expect(await inRoom(fcode, (r) => ({ level: r.engine.state!.level, bots: r.engine.state!.players.filter((p) => p.bot).length }))).toEqual({ level: "kitchen-pilot", bots: 3 });
       host.ws.close();
       resetBotLevelCheck();
       (level as { stamp: typeof saved }).stamp = { ...saved, level: "0".repeat(64) };
