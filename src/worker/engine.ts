@@ -44,6 +44,8 @@ export interface Player {
   groundY: number;
   /** When the last accepted grounded position was taken (airborne time counts from it), ms. */
   groundAt: number;
+  /** The server landed this body: airborne uploads are refused until it reports standing. */
+  landedByServer?: boolean;
   /** A swing in wind-up, resolved at `at` with the latest accepted facing. */
   swing: { at: number } | null;
   nextSwingAt: number;
@@ -116,9 +118,19 @@ function shuffled<T>(arr: readonly T[], seed: number): T[] {
 
 /** Spacing of the swept-body samples between two uploaded positions, m. */
 const SWEEP_STEP = 0.05;
-/** When a body that was standing at `lastMoveAt` and is airborne at `now` took off, at the latest. */
-function takeoffTime(lastMoveAt: number, now: number): number {
-  return Math.max(lastMoveAt, now - 2 * MOVE.uploadIntervalMs);
+/**
+ * When a body that stood at `groundY` (last accepted at `lastMoveAt`) and is airborne at height `y`
+ * now took off: from the shared jump (rising branch) or, below the ground it left, from a fall from
+ * rest. Standing still sends nothing, so the last accepted move may be much older.
+ */
+export function takeoffTime(lastMoveAt: number, now: number, y: number, groundY: number): number {
+  const h = y - groundY;
+  const v = MOVE.jumpSpeed;
+  const g = MOVE.gravity;
+  let t: number;
+  if (h >= 0) t = h >= (v * v) / (2 * g) ? v / g : (v - Math.sqrt(Math.max(0, v * v - 2 * g * h))) / g;
+  else t = Math.sqrt((-2 * h) / g);
+  return Math.max(lastMoveAt, now - t * 1000);
 }
 
 /**
@@ -598,7 +610,8 @@ export class RoomEngine {
     if (p.role !== "ghost" && !air) {
       p.groundY = pos[1];
       p.groundAt = now;
-    } else if (p.role !== "ghost" && !p.air) p.groundAt = takeoffTime(p.lastMoveAt, now);
+      p.landedByServer = false;
+    } else if (p.role !== "ghost" && !p.air) p.groundAt = takeoffTime(p.lastMoveAt, now, pos[1], p.groundY);
     p.pos = [pos[0], pos[1], pos[2]];
     p.yaw = yaw;
     p.air = air;
@@ -614,7 +627,9 @@ export class RoomEngine {
     if (!air) return true;
     // The first airborne sample: the takeoff was at most two upload intervals ago (standing still
     // sends nothing, so the last accepted move may be much older).
-    const airStart = p.air ? p.groundAt : takeoffTime(p.lastMoveAt, now);
+    // A body the server landed must report the ground before it may fly again.
+    if (p.landedByServer) return false;
+    const airStart = p.air ? p.groundAt : takeoffTime(p.lastMoveAt, now, pos[1], p.groundY);
     const t = (now - airStart) / 1000;
     const dy = pos[1] - p.pos[1];
     if (t <= AIR_RISE_S) return true;
@@ -640,6 +655,7 @@ export class RoomEngine {
       p.groundY = body.pos[1];
       p.groundAt = now;
       p.lastMoveAt = now;
+      p.landedByServer = true;
       this.toPlayer(p, { t: "correct", pos: p.pos });
     }
   }
@@ -771,6 +787,7 @@ export class RoomEngine {
       }
       p.groundY = p.pos[1];
       p.groundAt = now;
+      p.landedByServer = false;
     }
     s.hidersAtStart = participants.length - 1;
     this.dirty = true;

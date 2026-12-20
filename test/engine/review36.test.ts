@@ -335,3 +335,43 @@ describe("second re-review of PR #36", () => {
   });
 
 });
+
+describe("Astra check of the PR #36 blockers", () => {
+  it("a continuous hover is landed and stays landed while the uploads continue", () => {
+    const { e, t } = seeking();
+    const h = e.hidersInPlay()[0]!;
+    h.pos = [5, 0, 8];
+    h.groundY = 0;
+    h.groundAt = t;
+    h.lastMoveAt = t;
+    for (let ms = 300; ms <= 5000; ms += 100) {
+      e.message(h.id, { t: "move", pos: [5, 0.6, 8], yaw: 0, air: true }, t + ms);
+      if (ms >= 1900) expect(h.pos[1], `at ${ms} ms`).toBe(0);
+      e.advance(t + ms + 50);
+      if (ms >= 1900) expect(h.pos[1], `tick after ${ms} ms`).toBe(0);
+    }
+    // Reporting the ground lets it play on.
+    e.message(h.id, { t: "move", pos: [5, 0, 8], yaw: 0, air: false }, t + 5100);
+    e.message(h.id, { t: "move", pos: [5, 0.3, 8], yaw: 0, air: true }, t + 5200);
+    expect(h.pos[1]).toBe(0.3);
+  });
+
+  for (let offset = 0; offset < 6; offset++)
+    it(`a jump after 1 s idle is accepted with uploads on frames ${offset + 1}, ${offset + 7}, …`, () => {
+      const { e, t } = seeking();
+      const h = e.hidersInPlay()[0]!;
+      h.pos = [5, 0, 8];
+      h.groundY = 0;
+      h.groundAt = t;
+      h.lastMoveAt = t;
+      let body: Body = { pos: [5, 0, 8], vy: 0, onGround: true };
+      let now = t + 1000;
+      drain(e);
+      for (let i = 0; i < 70; i++) {
+        body = step(body, { vx: 0, vz: 0, jump: i === 0 }, MOVE.dt, FLAT, BODY.mouse);
+        now += 1000 / 60;
+        if (i % 6 === offset) e.message(h.id, { t: "move", pos: body.pos, yaw: 0, air: !body.onGround }, Math.round(now));
+      }
+      expect(e.out.filter((o) => "msg" in o && o.msg.t === "correct")).toHaveLength(0);
+    });
+});
