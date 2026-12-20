@@ -19,6 +19,9 @@ const BUTTONS: { act: Act; icon: IconName; label: MessageKey; roles: Role[] }[] 
   { act: "down", icon: "down", label: "touch.down", roles: ["ghost"] },
 ];
 
+/** How long a click-only (assistive) up or down activation holds, ms. */
+const CLICK_HOLD_MS = 300;
+
 /** Joystick travel radius, px. */
 export const JOY_RADIUS = 52;
 /** Look speed at sensitivity 1, radians per px of finger travel. */
@@ -54,8 +57,10 @@ export class TouchInput implements InputSource {
   private jump = false;
   private action = false;
   private off: (() => void)[] = [];
-  /** Up and down held from the keyboard on a focused button. */
-  private held = new Set<Act>();
+  /** Up and down held from the keyboard on a focused button, by key. */
+  private held = new Map<string, Act>();
+  /** A click-only up/down activation: held for a short time. */
+  private clickHold: { act: Act; until: number } | null = null;
   /** Gameplay controls take input (not during the cat's blackout or with the phone upright). */
   private playable = false;
   private triedFullscreen = false;
@@ -81,14 +86,21 @@ export class TouchInput implements InputSource {
     };
     on(this.el, "pointerdown", (e) => this.down(e));
     on(this.el, "pointermove", (e) => this.move(e));
-    on(this.el, "pointerup", (e) => this.up(e));
+    on(this.el, "pointerup", (e) => {
+      // Fullscreen needs a user activation; a trusted pointerup of a touch is one.
+      if (e.pointerType === "touch" && e.isTrusted) this.goFullscreen();
+      this.up(e);
+    });
     // A cancelled touch (a system gesture, a call) lets go of everything, not just that finger.
     on(this.el, "pointercancel", () => this.reset());
     // Keyboard and assistive activation of the buttons (a click without a pointer, detail 0).
     on(this.el, "click", (e) => {
       const b = (e.target as HTMLElement).closest<HTMLButtonElement>(".tbtn");
       if (!b || e.detail !== 0) return;
-      this.tap(b.dataset.act as Act);
+      const act = b.dataset.act as Act;
+      // A click-only up/down (assistive tech) is a short bounded hold.
+      if (act === "up" || act === "down") this.clickHold = { act, until: performance.now() + CLICK_HOLD_MS };
+      else this.tap(act);
     });
     on(this.el, "keydown", (e) => {
       const b = (e.target as HTMLElement).closest<HTMLButtonElement>(".tbtn");
@@ -96,13 +108,12 @@ export class TouchInput implements InputSource {
       const act = b.dataset.act as Act;
       if (act === "up" || act === "down") {
         e.preventDefault();
-        this.held.add(act);
+        this.held.set(e.key, act);
       }
     });
-    on(this.el, "keyup", (e) => {
-      const b = (e.target as HTMLElement).closest<HTMLButtonElement>(".tbtn");
-      if (b) this.held.delete(b.dataset.act as Act);
-    });
+    // A hold ends with its own key, wherever the focus went, and when focus leaves the layer.
+    on(window, "keyup", (e) => this.held.delete(e.key));
+    on(this.el, "focusout", () => this.held.clear());
     this.off.push(onLangChange(() => this.relabel()));
     on(this.el, "contextmenu", (e) => e.preventDefault());
     on(window, "blur", () => this.reset());
@@ -145,13 +156,14 @@ export class TouchInput implements InputSource {
   /** On a phone, the first touch of a round asks for fullscreen and landscape (spec player-controls). */
   private goFullscreen(): void {
     if (this.triedFullscreen) return;
-    this.triedFullscreen = true;
     const el = document.documentElement as HTMLElement & { requestFullscreen?: () => Promise<void> };
-    if (document.fullscreenElement || typeof el.requestFullscreen !== "function") return;
-    el.requestFullscreen()
-      .then(() => (screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> }).lock?.("landscape"))
+    const lock = () => (screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> } | undefined)?.lock?.("landscape");
+    const full = document.fullscreenElement ? Promise.resolve() : typeof el.requestFullscreen === "function" ? el.requestFullscreen() : Promise.reject(new Error("no fullscreen"));
+    full
+      .then(lock)
+      .then(() => (this.triedFullscreen = true))
       .catch(() => {
-        // Not allowed or not supported: the rotate hint stays.
+        // Refused or unsupported: the rotate hint stays, and the next tap of the round tries again.
       });
   }
 
@@ -170,7 +182,6 @@ export class TouchInput implements InputSource {
     } catch {
       // A pointer the browser no longer tracks: the finger still counts until it lifts.
     }
-    if (e.pointerType === "touch") this.goFullscreen();
     if (target && !target.hidden) {
       const act = target.dataset.act as Act;
       this.fingers.set(e.pointerId, { kind: "button", act, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY });
@@ -241,8 +252,10 @@ export class TouchInput implements InputSource {
       this.jump = this.action = false;
       return s;
     }
-    if (this.held.has("up")) s.up = true;
-    if (this.held.has("down")) s.down = true;
+    const held = new Set(this.held.values());
+    if (this.clickHold && performance.now() < this.clickHold.until) held.add(this.clickHold.act);
+    if (held.has("up")) s.up = true;
+    if (held.has("down")) s.down = true;
     for (const f of this.fingers.values()) {
       if (f.kind === "joy") {
         const v = joyVector(f.x - f.x0, f.y - f.y0);
@@ -270,6 +283,7 @@ export class TouchInput implements InputSource {
   reset(): void {
     this.fingers.clear();
     this.held.clear();
+    this.clickHold = null;
     this.yaw = this.pitch = 0;
     this.jump = this.action = false;
     for (const b of this.buttons.values()) b.classList.remove("pressed");

@@ -86,6 +86,7 @@ export class GameSession {
   private copied = false;
   private lastPhase = "";
   private lastRole: Role = "none";
+  private wasBlocked = false;
   private obs: unknown;
   private onKey = (e: KeyboardEvent) => {
     // Only the top layer takes Escape: an open settings sheet closes itself.
@@ -441,8 +442,16 @@ export class GameSession {
     const stage = this.ctx.stage;
     const dt = Math.min(0.1, stage.engine.getDeltaTime() / 1000);
     const paused = !this.pauseRoot.hidden;
-    const input = paused ? emptyInput() : this.ctx.input.read();
     const room = this.room;
+    // Gameplay input (keyboard and touch alike) waits while the view is not playable: paused, the
+    // cat's blackout, or a phone held upright behind the rotate hint. Entering that state lets go of
+    // everything; Pause itself stays reachable.
+    const portraitNow = this.ctx.touch && innerHeight > innerWidth;
+    const blocked = paused || portraitNow || (this.myRole() === "seeker" && room?.phase === "hiding");
+    if (blocked && !this.wasBlocked) this.ctx.input.reset();
+    this.wasBlocked = blocked;
+    const raw = this.ctx.input.read();
+    const input = blocked ? emptyInput() : raw;
     const now = this.clock.now();
     const map = this.ctx.world.map;
     // Touch: pause stays reachable in every round state; the gameplay controls only while the view

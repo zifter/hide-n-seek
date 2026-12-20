@@ -52,3 +52,27 @@ describe("touch layer", () => {
     expect(t.el.querySelector(".tbtn-jump .tlabel")!.textContent).toBe("Jump");
   });
 });
+
+describe("touch layer, re-review of PR #39", () => {
+  it("a held Up ends with its own key even after focus moved, and on focus loss", () => {
+    const { t } = layer();
+    t.setRole("ghost", true, true);
+    const up = t.el.querySelector<HTMLButtonElement>(".tbtn-up")!;
+    const down = t.el.querySelector<HTMLButtonElement>(".tbtn-down")!;
+    up.dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true }));
+    expect(t.read().up).toBe(true);
+    down.focus();
+    window.dispatchEvent(new KeyboardEvent("keyup", { key: " " }));
+    expect(t.read().up).toBe(false);
+    up.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    t.el.dispatchEvent(new FocusEvent("focusout"));
+    expect(t.read().up).toBe(false);
+  });
+
+  it("a click-only Up gives a short climb", () => {
+    const { t } = layer();
+    t.setRole("ghost", true, true);
+    t.el.querySelector<HTMLButtonElement>(".tbtn-up")!.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 }));
+    expect(t.read().up).toBe(true);
+  });
+});
