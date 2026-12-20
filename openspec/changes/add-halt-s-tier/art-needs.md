@@ -30,71 +30,70 @@ the game draws its collider boxes (the halt is gray-box: `LEVELS.halt.dressed` i
 
 | artId | Variant | Count | Size (w × h × d) | Shape | Collider the art must match | In catalog | Instances | Changed since layout v1 |
 |---|---|---|---|---|---|---|---|---|
-| `halt/bench` | a | 2 | 1.8 × 0.45 × 0.5 | table | top 4-5 cm and four corner legs 4-7 cm; open underneath (mice hide there and the net sees under it) | **no** | p-bench-w, p-bench-e | - |
-| `halt/churns` | a | 1 | 1 × 1.2 × 1 | block | solid box: the art fills it (±5 cm) | **no** | p-churns | - |
-| `halt/crates` | a | 1 | 1.5 × 0.87 × 0.45 | steps | stepped levels rising along the listed axis; levels 0.29 / 0.58 / 0.87; rises toward +x | **no** | p-crates | - |
-| `halt/pillar` | a | 4 | 0.24 × 3 × 0.24 | block | solid box: the art fills it (±5 cm) | **no** | p-pillar-1, p-pillar-2, p-pillar-3, p-pillar-4 | - |
-| `halt/timetable-shelf` | a | 1 | 1.5 × 0.05 × 0.4 | hang | hangs from its bottom height; open below it; bottom at 1.15 | **no** | p-shelf | - |
-| `halt/trolley` | a | 1 | 1.5 × 0.5 × 0.8 | block | solid box: the art fills it (±5 cm) | **no** | p-trolley | - |
-| `halt/tub` | a | 1 | 1.2 × 0.5 × 0.8 | block | solid box: the art fills it (±5 cm) | **no** | p-tub | - |
+| `halt/bench` | a | 2 | 1.8 × 0.45 × 0.5 | table | top 4-5 cm and four corner legs 4-7 cm; open underneath (mice hide there and the net sees under it) | yes | p-bench-w, p-bench-e | - |
+| `halt/churns` | a | 1 | 1 × 1.2 × 1 | block | solid box: the art fills it (±5 cm) | yes | p-churns | - |
+| `halt/crates` | a | 1 | 1.5 × 0.87 × 0.45 | steps | stepped levels rising along the listed axis; levels 0.29 / 0.58 / 0.87; rises toward +x | yes | p-crates | - |
+| `halt/pillar` | a | 4 | 0.24 × 3 × 0.24 | block | solid box: the art fills it (±5 cm) | yes | p-pillar-1, p-pillar-2, p-pillar-3, p-pillar-4 | - |
+| `halt/timetable-shelf` | a | 1 | 1.5 × 0.05 × 0.4 | hang | hangs from its bottom height; open below it; bottom at 1.15 | yes | p-shelf | - |
+| `halt/trolley` | a | 1 | 1.5 × 0.5 × 0.8 | block | solid box: the art fills it (±5 cm) | yes | p-trolley | - |
+| `halt/tub` | a | 1 | 1.2 × 0.5 × 0.8 | block | solid box: the art fills it (±5 cm) | yes | p-tub | - |
 
 Disguise props (art D7: identical to the disguise models):
 
 - `prop/cactus` variant a × 1 (0.14 × 0.3 × 0.14 m)
 - `prop/cactus` variant b × 1 (0.14 × 0.3 × 0.14 m)
 - `prop/cactus` variant c × 1 (0.14 × 0.3 × 0.14 m)
-- Lamp `lamp/platform` at (8, 2.6, 2) — **not in the catalog**
-- Lamp `lamp/platform` at (18, 2.6, 2) — **not in the catalog**
+- Lamp `lamp/platform` at (8, 2.6, 2)
+- Lamp `lamp/platform` at (18, 2.6, 2)
 
 ## Ticket office (ticket, mood `desk-lamp`)
 
 | artId | Variant | Count | Size (w × h × d) | Shape | Collider the art must match | In catalog | Instances | Changed since layout v1 |
 |---|---|---|---|---|---|---|---|---|
-| `halt/chair` | a | 1 | 0.45 × 0.45 × 0.45 | table | top 4-5 cm and four corner legs 4-7 cm; open underneath (mice hide there and the net sees under it) | **no** | t-chair | - |
-| `halt/clerk-desk` | a | 1 | 1 × 0.75 × 3 | table | top 4-5 cm and four corner legs 4-7 cm; open underneath (mice hide there and the net sees under it) | **no** | t-desk | - |
-| `halt/safe` | a | 1 | 1 × 1.2 × 0.8 | block | solid box: the art fills it (±5 cm) | **no** | t-safe | - |
-| `halt/ticket-rack` | a | 1 | 0.5 × 2 × 1.6 | shelves | back panel on the wall side, two side panels and shelf boards at the listed heights; open front; levels 0.3 / 0.8 | **no** | t-rack | - |
-| `halt/tray-table` | a | 1 | 1 × 0.75 × 0.8 | table | top 4-5 cm and four corner legs 4-7 cm; open underneath (mice hide there and the net sees under it) | **no** | t-tray | - |
-| `halt/waste-basket` | a | 1 | 0.5 × 0.5 × 0.5 | block | solid box: the art fills it (±5 cm) | **no** | t-bin | - |
+| `halt/chair` | a | 1 | 0.45 × 0.45 × 0.45 | table | top 4-5 cm and four corner legs 4-7 cm; open underneath (mice hide there and the net sees under it) | yes | t-chair | - |
+| `halt/clerk-desk` | a | 1 | 1 × 0.75 × 3 | table | top 4-5 cm and four corner legs 4-7 cm; open underneath (mice hide there and the net sees under it) | yes | t-desk | - |
+| `halt/safe` | a | 1 | 1 × 1.2 × 0.8 | block | solid box: the art fills it (±5 cm) | yes | t-safe | - |
+| `halt/ticket-rack` | a | 1 | 0.5 × 2 × 1.6 | shelves | back panel on the wall side, two side panels and shelf boards at the listed heights; open front; levels 0.3 / 0.8 | yes | t-rack | - |
+| `halt/tray-table` | a | 1 | 1 × 0.75 × 0.8 | table | top 4-5 cm and four corner legs 4-7 cm; open underneath (mice hide there and the net sees under it) | yes | t-tray | - |
+| `halt/waste-basket` | a | 1 | 0.5 × 0.5 × 0.5 | block | solid box: the art fills it (±5 cm) | yes | t-bin | - |
 
 Disguise props (art D7: identical to the disguise models):
 
 - `prop/book` variant a × 1 (0.22 × 0.05 × 0.16 m)
 - `prop/book` variant b × 1 (0.22 × 0.05 × 0.16 m)
 - `prop/book` variant c × 1 (0.22 × 0.05 × 0.16 m)
-- Lamp `lamp/ticket` at (6, 2.6, 7.5) — **not in the catalog**
+- Lamp `lamp/ticket` at (6, 2.6, 7.5)
 
 ## Waiting hall (hall, mood `stove-glow`)
 
 | artId | Variant | Count | Size (w × h × d) | Shape | Collider the art must match | In catalog | Instances | Changed since layout v1 |
 |---|---|---|---|---|---|---|---|---|
-| `halt/bench` | a | 2 | 2.3 × 0.45 × 0.45 | table | top 4-5 cm and four corner legs 4-7 cm; open underneath (mice hide there and the net sees under it) | **no** | h-bench-w, h-bench-e | - |
-| `halt/fender` | a | 1 | 1 × 0.29 × 0.5 | block | solid box: the art fills it (±5 cm) | **no** | h-fender | - |
-| `halt/lost-shelves` | a | 1 | 0.8 × 0.8 × 1.5 | shelves | back panel on the wall side, two side panels and shelf boards at the listed heights; open front; levels 0.3 | **no** | h-lost | - |
-| `halt/newsstand` | a | 1 | 0.8 × 1 × 0.8 | block | solid box: the art fills it (±5 cm) | **no** | h-news | - |
-| `halt/palm` | a | 1 | 0.7 × 1.5 × 0.7 | block | solid box: the art fills it (±5 cm) | **no** | h-palm | - |
-| `halt/papers` | a | 1 | 1 × 0.58 × 0.8 | steps | stepped levels rising along the listed axis; levels 0.29 / 0.58; rises toward +x | **no** | h-papers | - |
-| `halt/scuttle` | a | 1 | 0.35 × 0.45 × 0.35 | block | solid box: the art fills it (±5 cm) | **no** | h-scuttle | - |
-| `halt/stove` | a | 1 | 1 × 1 × 0.8 | block | solid box: the art fills it (±5 cm) | **no** | h-stove | - |
-| `halt/stove-flue` | a | 1 | 0.15 × 2 × 0.15 | block | solid box: the art fills it (±5 cm); bottom at 1 | **no** | h-flue | - |
-| `halt/stove-shelf` | a | 1 | 1 × 0.58 × 0.5 | block | solid box: the art fills it (±5 cm) | **no** | h-stove-shelf | - |
-| `halt/umbrella-stand` | a | 1 | 0.4 × 0.6 × 0.4 | block | solid box: the art fills it (±5 cm) | **no** | h-umbrella | - |
+| `halt/bench` | a | 2 | 2.3 × 0.45 × 0.45 | table | top 4-5 cm and four corner legs 4-7 cm; open underneath (mice hide there and the net sees under it) | yes | h-bench-w, h-bench-e | - |
+| `halt/fender` | a | 1 | 1 × 0.29 × 0.5 | block | solid box: the art fills it (±5 cm) | yes | h-fender | - |
+| `halt/lost-shelves` | a | 1 | 0.8 × 0.8 × 1.5 | shelves | back panel on the wall side, two side panels and shelf boards at the listed heights; open front; levels 0.3 | yes | h-lost | - |
+| `halt/newsstand` | a | 1 | 0.8 × 1 × 0.8 | block | solid box: the art fills it (±5 cm) | yes | h-news | - |
+| `halt/palm` | a | 1 | 0.7 × 1.5 × 0.7 | block | solid box: the art fills it (±5 cm) | yes | h-palm | - |
+| `halt/papers` | a | 1 | 1 × 0.58 × 0.8 | steps | stepped levels rising along the listed axis; levels 0.29 / 0.58; rises toward +x | yes | h-papers | - |
+| `halt/scuttle` | a | 1 | 0.35 × 0.45 × 0.35 | block | solid box: the art fills it (±5 cm) | yes | h-scuttle | - |
+| `halt/stove` | a | 1 | 1 × 1 × 0.8 | block | solid box: the art fills it (±5 cm) | yes | h-stove | - |
+| `halt/stove-shelf` | a | 1 | 1 × 0.58 × 0.5 | block | solid box: the art fills it (±5 cm) | yes | h-stove-shelf | - |
+| `halt/umbrella-stand` | a | 1 | 0.4 × 0.6 × 0.4 | block | solid box: the art fills it (±5 cm) | yes | h-umbrella | - |
 
 Disguise props (art D7: identical to the disguise models):
 
 - `prop/book` variant a × 1 (0.22 × 0.05 × 0.16 m)
 - `prop/jar` variant a × 1 (0.12 × 0.18 × 0.12 m)
 - `prop/jar` variant b × 1 (0.12 × 0.18 × 0.12 m)
-- Lamp `lamp/halt-hall` at (13.5, 2.6, 6.8) — **not in the catalog**
+- Lamp `lamp/hall` at (13.5, 2.6, 6.8)
 
 ## Station café (cafe, mood `warm-lamps`)
 
 | artId | Variant | Count | Size (w × h × d) | Shape | Collider the art must match | In catalog | Instances | Changed since layout v1 |
 |---|---|---|---|---|---|---|---|---|
-| `halt/cafe-counter` | a | 1 | 3 × 0.9 × 0.8 | block | solid box: the art fills it (±5 cm) | **no** | c-counter | - |
-| `halt/cafe-table` | a | 2 | 0.9 × 0.75 × 0.9 | table | top 4-5 cm and four corner legs 4-7 cm; open underneath (mice hide there and the net sees under it) | **no** | c-table-1, c-table-2 | - |
-| `halt/coat-rack` | a | 1 | 0.4 × 1.7 × 0.4 | block | solid box: the art fills it (±5 cm) | **no** | c-coats | - |
-| `halt/crate` | a | 1 | 0.45 × 0.45 × 0.45 | block | solid box: the art fills it (±5 cm) | **no** | c-step | - |
+| `halt/cafe-counter` | a | 1 | 3 × 0.9 × 0.8 | block | solid box: the art fills it (±5 cm) | yes | c-counter | - |
+| `halt/cafe-table` | a | 2 | 0.9 × 0.75 × 0.9 | table | top 4-5 cm and four corner legs 4-7 cm; open underneath (mice hide there and the net sees under it) | yes | c-table-1, c-table-2 | - |
+| `halt/coat-rack` | a | 1 | 0.4 × 1.7 × 0.4 | block | solid box: the art fills it (±5 cm) | yes | c-coats | - |
+| `halt/crate` | a | 1 | 0.45 × 0.45 × 0.45 | block | solid box: the art fills it (±5 cm) | yes | c-step | - |
 
 Disguise props (art D7: identical to the disguise models):
 
@@ -104,31 +103,31 @@ Disguise props (art D7: identical to the disguise models):
 - `prop/mug` variant c × 1 (0.1 × 0.12 × 0.1 m)
 - `prop/slipper` variant a × 1 (0.28 × 0.08 × 0.11 m)
 - `prop/slipper` variant c × 1 (0.28 × 0.08 × 0.11 m)
-- Lamp `lamp/cafe` at (21, 2.6, 7.5) — **not in the catalog**
+- Lamp `lamp/cafe` at (21, 2.6, 7.5)
 
 ## Staff corridor (corridor, mood `work-light`)
 
 | artId | Variant | Count | Size (w × h × d) | Shape | Collider the art must match | In catalog | Instances | Changed since layout v1 |
 |---|---|---|---|---|---|---|---|---|
-| `halt/belt` | a | 1 | 6 × 0.25 × 0.6 | block | solid box: the art fills it (±5 cm) | **no** | r-belt | - |
-| `halt/boot-rack` | a | 1 | 1 × 0.4 × 0.4 | block | solid box: the art fills it (±5 cm) | **no** | r-boots | - |
-| `halt/lockers` | a | 1 | 1.4 × 1.8 × 0.4 | block | solid box: the art fills it (±5 cm) | **no** | r-lockers | - |
+| `halt/belt` | a | 1 | 6 × 0.25 × 0.6 | block | solid box: the art fills it (±5 cm) | yes | r-belt | - |
+| `halt/boot-rack` | a | 1 | 1 × 0.4 × 0.4 | block | solid box: the art fills it (±5 cm) | yes | r-boots | - |
+| `halt/lockers` | a | 1 | 1.4 × 1.8 × 0.4 | block | solid box: the art fills it (±5 cm) | yes | r-lockers | - |
 
 Disguise props (art D7: identical to the disguise models):
 
 - `prop/slipper` variant a × 1 (0.28 × 0.08 × 0.11 m)
 - `prop/slipper` variant b × 1 (0.28 × 0.08 × 0.11 m)
-- Lamp `lamp/corridor` at (13, 2.6, 13.2) — **not in the catalog**
+- Lamp `lamp/corridor` at (13, 2.6, 13.2)
 
 ## Café kitchen (kitchen, mood `warm-steam`)
 
 | artId | Variant | Count | Size (w × h × d) | Shape | Collider the art must match | In catalog | Instances | Changed since layout v1 |
 |---|---|---|---|---|---|---|---|---|
-| `halt/crate` | a | 1 | 0.5 × 0.45 × 0.8 | block | solid box: the art fills it (±5 cm) | **no** | k-crate | - |
-| `halt/flour-sacks` | a | 1 | 0.7 × 0.5 × 1.2 | block | solid box: the art fills it (±5 cm) | **no** | k-sacks | - |
-| `halt/larder` | a | 1 | 0.5 × 1.9 × 2 | shelves | back panel on the wall side, two side panels and shelf boards at the listed heights; open front; levels 0.3 / 0.8 | **no** | k-larder | - |
-| `halt/range` | a | 1 | 1.5 × 1.1 × 0.7 | block | solid box: the art fills it (±5 cm) | **no** | k-range | - |
-| `halt/sink` | a | 1 | 1.1 × 0.6 × 0.6 | raised | one box from its bottom height; open below it; bottom at 0.5 | **no** | k-sink | - |
+| `halt/crate` | a | 1 | 0.5 × 0.45 × 0.8 | block | solid box: the art fills it (±5 cm) | yes | k-crate | - |
+| `halt/flour-sacks` | a | 1 | 0.7 × 0.5 × 1.2 | block | solid box: the art fills it (±5 cm) | yes | k-sacks | - |
+| `halt/larder` | a | 1 | 0.5 × 1.9 × 2 | shelves | back panel on the wall side, two side panels and shelf boards at the listed heights; open front; levels 0.3 / 0.8 | yes | k-larder | - |
+| `halt/range` | a | 1 | 1.5 × 1.1 × 0.7 | block | solid box: the art fills it (±5 cm) | yes | k-range | - |
+| `halt/sink` | a | 1 | 1.1 × 0.6 × 0.6 | raised | one box from its bottom height; open below it; bottom at 0.5 | yes | k-sink | - |
 
 Disguise props (art D7: identical to the disguise models):
 
