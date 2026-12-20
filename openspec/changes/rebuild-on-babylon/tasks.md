@@ -49,9 +49,9 @@
 
 ## 5. Room server and game loop
 
-- [ ] 5.1 Worker and Room Durable Object: create, join by code and link, lobby, host (specs
+- [x] 5.1 Worker and Room Durable Object: create, join by code and link, lobby, host (specs
   `game-rooms`, `game-hosting`). Verify: Workers Vitest pool tests for create, join and full room.
-- [ ] 5.2 Round phases, roles, timers, catches with server checks, results (specs `round-lifecycle`,
+- [x] 5.2 Round phases, roles, timers, catches with server checks, results (specs `round-lifecycle`,
   `seeker-tagging`, `realtime-sync`). Verify: Workers Vitest tests of a round to the end both ways.
 - [ ] 5.3 Client net: snapshots, interpolation, local prediction with `step()`. Verify: two browsers
   see each other move smoothly; a catch shows on both.

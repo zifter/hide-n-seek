@@ -1,0 +1,27 @@
+import { PROTOCOL_VERSION } from "../../src/shared/constants";
+import { FLAT } from "../../src/shared/maps/flat";
+import type { ServerMsg, SoloSettings } from "../../src/shared/protocol";
+import { RoomEngine } from "../../src/worker/engine";
+
+export const T0 = 1_000_000;
+
+export function newRoom(solo: SoloSettings | null = null): RoomEngine {
+  let n = 0;
+  const e = RoomEngine.create("ABCD", "ticket", T0, FLAT, solo);
+  return new RoomEngine(e.state, FLAT, () => `tok${++n}`);
+}
+
+export function join(e: RoomEngine, conn: string, name: string, color: number, now = T0, extra: { ticket?: string; token?: string } = {}): string | undefined {
+  return e.join(conn, { t: "join", v: PROTOCOL_VERSION, name, color, ...extra }, now).playerId;
+}
+
+/** Messages sent to a connection (or to all) since the last drain. */
+export function sent(e: RoomEngine, conn: string): ServerMsg[] {
+  const out: ServerMsg[] = [];
+  for (const o of e.out) if ("msg" in o && (o.to === "all" || o.to.includes(conn))) out.push(o.msg);
+  return out;
+}
+
+export function drain(e: RoomEngine): void {
+  e.out = [];
+}
