@@ -195,6 +195,12 @@ export const MAX_STACKED_RISE = 1.05;
  */
 export type SegmentTest = (a: Vec3, b: Vec3) => boolean;
 
+const OFFSETS: [number, number][] = [
+  [0, 0],
+  [0.013, 0.007],
+  [-0.011, -0.009],
+];
+
 /** A move from cell a to cell b at another height has a clear path (see `adjacency`). */
 function clearBetween(a: Cell, b: Cell, blocked: SegmentTest): boolean {
   // Nearest points of the two footprints (a point in the overlap when they overlap).
@@ -206,13 +212,16 @@ function clearBetween(a: Cell, b: Cell, blocked: SegmentTest): boolean {
   };
   const [ax, bx] = px(a.x0, a.x1, b.x0, b.x1);
   const [az, bz] = px(a.z0, a.z1, b.z0, b.z1);
-  const lo = Math.min(a.y, b.y);
   const hi = Math.max(a.y, b.y);
+  // Each path is tested as three slightly offset parallel lines that must all be clear, so a line
+  // running exactly along the seam where two boxes meet (a door panel and the wall beside it) does
+  // not slip through.
+  const clear = (p: Vec3, q: Vec3) => OFFSETS.every(([ox, oz]) => !blocked([p[0] + ox, p[1], p[2] + oz], [q[0] + ox, q[1], q[2] + oz]));
   // Straight (a step, a drop or a short hop): from just above each surface.
-  if (!blocked([ax, a.y + 0.05, az], [bx, b.y + 0.05, bz])) return true;
+  if (clear([ax, a.y + 0.05, az], [bx, b.y + 0.05, bz])) return true;
   // Over the top: up from a, across above the higher surface, down to b.
   const apex = hi + 0.3;
-  return !blocked([ax, a.y + 0.05, az], [ax, apex, az]) && !blocked([ax, apex, az], [bx, apex, bz]) && !blocked([bx, apex, bz], [bx, b.y + 0.05, bz]) && lo < apex;
+  return clear([ax, a.y + 0.05, az], [ax, apex, az]) && clear([ax, apex, az], [bx, apex, bz]) && clear([bx, apex, bz], [bx, b.y + 0.05, bz]);
 }
 
 export function adjacency(fs: FreeSpace, gap = 0, blocked?: SegmentTest): Adjacency {

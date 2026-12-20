@@ -98,6 +98,7 @@
 <line x1="444.0" y1="492.0" x2="720.0" y2="492.0" stroke="#74c0fc" stroke-width="4"/>
 <line x1="72.0" y1="84.0" x2="72.0" y2="156.0" stroke="#ffffff" stroke-width="7"/>
 <line x1="72.0" y1="288.0" x2="72.0" y2="372.0" stroke="#ffffff" stroke-width="7"/>
+<line x1="240.0" y1="492.0" x2="324.0" y2="492.0" stroke="#74c0fc" stroke-width="4"/>
 <line x1="-42.0" y1="120.0" x2="87.0" y2="120.0" stroke="#2b8a3e" stroke-width="1.5" opacity="0.8"/>
 <line x1="252.0" y1="156.0" x2="252.0" y2="57.0" stroke="#2b8a3e" stroke-width="1.5" opacity="0.8"/>
 <line x1="417.0" y1="294.0" x2="582.0" y2="294.0" stroke="#2b8a3e" stroke-width="1.5" opacity="0.8"/>
@@ -139,7 +140,7 @@
 <text x="252.0" y="286.0" font-size="14" text-anchor="middle" fill="#e8590c">✦</text>
 </g>
 <line x1="10" y1="582" x2="70" y2="582" stroke="#000" stroke-width="2"/><text x="74" y="586" font-size="10">1 m</text>
-<text x="10" y="606" font-size="15" font-weight="bold">Dining room / Столовая — grandma-house, floor ground (y 0), x -1..5, z -1..6 (north is up)</text>
+<text x="10" y="606" font-size="15" font-weight="bold">Dining room / Столовая — grandma-house, tier S, floor ground (y 0), x -1..5, z -1..6 (north is up)</text>
 <rect x="10" y="619" width="12" height="12" fill="#f08c00"/><text x="26" y="629" font-size="11">obvious hide</text>
 <rect x="170" y="619" width="12" height="12" fill="#1971c2"/><text x="186" y="629" font-size="11">clever hide</text>
 <rect x="330" y="619" width="12" height="12" fill="#c2255c"/><text x="346" y="629" font-size="11">risky hide</text>
@@ -156,5 +157,5 @@
 <rect x="260" y="673" width="12" height="12" fill="#c2a46c" stroke="#5c4a2e" stroke-width="0.5"/><text x="276" y="683" font-size="11">top ≤ 0.95 m</text>
 <rect x="385" y="673" width="12" height="12" fill="#9c7a43" stroke="#5c4a2e" stroke-width="0.5"/><text x="401" y="683" font-size="11">top ≤ 1.5 m</text>
 <rect x="510" y="673" width="12" height="12" fill="#6b5230" stroke="#5c4a2e" stroke-width="0.5"/><text x="526" y="683" font-size="11">top ≤ 2.8 m</text>
-<text x="10" y="704" font-size="10" fill="#555">Gray walls and doors from the compiled tier S map; faded boxes are raised (open below). Numbers are top heights in metres.</text>
+<text x="10" y="704" font-size="10" fill="#555">Gray walls and doors from the compiled map of the first tier that opens the room; faded boxes are raised (open below). Numbers are top heights in metres.</text>
 </svg>

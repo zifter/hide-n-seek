@@ -1,7 +1,8 @@
 // `npm run level:check`: the level validator in CI (redesign-house-level D3, add-solo-bots D4).
 // Runs the full contract and level rules on every shipped level for tiers S, M, L and LG, prints a
 // report, and checks the committed contract stamp. `--write` regenerates the stamp module after a
-// green run; `--json <file>` writes the report; `--level <id>` checks one level.
+// green run; `--json <file>` writes the report; `--level <id>` checks one level; `--tiers S` or
+// `--tiers M,L,LG` checks only those tiers.
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { CONTRACT_VERSION, levelHash, physicsHash, type ContractStamp } from "../src/shared/level/hash";
@@ -10,7 +11,7 @@ import { KITCHEN_PILOT_STAMP } from "../src/shared/level/kitchen-pilot.stamp";
 import { FULL_LEVEL_LIMITS, validateLevel, type LevelLimits } from "../src/shared/level/validate";
 import { GRANDMA_HOUSE } from "../src/shared/level/house";
 import { GRANDMA_HOUSE_STAMP } from "../src/shared/level/house.stamp";
-import type { LevelDef } from "../src/shared/level/types";
+import { TIER_IDS, type LevelDef, type TierId } from "../src/shared/level/types";
 import { fileURLToPath } from "node:url";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
@@ -40,18 +41,32 @@ export const LEVEL_CHECKS: { def: LevelDef; limits: LevelLimits; stamp: Contract
   { def: GRANDMA_HOUSE, limits: FULL_LEVEL_LIMITS, stamp: GRANDMA_HOUSE_STAMP, file: "src/shared/level/house.stamp.ts", name: "GRANDMA_HOUSE_STAMP" },
 ];
 
+/**
+ * `--tiers S` or `--tiers M,L,LG`: the tiers to validate (CI runs them in parallel jobs). Only the
+ * known tier ids, each once; `--write` stamps the whole level, so it needs exactly all four.
+ */
+export function parseTiers(arg: string | undefined, write: boolean): TierId[] {
+  const tiers = arg === undefined ? [...TIER_IDS] : arg.split(",");
+  for (const t of tiers) if (!(TIER_IDS as readonly string[]).includes(t)) throw new Error(`unknown tier ${t} (known: ${TIER_IDS.join(", ")})`);
+  if (new Set(tiers).size !== tiers.length) throw new Error(`a tier is listed twice: ${arg}`);
+  if (write && tiers.length !== TIER_IDS.length) throw new Error("--write stamps the whole level: it needs every tier (S, M, L and LG)");
+  return tiers as TierId[];
+}
+
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
   const write = args.includes("--write");
   const jsonAt = args.indexOf("--json");
   const levelAt = args.indexOf("--level");
   const only = levelAt >= 0 ? args[levelAt + 1] : undefined;
+  const tiersAt = args.indexOf("--tiers");
+  const tiers = parseTiers(tiersAt >= 0 ? args[tiersAt + 1] : undefined, write);
   const json: unknown[] = [];
   let failed = false;
   for (const lc of LEVEL_CHECKS.filter((l) => !only || l.def.id === only)) {
     const def = lc.def;
     const t0 = performance.now();
-    const report = validateLevel(def, lc.limits);
+    const report = validateLevel(def, lc.limits, undefined, tiers);
     const totalMs = performance.now() - t0;
     console.log(`level ${def.id}: validated in ${(totalMs / 1000).toFixed(1)} s`);
     console.log("tier | boxes | compile ms | physics ms | rules ms | cells (mouse/seeker) | hider samples | sweeps | carry to nearest hole (m)");

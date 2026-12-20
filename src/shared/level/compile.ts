@@ -301,7 +301,12 @@ export function compileLevel(def: LevelDef, tier: TierId): GameMap {
       continue;
     }
     const cy = fy + ceiling(z.floor);
-    for (const r of subtractAll(slab, ceilingHoles.get(z.floor) ?? [])) boxes.push(mk("ceiling", r[0], cy, r[1], r[2], cy + SLAB, r[3]));
+    // The ceiling fills up to the floor above when the level has one, so there is no cavity between
+    // floors (a mouse could stand in it, or on an open roof where no room above is built yet,
+    // reached under a wall or a door bottom).
+    const above = def.floors.filter((f) => f.y > fy + 1e-6).sort((p, q) => p.y - q.y)[0];
+    const top = above && above.y > cy ? above.y : cy + SLAB;
+    for (const r of subtractAll(slab, ceilingHoles.get(z.floor) ?? [])) boxes.push(mk("ceiling", r[0], cy, r[1], r[2], top, r[3]));
   }
 
   // Stairs: steps when open, a solid block behind the closed gate when only the foot is open.

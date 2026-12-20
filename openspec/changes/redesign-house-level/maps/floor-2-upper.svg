@@ -90,6 +90,8 @@
 <rect x="188.8" y="430.4" width="16.0" height="25.6" fill="#a88a5c" stroke="#5c4a2e" stroke-width="1" stroke-dasharray="3 2" fill-opacity="0.45"/>
 <text x="196.8" y="443.2" font-size="8.5" text-anchor="middle" dominant-baseline="middle">Photos</text>
 <rect x="264.0" y="334.4" width="1.6" height="144.0" fill="#7a6040" stroke="#5c4a2e" stroke-width="1"/>
+<rect x="265.6" y="478.4" width="38.4" height="1.6" fill="#7a6040" stroke="#5c4a2e" stroke-width="1"/>
+<text x="284.8" y="479.2" font-size="8.5" text-anchor="middle" dominant-baseline="middle">Stairwell rail (south)</text>
 <rect x="22.4" y="289.6" width="25.6" height="57.6" fill="#c9b48f" stroke="#5c4a2e" stroke-width="1"/>
 <text x="22.4" y="287.6" font-size="11">★</text>
 <text x="35.2" y="318.4" font-size="8.5" text-anchor="middle" dominant-baseline="middle" transform="rotate(-90 35.2 318.4)">Claw-foot tub</text>
@@ -155,8 +157,8 @@
 <text x="409.6" y="200.0" font-size="8.5" text-anchor="middle" dominant-baseline="middle">Rocker</text>
 <rect x="214.4" y="91.2" width="16.0" height="38.4" fill="#a88a5c" stroke="#5c4a2e" stroke-width="1" stroke-dasharray="3 2" fill-opacity="0.45"/>
 <text x="222.4" y="110.4" font-size="8.5" text-anchor="middle" dominant-baseline="middle" transform="rotate(-90 222.4 110.4)">Vanity</text>
-<rect x="233.6" y="104.0" width="12.8" height="12.8" fill="#c9b48f" stroke="#5c4a2e" stroke-width="1" stroke-dasharray="3 2" fill-opacity="0.45"/>
-<circle cx="246.4" cy="104.0" r="4" fill="#c92a2a"/>
+<rect x="232.8" y="103.2" width="14.4" height="14.4" fill="#c9b48f" stroke="#5c4a2e" stroke-width="1" stroke-dasharray="3 2" fill-opacity="0.45"/>
+<circle cx="247.2" cy="103.2" r="4" fill="#c92a2a"/>
 <rect x="307.2" y="235.2" width="19.2" height="38.4" fill="#a88a5c" stroke="#5c4a2e" stroke-width="1"/>
 <line x1="312.0" y1="235.2" x2="312.0" y2="273.6" stroke="#fff"/>
 <line x1="316.8" y1="235.2" x2="316.8" y2="273.6" stroke="#fff"/>
@@ -171,17 +173,20 @@
 <line x1="339.2" y1="494.4" x2="390.4" y2="494.4" stroke="#fff"/>
 <text x="339.2" y="473.2" font-size="11">★</text>
 <text x="364.8" y="489.6" font-size="8.5" text-anchor="middle" dominant-baseline="middle">Dollhouse</text>
-<rect x="393.6" y="481.6" width="12.8" height="12.8" fill="#c9b48f" stroke="#5c4a2e" stroke-width="1"/>
-<circle cx="406.4" cy="481.6" r="4" fill="#c92a2a"/>
-<text x="400.0" y="488.0" font-size="8.5" text-anchor="middle" dominant-baseline="middle">Toy box</text>
+<rect x="358.4" y="452.8" width="14.4" height="14.4" fill="#c9b48f" stroke="#5c4a2e" stroke-width="1"/>
+<circle cx="372.8" cy="452.8" r="4" fill="#c92a2a"/>
+<text x="365.6" y="460.0" font-size="8.5" text-anchor="middle" dominant-baseline="middle">Toy box</text>
 <rect x="310.4" y="379.2" width="25.6" height="19.2" fill="#c9b48f" stroke="#5c4a2e" stroke-width="1"/>
 <text x="323.2" y="388.8" font-size="8.5" text-anchor="middle" dominant-baseline="middle">Toy chest</text>
 <rect x="403.2" y="321.6" width="28.8" height="12.8" fill="#a88a5c" stroke="#5c4a2e" stroke-width="1"/>
 <text x="417.6" y="328.0" font-size="8.5" text-anchor="middle" dominant-baseline="middle">Rocking horse</text>
 <rect x="403.2" y="336.0" width="12.8" height="11.2" fill="#c9b48f" stroke="#5c4a2e" stroke-width="1"/>
 <text x="409.6" y="341.6" font-size="8.5" text-anchor="middle" dominant-baseline="middle">Blocks</text>
-<rect x="313.6" y="404.8" width="25.6" height="38.4" fill="url(#hatch)" stroke="#5c4a2e" stroke-width="1"/>
-<text x="326.4" y="424.0" font-size="8.5" text-anchor="middle" dominant-baseline="middle">Pram</text>
+<rect x="435.2" y="468.8" width="25.6" height="35.2" fill="url(#hatch)" stroke="#5c4a2e" stroke-width="1"/>
+<text x="448.0" y="486.4" font-size="8.5" text-anchor="middle" dominant-baseline="middle">Pram</text>
+<rect x="412.8" y="484.8" width="14.4" height="14.4" fill="#c9b48f" stroke="#5c4a2e" stroke-width="1"/>
+<circle cx="427.2" cy="484.8" r="4" fill="#c92a2a"/>
+<text x="420.0" y="492.0" font-size="8.5" text-anchor="middle" dominant-baseline="middle">Footstool</text>
 <rect x="451.2" y="315.2" width="12.8" height="57.6" fill="#7a6040" stroke="#5c4a2e" stroke-width="1"/>
 <line x1="455.5" y1="315.2" x2="455.5" y2="372.8" stroke="#fff"/>
 <line x1="459.7" y1="315.2" x2="459.7" y2="372.8" stroke="#fff"/>
@@ -197,8 +202,8 @@
 <line x1="224.0" y1="283.2" x2="256.0" y2="283.2" stroke="#8b5a2b" stroke-width="3" />
 <line x1="307.2" y1="289.6" x2="307.2" y2="328.0" stroke="#fff" stroke-width="7"/>
 <line x1="307.2" y1="289.6" x2="307.2" y2="328.0" stroke="#8b5a2b" stroke-width="3" />
-<line x1="307.2" y1="478.4" x2="307.2" y2="504.0" stroke="#fff" stroke-width="7"/>
-<line x1="307.2" y1="478.4" x2="307.2" y2="504.0" stroke="#8b5a2b" stroke-width="3" />
+<line x1="307.2" y1="481.6" x2="307.2" y2="504.0" stroke="#fff" stroke-width="7"/>
+<line x1="307.2" y1="481.6" x2="307.2" y2="504.0" stroke="#8b5a2b" stroke-width="3" />
 <line x1="211.2" y1="212.8" x2="211.2" y2="244.8" stroke="#fff" stroke-width="7"/>
 <line x1="211.2" y1="212.8" x2="211.2" y2="244.8" stroke="#8b5a2b" stroke-width="3" />
 <rect x="201.2" y="210.8" width="20" height="13" rx="3" fill="#c92a2a"/><text x="211.2" y="220.8" font-size="9" fill="#fff" text-anchor="middle" class="nh">L</text>
@@ -257,7 +262,7 @@
 <circle cx="446.4" cy="427.2" r="5.5" fill="#2f6fdb" fill-opacity="0.85" stroke="#fff"/>
 <rect x="359.8" y="484.6" width="10" height="10" fill="#8a3ffc" fill-opacity="0.85" stroke="#fff" transform="rotate(45 364.8 489.6)"/>
 <polygon points="417.6,321.0 423.6,333.0 411.6,333.0" fill="#e8590c" fill-opacity="0.85" stroke="#fff"/>
-<rect x="198.2" y="297.4" width="10" height="10" fill="#8a3ffc" fill-opacity="0.85" stroke="#fff" transform="rotate(45 203.2 302.4)"/>
+<rect x="198.2" y="287.2" width="10" height="10" fill="#8a3ffc" fill-opacity="0.85" stroke="#fff" transform="rotate(45 203.2 292.2)"/>
 <rect x="28.4" y="348.8" width="33.0" height="12" rx="6" fill="#0b7285" opacity="0.9"/><text x="31.4" y="357.8" font-size="9" fill="#fff" class="nh">jar×3</text>
 <rect x="116.4" y="52.8" width="38.4" height="12" rx="6" fill="#5c3d99" opacity="0.9"/><text x="119.4" y="61.8" font-size="9" fill="#fff" class="nh">book×3</text>
 <rect x="36.4" y="56.0" width="33.0" height="12" rx="6" fill="#0b7285" opacity="0.9"/><text x="39.4" y="65.0" font-size="9" fill="#fff" class="nh">jar×2</text>
