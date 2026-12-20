@@ -1,0 +1,716 @@
+[
+ {
+  "view": "overview",
+  "quality": "low",
+  "drawingBuffer": "633x292",
+  "drawCalls": 107,
+  "triangles": 71205,
+  "gpuMB": {
+   "textures": 4.71,
+   "geometry": 6.4,
+   "renderTargets": 1.41,
+   "shadow": 0,
+   "total": 12.53
+  }
+ },
+ {
+  "view": "overview",
+  "quality": "medium",
+  "drawingBuffer": "1266x585",
+  "drawCalls": 109,
+  "triangles": 71207,
+  "gpuMB": {
+   "textures": 4.71,
+   "geometry": 6.4,
+   "renderTargets": 11.3,
+   "shadow": 4,
+   "total": 26.42
+  }
+ },
+ {
+  "view": "overview",
+  "quality": "high",
+  "drawingBuffer": "1688x780",
+  "drawCalls": 163,
+  "triangles": 114426,
+  "gpuMB": {
+   "textures": 4.71,
+   "geometry": 6.4,
+   "renderTargets": 40.18,
+   "shadow": 16,
+   "total": 67.3
+  }
+ },
+ {
+  "view": "overview-north",
+  "quality": "low",
+  "drawingBuffer": "633x292",
+  "drawCalls": 107,
+  "triangles": 71205,
+  "gpuMB": {
+   "textures": 4.71,
+   "geometry": 6.4,
+   "renderTargets": 1.41,
+   "shadow": 0,
+   "total": 12.53
+  }
+ },
+ {
+  "view": "overview-north",
+  "quality": "medium",
+  "drawingBuffer": "1266x585",
+  "drawCalls": 109,
+  "triangles": 71207,
+  "gpuMB": {
+   "textures": 4.71,
+   "geometry": 6.4,
+   "renderTargets": 11.3,
+   "shadow": 4,
+   "total": 26.42
+  }
+ },
+ {
+  "view": "overview-north",
+  "quality": "high",
+  "drawingBuffer": "1688x780",
+  "drawCalls": 163,
+  "triangles": 114426,
+  "gpuMB": {
+   "textures": 4.71,
+   "geometry": 6.4,
+   "renderTargets": 40.18,
+   "shadow": 16,
+   "total": 67.3
+  }
+ },
+ {
+  "view": "platform-seeker",
+  "quality": "low",
+  "drawingBuffer": "633x292",
+  "drawCalls": 84,
+  "triangles": 72657,
+  "gpuMB": {
+   "textures": 4.71,
+   "geometry": 6.4,
+   "renderTargets": 1.41,
+   "shadow": 0,
+   "total": 12.53
+  }
+ },
+ {
+  "view": "platform-seeker",
+  "quality": "medium",
+  "drawingBuffer": "1266x585",
+  "drawCalls": 86,
+  "triangles": 72659,
+  "gpuMB": {
+   "textures": 4.71,
+   "geometry": 6.4,
+   "renderTargets": 11.3,
+   "shadow": 4,
+   "total": 26.42
+  }
+ },
+ {
+  "view": "platform-seeker",
+  "quality": "high",
+  "drawingBuffer": "1688x780",
+  "drawCalls": 146,
+  "triangles": 125850,
+  "gpuMB": {
+   "textures": 4.71,
+   "geometry": 6.4,
+   "renderTargets": 40.18,
+   "shadow": 16,
+   "total": 67.3
+  }
+ },
+ {
+  "view": "platform-mouse",
+  "quality": "low",
+  "drawingBuffer": "633x292",
+  "drawCalls": 77,
+  "triangles": 71111,
+  "gpuMB": {
+   "textures": 4.71,
+   "geometry": 6.4,
+   "renderTargets": 1.41,
+   "shadow": 0,
+   "total": 12.53
+  }
+ },
+ {
+  "view": "platform-mouse",
+  "quality": "medium",
+  "drawingBuffer": "1266x585",
+  "drawCalls": 79,
+  "triangles": 71113,
+  "gpuMB": {
+   "textures": 4.71,
+   "geometry": 6.4,
+   "renderTargets": 11.3,
+   "shadow": 4,
+   "total": 26.42
+  }
+ },
+ {
+  "view": "platform-mouse",
+  "quality": "high",
+  "drawingBuffer": "1688x780",
+  "drawCalls": 139,
+  "triangles": 124304,
+  "gpuMB": {
+   "textures": 4.71,
+   "geometry": 6.4,
+   "renderTargets": 40.18,
+   "shadow": 16,
+   "total": 67.3
+  }
+ },
+ {
+  "view": "platform-cat-dark",
+  "quality": "low",
+  "drawingBuffer": "633x292",
+  "drawCalls": 21,
+  "triangles": 48339,
+  "gpuMB": {
+   "textures": 4.71,
+   "geometry": 6.4,
+   "renderTargets": 1.41,
+   "shadow": 0,
+   "total": 12.53
+  }
+ },
+ {
+  "view": "platform-cat-dark",
+  "quality": "medium",
+  "drawingBuffer": "1266x585",
+  "drawCalls": 23,
+  "triangles": 48341,
+  "gpuMB": {
+   "textures": 4.71,
+   "geometry": 6.4,
+   "renderTargets": 11.3,
+   "shadow": 4,
+   "total": 26.42
+  }
+ },
+ {
+  "view": "platform-cat-dark",
+  "quality": "high",
+  "drawingBuffer": "1688x780",
+  "drawCalls": 83,
+  "triangles": 101532,
+  "gpuMB": {
+   "textures": 4.71,
+   "geometry": 6.4,
+   "renderTargets": 40.18,
+   "shadow": 16,
+   "total": 67.3
+  }
+ },
+ {
+  "view": "ticket-seeker",
+  "quality": "low",
+  "drawingBuffer": "633x292",
+  "drawCalls": 49,
+  "triangles": 61999,
+  "gpuMB": {
+   "textures": 4.71,
+   "geometry": 6.4,
+   "renderTargets": 1.41,
+   "shadow": 0,
+   "total": 12.53
+  }
+ },
+ {
+  "view": "ticket-seeker",
+  "quality": "medium",
+  "drawingBuffer": "1266x585",
+  "drawCalls": 51,
+  "triangles": 62001,
+  "gpuMB": {
+   "textures": 4.71,
+   "geometry": 6.4,
+   "renderTargets": 11.3,
+   "shadow": 4,
+   "total": 26.42
+  }
+ },
+ {
+  "view": "ticket-seeker",
+  "quality": "high",
+  "drawingBuffer": "1688x780",
+  "drawCalls": 111,
+  "triangles": 115192,
+  "gpuMB": {
+   "textures": 4.71,
+   "geometry": 6.4,
+   "renderTargets": 40.18,
+   "shadow": 16,
+   "total": 67.3
+  }
+ },
+ {
+  "view": "ticket-mouse",
+  "quality": "low",
+  "drawingBuffer": "633x292",
+  "drawCalls": 49,
+  "triangles": 61999,
+  "gpuMB": {
+   "textures": 4.71,
+   "geometry": 6.4,
+   "renderTargets": 1.41,
+   "shadow": 0,
+   "total": 12.53
+  }
+ },
+ {
+  "view": "ticket-mouse",
+  "quality": "medium",
+  "drawingBuffer": "1266x585",
+  "drawCalls": 51,
+  "triangles": 62001,
+  "gpuMB": {
+   "textures": 4.71,
+   "geometry": 6.4,
+   "renderTargets": 11.3,
+   "shadow": 4,
+   "total": 26.42
+  }
+ },
+ {
+  "view": "ticket-mouse",
+  "quality": "high",
+  "drawingBuffer": "1688x780",
+  "drawCalls": 111,
+  "triangles": 115192,
+  "gpuMB": {
+   "textures": 4.71,
+   "geometry": 6.4,
+   "renderTargets": 40.18,
+   "shadow": 16,
+   "total": 67.3
+  }
+ },
+ {
+  "view": "hatch-mouse",
+  "quality": "low",
+  "drawingBuffer": "633x292",
+  "drawCalls": 42,
+  "triangles": 58075,
+  "gpuMB": {
+   "textures": 4.71,
+   "geometry": 6.4,
+   "renderTargets": 1.41,
+   "shadow": 0,
+   "total": 12.53
+  }
+ },
+ {
+  "view": "hatch-mouse",
+  "quality": "medium",
+  "drawingBuffer": "1266x585",
+  "drawCalls": 44,
+  "triangles": 58077,
+  "gpuMB": {
+   "textures": 4.71,
+   "geometry": 6.4,
+   "renderTargets": 11.3,
+   "shadow": 4,
+   "total": 26.42
+  }
+ },
+ {
+  "view": "hatch-mouse",
+  "quality": "high",
+  "drawingBuffer": "1688x780",
+  "drawCalls": 104,
+  "triangles": 111268,
+  "gpuMB": {
+   "textures": 4.71,
+   "geometry": 6.4,
+   "renderTargets": 40.18,
+   "shadow": 16,
+   "total": 67.3
+  }
+ },
+ {
+  "view": "hall-seeker",
+  "quality": "low",
+  "drawingBuffer": "633x292",
+  "drawCalls": 77,
+  "triangles": 71293,
+  "gpuMB": {
+   "textures": 4.71,
+   "geometry": 6.4,
+   "renderTargets": 1.41,
+   "shadow": 0,
+   "total": 12.53
+  }
+ },
+ {
+  "view": "hall-seeker",
+  "quality": "medium",
+  "drawingBuffer": "1266x585",
+  "drawCalls": 79,
+  "triangles": 71295,
+  "gpuMB": {
+   "textures": 4.71,
+   "geometry": 6.4,
+   "renderTargets": 11.3,
+   "shadow": 4,
+   "total": 26.42
+  }
+ },
+ {
+  "view": "hall-seeker",
+  "quality": "high",
+  "drawingBuffer": "1688x780",
+  "drawCalls": 139,
+  "triangles": 124486,
+  "gpuMB": {
+   "textures": 4.71,
+   "geometry": 6.4,
+   "renderTargets": 40.18,
+   "shadow": 16,
+   "total": 67.3
+  }
+ },
+ {
+  "view": "hall-mouse",
+  "quality": "low",
+  "drawingBuffer": "633x292",
+  "drawCalls": 72,
+  "triangles": 70101,
+  "gpuMB": {
+   "textures": 4.71,
+   "geometry": 6.4,
+   "renderTargets": 1.41,
+   "shadow": 0,
+   "total": 12.53
+  }
+ },
+ {
+  "view": "hall-mouse",
+  "quality": "medium",
+  "drawingBuffer": "1266x585",
+  "drawCalls": 74,
+  "triangles": 70103,
+  "gpuMB": {
+   "textures": 4.71,
+   "geometry": 6.4,
+   "renderTargets": 11.3,
+   "shadow": 4,
+   "total": 26.42
+  }
+ },
+ {
+  "view": "hall-mouse",
+  "quality": "high",
+  "drawingBuffer": "1688x780",
+  "drawCalls": 134,
+  "triangles": 123294,
+  "gpuMB": {
+   "textures": 4.71,
+   "geometry": 6.4,
+   "renderTargets": 40.18,
+   "shadow": 16,
+   "total": 67.3
+  }
+ },
+ {
+  "view": "cafe-seeker",
+  "quality": "low",
+  "drawingBuffer": "633x292",
+  "drawCalls": 44,
+  "triangles": 60293,
+  "gpuMB": {
+   "textures": 4.71,
+   "geometry": 6.4,
+   "renderTargets": 1.41,
+   "shadow": 0,
+   "total": 12.53
+  }
+ },
+ {
+  "view": "cafe-seeker",
+  "quality": "medium",
+  "drawingBuffer": "1266x585",
+  "drawCalls": 46,
+  "triangles": 60295,
+  "gpuMB": {
+   "textures": 4.71,
+   "geometry": 6.4,
+   "renderTargets": 11.3,
+   "shadow": 4,
+   "total": 26.42
+  }
+ },
+ {
+  "view": "cafe-seeker",
+  "quality": "high",
+  "drawingBuffer": "1688x780",
+  "drawCalls": 106,
+  "triangles": 113486,
+  "gpuMB": {
+   "textures": 4.71,
+   "geometry": 6.4,
+   "renderTargets": 40.18,
+   "shadow": 16,
+   "total": 67.3
+  }
+ },
+ {
+  "view": "cafe-mouse",
+  "quality": "low",
+  "drawingBuffer": "633x292",
+  "drawCalls": 45,
+  "triangles": 60341,
+  "gpuMB": {
+   "textures": 4.71,
+   "geometry": 6.4,
+   "renderTargets": 1.41,
+   "shadow": 0,
+   "total": 12.53
+  }
+ },
+ {
+  "view": "cafe-mouse",
+  "quality": "medium",
+  "drawingBuffer": "1266x585",
+  "drawCalls": 47,
+  "triangles": 60343,
+  "gpuMB": {
+   "textures": 4.71,
+   "geometry": 6.4,
+   "renderTargets": 11.3,
+   "shadow": 4,
+   "total": 26.42
+  }
+ },
+ {
+  "view": "cafe-mouse",
+  "quality": "high",
+  "drawingBuffer": "1688x780",
+  "drawCalls": 107,
+  "triangles": 113534,
+  "gpuMB": {
+   "textures": 4.71,
+   "geometry": 6.4,
+   "renderTargets": 40.18,
+   "shadow": 16,
+   "total": 67.3
+  }
+ },
+ {
+  "view": "pass-mouse",
+  "quality": "low",
+  "drawingBuffer": "633x292",
+  "drawCalls": 56,
+  "triangles": 62675,
+  "gpuMB": {
+   "textures": 4.71,
+   "geometry": 6.4,
+   "renderTargets": 1.41,
+   "shadow": 0,
+   "total": 12.53
+  }
+ },
+ {
+  "view": "pass-mouse",
+  "quality": "medium",
+  "drawingBuffer": "1266x585",
+  "drawCalls": 58,
+  "triangles": 62677,
+  "gpuMB": {
+   "textures": 4.71,
+   "geometry": 6.4,
+   "renderTargets": 11.3,
+   "shadow": 4,
+   "total": 26.42
+  }
+ },
+ {
+  "view": "pass-mouse",
+  "quality": "high",
+  "drawingBuffer": "1688x780",
+  "drawCalls": 118,
+  "triangles": 115868,
+  "gpuMB": {
+   "textures": 4.71,
+   "geometry": 6.4,
+   "renderTargets": 40.18,
+   "shadow": 16,
+   "total": 67.3
+  }
+ },
+ {
+  "view": "corridor-seeker",
+  "quality": "low",
+  "drawingBuffer": "633x292",
+  "drawCalls": 71,
+  "triangles": 69929,
+  "gpuMB": {
+   "textures": 4.71,
+   "geometry": 6.4,
+   "renderTargets": 1.41,
+   "shadow": 0,
+   "total": 12.53
+  }
+ },
+ {
+  "view": "corridor-seeker",
+  "quality": "medium",
+  "drawingBuffer": "1266x585",
+  "drawCalls": 73,
+  "triangles": 69931,
+  "gpuMB": {
+   "textures": 4.71,
+   "geometry": 6.4,
+   "renderTargets": 11.3,
+   "shadow": 4,
+   "total": 26.42
+  }
+ },
+ {
+  "view": "corridor-seeker",
+  "quality": "high",
+  "drawingBuffer": "1688x780",
+  "drawCalls": 133,
+  "triangles": 123122,
+  "gpuMB": {
+   "textures": 4.71,
+   "geometry": 6.4,
+   "renderTargets": 40.18,
+   "shadow": 16,
+   "total": 67.3
+  }
+ },
+ {
+  "view": "corridor-mouse",
+  "quality": "low",
+  "drawingBuffer": "633x292",
+  "drawCalls": 70,
+  "triangles": 69881,
+  "gpuMB": {
+   "textures": 4.71,
+   "geometry": 6.4,
+   "renderTargets": 1.41,
+   "shadow": 0,
+   "total": 12.53
+  }
+ },
+ {
+  "view": "corridor-mouse",
+  "quality": "medium",
+  "drawingBuffer": "1266x585",
+  "drawCalls": 72,
+  "triangles": 69883,
+  "gpuMB": {
+   "textures": 4.71,
+   "geometry": 6.4,
+   "renderTargets": 11.3,
+   "shadow": 4,
+   "total": 26.42
+  }
+ },
+ {
+  "view": "corridor-mouse",
+  "quality": "high",
+  "drawingBuffer": "1688x780",
+  "drawCalls": 132,
+  "triangles": 123074,
+  "gpuMB": {
+   "textures": 4.71,
+   "geometry": 6.4,
+   "renderTargets": 40.18,
+   "shadow": 16,
+   "total": 67.3
+  }
+ },
+ {
+  "view": "kitchen-seeker",
+  "quality": "low",
+  "drawingBuffer": "633x292",
+  "drawCalls": 33,
+  "triangles": 47937,
+  "gpuMB": {
+   "textures": 4.71,
+   "geometry": 6.4,
+   "renderTargets": 1.41,
+   "shadow": 0,
+   "total": 12.53
+  }
+ },
+ {
+  "view": "kitchen-seeker",
+  "quality": "medium",
+  "drawingBuffer": "1266x585",
+  "drawCalls": 35,
+  "triangles": 47939,
+  "gpuMB": {
+   "textures": 4.71,
+   "geometry": 6.4,
+   "renderTargets": 11.3,
+   "shadow": 4,
+   "total": 26.42
+  }
+ },
+ {
+  "view": "kitchen-seeker",
+  "quality": "high",
+  "drawingBuffer": "1688x780",
+  "drawCalls": 95,
+  "triangles": 101130,
+  "gpuMB": {
+   "textures": 4.71,
+   "geometry": 6.4,
+   "renderTargets": 40.18,
+   "shadow": 16,
+   "total": 67.3
+  }
+ },
+ {
+  "view": "kitchen-mouse",
+  "quality": "low",
+  "drawingBuffer": "633x292",
+  "drawCalls": 31,
+  "triangles": 46929,
+  "gpuMB": {
+   "textures": 4.71,
+   "geometry": 6.4,
+   "renderTargets": 1.41,
+   "shadow": 0,
+   "total": 12.53
+  }
+ },
+ {
+  "view": "kitchen-mouse",
+  "quality": "medium",
+  "drawingBuffer": "1266x585",
+  "drawCalls": 33,
+  "triangles": 46931,
+  "gpuMB": {
+   "textures": 4.71,
+   "geometry": 6.4,
+   "renderTargets": 11.3,
+   "shadow": 4,
+   "total": 26.42
+  }
+ },
+ {
+  "view": "kitchen-mouse",
+  "quality": "high",
+  "drawingBuffer": "1688x780",
+  "drawCalls": 93,
+  "triangles": 100122,
+  "gpuMB": {
+   "textures": 4.71,
+   "geometry": 6.4,
+   "renderTargets": 40.18,
+   "shadow": 16,
+   "total": 67.3
+  }
+ }
+]
