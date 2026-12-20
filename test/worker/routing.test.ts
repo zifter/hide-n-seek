@@ -13,8 +13,8 @@ describe("worker routing (game-hosting)", () => {
     expect(r.code).toMatch(/^[A-HJ-NP-Z]{4}$/);
     expect(r.hostTicket.length).toBeGreaterThan(10);
     const l = await post("/api/rooms/lookup", { code: r.code.toLowerCase() });
-    // With BOTS_ENABLED (the test bindings), rooms with friends play the bot level too (add-solo-bots D11).
-    expect(await l.json()).toEqual({ exists: true, phase: "lobby", playerCount: 0, takenColors: [], level: "kitchen-pilot" });
+    // Every room plays the default house (default-grandma-house).
+    expect(await l.json()).toEqual({ exists: true, phase: "lobby", playerCount: 0, takenColors: [], level: "grandma-house" });
   });
 
   it("lookup of a missing room says it does not exist", async () => {

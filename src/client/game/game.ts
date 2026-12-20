@@ -3,8 +3,8 @@
 import * as THREE from "three";
 import { BODY, NET, PALETTE, PRANK, Posture, type PropKind } from "../../shared/constants";
 import { disguiseOverlaps, nearestProp, propAabb } from "../../shared/disguise";
-import { HOUSE, type Box, type GameMap, type Vec3 } from "../../shared/map";
-import { LEVELS, mapFor } from "../../shared/level/levels";
+import type { Box, GameMap, Vec3 } from "../../shared/map";
+import { DEFAULT_LEVEL, isLevelId, LEVELS, mapFor } from "../../shared/level/levels";
 import { loadArt } from "../art/assets";
 import { dressLevel, type AvatarKit, type DressedParts } from "../art/dress";
 import { Fxaa } from "../art/post";
@@ -63,8 +63,8 @@ export class Game {
   readonly camera = new THREE.PerspectiveCamera(70, 1, 0.03, 120);
   parts: SceneParts;
   readonly effects: Effects;
-  /** The room's map (compiled level or the MVP house). */
-  map: GameMap = HOUSE;
+  /** The room's map: the compiled level (the default house until the room view names one). */
+  map: GameMap = mapFor(DEFAULT_LEVEL);
   levelId: string | null = null;
   /** Tier the current map was compiled for (the round's tier; tier S before a round). */
   levelTier = "S";
@@ -119,7 +119,7 @@ export class Game {
     this.renderer.info.autoReset = false;
     this.renderer.domElement.className = "game-canvas";
     root.appendChild(this.renderer.domElement);
-    this.parts = buildScene(HOUSE);
+    this.parts = buildScene(this.map);
     this.effects = new Effects(this.parts.scene);
     this.camera.add(this.hands.root);
     this.parts.scene.add(this.camera);
@@ -146,6 +146,8 @@ export class Game {
     window.addEventListener("resize", this.resize);
     this.resize();
     for (const p of deps.plugins ?? []) p.attach(this);
+    // The default house, dressed, from the first frame (no gray-box MVP map; default-grandma-house).
+    this.setLevel(DEFAULT_LEVEL);
   }
 
   /** Set at round start; the next touch (a user gesture) requests fullscreen and landscape. */
@@ -184,7 +186,9 @@ export class Game {
   }
 
   /** Switches to the room's level: gray-box boxes at once, the dressed art when it has loaded. */
-  setLevel(levelId: string | null, tier?: string): void {
+  setLevel(requested: string | null, tier?: string): void {
+    // A room view without a known level (a room stored before default-grandma-house) shows the default house.
+    const levelId = requested && isLevelId(requested) ? requested : DEFAULT_LEVEL;
     // The map depends on the round's tier too (redesign-house-level 5.2): tier M opens the upper floor.
     if (levelId === this.levelId && (tier ?? "S") === this.levelTier) return;
     this.levelId = levelId;
@@ -353,7 +357,7 @@ export class Game {
       this.celebration = null;
     }
     this.room = room;
-    if ((room.level ?? null) !== this.levelId || (room.level && (room.tier ?? "S") !== this.levelTier)) this.setLevel(room.level ?? null, room.tier);
+    if ((room.level ?? DEFAULT_LEVEL) !== this.levelId || (room.tier ?? "S") !== this.levelTier) this.setLevel(room.level ?? null, room.tier);
     const role = room.self.role;
     const touchRole: TouchRole = role;
     // Room updates arrive often (scores, timers, other players). Input is reset only when this

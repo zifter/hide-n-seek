@@ -1,7 +1,7 @@
 import { env, runInDurableObject } from "cloudflare:test";
 import { exports } from "cloudflare:workers";
 import { afterEach, describe, expect, it } from "vitest";
-import { LEVELS } from "../../src/shared/level/levels";
+import { DEFAULT_LEVEL, LEVELS } from "../../src/shared/level/levels";
 import worker, { checkBotLevel, resetBotLevelCheck } from "../../src/worker/index";
 import { clock, type Room } from "../../src/worker/room";
 import type { Env } from "../../src/worker/env";
@@ -37,18 +37,18 @@ describe("solo and dev bot rooms (add-solo-bots 1.3, D12)", () => {
     expect(await res.json()).toEqual({ bots: true });
   });
 
-  it("creates a kitchen room, and the creator's join adds the bots and starts the round with one state write", async () => {
+  it("creates a room on the default house, and the creator's join adds the bots and starts the round with one state write", async () => {
     const { code, c, writesBefore } = await soloRoom("seeker", 4);
     await c.wait("phase");
     const st = await inRoom(code, (r) => ({ level: r.engine.state!.level, phase: r.engine.state!.phase, bots: r.engine.state!.players.filter((p) => p.bot).length, writes: { ...r.writes } }));
-    expect(st).toMatchObject({ level: "kitchen-pilot", phase: "hiding", bots: 4 });
+    expect(st).toMatchObject({ level: "grandma-house", phase: "hiding", bots: 4 });
     expect((st.writes.state ?? 0) - (writesBefore.state ?? 0)).toBe(1);
     const rs = c.last("roomState") ?? (await c.wait("roomState"));
-    expect(rs.room.level).toBe("kitchen-pilot");
+    expect(rs.room.level).toBe("grandma-house");
     expect(rs.room.players.filter((p) => p.bot).map((p) => p.bot)).toEqual(["bot.name.1", "bot.name.2", "bot.name.3", "bot.name.4"]);
   });
 
-  it("starts a solo room on another shipped level when asked (the redesigned house), and on the bot level otherwise", async () => {
+  it("starts a solo room on another shipped level when asked (the redesigned house), and on the default house otherwise", async () => {
     const res = await createSolo({ solo: { role: "seeker", bots: 3, difficulty: "normal" }, level: "grandma-house" });
     expect(res.status).toBe(200);
     const { code, hostTicket } = (await res.json()) as { code: string; hostTicket: string };
@@ -60,7 +60,7 @@ describe("solo and dev bot rooms (add-solo-bots 1.3, D12)", () => {
     expect(st).toMatchObject({ level: "grandma-house", phase: "hiding", spawn: [-4.6, 0, 3] });
     const bad = await createSolo({ solo: { role: "seeker", bots: 1, difficulty: "normal" }, level: "no-such-level" });
     const code2 = ((await bad.json()) as { code: string }).code;
-    expect(await inRoom(code2, (r) => r.engine.state!.level)).toBe("kitchen-pilot");
+    expect(await inRoom(code2, (r) => r.engine.state!.level)).toBe("grandma-house");
     c.ws.close();
   });
 
@@ -73,7 +73,7 @@ describe("solo and dev bot rooms (add-solo-bots 1.3, D12)", () => {
   });
 
   it("a level or physics stamp mismatch disables bots (add-solo-bots 1.2)", async () => {
-    const level = LEVELS["kitchen-pilot"]!;
+    const level = LEVELS[DEFAULT_LEVEL]!;
     const saved = level.stamp;
     try {
       resetBotLevelCheck();

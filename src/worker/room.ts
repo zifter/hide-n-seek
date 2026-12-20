@@ -2,6 +2,7 @@ import { DurableObject } from "cloudflare:workers";
 import { nextAlarmAt } from "../shared/advance";
 import { LIMITS, ROUND, type Posture } from "../shared/constants";
 import type { Vec3 } from "../shared/map";
+import { DEFAULT_LEVEL } from "../shared/level/levels";
 import { CLOSE, parseClientMsg, type ServerMsg } from "../shared/protocol";
 import { isActive, type RoomState } from "../shared/state";
 import type { Checkpoint } from "../shared/volatile";
@@ -83,6 +84,9 @@ export class Room extends DurableObject<Env> {
     if (!state) return;
     const ckpt = (await this.ctx.storage.get<Checkpoint>(CKPT_KEY)) ?? null;
     this.lastWritten = JSON.stringify(state);
+    // A room stored before default-grandma-house has no level: between rounds it moves to the
+    // default house (written at the next commit); a round in progress finishes on its own map.
+    if (!state.level && !isActive(state.phase)) state.level = DEFAULT_LEVEL;
     const live = new Map<string, { epoch: number; pos?: Vec3; at?: number; yaw?: number; posture?: Posture }>();
     for (const ws of this.ctx.getWebSockets()) {
       const a = ws.deserializeAttachment() as Attachment | null;
