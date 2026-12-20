@@ -7,7 +7,7 @@ import type { Vec3 } from "../shared/geom";
 import { dedupeName, isValidColor, sanitizeName } from "../shared/identity";
 import type { MapDef } from "../shared/maps/types";
 import { swingCatches, survivalPoints } from "../shared/net-check";
-import { bodyBlocked, supportBelow } from "../shared/physics";
+import { bodyBlocked, step, supportBelow, type Body } from "../shared/physics";
 import type { ClientMsg, Outcome, Phase, PlayerState, PlayerView, ResultLine, Results, Role, RoomSettings, RoomView, ServerMsg, SoloSettings } from "../shared/protocol";
 import { CLOSE } from "../shared/protocol";
 
@@ -116,6 +116,17 @@ function shuffled<T>(arr: readonly T[], seed: number): T[] {
 
 /** Spacing of the swept-body samples between two uploaded positions, m. */
 const SWEEP_STEP = 0.05;
+/** When a body that was standing at `lastMoveAt` and is airborne at `now` took off, at the latest. */
+function takeoffTime(lastMoveAt: number, now: number): number {
+  return Math.max(lastMoveAt, now - 2 * MOVE.uploadIntervalMs);
+}
+
+/**
+ * No flight on the flat lasts this long (a jump plus the longest fall is about 1.2 s): a body
+ * airborne longer, silent or refused, lands where the server's own fall puts it, ms.
+ */
+const MAX_FLIGHT_MS = 1500;
+
 /** How long a jump may still rise, s (it peaks at jumpSpeed / gravity = 0.31 s), with slack. */
 const AIR_RISE_S = 0.4;
 
@@ -587,7 +598,7 @@ export class RoomEngine {
     if (p.role !== "ghost" && !air) {
       p.groundY = pos[1];
       p.groundAt = now;
-    } else if (p.role !== "ghost" && !p.air) p.groundAt = p.lastMoveAt;
+    } else if (p.role !== "ghost" && !p.air) p.groundAt = takeoffTime(p.lastMoveAt, now);
     p.pos = [pos[0], pos[1], pos[2]];
     p.yaw = yaw;
     p.air = air;
@@ -601,11 +612,36 @@ export class RoomEngine {
    */
   private airborneOk(p: Player, pos: Vec3, air: boolean, elapsed: number, now: number): boolean {
     if (!air) return true;
-    const airStart = p.air ? p.groundAt : p.lastMoveAt;
+    // The first airborne sample: the takeoff was at most two upload intervals ago (standing still
+    // sends nothing, so the last accepted move may be much older).
+    const airStart = p.air ? p.groundAt : takeoffTime(p.lastMoveAt, now);
     const t = (now - airStart) / 1000;
     const dy = pos[1] - p.pos[1];
     if (t <= AIR_RISE_S) return true;
     return dy <= -0.25 * MOVE.gravity * elapsed * elapsed + 1e-3;
+  }
+
+  /**
+   * The authoritative pose never hangs in the air: a walker airborne for longer than any real
+   * flight (silent, or with its updates refused) falls with the shared physics to where it lands
+   * (collision-safe), and that is the pose corrections send.
+   */
+  private settleAirborne(now: number): void {
+    if (!this.inRound()) return;
+    // Bots stay frozen while no human is connected (spec bot-players).
+    const botsFrozen = !this.connectedHumans().some((h) => h.graceUntil === null);
+    for (const p of this.players) {
+      if ((p.bot && botsFrozen) || !p.air || (p.role !== "hider" && p.role !== "seeker") || now - p.groundAt < MAX_FLIGHT_MS) continue;
+      const dims = p.role === "seeker" ? BODY.cat : BODY.mouse;
+      let body: Body = { pos: [...p.pos] as Vec3, vy: 0, onGround: false };
+      for (let i = 0; i < 600 && !body.onGround; i++) body = step(body, { vx: 0, vz: 0, jump: false }, MOVE.dt, this.map, dims);
+      p.pos = body.pos;
+      p.air = false;
+      p.groundY = body.pos[1];
+      p.groundAt = now;
+      p.lastMoveAt = now;
+      this.toPlayer(p, { t: "correct", pos: p.pos });
+    }
   }
 
   /** Whether a body stands on the floor or on a box top at `pos`. */
@@ -834,6 +870,7 @@ export class RoomEngine {
    * twice has no extra effect.
    */
   advance(now: number): void {
+    this.settleAirborne(now);
     for (let guard = 0; guard < 200; guard++) {
       if (this.expired) return;
       const s = this.state;

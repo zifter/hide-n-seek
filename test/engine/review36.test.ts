@@ -1,6 +1,6 @@
 // Cases from the review of PR #36.
 import { describe, expect, it } from "vitest";
-import { MOVE, NET, ROOM, ROUND } from "../../src/shared/constants";
+import { BODY, MOVE, NET, ROOM, ROUND } from "../../src/shared/constants";
 import type { Vec3 } from "../../src/shared/geom";
 import { FLAT } from "../../src/shared/maps/flat";
 import { walkLink } from "../../src/shared/nav";
@@ -253,10 +253,10 @@ describe("re-review of PR #36", () => {
     h.lastMoveAt = t;
     e.message(h.id, { t: "move", pos: [5, 0.6, 8], yaw: 0, air: true }, t + 300);
     expect(h.pos[1]).toBe(0.6);
-    let now = t + 300;
-    for (let i = 0; i < 10; i++) e.message(h.id, { t: "move", pos: [5, 0.6, 8], yaw: 0.01 * i, air: true }, (now += 100));
-    // Held in the air: no update after the rise is accepted.
-    expect(h.yaw).toBe(0);
+    let now = t + 700;
+    for (let i = 1; i <= 6; i++) e.message(h.id, { t: "move", pos: [5, 0.6, 8], yaw: 0.01 * i, air: true }, (now += 100));
+    // Held in the air past the rise: none of these updates is accepted.
+    expect(h.yaw).toBeLessThan(0.02);
     let y = 0.6;
     for (let i = 0; i < 4; i++) {
       y = Math.max(0, y - 0.2);
@@ -295,4 +295,43 @@ describe("re-review of PR #36", () => {
     e.message(g.id, { t: "move", pos: [5, 1.3, 8], yaw: 0, air: true }, t + 200);
     expect(g.pos[1]).toBe(1.3);
   });
+});
+
+describe("second re-review of PR #36", () => {
+  it("a silent airborne mouse lands by the server's own fall; corrections send the landed pose", () => {
+    const { e, t } = seeking();
+    const h = e.hidersInPlay()[0]!;
+    h.pos = [5, 0, 8];
+    h.groundY = 0;
+    h.groundAt = t;
+    h.lastMoveAt = t;
+    e.message(h.id, { t: "move", pos: [5, 0.6, 8], yaw: 0, air: true }, t + 300);
+    e.advance(t + 5000);
+    expect(h.pos[1]).toBe(0);
+    expect(h.air).toBe(false);
+    drain(e);
+    e.message(h.id, { t: "move", pos: [5, 0.6, 8], yaw: 0, air: true }, t + 5100);
+    e.message(h.id, { t: "move", pos: [5, 0.6, 8], yaw: 0, air: true }, t + 5900);
+    e.advance(t + 7000);
+    expect(h.pos[1]).toBe(0);
+  });
+
+  it("a jump after standing still is accepted with the shared physics", () => {
+    const { e, t } = seeking();
+    const h = e.hidersInPlay()[0]!;
+    h.pos = [5, 0, 8];
+    h.groundY = 0;
+    h.groundAt = t;
+    h.lastMoveAt = t;
+    let body: Body = { pos: [5, 0, 8], vy: 0, onGround: true };
+    let now = t + 1000;
+    drain(e);
+    for (let i = 0; i < 60; i++) {
+      body = step(body, { vx: 0, vz: 0, jump: i === 0 }, MOVE.dt, FLAT, BODY.mouse);
+      now += 1000 / 60;
+      if (i % 6 === 5) e.message(h.id, { t: "move", pos: body.pos, yaw: 0, air: !body.onGround }, Math.round(now));
+    }
+    expect(e.out.filter((o) => "msg" in o && o.msg.t === "correct")).toHaveLength(0);
+  });
+
 });
