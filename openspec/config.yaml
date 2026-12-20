@@ -19,8 +19,10 @@ context: |
     room (idFromName(roomCode)), using the WebSocket Hibernation API and a
     SQLite-backed Durable Object class. The room DO is authoritative for roles,
     phases, timers, scoring and catch validation.
-  - Client: vanilla three.js + Vite + TypeScript. No UI framework, no physics engine
-    (simple capsule-vs-AABB collision against shared map data).
+  - Client: Babylon.js + Vite + TypeScript (rebuild-on-babylon, owner decision of
+    2026-12-20). Art is built in code with Babylon.js. The interface is HTML/CSS in the
+    UI v3 style. No UI framework, no physics engine (simple capsule-vs-AABB collision
+    against shared map data).
   - Shared code (protocol message types, constants, map geometry, pure game math)
     lives in one module imported by both the Worker and the client.
   - Static client assets are served by the same Worker via Workers Static Assets.
