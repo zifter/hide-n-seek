@@ -3,7 +3,7 @@ import type { ContractStamp } from "./hash";
 
 export const GRANDMA_HOUSE_STAMP: ContractStamp = {
   contract: 1,
-  level: "0a45de83099a95fe6a972e716276f95b24cdc7fe00fa275d832c123e15d3fce2",
+  level: "a06f8205e58c4cc2dac0323af1e2000aff2e452ad266d9da5644904493484bbd",
   physics: "5bd23a7a2c20d4433a887e17ca12e6b09f960d413be4ab8dd0ee1f6684be7793",
-  sources: "266d93bb3588d3abbf5ca04d8969ab245d4e0e2d68bf950522a6fc0d500fc2b6"
+  sources: "3fdc90ab8d62d6b9bfe144ae027e368a69a30626f888a04d1efacb3efff05dce"
 };

@@ -94,10 +94,10 @@
 <circle cx="94.8" cy="150.0" r="8" fill="#c2255c" stroke="#fff" stroke-width="1.5"/><text x="104.8" y="144.0" font-size="10" font-weight="bold" fill="#c2255c">pantry-4 0.95</text>
 <polygon points="150.0,259.2 168.0,259.2 159.0,243.0" fill="#fcc419" stroke="#5c4a2e"/><text x="169.0" y="266.0" font-size="10" fill="#8f6b00">c-pantry-sacks 0.5</text>
 <rect x="211.0" y="127.0" width="10" height="10" fill="#37b24d" stroke="#fff"/>
-<circle cx="94.8" cy="82.8" r="3.5" fill="#ae3ec9" stroke="#fff" stroke-width="0.8"><title>pantry-jar-1 (jar a) at 0.45</title></circle>
-<circle cx="94.8" cy="112.8" r="3.5" fill="#ae3ec9" stroke="#fff" stroke-width="0.8"><title>pantry-jar-2 (jar b) at 0.45</title></circle>
-<circle cx="94.8" cy="82.8" r="3.5" fill="#ae3ec9" stroke="#fff" stroke-width="0.8"><title>pantry-jar-3 (jar c) at 0.95</title></circle>
-<circle cx="94.8" cy="112.8" r="3.5" fill="#ae3ec9" stroke="#fff" stroke-width="0.8"><title>pantry-jar-4 (jar a) at 0.95</title></circle>
+<circle cx="94.8" cy="84.0" r="3.5" fill="#ae3ec9" stroke="#fff" stroke-width="0.8"><title>pantry-jar-1 (jar a) at 0.45</title></circle>
+<circle cx="94.8" cy="114.0" r="3.5" fill="#ae3ec9" stroke="#fff" stroke-width="0.8"><title>pantry-jar-2 (jar b) at 0.45</title></circle>
+<circle cx="94.8" cy="84.0" r="3.5" fill="#ae3ec9" stroke="#fff" stroke-width="0.8"><title>pantry-jar-3 (jar c) at 0.95</title></circle>
+<circle cx="94.8" cy="114.0" r="3.5" fill="#ae3ec9" stroke="#fff" stroke-width="0.8"><title>pantry-jar-4 (jar a) at 0.95</title></circle>
 <text x="192.0" y="184.0" font-size="14" text-anchor="middle" fill="#e8590c">✦</text>
 </g>
 <line x1="10" y1="372" x2="70" y2="372" stroke="#000" stroke-width="2"/><text x="74" y="376" font-size="10">1 m</text>

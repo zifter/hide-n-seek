@@ -123,6 +123,16 @@ export function structuralChecks(def: LevelDef, limits: LevelLimits = FULL_LEVEL
       if (dist3(a.pos, b.pos) < 0.5 - 1e-9) err("props", `props ${a.id} and ${b.id} are closer than 0.5 m`);
     }
   }
+  // Decor spacing covers lamps too: a lamp stands or hangs at least 0.5 m from every prop and lamp.
+  for (let i = 0; i < def.lamps.length; i++) {
+    const l = def.lamps[i]!;
+    if (!zones.has(l.zone)) err("lamps", `lamp ${l.id}: zone ${l.zone} does not exist`);
+    for (const p of def.props) if (dist3(l.pos, p.pos) < 0.5 - 1e-9) err("lamps", `lamp ${l.id} and prop ${p.id} are closer than 0.5 m`);
+    for (let j = i + 1; j < def.lamps.length; j++) {
+      const m = def.lamps[j]!;
+      if (dist3(l.pos, m.pos) < 0.5 - 1e-9) err("lamps", `lamps ${l.id} and ${m.id} are closer than 0.5 m`);
+    }
+  }
   for (const m of def.nav.moves) {
     const name = `move ${m.from} -> ${m.to}`;
     if (!nodes.has(m.from) || !nodes.has(m.to)) err("moves", `${name}: unknown node`);
@@ -224,12 +234,33 @@ export function physicsChecks(def: LevelDef, tier: TierId, map: GameMap, timings
       }
     }
   }
+  out.push(...propPlacementChecks(map).map((message) => ({ check: "props", tier, message })));
   // Hide spots fit the mouse body (there is no crouching: remove-crouch); spawns fit their bodies.
   const open = new Set(openZones(def, tier).map((z) => z.id));
   for (const s of def.spots.filter((x) => open.has(x.zone))) {
     if (s.kind === "hide" && !standsAt(map.boxes, BODY.hider, BODY.hider.height, s.pos[0], s.pos[2], s.pos[1])) out.push({ check: "spots", tier, message: `hide spot ${s.id}: a mouse does not fit there` });
     if (s.kind === "hiderSpawn" && !standsAt(map.boxes, BODY.hider, BODY.hider.height, s.pos[0], s.pos[2], s.pos[1])) out.push({ check: "spots", tier, message: `hider spawn ${s.id}: a mouse does not stand there` });
     if (s.kind === "seekerSpawn" && !standsAt(map.boxes, BODY.seeker, BODY.seeker.height, s.pos[0], s.pos[2], s.pos[1])) out.push({ check: "spots", tier, message: `seeker spawn ${s.id}: the seeker does not stand there` });
+  }
+  return out;
+}
+
+/**
+ * Decor props rest on something and clip nothing: the whole footprint lies on the top face of one
+ * box at the prop's base height, and the prop box overlaps no box of the compiled map.
+ */
+export function propPlacementChecks(map: Pick<GameMap, "boxes" | "props">): string[] {
+  const out: string[] = [];
+  const eps = 1e-3;
+  for (const p of map.props) {
+    const b = propAabb(p.kind, p.pos, p.yaw);
+    const support = map.boxes.some(
+      (s) => Math.abs(s.max[1] - p.pos[1]) < eps && s.min[0] <= b.min[0] + eps && s.max[0] >= b.max[0] - eps && s.min[2] <= b.min[2] + eps && s.max[2] >= b.max[2] - eps,
+    );
+    if (!support) out.push(`prop ${p.id}: its footprint is not on one surface at y ${p.pos[1].toFixed(2)} (overhangs its support)`);
+    const inner: Box = { tag: b.tag, min: [b.min[0] + eps, b.min[1] + eps, b.min[2] + eps], max: [b.max[0] - eps, b.max[1] - eps, b.max[2] - eps] };
+    const hit = map.boxes.find((s) => boxesOverlap(inner, s));
+    if (hit) out.push(`prop ${p.id}: clips a ${hit.tag} box at ${hit.min.map((v) => v.toFixed(2)).join(", ")}`);
   }
   return out;
 }

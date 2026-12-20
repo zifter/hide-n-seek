@@ -722,10 +722,11 @@ export const WEST_STAIRS: StairDef[] = [
 
 export const WEST_PROPS: PropDef[] = [
   // pc-pantry-jar-6: jars on the west shelves, 6 m from the seeker spawn (4 fit outside the circle).
-  prop("pantry-jar-1", "pantry", "jar", "a", [-9.62, 0.45, -0.82]),
-  prop("pantry-jar-2", "pantry", "jar", "b", [-9.62, 0.45, -0.32]),
-  prop("pantry-jar-3", "pantry", "jar", "c", [-9.62, 0.95, -0.82]),
-  prop("pantry-jar-4", "pantry", "jar", "a", [-9.62, 0.95, -0.32]),
+  // Placement fix: z -0.8/-0.3 (were -0.82/-0.32: the jar clipped the shelves' north side panel by 1 cm).
+  prop("pantry-jar-1", "pantry", "jar", "a", [-9.62, 0.45, -0.8]),
+  prop("pantry-jar-2", "pantry", "jar", "b", [-9.62, 0.45, -0.3]),
+  prop("pantry-jar-3", "pantry", "jar", "c", [-9.62, 0.95, -0.8]),
+  prop("pantry-jar-4", "pantry", "jar", "a", [-9.62, 0.95, -0.3]),
   // pc-cellar-east-jar-17: 6 jam jars on the jam shelves beside the hide spot.
   prop("cellar-jar-1", "cellar-east", "jar", "a", [0.2, -2.32, -0.72]),
   prop("cellar-jar-2", "cellar-east", "jar", "b", [1.2, -2.32, -0.72]),
@@ -990,8 +991,9 @@ export const UPPER_PROPS: PropDef[] = [
   prop("bedroom-slipper-1", "bedroom", "slipper", "a", [1.1, UPPER_Y, -5.3], 0.2),
   prop("bedroom-slipper-2", "bedroom", "slipper", "b", [0.6, UPPER_Y, -4.8], 1.4),
   prop("bedroom-slipper-3", "bedroom", "slipper", "c", [1.1, UPPER_Y, -4.8], -0.3),
-  // pc-bedroom-book-23: a book on the bedside table and one on the quilt.
-  prop("bedroom-book-1", "bedroom", "book", "a", [0.45, UPPER_Y + 0.6, -7.5], 0.4),
+  // pc-bedroom-book-23: a book on the bed bench and one on the quilt. Placement fix: the first book was on
+  // the bedside table, past its edge and 0.2 m from the bedside lamp (decor spacing is 0.5 m).
+  prop("bedroom-book-1", "bedroom", "book", "a", [-1.2, UPPER_Y + 0.45, -5.375]),
   prop("bedroom-book-2", "bedroom", "book", "b", [-0.2, UPPER_Y + 0.75, -6.2], 1.1),
   // pc-bedroom-mug-24: a mug on the vanity.
   prop("bedroom-mug-1", "bedroom", "mug", "b", [-3.65, UPPER_Y + 0.75, -6.2], 0.6),
@@ -1297,7 +1299,8 @@ export const LG_OPENINGS: OpeningDef[] = [
 export const LG_PROPS: PropDef[] = [
   // pc-bathroom-jar-18: bath salts on the cabinet, beside the hide spot (two: a third on the cabinet
   // would be within 6 m of the seeker spawn below).
-  prop("bathroom-jar-1", "bathroom", "jar", "a", [-9.82, UPPER_Y + 0.9, 1.45]),
+  // Placement fix: x -9.8 (was -9.82: the jar clipped the cabinet's west side panel by 1 cm).
+  prop("bathroom-jar-1", "bathroom", "jar", "a", [-9.8, UPPER_Y + 0.9, 1.45]),
   prop("bathroom-jar-2", "bathroom", "jar", "b", [-9.75, UPPER_Y + 0.3, 1.45]),
   // pc-sewing-book-19, pc-sewing-jar-20, pc-sewing-slipper-21.
   prop("sewing-book-1", "sewing", "book", "a", [-7.4, UPPER_Y + 0.3, -7.72], 0.1),
@@ -1315,9 +1318,10 @@ export const LG_PROPS: PropDef[] = [
   prop("attic-jar-2", "attic", "jar", "a", [-8.6, ATTIC_Y + 0.5, -3.6]),
   prop("attic-mug-1", "attic", "mug", "c", [-5.2, ATTIC_Y + 0.6, -4.2], 0.9),
   // pc-garden-cactus-29: cactus pots on the porch beside the hide spot; pc-shed-jar-30; pc-shed-cactus-31.
-  prop("garden-cactus-1", "garden", "cactus", "a", [0.15, 0.5, 6.95]),
-  prop("garden-cactus-2", "garden", "cactus", "b", [0.65, 0.5, 7.25]),
-  prop("garden-cactus-3", "garden", "cactus", "c", [0.15, 0.5, 7.45]),
+  // Placement fix: all three inside the pots' 0.8 x 0.6 m top (the third was 5 cm past its south edge).
+  prop("garden-cactus-1", "garden", "cactus", "a", [0.1, 0.5, 6.9]),
+  prop("garden-cactus-2", "garden", "cactus", "b", [0.7, 0.5, 6.9]),
+  prop("garden-cactus-3", "garden", "cactus", "c", [0.4, 0.5, 7.32]),
   prop("shed-jar-1", "shed", "jar", "a", [8.2, 0.3, 13.32]),
   prop("shed-jar-2", "shed", "jar", "b", [9.2, 0.3, 13.32]),
   prop("shed-jar-3", "shed", "jar", "c", [9.7, 0.3, 13.32]),
@@ -1327,7 +1331,8 @@ export const LG_PROPS: PropDef[] = [
 
 export const LG_LAMPS = [
   { id: "lamp-bath", zone: "bathroom", pos: [-8, 5.4, 2.5] as [number, number, number], artId: "lamp/bath" },
-  { id: "lamp-sewing", zone: "sewing", pos: [-9.2, 3.9, -7.6] as [number, number, number], artId: "lamp/sewing" },
+  // Placement fix: x -8.5 (was -9.2, between the two jars and 0.25 m from the second).
+  { id: "lamp-sewing", zone: "sewing", pos: [-8.5, 3.9, -7.6] as [number, number, number], artId: "lamp/sewing" },
   { id: "lamp-attic", zone: "attic", pos: [-3, 8.2, -1] as [number, number, number], artId: "lamp/attic" },
   { id: "lamp-porch", zone: "garden", pos: [-4.6, 2.4, 6.3] as [number, number, number], artId: "lamp/porch" },
   { id: "lamp-shed", zone: "shed", pos: [8.5, 2.2, 15.5] as [number, number, number], artId: "lamp/shed" },

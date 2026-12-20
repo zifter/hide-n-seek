@@ -215,6 +215,7 @@ describe("validator core (redesign-house-level 1.4, add-solo-bots 1.2)", () => {
       ["neighbour that does not exist", (d) => (d.zones[0]!.neighbours = ["attic"]), "zones"],
       ["overlapping zone bounds", (d) => d.zones[0]!.bounds.push({ min: [1, 0, 1], max: [2, 1, 2] }), "zones"],
       ["props closer than 0.5 m", (d) => d.props.push({ id: "a", zone: "room", kind: "mug", artId: "prop/mug", variant: "a", pos: [3, 0, 3], yaw: 0 }, { id: "b", zone: "room", kind: "mug", artId: "prop/mug", variant: "b", pos: [3.3, 0, 3], yaw: 0 }), "props"],
+      ["lamp closer than 0.5 m to a prop", (d) => (d.props.push({ id: "a", zone: "room", kind: "jar", artId: "prop/jar", variant: "a", pos: [3, 0.75, 3], yaw: 0 }), d.lamps.push({ id: "l", zone: "room", pos: [3.2, 0.9, 3], artId: "lamp/x" })), "lamps"],
       ["carrier move that jumps", (d) => (d.nav.moves[0]!.move = "jump"), "moves"],
       ["unknown node in a move", (d) => (d.nav.moves[0]!.to = "ghost"), "moves"],
       ["hide spot unreachable on the graph", (d) => (d.nav.moves = d.nav.moves.filter((m) => m.to !== "n_h1")), "graph"],
@@ -234,6 +235,21 @@ describe("validator core (redesign-house-level 1.4, add-solo-bots 1.2)", () => {
       def.instances.push(block("pillar", [5.8, 6.8, 6.2, 7.2], [0, 2]));
       def.spots[0]!.pos = [6, 0, 6.4];
       expect(checks(physics(def))).toContain("nodes");
+    });
+
+    it("prop placement: overhanging its support or clipping a box (review of PR #18)", () => {
+      const mug = (id: string, pos: Vec3, yaw = 0) => ({ id, zone: "room", kind: "mug" as const, artId: "prop/mug", variant: "a", pos, yaw });
+      const def = baseLevel();
+      def.instances.push(block("stand", [1, 1, 1.6, 1.6], [0, 0.5]));
+      def.props.push(mug("on", [1.3, 0.5, 1.3]), mug("floor", [3, 0, 3], 0.7));
+      expect(physics(def)).toEqual([]);
+      def.props.push(mug("over", [1.3, 0.5, 1.57]), mug("clip", [0.97, 0, 2.2]), mug("float", [3, 0.2, 4]));
+      def.instances.push(block("side", [1, 2, 1.2, 2.4], [0, 0.6]));
+      const msgs = physics(def).filter((i) => i.check === "props").map((i) => i.message);
+      expect(msgs.some((m) => m.startsWith("prop over:") && m.includes("overhangs"))).toBe(true);
+      expect(msgs.some((m) => m.startsWith("prop clip:") && m.includes("clips"))).toBe(true);
+      expect(msgs.some((m) => m.startsWith("prop float:") && m.includes("overhangs"))).toBe(true);
+      expect(msgs.some((m) => m.startsWith("prop on:") || m.startsWith("prop floor:"))).toBe(false);
     });
 
     it("move that the physics cannot walk", () => {

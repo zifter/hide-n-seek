@@ -375,7 +375,7 @@ Disguise props (art D7: identical to the disguise models):
 - `prop/jar` variant c × 1 (0.12 × 0.18 × 0.12 m)
 - `prop/slipper` variant a × 1 (0.28 × 0.08 × 0.11 m)
 - `prop/slipper` variant b × 1 (0.28 × 0.08 × 0.11 m)
-- Lamp `lamp/sewing` at (-9.2, 3.9, -7.6) — **not in the catalog**
+- Lamp `lamp/sewing` at (-8.5, 3.9, -7.6) — **not in the catalog**
 - Window `w-kitchen-n`: wall z = -8, span -8.6..-6.6, sill 0.95, top 2.2 (art opening; the collision stays solid)
 - Window `w-living-n`: wall z = -8, span 5..7, sill 0.9, top 2.4 (art opening; the collision stays solid)
 - Window `w-pantry-w`: wall x = -10, span 0..1, sill 1.6, top 2.2 (art opening; the collision stays solid)

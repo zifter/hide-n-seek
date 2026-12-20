@@ -219,9 +219,9 @@
 <circle cx="312.0" cy="630.0" r="8" fill="#1971c2" stroke="#fff" stroke-width="1.5"/><text x="322.0" y="624.0" font-size="10" font-weight="bold" fill="#1971c2">garden-5 0</text>
 <circle cx="894.0" cy="756.0" r="8" fill="#f08c00" stroke="#fff" stroke-width="1.5"/><text x="904.0" y="750.0" font-size="10" font-weight="bold" fill="#f08c00">garden-6 0</text>
 <circle cx="1026.0" cy="690.0" r="8" fill="#c2255c" stroke="#fff" stroke-width="1.5"/><text x="1036.0" y="684.0" font-size="10" font-weight="bold" fill="#c2255c">garden-7 0.8</text>
-<circle cx="921.0" cy="129.0" r="3.5" fill="#ae3ec9" stroke="#fff" stroke-width="0.8"><title>garden-cactus-1 (cactus a) at 0.5</title></circle>
-<circle cx="951.0" cy="147.0" r="3.5" fill="#ae3ec9" stroke="#fff" stroke-width="0.8"><title>garden-cactus-2 (cactus b) at 0.5</title></circle>
-<circle cx="921.0" cy="159.0" r="3.5" fill="#ae3ec9" stroke="#fff" stroke-width="0.8"><title>garden-cactus-3 (cactus c) at 0.5</title></circle>
+<circle cx="918.0" cy="126.0" r="3.5" fill="#ae3ec9" stroke="#fff" stroke-width="0.8"><title>garden-cactus-1 (cactus a) at 0.5</title></circle>
+<circle cx="954.0" cy="126.0" r="3.5" fill="#ae3ec9" stroke="#fff" stroke-width="0.8"><title>garden-cactus-2 (cactus b) at 0.5</title></circle>
+<circle cx="936.0" cy="151.2" r="3.5" fill="#ae3ec9" stroke="#fff" stroke-width="0.8"><title>garden-cactus-3 (cactus c) at 0.5</title></circle>
 <text x="636.0" y="94.0" font-size="14" text-anchor="middle" fill="#e8590c">✦</text>
 </g>
 <line x1="10" y1="1001.9999999999999" x2="70" y2="1001.9999999999999" stroke="#000" stroke-width="2"/><text x="74" y="1005.9999999999999" font-size="10">1 m</text>

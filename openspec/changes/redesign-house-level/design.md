@@ -548,6 +548,12 @@ The bathroom, sewing room and attic (tier L) and the garden and shed (tier LG) c
   top); the garden bench 1 m west (from it a mouse jumped onto the 1.2 m hedge); the hedges 1.8 m (from the bench and the
   wheelbarrow their 1.2 m tops were jumps no seeker nets); a knee board along the south attic eave beyond z 5.5 (the last 0.3 m was at the edge of
   the net's reach); the shed pot stack 0.4 m south (the corner behind it was a carrier pen).
+- **Decor placement** (review of PR #18): the validator checks, per tier, that each prop's whole
+  footprint lies on the top face of one box at its base height and that the prop box clips no box,
+  and that every lamp is at least 0.5 m from every prop and lamp (the 0.5 m decor spacing). The
+  checks moved a garden cactus that overhung the pots, the bathroom and pantry jars that clipped
+  shelf side panels by 1 cm, the sewing lamp from between its two jars, and the bedroom book from
+  the bedside table (past its edge and 0.2 m from the bedside lamp) to the bed bench.
 - **CI**: one `level` job per tier (S, M, L, LG), each cached by the input hash.
 
 ## Risks / Trade-offs

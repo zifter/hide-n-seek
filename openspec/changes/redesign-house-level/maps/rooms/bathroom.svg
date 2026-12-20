@@ -84,7 +84,7 @@
 <circle cx="102.0" cy="219.0" r="8" fill="#1971c2" stroke="#fff" stroke-width="1.5"/><text x="112.0" y="213.0" font-size="10" font-weight="bold" fill="#1971c2">bathroom-2 0.9</text>
 <circle cx="291.0" cy="177.0" r="8" fill="#1971c2" stroke="#fff" stroke-width="1.5"/><text x="301.0" y="171.0" font-size="10" font-weight="bold" fill="#1971c2">bathroom-3 0</text>
 <circle cx="102.0" cy="138.0" r="8" fill="#c2255c" stroke="#fff" stroke-width="1.5"/><text x="112.0" y="132.0" font-size="10" font-weight="bold" fill="#c2255c">bathroom-4 0.5</text>
-<circle cx="82.8" cy="219.0" r="3.5" fill="#ae3ec9" stroke="#fff" stroke-width="0.8"><title>bathroom-jar-1 (jar a) at 3.9</title></circle>
+<circle cx="84.0" cy="219.0" r="3.5" fill="#ae3ec9" stroke="#fff" stroke-width="0.8"><title>bathroom-jar-1 (jar a) at 3.9</title></circle>
 <circle cx="87.0" cy="219.0" r="3.5" fill="#ae3ec9" stroke="#fff" stroke-width="0.8"><title>bathroom-jar-2 (jar b) at 3.3</title></circle>
 <text x="192.0" y="286.0" font-size="14" text-anchor="middle" fill="#e8590c">✦</text>
 </g>
