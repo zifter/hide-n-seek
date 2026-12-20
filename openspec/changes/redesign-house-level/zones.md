@@ -170,8 +170,8 @@ L (attic round: bathroom, sewing room, attic) and LG (garden round: garden and s
 ### Landing (x -6..-1, z -1..6)
 - **Landmarks**: banister over the stairwell (looks down to the front door); attic stair behind
   a full-height wall with its own door (attic rounds).
-- **Clutter**: linen chest 0.5, fern stand 0.6, hall chair 0.45, photo table 0.7, railing 1.1,
-  attic stair wall. Soft: runner, family photos, a basket of clothes pegs.
+- **Clutter**: linen chest 0.5, fern stand 0.6, hall chair 0.45, photo table 0.7, railing 1.1 along the
+  stairwell and across its south end, attic stair wall. Soft: runner, family photos, a basket of clothes pegs.
 - **Hiding**: O behind the linen chest. C behind the fern stand in the corner. R on the photo table (chair perch).
 - **Exits**: main stair, bathroom, sewing room, bedroom, spare room (two doors: by the stair top
   and at the south end past the stairwell, so the upper floor is a loop), attic stair (attic rounds).
@@ -205,12 +205,14 @@ L (attic round: bathroom, sewing room, attic) and LG (garden round: garden and s
 - **Landmarks**: brass bed with a quilt; chimney breast; wardrobe with a mirror.
 - **Clutter**: bed (0.45 m clearance, top 0.75), bed bench 0.45, nightstands 0.6 with books
   0.3, wardrobe 2.1, chest of drawers 0.9, rocker 0.45, vanity 0.75 and stool, hat-box stack
-  0.3/0.6/0.9 (0.4 m per level), chimney breast. Soft: chamber pot, slippers, alarm clock, knitting, quilts.
+  0.29/0.58/0.87 (0.4 m per level), vanity stool 0.45 m square, chimney breast. Soft: chamber pot, slippers, alarm clock, knitting, quilts.
 - **Hiding**: O under the bed (0.45 m clearance; the net sweeps it from the edge). C slippers by the bed (slipper disguise); C
   hat-box stack. R among the pillows (bed bench perch).
 - **Vertical**: books 0.3 → nightstand 0.6 → bed 0.75; stool → vanity; hat boxes in steps.
   Chimney chase: lands from the attic, continues down to the living room (one-way).
-- **Exits**: landing, spare room, chimney chase down; sewing room door in attic rounds.
+- **Exits**: landing, spare room, chimney chase down (a 0.44 x 0.5 m gap in the floor by the
+  chest of drawers: mice drop to the living room beside the hearth, the seeker does not fit);
+  sewing room door in attic rounds.
 - **Disguise props**: slipper ×3, book ×2, mug ×1.
 - **Cheese**: C6 on the nightstand (0.6 m) (tier M).
 - **Pranks**: 3 doors, bedside lamp, 6 props.
@@ -218,8 +220,8 @@ L (attic round: bathroom, sewing room, attic) and LG (garden round: garden and s
 ### Spare room (x -1..4, z -1..6)
 - **Landmarks**: the dollhouse (a house in the house, open back, two mouse-sized floors);
   rocking horse.
-- **Clutter**: narrow bed (0.45 clearance, top 0.65), dollhouse 0.4/0.8 (roof 1.85), toy box
-  0.4, toy chest 0.5, rocking horse 0.7, blocks 0.35, old pram (north of the south door), toy shelf 0.45/0.9. Soft: tin
+- **Clutter**: narrow bed (0.45 clearance, top 0.65), dollhouse 0.3/0.8 (roof 1.85; the ground floor is a step into a 0.47 m room), toy box
+  0.4 in front of the dollhouse (the seeker's perch for its upper room), toy chest 0.5, rocking horse 0.7, blocks 0.35, old pram (by the east wall south of the bed) with a footstool 0.45 beside it (seeker perch), toy shelf 0.45/0.9. Soft: tin
   soldiers, teddy bear, spinning top, marbles.
 - **Hiding**: O under the narrow bed. C inside the dollhouse. R on the rocking horse.
 - **Exits**: two landing doors (north, and south by the dollhouse), bedroom door.

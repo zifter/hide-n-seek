@@ -22,13 +22,15 @@ export const TIERS: TierDef[] = [
   { id: "LG", players: [9, 10], opens: ["core", "upper", "garden"] },
 ];
 
+// Ground floor zones end 6 cm below the upper floor (bounds max y 2.94, were 3), so a point on the
+// upper floor is in exactly one zone (the upper floor lies over the hall, kitchen and living room).
 export const KITCHEN_ZONE: ZoneDef = {
   id: "kitchen",
   floor: "ground",
   tier: "core",
   name: { en: "Kitchen", ru: "Кухня" },
   rect: [-10, -8, -1, -1],
-  bounds: [{ min: [-10, 0, -8], max: [-1, 3, -1] }],
+  bounds: [{ min: [-10, 0, -8], max: [-1, 2.94, -1] }],
   neighbours: ["hall", "living", "pantry"],
   mood: "warm-morning",
 };
@@ -212,7 +214,7 @@ export const HALL_ZONE: ZoneDef = {
   tier: "core",
   name: { en: "Hall", ru: "Холл" },
   rect: [-6, -1, -1, 6],
-  bounds: [{ min: [-6, 0, -1], max: [-1, 3, 6] }],
+  bounds: [{ min: [-6, 0, -1], max: [-1, 2.94, 6] }],
   neighbours: ["cellar-west", "dining", "garden", "kitchen", "landing", "mudroom"],
   mood: "stained-glass",
 };
@@ -223,7 +225,7 @@ export const LIVING_ZONE: ZoneDef = {
   tier: "core",
   name: { en: "Living room", ru: "Гостиная" },
   rect: [-1, -8, 10, -1],
-  bounds: [{ min: [-1, 0, -8], max: [10, 3, -1] }],
+  bounds: [{ min: [-1, 0, -8], max: [10, 2.94, -1] }],
   neighbours: ["bedroom", "dining", "kitchen", "sunroom"],
   mood: "fire-glow",
 };
@@ -234,7 +236,7 @@ export const DINING_ZONE: ZoneDef = {
   tier: "core",
   name: { en: "Dining room", ru: "Столовая" },
   rect: [-1, -1, 5, 6],
-  bounds: [{ min: [-1, 0, -1], max: [5, 3, 6] }],
+  bounds: [{ min: [-1, 0, -1], max: [5, 2.94, 6] }],
   neighbours: ["hall", "living", "sunroom"],
   mood: "lamp-evening",
 };
@@ -245,7 +247,7 @@ export const SUNROOM_ZONE: ZoneDef = {
   tier: "core",
   name: { en: "Sunroom", ru: "Веранда" },
   rect: [5, -1, 10, 6],
-  bounds: [{ min: [5, 0, -1], max: [10, 3, 6] }],
+  bounds: [{ min: [5, 0, -1], max: [10, 2.94, 6] }],
   neighbours: ["dining", "garden", "living"],
   mood: "bright-green",
 };
@@ -463,7 +465,11 @@ export const EAST_NODES: NavNode[] = [
   node("h_c", "hall", [-4.6, 0, 3]),
   node("h_n", "hall", [-4.7, 0, -0.3]),
   node("h_vest", "hall", [-2.9, 0, -0.2]),
-  node("h_foot", "hall", [-1.7, 0, 5.5]),
+  // M fix: 5.55 (was 5.5), clear of the stair-foot gate at the full wall thickness.
+  node("h_foot", "hall", [-1.7, 0, 5.55]),
+  // M fix: the stair foot is reached along the south wall (the straight line from h_c climbs the
+  // first steps of the open main stair in tier M).
+  node("h_sw", "hall", [-4, 0, 5.5]),
   // East fix: 0.4 m from the south wall (at 5.75 the seeker overlapped it).
   node("h_front", "hall", [-4.6, 0, 5.5]),
   // East fix: the console top is reached over the shoe rack and the umbrella stand (the layout
@@ -522,7 +528,8 @@ export const EAST_MOVES: NavMove[] = [
   // Hall.
   ...pair("h_n", "h_c", "walk", both),
   ...pair("h_n", "h_vest", "walk", both),
-  ...pair("h_c", "h_foot", "walk", both),
+  ...pair("h_c", "h_sw", "walk", both),
+  ...pair("h_sw", "h_foot", "walk", both),
   ...pair("h_c", "h_front", "walk", both),
   ...pair("h_n", "s:h-hall-1", "walk", mouse),
   ...pair("h_c", "s:h-hall-2", "walk", mouse),
@@ -591,7 +598,7 @@ export const PANTRY_ZONE: ZoneDef = {
   tier: "core",
   name: { en: "Pantry", ru: "Кладовая" },
   rect: [-10, -1, -6, 2.5],
-  bounds: [{ min: [-10, 0, -1], max: [-6, 3, 2.5] }],
+  bounds: [{ min: [-10, 0, -1], max: [-6, 2.94, 2.5] }],
   neighbours: ["cellar-west", "kitchen", "mudroom"],
   mood: "dim-cool",
 };
@@ -602,7 +609,7 @@ export const MUDROOM_ZONE: ZoneDef = {
   tier: "core",
   name: { en: "Mudroom", ru: "Прихожая-постирочная" },
   rect: [-10, 2.5, -6, 6],
-  bounds: [{ min: [-10, 0, 2.5], max: [-6, 3, 6] }],
+  bounds: [{ min: [-10, 0, 2.5], max: [-6, 2.94, 6] }],
   neighbours: ["bathroom", "garden", "hall", "pantry"],
   mood: "overcast-utility",
 };
@@ -863,4 +870,232 @@ export const WEST_MOVES: NavMove[] = [
   ...pair("c_jam", "s:h-cellar-east-1", "walk", mouse),
   ...pair("c_s", "s:h-cellar-east-2", "walk", mouse),
   ...pair("c_crate", "s:h-cellar-east-3", "jump", mouse, "drop"),
+];
+
+// ---- Upper floor, tier M (redesign-house-level 4.2): landing, bedroom and spare room, with the main
+// stair from the hall (open in M) and the chimney chase from the bedroom to the living room. Changes
+// against the layout are marked "M fix".
+
+const UPPER_Y = 3;
+
+export const LANDING_ZONE: ZoneDef = {
+  id: "landing",
+  floor: "upper",
+  tier: "upper",
+  name: { en: "Landing", ru: "Лестничная площадка" },
+  rect: [-6, -1, -1, 6],
+  bounds: [{ min: [-6, 3, -1], max: [-1, 6, 6] }],
+  neighbours: ["attic", "bathroom", "bedroom", "hall", "sewing", "spare"],
+  mood: "skylight",
+};
+
+export const BEDROOM_ZONE: ZoneDef = {
+  id: "bedroom",
+  floor: "upper",
+  tier: "upper",
+  name: { en: "Bedroom", ru: "Спальня" },
+  rect: [-4, -8, 4, -1],
+  bounds: [{ min: [-4, 3, -8], max: [4, 6, -1] }],
+  neighbours: ["attic", "landing", "living", "sewing", "spare"],
+  mood: "night-lamp",
+};
+
+export const SPARE_ZONE: ZoneDef = {
+  id: "spare",
+  floor: "upper",
+  tier: "upper",
+  name: { en: "Spare room", ru: "Детская" },
+  rect: [-1, -1, 4, 6],
+  bounds: [{ min: [-1, 3, -1], max: [4, 6, 6] }],
+  neighbours: ["bedroom", "landing"],
+  mood: "nursery-soft",
+};
+
+const LANDING_ROWS: InstanceRow[] = [
+  ["u-linen", "landing/linen", [-4.7, 5.4, -3.7, 5.9], [0, 0.5], "block", { label: "Linen chest" }],
+  ["u-fern", "landing/fern", [-4.55, -0.95, -3.95, -0.55], [0, 0.6], "table", { label: "Fern stand" }],
+  ["u-chair", "landing/chair", [-4.7, 3, -4.2, 3.5], [0, 0.45], "block", { tags: ["perch", "step"], label: "Hall chair" }],
+  ["u-photos", "landing/photos", [-4.7, 3.6, -4.2, 4.4], [0, 0.7], "table", { label: "Photo table" }],
+  ["u-rail-main", "landing/rail-main", [-2.35, 0.6, -2.3, 5.1], [0, 1.1], "block", { tags: ["landmark"], label: "Banister over the stairwell" }],
+  // M fix: a rail across the south end of the stairwell, so the landing walkway past it is no drop
+  // into the stair foot.
+  ["u-rail-main-s", "landing/rail-main", [-2.3, 5.1, -1.1, 5.15], [0, 1.1], "block", { label: "Stairwell rail (south)" }],
+  ["u-atticwall", "landing/atticwall", [-4.85, 0.2, -4.75, 4.7], [0, 2.6], "block", { label: "Attic stair wall" }],
+];
+
+const BEDROOM_ROWS: InstanceRow[] = [
+  ["br-bed", "bedroom/bed", [-1.8, -7.85, 0.2, -5.6], [0.45, 0.75], "raised", { tags: ["landmark"], label: "Brass bed" }],
+  ["br-bedbench", "bedroom/bedbench", [-1.8, -5.55, 0.2, -5.2], [0, 0.45], "table", { tags: ["step", "perch"], label: "Bed bench" }],
+  ["br-head", "bedroom/head", [-1.8, -7.95, 0.2, -7.85], [0, 1.2], "block", { label: "Headboard" }],
+  ["br-night-1", "bedroom/night", [-2.4, -7.9, -1.9, -7.4], [0, 0.6], "table", { label: "Nightstand" }],
+  ["br-books", "bedroom/books", [-2.4, -7.35, -2, -7], [0, 0.3], "block", { tags: ["step"], label: "Book pile" }],
+  ["br-night-2", "bedroom/night", [0.3, -7.9, 0.8, -7.4], [0, 0.6], "table", { label: "Nightstand" }],
+  ["br-wardrobe", "bedroom/wardrobe", [-3.9, -4.6, -2.9, -3.4], [0, 2.1], "block", { label: "Wardrobe" }],
+  ["br-chest", "bedroom/chest", [3.4, -5.5, 3.9, -4], [0, 0.9], "block", { label: "Chest of drawers" }],
+  ["br-rocker", "bedroom/rocker", [1.8, -4, 2.6, -3.2], [0, 0.45], "block", { label: "Rocker" }],
+  ["br-vanity", "bedroom/vanity", [-3.9, -7, -3.4, -5.8], [0, 0.75], "table", { label: "Vanity" }],
+  // M fix: 0.45 m square (was 0.4 m: exactly the mouse's width between the legs).
+  ["br-vstool", "bedroom/vstool", [-3.325, -6.625, -2.875, -6.175], [0, 0.45], "table", { tags: ["perch"], label: "Vanity stool" }],
+  // M fix: boxes of 0.29 m (were 0.3: a rise of exactly the 0.3 m step-up failed by rounding).
+  ["br-hatboxes", "bedroom/hatboxes", [-1, -2.5, -0.4, -1.3], [0, 0.87], "steps", { levels: [0.29, 0.58, 0.87], ascend: "+z", label: "Hat-box stack" }],
+  ["br-chimney", "bedroom/chimney", [2.3, -8, 3.3, -7.4], [0, 2.6], "block", { label: "Chimney breast" }],
+];
+
+const SPARE_ROWS: InstanceRow[] = [
+  ["sp-bed", "spare/bed", [2.8, 2.5, 3.9, 4.6], [0.45, 0.65], "raised", { label: "Narrow bed" }],
+  // M fix (no crouch): levels 0.3/0.8 (were 0.4/0.8: 0.37 m rooms a jumping mouse cannot enter); the
+  // ground floor of the dollhouse is a step into a 0.47 m room, under it 0.27 m (closed).
+  ["sp-dollhouse", "spare/dollhouse", [0, 5, 1.6, 5.9], [0, 1.85], "shelves", { levels: [0.3, 0.8], tags: ["landmark"], label: "Dollhouse" }],
+  // M fix: in front of the dollhouse (was beside it, x 1.7..2.1): the seeker's perch that sees into
+  // the upper room (from the floor the 0.8 m floor board hides a flat disguise at the back).
+  ["sp-toybox", "spare/toybox", [0.6, 4.3, 1.05, 4.75], [0, 0.4], "block", { tags: ["step", "perch"], label: "Toy box" }],
+  ["sp-toychest", "spare/toychest", [-0.9, 2, -0.1, 2.6], [0, 0.5], "block", { label: "Toy chest" }],
+  ["sp-horse", "spare/horse", [2, 0.2, 2.9, 0.6], [0, 0.7], "block", { label: "Rocking horse" }],
+  ["sp-blocks", "spare/blocks", [2, 0.65, 2.4, 1], [0, 0.35], "block", { tags: ["step"], label: "Blocks" }],
+  // M fix: by the east wall south of the bed (was x -0.8..0 z 2.8..4, where it closed the west side
+  // of the room to the seeker).
+  ["sp-pram", "spare/pram", [3, 4.8, 3.8, 5.9], [0.45, 1], "raised", { label: "Old pram" }],
+  // M fix: a footstool beside the pram, the seeker's perch for its 1.0 m top (a mouse gets up there
+  // from the bed; from the floor the net cannot see over the edge).
+  ["sp-stool", "spare/stool", [2.3, 5.3, 2.75, 5.75], [0, 0.45], "block", { tags: ["perch", "step"], label: "Footstool" }],
+  ["sp-shelf", "spare/shelf", [3.5, 0, 3.9, 1.8], [0, 2], "shelves", { levels: [0.45, 0.9], label: "Toy shelf" }],
+];
+
+export const UPPER_INSTANCES: InstanceDef[] = [
+  ...LANDING_ROWS.map((r) => instance("landing", r, UPPER_Y)),
+  ...BEDROOM_ROWS.map((r) => instance("bedroom", r, UPPER_Y)),
+  ...SPARE_ROWS.map((r) => instance("spare", r, UPPER_Y)),
+];
+
+const upperWin = (id: string, wall: "x" | "z", at: number, span: [number, number], sill: number, top: number): OpeningDef => ({ ...win(id, wall, at, span, sill, top), floor: "upper" });
+
+export const UPPER_OPENINGS: OpeningDef[] = [
+  { id: "d-landing-bathroom", kind: "door", floor: "upper", wall: "x", at: -6, span: [5, 5.9], gate: "upper-west" },
+  { id: "d-landing-sewing", kind: "door", floor: "upper", wall: "z", at: -1, span: [-5.7, -4.7], gate: "upper-west" },
+  { id: "d-landing-bedroom", kind: "door", floor: "upper", wall: "z", at: -1, span: [-3.6, -2.6] },
+  { id: "d-landing-spare", kind: "door", floor: "upper", wall: "x", at: -1, span: [-0.8, 0.4] },
+  { id: "d-landing-spare-s", kind: "door", floor: "upper", wall: "x", at: -1, span: [5.2, 5.9], note: "second door from the south end of the landing to the spare room (D16 tours)" },
+  { id: "d-sewing-bedroom", kind: "door", floor: "upper", wall: "x", at: -4, span: [-3.2, -2.2], gate: "upper-west" },
+  { id: "d-bedroom-spare", kind: "door", floor: "upper", wall: "z", at: -1, span: [2, 3] },
+  { id: "h-attic-hatch", kind: "gate", floor: "upper", wall: "z", at: 4.75, span: [-6, -4.8], gate: "attic", note: "attic stair foot, closed below tier L" },
+  { id: "s-bedroom-chimney-gap", kind: "floorSlot", floor: "upper", rect: [3.4, -6.8, 3.84, -6.3], note: "chimney chase, lower part: one-way mouse drop into the living room beside the hearth" },
+  upperWin("w-bedroom-n", "z", -8, [-1, 1], 0.9, 2.2),
+  upperWin("w-spare-s", "z", 6, [1.8, 3.2], 0.9, 2.1),
+];
+
+export const UPPER_STAIRS: StairDef[] = [{ id: "st-attic", floor: "upper", rect: [-6, 0.2, -4.8, 4.7], up: "N", from: 3, to: 6, steps: 10 }];
+
+export const UPPER_PROPS: PropDef[] = [
+  // pc-bedroom-slipper-22: 3 slippers by the bed bench, beside the hide spot.
+  prop("bedroom-slipper-1", "bedroom", "slipper", "a", [1.1, UPPER_Y, -5.3], 0.2),
+  prop("bedroom-slipper-2", "bedroom", "slipper", "b", [0.6, UPPER_Y, -4.8], 1.4),
+  prop("bedroom-slipper-3", "bedroom", "slipper", "c", [1.1, UPPER_Y, -4.8], -0.3),
+  // pc-bedroom-book-23: a book on the bedside table and one on the quilt.
+  prop("bedroom-book-1", "bedroom", "book", "a", [0.45, UPPER_Y + 0.6, -7.5], 0.4),
+  prop("bedroom-book-2", "bedroom", "book", "b", [-0.2, UPPER_Y + 0.75, -6.2], 1.1),
+  // pc-bedroom-mug-24: a mug on the vanity.
+  prop("bedroom-mug-1", "bedroom", "mug", "b", [-3.65, UPPER_Y + 0.75, -6.2], 0.6),
+  // pc-spare-book-25: 2 books on the toy shelf.
+  prop("spare-book-1", "spare", "book", "c", [3.68, UPPER_Y + 0.9, 0.5], 1.57),
+  prop("spare-book-2", "spare", "book", "a", [3.68, UPPER_Y + 0.9, 1.2], 1.57),
+];
+
+export const UPPER_LAMPS = [
+  { id: "lamp-landing", zone: "landing", pos: [-3.5, 5.4, 2.5] as [number, number, number], artId: "lamp/landing" },
+  { id: "lamp-bedside", zone: "bedroom", pos: [0.55, 3.75, -7.65] as [number, number, number], artId: "lamp/bedside" },
+  { id: "lamp-spare", zone: "spare", pos: [1, 3.6, 1] as [number, number, number], artId: "lamp/spare" },
+];
+
+export const UPPER_SPOTS: SpotDef[] = [
+  hide("h-landing-1", "landing", [-3.45, UPPER_Y, 5.65], "obvious", ["behind"], ["u-linen"], "Behind the linen chest"),
+  hide("h-landing-2", "landing", [-4.45, UPPER_Y + 0.7, 4], "risky", ["high"], ["u-chair", "u-photos", "u-atticwall"], "Photo table"),
+  // M fix: under the fern stand in the corner (the layout's spot was in front of it).
+  hide("h-landing-3", "landing", [-4.25, UPPER_Y, -0.72], "clever", ["behind"], ["u-fern"], "Behind the fern stand in the corner"),
+  hide("h-bedroom-1", "bedroom", [-0.8, UPPER_Y, -6.7], "obvious", ["dark", "under"], ["br-bed"], "Under the bed"),
+  hide("h-bedroom-2", "bedroom", [0.6, UPPER_Y, -5.3], "clever", ["prop-cluster"], ["br-bed", "br-bedbench"], "Slippers by the bed (slipper disguise)"),
+  hide("h-bedroom-3", "bedroom", [-0.7, UPPER_Y + 0.87, -1.5], "clever", ["high"], ["br-hatboxes"], "Hat-box stack"),
+  hide("h-bedroom-4", "bedroom", [-0.8, UPPER_Y + 0.75, -7.5], "risky", ["high"], ["br-bed", "br-head"], "Among the pillows"),
+  hide("h-spare-1", "spare", [3.35, UPPER_Y, 3.5], "obvious", ["dark", "under"], ["sp-bed"], "Under the narrow bed"),
+  hide("h-spare-2", "spare", [0.8, UPPER_Y + 0.3, 5.45], "clever", ["inside"], ["sp-dollhouse"], "Inside the dollhouse"),
+  hide("h-spare-3", "spare", [2.45, UPPER_Y + 0.7, 0.4], "risky", ["high"], ["sp-horse", "sp-blocks"], "Rocking horse saddle"),
+  { id: "c-bedroom-night", kind: "cheese", zone: "bedroom", pos: [-2.15, UPPER_Y + 0.6, -7.65], node: "br_ns", label: "nightstand 0.6 beside the bed (tier M+)" },
+];
+
+export const UPPER_NODES: NavNode[] = [
+  node("u_top", "landing", [-1.7, UPPER_Y, 0.2]),
+  // M fix: waypoints around the stairwell rail and the attic stair wall (straight lines ran into them).
+  node("u_n", "landing", [-2.8, UPPER_Y, 0.2]),
+  node("u_c", "landing", [-3.5, UPPER_Y, 2.5]),
+  node("u_s", "landing", [-3.9, UPPER_Y, 5.12]),
+  node("u_afoot", "landing", [-5.4, UPPER_Y, 5.12]),
+  node("u_dBA", "landing", [-5.5, UPPER_Y, 5.45]),
+  node("u_dSW", "landing", [-5.3, UPPER_Y, -0.3]),
+  node("u_dBR", "landing", [-3.1, UPPER_Y, -0.75]),
+  node("u_dSP", "landing", [-1.25, UPPER_Y, -0.2]),
+  node("u_sw", "landing", [-3, UPPER_Y, 5.5]),
+  node("u_dSPs", "landing", [-1.6, UPPER_Y, 5.5]),
+  node("u_chair", "landing", [-4.45, UPPER_Y + 0.45, 3.25]),
+  node("br_c", "bedroom", [0.5, UPPER_Y, -4]),
+  node("br_w", "bedroom", [-2.4, UPPER_Y, -5]),
+  node("br_night", "bedroom", [-2.15, UPPER_Y, -6.7]),
+  node("br_books", "bedroom", [-2.2, UPPER_Y + 0.3, -7.17]),
+  node("br_ns", "bedroom", [-2.15, UPPER_Y + 0.6, -7.65]),
+  node("br_hb", "bedroom", [-0.7, UPPER_Y, -2.8]),
+  node("br_drop", "bedroom", [3.62, UPPER_Y, -7.2]),
+  // M fix: beside the chimney gap, not over it (a mouse standing on the node fell through).
+  node("br_gap", "bedroom", [3.62, UPPER_Y, -6.05]),
+  node("br_dSP", "bedroom", [2.5, UPPER_Y, -1.25]),
+  node("sp_c", "spare", [1.5, UPPER_Y, 2.5]),
+  node("sp_w", "spare", [-0.4, UPPER_Y, 4.4]),
+  node("sp_sw", "spare", [-0.5, UPPER_Y, 5.5]),
+  node("sp_blocks", "spare", [2.2, UPPER_Y + 0.35, 0.82]),
+  node("sp_doll", "spare", [1.4, UPPER_Y, 4.6]),
+  ...UPPER_SPOTS.filter((s) => s.kind === "hide").map((s) => node(s.node!, s.zone, s.pos)),
+];
+
+export const UPPER_MOVES: NavMove[] = [
+  // The main stair (its foot gate is the `upper` gate) and the chimney chase down (one-way).
+  { from: "h_foot", to: "u_top", move: "walk", bodies: both, carrierOk: true, gate: "upper" },
+  { from: "u_top", to: "h_foot", move: "walk", bodies: both, carrierOk: true, gate: "upper" },
+  { from: "br_gap", to: "lr_chim", move: "drop", bodies: mouse, carrierOk: true },
+  // Landing.
+  ...pair("u_top", "u_dSP", "walk", both),
+  ...pair("u_top", "u_dBR", "walk", both),
+  ...pair("u_top", "u_n", "walk", both),
+  ...pair("u_n", "u_c", "walk", both),
+  ...pair("u_n", "u_dSW", "walk", both),
+  ...pair("u_c", "u_s", "walk", both),
+  ...pair("u_s", "u_afoot", "walk", both),
+  ...pair("u_afoot", "u_dBA", "walk", both),
+  ...pair("u_c", "u_sw", "walk", both),
+  ...pair("u_sw", "u_dSPs", "walk", both),
+  ...pair("u_dSPs", "sp_sw", "walk", both),
+  ...pair("u_dBR", "br_c", "walk", both),
+  ...pair("u_dSP", "sp_c", "walk", both),
+  ...pair("u_c", "u_chair", "jump", mouse, "drop"),
+  ...pair("u_sw", "s:h-landing-1", "walk", mouse),
+  ...pair("u_chair", "s:h-landing-2", "jump", mouse, "drop"),
+  ...pair("u_dSW", "s:h-landing-3", "walk", mouse),
+  // Bedroom.
+  ...pair("br_c", "br_w", "walk", both),
+  ...pair("br_w", "br_night", "walk", both),
+  ...pair("br_night", "br_books", "jump", mouse, "drop"),
+  ...pair("br_books", "br_ns", "jump", mouse, "drop"),
+  ...pair("br_c", "br_hb", "walk", both),
+  ...pair("br_c", "br_drop", "walk", both),
+  ...pair("br_c", "br_gap", "walk", both),
+  ...pair("br_c", "br_dSP", "walk", both),
+  ...pair("br_dSP", "sp_c", "walk", both),
+  ...pair("br_night", "s:h-bedroom-1", "walk", mouse),
+  ...pair("br_c", "s:h-bedroom-2", "walk", mouse),
+  ...pair("br_hb", "s:h-bedroom-3", "walk", mouse),
+  ...pair("br_ns", "s:h-bedroom-4", "jump", mouse, "drop"),
+  // Spare room.
+  ...pair("sp_sw", "sp_w", "walk", both),
+  ...pair("sp_w", "sp_c", "walk", both),
+  ...pair("sp_c", "s:h-spare-1", "walk", mouse),
+  ...pair("sp_c", "sp_doll", "walk", both),
+  ...pair("sp_doll", "s:h-spare-2", "walk", mouse),
+  ...pair("sp_c", "sp_blocks", "jump", mouse, "drop"),
+  ...pair("sp_blocks", "s:h-spare-3", "jump", mouse, "drop"),
 ];

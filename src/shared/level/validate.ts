@@ -533,10 +533,10 @@ export interface ValidationReport {
 }
 
 /** The bots' level contract (add-solo-bots D4): structural, graph and physics checks per tier. */
-export function validateBotLevel(def: LevelDef, limits: LevelLimits = FULL_LEVEL_LIMITS, now: () => number = () => performance.now()): ValidationReport {
+export function validateBotLevel(def: LevelDef, limits: LevelLimits = FULL_LEVEL_LIMITS, now: () => number = () => performance.now(), only: readonly TierId[] = TIER_IDS): ValidationReport {
   const issues = structuralChecks(def, limits);
   const tiers: TierReport[] = [];
-  for (const t of TIER_IDS) {
+  for (const t of only) {
     const t0 = now();
     const map = compileLevel(def, t);
     const t1 = now();
@@ -548,8 +548,8 @@ export function validateBotLevel(def: LevelDef, limits: LevelLimits = FULL_LEVEL
 }
 
 /** Everything: the bot contract plus the level rules of redesign-house-level D3. */
-export function validateLevel(def: LevelDef, limits: LevelLimits = FULL_LEVEL_LIMITS, now: () => number = () => performance.now()): ValidationReport {
-  const report = validateBotLevel(def, limits, now);
+export function validateLevel(def: LevelDef, limits: LevelLimits = FULL_LEVEL_LIMITS, now: () => number = () => performance.now(), tiers: readonly TierId[] = TIER_IDS): ValidationReport {
+  const report = validateBotLevel(def, limits, now, tiers);
   // Tiers that compile to the same map and open the same spots share one rules run.
   const cache = new Map<string, ReturnType<typeof levelRules>>();
   for (const tr of report.tiers) {
