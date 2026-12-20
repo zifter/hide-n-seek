@@ -66,7 +66,7 @@ describe("GameSocket", () => {
     session.setTicket("ABCD", "tkt");
     gs.start({ name: "Masha", color: 2 });
     sockets[0]!.open();
-    expect(sockets[0]!.sent[0]).toEqual({ v: 2, t: "join", name: "Masha", color: 2, ticket: "tkt", build: "dev" });
+    expect(sockets[0]!.sent[0]).toEqual({ v: 2, t: "join", name: "Masha", color: 2, ticket: "tkt", build: "dev", features: [] });
     sockets[0]!.recv(welcome("secret"));
     expect(session.token("ABCD")).toBe("secret");
     expect(session.ticket("ABCD")).toBeNull();
@@ -77,7 +77,7 @@ describe("GameSocket", () => {
     const { gs, sockets } = setup("tok");
     gs.start({ name: "Masha", color: 2 });
     sockets[0]!.open();
-    expect(sockets[0]!.sent[0]).toEqual({ v: 2, t: "rejoin", token: "tok", build: "dev" });
+    expect(sockets[0]!.sent[0]).toEqual({ v: 2, t: "rejoin", token: "tok", build: "dev", features: [] });
   });
 
   it("reconnects with backoff using the token, shows reconnecting, hides it after the welcome", () => {
@@ -90,7 +90,7 @@ describe("GameSocket", () => {
     advance(BACKOFF_MS[0]!);
     expect(sockets).toHaveLength(2);
     sockets[1]!.open();
-    expect(sockets[1]!.sent[0]).toEqual({ v: 2, t: "rejoin", token: "tok", build: "dev" });
+    expect(sockets[1]!.sent[0]).toEqual({ v: 2, t: "rejoin", token: "tok", build: "dev", features: [] });
     sockets[1]!.recv(welcome(""));
     expect(states).toEqual(["open", "reconnecting", "open"]);
   });
@@ -119,7 +119,7 @@ describe("GameSocket", () => {
     expect(sockets).toHaveLength(1);
     gs.playHere();
     sockets[1]!.open();
-    expect(sockets[1]!.sent[0]).toEqual({ v: 2, t: "rejoin", token: "tok", build: "dev" });
+    expect(sockets[1]!.sent[0]).toEqual({ v: 2, t: "rejoin", token: "tok", build: "dev", features: [] });
   });
 
   it("4002 asks for a reload; an expired slot forgets the token", () => {
@@ -181,6 +181,33 @@ describe("join retry carries the build (build-version-refresh)", () => {
     sockets[0]!.recv({ v: 2, t: "error", code: "color_taken" } as ServerMsg);
     gs.retryJoin({ name: "Masha", color: 4 });
     expect(sockets).toHaveLength(1);
-    expect(sockets[0]!.sent.at(-1)).toEqual({ v: 2, t: "join", name: "Masha", color: 4, ticket: "tkt", build: "dev" });
+    expect(sockets[0]!.sent.at(-1)).toEqual({ v: 2, t: "join", name: "Masha", color: 4, ticket: "tkt", build: "dev", features: [] });
+  });
+});
+
+describe("a round that needs a map feature this client lacks (add-map-choice, review of PR #23)", () => {
+  const refused = { v: 2, t: "error", code: "client_update", params: { level: "halt" } } as unknown as ServerMsg;
+
+  it("a rejoin refused with client_update stops retrying, keeps the seat token and asks for a reload", () => {
+    const { gs, sockets, session, states, advance } = setup("tok");
+    gs.start({ name: "Masha", color: 2 });
+    sockets[0]!.open();
+    sockets[0]!.recv(refused);
+    expect(states).toEqual(["update"]);
+    expect(session.token("ABCD")).toBe("tok");
+    sockets[0]!.drop(1000); // the close after the refusal
+    advance(60_000);
+    expect(sockets).toHaveLength(1);
+    expect(gs.state).toBe("update");
+  });
+
+  it("a fresh join refused with client_update ends in the update state too, with no retry", () => {
+    const { gs, sockets, states, advance } = setup();
+    gs.start({ name: "Masha", color: 2 });
+    sockets[0]!.open();
+    sockets[0]!.recv(refused);
+    advance(60_000);
+    expect(states).toEqual(["update"]);
+    expect(sockets).toHaveLength(1);
   });
 });

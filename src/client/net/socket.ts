@@ -1,12 +1,14 @@
 // Room session socket: fresh join vs rejoin with the stored token, backoff reconnect for up to
 // 30 s, no auto-reconnect after close 4001 ("replaced"), and the server clock offset.
+import { CLIENT_FEATURES } from "./client-features";
 import { BUILD } from "../../shared/build";
 import { CLIENT, PROTOCOL_VERSION } from "../../shared/constants";
 import { CLOSE, type ClientMsg, type ServerMsg } from "../../shared/protocol";
 import { ClockSync } from "./clock";
 import type { Session } from "./session";
 
-export type ConnState = "connecting" | "open" | "reconnecting" | "replaced" | "reload" | "gone" | "expired" | "failed";
+/** `update`: the round in play needs a map feature this client lacks (add-map-choice): reload, the seat token stays. */
+export type ConnState = "connecting" | "open" | "reconnecting" | "replaced" | "reload" | "update" | "gone" | "expired" | "failed";
 
 export interface SocketLike {
   readyState: number;
@@ -34,7 +36,7 @@ export const BACKOFF_MS = [500, 1000, 2000, 4000, 8000];
 
 /** The join message, with the page's build (build-version-refresh); the first join and its retries alike. */
 export function joinMessage(join: JoinRequest, ticket: string | null): string {
-  return JSON.stringify({ v: PROTOCOL_VERSION, t: "join", ...join, ...(ticket ? { ticket } : {}), build: BUILD } satisfies ClientMsg);
+  return JSON.stringify({ v: PROTOCOL_VERSION, t: "join", ...join, ...(ticket ? { ticket } : {}), build: BUILD, features: [...CLIENT_FEATURES] } satisfies ClientMsg);
 }
 const OPEN = 1;
 
@@ -111,7 +113,7 @@ export class GameSocket {
       if (this.ws !== ws) return;
       const token = this.session.token(this.code);
       // The page's build goes with every join and rejoin (build-version-refresh).
-      if (token) ws.send(JSON.stringify({ v: PROTOCOL_VERSION, t: "rejoin", token, build: BUILD } satisfies ClientMsg));
+      if (token) ws.send(JSON.stringify({ v: PROTOCOL_VERSION, t: "rejoin", token, build: BUILD, features: [...CLIENT_FEATURES] } satisfies ClientMsg));
       else if (this.pendingJoin) ws.send(joinMessage(this.pendingJoin, this.session.ticket(this.code)));
     };
     ws.onmessage = (ev) => {
@@ -140,6 +142,13 @@ export class GameSocket {
         this.session.clearToken(this.code);
         this.stopped = true;
         this.setState("expired");
+      } else if (msg.t === "error" && msg.code === "client_update") {
+        // The round in play needs a map feature this build lacks: no retries (each would be refused
+        // the same way); keep the seat token so the reloaded page rejoins it.
+        this.stopped = true;
+        this.ws = null;
+        ws.close(1000, "update");
+        this.setState("update");
       }
       this.handlers.message(msg);
     };

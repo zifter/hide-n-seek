@@ -5,8 +5,8 @@ import { advance as advanceState, chooseCheeseSpots, successor, type AdvanceEven
 import { applyReturns, carriedBy, commitTake, deliverPiece, dropPiece, holeAt, initPieces, startTake, takeStillValid } from "../shared/cheese";
 import { BODY, BOTS, CHEESE, ECONOMY, LIMITS, MOVE, NET, PALETTE, Posture, ROOM, ROUND, type ItemKind, type PropKind } from "../shared/constants";
 import { flawSeed } from "../shared/flaw";
-import { tierForRound } from "../shared/level/adapter";
-import { isLevelId, mapFor } from "../shared/level/levels";
+import { ineligible, resolveMap, type ChoiceEnv, type Entrants, type Ineligible, type MapRefusal } from "../shared/level/choice";
+import { isLargeRound, isLevelId, LEVELS, mapFor, RANDOM_LEVEL, tierFor } from "../shared/level/levels";
 import { BotDriver, type TimingStage } from "./bots/driver";
 import { disguiseOverlaps, disguiseSamples, settleCharges, settleDisguises, tryDisguise, tryUndisguise, type OtherDisguise } from "../shared/disguise";
 import { dedupeName, hasRoomFor, isValidColor, sanitizeName, takenColors } from "../shared/identity";
@@ -18,7 +18,7 @@ import { fitPose, normalizePosture } from "../shared/pose";
 import { activeObjects, tryPrank } from "../shared/prank";
 import { CLOSE, r3v, type BotsView, type ClientMsg, type ErrorCode, type RoomView, type ServerMsg } from "../shared/protocol";
 import { hashString, mulberry32, pickDistinct } from "../shared/rng";
-import { checkEnd, endRound, isCarrierCatch, recordDelivery, startRound } from "../shared/rules";
+import { canStart, checkEnd, endRound, isCarrierCatch, recordDelivery, startRound } from "../shared/rules";
 import { buy } from "../shared/shop";
 import {
   activeCount,
@@ -55,6 +55,10 @@ export interface EngineOptions {
    * unset and keep the MVP map for rooms created without a level).
    */
   defaultLevel?: string;
+  /** A development Worker: private maps can be chosen and played (add-map-choice D2; default on for engine tests). */
+  devLevels?: boolean;
+  /** The bot contract passed for a level (the Room checks every choosable level; default all ready for engine tests). */
+  levelReady?: (levelId: string) => boolean;
 }
 
 /** Per-stage timing totals (add-solo-bots D13 instrumentation). */
@@ -67,6 +71,8 @@ export interface StageTiming {
 export interface CreateOptions {
   /** Compiled level id (dev and solo rooms); absent = the MVP house. */
   level?: string;
+  /** The first round's map choice: a level id or "random" (solo creation; default: `level`). */
+  nextLevel?: string;
   setup?: RoomSetup;
 }
 
@@ -100,6 +106,10 @@ export class RoomEngine {
   botsEnabled: boolean;
   /** See EngineOptions.defaultLevel. */
   defaultLevel: string | undefined;
+  /** See EngineOptions.devLevels. */
+  devLevels: boolean;
+  /** See EngineOptions.levelReady. */
+  levelReady: (levelId: string) => boolean;
   /** Last accepted host bot setting (D12 throttle, one per 2 s per room; memory only). */
   private botSettingAt = -Infinity;
   /** Times of recent bot roster changes (at most 10 per minute per room; memory only). */
@@ -112,6 +122,8 @@ export class RoomEngine {
     this.perf = opts.perf ?? (() => performance.now());
     this.botsEnabled = opts.bots ?? true;
     this.defaultLevel = opts.defaultLevel;
+    this.devLevels = opts.devLevels ?? true;
+    this.levelReady = opts.levelReady ?? (() => true);
     this.bots = new BotDriver(this);
   }
 
@@ -148,7 +160,9 @@ export class RoomEngine {
       if (this.state && !this.state.deleted) return false;
     }
     this.state = newRoomState(code, now, ticketHash, this.economyDefault, ROOM.hostTicketMs);
-    if (opts.level && isLevelId(opts.level)) this.state.level = opts.level;
+    if (opts.level && isLevelId(opts.level)) this.state.level = this.state.nextLevel = opts.level;
+    if (opts.nextLevel && (opts.nextLevel === RANDOM_LEVEL || isLevelId(opts.nextLevel))) this.state.nextLevel = opts.nextLevel;
+    if (this.state.nextLevel === RANDOM_LEVEL) this.mapRngOf(this.state);
     if (opts.setup) this.state.setup = opts.setup;
     this.vol = newVolatile();
     this.bots.reset();
@@ -160,7 +174,79 @@ export class RoomEngine {
   /** Bots can run in this room: the Worker allows them and the room plays a validated level. */
   botsAvailable(): boolean {
     const s = this.live();
-    return this.botsEnabled && !!s?.level && isLevelId(s.level);
+    return this.botsEnabled && !!s?.level && isLevelId(s.level) && Object.keys(LEVELS).some((id) => this.choosable(id) && this.levelReady(id));
+  }
+
+  /**
+   * Bots may act in the round in play: bots are on, and the round's own map is offered here and
+   * passed its bot contract (review of PR #23: a restored round on a failed map must not run bots
+   * just because another map passed). Restored bots on such a map stand still; the next start
+   * resolves a ready map.
+   */
+  botsRunHere(): boolean {
+    const s = this.live();
+    return this.botsEnabled && !!s?.level && this.choosable(s.level) && this.levelReady(s.level);
+  }
+
+  // ---- Map choice (add-map-choice D2) ------------------------------------------------------------
+
+  /** The level can be chosen here: public, or any level on a development Worker. */
+  choosable(levelId: string): boolean {
+    const m = LEVELS[levelId];
+    return !!m && (m.public || this.devLevels);
+  }
+
+  /** Eligibility inputs for the next round: the players connected now (humans and bots). */
+  entrants(s: RoomState, atLeast = 0): Entrants {
+    const on = s.players.filter((p) => p.connected);
+    return { players: Math.max(atLeast, on.length), clientFeatures: on.filter((p) => !p.bot).map((p) => p.features), bots: on.some((p) => !!p.bot) };
+  }
+
+  choiceEnv(): ChoiceEnv {
+    return { dev: this.devLevels, botReady: (id) => this.botsEnabled && this.levelReady(id) };
+  }
+
+  /**
+   * The room's map draw (D2): seeded once from the engine's random source when «Random» is first
+   * chosen (so rooms that never use it draw nothing extra and replays stay pinned), stored with the
+   * room, and advanced only when a round start commits.
+   */
+  private mapRngOf(s: RoomState): { seed: number; draws: number } {
+    return (s.mapRng ??= { seed: Math.floor(this.random() * 2 ** 31), draws: 0 });
+  }
+
+  /** Each choosable map and why the players connected now could not play it next (the lobby map row). */
+  mapsView(s: RoomState): { id: string; reason?: Ineligible }[] {
+    const e = this.entrants(s, 2);
+    return Object.keys(LEVELS)
+      .filter((id) => this.choosable(id))
+      .sort()
+      .map((id) => {
+        const why = ineligible(id, e, this.choiceEnv());
+        return why ? { id, reason: why } : { id };
+      });
+  }
+
+  /** The host picks the next round's map, or «Random» (lobby and results). */
+  private setLevel(p: PlayerRec, level: string): void {
+    const s = this.state!;
+    if (s.hostId !== p.id) return this.error(p.id, "level_refused", { reason: "not_host", level });
+    if (s.phase !== "lobby" && s.phase !== "results") return this.error(p.id, "level_refused", { reason: "phase", level });
+    const why = this.levelRefusal(s, level);
+    if (why) return this.error(p.id, "level_refused", { reason: why, level });
+    this.chooseLevel(s, level); // a persisted change: the Room sends everyone the room view
+  }
+
+  /** Why the players connected now (at least two: a round needs two) cannot choose `level`. */
+  private levelRefusal(s: RoomState, level: string): Ineligible | null {
+    if (level === RANDOM_LEVEL) return null;
+    if (!this.choosable(level)) return "unknown";
+    return ineligible(level, { ...this.entrants(s, 2), bots: false }, this.choiceEnv());
+  }
+
+  private chooseLevel(s: RoomState, level: string): void {
+    if (level === RANDOM_LEVEL) this.mapRngOf(s);
+    s.nextLevel = level;
   }
 
   /** Most bots the room can hold now: 10 places minus humans and an unused host ticket's place. */
@@ -188,7 +274,7 @@ export class RoomEngine {
   /** The room view for one recipient (with the bot settings). */
   view(id: string, now: number): RoomView {
     const s = this.state!;
-    return roomView(s, this.vol, id, now, this.botsView(s));
+    return roomView(s, this.vol, id, now, this.botsView(s), s.level ? this.mapsView(s) : undefined);
   }
 
   /** Adds a bot player (lobby or results only, never more than 10 players). */
@@ -323,21 +409,27 @@ export class RoomEngine {
   private nextRound(now: number, p: PlayerRec, settings: BotSettings | undefined): void {
     const s = this.state!;
     if (s.hostId !== p.id || s.phase !== "results") return;
-    if (!settings) return this.startRound(now);
+    if (!settings) return void this.startRound(now, p.id);
     const err = this.botRequestError(s, now, settings);
     if (err) return this.error(p.id, err.code === "rate_limited" ? "rate_limited" : "settings_invalid", { ...err.params, reason: err.code });
     const backup = structuredClone(s);
     const throttle = { at: this.botSettingAt, roster: [...this.rosterAt] };
     const out = this.out.length;
     this.applyBotSettings(s, now, settings);
-    this.startRound(now);
-    if (this.state!.phase === "results") {
+    // A map in the settings is checked against the roster they made (fewer bots may unlock a
+    // smaller map), all or nothing with them (add-map-choice, review of PR #23).
+    const levelWhy = settings.level !== undefined ? this.levelRefusal(s, settings.level) : null;
+    if (settings.level !== undefined && !levelWhy) this.chooseLevel(s, settings.level);
+    const refused = levelWhy ? null : this.startRound(now, p.id);
+    if (levelWhy || this.state!.phase === "results") {
       // The round could not start: nothing changes.
       this.state = backup;
       this.botSettingAt = throttle.at;
       this.rosterAt = throttle.roster;
       this.out.length = out;
-      this.error(p.id, "settings_invalid", { reason: "cannot_start" });
+      if (levelWhy) this.error(p.id, "level_refused", { reason: levelWhy, level: settings.level });
+      else if (refused) this.error(p.id, "no_map", { reason: refused });
+      else this.error(p.id, "settings_invalid", { reason: "cannot_start" });
     }
   }
 
@@ -352,7 +444,7 @@ export class RoomEngine {
     s.botDifficulty = setup.difficulty;
     Object.assign(s, soloSeekerMode(setup.role));
     this.setBotCount(s, Math.floor(setup.bots));
-    if (setup.start && s.phase === "lobby") this.startRound(now);
+    if (setup.start && s.phase === "lobby") this.startRound(now, s.hostId ?? undefined);
   }
 
   /**
@@ -552,8 +644,9 @@ export class RoomEngine {
       for (const [id, t] of Object.entries(this.vol.takes)) if (now > t.expiresAt) delete this.vol.takes[id];
     });
     // Bots act through the human handlers, after advance and settling (D2).
-    // Restored bots stay still while bots are switched off; they leave at the round end.
-    if (s.players.some((p) => p.bot) && this.botsAvailable()) this.bots.step(now);
+    // Restored bots stay still while bots are switched off (they leave at the round end) or while
+    // the round's own map has not passed its bot contract (add-map-choice, review of PR #23).
+    if (s.players.some((p) => p.bot) && this.botsAvailable() && this.botsRunHere()) this.bots.step(now);
     const live = this.live();
     if (live && isActive(live.phase) && live.round) {
       // Snapshots go to humans only; bots read their own view in the percept builder.
@@ -598,6 +691,8 @@ export class RoomEngine {
       if (!replace || (isActive(s.phase) && reservationCount(s) >= BOTS.maxReservations)) return { ok: false, code: "room_full" };
     }
     if (humans.some((p) => p.color === msg.color)) return { ok: false, code: "color_taken", params: { taken: takenColors(humans) } };
+    const lacks = this.lacksFeatures(s, msg.features);
+    if (lacks) return { ok: false, code: "client_update", params: { level: lacks } };
     if (replace && !isActive(s.phase)) {
       this.removeBot(s, replace, true);
       replace = null;
@@ -620,6 +715,7 @@ export class RoomEngine {
       lastYaw: 0,
       lastPosture: Posture.standing,
       lastPosAt: null,
+      ...(msg.features?.length ? { features: [...msg.features] } : {}),
     };
     s.players.push(p);
     if (replace?.bot) replace.bot.reservedBy = id;
@@ -638,12 +734,18 @@ export class RoomEngine {
     return { ok: true, playerId: id, epoch: 1, fresh: true };
   }
 
-  rejoin(now: number, tokenHash: string): JoinResult {
+  rejoin(now: number, tokenHash: string, features?: readonly string[]): JoinResult {
     this.advance(now);
     const s = this.live();
     if (!s) return { ok: false, code: "room_not_found" };
     const p = s.players.find((x) => x.tokenHash === tokenHash);
     if (!p) return { ok: false, code: "bad_token" };
+    // A client without the features of the map in play cannot rejoin the round (it stays away
+    // and the round goes on); between rounds it rejoins, and the map choice accounts for it.
+    const lacks = this.lacksFeatures(s, features);
+    if (lacks) return { ok: false, code: "client_update", params: { level: lacks } };
+    if (features?.length) p.features = [...features];
+    else delete p.features;
     const oldEpoch = p.epoch;
     p.epoch++;
     if (p.connected) this.out.push({ close: p.id, epoch: oldEpoch, code: CLOSE.replaced, reason: "replaced" });
@@ -654,6 +756,29 @@ export class RoomEngine {
     delete this.vol.takes[p.id];
     this.welcome(p.id, now, true);
     return { ok: true, playerId: p.id, epoch: p.epoch, fresh: false };
+  }
+
+  /**
+   * A room stored before map choice (review of PR #23) has no `lastLevel` and no per-map large-round
+   * counts. When it has played a round, that round was on its level: the level becomes the last map
+   * (the first «Random» round never repeats it), and when the round in play or the finished round
+   * on the results screen was a large round, the map's L/LG alternation continues from that tier.
+   * Done once at restore, before a lobby visit (which clears the results) or another map's round can
+   * lose the recorded tier; a never-played lobby has no history.
+   */
+  private adoptLegacyMapHistory(s: RoomState): void {
+    if (s.lastLevel !== undefined || s.roundCounter <= 0 || !s.level || !isLevelId(s.level)) return;
+    s.lastLevel = s.level;
+    const tier = (s.round && isActive(s.phase) ? s.round.tier : s.results?.tier) ?? null;
+    const i = tier ? (LEVELS[s.level]!.largeAlternation as readonly string[]).indexOf(tier) : -1;
+    if (i >= 0 && !s.largeRounds?.[s.level]) s.largeRounds = { ...s.largeRounds, [s.level]: i + 1 };
+  }
+
+  /** The level in play when a round runs on a map whose features this client lacks. */
+  private lacksFeatures(s: RoomState, features: readonly string[] | undefined): string | null {
+    if (!s.level || !s.round || !isActive(s.phase)) return null;
+    const need = LEVELS[s.level]?.features ?? [];
+    return need.every((f) => features?.includes(f)) ? null : s.level;
   }
 
   /** A socket of the player's current epoch closed. */
@@ -721,8 +846,10 @@ export class RoomEngine {
     switch (msg.t) {
       case "setProfile":
         return this.setProfile(p, msg);
+      case "setLevel":
+        return this.setLevel(p, msg.level);
       case "start":
-        if (s.hostId === playerId && s.phase === "lobby") this.startRound(now);
+        if (s.hostId === playerId && s.phase === "lobby") this.startRound(now, playerId);
         return;
       case "nextRound":
         return this.nextRound(now, p, msg.settings);
@@ -794,7 +921,14 @@ export class RoomEngine {
     }
   }
 
-  private startRound(now: number): void {
+  /**
+   * Starts a round. A room with a level resolves the round's map first (add-map-choice D2): from the
+   * entrants and the eligible maps, a direct choice, «Random» from the room's map draw, or the
+   * default map as a fallback; when no map can be played the round does not start and the host
+   * learns why (returned). The map, tier, draw, large-round count and last map are committed only
+   * together with the round itself, so a failed start changes nothing of the choice.
+   */
+  private startRound(now: number, by?: string): MapRefusal | null {
     const s = this.state!;
     // Never more than 10 active players: stale reservations leave, then the newest bots (D11).
     this.afterRound(s);
@@ -803,10 +937,31 @@ export class RoomEngine {
       if (!b) break;
       this.removeBot(s, b, true);
     }
+    let pick: { level: string; drew: boolean; fallback?: Ineligible } | null = null;
+    if (s.level && canStart(s)) {
+      const r = resolveMap(s.nextLevel, s.lastLevel, this.entrants(s), this.choiceEnv(), s.nextLevel === RANDOM_LEVEL ? this.mapRngOf(s) : { seed: 0, draws: 0 });
+      if (!r.ok) {
+        const to = by ?? s.hostId;
+        if (to) this.error(to, "no_map", { reason: r.reason });
+        return r.reason;
+      }
+      pick = r;
+    }
     const seed = Math.floor(this.random() * 2 ** 31);
     const res = startRound(s, now, seed);
-    if (!res) return;
-    if (s.level) s.round!.tier = tierForRound(s.round!.hiderOrder.length + 1, s.round!.id);
+    if (!res) return null;
+    if (pick) {
+      // The one commit of the map choice, with the round.
+      const level = pick.level;
+      const players = s.round!.hiderOrder.length + 1;
+      const large = s.largeRounds?.[level] ?? 0;
+      s.level = level;
+      s.round!.tier = tierFor(level, players, large);
+      if (isLargeRound(level, players)) (s.largeRounds ??= {})[level] = large + 1;
+      if (pick.drew) s.mapRng!.draws++;
+      s.lastLevel = level;
+      if (pick.fallback) this.notice("map_fallback", { level, reason: pick.fallback });
+    }
     this.clearRoundVolatile();
     this.vol.objects = {};
     this.vol.roomPrankAt = -Infinity;
@@ -827,6 +982,7 @@ export class RoomEngine {
       const ps = this.vol.pos[id]!;
       this.send(id, { v: 2, t: "correction", p: ps.pos, yaw: ps.yaw, posture: ps.posture, reason: "spawn" });
     }
+    return null;
   }
 
   // ---- Movement ------------------------------------------------------------------------------
@@ -1245,6 +1401,7 @@ export class RoomEngine {
     this.vol = newVolatile();
     const s = state;
     if (s.deleted) return;
+    this.adoptLegacyMapHistory(s);
     const round = s.round;
     const ckptUsable = !!ckpt && !!round && ckpt.roundId === round.id && now - ckpt.at <= ROUND.checkpointMaxAgeMs;
     if (round && isActive(s.phase)) {

@@ -2,7 +2,7 @@ import { DurableObject } from "cloudflare:workers";
 import { nextAlarmAt } from "../shared/advance";
 import { LIMITS, ROUND, type Posture } from "../shared/constants";
 import type { Vec3 } from "../shared/map";
-import { DEFAULT_LEVEL } from "../shared/level/levels";
+import { DEFAULT_LEVEL, LEVELS } from "../shared/level/levels";
 import { checkBotLevel } from "./bot-level";
 import { CLOSE, parseClientMsg, type ServerMsg } from "../shared/protocol";
 import { isActive, type RoomState } from "../shared/state";
@@ -56,7 +56,7 @@ export function randomToken(bytes = 18): string {
  * in-memory timers, checkpoints, hibernation and restart (D4), and sockets.
  */
 export class Room extends DurableObject<Env> {
-  engine = new RoomEngine({ defaultLevel: DEFAULT_LEVEL });
+  engine = new RoomEngine({ defaultLevel: DEFAULT_LEVEL, devLevels: false, levelReady: () => false });
   now(): number {
     return clock.now();
   }
@@ -91,11 +91,11 @@ export class Room extends DurableObject<Env> {
       const a = ws.deserializeAttachment() as Attachment | null;
       if (a?.playerId) live.set(a.playerId, { epoch: a.epoch, ...(a.pos ? { pos: a.pos, at: a.at ?? 0, yaw: a.yaw ?? 0, posture: a.posture ?? 0 } : {}) });
     }
-    // The bot gate for the stored level first: wake may end a round (a cold abort, a deadline
-    // crossed while the object slept), and a round end removes every bot while bots are off.
-    // A room stored without a level adopts the default house (at the round end wake may cause, or
-    // just below), so the gate is for the level the room will play.
-    await this.gateBots(state.level ?? DEFAULT_LEVEL);
+    // The bot gate first: wake may end a round (a cold abort, a deadline crossed while the object
+    // slept), and a round end removes every bot while bots are off. A room stored without a level
+    // adopts the default house (at the round end wake may cause, or just below); the gate covers
+    // every level the room may play (add-map-choice D2).
+    await this.gateBots();
     this.engine.wake(structuredClone(state), ckpt, live, now);
     // A room stored before default-grandma-house has no level: it adopts the house now (a running
     // round ends as interrupted first), written at the commit below.
@@ -105,12 +105,20 @@ export class Room extends DurableObject<Env> {
   }
 
   /**
-   * Bots run only when the Worker allows them (BOTS_ENABLED) and the room's own level passes the bot
-   * contract (stamp and structural checks), checked at creation and at every load (D4; review of
-   * default-grandma-house: friend rooms got a valid level id without the check).
+   * Bots run only when the Worker allows them (BOTS_ENABLED), and only on levels that pass the bot
+   * contract (stamp, source binding and structural checks), checked at creation and at every load
+   * for every level the room may choose (D4; add-map-choice D2: a round with bots resolves only to
+   * a ready map). A development Worker (DEV) may also choose private levels.
    */
-  private async gateBots(level: string | undefined = this.engine.state?.level): Promise<void> {
-    this.engine.botsEnabled = this.env.BOTS_ENABLED === "1" && !!level && (await checkBotLevel(level)).ok;
+  private async gateBots(): Promise<void> {
+    const dev = this.env.DEV === "1" || this.env.DEV === "true";
+    const ids = Object.keys(LEVELS).filter((id) => LEVELS[id]!.public || dev);
+    const on = this.env.BOTS_ENABLED === "1";
+    const ready = new Set<string>();
+    if (on) for (const id of ids) if ((await checkBotLevel(id)).ok) ready.add(id);
+    this.engine.devLevels = dev;
+    this.engine.levelReady = (id) => ready.has(id);
+    this.engine.botsEnabled = on && ready.size > 0;
   }
 
   // ---- RPC (called by the Worker) ---------------------------------------------------------------
@@ -219,8 +227,8 @@ export class Room extends DurableObject<Env> {
           for (const o of this.engine.out) if ("to" in o && o.to === res.playerId && o.msg.t === "welcome") o.msg.you.token = token;
         }
       } else if (msg.t === "rejoin") {
-        const res = this.engine.rejoin(this.now(), await sha256(msg.token));
-        if (!res.ok) this.sendRaw(ws, { v: 2, t: "error", code: res.code });
+        const res = this.engine.rejoin(this.now(), await sha256(msg.token), msg.features);
+        if (!res.ok) this.sendRaw(ws, { v: 2, t: "error", code: res.code, ...(res.params ? { params: res.params } : {}) });
         else ws.serializeAttachment({ playerId: res.playerId, epoch: res.epoch } satisfies Attachment);
       }
       await this.commit(this.now());

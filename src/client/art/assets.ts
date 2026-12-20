@@ -1,6 +1,7 @@
-// Art pack loading (rich-house-art D10): one shared promise, started from the first likely entry
-// point (solo panel, room link join form, lobby), never twice. Retries twice, then the game keeps
-// the collision-box fallback.
+// Art pack loading (rich-house-art D10): one shared promise, never twice. Retries twice, then the
+// game keeps the collision-box fallback. A map's pack is fetched only once that map is resolved for
+// a round (add-map-choice D4): at round start, or on a direct join into a running round; a lobby
+// choice, «Random» or a fallback never fetches before then. Every map today uses the house pack.
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
@@ -26,6 +27,12 @@ export interface ArtPack {
 export type ArtProgress = (loaded: number, total: number) => void;
 
 let shared: Promise<ArtPack> | null = null;
+let ready = false;
+
+/** The pack has loaded (drawing it needs no download). */
+export function artLoaded(): boolean {
+  return ready;
+}
 const listeners = new Set<ArtProgress>();
 export let artLoadStarts = 0;
 
@@ -84,16 +91,23 @@ async function load(base: string): Promise<ArtPack> {
 /** Starts (or joins) the single art load. */
 export function loadArt(onProgress?: ArtProgress, base = "/assets/"): Promise<ArtPack> {
   if (onProgress) listeners.add(onProgress);
-  shared ??= load(base).catch((e) => {
-    shared = null;
-    throw e;
-  });
+  shared ??= load(base).then(
+    (p) => {
+      ready = true;
+      return p;
+    },
+    (e) => {
+      shared = null;
+      throw e;
+    },
+  );
   return shared;
 }
 
 /** Tests only. */
 export function resetArtLoad(): void {
   shared = null;
+  ready = false;
   artLoadStarts = 0;
   listeners.clear();
 }

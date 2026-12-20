@@ -23,16 +23,16 @@ describe("solo client (add-solo-bots 5.1)", () => {
 
   it("Remembered settings: the panel shows the role, bot count and difficulty chosen last time", () => {
     (globalThis as { localStorage?: unknown }).localStorage = new MemStorage();
-    expect(loadSoloSettings()).toEqual({ role: "mouse", bots: 5, difficulty: "normal" });
-    saveSoloSettings({ role: "turns", bots: 3, difficulty: "hard" });
-    expect(loadSoloSettings()).toEqual({ role: "turns", bots: 3, difficulty: "hard" });
+    expect(loadSoloSettings()).toEqual({ role: "mouse", bots: 5, difficulty: "normal", map: "grandma-house" });
+    saveSoloSettings({ role: "turns", bots: 3, difficulty: "hard", map: "random" });
+    expect(loadSoloSettings()).toEqual({ role: "turns", bots: 3, difficulty: "hard", map: "random" });
   });
 
   it("ignores stored settings out of range", () => {
     const st = new MemStorage();
-    st.setItem("nooks:solo", JSON.stringify({ role: "cat", bots: 12, difficulty: "insane" }));
+    st.setItem("nooks:solo", JSON.stringify({ role: "cat", bots: 12, difficulty: "insane", map: 7 }));
     (globalThis as { localStorage?: unknown }).localStorage = st;
-    expect(loadSoloSettings()).toEqual({ role: "mouse", bots: 5, difficulty: "normal" });
+    expect(loadSoloSettings()).toEqual({ role: "mouse", bots: 5, difficulty: "normal", map: "grandma-house" });
   });
 
   it("both dictionaries have the bot names, the bot controls and the solo keys", () => {

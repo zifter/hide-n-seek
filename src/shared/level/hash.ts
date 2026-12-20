@@ -42,7 +42,10 @@ export interface ContractStamp {
   contract: number;
   level: string;
   physics: string;
-  /** sha256 of the physics and validator source files (CI only; the Worker cannot read sources). */
+  /**
+   * sha256 of the sources the map's validation ran on (its manifest from the import graph; the
+   * build bundles the current value per map as `STAMP_SOURCE_HASH[id]`, add-map-choice D3).
+   */
   sources: string;
 }
 
@@ -50,10 +53,15 @@ export function stampString(s: ContractStamp): string {
   return `${s.level.slice(0, 16)}.${s.physics.slice(0, 16)}.c${s.contract}`;
 }
 
-/** Worker-side check: the bundled level and physics match the stamp CI generated. */
-export async function stampMatches(def: LevelDef, stamp: ContractStamp): Promise<{ ok: boolean; reason?: string }> {
+/**
+ * Worker-side check: the bundled level, physics and sources match the stamp CI generated. `sources`
+ * is the map's source hash bundled at build time (`STAMP_SOURCE_HASH[id]`): a stamp made on other
+ * sources (a validator, physics or map module edit without a restamp) does not vouch for this build.
+ */
+export async function stampMatches(def: LevelDef, stamp: ContractStamp, sources?: string): Promise<{ ok: boolean; reason?: string }> {
   if (stamp.contract !== CONTRACT_VERSION) return { ok: false, reason: `contract version ${stamp.contract} != ${CONTRACT_VERSION}` };
   if ((await levelHash(def)) !== stamp.level) return { ok: false, reason: "level hash differs from the stamp" };
   if ((await physicsHash()) !== stamp.physics) return { ok: false, reason: "physics hash differs from the stamp" };
+  if (sources === undefined || stamp.sources !== sources) return { ok: false, reason: "sources hash differs from the stamp" };
   return { ok: true };
 }

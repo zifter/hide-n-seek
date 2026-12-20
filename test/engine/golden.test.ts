@@ -20,23 +20,25 @@ const T0 = 1_000_000;
  * major version (V8's Math functions may differ in the last bit between versions, and a chase
  * amplifies it). 22 is the CI runtime (.nvmrc). On other versions the runs are replay-checked only.
  * The final state includes the memory-only award counters folded into the results (redesign-game-ui D18).
+ * add-map-choice re-pinned the state halves only (the room now stores `nextLevel` and `lastLevel`);
+ * every intent trace half is unchanged, so no bot decision changed.
  */
 const PINNED: Record<string, Record<string, string>> = {
   "22": {
-    "seeker/easy": "2d60daac:11d4/273a8217",
-    "seeker/normal": "c55ef966:f48/ea00523e",
-    "seeker/hard": "b5bbc74b:1018/1892a4f5",
-    "mouse/easy": "4407df3f:eab/b88265be",
-    "mouse/normal": "9ab5745f:eaf/a2664f29",
-    "mouse/hard": "9ca0f309:eb5/835344a4",
+    "seeker/easy": "93d5a439:120c/273a8217",
+    "seeker/normal": "10610c5d:f80/ea00523e",
+    "seeker/hard": "29c86cd2:1050/1892a4f5",
+    "mouse/easy": "520dc2a6:ee3/b88265be",
+    "mouse/normal": "224b6a9a:ee7/a2664f29",
+    "mouse/hard": "6491e4b0:eed/835344a4",
   },
   "26": {
-    "seeker/easy": "2d60daac:11d4/273a8217",
-    "seeker/normal": "c55ef966:f48/ea00523e",
-    "seeker/hard": "57d93419:111a/debd240b",
-    "mouse/easy": "4407df3f:eab/b88265be",
-    "mouse/normal": "9ab5745f:eaf/a2664f29",
-    "mouse/hard": "9ca0f309:eb5/835344a4",
+    "seeker/easy": "93d5a439:120c/273a8217",
+    "seeker/normal": "10610c5d:f80/ea00523e",
+    "seeker/hard": "e9dd8322:1152/debd240b",
+    "mouse/easy": "520dc2a6:ee3/b88265be",
+    "mouse/normal": "224b6a9a:ee7/a2664f29",
+    "mouse/hard": "6491e4b0:eed/835344a4",
   },
 };
 const PINS = PINNED[process.versions.node.split(".")[0]!];
