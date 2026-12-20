@@ -3,14 +3,22 @@ import type { Quality } from "./scene/stage";
 
 const KEY = "nooks:settings";
 
+export type ReduceMotion = "system" | "on" | "off";
+
 export interface Settings {
   quality: Quality;
+  mouseSensitivity: number;
+  touchSensitivity: number;
+  invertY: boolean;
+  reduceMotion: ReduceMotion;
 }
 
 /** Phones and tablets start on Low (spec game-rendering, phone default). */
 export function isTouchDevice(): boolean {
   return typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches;
 }
+
+const clamp = (v: unknown, lo: number, hi: number, d: number) => (typeof v === "number" && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d);
 
 export function loadSettings(): Settings {
   let saved: Partial<Settings> = {};
@@ -19,7 +27,13 @@ export function loadSettings(): Settings {
   } catch {
     // ignore
   }
-  return { quality: saved.quality === "high" || saved.quality === "low" ? saved.quality : isTouchDevice() ? "low" : "high" };
+  return {
+    quality: saved.quality === "high" || saved.quality === "low" ? saved.quality : isTouchDevice() ? "low" : "high",
+    mouseSensitivity: clamp(saved.mouseSensitivity, 0.2, 3, 1),
+    touchSensitivity: clamp(saved.touchSensitivity, 0.2, 3, 1),
+    invertY: saved.invertY === true,
+    reduceMotion: saved.reduceMotion === "on" || saved.reduceMotion === "off" ? saved.reduceMotion : "system",
+  };
 }
 
 export function saveSettings(s: Settings): void {

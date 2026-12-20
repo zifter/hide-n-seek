@@ -38,7 +38,8 @@ export class DesktopInput implements InputSource {
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
-    private readonly sensitivity = 1,
+    public sensitivity = 1,
+    public invertY = false,
   ) {
     const on = <K extends keyof WindowEventMap>(t: EventTarget, type: K, f: (e: WindowEventMap[K]) => void) => {
       t.addEventListener(type, f as EventListener);
@@ -63,7 +64,7 @@ export class DesktopInput implements InputSource {
     on(window, "mousemove", (e) => {
       if (document.pointerLockElement !== canvas) return;
       this.yaw += e.movementX * MOUSE_RAD_PER_PX * this.sensitivity;
-      this.pitch += e.movementY * MOUSE_RAD_PER_PX * this.sensitivity;
+      this.pitch += e.movementY * MOUSE_RAD_PER_PX * this.sensitivity * (this.invertY ? -1 : 1);
     });
   }
 

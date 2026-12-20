@@ -97,6 +97,7 @@ export const ru: Record<MessageKey, string> = {
   "results.next": "Следующий раунд",
   "results.toLobby": "В лобби",
   "results.waitHost": "Ждём хозяина",
+  "results.autoNext": "Следующий раунд через {s}",
   "results.coins": "+{n} {plural:n|монета|монеты|монет|монеты} за игру",
 
   "pause.title": "Пауза",
@@ -144,7 +145,7 @@ export const ru: Record<MessageKey, string> = {
   "hint.takeFailed": "Не вышло. Ещё раз",
   "hint.notAllowed": "Сейчас нельзя",
   "hint.keysSeeker": "WASD — ходить · мышь — смотреть · клик — сачок · Esc — меню",
-  "hint.keysHider": "WASD — ходить · Space — прыжок · Q — маска · E — сыр · Esc — меню",
+  "hint.keysHider": "WASD — ходить · Space — прыжок · Esc — меню",
   "hint.keysGhost": "WASD — лететь · Space — вверх · Shift — вниз · клик — шалость · Esc — меню",
 
   "prop.mug": "кружка",
@@ -270,7 +271,7 @@ export const ru: Record<MessageKey, string> = {
   "reveal.cat": "Ты кот",
   "reveal.mouse": "Ты мышь",
   "reveal.catGoal": "Поймай всех мышей, пока не вышло время",
-  "reveal.mouseGoal": "Спрячься за 30 секунд, потом неси сыр в норку. Три куска — победа",
+  "reveal.mouseGoal": "Спрячься за 30 секунд и не попадись в сачок, пока не выйдет время",
   "reveal.items": "Предметы",
   "moment.catAwake": "Кот ищет",
   "moment.seek": "Ищи",
@@ -329,6 +330,7 @@ export const ru: Record<MessageKey, string> = {
   "map.house": "Дом",
   "map.kitchen": "Кухня",
   "map.halt": "Полустанок",
+  "map.flat": "Квартира",
   "map.random": "Случайная",
   "map.players": "{min}–{max} игроков",
   "map.next": "Следующая карта: {map}",

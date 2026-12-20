@@ -1,0 +1,87 @@
+// What the HUD shows, computed from the room and the local player each frame (redesign-game-ui D5,
+// interface v3). Milestone 1 has no cheese, masks or coins, so those parts stay hidden.
+import { NET } from "../../../shared/constants";
+import type { Role, RoomView } from "../../../shared/protocol";
+import { t, type MessageKey } from "../i18n";
+import type { IconName } from "../icons";
+
+export interface HudAction {
+  id: string;
+  key: string;
+  icon: IconName;
+  label: string;
+  tone: "accent" | "plain";
+  /** Cooldown left as a fraction 0..1 (the ring). */
+  ring: number;
+  disabled: boolean;
+  active: boolean;
+  badge?: string;
+}
+
+export interface HudView {
+  visible: boolean;
+  role: Role;
+  feed: string[];
+  timer: { text: string; tone: "plain" | "warn" };
+  phase: string;
+  cheese: number | null;
+  mice: { left: number; total: number } | null;
+  coins: string | null;
+  hint: string;
+  actions: HudAction[];
+  backstage: { seconds: number } | null;
+  spectatorCard: boolean;
+  rotate: boolean;
+  center: string;
+  loading: string;
+  fps: string;
+  stats: string;
+}
+
+export interface HudInput {
+  room: RoomView;
+  role: Role;
+  secondsLeft: number;
+  /** Server time now and the cat's next allowed swing (for the cooldown ring). */
+  now: number;
+  nextSwingAt: number;
+  feed: string[];
+  touch: boolean;
+  portrait: boolean;
+}
+
+const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+
+export function hudView(i: HudInput): HudView {
+  const { room, role } = i;
+  const inRound = room.phase === "hiding" || room.phase === "seeking";
+  const hiders = room.players.filter((p) => p.role === "hider" || p.role === "ghost");
+  const left = room.players.filter((p) => p.role === "hider").length;
+  const phaseKey: MessageKey =
+    role === "ghost" ? "hud.phase.ghost" : room.phase === "hiding" ? (role === "seeker" ? "hud.phase.hide.seeker" : "hud.phase.hide.hider") : role === "seeker" ? "hud.phase.seek.seeker" : "hud.phase.seek.hider";
+  const actions: HudAction[] = [];
+  if (role === "seeker" && room.phase === "seeking" && !i.touch) {
+    const cd = Math.max(0, i.nextSwingAt - i.now);
+    actions.push({ id: "net", key: t("key.lmb"), icon: "net", label: cd > 0 ? t("hud.netCooldown", { s: (cd / 1000).toFixed(1) }) : t("hud.net"), tone: "accent", ring: Math.min(1, cd / NET.missCooldownMs), disabled: cd > 0, active: false });
+  }
+  const hint = i.touch ? "" : role === "seeker" ? t("hint.keysSeeker") : role === "ghost" ? t("hint.keysGhost") : role === "hider" ? t("hint.keysHider") : "";
+  return {
+    visible: inRound,
+    role,
+    feed: i.feed,
+    timer: { text: clock(i.secondsLeft), tone: room.phase === "seeking" && i.secondsLeft <= 10 ? "warn" : "plain" },
+    phase: t(phaseKey),
+    cheese: null,
+    mice: inRound ? { left, total: hiders.length } : null,
+    coins: null,
+    hint,
+    actions,
+    backstage: role === "seeker" && room.phase === "hiding" ? { seconds: i.secondsLeft } : null,
+    spectatorCard: role === "spectator",
+    rotate: i.touch && i.portrait,
+    center: "",
+    loading: "",
+    fps: "",
+    stats: "",
+  };
+}

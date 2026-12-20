@@ -3,7 +3,7 @@
 // are rejected with a shake and a hint.
 import { ROOM } from "../../../shared/constants";
 import { DEEP_LINK_PATH, normalizeRoomCode } from "../../../shared/roomCode";
-import { onLangChange, t } from "../../i18n";
+import { onLangChange, t } from "../i18n";
 import { clear, h } from "../dom";
 import { play } from "../motion";
 import type { Screen } from "../router";

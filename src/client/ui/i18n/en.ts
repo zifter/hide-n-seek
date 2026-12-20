@@ -96,6 +96,7 @@ export const en = {
   "results.next": "Next round",
   "results.toLobby": "To lobby",
   "results.waitHost": "Waiting for the host",
+  "results.autoNext": "Next round in {s}",
   "results.coins": "+{n} coins for playing",
 
   "pause.title": "Paused",
@@ -143,7 +144,7 @@ export const en = {
   "hint.takeFailed": "Missed. Try again",
   "hint.notAllowed": "Not now",
   "hint.keysSeeker": "WASD move · mouse look · click net · Esc menu",
-  "hint.keysHider": "WASD move · Space jump · Q mask · E cheese · Esc menu",
+  "hint.keysHider": "WASD move · Space jump · Esc menu",
   "hint.keysGhost": "WASD fly · Space up · Shift down · click prank · Esc menu",
 
   "prop.mug": "mug",
@@ -269,7 +270,7 @@ export const en = {
   "reveal.cat": "You’re the cat",
   "reveal.mouse": "You’re a mouse",
   "reveal.catGoal": "Catch every mouse before time runs out",
-  "reveal.mouseGoal": "Hide for 30 seconds, then carry cheese to the hole. Three pieces wins",
+  "reveal.mouseGoal": "Hide for 30 seconds, then stay out of the net until time runs out",
   "reveal.items": "Items",
   "moment.catAwake": "The cat is looking",
   "moment.seek": "Go",
@@ -328,6 +329,7 @@ export const en = {
   "map.house": "House",
   "map.kitchen": "Kitchen",
   "map.halt": "Branch-Line Halt",
+  "map.flat": "The flat",
   "map.random": "Random",
   "map.players": "{min}–{max} players",
   "map.next": "Next map: {map}",
