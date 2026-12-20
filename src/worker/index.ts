@@ -1,3 +1,4 @@
+import { BUILD } from "../shared/build";
 import { BOTS, ROOM } from "../shared/constants";
 import { stampMatches } from "../shared/level/hash";
 import { LEVELS, isLevelId } from "../shared/level/levels";
@@ -20,7 +21,8 @@ const DEV_TIMINGS = /^\/api\/dev\/timings\/([A-Za-z]{4})$/;
 const DEV_BOTS = /^\/api\/dev\/bots\/([A-Za-z]{4})$/;
 
 /** The level bots run on in the pilot (solo rooms play the kitchen). */
-export const BOT_LEVEL = "kitchen-pilot";
+// Not exported: the Workers runtime treats every export of the entry module as a handler.
+const BOT_LEVEL = "kitchen-pilot";
 
 /**
  * Bots run only on level data that passed the contract in CI (add-solo-bots D4): at the first room
@@ -129,7 +131,8 @@ export default {
 
     if (path === API_FEATURES && request.method === "GET") {
       const bots = env.BOTS_ENABLED === "1" && (await checkBotLevel()).ok;
-      return json({ bots });
+      // The deployed build (build-version-refresh): the title screen reloads once when it differs.
+      return json({ bots, build: BUILD });
     }
 
     const dev = DEV_TIMINGS.exec(path);

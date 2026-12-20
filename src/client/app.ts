@@ -1,5 +1,7 @@
 // App flow: start screen → join form → room (lobby, game, results). Room links use
 // location.origin (design D14); the code comes from the path (game-hosting deep links).
+import { BUILD } from "../shared/build";
+import { isSafePhase, VersionWatch } from "./net/version";
 import type { ServerMsg, RoomView } from "../shared/protocol";
 import { DEEP_LINK_PATH, normalizeRoomCode } from "../shared/roomCode";
 import { Game, type GamePlugin } from "./game/game";
@@ -40,12 +42,26 @@ export class App {
 
   /** Menu screens (title, friends) and their Back history (redesign-game-ui D2). */
   readonly router: Router;
+  /** New builds reach returning players (build-version-refresh). */
+  readonly version: VersionWatch;
+  private buildLabel: HTMLElement;
+  private versionPrompt: HTMLElement;
 
   constructor(
     private readonly root: HTMLElement,
     private readonly opts: AppOptions = {},
   ) {
     this.router = new Router(root);
+    // Build label (a small corner tag outside rounds) and the "new version" prompt.
+    this.buildLabel = h("div", { class: "build-label", "aria-hidden": "true", text: `v ${BUILD}` });
+    this.versionPrompt = h("div", { class: "version-prompt", role: "status", hidden: true });
+    document.body.append(this.buildLabel, this.versionPrompt);
+    this.version = new VersionWatch({
+      build: BUILD,
+      reload: () => location.reload(),
+      prompt: (b) => this.showVersionPrompt(b),
+      store: sessionStore(),
+    });
     // Audio starts on the first gesture; button presses click (D9).
     const unlock = () => this.feedback.unlock();
     window.addEventListener("pointerdown", unlock, { once: true, capture: true });
@@ -67,6 +83,21 @@ export class App {
       }
       this.route();
     });
+  }
+
+  /** A room's phase (or the title): the build label shows outside rounds; a waiting update reloads when safe. */
+  onPhase(phase: string | null): void {
+    const safe = isSafePhase(phase);
+    this.buildLabel.hidden = !safe;
+    this.version.phase(safe);
+  }
+
+  private showVersionPrompt(serverBuild: string | null): void {
+    const p = this.versionPrompt;
+    p.replaceChildren();
+    p.hidden = !serverBuild;
+    if (!serverBuild) return;
+    p.append(h("span", { text: t("version.new") }), h("button", { type: "button", class: "secondary", text: t("version.reload"), onclick: () => this.version.reloadNow() }));
   }
 
   route(error?: string): void {
@@ -92,6 +123,7 @@ export class App {
   private showStart(error?: string): void {
     if (this.bots === null) {
       void features().then((f) => {
+        this.version.server(f.build, true);
         this.bots = f.bots;
         if (f.bots && this.router.screenName === "title") this.route();
       });
@@ -368,6 +400,7 @@ export class RoomSession {
       this.joined = true;
       this.cb.onJoined?.();
       this.setRoom(msg.room);
+      this.app.version.server(msg.build, isSafePhase(msg.room.phase));
     }
     if (msg.t === "roomState") this.setRoom(msg.room);
     const g = this.ensureGame();
@@ -376,6 +409,7 @@ export class RoomSession {
 
   private setRoom(room: RoomView): void {
     const prevPhase = this.room?.phase;
+    if (room.phase !== prevPhase) this.app.onPhase(room.phase);
     const prevRole = this.room?.self.role;
     // Host migration (redesign-game-ui D4.6): controls follow `host`; everyone sees who it is now.
     const prevHost = this.room?.players.find((p) => p.host)?.id;
@@ -568,5 +602,18 @@ export class RoomSession {
       reload: () => location.reload(),
       toStart: () => this.app.toStart(),
     });
+  }
+}
+
+/** sessionStorage, or memory where it is unavailable (private modes). */
+function sessionStore(): Pick<Storage, "getItem" | "setItem"> {
+  try {
+    const k = "nooks:probe";
+    sessionStorage.setItem(k, "1");
+    sessionStorage.removeItem(k);
+    return sessionStorage;
+  } catch {
+    const m = new Map<string, string>();
+    return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v) };
   }
 }

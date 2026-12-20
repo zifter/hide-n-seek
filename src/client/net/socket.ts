@@ -1,5 +1,6 @@
 // Room session socket: fresh join vs rejoin with the stored token, backoff reconnect for up to
 // 30 s, no auto-reconnect after close 4001 ("replaced"), and the server clock offset.
+import { BUILD } from "../../shared/build";
 import { CLIENT, PROTOCOL_VERSION } from "../../shared/constants";
 import { CLOSE, type ClientMsg, type ServerMsg } from "../../shared/protocol";
 import { ClockSync } from "./clock";
@@ -105,10 +106,11 @@ export class GameSocket {
     ws.onopen = () => {
       if (this.ws !== ws) return;
       const token = this.session.token(this.code);
-      if (token) ws.send(JSON.stringify({ v: PROTOCOL_VERSION, t: "rejoin", token } satisfies ClientMsg));
+      // The page's build goes with every join and rejoin (build-version-refresh).
+      if (token) ws.send(JSON.stringify({ v: PROTOCOL_VERSION, t: "rejoin", token, build: BUILD } satisfies ClientMsg));
       else if (this.pendingJoin) {
         const ticket = this.session.ticket(this.code);
-        ws.send(JSON.stringify({ v: PROTOCOL_VERSION, t: "join", ...this.pendingJoin, ...(ticket ? { ticket } : {}) } satisfies ClientMsg));
+        ws.send(JSON.stringify({ v: PROTOCOL_VERSION, t: "join", ...this.pendingJoin, ...(ticket ? { ticket } : {}), build: BUILD } satisfies ClientMsg));
       }
     };
     ws.onmessage = (ev) => {

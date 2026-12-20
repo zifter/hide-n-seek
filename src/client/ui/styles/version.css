@@ -1,0 +1,31 @@
+/* Build label and the "new version" prompt (build-version-refresh). */
+.build-label {
+  position: fixed;
+  right: max(8px, env(safe-area-inset-right));
+  bottom: max(6px, env(safe-area-inset-bottom));
+  z-index: 40;
+  font: 500 11px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: rgba(255, 255, 255, 0.45);
+  pointer-events: none;
+  user-select: none;
+}
+.version-prompt {
+  position: fixed;
+  left: 50%;
+  top: max(10px, env(safe-area-inset-top));
+  transform: translateX(-50%);
+  z-index: 60;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 8px 10px 8px 14px;
+  border-radius: 12px;
+  background: rgba(20, 18, 16, 0.92);
+  color: #f6eee0;
+  font-size: 14px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+}
+.version-prompt[hidden],
+.build-label[hidden] {
+  display: none;
+}

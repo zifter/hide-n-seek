@@ -8,8 +8,9 @@ import type { PrankAnim } from "./volatile";
 
 // ---- Client → server ---------------------------------------------------------------------
 export type ClientMsg =
-  | { v: 2; t: "join"; name: string; color: number; ticket?: string }
-  | { v: 2; t: "rejoin"; token: string }
+  /** `build`: the client's build id (build-version-refresh); optional, older clients omit it. */
+  | { v: 2; t: "join"; name: string; color: number; ticket?: string; build?: string }
+  | { v: 2; t: "rejoin"; token: string; build?: string }
   | { v: 2; t: "setProfile"; name?: string; color?: number }
   | { v: 2; t: "start" }
   | { v: 2; t: "nextRound"; settings?: BotSettings }
@@ -166,6 +167,8 @@ export type ServerMsg =
       v: 2;
       t: "welcome";
       you: { id: string; token: string };
+      /** The server's build id (build-version-refresh); a client on another build reloads at a safe moment. */
+      build?: string;
       now: number;
       room: RoomView;
       /** Rejoin seed: last accepted position, posture and facing. */
@@ -257,9 +260,11 @@ export function parseClientMsg(raw: unknown): ParseResult {
   switch (o.t) {
     case "join":
       if (!str(o.name, 64) || !num(o.color) || (o.ticket !== undefined && !str(o.ticket, 128))) return bad;
-      return ok({ v: 2, t: "join", name: o.name, color: o.color, ...(o.ticket !== undefined ? { ticket: o.ticket as string } : {}) });
+      if (o.build !== undefined && !str(o.build, 40)) return bad;
+      return ok({ v: 2, t: "join", name: o.name, color: o.color, ...(o.ticket !== undefined ? { ticket: o.ticket as string } : {}), ...(o.build !== undefined ? { build: o.build as string } : {}) });
     case "rejoin":
-      return str(o.token, 128) && o.token.length > 0 ? ok({ v: 2, t: "rejoin", token: o.token }) : bad;
+      if (o.build !== undefined && !str(o.build, 40)) return bad;
+      return str(o.token, 128) && o.token.length > 0 ? ok({ v: 2, t: "rejoin", token: o.token, ...(o.build !== undefined ? { build: o.build as string } : {}) }) : bad;
     case "setProfile":
       if ((o.name !== undefined && !str(o.name, 64)) || (o.color !== undefined && !num(o.color))) return bad;
       return ok({ v: 2, t: "setProfile", ...(o.name !== undefined ? { name: o.name as string } : {}), ...(o.color !== undefined ? { color: o.color as number } : {}) });

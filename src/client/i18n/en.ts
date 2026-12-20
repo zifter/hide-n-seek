@@ -33,6 +33,8 @@ export const en = {
   "lobby.you": "you",
   "lobby.offline": "reconnecting",
   "lobby.start": "Start round",
+  "version.new": "A new version of Nooks is out",
+  "version.reload": "Reload",
   "lobby.needTwo": "You need at least 2 players",
   "lobby.recommend4": "Four or more is more fun",
   "lobby.waitHost": "Waiting for the host to start",
