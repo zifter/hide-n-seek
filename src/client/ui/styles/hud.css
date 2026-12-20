@@ -166,3 +166,8 @@
 .room:has(.hud-backstage:not([hidden])) .joy-base { display: none; }
 .hud-backstage { padding-left: max(var(--s4), calc(var(--safe-l) + var(--s3))); }
 .backstage-hint { max-width: 100%; }
+
+/* Development stats overlay (rebuild-on-babylon 3.5). */
+.dev-stats { position: fixed; z-index: 50; left: max(var(--s2), var(--safe-l)); bottom: max(var(--s2), var(--safe-b)); display: flex; align-items: center; gap: var(--s2); padding: 2px var(--s2); border-radius: var(--r-sm); background: var(--plate); color: var(--paper); font: 500 var(--fs-13) / 1.2 var(--font); pointer-events: auto; }
+.dev-stats button { min-height: 32px; font-size: var(--fs-13); }
+.dev-stats button.on { color: var(--cheese); }

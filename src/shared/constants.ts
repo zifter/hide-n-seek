@@ -39,6 +39,8 @@ export const MOVE = {
   /** Fixed simulation step of the shared movement, s (60 Hz). */
   dt: 1 / 60,
   mouseSpeed: 3.0,
+  /** A mouse carrying cheese: 75% speed, no jumping (spec cheese-heist). */
+  carrierSpeed: 2.25,
   catSpeed: 3.4,
   gravity: 15,
   /** Jump take-off speed, m/s: about 0.7 m of rise. */
@@ -52,4 +54,20 @@ export const MOVE = {
   maxFallSpeed: 20,
   /** Client upload cap. */
   uploadIntervalMs: 100,
+} as const;
+
+/** The net (spec seeker-tagging). */
+export const NET = {
+  reach: 1.8,
+  halfAngleDeg: 45,
+  heightMin: -0.2,
+  heightMax: 1.0,
+  windUpMs: 150,
+  swingMs: 250,
+  missCooldownMs: 1_000,
+  /** Latency tolerance on the server. */
+  reachTolerance: 0.3,
+  angleToleranceDeg: 10,
+  /** Net origin height as a fraction of the cat's height (chest). */
+  chestFraction: 0.7,
 } as const;

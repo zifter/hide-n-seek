@@ -1,0 +1,47 @@
+// The drawn world of one map: lights and shadows, the map's art or placeholders, and the quality
+// setting (rebuild-on-babylon 3.2, 3.3).
+import type { MapDef } from "../../shared/maps/types";
+import { loadManifest } from "./assets";
+import { createLighting, type Lighting } from "./lights";
+import { createMapView, type MapView } from "./map-view";
+import type { Quality, Stage } from "./stage";
+
+export interface World {
+  map: MapDef;
+  lighting: Lighting;
+  view: MapView;
+  setQuality(q: Quality): void;
+  dispose(): void;
+}
+
+export async function createWorld(stage: Stage, map: MapDef, quality: Quality): Promise<World> {
+  const manifest = await loadManifest();
+  const lighting = createLighting(stage.scene, map.bounds, quality);
+  const view = createMapView(stage.scene, map, lighting, manifest);
+  return {
+    map,
+    lighting,
+    view,
+    setQuality(q) {
+      stage.setQuality(q);
+      lighting.setQuality(q);
+    },
+    dispose() {
+      view.dispose();
+      lighting.dispose();
+    },
+  };
+}
+
+/** A slow look around the living room behind the menus. */
+export function backdropCamera(stage: Stage): () => void {
+  const cam = stage.camera;
+  const start = performance.now();
+  const obs = stage.scene.onBeforeRenderObservable.add(() => {
+    const t = (performance.now() - start) / 1000;
+    const yaw = -2.2 + Math.sin(t * 0.05) * 0.5;
+    cam.position.set(6.5, 1.1, 4.6);
+    cam.rotation.set(0.22, yaw, 0);
+  });
+  return () => stage.scene.onBeforeRenderObservable.remove(obs);
+}

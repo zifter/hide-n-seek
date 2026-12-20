@@ -19,15 +19,15 @@
 
 ## 3. The flat and the scene
 
-- [ ] 3.1 Map definition of the flat (boxes, props, spawns, hiding spots, waypoints). Verify: Vitest
+- [x] 3.1 Map definition of the flat (boxes, props, spawns, hiding spots, waypoints). Verify: Vitest
   checks spawn counts and that every spawn stands on a floor.
-- [ ] 3.2 Load and place GLB assets from the map definition (LODs wired, static meshes frozen);
+- [x] 3.2 Load and place GLB assets from the map definition (LODs wired, static meshes frozen);
   collision boxes as flat placeholders where an asset is missing, and a development toggle that
   draws the boxes over the art. Verify: walking in the flat with the toggle on, the boxes match the
   visible furniture.
-- [ ] 3.3 Directional key light with a shadow generator and a hemispheric fill; High and Low settings.
+- [x] 3.3 Directional key light with a shadow generator and a hemispheric fill; High and Low settings.
   Verify: characters and furniture cast soft shadows; the setting changes the map size.
-- [ ] 3.4 Role cameras (third-person with wall pull-in, first-person cat, free-fly ghost). Verify: by
+- [x] 3.4 Role cameras (third-person with wall pull-in, first-person cat, free-fly ghost). Verify: by
   hand in a corner and under a table.
 - [ ] 3.5 Frame rate, triangle and draw-call overlay in development. Verify: the overlay shows the
   three numbers on a phone.

@@ -19,14 +19,14 @@ export interface Collision {
   bounds: Bounds;
 }
 
-/** Horizontal forward direction for a yaw (radians, 0 looks toward -z). */
+/** Horizontal forward (x, z) for a yaw in radians: 0 looks toward +z, as Babylon's rotation.y. */
 export function forward(yaw: number): [number, number] {
-  return [-Math.sin(yaw), -Math.cos(yaw)];
+  return [Math.sin(yaw), Math.cos(yaw)];
 }
 
 /** Yaw that faces from a to b in the horizontal plane. */
 export function yawTo(ax: number, az: number, bx: number, bz: number): number {
-  return Math.atan2(-(bx - ax), -(bz - az));
+  return Math.atan2(bx - ax, bz - az);
 }
 
 /** Wraps an angle to (-PI, PI]. */
