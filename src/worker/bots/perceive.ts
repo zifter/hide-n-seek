@@ -6,14 +6,14 @@
 //    at least 6 px tall at 720 px, range halved in dark zones, and a reaction delay. Every body
 //    has one height (there is no crouching: remove-crouch).
 // 3. It is anonymous: observations carry local track numbers, matched frame to frame within 1 m.
-import { BODY, BOTS, PROP_SIZE, Posture, type BotDifficultyRow, type PropKind } from "../../shared/constants";
+import { BODY, BOTS, CHEESE, PROP_SIZE, Posture, type BotDifficultyRow, type PropKind } from "../../shared/constants";
 import type { FlawWindow } from "../../shared/flaw";
 import type { LevelAdapter } from "../../shared/level/adapter";
 import { capsuleSamples, propSamples, segmentBlocked } from "../../shared/los";
 import type { GameMap, Vec3 } from "../../shared/map";
 import { bodyHeight, forward } from "../../shared/physics";
 import type { CheeseView, SnapPlayer } from "../../shared/protocol";
-import type { FlawEvent, Observation, ObsKind, SelfView } from "./types";
+import type { Clue, FlawEvent, Observation, ObsKind, SelfView } from "./types";
 
 /** Line-of-sight tests shared by all bots in one tick (D5). */
 export class LosBudget {
@@ -47,6 +47,8 @@ const r2 = (n: number) => Math.round(n * 100) / 100;
 interface Candidate {
   kind: ObsKind;
   pos: Vec3;
+  /** Facing of a seeker (a human sees where the cat looks). */
+  yaw?: number;
   posture: Posture;
   carrying: boolean;
   propKind?: PropKind;
@@ -83,6 +85,15 @@ export class PerceptBuilder {
   /** Window ids already reported (until the window ends). */
   private seenWindows = new Map<string, number>();
   private pending: FlawEvent[] = [];
+  /** Clues found since the last brain step. */
+  private clues: Clue[] = [];
+  /** Pranks announced to this bot, checked for visibility at the next update. */
+  private pranks: { pos: Vec3; at: number }[] = [];
+  /** Crumb trails as clients draw them (one crumb per carrier every 400 ms, 8 s life), capped. */
+  private crumbs: { pos: Vec3; at: number; seen: boolean }[] = [];
+  private crumbAt = new Map<string, number>();
+  /** Cheese pieces seen at home (id -> spot), to notice an empty spot later. */
+  private seenCheese = new Map<string, Vec3>();
   refreshes = 0;
 
   constructor(private readonly phaseOffsetMs = 0) {}
@@ -93,18 +104,24 @@ export class PerceptBuilder {
       const h = bodyHeight(BODY.seeker) * BOTS.eyeFraction;
       const eye: Vec3 = [self.pos[0], self.pos[1] + h, self.pos[2]];
       const [fx, fz] = forward(self.yaw);
+      // The bot's camera pitch, as a human tilts the mouse (it is sent in the bot's move messages).
+      const cp = Math.cos(self.pitch ?? 0);
+      const sp = Math.sin(self.pitch ?? 0);
       return {
         eye,
         range: Infinity,
-        // Camera space (pitch 0): depth along the view axis, then the frustum slopes. Points
-        // overhead, underfoot or behind the near plane are off screen.
+        // Camera space: depth along the view axis, then the frustum slopes. Points overhead,
+        // underfoot or behind the near plane are off screen.
         onScreen: (p) => {
           const dx = p[0] - eye[0];
+          const dy = p[1] - eye[1];
           const dz = p[2] - eye[2];
-          const depth = dx * fx + dz * fz;
+          const horiz = dx * fx + dz * fz;
+          const depth = horiz * cp + dy * sp;
           if (depth <= CAMERA_NEAR) return false;
           const side = dx * -fz + dz * fx;
-          return Math.abs(side) <= depth * TAN_H && Math.abs(p[1] - eye[1]) <= depth * TAN_V;
+          const up = dy * cp - horiz * sp;
+          return Math.abs(side) <= depth * TAN_H && Math.abs(up) <= depth * TAN_V;
         },
       };
     }
@@ -136,7 +153,7 @@ export class PerceptBuilder {
       const isSeeker = !seekerView && this.seekerIds.has(sp[0]);
       const dims = isSeeker ? BODY.seeker : BODY.hider;
       const h = bodyHeight(dims);
-      out.push({ kind: isSeeker ? "seeker" : "mouse", pos, posture, carrying: !!sp[9], height: h, samples: capsuleSamples(pos, dims.radius, h, inp.self.pos) });
+      out.push({ kind: isSeeker ? "seeker" : "mouse", pos, posture, carrying: !!sp[9], ...(isSeeker ? { yaw: r2(sp[4]) } : {}), height: h, samples: capsuleSamples(pos, dims.radius, h, inp.self.pos) });
     }
     // Real props in view: map knowledge says where they are; on screen they look the same as a
     // disguised hider of that kind (no flaw).
@@ -198,6 +215,7 @@ export class PerceptBuilder {
     best.carrying = c.carrying;
     best.lastSeenAt = now;
     best.visible = true;
+    if (c.yaw !== undefined) best.yaw = c.yaw;
     if (c.propKind) {
       best.propKind = c.propKind;
       best.propYaw = c.propYaw ?? 0;
@@ -216,7 +234,8 @@ export class PerceptBuilder {
     const cam = this.camera(inp.self);
     // Staggered refreshes: bot k first refreshes k x 100 ms later.
     if (this.lastRefresh === -Infinity) this.lastRefresh = now - BOTS.perceptRefreshMs + this.phaseOffsetMs;
-    if (now - this.lastRefresh >= BOTS.perceptRefreshMs - 1) {
+    const refresh = now - this.lastRefresh >= BOTS.perceptRefreshMs - 1;
+    if (refresh) {
       this.prevRefresh = this.refreshes ? this.lastRefresh : -Infinity;
       this.lastRefresh = now;
       this.refreshes++;
@@ -230,18 +249,87 @@ export class PerceptBuilder {
       // Drop tracks out of view for more than 0.5 s; cap memory (oldest first out).
       this.tracks = this.tracks.filter((t) => now - t.lastSeenAt <= BOTS.trackDropMs);
       if (this.tracks.length > BOTS.memory.tracks) this.tracks = this.tracks.sort((a, b) => b.lastSeenAt - a.lastSeenAt).slice(0, BOTS.memory.tracks);
+      // Cheese seen at home (for an emptied spot later).
+      for (const t of this.tracks) {
+        if (t.kind !== "cheese" || t.lastSeenAt !== now) continue;
+        const c = inp.cheese.find((x) => x.pos && Math.abs(x.pos[0] - t.pos[0]) < 0.01 && Math.abs(x.pos[2] - t.pos[2]) < 0.01);
+        if (c && this.seenCheese.size < 8) this.seenCheese.set(c.id, [...t.pos] as Vec3);
+      }
     }
+    this.updateClues(inp, cam, refresh);
     // Wobble windows: one visibility check inside each window, only for props already tracked.
     for (const t of this.tracks) {
       if (t.kind !== "prop" || !t.flaw) continue;
       for (const w of inp.windows.get(t.flaw) ?? []) {
-        if (now < w.start || now > w.end + 50 || this.seenWindows.has(w.id)) continue;
+        // Only while the window lasts (a 150 ms window always holds one 100 ms tick).
+        if (now < w.start || now > w.end || this.seenWindows.has(w.id)) continue;
+        // Where the disguise is now (its snapshot entry), not where the track last saw it.
+        const sp = inp.players.find((x) => x[12] === t.flaw && x[7]);
+        if (!sp) continue;
         this.seenWindows.set(w.id, w.end);
-        const c: Candidate = { kind: "prop", pos: t.pos, posture: Posture.standing, carrying: false, height: PROP_SIZE[t.propKind!][1], samples: propSamples(t.pos, t.propKind!, t.propYaw ?? 0) };
+        const pos: Vec3 = [r2(sp[1]), r2(sp[2]), r2(sp[3])];
+        const kind = sp[7] as PropKind;
+        const c: Candidate = { kind: "prop", pos, posture: Posture.standing, carrying: false, height: PROP_SIZE[kind][1], samples: propSamples(pos, kind, sp[8]) };
         if (this.visible(c, cam.eye, cam.onScreen, cam.range, inp)) this.pending.push({ kind: "wobble", track: t.track, at: now });
       }
     }
     for (const [id, end] of this.seenWindows) if (now > end + 1000) this.seenWindows.delete(id);
+  }
+
+  /** A prank animation started on an object at `pos` (the objectEvent every client gets). */
+  notePrank(pos: Vec3, at: number): void {
+    if (this.pranks.length < 8) this.pranks.push({ pos: [...pos] as Vec3, at });
+  }
+
+  /** A small static thing at `pos` (crumb, empty spot, pranked object) is on this bot's screen. */
+  private pointVisible(pos: Vec3, height: number, cam: ReturnType<PerceptBuilder["camera"]>, inp: PerceiveInput): boolean {
+    const c: Candidate = { kind: "cheese", pos, posture: Posture.standing, carrying: false, height, samples: [[pos[0], pos[1] + height / 2, pos[2]]] };
+    return this.visible(c, cam.eye, cam.onScreen, cam.range, inp);
+  }
+
+  /** Clues (D3): visible pranks, crumbs and emptied cheese spots. Budgeted like every LOS test. */
+  private updateClues(inp: PerceiveInput, cam: ReturnType<PerceptBuilder["camera"]>, refresh: boolean): void {
+    const { now } = inp;
+    // Crumbs are drawn behind every carrier in this bot's view, whether or not it looks.
+    for (const sp of inp.players) {
+      if (sp[0] === inp.selfId || !sp[9]) continue;
+      if (now - (this.crumbAt.get(sp[0]) ?? -Infinity) < CHEESE.crumbIntervalMs) continue;
+      this.crumbAt.set(sp[0], now);
+      this.crumbs.push({ pos: [sp[1], sp[2], sp[3]], at: now, seen: false });
+    }
+    this.crumbs = this.crumbs.filter((c) => now - c.at <= CHEESE.crumbLifeMs).slice(-BOTS.memory.crumbs);
+    // Pranks: only if the object is on screen now (the animation runs for at least 0.4 s).
+    for (const pr of this.pranks.splice(0)) {
+      if (now - pr.at > 400) continue;
+      if (this.pointVisible(pr.pos, 0.5, cam, inp)) this.clues.push({ kind: "prank", pos: pr.pos, at: pr.at });
+    }
+    if (!refresh) return;
+    let checks = 0;
+    for (let i = this.crumbs.length - 1; i >= 0 && checks < 2; i--) {
+      const c = this.crumbs[i]!;
+      if (c.seen) continue;
+      checks++;
+      if (this.pointVisible(c.pos, 0.1, cam, inp)) {
+        c.seen = true;
+        this.clues.push({ kind: "crumb", pos: c.pos, at: now });
+        break;
+      }
+    }
+    const home = new Set(inp.cheese.filter((c) => c.state === "home").map((c) => c.id));
+    for (const [id, pos] of this.seenCheese) {
+      if (home.has(id)) continue;
+      if (this.pointVisible(pos, 0.08, cam, inp)) {
+        this.clues.push({ kind: "cheeseGone", pos, at: now });
+        this.seenCheese.delete(id);
+      }
+      break; // one check per refresh
+    }
+  }
+
+  takeClues(): Clue[] {
+    const c = this.clues;
+    this.clues = [];
+    return c;
   }
 
   /** Observations past the reaction delay. */
@@ -263,6 +351,11 @@ export class PerceptBuilder {
   reset(): void {
     this.tracks = [];
     this.pending = [];
+    this.clues = [];
+    this.pranks = [];
+    this.crumbs = [];
+    this.crumbAt.clear();
+    this.seenCheese.clear();
     this.seenWindows.clear();
     this.lastRefresh = -Infinity;
   }

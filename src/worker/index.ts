@@ -17,6 +17,7 @@ const API_CREATE = "/api/rooms";
 const API_LOOKUP = "/api/rooms/lookup";
 const API_FEATURES = "/api/features";
 const DEV_TIMINGS = /^\/api\/dev\/timings\/([A-Za-z]{4})$/;
+const DEV_BOTS = /^\/api\/dev\/bots\/([A-Za-z]{4})$/;
 
 /** The level bots run on in the pilot (solo rooms play the kitchen). */
 export const BOT_LEVEL = "kitchen-pilot";
@@ -51,7 +52,7 @@ export function parseSolo(body: unknown): RoomSetup | null | "bad" {
   if (solo === undefined) return null;
   if (!solo || typeof solo !== "object") return "bad";
   const o = solo as Record<string, unknown>;
-  const role = o.role === "seeker" || o.role === "mouse" ? o.role : null;
+  const role = o.role === "seeker" || o.role === "mouse" || o.role === "turns" ? o.role : null;
   const bots = typeof o.bots === "number" && Number.isInteger(o.bots) && o.bots >= 1 && o.bots <= BOTS.maxBots ? o.bots : null;
   const difficulty = o.difficulty === undefined ? "normal" : o.difficulty === "easy" || o.difficulty === "normal" || o.difficulty === "hard" ? o.difficulty : null;
   if (!role || bots === null || !difficulty) return "bad";
@@ -84,6 +85,7 @@ async function createRoom(request: Request, env: Env): Promise<Response> {
     if (!success) return json({ error: "rate_limited" }, 429);
   }
   const opts: CreateOptions = {};
+  const lv = (body as { level?: unknown } | null)?.level;
   if (solo) {
     if (env.BOTS_ENABLED !== "1") return json({ error: "bots_unavailable" }, 403);
     const check = await checkBotLevel();
@@ -91,9 +93,11 @@ async function createRoom(request: Request, env: Env): Promise<Response> {
       console.error(`bots disabled: level contract check failed: ${check.reason}`);
       return json({ error: "bots_unavailable" }, 503);
     }
-    const lv = (body as { level?: unknown }).level;
     opts.level = isLevelId(lv) ? lv : BOT_LEVEL;
     opts.setup = solo;
+  } else if (env.BOTS_ENABLED === "1" && (await checkBotLevel()).ok) {
+    // With bots on, rooms with friends play the bot level too, so the host can add bots (D11).
+    opts.level = isLevelId(lv) ? lv : BOT_LEVEL;
   }
   for (let i = 0; i < ROOM.createRetries; i++) {
     const code = generateRoomCode();
@@ -135,6 +139,15 @@ export default {
       const code = normalizeRoomCode(dev[1]!);
       if (!code) return new Response("Not found", { status: 404 });
       return json(await env.ROOMS.get(env.ROOMS.idFromName(code)).timings());
+    }
+
+    const devBots = DEV_BOTS.exec(path);
+    if (devBots && request.method === "GET") {
+      // Dev-only bot debug overlay data (add-solo-bots 5.2); absent unless DEV_TOOLS is set.
+      if (env.DEV_TOOLS !== "1") return new Response("Not found", { status: 404 });
+      const code = normalizeRoomCode(devBots[1]!);
+      if (!code) return new Response("Not found", { status: 404 });
+      return json(await env.ROOMS.get(env.ROOMS.idFromName(code)).botDebug());
     }
 
     if (path === API_CREATE || path === API_LOOKUP) {

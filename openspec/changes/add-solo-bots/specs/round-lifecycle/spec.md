@@ -17,7 +17,7 @@ hiders. Players in their grace period at round start sit the round out as specta
 - **WHEN** the seeker mode is always the host
 - **THEN** the host seeks every round
 - **WHEN** the seeker mode is never the host
-- **THEN** the seeker rotates through the other players (bots and other humans) in join order
+- **THEN** the seeker rotates through the other humans in join order, and through the bots too only when the host allows bots to seek
 
 #### Scenario: Three rounds with three players
 - **WHEN** players A, B, C (joined in that order) play three rounds with no bots
@@ -32,8 +32,12 @@ hiders. Players in their grace period at round start sit the round out as specta
 - **THEN** the two humans seek one round each and no bot seeks
 
 #### Scenario: Solo mouse
-- **WHEN** the host plays alone with 3 bots in "never the host" mode for three rounds
+- **WHEN** the host plays alone with 3 bots in "never the host" mode with bots allowed to seek (as "Play solo" as a mouse sets it) for three rounds
 - **THEN** each bot seeks once and the host is a mouse in every round
+
+#### Scenario: Never the host while bots may not seek
+- **WHEN** the host, one other human and three bots play in "never the host" mode with bots not allowed to seek
+- **THEN** the other human seeks every round and no bot ever seeks
 
 ## ADDED Requirements
 

@@ -13,6 +13,22 @@ export interface BotInfo {
   difficulty: BotDifficulty;
   /** Localized on the client: `bot.name.N`. */
   nameKey: string;
+  /**
+   * A human who joined the full room mid-round reserved this bot's place (D11): the bot plays and
+   * scores to the round end, then leaves. Released when that human's grace expires first.
+   */
+  reservedBy?: string;
+}
+
+export type SeekerMode = "rotate" | "me" | "notMe";
+
+/** Host bot settings (setBots, setSeekerMode, nextRound { settings }); absent fields stay as they are. */
+export interface BotSettings {
+  /** Wanted number of bots; the room fills only the free places up to 10 players. */
+  bots?: number;
+  difficulty?: BotDifficulty;
+  seekerMode?: SeekerMode;
+  botsSeek?: boolean;
 }
 
 export interface PlayerRec {
@@ -151,19 +167,30 @@ export interface RoomState {
   /** Level id (compiled levels); absent = the MVP house. */
   level?: string;
   /** Seeker choice (add-solo-bots D9); absent = rotate. */
-  seekerMode?: "rotate" | "me" | "notMe";
+  seekerMode?: SeekerMode;
   /** Bots join the seeker rotation (host toggle, default off). */
   botsSeek?: boolean;
+  /** The room's one bot difficulty (D6); absent = normal. */
+  botDifficulty?: BotDifficulty;
+  /** Created by "Play solo" (the results screen offers "Change settings"). */
+  solo?: boolean;
   /** Dev and solo setup applied when the creator joins (add-solo-bots D12). */
   setup?: RoomSetup | null;
+}
+
+export type SoloRole = "seeker" | "mouse" | "turns";
+
+/** Seeker mode and bot rotation for a solo role (D9, solo-play). */
+export function soloSeekerMode(role: SoloRole): { seekerMode: SeekerMode; botsSeek: boolean } {
+  return role === "seeker" ? { seekerMode: "me", botsSeek: false } : role === "mouse" ? { seekerMode: "notMe", botsSeek: true } : { seekerMode: "rotate", botsSeek: true };
 }
 
 /** Room setup stored at creation and applied in one turn when the creator joins. */
 export interface RoomSetup {
   bots: number;
   difficulty: BotDifficulty;
-  /** The creator's role in the first round. */
-  role: "seeker" | "mouse";
+  /** The creator's role: always the seeker, never the seeker, or take turns with the bots. */
+  role: SoloRole;
   /** Start the round at once (solo). */
   start: boolean;
 }
@@ -221,6 +248,16 @@ export function connectedPlayers(state: RoomState): PlayerRec[] {
 
 export function isBot(p: PlayerRec): boolean {
   return !!p.bot;
+}
+
+/** Bots whose place a waiting human reserved (D11). */
+export function reservationCount(state: RoomState): number {
+  return state.players.filter((p) => p.bot?.reservedBy).length;
+}
+
+/** Players that take one of the 10 places: every record except the bots a waiting human will replace. */
+export function activeCount(state: RoomState): number {
+  return state.players.length - reservationCount(state);
 }
 
 /** Connected humans (bots are always "connected" and are excluded). */
