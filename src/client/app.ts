@@ -97,7 +97,9 @@ export class App {
         };
       },
       start: async ({ role, bots, difficulty }) => {
-        const r = await createRoom({ role, bots, difficulty });
+        // Dev and playtests: `?level=ground-east` starts a solo room on another shipped level.
+        const level = import.meta.env.DEV ? new URLSearchParams(location.search).get("level") : null;
+        const r = await createRoom({ role, bots, difficulty }, level);
         if ("error" in r) return r.error === "bots_unavailable" ? t("solo.unavailable") : r.error === "rate_limited" ? t("error.rateLimited") : r.error === "network" ? t("error.network") : t("error.generic");
         this.session.setTicket(r.code, r.hostTicket);
         history.pushState(null, "", `/${r.code}`);

@@ -163,7 +163,7 @@
 <rect x="692.4" y="130" width="18" height="10" fill="#c9b48f" fill-opacity="0.45" stroke="#5c4a2e" stroke-dasharray="3 2"/>
 <text x="718.4" y="140" font-size="11">table / chair: walk under</text>
 <rect x="692.4" y="149" width="18" height="10" fill="url(#hatch)" stroke="#5c4a2e"/>
-<text x="718.4" y="159" font-size="11">raised: ≥ 0.45 m gap, crouch-sweepable</text>
+<text x="718.4" y="159" font-size="11">raised: ≥ 0.45 m gap, net-sweepable from the edge</text>
 <rect x="692.4" y="168" width="18" height="10" fill="#e3d9c6" fill-opacity="0.25" stroke="#5c4a2e" stroke-dasharray="1 2"/>
 <text x="718.4" y="178" font-size="11">hanging (coats, sheets, shelf)</text>
 <circle cx="701.4" cy="192" r="4" fill="#c92a2a"/>
@@ -212,7 +212,7 @@
 <text x="718.4" y="596" font-size="11">landmark (art focus)</text>
 <text x="692.4" y="617" font-size="10" fill="#555">Room fill: beige = tier S, blue = upper floor,</text>
 <text x="692.4" y="630" font-size="10" fill="#555">darker blue = bathroom + sewing (L), lilac = attic (L), green = garden + shed (LG).</text>
-<text x="692.4" y="643" font-size="10" fill="#555">Mouse: r 0.16, h 0.36 (crouch 0.22), jump ≈0.7 m.</text>
-<text x="692.4" y="656" font-size="10" fill="#555">Seeker: r 0.25, h 1.0 (crouch 0.6).</text>
+<text x="692.4" y="643" font-size="10" fill="#555">Mouse: r 0.16, h 0.36, jump ≈0.7 m (no crouching).</text>
+<text x="692.4" y="656" font-size="10" fill="#555">Seeker: r 0.25, h 1.0, net from the chest 0.7 m.</text>
 <text x="692.4" y="669" font-size="10" fill="#555">Net: 1.8 m (+0.3), 90° (+20°), feet −0.2…+1.0 m.</text>
 </svg>
