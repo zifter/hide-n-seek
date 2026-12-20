@@ -25,9 +25,17 @@ A belt SHALL show its direction.
 - **WHEN** the cat walks east along the corridor on either side of the belt
 - **THEN** the cat stays on the walkway at its normal speed without touching the belt
 
+#### Scenario: A trap beside the belt
+- **WHEN** a mouse rides the belt past a mousetrap set on the floor beside it
+- **THEN** the trap does not hold the mouse
+
+#### Scenario: Riding off the end
+- **WHEN** a mouse stands still on the belt until it reaches the west end
+- **THEN** the belt carries it off the end onto the floor, the same for every player and the server
+
 #### Scenario: Cheese dropped on the belt
 - **WHEN** a carrier drops cheese on the belt
-- **THEN** the cheese rides to the belt's west end and rests on the floor beyond it
+- **THEN** the cheese appears at once on the floor just past the belt's west end, where the belt would leave it
 
 ### Requirement: No mechanism is ever required
 Every tier of a map SHALL meet the seeker's spare-time target and the carry-distance rule, and

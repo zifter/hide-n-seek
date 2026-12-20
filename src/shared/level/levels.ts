@@ -7,6 +7,8 @@ import { KITCHEN_PILOT } from "./kitchen-pilot";
 import { KITCHEN_PILOT_STAMP } from "./kitchen-pilot.stamp";
 import { GRANDMA_HOUSE } from "./house";
 import { GRANDMA_HOUSE_STAMP } from "./house.stamp";
+import { HALT } from "./halt";
+import { HALT_STAMP } from "./halt.stamp";
 import type { ContractStamp } from "./hash";
 import type { LevelDef, TierId } from "./types";
 
@@ -75,6 +77,23 @@ export const LEVELS: Readonly<Record<string, LevelEntry>> = {
     largeAlternation: ["L", "LG"],
     features: [],
     artPack: "house",
+    preview: "/ui/title-800.webp",
+  },
+  // The Branch-Line Halt (add-halt-s-tier): private (dev Workers only) until its art and playtest
+  // are done; gray-box until its art pack lands. Tiers M, L and LG open the same rooms as S until
+  // they are built. Clients must support the belt (a client without belt physics would be
+  // corrected while riding).
+  halt: {
+    def: HALT,
+    stamp: HALT_STAMP,
+    dressed: false,
+    public: false,
+    name: "map.halt",
+    players: { min: 2, max: 10 },
+    tiers: HOUSE_TIERS,
+    largeAlternation: ["L", "LG"],
+    features: ["belt"],
+    artPack: "halt",
     preview: "/ui/title-800.webp",
   },
 };

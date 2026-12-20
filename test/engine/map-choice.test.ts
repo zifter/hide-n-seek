@@ -139,7 +139,8 @@ describe("setLevel (2.1)", () => {
     expect(h.last("b", "welcome")!.room.nextLevel).toBe(TEST_MAP);
     // The lobby keeps drawing the current map until a round resolves the choice (D4).
     expect(h.last("b", "welcome")!.room.level).toBe(DEFAULT_LEVEL);
-    expect(h.last("b", "welcome")!.room.maps).toEqual([{ id: "grandma-house" }, { id: "kitchen-pilot" }, { id: TEST_MAP }]);
+    // The halt needs belt support, which these test clients do not declare (add-halt-s-tier).
+    expect(h.last("b", "welcome")!.room.maps).toEqual([{ id: "grandma-house" }, { id: "halt", reason: "client_support" }, { id: "kitchen-pilot" }, { id: TEST_MAP }]);
   });
 });
 

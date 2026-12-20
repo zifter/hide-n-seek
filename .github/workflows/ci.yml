@@ -25,7 +25,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        level: [grandma-house, kitchen-pilot]
+        # The halt's tiers M, L and LG open the same rooms as S until they are built (add-halt-s-tier),
+        # so each halt job is a short run of the same map.
+        level: [grandma-house, kitchen-pilot, halt]
         # One job per tier: each tier opens different zones, so each is its own rules run. The label
         # names the shard in the cache key (cache keys cannot contain commas).
         tier:

@@ -21,7 +21,7 @@ export type ClientMsg =
   /** Host, lobby or results (D9): who seeks, and whether bots join the rotation. */
   | { v: 2; t: "setSeekerMode"; mode: SeekerMode; botsSeek?: boolean }
   | { v: 2; t: "toLobby" }
-  | { v: 2; t: "move"; p: Vec3; yaw: number; pitch: number; posture: Posture; resync?: boolean }
+  | { v: 2; t: "move"; p: Vec3; yaw: number; pitch: number; posture: Posture; resync?: boolean; ack?: number }
   | { v: 2; t: "swingStart"; yaw: number }
   | { v: 2; t: "disguise" }
   | { v: 2; t: "undisguise" }
@@ -203,7 +203,7 @@ export type ServerMsg =
   | { v: 2; t: "caught"; ids: string[]; names: string[]; remaining: number; pos: Vec3[] | null; carrier: boolean }
   | { v: 2; t: "objectEvent"; id: string; anim: PrankAnim; startAt: number }
   | { v: 2; t: "cheeseEvent"; kind: "spawn" | "pickup" | "drop" | "return" | "deliver"; piece: string; by: string | null; pos: Vec3 | null; delivered: number }
-  | { v: 2; t: "correction"; p: Vec3; yaw: number; posture: Posture; reason: string }
+  | { v: 2; t: "correction"; p: Vec3; yaw: number; posture: Posture; reason: string; ack?: number }
   | { v: 2; t: "results"; results: Results; outcome: Outcome }
   | { v: 2; t: "error"; code: ErrorCode; params?: Record<string, unknown> }
   | { v: 2; t: "notice"; code: string; params?: Record<string, string | number> }
@@ -327,7 +327,7 @@ export function parseClientMsg(raw: unknown): ParseResult {
       return ok({ v: 2, t: o.t } as ClientMsg);
     case "move":
       if (!vec3(o.p) || !num(o.yaw) || !num(o.pitch) || !posture(o.posture)) return bad;
-      return ok({ v: 2, t: "move", p: o.p, yaw: wrapAngle(o.yaw), pitch: clampPitch(o.pitch), posture: o.posture, ...(o.resync === true ? { resync: true } : {}) });
+      return ok({ v: 2, t: "move", p: o.p, yaw: wrapAngle(o.yaw), pitch: clampPitch(o.pitch), posture: o.posture, ...(o.resync === true ? { resync: true } : {}), ...(Number.isSafeInteger(o.ack) && (o.ack as number) >= 0 ? { ack: o.ack as number } : {}) });
     case "swingStart":
       return num(o.yaw) ? ok({ v: 2, t: "swingStart", yaw: wrapAngle(o.yaw) }) : bad;
     case "takeStart":

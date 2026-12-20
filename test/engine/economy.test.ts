@@ -6,9 +6,10 @@ import { Harness } from "./harness";
 const others = (h: Harness, seeker: string) => [...h.ids.keys()].filter((n) => n !== seeker);
 
 /** Round 1 ends, everyone gets coins, returns the harness at the results screen with wallets set. */
-function atResults(names: string[], wallet = 15, seed = 1) {
-  const h = new Harness({ seed });
-  const first = h.startWith(names);
+function atResults(names: string[], wallet = 15, seed = 1, level?: string) {
+  const h = new Harness({ seed, level });
+  // The halt needs clients with belt support (add-halt-s-tier, add-map-choice D2).
+  const first = h.startWith(names, level === "halt" ? ["belt"] : undefined);
   h.toSeeking();
   h.advanceBy(h.s.phaseEndsAt! - h.t);
   for (const p of h.s.players) p.wallet = wallet;
@@ -45,6 +46,17 @@ describe("economy in the room (room-economy)", () => {
     const { seeker } = roundWith(h, [["b", "mousetrap"]]);
     h.send(seeker, { t: "useItem", item: "mousetrap", yaw: 0, pitch: 0 });
     expect(h.last(seeker, "error")).toMatchObject({ code: "item_failed" });
+    expect(h.e.vol.traps).toHaveLength(0);
+  });
+
+  it("a trap on the halt's parcel belt is rejected and the item kept (add-halt-s-tier D6)", () => {
+    const { h } = atResults(["a", "b"], 15, 1, "halt");
+    const { seeker } = roundWith(h, [["b", "mousetrap"]]);
+    h.toSeeking();
+    // On the belt's walkway, facing south onto the belt (z 12.9-13.5).
+    h.place(seeker, [13.5, 0, 12.4], Math.PI);
+    h.send(seeker, { t: "useItem", item: "mousetrap", yaw: Math.PI, pitch: 0 });
+    expect(h.last(seeker, "error")).toMatchObject({ params: { reason: "on_belt" } });
     expect(h.e.vol.traps).toHaveLength(0);
   });
 

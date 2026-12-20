@@ -1,6 +1,7 @@
 // Volatile room data (memory + the 5 s checkpoint, design D4/D16/D17). Never part of RoomState.
 import type { Posture } from "./constants";
 import type { Vec3 } from "./map";
+import type { BeltState } from "./movement";
 
 export interface PosState {
   pos: Vec3;
@@ -12,6 +13,17 @@ export interface PosState {
   prevPosture: Posture;
   /** Remaining movement tolerance budget in meters (see checkMove). */
   tol?: number;
+  /** On a belt, or launched from one (add-halt-s-tier D6). */
+  belt?: BeltState;
+  /** The server is carrying this walker along a belt (no upload since): advance every tick. */
+  idle?: true;
+  /** After a "belt" correction: uploads before this time are ignored unless they answer it. */
+  syncUntil?: number;
+  /**
+   * The id of the latest "belt" correction: only a resync upload with this ack answers it, and an
+   * upload with any other ack is stale at any time (kept after the wait ends).
+   */
+  syncAck?: number;
 }
 
 export type PieceState = "home" | "carried" | "dropped" | "delivered";

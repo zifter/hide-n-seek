@@ -141,9 +141,9 @@ export class Harness {
   }
 
   /** Creator (with ticket) + players, starts a round; returns the seeker's name. */
-  startWith(names: string[]): string {
-    this.join(names[0]!, 0, "ticket-hash");
-    names.slice(1).forEach((n, i) => this.join(n, i + 1));
+  startWith(names: string[], features?: string[]): string {
+    this.join(names[0]!, 0, "ticket-hash", features);
+    names.slice(1).forEach((n, i) => this.join(n, i + 1, null, features));
     this.send(names[0]!, { t: "start" });
     const seekerId = this.s.round!.seekerId;
     return [...this.ids.entries()].find(([, id]) => id === seekerId)![0];

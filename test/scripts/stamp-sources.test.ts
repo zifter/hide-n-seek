@@ -43,8 +43,9 @@ describe("stamp source manifests (add-map-choice 3.2)", () => {
 
   it("a shared source change fails every map; an edit to one map's module fails only that map; a type-only dependency fails none", async () => {
     expect(changed(read)).toEqual([]);
-    expect(changed(edited("src/shared/los.ts"))).toEqual(["grandma-house", "kitchen-pilot"]);
-    expect(changed(edited("src/shared/disguise.ts"))).toEqual(["grandma-house", "kitchen-pilot"]);
+    expect(changed(edited("src/shared/los.ts"))).toEqual(["grandma-house", "kitchen-pilot", "halt"]);
+    expect(changed(edited("src/shared/disguise.ts"))).toEqual(["grandma-house", "kitchen-pilot", "halt"]);
+    expect(changed(edited("src/shared/level/halt.ts"))).toEqual(["halt"]);
     expect(changed(edited("src/shared/level/house.ts"))).toEqual(["grandma-house"]);
     expect(changed(edited("src/shared/level/kitchen-pilot.ts"))).toEqual(["kitchen-pilot"]);
     expect(changed(edited("src/shared/state.ts"))).toEqual([]);

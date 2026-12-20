@@ -10,6 +10,24 @@ export interface WalkerState {
   vy: number;
   posture: Posture;
   onGround: boolean;
+  /**
+   * Horizontal velocity carried from a belt (add-halt-s-tier D6): the belt's surface velocity while
+   * standing on it, kept after a jump or a fall from it until the walker lands. Absent otherwise.
+   */
+  carry?: [number, number];
+}
+
+/**
+ * Surface velocity of a belt the walker stands on: a box with a velocity whose top face is at the
+ * walker's feet and overlaps its footprint (the same support rule as standing), or null. A walker
+ * whose footprint still rests on a belt's lip is carried until it leaves it (review of PR #24).
+ */
+export function supportVelocity(boxes: readonly Box[], x: number, z: number, y: number, r: number): [number, number] | null {
+  for (const b of boxes) {
+    if (!b.vel || Math.abs(b.max[1] - y) > 1e-3) continue;
+    if (overlapsFootprint(b, x, z, r)) return b.vel;
+  }
+  return null;
 }
 
 export interface WalkInput {
@@ -116,7 +134,12 @@ export function stepWalker(
   opts: WalkOptions = {},
 ): WalkerState {
   const r = dims.radius;
-  const boxes = walkerBoxes(map, s.pos, Math.hypot(input.vx, input.vz) * dt + r * 2 + 0.05, opts.extra);
+  const near = walkerBoxes(map, s.pos, r * 2 + 0.05, opts.extra);
+  // A belt under the walker, or the velocity carried from one through a jump or a fall.
+  const surface = s.onGround ? supportVelocity(near, s.pos[0], s.pos[2], s.pos[1], r) : (s.carry ?? null);
+  const vx = input.vx + (surface ? surface[0] : 0);
+  const vz = input.vz + (surface ? surface[1] : 0);
+  const boxes = walkerBoxes(map, s.pos, Math.hypot(vx, vz) * dt + r * 2 + 0.05, opts.extra);
   const pos: Vec3 = [s.pos[0], s.pos[1], s.pos[2]];
   let vy = s.vy;
   let onGround = s.onGround;
@@ -130,8 +153,8 @@ export function stepWalker(
   }
 
   // Horizontal movement in substeps no longer than half the radius.
-  const mx = input.vx * dt;
-  const mz = input.vz * dt;
+  const mx = vx * dt;
+  const mz = vz * dt;
   const dist = Math.hypot(mx, mz);
   const steps = Math.max(1, Math.ceil(dist / (r * 0.5)));
   for (let i = 0; i < steps; i++) {
@@ -195,7 +218,9 @@ export function stepWalker(
   }
 
   const posture = onGround ? Posture.standing : Posture.airborne;
-  return { pos, vy, posture, onGround };
+  // Standing: the belt under the walker (if any). Airborne: what it had when it left the ground.
+  const carry = onGround ? supportVelocity(boxes, pos[0], pos[2], pos[1], r) : surface;
+  return carry ? { pos, vy, posture, onGround, carry: [carry[0], carry[1]] } : { pos, vy, posture, onGround };
 }
 
 /** Ghost free flight: passes through geometry, clamped to the map bounds. */

@@ -32,6 +32,7 @@ export const SHARED_ROOTS = [
 export const MAP_MODULES = {
   "grandma-house": "src/shared/level/house.ts",
   "kitchen-pilot": "src/shared/level/kitchen-pilot.ts",
+  halt: "src/shared/level/halt.ts",
 };
 
 /** The generated module the Worker reads (`STAMP_SOURCE_HASH[id]`). */

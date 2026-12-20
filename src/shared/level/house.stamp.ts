@@ -5,5 +5,5 @@ export const GRANDMA_HOUSE_STAMP: ContractStamp = {
   contract: 1,
   level: "a06f8205e58c4cc2dac0323af1e2000aff2e452ad266d9da5644904493484bbd",
   physics: "5bd23a7a2c20d4433a887e17ca12e6b09f960d413be4ab8dd0ee1f6684be7793",
-  sources: "d0c80644fbb4c3d1b4633d6bb1cd128e3232a1dfb14f829c5daac943db43678d"
+  sources: "def4886e0d90b17e911695f137cf1e3570eca59c031deea95de154b356d45e75"
 };
