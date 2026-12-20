@@ -17,15 +17,17 @@ import { Fxaa } from "../art/post";
 import { PROP_SIZE, type PropKind } from "../../shared/constants";
 import { loadArt, type ArtPack } from "../art/assets";
 import { makeGhost, makeMouse, makeNet, makeSeeker, type CharacterRig, type ClipName } from "../art/characters";
+import { ViewPaws } from "../game/view-paws";
 import { netSwingPose } from "../game/net";
 import { clonePartOf, dressLevel } from "../art/dress";
 
 const q = new URLSearchParams(location.search);
-const mode = q.get("mode") ?? "sheet";
-const W = Number(q.get("w") ?? 1600);
-const H = Number(q.get("h") ?? 1000);
+const profile = q.get("profile") === "1";
+const mode = profile ? "dressed" : (q.get("mode") ?? "sheet");
+const W = Number(q.get("w") ?? (profile ? 844 : 1600));
+const H = Number(q.get("h") ?? (profile ? 390 : 1000));
 
-const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+const renderer = new THREE.WebGLRenderer({ antialias: !profile, preserveDrawingBuffer: !profile });
 renderer.setPixelRatio(1);
 renderer.setSize(W, H);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -175,7 +177,26 @@ function render(cells: Cell[]): void {
 async function main(): Promise<void> {
   const w = window as unknown as Record<string, unknown>;
   if (mode === "chars") {
-    const clips: ClipName[] = ["idle", "run", "jump", "carry", "caught", "disguise", "catch"];
+    const clips: ClipName[] = [
+      "idle",
+      "fidget",
+      "walk",
+      "run",
+      "jump",
+      "air",
+      "land",
+      "carry",
+      "caught",
+      "disguise",
+      "reveal",
+      "catch",
+      "success",
+      "emote",
+      "float",
+      "drift",
+      "arrival",
+      "prank",
+    ];
     const rigs: [string, () => CharacterRig][] = [
       ["mouse (player red)", () => makeMouse(0xe6194b)],
       ["mouse bot (player blue)", () => makeMouse(0x4363d8, true)],
@@ -201,20 +222,21 @@ async function main(): Promise<void> {
     }
     layout(cells, Number(q.get("cols") ?? 6));
     title.textContent = "Characters by clip (no crouch)";
+    let last = -1;
     w.__time = (t: number) => {
       for (const c of cells) {
-        const rig = c.rig!;
-        if (["caught", "disguise", "catch"].includes(c.clip!)) {
-          const d = rig.duration(c.clip!);
-          rig.play(c.clip!);
-          rig.update(0.0001, { speed: 0, airborne: false });
-          (rig as unknown as { mixer: THREE.AnimationMixer }).mixer.setTime(Math.min(t % (d + 0.6), d));
-        } else {
-          rig.update(0.0001, { speed: c.clip === "run" ? 3 : 0, airborne: c.clip === "jump", carrying: c.clip === "carry" });
-          for (let k = 0; k < 3; k++) rig.update(0.2, { speed: c.clip === "run" ? 3 : 0, airborne: c.clip === "jump", carrying: c.clip === "carry" });
-          (rig as unknown as { mixer: THREE.AnimationMixer }).mixer.setTime(t);
-        }
+        const rig = c.rig!,
+          clip = c.clip!;
+        const event = !["idle", "run", "carry", "jump", "walk", "float", "drift"].includes(clip);
+        const period = rig.duration(clip) + 0.6;
+        if (event && (last < 0 || t % period < last % period)) rig.play(clip);
+        rig.update(Math.max(0, last < 0 ? t : t - last), {
+          speed: clip === "run" || clip === "drift" ? 3 : clip === "carry" ? 2.25 : clip === "walk" ? 0.8 : 0,
+          airborne: clip === "jump",
+          carrying: clip === "carry",
+        });
       }
+      last = t;
       render(cells);
     };
     (w.__time as (t: number) => void)(0.3);
@@ -265,7 +287,14 @@ async function main(): Promise<void> {
       const obj = placeVariant(pack, artId, variant);
       const box = new THREE.Box3().setFromObject(obj);
       const s = box.getSize(new THREE.Vector3());
-      cells.push(cellFor(obj, `${artId} : ${variant}`, `${triangles(pack, artId, variant)} tris, ${s.x.toFixed(2)} x ${s.y.toFixed(2)} x ${s.z.toFixed(2)} m, ${item.variants[variant]!.parts.join(" + ")}`, q.get("mouse") !== "0"));
+      cells.push(
+        cellFor(
+          obj,
+          `${artId} : ${variant}`,
+          `${triangles(pack, artId, variant)} tris, ${s.x.toFixed(2)} x ${s.y.toFixed(2)} x ${s.z.toFixed(2)} m, ${item.variants[variant]!.parts.join(" + ")}`,
+          q.get("mouse") !== "0",
+        ),
+      );
     }
   }
   const cols = Number(q.get("cols") ?? Math.ceil(Math.sqrt(cells.length * (W / H))));
@@ -339,7 +368,13 @@ async function buildRoom(pack: ArtPack, characters = true): Promise<THREE.Scene>
       const v = pc.variants[k % pc.variants.length]!;
       const off = (k - (pc.n - 1) / 2) * 0.3;
       const pos: [number, number, number] = pc.kind === "book" && pc.n > 2 ? [pc.pos[0], pc.pos[1] + k * 0.4, pc.pos[2]] : [pc.pos[0] + off, pc.pos[1], pc.pos[2]];
-      for (const pp of placeItem(pack.manifest.items[pc.artId]!, v, { min: [pos[0] - sx / 2, pos[1], pos[2] - sz / 2], max: [pos[0] + sx / 2, pos[1] + sy, pos[2] + sz / 2] }, null, bounds)) {
+      for (const pp of placeItem(
+        pack.manifest.items[pc.artId]!,
+        v,
+        { min: [pos[0] - sx / 2, pos[1], pos[2] - sz / 2], max: [pos[0] + sx / 2, pos[1] + sy, pos[2] + sz / 2] },
+        null,
+        bounds,
+      )) {
         const holder = new THREE.Group();
         holder.matrixAutoUpdate = false;
         holder.matrix.fromArray(pp.matrix);
@@ -388,7 +423,14 @@ async function netShots(pack: ArtPack): Promise<void> {
   // "before" renders need a local, uncommitted copy of the previous net and cat at
   // src/client/dev/legacy-net.ts (exports netModel, netSwingPose, makeSeeker).
   const legacyPath = "./legacy-net.ts";
-  const legacy = which === "before" ? ((await import(/* @vite-ignore */ legacyPath)) as { netModel(): THREE.Group; netSwingPose(n: THREE.Object3D, ms: number): void; makeSeeker(c: number, b: boolean, n: THREE.Group): unknown }) : null;
+  const legacy =
+    which === "before"
+      ? ((await import(/* @vite-ignore */ legacyPath)) as {
+          netModel(): THREE.Group;
+          netSwingPose(n: THREE.Object3D, ms: number): void;
+          makeSeeker(c: number, b: boolean, n: THREE.Group): unknown;
+        })
+      : null;
   const mkNet = () => (legacy ? (legacy.netModel() as THREE.Group) : makeNet());
   const pose = (n: THREE.Object3D, ms: number, now: number) => (legacy ? legacy.netSwingPose(n, ms) : netSwingPose(n, ms, now));
   const mkCat = (net: THREE.Group) => (legacy ? legacy.makeSeeker(0xf58231, false, net) : makeSeeker(0xf58231, false, net));
@@ -452,11 +494,24 @@ async function netShots(pack: ArtPack): Promise<void> {
       camera.updateProjectionMatrix();
     }
   }
+  const hands = shot === "fp" && !legacy ? new ViewPaws() : null;
+  if (hands) {
+    net.removeFromParent();
+    camera.add(hands.root);
+    hands.root.visible = true;
+  }
   const settle = (ms: number) => {
+    if (cat && !legacy) (cat as unknown as CharacterRig).play("catch");
     // Run the swing clock from -200 ms so the sway spring has a history.
     for (let t = ms - 200; t <= ms; t += 16) {
-      pose(net, t < 0 ? -1 : t, 10000 + t);
-      if (cat) (cat as unknown as { update(dt: number, s: unknown, p?: unknown): void }).update(0.016, legacy ? (0 as never) : { speed: 0, airborne: false }, 0 as never);
+      if (hands) hands.update(10000 + t, t, false, false, camera.aspect);
+      else if (!cat || legacy) pose(net, t < 0 ? -1 : t, 10000 + t);
+      if (cat)
+        (cat as unknown as { update(dt: number, s: unknown, p?: unknown): void }).update(
+          0.016,
+          legacy ? (0 as never) : { speed: 0, airborne: false, swingMs: Math.max(t, 0) },
+          0 as never,
+        );
     }
   };
   if (cat && !legacy) (cat as unknown as CharacterRig).update(0.3, { speed: 0, airborne: false });
@@ -481,8 +536,9 @@ async function netOcclusion(): Promise<void> {
   const qp = QUALITY[ql];
   const legacyPath = "./legacy-net.ts";
   const legacy = which === "before" ? ((await import(/* @vite-ignore */ legacyPath)) as { netModel(): THREE.Group; netSwingPose(n: THREE.Object3D, ms: number): void }) : null;
-  const net = legacy ? legacy.netModel() : makeNet();
-  const pose = (ms: number, now: number) => (legacy ? legacy.netSwingPose(net, ms) : netSwingPose(net, ms, now));
+  const arms = legacy ? null : new ViewPaws();
+  const net = legacy ? legacy.netModel() : arms!.root;
+  const pose = (ms: number, now: number) => (legacy ? legacy.netSwingPose(net, ms) : arms!.update(now, ms, false, false, W / H));
   const dpr = Math.min(3, qp.maxDpr) * qp.renderScale;
   renderer.setPixelRatio(dpr);
   renderer.setSize(W, H);
@@ -494,15 +550,20 @@ async function netOcclusion(): Promise<void> {
   const camera = new THREE.PerspectiveCamera(70, W / H, 0.05, 60);
   camera.position.set(0, 0.9, 0);
   camera.rotation.set(-0.12, 0, 0);
-  net.position.set(0.28, -0.32, -0.1);
-  net.scale.setScalar(0.8);
+  if (legacy) {
+    net.position.set(0.28, -0.32, -0.1);
+    net.scale.setScalar(0.8);
+  }
+  net.visible = true;
   camera.add(net);
   scene.add(camera);
   pose(-1, 0);
   camera.updateMatrixWorld(true);
   // The bag's middle at rest, and the floor point straight behind it from the eye.
   // (The old net's bag points forward from its hoop; the new one hangs under the hoop.)
-  const bagMid = (legacy ? new THREE.Vector3(0, 0, -1.2) : new THREE.Vector3(0, -0.22, -1.1)).applyMatrix4(net.matrixWorld);
+  const bagMid = (legacy ? new THREE.Vector3(0, 0, -1.2) : new THREE.Vector3(0, -0.22, -1.1)).applyMatrix4(
+    arms ? arms.net.getObjectByName("netPivot")!.matrixWorld : net.matrixWorld,
+  );
   const dir = bagMid.clone().sub(camera.position).normalize();
   const tFloor = -camera.position.y / dir.y;
   const mouse = makeMouse(0xff00ff);
@@ -528,14 +589,18 @@ async function netOcclusion(): Promise<void> {
   };
   const centre = () => {
     read();
-    const x0 = Math.floor(size.x * 0.45), x1 = Math.ceil(size.x * 0.55), y0 = Math.floor(size.y * 0.45), y1 = Math.ceil(size.y * 0.55);
+    const x0 = Math.floor(size.x * 0.45),
+      x1 = Math.ceil(size.x * 0.55),
+      y0 = Math.floor(size.y * 0.45),
+      y1 = Math.ceil(size.y * 0.55);
     let n = 0;
     let tot = 0;
-    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
-      const i = (y * size.x + x) * 4;
-      tot++;
-      if (buf[i]! + buf[i + 1]! + buf[i + 2]! > 12) n++;
-    }
+    for (let y = y0; y < y1; y++)
+      for (let x = x0; x < x1; x++) {
+        const i = (y * size.x + x) * 4;
+        tot++;
+        if (buf[i]! + buf[i + 1]! + buf[i + 2]! > 12) n++;
+      }
     return n / tot;
   };
   const series: { ms: number; visible: number; centre: number }[] = [];
@@ -557,7 +622,15 @@ async function netOcclusion(): Promise<void> {
   }
   pose(-1, (now += 20));
   renderer.render(scene, camera);
-  const result = { which, quality: ql, mousePixels: series[0] ? magenta() : 0, minVisible: Math.min(...series.map((x) => x.visible)), restVisible: series[0]!.visible, maxCentre: Math.max(...series.map((x) => x.centre)), series };
+  const result = {
+    which,
+    quality: ql,
+    mousePixels: series[0] ? magenta() : 0,
+    minVisible: Math.min(...series.map((x) => x.visible)),
+    restVisible: series[0]!.visible,
+    maxCentre: Math.max(...series.map((x) => x.centre)),
+    series,
+  };
   (window as unknown as Record<string, unknown>).__result = result;
   title.textContent = `Net occlusion (${which}, ${ql}): mouse behind the bag min ${Math.round(result.minVisible * 100)}% visible, centre covered at most ${Math.round(result.maxCentre * 100)}%`;
 }
@@ -568,14 +641,27 @@ async function livingHallDef(): Promise<LevelDef> {
   const L = (await (await fetch("/openspec/changes/redesign-house-level/layout/level-layout.json")).json()) as Omit<LevelDef, "props"> & { props: Cluster[] };
   const Z = ["living", "hall"];
   const zones = L.zones.filter((z) => Z.includes(z.id)).map((z) => ({ ...z, neighbours: z.neighbours.filter((n) => Z.includes(n)) }));
-  const onWall = (o: LevelDef["openings"][number]) => zones.some((z) => (o.wall === "x" ? (o.at === z.rect[0] || o.at === z.rect[2]) && o.span![1] > z.rect[1] && o.span![0] < z.rect[3] : (o.at === z.rect[1] || o.at === z.rect[3]) && o.span![1] > z.rect[0] && o.span![0] < z.rect[2]));
+  const onWall = (o: LevelDef["openings"][number]) =>
+    zones.some((z) =>
+      o.wall === "x"
+        ? (o.at === z.rect[0] || o.at === z.rect[2]) && o.span![1] > z.rect[1] && o.span![0] < z.rect[3]
+        : (o.at === z.rect[1] || o.at === z.rect[3]) && o.span![1] > z.rect[0] && o.span![0] < z.rect[2],
+    );
   const nodes = L.nav.nodes.filter((n) => Z.includes(n.zone));
   const ids = new Set(nodes.map((n) => n.id));
   const props: PropDef[] = [];
   for (const pc of L.props.filter((p) => Z.includes(p.zone))) {
     for (let k = 0; k < pc.n; k++) {
       const stack = pc.kind === "book" && pc.n > 2;
-      props.push({ id: `${pc.id}-${k}`, zone: pc.zone, kind: pc.kind, artId: pc.artId, variant: pc.variants[k % pc.variants.length]!, pos: stack ? [pc.pos[0], pc.pos[1] + k * 0.4, pc.pos[2]] : [pc.pos[0] + (k - (pc.n - 1) / 2) * 0.3, pc.pos[1], pc.pos[2]], yaw: 0 });
+      props.push({
+        id: `${pc.id}-${k}`,
+        zone: pc.zone,
+        kind: pc.kind,
+        artId: pc.artId,
+        variant: pc.variants[k % pc.variants.length]!,
+        pos: stack ? [pc.pos[0], pc.pos[1] + k * 0.4, pc.pos[2]] : [pc.pos[0] + (k - (pc.n - 1) / 2) * 0.3, pc.pos[1], pc.pos[2]],
+        yaw: 0,
+      });
     }
   }
   return {
@@ -587,7 +673,17 @@ async function livingHallDef(): Promise<LevelDef> {
     zones,
     instances: L.instances.filter((i) => Z.includes(i.zone)),
     openings: L.openings.filter((o) => o.kind === "window" && o.floor === "ground" && o.span && onWall(o)),
-    stairs: L.stairs.filter((st) => st.floor === "ground" && zones.some((z) => (st.rect[0] + st.rect[2]) / 2 >= z.rect[0] && (st.rect[0] + st.rect[2]) / 2 <= z.rect[2] && (st.rect[1] + st.rect[3]) / 2 >= z.rect[1] && (st.rect[1] + st.rect[3]) / 2 <= z.rect[3])),
+    stairs: L.stairs.filter(
+      (st) =>
+        st.floor === "ground" &&
+        zones.some(
+          (z) =>
+            (st.rect[0] + st.rect[2]) / 2 >= z.rect[0] &&
+            (st.rect[0] + st.rect[2]) / 2 <= z.rect[2] &&
+            (st.rect[1] + st.rect[3]) / 2 >= z.rect[1] &&
+            (st.rect[1] + st.rect[3]) / 2 <= z.rect[3],
+        ),
+    ),
     props,
     lamps: [],
     spots: L.spots.filter((sp) => Z.includes(sp.zone)),
@@ -619,15 +715,27 @@ async function dressedRoom(pack: ArtPack): Promise<void> {
   const camera = new THREE.PerspectiveCamera(70, W / H, 0.05, 60);
   camera.position.set(...view.eye);
   camera.lookAt(...view.at);
-  const net = makeNet();
-  net.position.set(0.28, -0.32, -0.1);
-  net.scale.setScalar(0.8);
-  camera.add(net);
+  const hands = new ViewPaws();
+  hands.root.visible = true;
+  camera.add(hands.root);
+  hands.update(0, -1, false, false, camera.aspect);
+  const runners: CharacterRig[] = [];
   scene.add(camera);
-  // Nine mice spread over both rooms (two disguised as mugs, one carrying nothing special).
-  const spots: [number, number][] = [[2.4, -6.6], [4.6, -3.5], [6.9, -4.6], [1.3, -5.0], [8.0, -2.0], [5.0, -6.2], [-4.9, 1.6], [-3.6, 4.4], [-5.2, 4.6]];
+  // Nine visible mice spread over both rooms, including three bots.
+  const spots: [number, number][] = [
+    [2.4, -6.6],
+    [4.6, -3.5],
+    [6.9, -4.6],
+    [1.3, -5.0],
+    [8.0, -2.0],
+    [5.0, -6.2],
+    [-4.9, 1.6],
+    [-3.6, 4.4],
+    [-5.2, 4.6],
+  ];
   spots.forEach(([x, z], i) => {
     const m = parts.kit.mouse([0xe6194b, 0x3cb44b, 0xffe119, 0x4363d8, 0xf58231, 0x911eb4, 0x46f0f0, 0xf032e6, 0xbcf60c][i]!, i % 3 === 0);
+    runners.push(m);
     m.root.position.set(x, 0, z);
     m.root.rotation.y = i;
     m.update(0.3, { speed: i % 2 ? 2.5 : 0, airborne: false });
@@ -638,6 +746,7 @@ async function dressedRoom(pack: ArtPack): Promise<void> {
   renderer.setSize(W, H);
   renderer.setScissorTest(false);
   renderer.setViewport(0, 0, W, H);
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.shadowMap.enabled = qp.shadows !== "none";
   renderer.shadowMap.autoUpdate = qp.shadows === "dynamic";
   renderer.shadowMap.needsUpdate = true;
@@ -647,11 +756,59 @@ async function dressedRoom(pack: ArtPack): Promise<void> {
   draw(); // the static shadow map renders once here
   renderer.info.reset();
   draw();
+  const times: number[] = [];
+  let peakCalls = 0,
+    peakTriangles = 0;
+  if (profile) {
+    const duration = Math.max(1, Number(q.get("seconds")) || 60) * 1000;
+    const start = performance.now();
+    let last = start;
+    while (last - start < duration + 3000) {
+      const now = await new Promise<number>((resolve) => requestAnimationFrame(resolve));
+      const dt = Math.max(0.001, (now - last) / 1000);
+      if (now - start >= 3000) times.push(now - last);
+      last = now;
+      const t = Math.max(0, now - start) / 1000;
+      const view = PHONE_VIEWS[["living-seeker", "living-seeker-east", "hall-seeker"][Math.floor(t / 5) % 3]!]!;
+      camera.position.set(...view.eye);
+      camera.lookAt(...view.at);
+      hands.update(now, (now - start) % 2200, false, false, camera.aspect);
+      runners.forEach((rig, i) => {
+        const x = spots[i]![0] + Math.sin(t * 3 + i) * 0.6;
+        const speed = Math.abs(rig.root.position.x - x) / dt;
+        rig.root.position.x = x;
+        rig.update(dt, { speed, world: true, airborne: false, distance: rig.root.position.distanceTo(camera.position) });
+      });
+      renderer.info.reset();
+      draw();
+      peakCalls = Math.max(peakCalls, renderer.info.render.calls);
+      peakTriangles = Math.max(peakTriangles, renderer.info.render.triangles);
+    }
+    times.sort((a, b) => a - b);
+  }
   const size = renderer.getDrawingBufferSize(new THREE.Vector2());
-  const mem = gpuMemory(scene, { width: size.x, height: size.y, samples: qp.aa === "msaa" ? 4 : 1, extraTargets: fxaa ? 2 : 0, shadowMapSize: renderer.shadowMap.enabled ? qp.shadowMapSize : 0 });
+  const mem = gpuMemory(scene, {
+    width: size.x,
+    height: size.y,
+    samples: qp.aa === "msaa" ? 4 : 1,
+    extraTargets: fxaa ? 2 : 0,
+    shadowMapSize: renderer.shadowMap.enabled ? qp.shadowMapSize : 0,
+  });
   const mb = (b: number) => +(b / (1024 * 1024)).toFixed(2);
   const result = {
-    view: q.get("view") ?? "living-seeker",
+    view: profile ? "living / east / hall" : (q.get("view") ?? "living-seeker"),
+    ...(profile
+      ? {
+          textureBytes: mem.textures,
+          peakCalls,
+          peakTriangles,
+          frames: times.length,
+          medianMs: times[Math.floor(times.length * 0.5)],
+          p95Ms: times[Math.floor(times.length * 0.95)],
+          meanMs: times.reduce((a, b) => a + b, 0) / times.length,
+          userAgent: navigator.userAgent,
+        }
+      : {}),
     quality: ql,
     drawingBuffer: `${size.x}x${size.y}`,
     drawCalls: renderer.info.render.calls,
@@ -661,6 +818,11 @@ async function dressedRoom(pack: ArtPack): Promise<void> {
     counts: mem.counts,
   };
   (window as unknown as Record<string, unknown>).__result = result;
+  if (profile) {
+    title.textContent = JSON.stringify(result);
+    title.style.cssText = "white-space:pre-wrap;overflow-wrap:anywhere;max-width:95vw;background:white;font-size:14px";
+    return;
+  }
   title.textContent = `Dressed ${result.view}, phone ${ql}: ${result.drawCalls} calls, ${Math.round(result.triangles / 1000)}k tris, GPU ${result.gpuMB.total} MB`;
 }
 

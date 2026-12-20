@@ -39,13 +39,22 @@ export class Effects {
     this.puffs.push({ points, vel, start: performance.now(), life });
   }
 
+  clear(): void {
+    for (const p of this.puffs) this.release(p);
+    this.puffs.length = 0;
+  }
+
+  private release(p: Puff): void {
+    p.points.removeFromParent();
+    p.points.geometry.dispose();
+    (p.points.material as THREE.Material).dispose();
+  }
+
   update(now: number, dt: number): void {
     for (const p of [...this.puffs]) {
       const k = (now - p.start) / p.life;
       if (k >= 1) {
-        this.scene.remove(p.points);
-        p.points.geometry.dispose();
-        (p.points.material as THREE.Material).dispose();
+        this.release(p);
         this.puffs.splice(this.puffs.indexOf(p), 1);
         continue;
       }

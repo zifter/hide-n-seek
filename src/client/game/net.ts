@@ -69,18 +69,18 @@ interface Part {
 }
 
 /** The bag: a lathe hanging under the hoop, round-bottomed and slightly swept back. */
-function bagGeometry(): THREE.BufferGeometry {
+function bagGeometry(coarse: boolean): THREE.BufferGeometry {
   const r = NET_SHAPE.hoopR;
   const d = NET_SHAPE.bagDepth;
   const pts: THREE.Vector2[] = [];
-  const rows = 6;
+  const rows = coarse ? 3 : 6;
   for (let i = 0; i <= rows; i++) {
     const t = i / rows;
     // Belly out a little under the rim, then close in a soft round end.
     const rad = r * (1 + 0.08 * Math.sin(t * Math.PI * 0.9)) * Math.cos(Math.pow(t, 1.6) * Math.PI * 0.5) + 0.004;
     pts.push(new THREE.Vector2(rad, -t * d));
   }
-  const g = new THREE.LatheGeometry(pts, 14);
+  const g = new THREE.LatheGeometry(pts, coarse ? 8 : 14);
   // Sweep the lower bag back along +z (it trails behind the hoop) and repeat the weave.
   const pos = g.getAttribute("position") as THREE.BufferAttribute;
   const uv = g.getAttribute("uv") as THREE.BufferAttribute;
@@ -102,23 +102,33 @@ function nonIndexed(g: THREE.BufferGeometry): THREE.BufferGeometry {
 }
 
 /** The net: one SkinnedMesh (frame bone + bag bone) and the whoosh trail; pose it with netSwingPose. */
-export function makeNet(): THREE.Group {
+export function netGeometry(coarse = false) {
   const S = NET_SHAPE;
   const parts: Part[] = [];
   const hz = -S.handle;
   // Handle: slightly tapered, a rounded butt, a striped grip wrap and a brass ferrule.
   parts.push({ geo: new THREE.CylinderGeometry(S.handleR * 0.9, S.handleR, S.handle - 0.02, 6, 1, true).rotateX(Math.PI / 2).translate(0, 0, (hz + 0.02) / 2), color: 0xa8763f });
   parts.push({ geo: new THREE.SphereGeometry(S.handleR * 1.3, 6, 3), color: 0x7a5232 });
-  for (let k = 0; k < 4; k++) parts.push({ geo: new THREE.CylinderGeometry(S.handleR * 1.28, S.handleR * 1.28, 0.042, 6, 1, true).rotateX(Math.PI / 2).translate(0, 0, -0.04 - k * 0.05), color: k % 2 ? 0xe9dcc6 : 0x3f5f9e });
+  for (let k = 0; k < 4; k++)
+    parts.push({
+      geo: new THREE.CylinderGeometry(S.handleR * 1.28, S.handleR * 1.28, 0.042, 6, 1, true).rotateX(Math.PI / 2).translate(0, 0, -0.04 - k * 0.05),
+      color: k % 2 ? 0xe9dcc6 : 0x3f5f9e,
+    });
   parts.push({ geo: new THREE.CylinderGeometry(S.handleR * 1.2, S.handleR * 1.1, 0.06, 6, 1, true).rotateX(Math.PI / 2).translate(0, 0, hz + 0.02), color: 0xc9a25a });
   // Hoop: flat ring (in the xz plane), and a short neck joining it to the ferrule.
   // Navy enamel (like the grip and the nightcap) so the hoop stands out against beige walls and
   // wooden floors from 8 m.
-  parts.push({ geo: new THREE.TorusGeometry(S.hoopR, S.hoopTube * 1.15, 5, 18).rotateX(Math.PI / 2).translate(HOOP_C.x, HOOP_C.y, HOOP_C.z), color: 0x2f4a7a });
+  parts.push({
+    geo: new THREE.TorusGeometry(S.hoopR, S.hoopTube * 1.15, coarse ? 3 : 5, coarse ? 10 : 18).rotateX(Math.PI / 2).translate(HOOP_C.x, HOOP_C.y, HOOP_C.z),
+    color: 0x2f4a7a,
+  });
   // A cloth rim band where the bag is sewn to the hoop.
-  parts.push({ geo: new THREE.CylinderGeometry(S.hoopR + 0.004, S.hoopR + 0.002, 0.03, 18, 1, true).translate(HOOP_C.x, HOOP_C.y - 0.018, HOOP_C.z), color: 0xf4efe2 });
+  parts.push({
+    geo: new THREE.CylinderGeometry(S.hoopR + 0.004, S.hoopR + 0.002, 0.03, coarse ? 10 : 18, 1, true).translate(HOOP_C.x, HOOP_C.y - 0.018, HOOP_C.z),
+    color: 0xf4efe2,
+  });
   const bagW = (p: THREE.Vector3) => THREE.MathUtils.clamp(-(p.y - HOOP_C.y) / S.bagDepth, 0, 1);
-  parts.push({ geo: bagGeometry(), color: 0xf7f2e6, bag: bagW, uv: true });
+  parts.push({ geo: bagGeometry(coarse), color: 0xf7f2e6, bag: bagW, uv: true });
 
   const geos: THREE.BufferGeometry[] = [];
   for (const part of parts) {
@@ -147,7 +157,10 @@ export function makeNet(): THREE.Group {
     g.setAttribute("skinWeight", new THREE.BufferAttribute(sw, 4));
     geos.push(g);
   }
-  const merged = mergeAll(geos);
+  return mergeAll(geos);
+}
+export function makeNet(): THREE.Group {
+  const merged = netGeometry();
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true, map: weaveTexture(), alphaTest: NET_ALPHA_TEST, side: THREE.FrontSide });
   const mesh = new THREE.SkinnedMesh(merged, mat);
   mesh.name = "netMesh";
@@ -251,12 +264,28 @@ export function swingAngles(ms: number): [number, number, number] {
   return [-0.6 * (1 - k), -1.05 * (1 - k), -0.4 * (1 - k)];
 }
 
+/** Presentation only. Never consulted by gameplay or the input gate. */
+export const MISS_HOLD_MS = 250;
+export const SWEEP_END = NET.windUpMs + NET.swingMs;
+export const RECOVERY_MS = 180;
+export function attack(ms: number, success = false) {
+  const t = ms < 0 ? Infinity : ms;
+  const { smoothstep: s } = THREE.MathUtils;
+  const u = s(t, NET.windUpMs, SWEEP_END);
+  const recovery = s(t, SWEEP_END + (success ? 0 : MISS_HOLD_MS), SWEEP_END + (success ? 0 : MISS_HOLD_MS) + RECOVERY_MS);
+  const coil = s(t, 0, NET.windUpMs) * (1 - s(t, NET.windUpMs, NET.windUpMs + NET.swingMs * 0.55));
+  const reach = s(t, NET.windUpMs + NET.swingMs * 0.13, SWEEP_END) * (1 - recovery);
+  const yaw = -0.23 + (-0.85 * s(t, 0, NET.windUpMs) + 1.91 * u) * (1 - recovery);
+  const lift = success ? s(t, SWEEP_END, SWEEP_END + 110) * (1 - s(t, SWEEP_END + 220, SWEEP_END + 520)) : 0;
+  return { coil, reach, lift, angles: [0.24 + 0.315 * coil - 0.194 * reach + 0.18 * lift, yaw, 0.19 - 0.48 * coil + 0.27 * reach] as [number, number, number] };
+}
+export type AttackPose = ReturnType<typeof attack>;
 const tmpE = new THREE.Euler();
 const tmpQ = new THREE.Quaternion();
 const near = new THREE.Vector3(0, 0, -(NET_SHAPE.handle + NET_SHAPE.hoopR * 0.4));
 const far = new THREE.Vector3(0, 0, -(NET_SHAPE.handle + NET_SHAPE.hoopR * 2.1));
 
-function placeTrail(st: NetState, ms: number): void {
+function placeTrail(st: NetState, ms: number, performancePose: boolean): void {
   const w = NET.windUpMs;
   const s = NET.swingMs;
   const tail = 140;
@@ -272,8 +301,8 @@ function placeTrail(st: NetState, ms: number): void {
   const col = st.trail.geometry.getAttribute("color") as THREE.BufferAttribute;
   for (let i = 0; i <= TRAIL_STEPS; i++) {
     const k = start + ((head - start) * i) / TRAIL_STEPS;
-    const [x, y, z] = swingAngles(w + k * s);
-    tmpQ.setFromEuler(tmpE.set(x, y, z));
+    const [x, y, z] = performancePose ? attack(w + k * s).angles : swingAngles(w + k * s);
+    tmpQ.setFromEuler(tmpE.set(x, y, z, performancePose ? "YXZ" : "XYZ"));
     const a = near.clone().applyQuaternion(tmpQ);
     const b = far.clone().applyQuaternion(tmpQ);
     pos.setXYZ(i * 2, a.x, a.y, a.z);
@@ -293,15 +322,15 @@ function placeTrail(st: NetState, ms: number): void {
  * whoosh trail and advances the bag's sway spring from how fast the hoop moves in the world.
  * `nowMs` defaults to the page clock (tests pass their own).
  */
-export function netSwingPose(net: THREE.Object3D, msSinceStart: number, nowMs = typeof performance !== "undefined" ? performance.now() : 0): void {
+export function netSwingPose(net: THREE.Object3D, msSinceStart: number, nowMs = typeof performance !== "undefined" ? performance.now() : 0, pose?: AttackPose): void {
   const st = net.userData.net as NetState | undefined;
-  const [x, y, z] = swingAngles(msSinceStart);
+  const [x, y, z] = pose?.angles ?? swingAngles(msSinceStart);
   if (!st) {
     net.rotation.set(x, y, z);
     return;
   }
-  st.pivot.rotation.set(x, y, z);
-  placeTrail(st, msSinceStart);
+  st.pivot.rotation.set(x, y, z, pose ? "YXZ" : "XYZ");
+  placeTrail(st, msSinceStart, !!pose);
   // Sway: the bag lags behind the hoop's world velocity (a damped spring on two angles).
   st.pivot.updateWorldMatrix(true, false);
   const hoop = HOOP_C.clone().applyMatrix4(st.pivot.matrixWorld);
@@ -312,13 +341,20 @@ export function netSwingPose(net: THREE.Object3D, msSinceStart: number, nowMs = 
     // Velocity in the pivot's local frame: the bag swings opposite to the motion.
     const inv = new THREE.Matrix4().copy(st.pivot.matrixWorld).invert();
     const local = v.clone().transformDirection(inv).multiplyScalar(v.length());
-    const target = new THREE.Vector2(THREE.MathUtils.clamp(-local.z * 0.12, -0.7, 0.7), THREE.MathUtils.clamp(local.x * 0.12, -0.7, 0.7));
+    // The hem hangs on -Y. Positive rotation about X moves it toward -Z,
+    // positive rotation about Z moves it toward +X.
+    const limit = THREE.MathUtils.degToRad(35);
+    const target = new THREE.Vector2(local.z, -local.x).multiplyScalar(0.12).clampLength(0, limit);
     const kSpring = 60;
     const damp = 9;
-    st.swayV.x += ((target.x - st.sway.x) * kSpring - st.swayV.x * damp) * dt;
-    st.swayV.y += ((target.y - st.sway.y) * kSpring - st.swayV.y * damp) * dt;
-    st.sway.x += st.swayV.x * dt;
-    st.sway.y += st.swayV.y * dt;
+    for (let left = dt; left > 0; left -= 1 / 60) {
+      const step = Math.min(left, 1 / 60);
+      st.swayV.x += ((target.x - st.sway.x) * kSpring - st.swayV.x * damp) * step;
+      st.swayV.y += ((target.y - st.sway.y) * kSpring - st.swayV.y * damp) * step;
+      st.sway.x += st.swayV.x * step;
+      st.sway.y += st.swayV.y * step;
+    }
+    st.sway.clampLength(0, limit);
   }
   st.last = hoop;
   st.bagBone.rotation.set(st.sway.x, 0, st.sway.y);
