@@ -70,8 +70,13 @@ export function archPanels(def: LevelDef, map: GameMap): Panel[] {
     const z1 = z.rect[3] - WALL_HALF;
     // The compiled slab holes (open stairs, floor slots, chutes) are cut out of the floor and the
     // ceiling, exactly where the physics has no slab.
-    const fh = holes0.floorHoles.get(z.floor) ?? [];
-    const ch = holes0.ceilingHoles.get(z.floor) ?? [];
+    // A smaller zone inside this one on the same floor (the garden shed inside the garden) draws its
+    // own floor and ceiling: cut them out here, or the two coplanar slabs z-fight.
+    const inner: Rect[] = def.zones
+      .filter((o) => o !== z && zones.has(o.id) && o.floor === z.floor && rectArea(o.rect) < rectArea(z.rect) && overlap(o.rect, z.rect))
+      .map((o) => [o.rect[0] + WALL_HALF, o.rect[1] + WALL_HALF, o.rect[2] - WALL_HALF, o.rect[3] - WALL_HALF]);
+    const fh = [...(holes0.floorHoles.get(z.floor) ?? []), ...inner];
+    const ch = [...(holes0.ceilingHoles.get(z.floor) ?? []), ...inner];
     const cut = (hs: Rect[]) => (u: number, v: number) => !hs.some((h) => u > h[0] && u < h[2] && v > h[1] && v < h[3]);
     const xsOf = (hs: Rect[]) => hs.flatMap((h) => [h[0], h[2]]);
     const zsOf = (hs: Rect[]) => hs.flatMap((h) => [h[1], h[3]]);
@@ -98,10 +103,20 @@ export function archPanels(def: LevelDef, map: GameMap): Panel[] {
   return out;
 }
 
+/** Vertical inset of drawn stair boxes (2 mm): a step top level with a floor or a ceiling would z-fight with it. */
+export const STAIR_DRAW_INSET = 0.002;
+
 /**
  * Step boxes to draw (open stairs) and boxed stairwell blocks: the art has no stair models yet, so
- * the renderer draws the compiled step boxes themselves, never an invisible stair.
+ * the renderer draws the compiled step boxes themselves, never an invisible stair. Their tops and
+ * bottoms are pulled in by STAIR_DRAW_INSET, so a step that ends level with a floor (the top step
+ * of a stair under the landing, a cellar stair under the hall) never shares its plane.
  */
 export function stairDrawBoxes(map: GameMap): Box[] {
-  return map.boxes.filter((b) => b.tag === "stairs");
+  return map.boxes
+    .filter((b) => b.tag === "stairs")
+    .map((b) => ({ ...b, min: [b.min[0], b.min[1] + STAIR_DRAW_INSET, b.min[2]] as Vec3, max: [b.max[0], b.max[1] - STAIR_DRAW_INSET, b.max[2]] as Vec3 }));
 }
+
+const rectArea = (r: Rect) => (r[2] - r[0]) * (r[3] - r[1]);
+const overlap = (a: Rect, b: Rect) => Math.min(a[2], b[2]) > Math.max(a[0], b[0]) && Math.min(a[3], b[3]) > Math.max(a[1], b[1]);

@@ -59,8 +59,14 @@ describe("architecture panels match the compiled slabs (default-grandma-house)",
         const ceilP = panels.find((p) => p.id === `${z.id}:ceiling`)!;
         for (let x = z.rect[0] + 0.2; x < z.rect[2] - 0.2; x += 0.37) {
           for (let zz = z.rect[1] + 0.2; zz < z.rect[3] - 0.2; zz += 0.37) {
-            expect(covers(floorP, x, zz), `${tier} ${z.id} floor at ${x.toFixed(2)},${zz.toFixed(2)}`).toBe(slab(map, "floor", f.y, x, zz));
-            expect(covers(ceilP, x, zz), `${tier} ${z.id} ceiling at ${x.toFixed(2)},${zz.toFixed(2)}`).toBe(slab(map, "ceiling", f.y + f.ceiling, x, zz));
+            // Inside a smaller zone on the same floor (the shed in the garden) that zone draws the
+            // floor and ceiling; the outer zone leaves a hole so the two do not z-fight.
+            const innerZone = def.zones.find((o) => o !== z && open.has(o.id) && o.floor === z.floor && (o.rect[2] - o.rect[0]) * (o.rect[3] - o.rect[1]) < (z.rect[2] - z.rect[0]) * (z.rect[3] - z.rect[1]) && x > o.rect[0] + 0.1 && x < o.rect[2] - 0.1 && zz > o.rect[1] + 0.1 && zz < o.rect[3] - 0.1);
+            const fP = innerZone ? panels.find((p) => p.id === `${innerZone.id}:floor`)! : floorP;
+            const cP = innerZone ? panels.find((p) => p.id === `${innerZone.id}:ceiling`)! : ceilP;
+            if (innerZone) expect(covers(floorP, x, zz), `${tier} ${z.id} floor under ${innerZone.id} at ${x.toFixed(2)},${zz.toFixed(2)}`).toBe(false);
+            expect(covers(fP, x, zz), `${tier} ${z.id} floor at ${x.toFixed(2)},${zz.toFixed(2)}`).toBe(slab(map, "floor", f.y, x, zz));
+            expect(covers(cP, x, zz), `${tier} ${z.id} ceiling at ${x.toFixed(2)},${zz.toFixed(2)}`).toBe(slab(map, "ceiling", f.y + f.ceiling, x, zz));
             checked++;
           }
         }
