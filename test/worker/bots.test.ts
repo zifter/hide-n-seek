@@ -2,7 +2,8 @@ import { env, runInDurableObject } from "cloudflare:test";
 import { exports } from "cloudflare:workers";
 import { afterEach, describe, expect, it } from "vitest";
 import { DEFAULT_LEVEL, LEVELS } from "../../src/shared/level/levels";
-import worker, { checkBotLevel, resetBotLevelCheck } from "../../src/worker/index";
+import worker from "../../src/worker/index";
+import { checkBotLevel, resetBotLevelCheck } from "../../src/worker/bot-level";
 import { clock, type Room } from "../../src/worker/room";
 import type { Env } from "../../src/worker/env";
 import { connect, ORIGIN } from "./helpers";
@@ -48,8 +49,9 @@ describe("solo and dev bot rooms (add-solo-bots 1.3, D12)", () => {
     expect(rs.room.players.filter((p) => p.bot).map((p) => p.bot)).toEqual(["bot.name.1", "bot.name.2", "bot.name.3", "bot.name.4"]);
   });
 
-  it("starts a solo room on another shipped level when asked (the redesigned house), and on the default house otherwise", async () => {
-    const res = await createSolo({ solo: { role: "seeker", bots: 3, difficulty: "normal" }, level: "grandma-house" });
+  it("a development Worker starts a room on another shipped level when asked, and on the default house otherwise", async () => {
+    // The test bindings set DEV=1: the dev `?level=` override is honoured (kitchen pilot here).
+    const res = await createSolo({ solo: { role: "seeker", bots: 3, difficulty: "normal" }, level: "kitchen-pilot" });
     expect(res.status).toBe(200);
     const { code, hostTicket } = (await res.json()) as { code: string; hostTicket: string };
     const c = await connect(code);
@@ -57,7 +59,7 @@ describe("solo and dev bot rooms (add-solo-bots 1.3, D12)", () => {
     await c.wait("welcome");
     await c.wait("phase");
     const st = await inRoom(code, (r) => ({ level: r.engine.state!.level, phase: r.engine.state!.phase, spawn: r.engine.map.seekerSpawn.pos }));
-    expect(st).toMatchObject({ level: "grandma-house", phase: "hiding", spawn: [-4.6, 0, 3] });
+    expect(st).toMatchObject({ level: "kitchen-pilot", phase: "hiding", spawn: [-4.9, 0, -1.6] });
     const bad = await createSolo({ solo: { role: "seeker", bots: 1, difficulty: "normal" }, level: "no-such-level" });
     const code2 = ((await bad.json()) as { code: string }).code;
     expect(await inRoom(code2, (r) => r.engine.state!.level)).toBe("grandma-house");
@@ -83,6 +85,19 @@ describe("solo and dev bot rooms (add-solo-bots 1.3, D12)", () => {
       expect(res.status).toBe(503);
       const f = await worker.fetch(new Request(`${ORIGIN}/api/features`), env as unknown as Env);
       expect(await f.json()).toEqual({ bots: false });
+      // A room with friends on the same level: it plays the house, but bots stay off (the Room
+      // checks its own level at creation; review of default-grandma-house).
+      const fr = await exports.default.fetch(`${ORIGIN}/api/rooms`, { method: "POST", headers: { Origin: ORIGIN } });
+      const { code: fcode, hostTicket: fticket } = (await fr.json()) as { code: string; hostTicket: string };
+      const host = await connect(fcode);
+      host.send({ t: "join", name: "Host", color: 0, ticket: fticket });
+      const hw = await host.wait("welcome");
+      expect(hw.room.level).toBe(DEFAULT_LEVEL);
+      expect(hw.room.bots?.available).toBe(false);
+      host.send({ t: "setBots", count: 3 });
+      expect((await host.wait("error")).code).toBe("bots_unavailable");
+      expect(await inRoom(fcode, (r) => ({ enabled: r.engine.botsEnabled, bots: r.engine.state!.players.filter((p) => p.bot).length }))).toEqual({ enabled: false, bots: 0 });
+      host.ws.close();
       resetBotLevelCheck();
       (level as { stamp: typeof saved }).stamp = { ...saved, level: "0".repeat(64) };
       expect((await checkBotLevel()).reason).toBe("level hash differs from the stamp");

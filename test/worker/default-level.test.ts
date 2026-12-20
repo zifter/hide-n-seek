@@ -78,4 +78,35 @@ describe("production rooms play grandma's house (default-grandma-house)", () => 
     });
     expect(level).toEqual({ mem: "grandma-house", stored: "grandma-house" });
   });
+
+  it("production ignores a level override in the body; only a development Worker honours it", async () => {
+    const body = JSON.stringify({ level: "kitchen-pilot" });
+    const mk = (e: Env) => worker.fetch(new Request(`${ORIGIN}/api/rooms`, { method: "POST", headers: { Origin: ORIGIN, "Content-Type": "application/json" }, body }), e);
+    const look = async (code: string) =>
+      ((await (await worker.fetch(new Request(`${ORIGIN}/api/rooms/lookup`, { method: "POST", headers: { Origin: ORIGIN, "Content-Type": "application/json" }, body: JSON.stringify({ code }) }), prod)).json()) as { level?: string }).level;
+    const p = (await (await mk(prod)).json()) as { code: string };
+    expect(await look(p.code)).toBe("grandma-house");
+    const d = (await (await mk({ ...prod, DEV: "1" } as unknown as Env)).json()) as { code: string };
+    expect(await look(d.code)).toBe("kitchen-pilot");
+  });
+
+  it("a room stored mid-round without a level ends that round as interrupted on load, then plays the house", async () => {
+    const { code, hostTicket } = await prodRoom();
+    const ps = await players(code, hostTicket, 2);
+    ps[0]!.c.send({ t: "start" });
+    await ps[0]!.c.wait("phase");
+    const stub = env.ROOMS.get(env.ROOMS.idFromName(code));
+    const after = await runInDurableObject(stub, async (r: Room, st: DurableObjectState) => {
+      const s = (await st.storage.get<RoomState>("state"))!;
+      expect(s.phase).toBe("hiding");
+      delete s.level;
+      delete s.round!.tier;
+      await st.storage.put("state", s);
+      await (r as unknown as { load(): Promise<void> }).load();
+      const stored = (await st.storage.get<RoomState>("state"))!;
+      return { phase: r.engine.state!.phase, outcome: r.engine.state!.results?.outcome, level: r.engine.state!.level, stored: stored.level };
+    });
+    expect(after).toEqual({ phase: "results", outcome: "cold", level: "grandma-house", stored: "grandma-house" });
+    for (const p of ps) p.c.ws.close();
+  });
 });

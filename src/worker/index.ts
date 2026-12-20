@@ -1,8 +1,6 @@
 import { BOTS, ROOM } from "../shared/constants";
-import { stampMatches } from "../shared/level/hash";
-import { DEFAULT_LEVEL, LEVELS, isLevelId } from "../shared/level/levels";
-import { structuralChecks } from "../shared/level/validate";
-import { KITCHEN_PILOT_LIMITS } from "../shared/level/kitchen-pilot";
+import { DEFAULT_LEVEL, isLevelId } from "../shared/level/levels";
+import { checkBotLevel } from "./bot-level";
 import type { RoomSetup } from "../shared/state";
 import type { CreateOptions } from "./engine";
 import { DEEP_LINK_PATH, generateRoomCode, normalizeRoomCode } from "../shared/roomCode";
@@ -18,38 +16,6 @@ const API_LOOKUP = "/api/rooms/lookup";
 const API_FEATURES = "/api/features";
 const DEV_TIMINGS = /^\/api\/dev\/timings\/([A-Za-z]{4})$/;
 const DEV_BOTS = /^\/api\/dev\/bots\/([A-Za-z]{4})$/;
-
-/**
- * The level new rooms play, solo or with friends (default-grandma-house). Not exported: the Workers
- * runtime treats every export of the entry module as a handler and refuses a plain string.
- */
-const BOT_LEVEL = DEFAULT_LEVEL;
-
-/**
- * Bots run only on level data that passed the contract in CI (add-solo-bots D4): at the first room
- * that needs bots, the Worker recomputes the level and physics hashes of what it bundled, compares
- * them with the committed stamp, and runs the cheap structural checks. Cached per isolate.
- */
-const botLevelChecks = new Map<string, Promise<{ ok: boolean; reason?: string }>>();
-export function checkBotLevel(levelId = BOT_LEVEL): Promise<{ ok: boolean; reason?: string }> {
-  let check = botLevelChecks.get(levelId);
-  if (check) return check;
-  check = (async () => {
-    const l = LEVELS[levelId];
-    if (!l) return { ok: false, reason: `unknown level ${levelId}` };
-    const stamp = await stampMatches(l.def, l.stamp);
-    if (!stamp.ok) return stamp;
-    const issues = structuralChecks(l.def, KITCHEN_PILOT_LIMITS);
-    return issues.length ? { ok: false, reason: `${issues.length} structural issue(s): ${issues[0]!.message}` } : { ok: true };
-  })();
-  botLevelChecks.set(levelId, check);
-  return check;
-}
-
-/** Tests only: forget the cached check. */
-export function resetBotLevelCheck(): void {
-  botLevelChecks.clear();
-}
 
 /** Parses the optional solo / dev bot room body: `{ solo: { role, bots, difficulty } }`. */
 export function parseSolo(body: unknown): RoomSetup | null | "bad" {
@@ -91,10 +57,12 @@ async function createRoom(request: Request, env: Env): Promise<Response> {
     if (!success) return json({ error: "rate_limited" }, 429);
   }
   const opts: CreateOptions = {};
-  // Every room plays a shipped level: the default house unless the body names another shipped
-  // level (the dev `?level=` parameter). Never the gray-box MVP map (default-grandma-house).
+  // Every room plays a shipped level: the default house. Only a development Worker (DEV) honours a
+  // shipped level named in the body (the dev `?level=` parameter); production always plays the
+  // default (default-grandma-house). Never the gray-box MVP map.
   const lv = (body as { level?: unknown } | null)?.level;
-  opts.level = isLevelId(lv) ? lv : DEFAULT_LEVEL;
+  const dev = env.DEV === "1" || env.DEV === "true";
+  opts.level = dev && isLevelId(lv) ? lv : DEFAULT_LEVEL;
   if (solo) {
     if (env.BOTS_ENABLED !== "1") return json({ error: "bots_unavailable" }, 403);
     const check = await checkBotLevel(opts.level);

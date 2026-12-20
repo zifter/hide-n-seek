@@ -3,6 +3,7 @@ import { nextAlarmAt } from "../shared/advance";
 import { LIMITS, ROUND, type Posture } from "../shared/constants";
 import type { Vec3 } from "../shared/map";
 import { DEFAULT_LEVEL } from "../shared/level/levels";
+import { checkBotLevel } from "./bot-level";
 import { CLOSE, parseClientMsg, type ServerMsg } from "../shared/protocol";
 import { isActive, type RoomState } from "../shared/state";
 import type { Checkpoint } from "../shared/volatile";
@@ -55,7 +56,7 @@ export function randomToken(bytes = 18): string {
  * in-memory timers, checkpoints, hibernation and restart (D4), and sockets.
  */
 export class Room extends DurableObject<Env> {
-  engine = new RoomEngine();
+  engine = new RoomEngine({ defaultLevel: DEFAULT_LEVEL });
   now(): number {
     return clock.now();
   }
@@ -72,8 +73,9 @@ export class Room extends DurableObject<Env> {
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
-    // Bot messages and the solo setup work only with the flag on (add-solo-bots 6.1).
-    this.engine.botsEnabled = env.BOTS_ENABLED === "1";
+    // Bot messages and the solo setup work only with the flag on (add-solo-bots 6.1) and on a level
+    // that passed the bot contract; until that check has run for this room's level, bots are off.
+    this.engine.botsEnabled = false;
     void ctx.blockConcurrencyWhile(() => this.load());
   }
 
@@ -84,17 +86,28 @@ export class Room extends DurableObject<Env> {
     if (!state) return;
     const ckpt = (await this.ctx.storage.get<Checkpoint>(CKPT_KEY)) ?? null;
     this.lastWritten = JSON.stringify(state);
-    // A room stored before default-grandma-house has no level: between rounds it moves to the
-    // default house (written at the next commit); a round in progress finishes on its own map.
-    if (!state.level && !isActive(state.phase)) state.level = DEFAULT_LEVEL;
     const live = new Map<string, { epoch: number; pos?: Vec3; at?: number; yaw?: number; posture?: Posture }>();
     for (const ws of this.ctx.getWebSockets()) {
       const a = ws.deserializeAttachment() as Attachment | null;
       if (a?.playerId) live.set(a.playerId, { epoch: a.epoch, ...(a.pos ? { pos: a.pos, at: a.at ?? 0, yaw: a.yaw ?? 0, posture: a.posture ?? 0 } : {}) });
     }
     this.engine.wake(structuredClone(state), ckpt, live, now);
+    // A room stored before default-grandma-house has no level: it adopts the house now (a running
+    // round ends as interrupted first), written at the commit below.
+    this.engine.adoptDefaultLevel(now);
+    await this.gateBots();
     if (ckpt && this.engine.state?.round && ckpt.roundId === this.engine.state.round.id) this.lastCkptAt = ckpt.at;
     await this.commit(now);
+  }
+
+  /**
+   * Bots run only when the Worker allows them (BOTS_ENABLED) and the room's own level passes the bot
+   * contract (stamp and structural checks), checked at creation and at every load (D4; review of
+   * default-grandma-house: friend rooms got a valid level id without the check).
+   */
+  private async gateBots(): Promise<void> {
+    const level = this.engine.state?.level;
+    this.engine.botsEnabled = this.env.BOTS_ENABLED === "1" && !!level && (await checkBotLevel(level)).ok;
   }
 
   // ---- RPC (called by the Worker) ---------------------------------------------------------------
@@ -102,6 +115,7 @@ export class Room extends DurableObject<Env> {
   async create(code: string, ticket: string, opts: CreateOptions = {}): Promise<boolean> {
     const now = this.now();
     const ok = this.engine.create(code, now, await sha256(ticket), opts);
+    if (ok) await this.gateBots();
     await this.commit(now);
     return ok;
   }

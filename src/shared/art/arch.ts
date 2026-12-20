@@ -1,9 +1,9 @@
 // Architecture panels of a compiled zone (floor, ceiling, inner wall faces with holes for
 // doors and windows) as vertex grids. Shared by the AO bake and the client so the baked per-vertex
 // AO lands on the same vertices (rich-house-art D5).
-import type { GameMap, Vec3 } from "../map";
-import type { LevelDef } from "../level/types";
-import { DOOR_HEIGHT, WALL_HALF } from "../level/compile";
+import type { Box, GameMap, Vec3 } from "../map";
+import type { LevelDef, Rect, TierId } from "../level/types";
+import { DOOR_HEIGHT, slabHoles, WALL_HALF } from "../level/compile";
 
 export interface Panel {
   id: string;
@@ -58,6 +58,7 @@ function grid(id: string, kind: Panel["kind"], normal: Vec3, us: number[], vs: n
 export function archPanels(def: LevelDef, map: GameMap): Panel[] {
   const out: Panel[] = [];
   const zones = new Set(map.areas.map((a) => a.name));
+  const holes0 = slabHoles(def, (map.level?.tier ?? "S") as TierId);
   for (const z of def.zones) {
     if (!zones.has(z.id)) continue;
     const floor = def.floors.find((f) => f.id === z.floor)!;
@@ -67,8 +68,15 @@ export function archPanels(def: LevelDef, map: GameMap): Panel[] {
     const z0 = z.rect[1] + WALL_HALF;
     const x1 = z.rect[2] - WALL_HALF;
     const z1 = z.rect[3] - WALL_HALF;
-    out.push(grid(`${z.id}:floor`, "floor", [0, 1, 0], lines(x0, x1, []), lines(z0, z1, []), (u, v) => [u, fy, v], undefined, true));
-    out.push(grid(`${z.id}:ceiling`, "ceiling", [0, -1, 0], lines(x0, x1, []), lines(z0, z1, []), (u, v) => [u, cy, v]));
+    // The compiled slab holes (open stairs, floor slots, chutes) are cut out of the floor and the
+    // ceiling, exactly where the physics has no slab.
+    const fh = holes0.floorHoles.get(z.floor) ?? [];
+    const ch = holes0.ceilingHoles.get(z.floor) ?? [];
+    const cut = (hs: Rect[]) => (u: number, v: number) => !hs.some((h) => u > h[0] && u < h[2] && v > h[1] && v < h[3]);
+    const xsOf = (hs: Rect[]) => hs.flatMap((h) => [h[0], h[2]]);
+    const zsOf = (hs: Rect[]) => hs.flatMap((h) => [h[1], h[3]]);
+    out.push(grid(`${z.id}:floor`, "floor", [0, 1, 0], lines(x0, x1, xsOf(fh)), lines(z0, z1, zsOf(fh)), (u, v) => [u, fy, v], cut(fh), true));
+    out.push(grid(`${z.id}:ceiling`, "ceiling", [0, -1, 0], lines(x0, x1, xsOf(ch)), lines(z0, z1, zsOf(ch)), (u, v) => [u, cy, v], cut(ch)));
     // Openings on each wall line: doors (closed or open) and windows are cut out of the panel.
     const holes = (axis: "x" | "z", at: number) =>
       def.openings
@@ -88,4 +96,12 @@ export function archPanels(def: LevelDef, map: GameMap): Panel[] {
     wall(`${z.id}:wall-e`, "x", z.rect[2], x1, z0, z1, [-1, 0, 0], false);
   }
   return out;
+}
+
+/**
+ * Step boxes to draw (open stairs) and boxed stairwell blocks: the art has no stair models yet, so
+ * the renderer draws the compiled step boxes themselves, never an invisible stair.
+ */
+export function stairDrawBoxes(map: GameMap): Box[] {
+  return map.boxes.filter((b) => b.tag === "stairs");
 }

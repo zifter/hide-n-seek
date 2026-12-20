@@ -19,3 +19,11 @@ development build MAY ask for another shipped level.
 #### Scenario: Room stored before the change
 - **WHEN** a room stored without a level loads between rounds
 - **THEN** it plays grandma's house from then on
+
+#### Scenario: Room stored mid-round before the change
+- **WHEN** a room stored without a level loads while a round is running
+- **THEN** that round ends as interrupted with no points, and the room plays grandma's house from then on
+
+#### Scenario: Level override in production
+- **WHEN** a request to create a room on the production site names another shipped level
+- **THEN** the room plays grandma's house

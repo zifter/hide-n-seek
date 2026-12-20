@@ -4,7 +4,7 @@
 // light through the window with a static shadow map, a lamp pool, fog.
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { archPanels } from "../../shared/art/arch";
+import { archPanels, stairDrawBoxes } from "../../shared/art/arch";
 import { KITCHEN_DECOR, LIVING_HALL_DECOR } from "../../shared/art/decor";
 import { backSide, fitMatrix, placeItem, type Mat4, type PartBounds } from "../../shared/art/placement";
 import { PROP_SIZE, type PropKind } from "../../shared/constants";
@@ -345,7 +345,16 @@ export function dressLevel(def: LevelDef, map: GameMap, pack: ArtPack, q: Qualit
   // Furniture the art does not cover yet is drawn as its own collision boxes in a painted-wood
   // placeholder color (default-grandma-house D2): never an invisible collider.
   const placeholderMat = mk(null, 0xb08d6c);
+  const stairMat = mk(wood, 0xc9a27a);
   let placeholders = 0;
+  // Stairs: the compiled step boxes (and boxed stairwells), drawn in floor wood.
+  for (const b of stairDrawBoxes(map)) {
+    const size = [b.max[0] - b.min[0], b.max[1] - b.min[1], b.max[2] - b.min[2]];
+    if (size.some((d) => d <= 1e-4)) continue;
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(size[0], size[1], size[2]), stairMat);
+    mesh.position.set((b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2, (b.min[2] + b.max[2]) / 2);
+    addStatic(mesh, null);
+  }
   for (const inst of def.instances) {
     const z = zoneOf.get(inst.zone);
     if (!z || pack.manifest.items[inst.artId]) continue;

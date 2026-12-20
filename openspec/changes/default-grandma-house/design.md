@@ -11,11 +11,19 @@ kept the new renderer behind a production-off setting.
 
 ### D1. One default level, chosen by the Worker
 `DEFAULT_LEVEL = "grandma-house"` lives with the shipped levels. The Worker sets it on every new
-room (`CreateOptions.level`), unless the body names another shipped level. The engine keeps its
+room (`CreateOptions.level`). Only a development Worker (`DEV`) honours another shipped level named
+in the body (the dev `?level=` parameter); production always plays the default. The engine keeps its
 tests' default (the MVP map when no level is given), so the hundreds of engine tests that place
 players on MVP coordinates keep working; the production path never creates a room without a level.
 
-### D2. Placeholders instead of missing furniture
+### D2. What you see is what you walk on
+The architecture panels cut the same slab holes as the compiler (`slabHoles()`, shared): no floor is
+drawn over an open stair or a floor slot, and no ceiling under one. The art has no stair models
+yet, so the compiled step boxes (and boxed stairwells) are drawn in floor wood. A geometry test
+checks, for every tier, that every drawn floor and ceiling cell has a slab under it and every slab
+is drawn, and that the steps are drawn where the physics has them.
+
+### D2a. Placeholders instead of missing furniture
 The art pack covers the kitchen, the living room and the hall. Furniture with no art item is drawn
 as its own collision boxes (`instanceBoxes`) in one placeholder material, batched with the static
 geometry. Visible collision is the rule: a player never bumps into nothing. The dressed parts count
@@ -24,12 +32,23 @@ the placeholders for the stats overlay.
 ### D3. No gray-box fallback in production
 - Client: `mapFor()` maps an unknown or missing level to the default house; the game starts on the
   default house and dresses it at once; `setLevel()` normalizes unknown ids to the default.
-- Server: a stored room without a level moves to the default house when the Room loads it, if no
-  round is running (a running round finishes on the map its players stand on).
+- Server, legacy policy: a stored room without a level adopts the default house when the Room loads
+  it. A round in progress is ended first as interrupted ("cold": no points, as after a restart
+  without a usable checkpoint), so server and clients never play different maps. Every round end
+  and every round start also adopts the default when a room has no level, so no later round runs
+  on the MVP map even without another load.
 
 ### D4. Bots on the default house
 The bot level is the default house. `checkBotLevel(level)` checks the level the room plays and
-caches per level, so a dev room on another shipped level is checked against its own stamp.
+caches per level. The Room itself runs the check for its own level at creation and at every load,
+and allows bots only when `BOTS_ENABLED` is on and the check passes, so a room with friends on a
+level whose stamp does not match keeps its level for humans but never adds or runs bots.
+
+### D5. Lobby establishing view
+The lobby and results screens show a dollhouse cutaway of the room's level: the camera circles high
+above one open floor at a time, everything above that floor's ceiling is clipped away, and tiers
+with more than one storey take turns between their floors. The old view stood in the middle of the
+level's bounds at eye height, which on the house is inside a wall.
 
 ## Risks / Trade-offs
 
@@ -40,5 +59,6 @@ caches per level, so a dev room on another shipped level is checked against its 
 
 ## Migration Plan
 
-Deploy is the owner's step. Rooms stored before the deploy move to the house between rounds.
+Deploy is the owner's step. Rooms stored before the deploy adopt the house when they load; a round
+in progress at that moment ends as interrupted.
 Rollback: set `DEFAULT_LEVEL` to `kitchen-pilot` or mark the house gray-box.
