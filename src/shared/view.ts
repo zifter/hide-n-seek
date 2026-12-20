@@ -1,6 +1,7 @@
 // Per-recipient views (design D8). Every message that carries player states is built here so the
 // filtering rules of realtime-sync are written and tested once.
 import { ITEM_KINDS, type ItemKind } from "./constants";
+import { tierForRound } from "./level/adapter";
 import { carriedBy } from "./cheese";
 import { settleCharges } from "./disguise";
 import type { Vec3 } from "./map";
@@ -106,6 +107,18 @@ function visibleRole(state: RoomState, recipient: string, subject: string): Play
   return sr;
 }
 
+/**
+ * The tier a client draws (default-grandma-house D5): the round's during a round, the finished
+ * round's on the results screen, and in the lobby the tier the next round would get with the
+ * players connected now (S 2-5, M 6-8, L or LG for 9-10 by the next round number).
+ */
+export function viewTier(state: RoomState): string | undefined {
+  if (state.round && isActive(state.phase)) return state.round.tier;
+  if (state.phase === "results") return state.results?.tier;
+  if (state.phase === "lobby" && state.level) return tierForRound(Math.max(2, state.players.filter((p) => p.connected).length), state.roundCounter + 1);
+  return undefined;
+}
+
 export function roomView(state: RoomState, vol: Volatile, recipient: string, now: number, bots?: BotsView): RoomView {
   const r = state.round;
   const me = state.players.find((p) => p.id === recipient);
@@ -117,7 +130,7 @@ export function roomView(state: RoomState, vol: Volatile, recipient: string, now
   return {
     code: state.code,
     ...(state.level ? { level: state.level } : {}),
-    ...(r?.tier ? { tier: r.tier } : {}),
+    ...(viewTier(state) ? { tier: viewTier(state) } : {}),
     phase: state.phase,
     phaseEndsAt: state.phaseEndsAt,
     roundId: r?.id ?? null,

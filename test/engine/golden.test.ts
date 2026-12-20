@@ -23,20 +23,20 @@ const T0 = 1_000_000;
  */
 const PINNED: Record<string, Record<string, string>> = {
   "22": {
-    "seeker/easy": "a0edd4c1:11c9/273a8217",
-    "seeker/normal": "37adf591:f3d/ea00523e",
-    "seeker/hard": "faf83886:100d/1892a4f5",
-    "mouse/easy": "cf3b6e7c:ea0/b88265be",
-    "mouse/normal": "4db0d4dc:ea4/a2664f29",
-    "mouse/hard": "41574d18:eaa/835344a4",
+    "seeker/easy": "2d60daac:11d4/273a8217",
+    "seeker/normal": "c55ef966:f48/ea00523e",
+    "seeker/hard": "b5bbc74b:1018/1892a4f5",
+    "mouse/easy": "4407df3f:eab/b88265be",
+    "mouse/normal": "9ab5745f:eaf/a2664f29",
+    "mouse/hard": "9ca0f309:eb5/835344a4",
   },
   "26": {
-    "seeker/easy": "a0edd4c1:11c9/273a8217",
-    "seeker/normal": "37adf591:f3d/ea00523e",
-    "seeker/hard": "7f2fbfd6:110f/debd240b",
-    "mouse/easy": "cf3b6e7c:ea0/b88265be",
-    "mouse/normal": "4db0d4dc:ea4/a2664f29",
-    "mouse/hard": "41574d18:eaa/835344a4",
+    "seeker/easy": "2d60daac:11d4/273a8217",
+    "seeker/normal": "c55ef966:f48/ea00523e",
+    "seeker/hard": "57d93419:111a/debd240b",
+    "mouse/easy": "4407df3f:eab/b88265be",
+    "mouse/normal": "9ab5745f:eaf/a2664f29",
+    "mouse/hard": "9ca0f309:eb5/835344a4",
   },
 };
 const PINS = PINNED[process.versions.node.split(".")[0]!];

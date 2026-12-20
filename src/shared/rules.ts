@@ -181,6 +181,7 @@ export function endRound(state: RoomState, outcome: Outcome, now: number): void 
     entries,
     coins,
     elapsedMs,
+    ...(r.tier ? { tier: r.tier } : {}),
   };
   state.round = null;
   state.phaseEndsAt = null;

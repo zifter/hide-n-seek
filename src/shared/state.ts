@@ -149,6 +149,8 @@ export interface Results {
   coins: number; // participation coins given to each participant
   /** Actual seeking time in ms, also after an early win (redesign-game-ui D18). */
   elapsedMs?: number;
+  /** The finished round's level tier, kept for the results backdrop (default-grandma-house D5). */
+  tier?: string;
   /** The counters may be incomplete (a restart during the round). */
   statsPartial?: boolean;
 }
