@@ -4,6 +4,11 @@ import { describe, expect, it } from "vitest";
 import { Posture } from "../../src/shared/constants";
 import { mulberry32 } from "../../src/shared/rng";
 import { RoomEngine } from "../../src/worker/engine";
+import { BODY } from "../../src/shared/constants";
+import { compileLevel } from "../../src/shared/level/compile";
+import { HALT } from "../../src/shared/level/halt";
+import { stepWalker, type WalkerState } from "../../src/shared/physics";
+import type { Vec3 } from "../../src/shared/map";
 
 const T0 = 1_000_000;
 
@@ -52,23 +57,108 @@ describe("the halt in rooms", () => {
     expect(mid.belt).toBeDefined();
     t = runTicks(e, t, 6000);
     const end = vol.pos[me]!;
-    expect(end.pos[0]).toBeCloseTo(10.5 - 0.3 - 0.16, 3);
-    expect(end.pos[1]).toBe(0);
+    // Stepped off the west end by the shared walker, onto the floor.
+    expect(end.pos[0]).toBeLessThan(10.5 - 0.16);
+    expect(end.pos[1]).toBeCloseTo(0, 6);
     expect(end.belt).toBeUndefined();
-    // A resumed upload from the rest point is accepted: nothing is credited twice.
-    e.handle(t + 100, me, { v: 2, t: "move", p: [end.pos[0] - 0.2, 0, end.pos[2]], yaw: 0, pitch: 0, posture: Posture.standing });
+    // The client's answer to the belt correction is accepted: nothing is credited twice.
+    e.handle(t + 100, me, { v: 2, t: "move", p: [end.pos[0] - 0.2, 0, end.pos[2]], yaw: 0, pitch: 0, posture: Posture.standing, resync: true });
     const out = e.drain();
     expect(JSON.stringify(out)).not.toContain('"correction"');
   });
 });
 
-describe("the halt's tier S geometry", () => {
-  it("gives nine hiders nine distinct spawn points (the 10-player roster)", () => {
-    const { e } = solo("mouse", 9, 5);
+describe("the halt's tier S spawns", () => {
+  it("gives nine hiders nine distinct points in a forced tier S (the 10-player stress roster)", () => {
+    const e = new RoomEngine({ random: mulberry32(5), forceTier: "S" });
+    e.create("HALT", T0, "th", { level: "halt", setup: { bots: 9, difficulty: "normal", role: "mouse", start: true } });
+    const j = e.join(T0, { v: 2, t: "join", name: "Human", color: 0 }, "tok", "th");
+    if (!j.ok) throw new Error("join failed");
+    e.drain();
     const r = e.state!.round!;
-    const vol = (e as unknown as { vol: { pos: Record<string, { pos: [number, number, number] }> } }).vol;
-    const spots = r.hiderOrder.map((id) => vol.pos[id]!.pos.join(","));
+    expect(r.tier).toBe("S");
     expect(r.hiderOrder).toHaveLength(9);
-    expect(new Set(spots).size).toBe(9);
+    expect(new Set(r.hiderOrder.map((id) => e.vol.pos[id]!.pos.join(","))).size).toBe(9);
+  });
+
+  it("gives a normal tier S roster distinct points", () => {
+    const { e } = solo("mouse", 4, 5);
+    const r = e.state!.round!;
+    expect(r.tier).toBe("S");
+    expect(new Set(r.hiderOrder.map((id) => e.vol.pos[id]!.pos.join(","))).size).toBe(r.hiderOrder.length);
+  });
+});
+
+/** A seeking round on the halt with the human hider placed at `at`, idle on the belt. */
+function riderAt(at: Vec3) {
+  const { e, me } = solo("mouse", 1);
+  let t = runTicks(e, T0, 31_000);
+  expect(e.state!.phase).toBe("seeking");
+  const ps = e.vol.pos[me]!;
+  ps.pos = [...at] as Vec3;
+  ps.at = t;
+  ps.belt = { state: "on", vel: [-0.8, 0], since: t };
+  e.drain();
+  return { e, me, t };
+}
+const corrections = (out: unknown) => JSON.stringify(out).match(/"correction"/g)?.length ?? 0;
+
+describe("belt riders on the server (review of PR #24)", () => {
+  it("never lets a stale upload undo the idle advance: it waits for the client's resync upload", () => {
+    const { e, me, t } = riderAt([15, 0.25, 13.2]);
+    runTicks(e, t, 300);
+    const advanced = e.vol.pos[me]!.pos[0];
+    expect(advanced).toBeLessThan(14.8);
+    // The stale upload from before the correction arrived: ignored, the advance stands.
+    e.handle(t + 301, me, { v: 2, t: "move", p: [15, 0.25, 13.2], yaw: 0, pitch: 0, posture: Posture.standing });
+    expect(e.vol.pos[me]!.pos[0]).toBe(advanced);
+    // The client's answer to the correction is checked from the advanced position.
+    e.handle(t + 340, me, { v: 2, t: "move", p: [advanced - 0.05, 0.25, 13.2], yaw: 0, pitch: 0, posture: Posture.standing, resync: true });
+    expect(e.vol.pos[me]!.pos[0]).toBeCloseTo(advanced - 0.05, 6);
+    expect(e.vol.pos[me]!.syncUntil).toBeUndefined();
+  });
+
+  it("sends a belt correction when the server starts and stops carrying an idle rider", () => {
+    const { e, me, t } = riderAt([11.2, 0.25, 13.2]);
+    let n = 0;
+    let tt = t;
+    for (let i = 0; i < 40; i++) {
+      tt += 100;
+      e.runTimers(tt);
+      e.tick(tt);
+      n += corrections(e.drain());
+    }
+    expect(n).toBe(2);
+    expect(e.vol.pos[me]!.belt).toBeUndefined();
+  });
+
+  it("walks an idle rider off the west lip exactly as the client's walker would", () => {
+    const { e, me, t } = riderAt([10.51, 0.25, 13.2]);
+    runTicks(e, t, 3000);
+    const server = e.vol.pos[me]!.pos;
+    // The client with no input on the compiled map, at 30 Hz.
+    const map = compileLevel(HALT, "S");
+    let s: WalkerState = { pos: [10.51, 0.25, 13.2], vy: 0, posture: Posture.standing, onGround: true };
+    for (let i = 0; i < 90; i++) s = stepWalker(map, BODY.hider, s, { vx: 0, vz: 0, jump: false }, 1 / 30);
+    expect(s.pos[1]).toBeCloseTo(0, 6);
+    expect(server[1]).toBeCloseTo(0, 6);
+    expect(Math.abs(server[0] - s.pos[0])).toBeLessThan(0.05);
+    expect(server[0]).toBeLessThan(10.5 - BODY.hider.radius);
+  });
+
+  it("never holds a rider in a trap, and a held walker is never carried on later", () => {
+    const { e, me, t } = riderAt([15, 0.25, 13.2]);
+    // A legal floor trap beside the belt, within the trigger reach of the rider.
+    e.vol.traps.push({ id: "trapX", pos: [15, 0, 12.85], placedAt: t });
+    e.handle(t + 100, me, { v: 2, t: "move", p: [14.92, 0.25, 13.2], yaw: 0, pitch: 0, posture: Posture.standing });
+    expect(e.vol.heldUntil[me] ?? 0).toBe(0);
+    expect(e.vol.traps).toHaveLength(1);
+    // A walker held while the server still sees it on the belt: no advance during the hold, and no
+    // jump when the hold ends.
+    e.vol.heldUntil[me] = t + 4100;
+    let tt = runTicks(e, t + 100, 4000);
+    expect(e.vol.pos[me]!.pos[0]).toBeCloseTo(14.92, 6);
+    tt = runTicks(e, tt, 400);
+    expect(e.vol.pos[me]!.pos[0]).toBeGreaterThan(14.92 - 0.8 * 0.5 - 0.05);
   });
 });

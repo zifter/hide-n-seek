@@ -6,10 +6,12 @@ import { BODY, MOVE, Posture } from "../../src/shared/constants";
 import { HOUSE, type Box, type GameMap, type Vec3 } from "../../src/shared/map";
 import { beltRestPoint, beltShift, checkMove, nextBeltState, standsOnSomething, type BeltState } from "../../src/shared/movement";
 import { stepWalker, type WalkerState } from "../../src/shared/physics";
+import { compileLevel } from "../../src/shared/level/compile";
+import { HALT } from "../../src/shared/level/halt";
 
 const box = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, vel?: [number, number]): Box => ({ tag: "furniture", min: [x0, y0, z0], max: [x1, y1, z1], ...(vel ? { vel } : {}) });
 // The halt's belt: 6 m x 0.6 m at 0.25 m, 0.8 m/s west, on a floor.
-const map: GameMap = { ...HOUSE, bounds: { min: [-10, -0.5, -10], max: [10, 6, 10] }, boxes: [box(-10, -0.2, -10, 10, 0, 10), box(-3, 0, -0.3, 3, 0.25, 0.3, [-0.8, 0])] };
+const beltMap: GameMap = { ...HOUSE, bounds: { min: [-10, -0.5, -10], max: [10, 6, 10] }, boxes: [box(-10, -0.2, -10, 10, 0, 10), box(-3, 0, -0.3, 3, 0.25, 0.3, [-0.8, 0])] };
 const DT_MS = 100 / 3;
 const R = BODY.hider.radius;
 
@@ -21,17 +23,25 @@ interface Server {
   corrections: number;
 }
 
-/** Runs a client walker with an input per frame; uploads every `every` frames (skipping `lost`). */
-function trace(start: WalkerState, input: (frame: number) => { vx: number; vz?: number; jump?: boolean }, frames: number, opts: { tol?: number; maxSpeed?: number; every?: number; lost?: (upload: number) => boolean } = {}): { server: Server; client: WalkerState } {
+/**
+ * Runs a client walker with an input per frame; uploads every `every` frames (skipping `lost`).
+ * `flush`: the client uploads at once on the frame it boards a belt (game.ts sendMove), as the
+ * real client does since the review of PR #24.
+ */
+function trace(start: WalkerState, input: (frame: number) => { vx: number; vz?: number; jump?: boolean }, frames: number, opts: { tol?: number; maxSpeed?: number; every?: number; lost?: (upload: number) => boolean; flush?: boolean; map?: GameMap } = {}): { server: Server; client: WalkerState } {
+  const map = opts.map ?? beltMap;
   let s = start;
   const server: Server = { pos: [...start.pos] as Vec3, at: 0, tol: opts.tol ?? MOVE.tolerance, corrections: 0 };
   server.belt = nextBeltState(map, undefined, 0, server.pos, 0, R);
   const every = opts.every ?? 3;
   let upload = 0;
+  let carried = !!s.carry;
   for (let f = 1; f <= frames; f++) {
     const i = input(f);
     s = stepWalker(map, BODY.hider, s, { vx: i.vx, vz: i.vz ?? 0, jump: !!i.jump }, DT_MS / 1000);
-    if (f % every !== 0) continue;
+    const boarded = !!s.carry && !carried;
+    carried = !!s.carry;
+    if (f % every !== 0 && !(opts.flush && boarded)) continue;
     upload++;
     if (opts.lost?.(upload)) continue;
     const now = Math.round(f * DT_MS);
@@ -108,14 +118,25 @@ describe("belt credit on the server", () => {
 
   it("ends a launch when the walker lands or after the launch time", () => {
     const launched: BeltState = { state: "launched", vel: [-0.8, 0], since: 0 };
-    expect(nextBeltState(map, launched, 0, [0, 0.9, 1], 500, R)?.state).toBe("launched");
-    expect(nextBeltState(map, launched, 0, [0, 0.9, 1], 1300, R)).toBeUndefined();
-    expect(nextBeltState(map, launched, 0, [0, 0, 1], 500, R)).toBeUndefined();
-    expect(standsOnSomething(map, [0, 0, 1], R)).toBe(true);
+    expect(nextBeltState(beltMap, launched, 0, [0, 0.9, 1], 500, R)?.state).toBe("launched");
+    expect(nextBeltState(beltMap, launched, 0, [0, 0.9, 1], 1300, R)).toBeUndefined();
+    expect(nextBeltState(beltMap, launched, 0, [0, 0, 1], 500, R)).toBeUndefined();
+    expect(standsOnSomething(beltMap, [0, 0, 1], R)).toBe(true);
   });
 
   it("rests a dropped item 0.3 m past the belt's west end, on the floor", () => {
-    expect(beltRestPoint(map, [1, 0.25, 0.1])).toEqual([-3.3, 0, 0.1]);
-    expect(beltRestPoint(map, [1, 0, 1])).toBeNull();
+    expect(beltRestPoint(beltMap, [1, 0.25, 0.1])).toEqual([-3.3, 0, 0.1]);
+    expect(beltRestPoint(beltMap, [1, 0, 1])).toBeNull();
+  });
+
+  it("accepts boarding from the floor and jumping before the next upload, with the boarding flush (review of PR #24)", () => {
+    // Astra's case on the compiled tier S: from the floor east of the belt, run west at full speed,
+    // jump on frame 3 from the belt's east end; the first regular upload is already airborne.
+    const halt = compileLevel(HALT, "S");
+    const run = (flush: boolean) => trace(at(16.65, 0, 13.2), (f) => ({ vx: -MOVE.walkSpeed, jump: f === 3 }), 30, { flush, map: halt });
+    expect(run(true).server.corrections).toBe(0);
+    // Without the flush the server never saw the walker on the belt: the crossing earns no credit
+    // and the move is corrected (the no-credit rule for unseen crossings is kept).
+    expect(run(false).server.corrections).toBeGreaterThan(0);
   });
 });

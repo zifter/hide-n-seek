@@ -6,14 +6,15 @@ import { applyReturns, carriedBy, commitTake, deliverPiece, dropPiece, holeAt, i
 import { BODY, BOTS, CHEESE, ECONOMY, LIMITS, MOVE, NET, PALETTE, Posture, ROOM, ROUND, type ItemKind, type PropKind } from "../shared/constants";
 import { flawSeed } from "../shared/flaw";
 import { tierForRound } from "../shared/level/adapter";
+import type { TierId } from "../shared/level/types";
 import { isLevelId, mapFor } from "../shared/level/levels";
 import { BotDriver, type TimingStage } from "./bots/driver";
 import { disguiseOverlaps, disguiseSamples, settleCharges, settleDisguises, tryDisguise, tryUndisguise, type OtherDisguise } from "../shared/disguise";
 import { dedupeName, hasRoomFor, isValidColor, sanitizeName, takenColors } from "../shared/identity";
 import { capsuleSamples, firstHitFraction, netOrigin, sweep, type SweepTarget } from "../shared/los";
 import { HOUSE, type GameMap, type Vec3 } from "../shared/map";
-import { BELT_IDLE_MS, beltBoxAt, beltRestPoint, beltShift, checkMove, nextBeltState, walkerMaxSpeed } from "../shared/movement";
-import { bodyHeight, forward } from "../shared/physics";
+import { BELT_IDLE_MS, BELT_SYNC_MS, IDLE_STEP_MS, beltBoxAt, beltRestPoint, beltShift, checkMove, nextBeltState, walkerMaxSpeed } from "../shared/movement";
+import { bodyHeight, forward, stepWalker, type WalkerState } from "../shared/physics";
 import { fitPose, normalizePosture } from "../shared/pose";
 import { activeObjects, tryPrank } from "../shared/prank";
 import { CLOSE, r3v, type BotsView, type ClientMsg, type ErrorCode, type RoomView, type ServerMsg } from "../shared/protocol";
@@ -55,6 +56,11 @@ export interface EngineOptions {
    * unset and keep the MVP map for rooms created without a level).
    */
   defaultLevel?: string;
+  /**
+   * Tests and the private stress harness only (add-halt-s-tier 3.2): every round plays this tier,
+   * whatever the player count.
+   */
+  forceTier?: TierId;
 }
 
 /** Per-stage timing totals (add-solo-bots D13 instrumentation). */
@@ -104,6 +110,7 @@ export class RoomEngine {
   private botSettingAt = -Infinity;
   /** Times of recent bot roster changes (at most 10 per minute per room; memory only). */
   private rosterAt: number[] = [];
+  private readonly forceTier: TierId | undefined;
 
   constructor(opts: EngineOptions = {}) {
     this.baseMap = opts.map ?? HOUSE;
@@ -112,6 +119,7 @@ export class RoomEngine {
     this.perf = opts.perf ?? (() => performance.now());
     this.botsEnabled = opts.bots ?? true;
     this.defaultLevel = opts.defaultLevel;
+    this.forceTier = opts.forceTier;
     this.bots = new BotDriver(this);
   }
 
@@ -807,7 +815,7 @@ export class RoomEngine {
     const seed = Math.floor(this.random() * 2 ** 31);
     const res = startRound(s, now, seed);
     if (!res) return;
-    if (s.level) s.round!.tier = tierForRound(s.round!.hiderOrder.length + 1, s.round!.id);
+    if (s.level) s.round!.tier = this.forceTier ?? tierForRound(s.round!.hiderOrder.length + 1, s.round!.id);
     this.clearRoundVolatile();
     this.vol.objects = {};
     this.vol.roomPrankAt = -Infinity;
@@ -850,12 +858,20 @@ export class RoomEngine {
       prev.pitch = msg.pitch;
       return;
     }
+    // After the server carried an idle rider and corrected it, uploads already in flight are stale:
+    // wait for the client's first upload after the correction (marked resync), at most 1 s.
+    if (prev.syncUntil !== undefined) {
+      if (now < prev.syncUntil && !msg.resync) return;
+      delete prev.syncUntil;
+    }
     const held = (this.vol.heldUntil[id] ?? 0) > now;
     if (held) {
-      // Fixed trap anchor: the position never changes while held, only the facing may.
+      // Fixed trap anchor: the position never changes while held, only the facing may. Held time
+      // earns no movement credit afterwards (review of PR #24).
       if (dist3(msg.p, prev.pos) > 0.05) return correct("held");
       prev.yaw = msg.yaw;
       prev.pitch = msg.pitch;
+      prev.at = now;
       return;
     }
     const disguised = role === "hider" && !!h?.disguise;
@@ -890,31 +906,40 @@ export class RoomEngine {
 
   /**
    * A walker standing on a belt whose uploads stopped for more than BELT_IDLE_MS is carried by the
-   * server to the belt's end, where it steps off and stops (add-halt-s-tier D6). The accepted
-   * position and its time move with it, so a resumed upload is checked from there and the same
-   * interval is never credited twice.
+   * server with the shared walker and no input, exactly as a client would be: along the belt, off
+   * its end and onto the floor (add-halt-s-tier D6). The accepted position and its time move with
+   * it, so the same interval is never credited twice. When the carrying starts and when it ends the
+   * rider gets a "belt" correction, and uploads already in flight are ignored until the client's
+   * first upload after it (marked resync), so a stale upload cannot undo the advance.
    */
   private advanceIdleRiders(now: number): void {
     for (const [id, ps] of Object.entries(this.vol.pos)) {
       if (ps.belt?.state !== "on" || (!ps.idle && now - ps.at <= BELT_IDLE_MS)) continue;
-      if ((this.vol.heldUntil[id] ?? 0) > now) continue; // a held walker keeps its trap anchor
-      const box = beltBoxAt(this.map, ps.pos);
-      if (!box) {
-        delete ps.belt;
+      if ((this.vol.heldUntil[id] ?? 0) > now) {
+        ps.at = now; // a held walker keeps its trap anchor, and held time is never carried later
         continue;
       }
-      const role = roleOf(this.state!, id);
-      const r = (role === "seeker" ? BODY.seeker : BODY.hider).radius;
-      const dt = (now - ps.at) / 1000;
-      const next: Vec3 = [ps.pos[0] + ps.belt.vel[0] * dt, ps.pos[1], ps.pos[2] + ps.belt.vel[1] * dt];
-      const over = next[0] < box.min[0] || next[0] > box.max[0] || next[2] < box.min[2] || next[2] > box.max[2];
-      ps.pos = over ? (beltRestPoint(this.map, ps.pos, r) ?? next) : next;
+      const dims = roleOf(this.state!, id) === "seeker" ? BODY.seeker : BODY.hider;
+      let st: WalkerState = { pos: [...ps.pos] as Vec3, vy: 0, posture: Posture.standing, onGround: true, carry: [ps.belt.vel[0], ps.belt.vel[1]] };
+      const steps = Math.max(1, Math.ceil((now - ps.at) / IDLE_STEP_MS));
+      const dt = (now - ps.at) / 1000 / steps;
+      for (let i = 0; i < steps; i++) st = stepWalker(this.map, dims, st, { vx: 0, vz: 0, jump: false }, dt);
+      // Off the end in mid-air: finish the fall now, so the rider rests on the floor.
+      for (let i = 0; i < 60 && !st.onGround; i++) st = stepWalker(this.map, dims, st, { vx: 0, vz: 0, jump: false }, IDLE_STEP_MS / 1000);
+      const started = !ps.idle;
+      ps.pos = st.pos;
       ps.at = now;
-      ps.belt = over ? undefined : { ...ps.belt, since: now };
-      if (ps.belt) ps.idle = true;
-      else {
+      const belt = nextBeltState(this.map, undefined, now, st.pos, now, dims.radius);
+      if (belt) {
+        ps.belt = belt;
+        ps.idle = true;
+      } else {
         delete ps.belt;
         delete ps.idle;
+      }
+      if (started || !belt) {
+        ps.syncUntil = now + BELT_SYNC_MS;
+        this.send(id, { v: 2, t: "correction", p: r3v(ps.pos), yaw: ps.yaw, posture: ps.posture, reason: "belt" });
       }
     }
   }
@@ -1224,6 +1249,9 @@ export class RoomEngine {
     const s = this.state!;
     if (!s.economy || !this.vol.traps.length || s.phase !== "seeking") return;
     const reach = ECONOMY.trapRadius + BODY.hider.radius;
+    // A rider on a belt (or launched from one) is never held: a hold must not start on a moving
+    // surface (add-halt-s-tier D6, review of PR #24).
+    if (this.vol.pos[id]?.belt || beltBoxAt(this.map, to, BODY.hider.radius)) return;
     for (const trap of this.vol.traps) {
       if (Math.abs(trap.pos[1] - to[1]) > 0.5 && Math.abs(trap.pos[1] - from[1]) > 0.5) continue;
       if (segmentPointDist2D(from, to, trap.pos) > reach) continue;

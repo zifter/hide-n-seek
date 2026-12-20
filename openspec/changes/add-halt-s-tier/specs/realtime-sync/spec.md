@@ -25,6 +25,14 @@ end, and SHALL not be credited twice for that time.
 - **WHEN** a mouse steps onto the belt halfway through an upload interval at the normal upload rate
 - **THEN** the difference stays within the movement tolerance and there is no correction
 
+#### Scenario: Boarding and jumping before the next upload
+- **WHEN** a mouse runs from the floor onto the belt and jumps before its next regular upload
+- **THEN** the server accepts every upload without a correction, because the client uploads the moment it boards
+
+#### Scenario: A stale upload after the server carried a rider
+- **WHEN** the server has carried a silent rider along the belt and an upload sent before that arrives
+- **THEN** the server ignores it and keeps the advanced position until the client's answer to the correction
+
 #### Scenario: A rider whose uploads stop
 - **WHEN** a mouse on the belt stops sending positions
 - **THEN** every player sees the mouse carried to the belt's end, and the mouse gets that position when it resumes

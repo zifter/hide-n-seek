@@ -75,6 +75,10 @@ export function walkerMaxSpeed(c: SpeedContext): number {
 
 /** A rider whose uploads stop this long is carried along the belt by the server. */
 export const BELT_IDLE_MS = 250;
+/** After a "belt" correction the server waits this long at most for the client's resync upload. */
+export const BELT_SYNC_MS = 1000;
+/** Step of the server's idle-rider walk (the client's 30 Hz). */
+export const IDLE_STEP_MS = 1000 / 30;
 /** How long a launch from a belt may last: longer than any jump or fall from a belt. */
 export const BELT_LAUNCH_MS = 1200;
 /** Feet within this height above a top face count as standing on it. */
@@ -90,12 +94,19 @@ export interface BeltState {
 type BoxSource = Pick<GameMap, "boxes"> & { grid?: { near(x0: number, z0: number, x1: number, z1: number): Box[] } };
 const nearBoxes = (map: BoxSource, x: number, z: number, r: number): readonly Box[] => (map.grid ? map.grid.near(x - r, z - r, x + r, z + r) : map.boxes);
 
-/** The belt box whose top face carries a walker at pos (centre over it, feet within 5 cm), or null. */
-export function beltBoxAt(map: BoxSource, pos: Vec3): Box | null {
-  for (const b of nearBoxes(map, pos[0], pos[2], 0.05)) {
+/**
+ * The belt box whose top face carries a body at pos: the feet within 5 cm above the top and the
+ * footprint (radius r; 0 for a point such as a trap or a piece of cheese) overlapping it, the same
+ * rule as the shared physics. Null when there is none.
+ */
+export function beltBoxAt(map: BoxSource, pos: Vec3, r = 0): Box | null {
+  for (const b of nearBoxes(map, pos[0], pos[2], r + 0.05)) {
     if (!b.vel) continue;
     if (pos[1] < b.max[1] - 1e-3 || pos[1] > b.max[1] + FEET) continue;
-    if (pos[0] >= b.min[0] && pos[0] <= b.max[0] && pos[2] >= b.min[2] && pos[2] <= b.max[2]) return b;
+    const cx = Math.max(b.min[0], Math.min(pos[0], b.max[0]));
+    const cz = Math.max(b.min[2], Math.min(pos[2], b.max[2]));
+    const d2 = (pos[0] - cx) ** 2 + (pos[2] - cz) ** 2;
+    if (r > 0 ? d2 < r * r : d2 === 0) return b;
   }
   return null;
 }
@@ -120,7 +131,7 @@ export function beltShift(belt: BeltState | undefined, prevAt: number, now: numb
 
 /** The belt state after an accepted position at `now` (prev: the state at the previous one). */
 export function nextBeltState(map: BoxSource, prev: BeltState | undefined, prevAt: number, pos: Vec3, now: number, r: number): BeltState | undefined {
-  const b = beltBoxAt(map, pos);
+  const b = beltBoxAt(map, pos, r);
   if (b) return { state: "on", vel: [b.vel![0], b.vel![1]], since: now };
   if (prev && !standsOnSomething(map, pos, r)) {
     const since = prev.state === "on" ? prevAt : prev.since;
@@ -134,7 +145,7 @@ export function nextBeltState(map: BoxSource, prev: BeltState | undefined, prevA
  * floor the belt stands on. Null when pos is not on a belt.
  */
 export function beltRestPoint(map: BoxSource, pos: Vec3, r = 0): Vec3 | null {
-  const b = beltBoxAt(map, pos);
+  const b = beltBoxAt(map, pos, r);
   if (!b) return null;
   const [vx, vz] = b.vel!;
   const out: Vec3 = [pos[0], b.min[1], pos[2]];

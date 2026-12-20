@@ -129,6 +129,8 @@ export class Game {
   artStatus: number | "failed" | null = null;
   private running = false;
   private hasPosition = false;
+  /** The walker was carried by a belt at the last upload check (boarding flushes an upload). */
+  private wasCarried = false;
   /** Seeded rejoin position applied before answering a resync (realtime-sync). */
   pendingSeed: { p: Vec3; yaw: number; pitch: number; posture: Posture } | null = null;
 
@@ -559,6 +561,9 @@ export class Game {
           this.me.pitch = 0;
         }
         this.hasPosition = true;
+        // The server carried this walker on a belt while it was silent: answer at once, so the
+        // server stops ignoring uploads that were already on their way (add-halt-s-tier D6).
+        if (msg.reason === "belt") this.sendMove(performance.now(), true);
         break;
       case "resync":
         if (this.pendingSeed) {
@@ -752,6 +757,11 @@ export class Game {
     const s = this.me.state;
     const key = moveKey(s.pos, this.me.yaw, this.me.pitch, s.posture);
     if (force) this.uploader.force();
+    // Boarding a belt: upload this position now, so the server sees the walker on the belt before
+    // a jump can carry it on unseen (add-halt-s-tier D6, review of PR #24).
+    const carried = !!s.carry;
+    if (carried && !this.wasCarried) this.uploader.force();
+    this.wasCarried = carried;
     if (!this.hasPosition && !force) return;
     if (this.uploader.shouldSend(now, key)) {
       this.deps.send({ v: 2, t: "move", p: [s.pos[0], s.pos[1], s.pos[2]], yaw: this.me.yaw, pitch: this.me.pitch, posture: s.posture, ...(force ? { resync: true } : {}) });

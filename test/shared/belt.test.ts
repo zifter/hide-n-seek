@@ -22,10 +22,22 @@ function run(s: WalkerState, vx: number, seconds: number, jumpAt: number[] = [],
 }
 
 describe("parcel belt", () => {
-  it("finds the surface under the walker's centre only", () => {
-    expect(supportVelocity(map.boxes, 0, 0, 0.25)).toEqual([-0.8, 0]);
-    expect(supportVelocity(map.boxes, 0, 0.5, 0.25)).toBeNull();
-    expect(supportVelocity(map.boxes, 0, 0, 0)).toBeNull();
+  it("finds a belt under the walker's footprint at its feet (the standing rule)", () => {
+    const r = BODY.hider.radius;
+    expect(supportVelocity(map.boxes, 0, 0, 0.25, r)).toEqual([-0.8, 0]);
+    // Centre off the belt, footprint still on its lip: still carried.
+    expect(supportVelocity(map.boxes, 0, 0.4, 0.25, r)).toEqual([-0.8, 0]);
+    expect(supportVelocity(map.boxes, 0, 0.5, 0.25, r)).toBeNull();
+    expect(supportVelocity(map.boxes, 0, 0, 0, r)).toBeNull();
+  });
+
+  it("carries a standing walker off the west end onto the floor (no stranding on the lip)", () => {
+    // Review of PR #24: from x -2.99 (the belt starts at -3) with no input.
+    const s = run(at(-2.99, 0.25, 0), 0, 2);
+    expect(s.onGround).toBe(true);
+    expect(s.pos[1]).toBeCloseTo(0, 6);
+    expect(s.pos[0]).toBeLessThan(-3 - BODY.hider.radius);
+    expect(s.carry).toBeUndefined();
   });
 
   it("carries a standing walker west at the belt speed", () => {

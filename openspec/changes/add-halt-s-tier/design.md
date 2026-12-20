@@ -186,8 +186,10 @@ It writes only its known outputs. Other files in `maps/` are never touched.
 - **Motion.** Always on, 0.8 m/s west. It is a surface velocity on static boxes: no moving
   collision and no timeline. Scrolling arrows on the belt show the direction.
 - **Physics.**
-  - A walker whose feet are supported by the belt's top face at the start of a step gets the
-    surface velocity added to its own.
+  - A walker standing on the belt gets its surface velocity added to its own. Standing on it uses
+    the same rule as all support: the feet at the top face and the footprint overlapping it. A
+    walker whose centre has passed the end but whose footprint still rests on the lip is carried
+    until it leaves (review of PR #24: the centre rule stranded riders on the west lip).
   - A walker that leaves the belt by a jump or a fall keeps the belt's horizontal velocity (the
     launch velocity) until it lands. A jump on the belt therefore lands where the belt would have
     carried it.
@@ -211,6 +213,11 @@ It writes only its known outputs. Other files in `maps/` are never touched.
     launch velocity lasts until landing.
   - **No credit** if the state at its start was `off`, which includes boarding. Boarding loses at
     most one interval: 0.8 m/s × 100 ms (the upload interval) = 8 cm, within the 0.3 m tolerance.
+  - **The boarding upload.** The client uploads its position at once on the frame it boards a
+    belt, outside the regular 100 ms cadence. The server therefore sees the walker `on` before a
+    jump can carry it onward unseen. Review of PR #24: boarding from the floor and jumping before
+    the next regular upload otherwise left every airborne interval uncredited and was rejected
+    at 500 ms. A crossing the server never saw keeps getting no credit.
   - The landing interval may over-credit by at most the part after touchdown: 8 cm.
 
   Both bounds hold per transition, not per interval, so the tolerance recovers between them. A
@@ -220,24 +227,33 @@ It writes only its known outputs. Other files in `maps/` are never touched.
   - stepping on and off;
   - a full-speed westward run with a jump on the belt through landing, followed by a second jump;
   - the same with the tolerance already used up;
+  - boarding from the floor and jumping before the next regular upload (no correction with the
+    boarding upload; without it, the unseen crossing earns no credit);
   - a jump off the belt onto the floor;
   - a curved path across the belt end;
   - a crossing with both endpoints off (no credit);
   - a 500 ms gap while boarding (a bounded correction);
   - belt speed claimed on the platform (corrected).
 - **Idle riders.**
-  - A human on the belt whose uploads stop for more than 250 ms is advanced by the server, like a
-    dropped item: west at 0.8 m/s to the belt end. Then it steps down onto the floor beyond the
-    end and stops.
+  - A human on the belt whose uploads stop for more than 250 ms is carried by the server with the
+    shared walker and no input, in 30 Hz steps. It goes along the belt, off its end by the same
+    footprint rule and onto the floor, exactly where the client's own walker would come to rest.
   - Each advance moves the walker's accepted position and its time (`prev`, `prevAt`) to the
-    advanced point. The resumed upload is checked from there, with credit only from `prevAt`
-    onward, so no interval is credited twice.
-  - The client gets a correction to the advanced position when it resumes.
+    advanced point, so no interval is credited twice.
+  - **Reconciling the resume.** When the carrying starts and when it ends, the rider gets a
+    `belt` correction. Until the client's first upload after that correction (marked `resync`;
+    the client sends it at once) or for 1 s at most, the server ignores uploads. These were sent
+    before the correction and would otherwise undo the advance within the tolerance.
   - Snapshots, the net and line of sight use the advanced position.
 - **Items and traps.**
   - Cheese dropped on the belt rides it the same way, and rests on the floor 0.3 m past the west
     end.
-  - Mousetraps cannot be placed on the belt, so a hold never starts on it.
+  - Mousetraps cannot be placed on the belt.
+  - A trap never holds a rider: a walker the server holds as `on` or `launched`, or whose position
+    is on a belt, does not trigger a trap even within its reach. Review of PR #24: a floor trap
+    beside the belt held a rider, and the idle advance then released it 3.2 m away.
+  - Held time is never carried or credited afterwards: while held, the accepted time follows the
+    clock.
 - **Validator.**
   - Free-space walks and carries use the belt velocity, so routes west along it are faster.
   - A belt never makes a spot uncatchable: the cat stands on it or on the walkways.

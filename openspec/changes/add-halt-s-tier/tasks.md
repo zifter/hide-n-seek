@@ -16,6 +16,8 @@ Phase 2 of 5. Needs `add-map-choice` (phase 1). The concept and sketches are don
 - [x] 1.4 Belt-aware free-space walks and carries in the validator, the belt in the level hash and its physics in the stamp sources; verify with a broken fixture (a carry that is only within 10 m thanks to the belt is still measured walked) and the stamp test
   - Done: physics walks of nav moves use the shared walker, so they ride the belt; carry routes are free-space metres, which the belt never shortens (no fixture needed: the metric is geometric). The belt is in the level hash (`test/shared/level/halt.test.ts`), and `physics.ts` and `compile.ts` are stamp sources (every map restamped).
 
+- [x] 1.5 Review of PR #24 at 73ab059: the boarding upload (a jump between uploads after boarding is no longer rejected), footprint support on the belt for the client and the server (no stranding on the west lip; idle riders walked by the shared walker), the `belt` correction and resync gate (a stale upload cannot undo an idle advance), no trap holds on riders and no credit for held time, and the 10-player spawn test on a forced tier S; verify `test/shared/belt.test.ts`, `test/shared/belt-check.test.ts`, `test/engine/halt.test.ts`
+
 ## 2. Tier S blockout
 
 - [x] 2.1 `src/shared/level/halt.ts` tier S (zones, instances, 27 spots with the shelf's crate steps, 4 cheese, 2 holes, 12 hider spawns in two zones, nav graph, props), registered private; verify `npm run level:check -- --level halt --tiers S` green within the targets, twelve distinct hider spawns that each stand and get one hider each in a 10-player stress roster, and an eastbound cat path on each belt walkway in the compiled free space, with `stepWalker`, with bot navigation and with touch steering in phone emulation
@@ -30,7 +32,7 @@ Phase 2 of 5. Needs `add-map-choice` (phase 1). The concept and sketches are don
 ## 3. Art, scene and budgets for S
 
 - [ ] 3.1 The S art (D8, the list in `art-needs.md`; 3D artist) with night lighting, the belt arrows and the home cues; verify the art pack checks and `npm run size:check` (the halt pack within its budget)
-- [ ] 3.2 A private stress harness forcing tier S with 10 players for 180 s; phone budget on the Galaxy A52 and the iPhone 11 under it (dressed S); verify the report: 30 fps median or more, fewer than 5% of frames over 50 ms, no stall over 200 ms, memory recorded
+- [ ] 3.2 A private stress harness forcing tier S with 10 players for 180 s (the engine's `forceTier` option exists; the 9-hider spawn test uses it); phone budget on the Galaxy A52 and the iPhone 11 under it (dressed S); verify the report: 30 fps median or more, fewer than 5% of frames over 50 ms, no stall over 200 ms, memory recorded
 - [ ] 3.3 Server and CI budgets; verify the full-loop benchmark on the halt S (onTick p99 under 12 ms) and the CI log (the halt S job under 60 minutes)
 - [ ] 3.4 Playtest S with bots and friends; notes in `docs/playtest.md`; verify: the notes cover camping the corridor, reading the way home on a phone, and the belt
 
