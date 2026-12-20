@@ -19,7 +19,7 @@
       #boot button{font:600 15px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#17130f;background:#f2b53a;border:0;border-radius:10px;padding:12px 22px;cursor:pointer}
     </style>
     <!-- Boot watchdog (build-version-refresh): the splash must never spin forever. Until the app has
-         started (main.ts calls __nooksStarted after its first screen is mounted): a failed app script
+         started (main.ts calls __nooksStarted after its first screen is mounted): a failed entry script
          retries once (only when the marker reads back), then offers a reload; 15 s without a started
          app offers a reload. A startup error (__nooksBootFail) always offers one. Once started, it
          never reloads anything. -->
@@ -59,7 +59,8 @@
         window.__nooksBootFail = function () { started = true; clearTimeout(timer); offer("Что-то пошло не так · Something went wrong"); };
         window.addEventListener("error", function (e) {
           var t = e && e.target;
-          if (!started && t && t.tagName === "SCRIPT") failed();
+          // Only the app's entry module (the first module script with a src); other scripts do not count.
+          if (!started && t && t.tagName === "SCRIPT" && t === document.querySelector('script[type="module"][src]')) failed();
         }, true);
         timer = setTimeout(function () { if (!started && boot()) offer("Долго грузится · Taking long"); }, 15000);
       })();

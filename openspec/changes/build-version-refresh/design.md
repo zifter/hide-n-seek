@@ -41,14 +41,17 @@ Production report of 2026-12-20: the first load right after a deploy hung on the
 Loading") until a manual reload. The splash used to be removed by the app's first route, so a failed
 app bundle (for example a request answered 404 while a deploy propagates) left it spinning with no
 way out. An inline watchdog in `index.html` (before the bundle) now guards the start:
-- until the app has started, a failed app script reloads once by itself, but only when its marker
+- until the app has started, a failed entry script (the first module script with a src; other
+  scripts do not count) reloads once by itself, but only when its marker
   (`nooks:bootRetry`) reads back from sessionStorage; otherwise, and after that one retry, it shows
   "Не загрузилось · Failed to load" with a reload button;
 - if the app has not started after 15 s, it shows a reload button and keeps loading underneath;
 - a failed stylesheet never reloads (the app still starts);
-- `main.ts` removes the splash only after the first screen is mounted, then calls `__nooksStarted`:
+- `main.ts` removes the splash only after the first screen is mounted (`App.route()` resolves then; a
+  room link mounts after its lookup, and a stalled lookup keeps the splash, whose timer offers a
+  reload), then calls `__nooksStarted`:
   from then on the watchdog never reloads anything and its timer is cleared;
-- a startup error calls `__nooksBootFail`, which shows the reload button, recreating the splash if it
+- a startup error, also one while a room link mounts (the route promise rejects), calls `__nooksBootFail`, which shows the reload button, recreating the splash if it
   is already gone.
 The local repro over a throttled cold cache did not hang. The failure paths are tested in real
 browsers (Chromium and WebKit) on the production build (`test/ui/boot.spec.ts`).

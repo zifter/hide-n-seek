@@ -104,15 +104,20 @@ export class App {
     p.append(h("span", { text: t("version.new") }), h("button", { type: "button", class: "secondary", text: t("version.reload"), onclick: () => this.version.reloadNow() }));
   }
 
-  route(error?: string): void {
+  /**
+   * Shows the screen for the URL. Resolves when its first screen is mounted (a room link mounts
+   * after its lookup), rejects if mounting fails, so the start-up can wait for it (boot watchdog).
+   */
+  route(error?: string): Promise<void> {
     this.cleanup?.();
     this.cleanup = null;
     this.router.clear();
     clear(this.root);
     const m = DEEP_LINK_PATH.exec(location.pathname);
     const code = m ? normalizeRoomCode(m[1]!) : null;
-    if (code) void this.openRoom(code);
-    else this.showStart(error);
+    if (code) return this.openRoom(code);
+    this.showStart(error);
+    return Promise.resolve();
   }
 
   private go(path: string): void {

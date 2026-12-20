@@ -23,6 +23,7 @@ beforeEach(() => {
   }) as typeof window.addEventListener;
   vi.useFakeTimers();
   sessionStorage.clear();
+  document.head.querySelectorAll("script").forEach((x) => x.remove());
   document.body.innerHTML = bootHtml + '<div id="app"></div>';
   reload = vi.fn();
   Object.defineProperty(window, "location", { configurable: true, value: { ...window.location, reload } });
@@ -37,9 +38,15 @@ afterEach(() => {
 });
 
 const boot = () => document.getElementById("boot");
+/** The app's entry: the first module script with a src (as in the built index.html). */
 const failScript = () => {
-  const s = document.createElement("script");
-  document.head.appendChild(s);
+  let s = document.querySelector<HTMLScriptElement>('script[type="module"][src]');
+  if (!s) {
+    s = document.createElement("script");
+    s.type = "module";
+    s.setAttribute("src", "/assets/index-test.js");
+    document.head.appendChild(s);
+  }
   s.dispatchEvent(new Event("error"));
 };
 
@@ -78,6 +85,19 @@ describe("boot watchdog (build-version-refresh)", () => {
     vi.advanceTimersByTime(20_000);
     expect(reload).not.toHaveBeenCalled();
     expect(boot()).toBeNull();
+  });
+
+  it("an unrelated script failing never reloads (only the entry module counts)", () => {
+    failScript(); // makes sure an entry exists, then reset the retry marker
+    sessionStorage.clear();
+    reload.mockClear();
+    vi.clearAllTimers();
+    const other = document.createElement("script");
+    other.setAttribute("src", "/missing.js");
+    document.body.appendChild(other);
+    other.dispatchEvent(new Event("error"));
+    vi.advanceTimersByTime(2_000);
+    expect(reload).not.toHaveBeenCalled();
   });
 
   it("a failed stylesheet never reloads (the app still starts without it)", () => {
