@@ -54,6 +54,33 @@ export const MOVE = {
   maxFallSpeed: 20,
   /** Client upload cap. */
   uploadIntervalMs: 100,
+  /** Highest rise above the last ground a jump can reach, with slack (0.705 m in theory). */
+  maxRise: 0.8,
+} as const;
+
+export const ROUND = {
+  hidingMs: 30_000,
+  /** Results stay this long before the next round starts by itself in a room with bots (owner rule). */
+  resultsWithBotsMs: 6_000,
+  snapshotIntervalMs: 100,
+  /** Positions are written to storage this often during a round (cold restart recovery). */
+  checkpointMs: 5_000,
+  checkpointMaxAgeMs: 15_000,
+} as const;
+
+/** Seeking length for the players in the round: 100 s for 2-3, 110 s for 4, rising evenly to 210 s for 10. */
+export function seekingMsFor(playersInRound: number): number {
+  const n = Math.max(2, Math.min(10, Math.floor(playersInRound)));
+  if (n <= 3) return 100_000;
+  return Math.round(110_000 + ((n - 4) * 100_000) / 6);
+}
+
+export const SCORE = {
+  /** Survival: 1 point per full sixth of the seeking phase. */
+  survivalSixths: 6,
+  survivalBonus: 2,
+  perCatch: 3,
+  allCaughtBonus: 2,
 } as const;
 
 /** The net (spec seeker-tagging). */
@@ -71,3 +98,17 @@ export const NET = {
   /** Net origin height as a fraction of the cat's height (chest). */
   chestFraction: 0.7,
 } as const;
+
+export const BOTS = {
+  maxBots: 9,
+  defaultBots: 5,
+  /** Bots that keep playing the current round after giving their place to a late joiner, at most. */
+  maxReserved: 3,
+  /** The host may change bot settings once per this interval. */
+  settingsIntervalMs: 2_000,
+  /** Bot roster changes (adding or removing bots) a room accepts per minute. */
+  rosterChangesPerMinute: 10,
+} as const;
+
+/** Incoming WebSocket messages per connection per second before it is closed (spec game-hosting). */
+export const MESSAGE_RATE_LIMIT = 30;

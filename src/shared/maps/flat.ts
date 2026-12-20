@@ -92,7 +92,8 @@ m.piece("washer", "flat/washer", "large", [8.6, 0, 9.7], 2, 0xdedede, [[-0.3, 0,
 export const FLAT: MapDef = {
   id: "flat",
   version: 1,
-  bounds: { min: [0, -1, 0], max: [W, H, D] },
+  // The bottom of the bounds is the floor: nothing walks or falls below it.
+  bounds: { min: [0, 0, 0], max: [W, H, D] },
   boxes: m.boxes,
   placements: m.placements,
   rooms: [

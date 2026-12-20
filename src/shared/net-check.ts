@@ -1,0 +1,67 @@
+// The net's swept volume and the line-of-sight rule (spec seeker-tagging), shared by the room server
+// and the bots.
+import { BODY, NET } from "./constants";
+import type { Box, Vec3 } from "./geom";
+import { lineOfSight } from "./los";
+
+/** Net origin: on the cat's body axis at chest height, never in front of the body. */
+export function netOrigin(feet: Vec3): Vec3 {
+  return [feet[0], feet[1] + BODY.cat.height * NET.chestFraction, feet[2]];
+}
+
+/** Five sample points of a mouse's body: head, centre, left, right (seen from `from`) and feet. */
+export function mouseSamples(feet: Vec3, from: Vec3): Vec3[] {
+  const r = BODY.mouse.radius * 0.9;
+  const h = BODY.mouse.height;
+  let dx = feet[0] - from[0];
+  let dz = feet[2] - from[2];
+  const d = Math.hypot(dx, dz) || 1;
+  dx /= d;
+  dz /= d;
+  // Perpendicular in the ground plane.
+  const px = -dz * r;
+  const pz = dx * r;
+  const mid = feet[1] + h / 2;
+  return [
+    [feet[0], feet[1] + h * 0.9, feet[2]],
+    [feet[0], mid, feet[2]],
+    [feet[0] + px, mid, feet[2] + pz],
+    [feet[0] - px, mid, feet[2] - pz],
+    [feet[0], feet[1] + 0.03, feet[2]],
+  ];
+}
+
+/** Whether a point is inside the swept volume of a swing from `cat` facing `yaw`, with tolerances. */
+export function inSweep(cat: Vec3, yaw: number, p: Vec3, tolerant: boolean): boolean {
+  const reach = NET.reach + (tolerant ? NET.reachTolerance : 0) + BODY.mouse.radius;
+  const half = ((NET.halfAngleDeg + (tolerant ? NET.angleToleranceDeg : 0)) * Math.PI) / 180;
+  const dx = p[0] - cat[0];
+  const dz = p[2] - cat[2];
+  const dy = p[1] - cat[1];
+  if (dy < NET.heightMin || dy > NET.heightMax) return false;
+  const dist = Math.hypot(dx, dz);
+  if (dist > reach) return false;
+  if (dist < BODY.cat.radius + BODY.mouse.radius) return true;
+  const fx = Math.sin(yaw);
+  const fz = Math.cos(yaw);
+  const cos = (dx * fx + dz * fz) / dist;
+  // A body point within a mouse radius of the cone's edge still counts.
+  const widen = Math.asin(Math.min(1, BODY.mouse.radius / dist));
+  return Math.acos(Math.max(-1, Math.min(1, cos))) <= half + widen;
+}
+
+/**
+ * Whether a swing catches a mouse standing at `mouse`: some sample point of its body is in the
+ * swept volume and seen from the net origin past the map boxes.
+ */
+export function swingCatches(cat: Vec3, yaw: number, mouse: Vec3, boxes: readonly Box[], tolerant = true): boolean {
+  const origin = netOrigin(cat);
+  for (const s of mouseSamples(mouse, cat)) if (inSweep(cat, yaw, s, tolerant) && lineOfSight(origin, s, boxes)) return true;
+  return false;
+}
+
+/** Points for a hider: one per full sixth of seeking survived, plus the bonus for surviving it all. */
+export function survivalPoints(survivedMs: number, seekingMs: number, survivedToEnd: boolean): number {
+  const sixths = Math.min(6, Math.floor((survivedMs * 6) / seekingMs + 1e-9));
+  return sixths + (survivedToEnd ? 2 : 0);
+}

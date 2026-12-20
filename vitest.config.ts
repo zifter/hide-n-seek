@@ -8,7 +8,7 @@ export default defineConfig({
         test: {
           name: "shared",
           environment: "node",
-          include: ["test/shared/**/*.test.ts", "test/client/**/*.test.ts"],
+          include: ["test/shared/**/*.test.ts", "test/client/**/*.test.ts", "test/engine/**/*.test.ts"],
         },
       },
       {

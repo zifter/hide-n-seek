@@ -1,0 +1,172 @@
+// The room protocol: versioned JSON over one WebSocket per player (spec realtime-sync). Times are
+// server milliseconds; clients show deadlines relative to the server clock they learn from `now`.
+import type { Vec3 } from "./geom";
+
+export type Phase = "lobby" | "hiding" | "seeking" | "results";
+export type Role = "seeker" | "hider" | "ghost" | "spectator" | "none";
+export type Difficulty = "easy" | "normal" | "hard";
+/** Who seeks: take turns (default), always the host, never the host. */
+export type SeekerMode = "turns" | "host" | "notHost";
+export type SoloRole = "seeker" | "mouse" | "turns";
+
+export interface SoloSettings {
+  role: SoloRole;
+  bots: number;
+  difficulty: Difficulty;
+}
+
+export interface PlayerView {
+  id: string;
+  name: string;
+  color: number;
+  bot: boolean;
+  /** Bot names are localized on the client: an index into the bot name table. */
+  botName?: number;
+  host: boolean;
+  connected: boolean;
+  role: Role;
+  score: number;
+}
+
+/** seeker / hiders win; aborted: the cat left; empty: nobody left in play; cold: lost to a restart. */
+export type Outcome = "seeker" | "hiders" | "aborted" | "empty" | "cold";
+
+export interface ResultLine {
+  id: string;
+  /** Who it was, kept for players who left before the results. */
+  name: string;
+  botName?: number;
+  color: number;
+  round: number;
+  total: number;
+  /** Seeking time when caught or when they left (forfeit), ms; null if never. */
+  caughtAt: number | null;
+  forfeited: boolean;
+  role: "seeker" | "hider";
+}
+
+export interface Results {
+  round: number;
+  outcome: Outcome;
+  lines: ResultLine[];
+  /** When the next round starts by itself (rooms with bots), server ms. */
+  autoNextAt: number | null;
+}
+
+export interface RoomSettings {
+  bots: number;
+  difficulty: Difficulty;
+  botsSeek: boolean;
+  seekerMode: SeekerMode;
+  solo: boolean;
+}
+
+export interface RoomView {
+  code: string;
+  phase: Phase;
+  round: number;
+  /** Phase deadline, server ms; null in the lobby and results without auto start. */
+  deadline: number | null;
+  /** Length of the seeking phase of the current round, ms. */
+  seekingMs: number;
+  players: PlayerView[];
+  settings: RoomSettings;
+  results: Results | null;
+}
+
+/** A player's movement state in snapshots. */
+export interface PlayerState {
+  id: string;
+  pos: Vec3;
+  yaw: number;
+  air: boolean;
+}
+
+// ---- Client → server -------------------------------------------------------------------------
+
+export type ClientMsg =
+  | { t: "join"; v: number; name: string; color: number; token?: string; ticket?: string }
+  | { t: "move"; pos: Vec3; yaw: number; air: boolean }
+  | { t: "swing"; yaw: number }
+  | { t: "start" }
+  | { t: "toLobby" }
+  | { t: "settings"; bots?: number; difficulty?: Difficulty; botsSeek?: boolean; seekerMode?: SeekerMode }
+  | { t: "soloNext"; solo: SoloSettings };
+
+// ---- Server → client -------------------------------------------------------------------------
+
+export type ServerMsg =
+  | { t: "welcome"; you: string; token: string; now: number; room: RoomView; states: PlayerState[] }
+  | { t: "room"; now: number; room: RoomView }
+  | { t: "snap"; now: number; states: PlayerState[] }
+  | { t: "swing"; id: string; yaw: number }
+  | { t: "catch"; ids: string[]; by: string; left: number; pos?: Vec3 }
+  | { t: "correct"; pos: Vec3; yaw?: number }
+  /** Send your current movement state now, even when standing still (after a rejoin or a wake). */
+  | { t: "resync" }
+  | { t: "error"; code: JoinError | "not_allowed" | "bad_request" | "rate_limited"; taken?: number[] }
+  | { t: "notice"; code: string; params?: Record<string, string | number> };
+
+export type JoinError = "full" | "color_taken" | "bad_name" | "bad_color" | "no_room";
+
+/** WebSocket close codes the client acts on. */
+export const CLOSE = {
+  /** The player opened the game in another tab. */
+  replaced: 4001,
+  /** Old protocol: reload the page. */
+  reload: 4002,
+  roomGone: 4003,
+  rateLimited: 4004,
+  rejected: 4005,
+} as const;
+
+/** Parses one client message, or null if it is malformed. Never trusts the shape. */
+export function parseClientMsg(raw: string): ClientMsg | null {
+  let m: unknown;
+  try {
+    m = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (!m || typeof m !== "object") return null;
+  const o = m as Record<string, unknown>;
+  const num = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
+  const vec = (x: unknown): x is Vec3 => Array.isArray(x) && x.length === 3 && x.every(num);
+  const diff = (x: unknown): x is Difficulty => x === "easy" || x === "normal" || x === "hard";
+  switch (o.t) {
+    case "join":
+      if (!num(o.v) || typeof o.name !== "string" || !num(o.color)) return null;
+      return { t: "join", v: o.v, name: o.name.slice(0, 64), color: o.color, ...(typeof o.token === "string" ? { token: o.token.slice(0, 64) } : {}), ...(typeof o.ticket === "string" ? { ticket: o.ticket.slice(0, 64) } : {}) };
+    case "move":
+      return vec(o.pos) && num(o.yaw) ? { t: "move", pos: o.pos, yaw: o.yaw, air: o.air === true } : null;
+    case "swing":
+      return num(o.yaw) ? { t: "swing", yaw: o.yaw } : null;
+    case "start":
+    case "toLobby":
+      return { t: o.t };
+    case "settings": {
+      const out: ClientMsg & { t: "settings" } = { t: "settings" };
+      if (num(o.bots)) out.bots = Math.floor(o.bots);
+      if (diff(o.difficulty)) out.difficulty = o.difficulty;
+      if (typeof o.botsSeek === "boolean") out.botsSeek = o.botsSeek;
+      if (o.seekerMode === "turns" || o.seekerMode === "host" || o.seekerMode === "notHost") out.seekerMode = o.seekerMode;
+      return out;
+    }
+    case "soloNext": {
+      const s = parseSolo(o.solo);
+      return s ? { t: "soloNext", solo: s } : null;
+    }
+    default:
+      return null;
+  }
+}
+
+/** Parses solo settings (1-9 bots), or null. */
+export function parseSolo(x: unknown): SoloSettings | null {
+  if (!x || typeof x !== "object") return null;
+  const o = x as Record<string, unknown>;
+  const role = o.role === "seeker" || o.role === "mouse" || o.role === "turns" ? o.role : null;
+  const bots = typeof o.bots === "number" && Number.isInteger(o.bots) && o.bots >= 1 && o.bots <= 9 ? o.bots : null;
+  const difficulty = o.difficulty === undefined ? "normal" : o.difficulty === "easy" || o.difficulty === "normal" || o.difficulty === "hard" ? o.difficulty : null;
+  return role && bots !== null && difficulty ? { role, bots, difficulty } : null;
+}

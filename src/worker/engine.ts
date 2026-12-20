@@ -1,0 +1,1029 @@
+// The room engine (specs game-rooms, round-lifecycle, seeker-tagging, realtime-sync): pure game
+// state and rules with explicit timestamps, no I/O. The Room Durable Object feeds it connections,
+// messages and the clock, and sends what it puts in the outbox. Bots are players without a
+// connection; their brains drive them through the same paths as humans (rebuild-on-babylon D8).
+import { BOTS, BODY, MOVE, NET, PALETTE, PROTOCOL_VERSION, ROOM, ROUND, SCORE, seekingMsFor } from "../shared/constants";
+import type { Vec3 } from "../shared/geom";
+import { dedupeName, isValidColor, sanitizeName } from "../shared/identity";
+import type { MapDef } from "../shared/maps/types";
+import { swingCatches, survivalPoints } from "../shared/net-check";
+import { bodyBlocked, step, supportBelow, type Body } from "../shared/physics";
+import type { ClientMsg, Outcome, Phase, PlayerState, PlayerView, ResultLine, Results, Role, RoomSettings, RoomView, ServerMsg, SoloSettings } from "../shared/protocol";
+import { CLOSE } from "../shared/protocol";
+
+export interface Player {
+  id: string;
+  name: string;
+  color: number;
+  bot: boolean;
+  /** Bot name index (1-12), localized on the client. */
+  botName?: number;
+  /** Reconnect token (humans). */
+  token: string;
+  joinOrder: number;
+  /** The current connection, null while offline. */
+  conn: string | null;
+  graceUntil: number | null;
+  /** Left the room (grace expired) during a round; removed when the round is over. */
+  left: boolean;
+  /** A bot that gave its place to this human and leaves once the round is scored. */
+  reservedFor: string | null;
+  role: Role;
+  /** Seeking time when caught or when they forfeited, ms. */
+  caughtAt: number | null;
+  forfeited: boolean;
+  score: number;
+  seeks: number;
+  pos: Vec3;
+  yaw: number;
+  air: boolean;
+  lastMoveAt: number;
+  /** Horizontal movement budget, m: refills with time at the body's speed, capped. */
+  budget: number;
+  /** Feet height of the last accepted grounded position (the jump limit counts from it). */
+  groundY: number;
+  /** When the last accepted grounded position was taken (airborne time counts from it), ms. */
+  groundAt: number;
+  /** The server landed this body: airborne uploads are refused until it reports standing. */
+  landedByServer?: boolean;
+  /** A swing in wind-up, resolved at `at` with the latest accepted facing. */
+  swing: { at: number } | null;
+  nextSwingAt: number;
+}
+
+export interface RoomState {
+  code: string;
+  createdAt: number;
+  ticket: string | null;
+  ticketUsed: boolean;
+  phase: Phase;
+  round: number;
+  deadline: number | null;
+  seekingMs: number;
+  seekingStartedAt: number | null;
+  /** Hiders at the start of the round (for the all-caught bonus). */
+  hidersAtStart: number;
+  hostId: string | null;
+  players: Player[];
+  settings: RoomSettings;
+  results: Results | null;
+  nextJoin: number;
+  nextBot: number;
+  /** Solo settings applied when the creator joins (spec solo-play, atomic setup). */
+  pendingSolo: SoloSettings | null;
+  everJoined: boolean;
+  /** When a room with no humans left is deleted (spec game-rooms, room expiry). */
+  emptyUntil: number | null;
+  /** Last position checkpoint, ms. */
+  checkpointAt: number;
+  lastSettingsAt: number;
+  /** When a human last disconnected (the empty-room expiry counts from it), ms. */
+  lastDisconnectAt?: number | null;
+  /** Times of bot roster changes in the last minute (at most ten, spec game-rooms). */
+  rosterChanges?: number[];
+}
+
+export type Out = { to: "all" | string[]; msg: ServerMsg } | { close: string; code: number; reason: string };
+
+export interface JoinResult {
+  ok: boolean;
+  playerId?: string;
+}
+
+export interface EngineOptions {
+  /** Bots allowed by the Worker (BOTS_ENABLED). */
+  botsEnabled: boolean;
+  random?: () => string;
+}
+
+const DEFAULT_SETTINGS: RoomSettings = { bots: 0, difficulty: "normal", botsSeek: false, seekerMode: "turns", solo: false };
+
+/** Deterministic small hash for seeds and shuffles. */
+export function hash(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+
+function shuffled<T>(arr: readonly T[], seed: number): T[] {
+  const out = [...arr];
+  let x = seed || 1;
+  for (let i = out.length - 1; i > 0; i--) {
+    x = (Math.imul(x, 1664525) + 1013904223) >>> 0;
+    const j = x % (i + 1);
+    [out[i], out[j]] = [out[j]!, out[i]!];
+  }
+  return out;
+}
+
+/** Spacing of the swept-body samples between two uploaded positions, m. */
+const SWEEP_STEP = 0.05;
+/**
+ * When a body that stood at `groundY` (last accepted at `lastMoveAt`) and is airborne at height `y`
+ * now took off: from the shared jump (rising branch) or, below the ground it left, from a fall from
+ * rest. Standing still sends nothing, so the last accepted move may be much older.
+ */
+export function takeoffTime(lastMoveAt: number, now: number, y: number, groundY: number): number {
+  const h = y - groundY;
+  const v = MOVE.jumpSpeed;
+  const g = MOVE.gravity;
+  let t: number;
+  if (h >= 0) t = h >= (v * v) / (2 * g) ? v / g : (v - Math.sqrt(Math.max(0, v * v - 2 * g * h))) / g;
+  else t = Math.sqrt((-2 * h) / g);
+  return Math.max(lastMoveAt, now - t * 1000);
+}
+
+/**
+ * No flight on the flat lasts this long (a jump plus the longest fall is about 1.2 s): a body
+ * airborne longer, silent or refused, lands where the server's own fall puts it, ms.
+ */
+const MAX_FLIGHT_MS = 1500;
+
+/** How long a jump may still rise, s (it peaks at jumpSpeed / gravity = 0.31 s), with slack. */
+const AIR_RISE_S = 0.4;
+
+export class RoomEngine {
+  out: Out[] = [];
+  /** Set when state worth persisting changed. */
+  dirty = false;
+  /** The room is over (never joined, or empty for the expiry time): the DO deletes its storage. */
+  expired = false;
+  readonly botsEnabled: boolean;
+  private readonly random: () => string;
+
+  constructor(
+    public state: RoomState,
+    readonly map: MapDef,
+    opts: EngineOptions = { botsEnabled: true },
+  ) {
+    this.botsEnabled = opts.botsEnabled;
+    this.random = opts.random ?? (() => crypto.randomUUID());
+  }
+
+  static create(code: string, ticket: string, now: number, map: MapDef, solo: SoloSettings | null = null, opts?: EngineOptions): RoomEngine {
+    return new RoomEngine(
+      {
+        code,
+        createdAt: now,
+        ticket,
+        ticketUsed: false,
+        phase: "lobby",
+        round: 0,
+        deadline: null,
+        seekingMs: 0,
+        seekingStartedAt: null,
+        hidersAtStart: 0,
+        hostId: null,
+        players: [],
+        settings: { ...DEFAULT_SETTINGS, solo: !!solo },
+        results: null,
+        nextJoin: 1,
+        nextBot: 1,
+        pendingSolo: solo,
+        everJoined: false,
+        emptyUntil: null,
+        checkpointAt: now,
+        lastSettingsAt: 0,
+      },
+      map,
+      opts,
+    );
+  }
+
+  // ---- Queries -------------------------------------------------------------------------------
+
+  get players(): Player[] {
+    return this.state.players;
+  }
+
+  player(id: string): Player | undefined {
+    return this.state.players.find((p) => p.id === id);
+  }
+
+  humans(): Player[] {
+    return this.players.filter((p) => !p.bot && !p.left);
+  }
+
+  connectedHumans(): Player[] {
+    return this.humans().filter((p) => p.conn !== null);
+  }
+
+  bots(): Player[] {
+    return this.players.filter((p) => p.bot);
+  }
+
+  inRound(): boolean {
+    return this.state.phase === "hiding" || this.state.phase === "seeking";
+  }
+
+  /** Hiders still in play: not caught, not forfeited (connected or in grace). */
+  hidersInPlay(): Player[] {
+    return this.players.filter((p) => p.role === "hider" && !p.forfeited);
+  }
+
+  seeker(): Player | undefined {
+    return this.players.find((p) => p.role === "seeker");
+  }
+
+  /** Lookup answer (spec game-hosting): colours held by humans are the taken ones; bots move off. */
+  lookup(): { exists: boolean; phase: Phase; playerCount: number; takenColors: number[] } {
+    const live = this.players.filter((p) => !p.left && !p.reservedFor);
+    return { exists: true, phase: this.state.phase, playerCount: live.length, takenColors: this.humanColors() };
+  }
+
+  private humanColors(): number[] {
+    return [...new Set(this.humans().map((p) => p.color))].sort((a, b) => a - b);
+  }
+
+  private ticketLive(now: number): boolean {
+    return !!this.state.ticket && !this.state.ticketUsed && now < this.state.createdAt + ROOM.hostTicketMs;
+  }
+
+  // ---- Views ---------------------------------------------------------------------------------
+
+  view(): RoomView {
+    const s = this.state;
+    return {
+      code: s.code,
+      phase: s.phase,
+      round: s.round,
+      deadline: s.deadline,
+      seekingMs: s.seekingMs,
+      players: this.players
+        .filter((p) => !p.left)
+        .map((p): PlayerView => ({
+          id: p.id,
+          name: p.name,
+          color: p.color,
+          bot: p.bot,
+          ...(p.botName ? { botName: p.botName } : {}),
+          host: p.id === s.hostId,
+          connected: p.bot || p.conn !== null,
+          role: p.role,
+          score: p.score,
+        })),
+      settings: { ...s.settings },
+      results: s.results,
+    };
+  }
+
+  /** Whether `viewer` may see the state of `target` now (spec realtime-sync, role-based visibility). */
+  canSee(viewer: Player, target: Player): boolean {
+    if (viewer.id === target.id) return false;
+    const phase = this.state.phase;
+    if (phase !== "hiding" && phase !== "seeking") return false;
+    if (target.left || target.role === "none" || target.role === "spectator") return false;
+    if (viewer.role === "ghost") return true;
+    if (viewer.role === "spectator" || viewer.role === "none") return target.role === "seeker";
+    if (target.role === "ghost") return false;
+    if (viewer.role === "seeker" && phase === "hiding") return false;
+    return true;
+  }
+
+  statesFor(viewer: Player): PlayerState[] {
+    return this.players.filter((t) => this.canSee(viewer, t)).map((t) => ({ id: t.id, pos: t.pos, yaw: t.yaw, air: t.air }));
+  }
+
+  private sendRoom(now: number): void {
+    this.out.push({ to: "all", msg: { t: "room", now, room: this.view() } });
+  }
+
+  private notice(code: string, params?: Record<string, string | number>): void {
+    this.out.push({ to: "all", msg: { t: "notice", code, ...(params ? { params } : {}) } });
+  }
+
+  private toPlayer(p: Player, msg: ServerMsg): void {
+    if (!p.bot && p.conn) this.out.push({ to: [p.conn], msg });
+  }
+
+  // ---- Connections ---------------------------------------------------------------------------
+
+  /**
+   * A join on connection `conn`. A valid token takes the player's slot back (closing an older
+   * connection as replaced); a valid unused ticket makes the joiner host.
+   */
+  join(conn: string, msg: ClientMsg & { t: "join" }, now: number): JoinResult {
+    this.advance(now);
+    const s = this.state;
+    if (msg.v !== PROTOCOL_VERSION) {
+      this.out.push({ close: conn, code: CLOSE.reload, reason: "reload" });
+      return { ok: false };
+    }
+    const reject = (code: "full" | "color_taken" | "bad_name" | "bad_color") => {
+      this.out.push({ to: [conn], msg: { t: "error", code, ...(code === "color_taken" ? { taken: this.humanColors() } : {}) } });
+      return { ok: false };
+    };
+    // Rejoin with a token.
+    const back = msg.token ? this.players.find((p) => !p.bot && !p.left && p.token === msg.token) : undefined;
+    if (back) {
+      if (back.conn && back.conn !== conn) this.out.push({ close: back.conn, code: CLOSE.replaced, reason: "replaced" });
+      back.conn = conn;
+      back.graceUntil = null;
+      s.emptyUntil = null;
+      if (!s.hostId && !this.ticketLive(now)) s.hostId = back.id;
+      this.dirty = true;
+      this.welcome(back, conn, now);
+      if (this.inRound() && (back.role === "seeker" || back.role === "hider" || back.role === "ghost")) {
+        // The rejoining client starts from its last accepted pose, then reports where it is.
+        this.toPlayer(back, { t: "correct", pos: back.pos, yaw: back.yaw });
+        this.toPlayer(back, { t: "resync" });
+      }
+      this.sendRoom(now);
+      return { ok: true, playerId: back.id };
+    }
+    const name = sanitizeName(msg.name);
+    if (!name) return reject("bad_name");
+    if (!isValidColor(msg.color)) return reject("bad_color");
+    // Validate everything before changing anything.
+    const withTicket = !!msg.ticket && msg.ticket === s.ticket && this.ticketLive(now);
+    if (this.humans().some((p) => p.color === msg.color)) return reject("color_taken");
+    const seated = this.players.filter((p) => !p.left && !p.reservedFor);
+    const reserved = this.ticketLive(now) && !withTicket ? 1 : 0;
+    let botOut: Player | null = null;
+    if (seated.length + reserved >= ROOM.maxPlayers) {
+      // A bot gives up its place to a human (spec solo-play): the newest bot leaves; during a round
+      // it is reserved and leaves once the round is scored.
+      botOut = [...seated].reverse().find((p) => p.bot) ?? null;
+      if (!botOut) return reject("full");
+      if (this.inRound() && this.bots().filter((b) => b.reservedFor).length >= BOTS.maxReserved) return reject("full");
+    }
+    const id = `p${s.nextJoin}`;
+    if (botOut) {
+      if (this.inRound()) botOut.reservedFor = id;
+      else this.removePlayer(botOut);
+    }
+    // A bot holding the colour moves to a free one.
+    for (const b of this.bots()) if (b.color === msg.color) b.color = this.freeColor(b.color, msg.color);
+    const p = this.newPlayer(id, now);
+    p.name = dedupeName(name, this.humans().map((x) => x.name));
+    p.color = msg.color;
+    p.token = this.random();
+    p.joinOrder = s.nextJoin++;
+    p.conn = conn;
+    s.players.push(p);
+    s.everJoined = true;
+    s.emptyUntil = null;
+    if (withTicket) {
+      s.ticketUsed = true;
+      s.hostId = p.id;
+    } else if (!s.hostId && !this.ticketLive(now)) s.hostId = p.id;
+    this.dirty = true;
+    if (withTicket && s.pendingSolo) {
+      // Atomic solo setup: bots, seeker mode and the start of the round in one step.
+      this.applySolo(s.pendingSolo, now);
+      s.pendingSolo = null;
+      this.startRound(now);
+      this.welcome(p, conn, now);
+      return { ok: true, playerId: p.id };
+    }
+    this.welcome(p, conn, now);
+    this.notice("joined", { name: p.name });
+    this.sendRoom(now);
+    return { ok: true, playerId: p.id };
+  }
+
+  private newPlayer(id: string, now: number): Player {
+    return {
+      id,
+      name: "",
+      color: 0,
+      bot: false,
+      token: "",
+      joinOrder: 0,
+      conn: null,
+      graceUntil: null,
+      left: false,
+      reservedFor: null,
+      role: this.inRound() ? "spectator" : "none",
+      caughtAt: null,
+      forfeited: false,
+      score: 0,
+      seeks: 0,
+      pos: [...this.map.catSpawn.pos] as Vec3,
+      yaw: 0,
+      air: false,
+      lastMoveAt: now,
+      budget: 0,
+      groundY: 0,
+      groundAt: now,
+      swing: null,
+      nextSwingAt: 0,
+    };
+  }
+
+  private welcome(p: Player, conn: string, now: number): void {
+    this.out.push({ to: [conn], msg: { t: "welcome", you: p.id, token: p.token, now, room: this.view(), states: this.statesFor(p) } });
+  }
+
+  /** The connection closed. Only the player's current connection counts (stale ones are fenced). */
+  disconnect(conn: string, now: number): void {
+    this.advance(now);
+    const p = this.players.find((x) => x.conn === conn);
+    if (!p) return;
+    p.conn = null;
+    p.graceUntil = now + ROOM.graceMs;
+    if (!p.bot) this.state.lastDisconnectAt = now;
+    this.dirty = true;
+    this.sendRoom(now);
+  }
+
+  /** Counts a bot roster change; false when the room already had ten in the last minute. */
+  private rosterChange(now: number): boolean {
+    const list = (this.state.rosterChanges ?? []).filter((t) => now - t < 60_000);
+    if (list.length >= BOTS.rosterChangesPerMinute) {
+      this.state.rosterChanges = list;
+      return false;
+    }
+    list.push(now);
+    this.state.rosterChanges = list;
+    return true;
+  }
+
+  /** A free colour for a bot: one nobody holds, else one only bots hold (never a human's). */
+  private freeColor(prefer: number, avoid = -1): number {
+    const human = new Set(this.humanColors());
+    const any = new Set(this.players.filter((p) => !p.left).map((p) => p.color));
+    for (const pool of [any, human])
+      for (let i = 0; i < PALETTE.length; i++) {
+        const c = (prefer + i) % PALETTE.length;
+        if (c !== avoid && !pool.has(c)) return c;
+      }
+    return prefer;
+  }
+
+  private removePlayer(p: Player): void {
+    this.state.players = this.players.filter((x) => x !== p);
+    this.dirty = true;
+  }
+
+  // ---- Bots ----------------------------------------------------------------------------------
+
+  /** Brings the bot count to `n` within the room limit (one place kept for a live ticket). */
+  setBotCount(n: number, now: number): void {
+    const s = this.state;
+    const want = this.botsEnabled ? Math.max(0, Math.min(BOTS.maxBots, Math.floor(n))) : 0;
+    s.settings.bots = want;
+    const active = () => this.bots().filter((b) => !b.reservedFor);
+    const room = ROOM.maxPlayers - this.humans().length - (this.ticketLive(now) ? 1 : 0);
+    // While bots are reserved for late joiners, none are added.
+    const target = Math.max(0, Math.min(want, room));
+    while (active().length > target) {
+      const b = active()[active().length - 1]!;
+      if (this.inRound()) b.reservedFor = "host";
+      else this.removePlayer(b);
+    }
+    while (active().length < target && !this.bots().some((b) => b.reservedFor)) {
+      const b = this.newPlayer(`b${s.nextBot}`, now);
+      b.bot = true;
+      b.botName = ((s.nextBot - 1) % 12) + 1;
+      b.joinOrder = 1000 + s.nextBot;
+      b.color = this.freeColor(s.nextBot * 3);
+      s.nextBot++;
+      s.players.push(b);
+    }
+    this.dirty = true;
+  }
+
+  private applySolo(solo: SoloSettings, now: number): void {
+    const st = this.state.settings;
+    st.solo = true;
+    st.difficulty = solo.difficulty;
+    st.seekerMode = solo.role === "seeker" ? "host" : solo.role === "mouse" ? "notHost" : "turns";
+    st.botsSeek = solo.role !== "seeker";
+    this.setBotCount(solo.bots, now);
+  }
+
+  // ---- Messages ------------------------------------------------------------------------------
+
+  message(playerId: string, msg: ClientMsg, now: number): void {
+    this.advance(now);
+    const p = this.player(playerId);
+    if (!p || p.left) return;
+    const host = p.id === this.state.hostId;
+    const refuse = (code: "not_allowed" | "rate_limited") => this.toPlayer(p, { t: "error", code });
+    switch (msg.t) {
+      case "move":
+        return this.move(p, msg.pos, msg.yaw, msg.air, now);
+      case "swing":
+        return this.startSwing(p, msg.yaw, now);
+      case "start":
+        if (!host || this.inRound()) return;
+        if (!this.startRound(now)) refuse("not_allowed");
+        return;
+      case "toLobby":
+        if (!host || this.state.phase !== "results") return;
+        this.toLobby(now);
+        return;
+      case "settings": {
+        if (!host || this.inRound()) return;
+        const st = this.state.settings;
+        const changed = (msg.difficulty !== undefined && msg.difficulty !== st.difficulty) || (msg.botsSeek !== undefined && msg.botsSeek !== st.botsSeek) || (msg.seekerMode !== undefined && msg.seekerMode !== st.seekerMode) || (msg.bots !== undefined && msg.bots !== st.bots);
+        if (!changed) return;
+        if (msg.bots !== undefined && !this.botsEnabled) return refuse("not_allowed");
+        if (now - this.state.lastSettingsAt < BOTS.settingsIntervalMs) return refuse("rate_limited");
+        if (msg.bots !== undefined && msg.bots !== st.bots && !this.rosterChange(now)) return refuse("rate_limited");
+        this.state.lastSettingsAt = now;
+        if (msg.difficulty) st.difficulty = msg.difficulty;
+        if (msg.botsSeek !== undefined) st.botsSeek = msg.botsSeek;
+        if (msg.seekerMode) st.seekerMode = msg.seekerMode;
+        if (msg.bots !== undefined) this.setBotCount(msg.bots, now);
+        this.dirty = true;
+        this.sendRoom(now);
+        return;
+      }
+      case "soloNext": {
+        // Change settings and start the next round as one request (spec solo-play): applied
+        // together or not at all.
+        if (!host || this.state.phase !== "results") return;
+        if (!this.botsEnabled) return refuse("not_allowed");
+        if (now - this.state.lastSettingsAt < BOTS.settingsIntervalMs) return refuse("rate_limited");
+        if (msg.solo.bots !== this.state.settings.bots && (this.state.rosterChanges ?? []).filter((t) => now - t < 60_000).length >= BOTS.rosterChangesPerMinute) return refuse("rate_limited");
+        const backup = JSON.stringify(this.state);
+        const outLen = this.out.length;
+        this.applySolo(msg.solo, now);
+        if (!this.startRound(now)) {
+          this.state = JSON.parse(backup) as RoomState;
+          this.out.length = outLen;
+          return refuse("not_allowed");
+        }
+        this.state.lastSettingsAt = now;
+        if (msg.solo.bots !== JSON.parse(backup).settings.bots) this.rosterChange(now);
+        return;
+      }
+      case "join":
+        return;
+    }
+  }
+
+  /**
+   * Movement check (spec realtime-sync): a horizontal budget that refills with time at the body's
+   * speed, the swept body clear of the map between the two positions, the jump limit above the last
+   * ground, a ground claim that stands on something, the bounds and the frozen cat.
+   */
+  move(p: Player, pos: Vec3, yaw: number, air: boolean, now: number): void {
+    if (!this.inRound() || (p.role !== "seeker" && p.role !== "hider" && p.role !== "ghost")) return;
+    const correct = () => this.toPlayer(p, { t: "correct", pos: p.pos });
+    if (p.role === "seeker" && this.state.phase === "hiding") {
+      p.yaw = yaw;
+      if (pos.some((v, i) => Math.abs(v - p.pos[i]!) > 1e-3)) correct();
+      return;
+    }
+    const elapsed = Math.max(0, now - p.lastMoveAt) / 1000;
+    const b = this.map.bounds;
+    const inBounds = pos.every((v, i) => v >= b.min[i]! - 1e-6 && v <= b.max[i]! + 1e-6);
+    const from = p.pos;
+    const dist = Math.hypot(pos[0] - from[0], pos[2] - from[2]);
+    let ok: boolean;
+    let refill: number;
+    let cost: number;
+    if (p.role === "ghost") {
+      const cap = MOVE.ghostSpeed * (MOVE.maxCreditMs / 1000) + MOVE.tolerance;
+      refill = Math.min(cap, p.budget + MOVE.ghostSpeed * elapsed);
+      cost = Math.hypot(pos[0] - from[0], pos[1] - from[1], pos[2] - from[2]);
+      ok = inBounds && cost <= refill + 1e-6;
+    } else {
+      const speed = p.role === "seeker" ? MOVE.catSpeed : MOVE.mouseSpeed;
+      const dims = p.role === "seeker" ? BODY.cat : BODY.mouse;
+      const cap = speed * (MOVE.maxCreditMs / 1000) + MOVE.tolerance;
+      refill = Math.min(cap, p.budget + speed * elapsed);
+      cost = dist;
+      const rise = pos[1] - p.groundY;
+      const fall = from[1] - pos[1];
+      ok =
+        inBounds &&
+        pos[1] + dims.height <= b.max[1] + 1e-6 &&
+        dist <= refill + 1e-6 &&
+        rise <= MOVE.maxRise &&
+        fall <= MOVE.maxFallSpeed * Math.max(elapsed, 0.05) + MOVE.tolerance &&
+        this.airborneOk(p, pos, air, elapsed, now) &&
+        this.sweptClear(from, pos, dims) &&
+        (air || this.standing(pos, dims));
+    }
+    if (!ok) {
+      // A refused move keeps the refilled budget; only accepted moves spend it.
+      p.lastMoveAt = now;
+      p.budget = Math.max(0, refill);
+      correct();
+      return;
+    }
+    p.budget = refill - cost;
+    if (p.role !== "ghost" && !air) {
+      p.groundY = pos[1];
+      p.groundAt = now;
+      p.landedByServer = false;
+    } else if (p.role !== "ghost" && !p.air) p.groundAt = takeoffTime(p.lastMoveAt, now, pos[1], p.groundY);
+    p.pos = [pos[0], pos[1], pos[2]];
+    p.yaw = yaw;
+    p.air = air;
+    p.lastMoveAt = now;
+  }
+
+  /**
+   * Airborne moves follow a jump: rising only in the first part of the flight (a jump peaks after
+   * 0.31 s), and after that every update has to come down at least as gravity would from rest
+   * (half of it, for slack), so nobody hovers.
+   */
+  private airborneOk(p: Player, pos: Vec3, air: boolean, elapsed: number, now: number): boolean {
+    if (!air) return true;
+    // The first airborne sample: the takeoff was at most two upload intervals ago (standing still
+    // sends nothing, so the last accepted move may be much older).
+    // A body the server landed must report the ground before it may fly again.
+    if (p.landedByServer) return false;
+    const airStart = p.air ? p.groundAt : takeoffTime(p.lastMoveAt, now, pos[1], p.groundY);
+    const t = (now - airStart) / 1000;
+    const dy = pos[1] - p.pos[1];
+    if (t <= AIR_RISE_S) return true;
+    return dy <= -0.25 * MOVE.gravity * elapsed * elapsed + 1e-3;
+  }
+
+  /**
+   * The authoritative pose never hangs in the air: a walker airborne for longer than any real
+   * flight (silent, or with its updates refused) falls with the shared physics to where it lands
+   * (collision-safe), and that is the pose corrections send.
+   */
+  private settleAirborne(now: number): void {
+    if (!this.inRound()) return;
+    // Bots stay frozen while no human is connected (spec bot-players).
+    const botsFrozen = !this.connectedHumans().some((h) => h.graceUntil === null);
+    for (const p of this.players) {
+      if ((p.bot && botsFrozen) || !p.air || (p.role !== "hider" && p.role !== "seeker") || now - p.groundAt < MAX_FLIGHT_MS) continue;
+      const dims = p.role === "seeker" ? BODY.cat : BODY.mouse;
+      let body: Body = { pos: [...p.pos] as Vec3, vy: 0, onGround: false };
+      for (let i = 0; i < 600 && !body.onGround; i++) body = step(body, { vx: 0, vz: 0, jump: false }, MOVE.dt, this.map, dims);
+      p.pos = body.pos;
+      p.air = false;
+      p.groundY = body.pos[1];
+      p.groundAt = now;
+      p.lastMoveAt = now;
+      p.landedByServer = true;
+      this.toPlayer(p, { t: "correct", pos: p.pos });
+    }
+  }
+
+  /** Whether a body stands on the floor or on a box top at `pos`. */
+  private standing(pos: Vec3, dims: { radius: number }): boolean {
+    if (Math.abs(pos[1] - this.map.bounds.min[1]) < 1e-3) return true;
+    const top = supportBelow(this.map.boxes, pos[0], pos[2], dims.radius, pos[1] + 1e-3);
+    return top !== null && Math.abs(top - pos[1]) < 0.02;
+  }
+
+  /**
+   * Whether the body passes from `a` to `b` without going through the map. The samples follow the
+   * straight path, height included, with a body lifted by the step-up and slightly thinner, so
+   * stepping onto a ledge or clipping an edge in a jump arc between two uploads does not count,
+   * while a wall, a floor or a table top passed through from below still does. The head stays
+   * under the top of the bounds.
+   */
+  sweptClear(a: Vec3, b: Vec3, dims: { radius: number; height: number }): boolean {
+    if (bodyBlocked(this.map.boxes, b, dims)) return false;
+    const thin = { radius: dims.radius * 0.6, height: Math.max(0.05, dims.height - MOVE.stepUp - 0.05) };
+    const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / SWEEP_STEP);
+    for (let i = 1; i < n; i++) {
+      const k = i / n;
+      const p: Vec3 = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k + MOVE.stepUp + 0.02, a[2] + (b[2] - a[2]) * k];
+      if (bodyBlocked(this.map.boxes, p, thin)) return false;
+      if (a[1] + (b[1] - a[1]) * k + dims.height > this.map.bounds.max[1] + 1e-6) return false;
+    }
+    return true;
+  }
+
+  /** A swing start (spec seeker-tagging): wind-up now, resolved by the server one wind-up later. */
+  startSwing(p: Player, yaw: number, now: number): void {
+    if (this.state.phase !== "seeking" || p.role !== "seeker" || p.swing || now < p.nextSwingAt) return;
+    p.yaw = yaw;
+    p.swing = { at: now + NET.windUpMs };
+    p.nextSwingAt = now + NET.missCooldownMs;
+    this.out.push({ to: "all", msg: { t: "swing", id: p.id, yaw } });
+  }
+
+  private resolveSwing(p: Player, at: number): void {
+    p.swing = null;
+    if (this.state.phase !== "seeking" || p.role !== "seeker") return;
+    // The facing at resolution: the latest accepted one (spec seeker-tagging).
+    const caught = this.hidersInPlay().filter((h) => swingCatches(p.pos, p.yaw, h.pos, this.map.boxes));
+    if (!caught.length) return;
+    p.nextSwingAt = at + NET.swingMs;
+    const t = at - (this.state.seekingStartedAt ?? at);
+    for (const h of caught) {
+      h.role = "ghost";
+      h.caughtAt = t;
+      h.budget = 0;
+    }
+    this.dirty = true;
+    const left = this.hidersInPlay().length;
+    const ids = caught.map((h) => h.id);
+    const pos = caught[0]!.pos;
+    // The catch position only to those who may see hiders; restricted spectators get none.
+    const seeing = this.players.filter((x) => !x.bot && x.conn && x.role !== "spectator" && x.role !== "none").map((x) => x.conn!);
+    const blind = this.players.filter((x) => !x.bot && x.conn && (x.role === "spectator" || x.role === "none")).map((x) => x.conn!);
+    if (seeing.length) this.out.push({ to: seeing, msg: { t: "catch", ids, by: p.id, left, pos } });
+    if (blind.length) this.out.push({ to: blind, msg: { t: "catch", ids, by: p.id, left } });
+    this.sendRoom(at);
+    this.checkEnd(at);
+  }
+
+  // ---- Rounds --------------------------------------------------------------------------------
+
+  /** Whether bots may seek this round: by the host's setting, or when one human plays with bots (owner rule). */
+  private botsMaySeek(): boolean {
+    return this.state.settings.botsSeek || this.connectedHumans().filter((p) => p.graceUntil === null).length === 1;
+  }
+
+  /** The seeker for the next round by the seeker mode (spec round-lifecycle, seeker rotation). */
+  chooseSeeker(participants: Player[]): Player | null {
+    const s = this.state;
+    const host = participants.find((p) => p.id === s.hostId);
+    const mode = s.settings.seekerMode;
+    if (mode === "host" && host) return host;
+    const botsOk = this.botsMaySeek();
+    let pool = participants.filter((p) => (p.bot ? botsOk : true));
+    if (mode === "notHost") {
+      const others = pool.filter((p) => p.id !== s.hostId);
+      if (others.length) pool = others;
+    }
+    if (!pool.length) return null;
+    // Fewest turns first; humans before bots, then join order.
+    return [...pool].sort((a, b) => a.seeks - b.seeks || Number(a.bot) - Number(b.bot) || a.joinOrder - b.joinOrder)[0]!;
+  }
+
+  /** Starts a round with the connected humans and the bots, or returns false (and changes nothing). */
+  startRound(now: number): boolean {
+    const s = this.state;
+    const humans = this.connectedHumans().filter((p) => p.graceUntil === null);
+    if (!humans.length) return false;
+    for (const p of this.players.filter((x) => x.left || x.reservedFor)) this.removePlayer(p);
+    // Top up bots to the target within the limit (a friend may have left).
+    this.setBotCount(s.settings.bots, now);
+    const participants = this.players.filter((p) => p.bot || (p.conn !== null && p.graceUntil === null));
+    if (participants.length < ROOM.minPlayersToStart) return false;
+    const seeker = this.chooseSeeker(participants);
+    if (!seeker) return false;
+    s.round++;
+    s.phase = "hiding";
+    s.deadline = now + ROUND.hidingMs;
+    s.seekingMs = seekingMsFor(participants.length);
+    s.seekingStartedAt = null;
+    s.results = null;
+    s.checkpointAt = now;
+    const spawns = shuffled(this.map.mouseSpawns, hash(`${s.code}:${s.round}`));
+    let i = 0;
+    for (const p of this.players) {
+      const inRound = participants.includes(p);
+      p.role = !inRound ? "spectator" : p === seeker ? "seeker" : "hider";
+      p.caughtAt = null;
+      p.forfeited = false;
+      p.swing = null;
+      p.nextSwingAt = 0;
+      p.lastMoveAt = now;
+      p.budget = 0;
+      p.air = false;
+      if (p === seeker) {
+        p.pos = [...this.map.catSpawn.pos] as Vec3;
+        p.yaw = this.map.catSpawn.yaw;
+        p.seeks++;
+      } else if (inRound) {
+        p.pos = [...spawns[i++ % spawns.length]!] as Vec3;
+        p.yaw = 0;
+      }
+      p.groundY = p.pos[1];
+      p.groundAt = now;
+      p.landedByServer = false;
+    }
+    s.hidersAtStart = participants.length - 1;
+    this.dirty = true;
+    this.sendRoom(now);
+    // Everyone starts from their own position.
+    for (const p of this.players) if (p.role !== "spectator") this.toPlayer(p, { t: "correct", pos: p.pos, yaw: p.yaw });
+    return true;
+  }
+
+  private toLobby(now: number): void {
+    const s = this.state;
+    s.phase = "lobby";
+    s.deadline = null;
+    s.results = null;
+    for (const p of this.players) p.role = "none";
+    for (const p of this.players.filter((x) => x.left || x.reservedFor)) this.removePlayer(p);
+    this.dirty = true;
+    this.sendRoom(now);
+  }
+
+  private checkEnd(now: number): void {
+    if (!this.inRound()) return;
+    if (this.hidersInPlay().length > 0) return;
+    const anyCaught = this.players.some((p) => p.caughtAt !== null && !p.forfeited);
+    this.endRound(anyCaught ? "seeker" : "empty", now);
+  }
+
+  /** Ends the round and scores it (spec round-lifecycle, scoring). */
+  endRound(outcome: Outcome, now: number): void {
+    const s = this.state;
+    const seekingMs = s.seekingMs;
+    const elapsed = s.seekingStartedAt === null ? 0 : Math.max(0, Math.min(seekingMs, now - s.seekingStartedAt));
+    const lines: ResultLine[] = [];
+    const catches = this.players.filter((h) => h.caughtAt !== null && !h.forfeited).length;
+    for (const p of this.players) {
+      if (p.role !== "hider" && p.role !== "ghost" && p.role !== "seeker") continue;
+      let pts = 0;
+      if (outcome === "seeker" || outcome === "hiders") {
+        if (p.role === "seeker") pts = catches * SCORE.perCatch + (catches > 0 && catches === s.hidersAtStart ? SCORE.allCaughtBonus : 0);
+        else if (p.forfeited) pts = 0;
+        else if (p.caughtAt !== null) pts = survivalPoints(p.caughtAt, seekingMs, false);
+        else pts = survivalPoints(seekingMs, seekingMs, true);
+      } else if (outcome === "aborted" && p.role !== "seeker" && !p.forfeited) {
+        // The cat left: hiders keep their points so far, without the bonus.
+        pts = p.caughtAt !== null ? survivalPoints(p.caughtAt, seekingMs, false) : survivalPoints(elapsed, seekingMs, false);
+      }
+      p.score += pts;
+      lines.push({
+        id: p.id,
+        name: p.name,
+        ...(p.botName ? { botName: p.botName } : {}),
+        color: p.color,
+        round: pts,
+        total: p.score,
+        caughtAt: p.caughtAt,
+        forfeited: p.forfeited,
+        role: p.role === "seeker" ? "seeker" : "hider",
+      });
+    }
+    s.phase = "results";
+    for (const p of this.players) {
+      p.swing = null;
+      if (p.role !== "spectator" && p.role !== "none") p.role = "none";
+    }
+    // Reserved bots are scored, then leave; departed humans go.
+    for (const p of this.players.filter((x) => x.left || x.reservedFor)) this.removePlayer(p);
+    const withBots = this.bots().length > 0 && this.connectedHumans().length > 0;
+    s.deadline = withBots ? now + ROUND.resultsWithBotsMs : null;
+    s.results = { round: s.round, outcome, lines, autoNextAt: s.deadline };
+    this.dirty = true;
+    this.sendRoom(now);
+  }
+
+  // ---- Time ----------------------------------------------------------------------------------
+
+  /**
+   * The earliest durable deadline, for the alarm. Swing resolutions are not in it: the round loop
+   * applies them, and they are never stored.
+   */
+  nextDeadline(): number | null {
+    const s = this.state;
+    const times: number[] = [];
+    if (s.deadline !== null) times.push(s.deadline);
+    for (const p of this.players) if (p.graceUntil !== null) times.push(p.graceUntil);
+    if (!s.everJoined || (this.ticketPending() && !s.hostId)) times.push(s.createdAt + ROOM.hostTicketMs);
+    if (s.emptyUntil !== null) times.push(s.emptyUntil);
+    return times.length ? Math.min(...times) : null;
+  }
+
+  private ticketPending(): boolean {
+    return !!this.state.ticket && !this.state.ticketUsed;
+  }
+
+  /**
+   * Applies every deadline that has passed by `now`, in time order (spec round-lifecycle): on a tie
+   * grace expiries first by join order, then the phase deadline, then swing resolutions. Applying
+   * twice has no extra effect.
+   */
+  advance(now: number): void {
+    this.settleAirborne(now);
+    for (let guard = 0; guard < 200; guard++) {
+      if (this.expired) return;
+      const s = this.state;
+      type Ev = { at: number; rank: number; order: number; run: () => void };
+      const due: Ev[] = [];
+      for (const p of this.players) {
+        if (p.graceUntil !== null && p.graceUntil <= now) {
+          const at = p.graceUntil;
+          due.push({ at, rank: 0, order: p.joinOrder, run: () => this.graceExpired(p, at) });
+        }
+        if (p.swing && p.swing.at <= now) {
+          const at = p.swing.at;
+          due.push({ at, rank: 2, order: p.joinOrder, run: () => this.resolveSwing(p, at) });
+        }
+      }
+      if (s.deadline !== null && s.deadline <= now) {
+        const at = s.deadline;
+        due.push({ at, rank: 1, order: 0, run: () => this.phaseDeadline(at) });
+      }
+      const ticketEnd = s.createdAt + ROOM.hostTicketMs;
+      if (ticketEnd <= now && (!s.everJoined || (this.ticketPending() && !s.hostId))) due.push({ at: ticketEnd, rank: 1, order: 1, run: () => this.ticketExpired(ticketEnd) });
+      if (s.emptyUntil !== null && s.emptyUntil <= now) due.push({ at: s.emptyUntil, rank: 1, order: 2, run: () => (this.expired = true) });
+      if (!due.length) return;
+      due.sort((a, b) => a.at - b.at || a.rank - b.rank || a.order - b.order);
+      due[0]!.run();
+    }
+  }
+
+  /** The creator never used the ticket: an unused room goes; otherwise the first connected human hosts. */
+  private ticketExpired(at: number): void {
+    const s = this.state;
+    s.ticket = null;
+    this.dirty = true;
+    if (!s.everJoined) {
+      this.expired = true;
+      return;
+    }
+    if (!s.hostId) {
+      const next = this.connectedHumans().sort((a, b) => a.joinOrder - b.joinOrder)[0];
+      s.hostId = next?.id ?? null;
+      if (next) this.notice("newHost", { name: next.name });
+      this.sendRoom(at);
+    }
+  }
+
+  private phaseDeadline(at: number): void {
+    const s = this.state;
+    if (s.phase === "hiding") {
+      s.phase = "seeking";
+      s.seekingStartedAt = at;
+      s.deadline = at + s.seekingMs;
+      this.dirty = true;
+      this.sendRoom(at);
+    } else if (s.phase === "seeking") {
+      this.endRound("hiders", at);
+    } else if (s.phase === "results") {
+      s.deadline = null;
+      if (s.results) s.results.autoNextAt = null;
+      if (!this.startRound(at)) this.toLobby(at);
+    } else s.deadline = null;
+  }
+
+  private graceExpired(p: Player, at: number): void {
+    const s = this.state;
+    p.graceUntil = null;
+    this.dirty = true;
+    const wasHost = p.id === s.hostId;
+    // A bot reserved for this human stays in the room.
+    for (const b of this.bots()) if (b.reservedFor === p.id) b.reservedFor = null;
+    if (this.inRound() && (p.role === "seeker" || p.role === "hider" || p.role === "ghost")) {
+      p.left = true;
+      const humansLeft = this.humans().filter((h) => h.conn !== null || h.graceUntil !== null).length;
+      if (this.bots().length && humansLeft === 0) {
+        // The last human is gone from a round with bots: no winner, no points.
+        for (const x of this.players) if (x.role === "hider" || x.role === "seeker" || x.role === "ghost") x.role = "none";
+        this.endRound("empty", at);
+      } else if (p.role === "seeker") {
+        this.endRound("aborted", at);
+      } else if (p.role === "hider") {
+        p.forfeited = true;
+        p.caughtAt = s.seekingStartedAt === null ? 0 : Math.max(0, at - s.seekingStartedAt);
+        this.notice("forfeit", { name: p.name });
+        this.checkEnd(at);
+      }
+    } else {
+      this.removePlayer(p);
+      this.notice("left", { name: p.name });
+    }
+    if (wasHost) {
+      // Only a connected human takes over; a vacancy is filled by the next one who joins or returns.
+      const next = this.connectedHumans().sort((a, b) => a.joinOrder - b.joinOrder)[0];
+      s.hostId = next?.id ?? null;
+      if (next) this.notice("newHost", { name: next.name });
+    }
+    if (!this.humans().length) {
+      // Nobody human is left: bots never keep a room alive. The empty lobby keeps its code for the
+      // expiry time.
+      for (const b of this.bots()) this.removePlayer(b);
+      if (this.inRound()) this.toLobby(at);
+      if (s.phase === "results") this.toLobby(at);
+      // The expiry counts from the last human's disconnect (spec game-rooms).
+      s.emptyUntil = (s.lastDisconnectAt ?? at) + ROOM.emptyRoomExpiryMs;
+      return;
+    }
+    this.sendRoom(at);
+  }
+
+  // ---- Persistence ---------------------------------------------------------------------------
+
+  serialize(): string {
+    return JSON.stringify(this.state);
+  }
+
+  /**
+   * Restores after a restart. Players whose connection survived (hibernation) stay connected and are
+   * asked for their position; the others go into grace (kept if already running). A round whose
+   * positions are older than the checkpoint limit ends with no points.
+   */
+  static restore(json: string, map: MapDef, now: number, liveConns: ReadonlySet<string>, opts?: EngineOptions): RoomEngine {
+    const e = new RoomEngine(JSON.parse(json) as RoomState, map, opts);
+    const s = e.state;
+    for (const p of s.players) {
+      p.swing = null;
+      if (p.bot || p.left) continue;
+      if (p.conn && !liveConns.has(p.conn)) {
+        p.conn = null;
+        p.graceUntil = p.graceUntil ?? now + ROOM.graceMs;
+        e.dirty = true;
+      }
+      p.lastMoveAt = now;
+    }
+    // A round whose positions are missing or stale ends cold before any deadline can score it.
+    const cold = e.inRound() && !(typeof s.checkpointAt === "number" && now - s.checkpointAt <= ROUND.checkpointMaxAgeMs);
+    if (cold) e.endRound("cold", now);
+    e.advance(now);
+    if (!cold && e.inRound()) for (const p of s.players) if (!p.bot && p.conn && p.role !== "spectator") e.toPlayer(p, { t: "resync" });
+    return e;
+  }
+}
