@@ -11,4 +11,5 @@ rebuild reuses them.
 - `characters/`: the mouse, the ginger cat with the net and the ghost as procedural three.js code
   (proportions, colours, bones, pose tables, clip timings). The character sheets and acting notes
   are in `openspec/changes/archive/2026-12-20-prime-time-characters/design.md` (spec
-  `character-performance`). The rebuild ports them to Babylon.js meshes with a skeleton.
+  `character-performance`). In the rebuild, Astra workers remake them as detailed skinned GLB assets
+  from these references (rebuild-on-babylon design D6).

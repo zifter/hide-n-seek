@@ -13,13 +13,18 @@ of, with at least two levels of climbing reachable from the floor by walking and
 - **WHEN** a mouse jumps from the floor onto a chair and from the chair onto the table
 - **THEN** it stands on the table top
 
-### Requirement: Map art from the map definition
-The client SHALL build the map's visible geometry at runtime from the same map definition that
-gives the collision, so every visible solid surface blocks and every blocking box is visible.
+### Requirement: Map art placed on the map definition
+The map definition SHALL hold the collision boxes and SHALL place each visual asset by id, position
+and rotation. Collision SHALL never come from the visual assets. Every visible solid surface a player
+can reach SHALL have a collision box, and every collision box SHALL match visible art.
 
 #### Scenario: Art matches collision
 - **WHEN** a player walks into a piece of furniture they can see
 - **THEN** they stop at its visible surface
+
+#### Scenario: Asset not ready
+- **WHEN** a placed asset is not accepted yet
+- **THEN** the game draws its collision boxes in a flat placeholder material and the round plays normally
 
 ## MODIFIED Requirements
 

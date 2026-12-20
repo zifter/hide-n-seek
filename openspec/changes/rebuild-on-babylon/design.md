@@ -6,8 +6,8 @@ The repository now holds specs, the UI v3 design (`design/ui`: tokens, CSS, Geol
 tables, screen and HUD layouts as reference TypeScript), the character designs (`design/characters`:
 the procedural three.js cast as reference, and the character sheets in
 `openspec/changes/archive/2026-12-20-prime-time-characters/design.md`), the hostname config and the
-deploy guard. Process stays light: Vitest for logic, hand checks on two phones, no generators,
-stamps or screenshot gates.
+deploy guard. Process stays light: Vitest for logic, one asset budget check, reference screenshots
+reviewed by the owner, hand checks on two phones; no level stamps or screenshot diff gates.
 
 ## Decisions
 
@@ -58,30 +58,50 @@ layouts, so it moves over nearly as is; HTML gives crisp text, RU/EN layout, scr
 areas and reduced motion for free. Babylon GUI is kept for world-space labels only if we need them
 (names over heads), via `linkWithMesh`.
 
-### D6. Art: built in code at runtime, Babylon materials, lights and shadows
+### D6. Art: GLB assets made by Astra workers, placed on the map; Babylon lights and shadows
 
-Recommendation: build everything at runtime in code; do not ship GLB files.
+Owner rule of 2026-12-20: every asset (characters, environment, props, animations) is made by an
+Astra 6.3 worker (codex, gpt-6.3-astra, high effort) by default, not by Claude, to a real quality
+bar: detailed modelled geometry, not a few boxes.
 
-- **Map**: a map definition in `src/shared/maps/` lists boxes with a material tag, plus props,
-  spawns, hiding spots and bot waypoints. The client turns it into meshes (`MeshBuilder`, merged per
-  material with `Mesh.MergeMeshes`, thin instances for repeated props). The same boxes are the
-  collision, so art and collision cannot drift apart and no checker is needed.
-- **Characters**: the procedural cast from `design/characters` ported to Babylon `VertexData` with a
-  `Skeleton`; clips are pose tables played through Babylon `Animation`/`AnimationGroup`, as the
-  character sheets describe. One mesh per role, cloned per player with the player colour.
-- **Materials**: `PBRMaterial` with metallic 0 and a fixed palette from the UI v3 tokens; a
-  `NodeMaterial` only where a pattern is needed (wallpaper, knit), authored in code.
+- **Format**: one GLB per asset in `public/assets/<class>/<id>.glb`, loaded with
+  `SceneLoader.ImportMeshAsync` (`@babylonjs/loaders`). Each GLB has proper normals and UVs, PBR
+  metallic-roughness materials with textures (base colour, normal, occlusion-roughness-metallic as
+  WebP), and its LODs as named meshes (`_LOD0`, `_LOD1`) that the loader wires with `addLODLevel`.
+  Characters are skinned, with their clips in the same GLB, named as in `character-performance`.
+- **Authoring**: the worker models in Babylon.js code (`assets/src/<id>.ts`: `VertexData`, CSG2,
+  baked procedural textures) and exports with `@babylonjs/serializers` `GLTF2Export` from a
+  development-only workbench page (`/workbench.html?asset=<id>`). If code modelling cannot reach the
+  bar for an asset, the worker may use Blender instead; the GLB then passes the same budget and
+  review. Bought or downloaded assets only with a CC0 licence noted in `assets/LICENSES.md`.
+- **Quality bar**: for every asset, the workbench renders reference screenshots on a fixed stage with
+  the game's lights (front, three-quarter, close-up, and LOD1 at phone distance; characters also in
+  idle, run and their action pose). They are committed in `design/assets/<id>/`. The asset PR shows
+  them, and an asset ships only after the owner accepts them. The kept designs (`design/ui` palette,
+  the character sheets) are the style reference.
+- **Budgets** per asset class (LOD0 / LOD1 triangles, textures, GLB size):
+
+  | Class | LOD0 | LOD1 | Textures | GLB |
+  |---|---|---|---|---|
+  | Character (mouse, cat with net), with clips | 15k | 4k | 1024², 3 maps | 1.5 MB |
+  | Large furniture (sofa, table, fridge, stove) | 6k | 1.5k | 1024² | 700 KB |
+  | Small prop (mug, slipper, book, jar, cactus) | 1.5k | 400 | 512², shared atlas allowed | 200 KB |
+  | Room kit (walls, floor, doors, windows), per room | 20k | n/a | tiling 1024² | 1.5 MB |
+
+  Scene limits on Low for the flat with 6 players: at most 250k visible triangles and 150 draw
+  calls; the cold download stays within the 8 MB of `character-performance`. `npm run assets:check`
+  (a small Node script) reads every GLB and fails CI if an asset exceeds its class budget, misses a
+  LOD, normals, UVs or textures, or has no reference screenshots.
+- **Map and collision**: the map definition in `src/shared/maps/` keeps the collision boxes,
+  spawns, hiding spots and bot waypoints, and places assets by id with a position and rotation.
+  Collision never comes from the GLBs. A development toggle draws the collision boxes over the art,
+  and the asset's map review checks that they match.
 - **Lighting and shadows**: one `DirectionalLight` (the key) with a `ShadowGenerator` (PCF; map size
   2048 on High, 1024 on Low; characters and large furniture cast, every surface receives), one
   `HemisphericLight` for fill, ACES tone mapping in the image processing. No blob or painted
   shadows. Night or lamp moods later use Babylon point lights with their own shadow generators.
-- **GLB export**: a development-only button exports the current scene or a character with
-  `@babylonjs/serializers` `GLTF2Export`, to look at it in the Babylon Sandbox or share it. Exports
-  are never committed or loaded by the game.
-
-Why runtime over exported GLB: one source of truth with the collision, nothing to rebuild or check
-in CI, small downloads (code only), and edits show up on reload. The cost is build time at load; the
-target is under 300 ms on the reference phones (task 3.5).
+- **Placeholders**: until an asset is accepted, the game draws its collision boxes in a flat
+  material, so code work never waits for art.
 
 ### D7. Multiplayer server: keep Cloudflare Worker + Durable Objects
 
@@ -108,5 +128,7 @@ shelf), 10 hider spawns, one cat spawn. Small enough to build and tune in days.
 
 - Babylon core size on phones: keep imports per module and check the bundle size in the build
   (task 1.3); the cold download limit in `character-performance` still applies.
+- Asset weight: detailed GLBs are the biggest download. The class budgets and LOD1 keep them in
+  check; the flat loads only the assets it places.
 - Shadows on low phones: Low uses a 1024 map and fewer casters; if that misses 30 fps, Low turns
   character self-shadows off before anything else.

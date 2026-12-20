@@ -6,7 +6,7 @@ Owner decision of 2026-12-20: the three.js implementation is scrapped. It grew a
 (asset generators, level stamps, multi-hour level validators, screenshot gates) around a game that
 still did not look or play well. Nooks is rebuilt on Babylon.js, which gives us lights, shadows,
 materials, skeletons, cameras and a GLB exporter out of the box, so the game and its art are written
-in one place: TypeScript code using Babylon.js.
+with Babylon.js: the game in TypeScript, the assets as GLB files exported from Babylon.js.
 
 Kept from before: the accepted specs (`openspec/specs`), the game design (1 cat seeks, the others
 are mice, no crouch, phones required, nooks.zifter.dev, MIT), the UI v3 style and screen designs
@@ -16,15 +16,18 @@ are mice, no crouch, phones required, nooks.zifter.dev, MIT), the UI v3 style an
 ## What Changes
 
 - New client: Babylon.js 9 + Vite + TypeScript. The interface is UI v3 as an HTML/CSS overlay.
-- Art is built in code at runtime from the map definition and the character designs: Babylon meshes,
-  PBR materials, Babylon lights and shadow generators. No asset pipeline, no committed models.
+- Art: every asset (characters, environment, props, animations) is a detailed GLB made by an Astra
+  6.3 worker (owner rule), with PBR textures and LODs, a reference-screenshot review and a size and
+  triangle budget per asset class. Assets are placed on a map definition that keeps the collision
+  boxes. Babylon lights and shadow generators light the scene.
 - Movement and collision: a small shared TypeScript module (capsule against boxes), the same on the
   client, the server and the bots. No physics engine.
 - Server: one Cloudflare Worker + one Durable Object per room, rewritten small. Bots run in the room.
 - Milestone 1, the first playable: one small map (the flat), cat and mice, solo with bots and a
   friends room, on desktops and phones.
 - Specs: `game-map` gets the flat instead of the gray-box house; `bot-players` drops the level stamp
-  and contract in favour of a plain test; new `game-rendering` capability for the Babylon client.
+  and contract in favour of a plain test; `character-performance` gets the new character budget; new
+  `game-rendering` and `game-assets` capabilities.
 
 ## Milestones
 
@@ -44,6 +47,7 @@ are mice, no crouch, phones required, nooks.zifter.dev, MIT), the UI v3 style an
 
 ## Impact
 
-New `src/` (client, worker, shared), `index.html`, Vite and Vitest configs, `package.json`
+New `src/` (client, worker, shared), `assets/` (asset sources and licences), `public/assets/`
+(GLBs), `design/assets/` (reference screenshots), `index.html`, Vite and Vitest configs, `package.json`
 dependencies, CI steps for typecheck, tests and build. `design/` files move into `src/client` as
 they are reused.

@@ -21,21 +21,31 @@
 
 - [ ] 3.1 Map definition of the flat (boxes, props, spawns, hiding spots, waypoints). Verify: Vitest
   checks spawn counts and that every spawn stands on a floor.
-- [ ] 3.2 Map meshes from the definition, PBR palette, merged per material. Verify: walking in the
-  flat on desktop, the visible furniture is exactly what blocks.
+- [ ] 3.2 Load and place GLB assets from the map definition (LODs wired, static meshes frozen);
+  collision boxes as flat placeholders where an asset is missing, and a development toggle that
+  draws the boxes over the art. Verify: walking in the flat with the toggle on, the boxes match the
+  visible furniture.
 - [ ] 3.3 Directional key light with a shadow generator and a hemispheric fill; High and Low settings.
   Verify: characters and furniture cast soft shadows; the setting changes the map size.
 - [ ] 3.4 Role cameras (third-person with wall pull-in, first-person cat, free-fly ghost). Verify: by
   hand in a corner and under a table.
-- [ ] 3.5 Scene build time and frame rate overlay in development. Verify: the flat builds in under
-  300 ms on the reference phones.
+- [ ] 3.5 Frame rate, triangle and draw-call overlay in development. Verify: the overlay shows the
+  three numbers on a phone.
 
-## 4. Characters
+## 4. Assets (made by Astra 6.3 workers, owner accepts each)
 
-- [ ] 4.1 Port the mouse and the cat (with net) from `design/characters` to Babylon meshes with a
-  skeleton, player colours. Verify: side by side with the character sheets, silhouettes match.
-- [ ] 4.2 Idle, walk, run, jump, net swing, caught. Verify: by hand; the net swing timing matches the
-  server catch window.
+- [ ] 4.1 Asset workbench page (development only): builds an asset from `assets/src/<id>.ts`, shows
+  it on the fixed stage with the game's lights, renders the reference screenshots and exports the
+  GLB with LODs. Verify: a sample asset round-trips to a GLB that loads in the game.
+- [ ] 4.2 `npm run assets:check` with `assets/budgets.json` (the class budgets of design D6), run in
+  CI. Verify: Vitest cases with a GLB over budget, one without LOD1 and one without screenshots fail.
+- [ ] 4.3 Mouse and cat with the net: skinned GLBs from the character sheets, player colour as a
+  material parameter, clips idle, walk, run, jump, net swing, caught. Verify: reference screenshots
+  accepted by the owner; budget check green; the net swing timing matches the server catch window.
+- [ ] 4.4 The flat's room kit (walls, floors, doors, windows for kitchen, living room, hall). Verify:
+  screenshots accepted; budget check green.
+- [ ] 4.5 The flat's furniture and props (about 15 large, 20 small, including the disguise objects
+  for milestone 2). Verify: screenshots accepted; budget check green; collision toggle matches.
 
 ## 5. Room server and game loop
 
