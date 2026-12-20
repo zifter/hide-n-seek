@@ -19,31 +19,36 @@ const OBSERVED_MS = 250;
 /** Vertical speed above which a character plays its jump clip. */
 const AIRBORNE_VY = 0.6;
 
+/** The name tag over a player (interface v3): a small ink plate, the player's colour as a dot, the
+ * name in the interface typeface (system fallback until it has loaded). */
 function labelSprite(text: string, color: number): THREE.Sprite {
   if (typeof document === "undefined") return new THREE.Sprite();
   const canvas = document.createElement("canvas");
   const ctx = canvas.getContext("2d");
   if (!ctx) return new THREE.Sprite();
-  const font = "600 40px system-ui, sans-serif";
+  const H = 48;
+  const font = '500 28px Geologica, system-ui, sans-serif';
   ctx.font = font;
-  const w = Math.ceil(ctx.measureText(text).width) + 28;
+  const w = Math.ceil(ctx.measureText(text).width) + 52;
   canvas.width = w;
-  canvas.height = 56;
+  canvas.height = H;
   ctx.font = font;
-  ctx.fillStyle = "rgba(20,20,24,0.6)";
+  ctx.fillStyle = "rgba(23,19,15,0.66)";
   ctx.beginPath();
-  ctx.roundRect(0, 0, w, 56, 18);
+  ctx.roundRect(0, 0, w, H, 8);
   ctx.fill();
   ctx.fillStyle = `#${color.toString(16).padStart(6, "0")}`;
-  ctx.fillRect(10, 22, 10, 12);
-  ctx.fillStyle = "#fff";
+  ctx.beginPath();
+  ctx.roundRect(14, H / 2 - 7, 14, 14, 7);
+  ctx.fill();
+  ctx.fillStyle = "#f3eadb";
   ctx.textBaseline = "middle";
-  ctx.fillText(text, 26, 30);
+  ctx.fillText(text, 36, H / 2 + 1);
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   const mat = new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true });
   const s = new THREE.Sprite(mat);
-  s.scale.set((w / 56) * 0.16, 0.16, 1);
+  s.scale.set((w / H) * 0.14, 0.14, 1);
   s.renderOrder = 10;
   return s;
 }

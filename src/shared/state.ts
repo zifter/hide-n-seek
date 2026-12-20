@@ -133,6 +133,10 @@ export interface ResultEntry {
   at?: number | null; // seconds into seeking for caught/forfeited
   points: number;
   cheese: number; // deliveries by this player
+  /** Per-round counters for awards (redesign-game-ui D18); absent on older servers. */
+  stats?: { pranks?: number; disguisedMs?: number; swings?: number; hits?: number };
+  /** Exact time as a ghost in ms (caught mice; redesign-game-ui D18). */
+  ghostMs?: number;
 }
 
 export interface Results {
@@ -143,6 +147,10 @@ export interface Results {
   delivered: number;
   entries: ResultEntry[];
   coins: number; // participation coins given to each participant
+  /** Actual seeking time in ms, also after an early win (redesign-game-ui D18). */
+  elapsedMs?: number;
+  /** The counters may be incomplete (a restart during the round). */
+  statsPartial?: boolean;
 }
 
 export interface RoomState {

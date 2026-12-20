@@ -18,6 +18,11 @@ export interface InterpolatedState {
   yaw: number;
   /** True when the newest sample is older than renderTime by more than holdMs. */
   stale: boolean;
+  /** Server times of the two snapshots used (equal when one snapshot is shown as it is). */
+  srcA: number;
+  srcB: number;
+  /** True whenever no pair of snapshots brackets the render time (held, also before `stale`). */
+  held: boolean;
 }
 
 export const INTERP_DELAY_MS = 100;
@@ -70,7 +75,7 @@ export class InterpolationBuffer {
     if (n === 0) return null;
     const t = serverNow - this.delayMs;
     const first = this.samples[0]!;
-    if (t <= first.at) return { x: first.x, y: first.y, z: first.z, yaw: first.yaw, stale: false };
+    if (t <= first.at) return { x: first.x, y: first.y, z: first.z, yaw: first.yaw, stale: false, srcA: first.at, srcB: first.at, held: n === 1 || t < first.at };
     for (let i = n - 1; i > 0; i--) {
       const a = this.samples[i - 1]!;
       const b = this.samples[i]!;
@@ -84,10 +89,13 @@ export class InterpolationBuffer {
           z: a.z + (b.z - a.z) * k,
           yaw: lerpAngle(a.yaw, b.yaw, k),
           stale: false,
+          srcA: a.at,
+          srcB: b.at,
+          held: false,
         };
       }
     }
     const last = this.samples[n - 1]!;
-    return { x: last.x, y: last.y, z: last.z, yaw: last.yaw, stale: t - last.at > this.holdMs };
+    return { x: last.x, y: last.y, z: last.z, yaw: last.yaw, stale: t - last.at > this.holdMs, srcA: last.at, srcB: last.at, held: true };
   }
 }

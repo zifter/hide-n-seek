@@ -85,9 +85,37 @@ jobs:
         run: "! grep -rlE --include='*.js' --include='*.html' 'api/dev/(bots|timings)|data-bot-debug|botDebug' dist/client"
       - name: Download size budget
         run: npm run size:check -- --no-build
+      - name: Production bundle has no UI harness and no development hook
+        run: npm run bundle:check
+      - name: Title still matches the current level and art
+        run: npm run ui:still-check
       - name: Deploy dry run (rendered config, no Cloudflare credentials needed)
         run: npx wrangler deploy --dry-run --outdir dist/dry-run
         env:
           WRANGLER_SEND_METRICS: "false"
       - name: OpenSpec
         run: npx -y @fission-ai/openspec@2 validate --all --strict --no-interactive
+
+  ui:
+    # Browser tests of the interface on the UI harness (redesign-game-ui 1.8): Chromium and WebKit.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Install
+        run: npm ci
+      - name: Browsers
+        run: npx playwright install --with-deps chromium webkit
+      - name: UI browser tests
+        run: npm run test:ui
+      - name: Upload the report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report
+          retention-days: 7

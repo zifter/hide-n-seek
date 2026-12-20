@@ -19,23 +19,24 @@ const T0 = 1_000_000;
  * The pinned hashes (final state / intent trace) on the kitchen pilot: `${role}/${difficulty}` -> hash, per Node
  * major version (V8's Math functions may differ in the last bit between versions, and a chase
  * amplifies it). 22 is the CI runtime (.nvmrc). On other versions the runs are replay-checked only.
+ * The final state includes the memory-only award counters folded into the results (redesign-game-ui D18).
  */
 const PINNED: Record<string, Record<string, string>> = {
   "22": {
-    "seeker/easy": "ee0eff7f:1093/273a8217",
-    "seeker/normal": "4350cfe3:e0b/ea00523e",
-    "seeker/hard": "eaadce69:ed6/1892a4f5",
-    "mouse/easy": "5bba5e10:db1/b88265be",
-    "mouse/normal": "040cb472:db5/a2664f29",
-    "mouse/hard": "f06737a8:dbb/835344a4",
+    "seeker/easy": "a0edd4c1:11c9/273a8217",
+    "seeker/normal": "37adf591:f3d/ea00523e",
+    "seeker/hard": "faf83886:100d/1892a4f5",
+    "mouse/easy": "cf3b6e7c:ea0/b88265be",
+    "mouse/normal": "4db0d4dc:ea4/a2664f29",
+    "mouse/hard": "41574d18:eaa/835344a4",
   },
   "26": {
-    "seeker/easy": "ee0eff7f:1093/273a8217",
-    "seeker/normal": "4350cfe3:e0b/ea00523e",
-    "seeker/hard": "e13b556e:fd5/debd240b",
-    "mouse/easy": "5bba5e10:db1/b88265be",
-    "mouse/normal": "040cb472:db5/a2664f29",
-    "mouse/hard": "f06737a8:dbb/835344a4",
+    "seeker/easy": "a0edd4c1:11c9/273a8217",
+    "seeker/normal": "37adf591:f3d/ea00523e",
+    "seeker/hard": "7f2fbfd6:110f/debd240b",
+    "mouse/easy": "cf3b6e7c:ea0/b88265be",
+    "mouse/normal": "4db0d4dc:ea4/a2664f29",
+    "mouse/hard": "41574d18:eaa/835344a4",
   },
 };
 const PINS = PINNED[process.versions.node.split(".")[0]!];
