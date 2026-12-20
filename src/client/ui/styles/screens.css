@@ -178,5 +178,5 @@ svg.pip-cheese.on { color: var(--cheese); }
 }
 @media (max-width: 599px) {
   .settings-section .seg, .solo .seg, .panel-section.bots .seg { display: flex; width: 100%; flex-wrap: nowrap; }
-  .settings-section .seg button, .solo .seg button, .panel-section.bots .seg button { flex: 1 1 auto; padding: 0 6px; font-size: 14px; }
+  .settings-section .seg button, .solo .seg button, .panel-section.bots .seg button { flex: 1 1 auto; padding: 0 6px; font-size: 14px; min-width: var(--target); }
 }

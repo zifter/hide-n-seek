@@ -231,8 +231,10 @@ follow the approved mockups; where text and mockup differ, this text wins.
 9. **Hiding, mouse**: the timer counts down with «Прячься» under it; at 0 the line «Кот ищет»
    under the timer for 1.2 s. The shop is not shown to mice during hiding.
 10. **Hiding, cat**: the screen stays dark: «Мыши прячутся», the large countdown and «Ты кот.
-    Смотреть можно, когда закончится отсчёт». The seeker shop is a panel on the right (desktop) or
-    at the bottom (phone). At 0 the kitchen appears with «Ищи» under the timer.
+    Смотреть можно, когда закончится отсчёт». The seeker shop is a panel in the right column (it
+    scrolls inside it on phones), and the countdown is centred in the space left of it, so the two
+    never overlap; its line says «Покупки работают в этом раунде». At 0 the kitchen appears with
+    «Ищи» under the timer.
 11. **HUD, mouse (seeking)**: top left «Сыр» with three wedge pips (filled when delivered) and
     «Мыши» with one dot per mouse (hollow when caught), then the feed (at most 3 lines, 4 s each);
     top center the timer (ginger in the last 10 s) with «Кот ищет» under it; top right the coins.

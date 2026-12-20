@@ -124,7 +124,7 @@ Gates (design D16), checked before the task starts and recorded in its PR:
   the existing stuck-input tests, and browser tests at 640x360 and 844x390 with a simulated 47 px
   notch: targets at least 48 px (primary at least 76), all inside the safe rectangle, no HUD zone
   intersecting a control
-  - Done after PR #10: `src/client/input/touch.ts` buttons carry an icon and a label (no crouch in any role), sizes and safe-area placement in `hud.css` (80 px main action, 64 px others); the harness HUD with `touch=1` and the landscape notch browser test.
+  - Done after PR #10: `src/client/input/touch.ts` buttons carry an icon and a label (no crouch in any role), sizes and safe-area placement in `hud.css` (80 px main action, 64 px others). Browser coverage in `test/ui/layout.spec.ts`: the harness HUD with `touch=1` for the mouse, the cat and the ghost at 640x360 and 844x390 with a simulated 47 px notch (every touch control at least 48 px and inside the safe area, no HUD zone over a control), the cat's hiding countdown beside the shop at 640x360, 844x390 and 1440x900, and 48x48 targets on the solo, settings, results, pause and lobby screens at 360x640, 640x360 and 844x390.
 - [x] 3.3 Role reveal (dismissable, non-blocking) and hiding screens; verify tests that input passes
   through during the reveal and the countdown milestones fire once
   - Done: `src/client/ui/hud/moments.ts` (reveal, «КОТ ПРОСНУЛСЯ!», «ИЩИ!» with wipe), triggered only by live transitions in `Game.setRoom`; `test/client/ui/moments.test.ts`.
@@ -268,5 +268,9 @@ groups 1-5 stays.
   `ui:still-check` and the `html` and `ui-images` limits
 - [x] 6.7 Before and after screenshots (harness and the real game, Russian and English, desktop and
   phone) outside the repository for the review
-- [ ] 6.8 Review by Astra and the owner; CI green on the PR head
+- [x] 6.8 Review fixes (Astra, 9138752): the hiding shop takes the right column and the countdown is
+  centred left of it at every size; the shop says «Покупки работают в этом раунде» during hiding;
+  segmented controls and price buttons are 48 px; browser tests for touch roles, hiding and
+  targets (`test/ui/layout.spec.ts`); main merged (PR #16)
+- [ ] 6.9 Review by Astra and the owner; CI green on the PR head
 

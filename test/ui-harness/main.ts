@@ -103,10 +103,12 @@ const SCREENS: Record<string, () => void> = {
     (window as unknown as { __harness: Record<string, unknown> }).__harness.moments = m;
   },
   hud: () => {
-    const r = room("seeking", { long, lang });
-    const role = (q.get("role") ?? "hider") as "hider" | "seeker" | "ghost" | "spectator";
+    // ?phase=hiding shows the cat's dark countdown with the hiding shop beside it.
+    const hiding = q.get("phase") === "hiding";
+    const r = room(hiding ? "hiding" : "seeking", { long, lang });
+    const role = (q.get("role") ?? (hiding ? "seeker" : "hider")) as "hider" | "seeker" | "ghost" | "spectator";
     const now = 1_000_000;
-    r.phaseEndsAt = now + 102_000;
+    r.phaseEndsAt = now + (hiding ? 26_000 : 102_000);
     r.delivered = 1;
     r.self = { ...r.self, role, swingReadyAt: now + 400, prankReadyAt: now + 4000, charges: { charges: 1, cap: 2, nextChargeAt: null, disguisedSince: null, prop: null } };
     const w = document.createElement("div");
@@ -115,6 +117,14 @@ const SCREENS: Record<string, () => void> = {
     app.append(w);
     const hud = new Hud();
     w.append(hud.el);
+    if (hiding && role === "seeker") {
+      r.self = { ...r.self, shop: "seeker", items: { mousetrap: 0, popper: 0, spent: 0 } } as typeof r.self;
+      const box = document.createElement("div");
+      box.className = "hiding-shop";
+      const panel = shopPanel(r, noop, t("shop.duringHiding"));
+      if (panel) box.append(panel);
+      w.append(box);
+    }
     const feed = [tNotice("caught", { names: r.players[2]!.name, n: 3 }), tNotice("delivered", { name: r.players[0]!.name, n: 1, of: 3 })];
     // Phones: the real touch layer over the HUD, as in a round (interface v3 thumb zones).
     if (q.get("touch") === "1") {

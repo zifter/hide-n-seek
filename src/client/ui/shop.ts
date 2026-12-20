@@ -31,7 +31,8 @@ export function shopPanel(room: RoomView, send: (m: ClientMsg) => void, title?: 
     "div",
     { class: "shop panel" },
     h("div", { class: "shop-head" }, h("h3", { class: "h2", text: title ?? t("shop.title") }), h("span", { class: "wallet", "aria-label": `${t("shop.coins")}: ${self.wallet}` }, icon("coin"), h("span", { text: String(self.wallet) }))),
-    h("p", { class: "caption", text: role === "seeker" ? t("shop.seekerFor") : t("shop.hiderFor") }),
+    // During hiding the cat buys for the round that is running; between rounds for the next one.
+    h("p", { class: "caption", text: room.phase === "hiding" ? t("shop.thisRound") : role === "seeker" ? t("shop.seekerFor") : t("shop.hiderFor") }),
   );
   for (const k of items) {
     const price = self.prices[k];

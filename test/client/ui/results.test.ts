@@ -99,4 +99,11 @@ describe("shop (D4.18)", () => {
     expect(el.querySelector(".shop-item.off .small")!.textContent).toBe("Не хватает монет");
     expect(el.querySelector<HTMLButtonElement>(".shop-item button")!.disabled).toBe(true);
   });
+
+  it("says next round between rounds, and this round while the cat shops during hiding", () => {
+    const r = room("results");
+    expect(shopPanel(r, vi.fn())!.querySelector(".caption")!.textContent).toMatch(/В следующем раунде/);
+    r.phase = "hiding";
+    expect(shopPanel(r, vi.fn())!.querySelector(".caption")!.textContent).toBe("Покупки работают в этом раунде");
+  });
 });

@@ -320,6 +320,7 @@ export const en = {
   "lobby.rule.net": "The cat catches with a net. Caught mice keep playing as ghosts.",
   "item.use": "Q use",
   "shop.coins": "Coins",
+  "shop.thisRound": "Buys work in this round",
 } as const;
 
 export type MessageKey = keyof typeof en;

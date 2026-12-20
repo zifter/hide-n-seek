@@ -321,4 +321,5 @@ export const ru: Record<MessageKey, string> = {
   "lobby.rule.net": "Кот ловит сачком. Пойманные играют дальше призраками.",
   "item.use": "Q применить",
   "shop.coins": "Монеты",
+  "shop.thisRound": "Покупки работают в этом раунде",
 };
