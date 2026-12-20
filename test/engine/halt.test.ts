@@ -61,3 +61,14 @@ describe("the halt in rooms", () => {
     expect(JSON.stringify(out)).not.toContain('"correction"');
   });
 });
+
+describe("the halt's tier S geometry", () => {
+  it("gives nine hiders nine distinct spawn points (the 10-player roster)", () => {
+    const { e } = solo("mouse", 9, 5);
+    const r = e.state!.round!;
+    const vol = (e as unknown as { vol: { pos: Record<string, { pos: [number, number, number] }> } }).vol;
+    const spots = r.hiderOrder.map((id) => vol.pos[id]!.pos.join(","));
+    expect(r.hiderOrder).toHaveLength(9);
+    expect(new Set(spots).size).toBe(9);
+  });
+});
