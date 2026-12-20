@@ -36,6 +36,7 @@ import {
   type RoomState,
 } from "../shared/state";
 import { canSee, catchPositionsFor, roomView, seesHiders, viewCheese, viewPlayers, viewTraps } from "../shared/view";
+import { BUILD } from "../shared/build";
 import { newVolatile, type Checkpoint, type Volatile } from "../shared/volatile";
 
 export type Out = { to: string; msg: ServerMsg } | { close: string; epoch: number; code: number; reason: string };
@@ -690,6 +691,7 @@ export class RoomEngine {
       v: 2,
       t: "welcome",
       you: { id, token: "" }, // the Room fills in the raw token for fresh joins
+      build: BUILD,
       now,
       room: this.view(id, now),
       seed,

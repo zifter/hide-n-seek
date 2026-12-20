@@ -34,6 +34,8 @@ export const ru: Record<MessageKey, string> = {
   "lobby.you": "ты",
   "lobby.offline": "переподключается",
   "lobby.start": "Начать раунд",
+  "version.new": "Вышла новая версия Норок",
+  "version.reload": "Обновить",
   "lobby.needTwo": "Нужно хотя бы 2 игрока",
   "lobby.recommend4": "Веселее всего вчетвером и больше",
   "lobby.waitHost": "Ждём, пока хозяин начнёт",

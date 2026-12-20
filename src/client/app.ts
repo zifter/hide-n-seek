@@ -1,5 +1,7 @@
 // App flow: start screen → join form → room (lobby, game, results). Room links use
 // location.origin (design D14); the code comes from the path (game-hosting deep links).
+import { BUILD } from "../shared/build";
+import { guardedSessionStore, isSafePhase, VersionWatch } from "./net/version";
 import type { ServerMsg, RoomView } from "../shared/protocol";
 import { DEEP_LINK_PATH, normalizeRoomCode } from "../shared/roomCode";
 import { Game, type GamePlugin } from "./game/game";
@@ -25,11 +27,15 @@ import { settingsSheet } from "./ui/screens/settings";
 
 export interface AppOptions {
   plugins?: () => GamePlugin[];
+  /** Tests: this page's build and how it reloads (build-version-refresh). */
+  version?: { build: string; reload: () => void };
   resultsExtra?: (room: RoomView, send: (m: import("../shared/protocol").ClientMsg) => void) => HTMLElement | null;
 }
 
 export class App {
-  private session = new Session(sessionStorage);
+  /** The tab's session storage, guarded (it may be denied, full or fail later): tokens and the reload guard. */
+  private store = guardedSessionStore();
+  private session = new Session(this.store);
   private cleanup: (() => void) | null = null;
   /** The current room session (dev hook and tests). */
   current: RoomSession | null = null;
@@ -40,12 +46,26 @@ export class App {
 
   /** Menu screens (title, friends) and their Back history (redesign-game-ui D2). */
   readonly router: Router;
+  /** New builds reach returning players (build-version-refresh). */
+  readonly version: VersionWatch;
+  private buildLabel: HTMLElement;
+  private versionPrompt: HTMLElement;
 
   constructor(
     private readonly root: HTMLElement,
     private readonly opts: AppOptions = {},
   ) {
     this.router = new Router(root);
+    // Build label (a small corner tag outside rounds) and the "new version" prompt.
+    this.buildLabel = h("div", { class: "build-label", "aria-hidden": "true", text: `v ${BUILD}` });
+    this.versionPrompt = h("div", { class: "version-prompt", role: "status", hidden: true });
+    document.body.append(this.buildLabel, this.versionPrompt);
+    this.version = new VersionWatch({
+      build: opts.version?.build ?? BUILD,
+      reload: opts.version?.reload ?? (() => location.reload()),
+      prompt: (b) => this.showVersionPrompt(b),
+      store: this.store,
+    });
     // Audio starts on the first gesture; button presses click (D9).
     const unlock = () => this.feedback.unlock();
     window.addEventListener("pointerdown", unlock, { once: true, capture: true });
@@ -69,16 +89,35 @@ export class App {
     });
   }
 
-  route(error?: string): void {
+  /** A room's phase (or the title): the build label shows outside rounds; a waiting update reloads when safe. */
+  onPhase(phase: string | null): void {
+    const safe = isSafePhase(phase);
+    this.buildLabel.hidden = !safe;
+    this.version.phase(safe);
+  }
+
+  private showVersionPrompt(serverBuild: string | null): void {
+    const p = this.versionPrompt;
+    p.replaceChildren();
+    p.hidden = !serverBuild;
+    if (!serverBuild) return;
+    p.append(h("span", { text: t("version.new") }), h("button", { type: "button", class: "secondary", text: t("version.reload"), onclick: () => this.version.reloadNow() }));
+  }
+
+  /**
+   * Shows the screen for the URL. Resolves when its first screen is mounted (a room link mounts
+   * after its lookup), rejects if mounting fails, so the start-up can wait for it (boot watchdog).
+   */
+  route(error?: string): Promise<void> {
     this.cleanup?.();
     this.cleanup = null;
     this.router.clear();
     clear(this.root);
-    document.getElementById("boot")?.remove();
     const m = DEEP_LINK_PATH.exec(location.pathname);
     const code = m ? normalizeRoomCode(m[1]!) : null;
-    if (code) void this.openRoom(code);
-    else this.showStart(error);
+    if (code) return this.openRoom(code);
+    this.showStart(error);
+    return Promise.resolve();
   }
 
   private go(path: string): void {
@@ -90,8 +129,13 @@ export class App {
   private bots: boolean | null = null;
 
   private showStart(error?: string): void {
+    // The title is a safe moment: a waiting update reloads now (also when coming back from a room).
+    this.onPhase(null);
     if (this.bots === null) {
       void features().then((f) => {
+        // A late answer counts only while the title is still shown and no room is open: inside a
+        // room the welcome tells the build, at the room's own phase.
+        if (this.router.screenName === "title" && !this.current) this.version.server(f.build, true);
         this.bots = f.bots;
         if (f.bots && this.router.screenName === "title") this.route();
       });
@@ -368,6 +412,7 @@ export class RoomSession {
       this.joined = true;
       this.cb.onJoined?.();
       this.setRoom(msg.room);
+      this.app.version.server(msg.build, isSafePhase(msg.room.phase));
     }
     if (msg.t === "roomState") this.setRoom(msg.room);
     const g = this.ensureGame();
@@ -376,6 +421,7 @@ export class RoomSession {
 
   private setRoom(room: RoomView): void {
     const prevPhase = this.room?.phase;
+    if (room.phase !== prevPhase) this.app.onPhase(room.phase);
     const prevRole = this.room?.self.role;
     // Host migration (redesign-game-ui D4.6): controls follow `host`; everyone sees who it is now.
     const prevHost = this.room?.players.find((p) => p.host)?.id;
@@ -570,3 +616,4 @@ export class RoomSession {
     });
   }
 }
+

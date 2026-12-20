@@ -1,3 +1,4 @@
+import { BUILD } from "../shared/build";
 import { BOTS, ROOM } from "../shared/constants";
 import { DEFAULT_LEVEL, isLevelId } from "../shared/level/levels";
 import { checkBotLevel } from "./bot-level";
@@ -102,7 +103,8 @@ export default {
 
     if (path === API_FEATURES && request.method === "GET") {
       const bots = env.BOTS_ENABLED === "1" && (await checkBotLevel()).ok;
-      return json({ bots });
+      // The deployed build (build-version-refresh): the title screen reloads once when it differs.
+      return json({ bots, build: BUILD });
     }
 
     const dev = DEV_TIMINGS.exec(path);
