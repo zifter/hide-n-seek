@@ -7,9 +7,9 @@ import { describe, expect, it } from "vitest";
 const script = resolve(import.meta.dirname, "../../scripts/render-wrangler.mjs");
 const original = readFileSync(resolve(import.meta.dirname, "../../wrangler.jsonc"), "utf8");
 
-function setup(host: string, wrangler = original) {
+function setup(host: string, wrangler = original, bots = true) {
   const dir = mkdtempSync(join(tmpdir(), "nooks-config-"));
-  writeFileSync(join(dir, "game.config.json"), JSON.stringify({ host }));
+  writeFileSync(join(dir, "game.config.json"), JSON.stringify({ host, bots }));
   writeFileSync(join(dir, "wrangler.jsonc"), wrangler);
   const env = { ...process.env, GAME_CONFIG: join(dir, "game.config.json"), WRANGLER_CONFIG: join(dir, "wrangler.jsonc") };
   const run = (...args: string[]) => execFileSync("node", [script, ...args], { env, stdio: "pipe" }).toString();
@@ -18,7 +18,15 @@ function setup(host: string, wrangler = original) {
 
 describe("render-wrangler", () => {
   it("is in sync for the committed config", () => {
+    expect(original).toContain('"BOTS_ENABLED": "1"');
     const { run } = setup("nooks.zifter.dev");
+    expect(run("--check")).toContain("in sync");
+  });
+
+  it("removes BOTS_ENABLED when bots is false", () => {
+    const { run, read } = setup("nooks.zifter.dev", original, false);
+    run();
+    expect(read()).not.toContain("BOTS_ENABLED");
     expect(run("--check")).toContain("in sync");
   });
 

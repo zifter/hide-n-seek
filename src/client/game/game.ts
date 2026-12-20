@@ -3,8 +3,10 @@
 import * as THREE from "three";
 import { BODY, NET, PALETTE, PRANK, Posture, type PropKind } from "../../shared/constants";
 import { disguiseOverlaps, nearestProp, propAabb } from "../../shared/disguise";
-import { HOUSE, type Box, type GameMap, type Vec3 } from "../../shared/map";
-import { LEVELS, mapFor } from "../../shared/level/levels";
+import type { Box, GameMap, Vec3 } from "../../shared/map";
+import { DEFAULT_LEVEL, isLevelId, LEVELS, mapFor } from "../../shared/level/levels";
+import type { TierId } from "../../shared/level/types";
+import { overviewShot } from "./overview";
 import { loadArt } from "../art/assets";
 import { dressLevel, type AvatarKit, type DressedParts } from "../art/dress";
 import { Fxaa } from "../art/post";
@@ -72,8 +74,8 @@ export class Game {
   readonly camera = new THREE.PerspectiveCamera(70, 1, 0.03, 120);
   parts: SceneParts;
   readonly effects: Effects;
-  /** The room's map (compiled level or the MVP house). */
-  map: GameMap = HOUSE;
+  /** The room's map: the compiled level (the default house until the room view names one). */
+  map: GameMap = mapFor(DEFAULT_LEVEL);
   levelId: string | null = null;
   /** Tier the current map was compiled for (the round's tier; tier S before a round). */
   levelTier = "S";
@@ -144,7 +146,7 @@ export class Game {
     this.renderer.info.autoReset = false;
     this.renderer.domElement.className = "game-canvas";
     root.appendChild(this.renderer.domElement);
-    this.parts = buildScene(HOUSE);
+    this.parts = buildScene(this.map);
     this.effects = new Effects(this.parts.scene);
     this.camera.add(this.hands.root);
     this.parts.scene.add(this.camera);
@@ -170,6 +172,8 @@ export class Game {
     window.addEventListener("resize", this.resize);
     this.resize();
     for (const p of deps.plugins ?? []) p.attach(this);
+    // The default house, dressed, from the first frame (no gray-box MVP map; default-grandma-house).
+    this.setLevel(DEFAULT_LEVEL);
   }
 
   /** Set at round start; the next touch (a user gesture) requests fullscreen and landscape. */
@@ -208,7 +212,9 @@ export class Game {
   }
 
   /** Switches to the room's level: gray-box boxes at once, the dressed art when it has loaded. */
-  setLevel(levelId: string | null, tier?: string): void {
+  setLevel(requested: string | null, tier?: string): void {
+    // A room view without a known level (a room stored before default-grandma-house) shows the default house.
+    const levelId = requested && isLevelId(requested) ? requested : DEFAULT_LEVEL;
     // The map depends on the round's tier too (redesign-house-level 5.2): tier M opens the upper floor.
     if (levelId === this.levelId && (tier ?? "S") === this.levelTier) return;
     this.levelId = levelId;
@@ -454,7 +460,7 @@ export class Game {
       this.celebration = null;
     }
     this.room = room;
-    if ((room.level ?? null) !== this.levelId || (room.level && (room.tier ?? "S") !== this.levelTier)) this.setLevel(room.level ?? null, room.tier);
+    if ((room.level ?? DEFAULT_LEVEL) !== this.levelId || (room.tier ?? "S") !== this.levelTier) this.setLevel(room.level ?? null, room.tier);
     const role = room.self.role;
     const touchRole: TouchRole = role;
     // Room updates arrive often (scores, timers, other players). Input is reset only when this
@@ -836,12 +842,16 @@ export class Game {
       this.myAvatar.animateFlaw(serverNow);
     }
 
+    // The cutaway only for the lobby and results backdrop, never under the round's final playback
+    // (its clipping would hide an upper-floor replay).
+    const overview = !this.photo && !this.playback && role !== "spectator" && mode === "none" && !this.isPlaying();
+    if (!overview) this.endOverview();
     if (this.photo) {
       // Dev-only fixed camera for style screenshots (window.__nooks; never set in production).
       this.camera.position.set(...this.photo.pos);
       this.camera.lookAt(...this.photo.target);
     } else if (role === "spectator") this.spectatorCamera();
-    else if (mode === "none" && !this.isPlaying()) this.overviewCamera(now);
+    else if (overview) this.overviewCamera(now);
     else placeCamera(this.camera, role === "hider" ? "third" : role === "ghost" ? "free" : "first", pos, this.me.yaw, this.me.pitch, role === "seeker", this.map.boxes);
 
     const prankMs = role === "ghost" ? now - this.prankAt : -1;
@@ -969,19 +979,44 @@ export class Game {
     placeCamera(this.camera, "third", [p[0], p[1] + 0.6, p[2]], yaw + this.me.yaw, 0.35 + this.me.pitch * 0.3, false, this.map.boxes);
   }
 
+  /** The shot's clipping plane (keeps geometry below the shown floor's ceiling) and the scene fog it set aside. */
+  private overviewClip = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0);
+  private overviewFog: { scene: THREE.Scene; fog: THREE.Fog | THREE.FogExp2 | null } | null = null;
+
+  /** Lobby and results: the dollhouse cutaway of the room's level (default-grandma-house D5). */
   private overviewCamera(now: number): void {
-    const a = now / 20000;
-    const { min, max } = this.map.bounds;
-    const cx = (min[0] + max[0]) / 2;
-    const cz = (min[2] + max[2]) / 2;
-    if (this.levelId) {
-      // Inside a room: slowly turn from the middle at seeker eye height.
-      this.camera.position.set(cx, 1.4, cz);
-      this.camera.rotation.set(-0.25, a * 2, 0, "YXZ");
+    const def = this.levelId ? LEVELS[this.levelId]?.def : undefined;
+    if (!def) {
+      const { min, max } = this.map.bounds;
+      const a = now / 20000;
+      const cx = (min[0] + max[0]) / 2;
+      const cz = (min[2] + max[2]) / 2;
+      this.camera.position.set(cx + Math.cos(a) * 18, 14, cz + Math.sin(a) * 18);
+      this.camera.lookAt(cx, 0, cz);
       return;
     }
-    this.camera.position.set(cx + Math.cos(a) * 18, 14, cz + Math.sin(a) * 18);
-    this.camera.lookAt(cx, 0, cz);
+    const shot = overviewShot(def, (this.levelTier as TierId) ?? "S", now, this.camera.fov, this.camera.aspect);
+    this.camera.position.set(...shot.pos);
+    this.camera.lookAt(...shot.target);
+    // The shot is 10-20 m out: the room fog would grey it out, so it is set aside while it runs
+    // (a new scene, after a re-dress, sets its own aside; the clipping is set after that).
+    const scene = this.parts.scene;
+    if (this.overviewFog?.scene !== scene) {
+      this.endOverview();
+      this.overviewFog = { scene, fog: scene.fog };
+      scene.fog = null;
+    }
+    this.overviewClip.constant = shot.cutY;
+    this.renderer.clippingPlanes = [this.overviewClip];
+  }
+
+  /** Leaves the establishing view: no clipping, the room fog back. */
+  private endOverview(): void {
+    this.renderer.clippingPlanes = [];
+    if (this.overviewFog) {
+      this.overviewFog.scene.fog = this.overviewFog.fog;
+      this.overviewFog = null;
+    }
   }
 
   // ---- HUD ------------------------------------------------------------------------------------

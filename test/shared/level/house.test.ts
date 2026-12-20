@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { compileLevel, zonesAt } from "../../../src/shared/level/compile";
 import { EAST_PROPS, WEST_PROPS } from "../../../src/shared/level/grandma-house";
 import { GRANDMA_HOUSE } from "../../../src/shared/level/house";
-import { LEVELS } from "../../../src/shared/level/levels";
+import { DEFAULT_LEVEL, LEVELS } from "../../../src/shared/level/levels";
 import { runMove } from "../../../src/shared/level/walk";
 import { TIER_IDS } from "../../../src/shared/level/types";
 import { FULL_LEVEL_LIMITS, physicsChecks, structuralChecks } from "../../../src/shared/level/validate";
@@ -125,9 +125,20 @@ describe("the house, every tier (redesign-house-level 4.1-4.3)", () => {
     expect(m!.level).toEqual({ id: "grandma-house", tier: "M" });
   });
 
-  it("is a shipped gray-box level", () => {
+  it("is the shipped, dressed default level (default-grandma-house)", () => {
     expect(LEVELS["grandma-house"]?.def).toBe(def);
-    expect(LEVELS["grandma-house"]?.dressed).toBe(false);
+    expect(LEVELS["grandma-house"]?.dressed).toBe(true);
+    expect(DEFAULT_LEVEL).toBe("grandma-house");
     expect(LEVELS["ground-east"]).toBeUndefined();
+  });
+});
+
+describe("no gray-box fallback (default-grandma-house)", () => {
+  it("a room view without a level maps to the default house, never the MVP map", async () => {
+    const { mapFor } = await import("../../../src/shared/level/levels");
+    const { HOUSE } = await import("../../../src/shared/map");
+    expect(mapFor(undefined)).not.toBe(HOUSE);
+    expect(mapFor(undefined)).toBe(mapFor("grandma-house", "S"));
+    expect(mapFor("no-such-level", "M")).toBe(mapFor("grandma-house", "M"));
   });
 });

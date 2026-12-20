@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Renders the hostname from game.config.json into wrangler.jsonc (design D14).
+// Renders the hostname and bot flag from game.config.json into wrangler.jsonc (design D14).
 // Usage: node scripts/render-wrangler.mjs [--check]
 //   --check  exit with code 1 if wrangler.jsonc is out of sync, without writing.
 import { readFileSync, writeFileSync } from "node:fs";
@@ -12,17 +12,17 @@ const wranglerPath = process.env.WRANGLER_CONFIG ?? resolve(root, "wrangler.json
 const BEGIN = "// BEGIN rendered by scripts/render-wrangler.mjs";
 const END = "// END rendered by scripts/render-wrangler.mjs";
 
-export function renderBlock(host) {
+export function renderBlock(host, bots) {
   if (!/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(host)) {
     throw new Error(`game.config.json: "host" must be a bare lowercase hostname, got ${JSON.stringify(host)}`);
   }
   return [
     `  "routes": [{ "pattern": ${JSON.stringify(host)}, "custom_domain": true }],`,
-    `  "vars": { "GAME_HOST": ${JSON.stringify(host)} }`,
+    `  "vars": { "GAME_HOST": ${JSON.stringify(host)}${bots === true ? ', "BOTS_ENABLED": "1"' : ""} }`,
   ].join("\n");
 }
 
-export function render(wranglerText, host) {
+export function render(wranglerText, host, bots) {
   const start = wranglerText.indexOf(BEGIN);
   const end = wranglerText.indexOf(END);
   if (start < 0 || end < 0 || end < start) {
@@ -30,15 +30,15 @@ export function render(wranglerText, host) {
   }
   const head = wranglerText.slice(0, start + BEGIN.length);
   const tail = wranglerText.slice(end);
-  return `${head}\n${renderBlock(host)}\n  ${tail}`;
+  return `${head}\n${renderBlock(host, bots)}\n  ${tail}`;
 }
 
 const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
   const check = process.argv.includes("--check");
-  const { host } = JSON.parse(readFileSync(configPath, "utf8"));
+  const { host, bots } = JSON.parse(readFileSync(configPath, "utf8"));
   const current = readFileSync(wranglerPath, "utf8");
-  const next = render(current, host);
+  const next = render(current, host, bots === true);
   if (check) {
     if (next !== current) {
       console.error(`wrangler.jsonc is out of sync with game.config.json (host ${host}). Run: npm run config`);

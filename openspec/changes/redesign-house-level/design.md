@@ -575,6 +575,8 @@ The bathroom, sewing room and attic (tier L) and the garden and shed (tier LG) c
 3. Build the rest behind map version 2; keep the MVP map until version 2 passes the validator
    and the playtest matrix.
 4. Switch the default map; bump the protocol map version. Rollback: switch back to version 1.
+   The switch is made by `default-grandma-house` (owner decision of 2026-12-20): every room plays
+   this house; no protocol bump was needed, the room view names the level.
 
 ## Open Questions
 

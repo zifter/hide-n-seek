@@ -26,6 +26,6 @@
   "observability": { "enabled": true },
   // BEGIN rendered by scripts/render-wrangler.mjs
   "routes": [{ "pattern": "nooks.zifter.dev", "custom_domain": true }],
-  "vars": { "GAME_HOST": "nooks.zifter.dev" }
+  "vars": { "GAME_HOST": "nooks.zifter.dev", "BOTS_ENABLED": "1" }
   // END rendered by scripts/render-wrangler.mjs
 }

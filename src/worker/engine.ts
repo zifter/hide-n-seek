@@ -49,6 +49,11 @@ export interface EngineOptions {
   perf?: () => number;
   /** Bots allowed (the Worker's BOTS_ENABLED flag; default on for engine tests). */
   bots?: boolean;
+  /**
+   * The level a room without one adopts (the Room passes the default house; engine tests leave it
+   * unset and keep the MVP map for rooms created without a level).
+   */
+  defaultLevel?: string;
 }
 
 /** Per-stage timing totals (add-solo-bots D13 instrumentation). */
@@ -92,6 +97,8 @@ export class RoomEngine {
   private economyDefault: boolean;
   /** Bots allowed by the Worker (BOTS_ENABLED); the room also needs a validated level. */
   botsEnabled: boolean;
+  /** See EngineOptions.defaultLevel. */
+  defaultLevel: string | undefined;
   /** Last accepted host bot setting (D12 throttle, one per 2 s per room; memory only). */
   private botSettingAt = -Infinity;
   /** Times of recent bot roster changes (at most 10 per minute per room; memory only). */
@@ -103,6 +110,7 @@ export class RoomEngine {
     this.economyDefault = opts.economy ?? true;
     this.perf = opts.perf ?? (() => performance.now());
     this.botsEnabled = opts.bots ?? true;
+    this.defaultLevel = opts.defaultLevel;
     this.bots = new BotDriver(this);
   }
 
@@ -346,6 +354,24 @@ export class RoomEngine {
     if (setup.start && s.phase === "lobby") this.startRound(now);
   }
 
+  /**
+   * Legacy policy (default-grandma-house): a room stored before rooms had a level plays the MVP map
+   * on the server while clients now draw the default house. On load, such a room adopts the default
+   * level; a round in progress is ended first as interrupted ("cold": no points, like a restart
+   * without a usable checkpoint), so server and clients never play different maps. Returns true
+   * when the room changed.
+   */
+  adoptDefaultLevel(now: number): boolean {
+    const s = this.live();
+    if (!s || s.level || !this.defaultLevel || !isLevelId(this.defaultLevel)) return false;
+    if (s.round && isActive(s.phase)) {
+      endRound(s, "cold", now);
+      this.onRoundEnd("cold");
+    }
+    s.level = this.defaultLevel;
+    return true;
+  }
+
   lookup(now: number): { exists: boolean; phase: string | null; playerCount: number; takenColors: number[]; level?: string } {
     this.advance(now);
     const s = this.live();
@@ -468,6 +494,9 @@ export class RoomEngine {
    * results), then leave (D8, D11); with bots switched off, every bot leaves (migration plan).
    */
   private afterRound(s: RoomState): void {
+    // A room stored without a level takes the default house at every round end (no round ever
+    // starts on the MVP map in production; default-grandma-house).
+    if (!s.level && this.defaultLevel && isLevelId(this.defaultLevel)) s.level = this.defaultLevel;
     for (const b of s.players.filter((p) => p.bot && (p.bot.reservedBy || !this.botsAvailable()))) this.removeBot(s, b, true);
   }
 
