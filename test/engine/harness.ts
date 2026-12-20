@@ -2,7 +2,7 @@ import { Posture } from "../../src/shared/constants";
 import type { Vec3 } from "../../src/shared/map";
 import type { ClientMsg, ServerMsg } from "../../src/shared/protocol";
 import { mulberry32 } from "../../src/shared/rng";
-import { RoomEngine, type Out } from "../../src/worker/engine";
+import { RoomEngine, type EngineOptions, type Out } from "../../src/worker/engine";
 
 type NoV<T> = T extends unknown ? Omit<T, "v"> : never;
 
@@ -15,9 +15,9 @@ export class Harness {
   ids = new Map<string, string>(); // name -> player id
   epochs = new Map<string, number>();
 
-  constructor(opts: { economy?: boolean; seed?: number } = {}) {
-    this.e = new RoomEngine({ random: mulberry32(opts.seed ?? 1), economy: opts.economy ?? true });
-    this.e.create("ABCD", this.t, "ticket-hash");
+  constructor(opts: { economy?: boolean; seed?: number; level?: string; engine?: Omit<EngineOptions, "random" | "economy"> } = {}) {
+    this.e = new RoomEngine({ random: mulberry32(opts.seed ?? 1), economy: opts.economy ?? true, ...opts.engine });
+    this.e.create("ABCD", this.t, "ticket-hash", opts.level ? { level: opts.level } : {});
   }
 
   private lastJson = "";
@@ -66,8 +66,8 @@ export class Harness {
     return this;
   }
 
-  join(name: string, color = this.ids.size, ticket: string | null = null) {
-    const r = this.e.join(this.t, { v: 2, t: "join", name, color }, `tok-${name}`, ticket);
+  join(name: string, color = this.ids.size, ticket: string | null = null, features?: string[]) {
+    const r = this.e.join(this.t, { v: 2, t: "join", name, color, ...(features ? { features } : {}) }, `tok-${name}`, ticket);
     this.collect();
     if (r.ok) {
       this.ids.set(name, r.playerId);
@@ -76,8 +76,8 @@ export class Harness {
     return r;
   }
 
-  rejoin(name: string) {
-    const r = this.e.rejoin(this.t, `tok-${name}`);
+  rejoin(name: string, features?: string[]) {
+    const r = this.e.rejoin(this.t, `tok-${name}`, features);
     this.collect();
     if (r.ok) this.epochs.set(name, r.epoch);
     return r;
