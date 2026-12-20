@@ -6,6 +6,7 @@ import { DurableObject } from "cloudflare:workers";
 import { MESSAGE_RATE_LIMIT, PROTOCOL_VERSION, ROUND } from "../shared/constants";
 import { FLAT } from "../shared/maps/flat";
 import { CLOSE, parseClientMsg, type ServerMsg, type SoloSettings } from "../shared/protocol";
+import { BotDriver } from "./bots/driver";
 import { RoomEngine, type EngineOptions } from "./engine";
 import type { Env } from "./env";
 
@@ -28,6 +29,7 @@ export function randomToken(): string {
 
 export class Room extends DurableObject<Env> {
   engine: RoomEngine | null = null;
+  readonly bots = new BotDriver();
   private loop: ReturnType<typeof setInterval> | null = null;
   private lastSnapAt = 0;
   private rate = new Map<string, { second: number; count: number }>();
@@ -141,6 +143,7 @@ export class Room extends DurableObject<Env> {
     const e = this.engine;
     if (!e) return;
     e.advance(now);
+    this.bots.tick(e, now);
     if (e.inRound() && now - this.lastSnapAt >= ROUND.snapshotIntervalMs) {
       this.lastSnapAt = now;
       for (const p of e.players) {

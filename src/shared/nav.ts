@@ -55,8 +55,14 @@ export function walkLink(map: Collision, tag: BodyTag, from: Vec3, to: Vec3, jum
   return { ok: false, body, seconds: t };
 }
 
-/** The waypoint graph as adjacency per body tag (jumps and drops one way, walks both ways). */
+const adjacency = new WeakMap<MapDef, Map<BodyTag, Map<string, { to: string; jump: boolean }[]>>>();
+
+/** The waypoint graph as adjacency per body tag (jumps and drops one way, walks both ways); cached. */
 export function linksFor(map: MapDef, tag: BodyTag): Map<string, { to: string; jump: boolean }[]> {
+  let byTag = adjacency.get(map);
+  if (!byTag) adjacency.set(map, (byTag = new Map()));
+  const cached = byTag.get(tag);
+  if (cached) return cached;
   const out = new Map<string, { to: string; jump: boolean }[]>();
   for (const w of map.waypoints) out.set(w.id, []);
   for (const l of map.links) {
@@ -64,17 +70,34 @@ export function linksFor(map: MapDef, tag: BodyTag): Map<string, { to: string; j
     out.get(l.a)!.push({ to: l.b, jump: !!l.jump });
     if (!l.jump && !l.drop) out.get(l.b)!.push({ to: l.a, jump: false });
   }
+  byTag.set(tag, out);
   return out;
 }
 
-/** Shortest path of waypoint ids by straight-line length (Dijkstra; the graph is small). */
-export function findPath(map: MapDef, tag: BodyTag, from: string, to: string): string[] | null {
+/** Path length in metres along a waypoint path. */
+export function pathLength(map: MapDef, ids: readonly string[]): number {
+  let d = 0;
+  for (let i = 1; i < ids.length; i++) {
+    const a = map.waypoints.find((w) => w.id === ids[i - 1])!.pos;
+    const b = map.waypoints.find((w) => w.id === ids[i])!.pos;
+    d += Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  }
+  return d;
+}
+
+/**
+ * Shortest path of waypoint ids by straight-line length (Dijkstra). The search stops after
+ * `maxExpansions` nodes (spec bot-players, bounded bot work) and then reports no path.
+ */
+export function findPath(map: MapDef, tag: BodyTag, from: string, to: string, maxExpansions = 200): string[] | null {
   const adj = linksFor(map, tag);
   const pos = new Map(map.waypoints.map((w) => [w.id, w.pos]));
   const dist = new Map<string, number>([[from, 0]]);
   const prev = new Map<string, string>();
   const open = new Set([from]);
+  let expansions = 0;
   while (open.size) {
+    if (++expansions > maxExpansions) return null;
     let cur = "";
     let best = Infinity;
     for (const id of open) if (dist.get(id)! < best) (best = dist.get(id)!), (cur = id);
@@ -97,14 +120,43 @@ export function findPath(map: MapDef, tag: BodyTag, from: string, to: string): s
   return path;
 }
 
-/** The waypoint nearest to a point at about the same height (within 0.3 m), for a body tag. */
-export function nearestWaypoint(map: MapDef, p: Vec3, tag?: BodyTag): Waypoint | null {
+/**
+ * Route lengths from one waypoint to every waypoint a body can reach, in one bounded search
+ * (Dijkstra, at most `maxExpansions` nodes): one search serves many goals in a tick.
+ */
+export function distancesFrom(map: MapDef, tag: BodyTag, from: string, maxExpansions = 200): Map<string, number> {
+  const adj = linksFor(map, tag);
+  const pos = new Map(map.waypoints.map((w) => [w.id, w.pos]));
+  const dist = new Map<string, number>([[from, 0]]);
+  const done = new Set<string>();
+  for (let n = 0; n < maxExpansions; n++) {
+    let cur = "";
+    let best = Infinity;
+    for (const [id, d] of dist) if (!done.has(id) && d < best) (best = d), (cur = id);
+    if (!cur) break;
+    done.add(cur);
+    for (const { to } of adj.get(cur) ?? []) {
+      const a = pos.get(cur)!;
+      const b = pos.get(to)!;
+      const nd = best + Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+      if (nd < (dist.get(to) ?? Infinity)) dist.set(to, nd);
+    }
+  }
+  return dist;
+}
+
+/**
+ * The waypoint nearest to a point at about the same height (within `dy` m), for a body tag. With
+ * `dy = Infinity` the height is ignored (a cat looking up at a shelf).
+ */
+export function nearestWaypoint(map: MapDef, p: Vec3, tag?: BodyTag, dy = 0.3, exclude?: ReadonlySet<string>): Waypoint | null {
   const usable = tag ? new Set(map.links.filter((l) => l.bodies.includes(tag)).flatMap((l) => [l.a, l.b])) : null;
   let best: Waypoint | null = null;
   let bd = Infinity;
   for (const w of map.waypoints) {
     if (usable && !usable.has(w.id)) continue;
-    if (Math.abs(w.pos[1] - p[1]) > 0.3) continue;
+    if (exclude?.has(w.id)) continue;
+    if (Math.abs(w.pos[1] - p[1]) > dy) continue;
     const d = Math.hypot(w.pos[0] - p[0], w.pos[2] - p[2]);
     if (d < bd) (bd = d), (best = w);
   }

@@ -1,0 +1,85 @@
+// Bot perception (spec bot-players, perception is screen-filtered and anonymous). The seeker bot
+// sees what its first-person camera would show: inside the horizontal field of view, within the
+// difficulty's view range, with a clear line from its eye to some point of the mouse's body, and
+// only after it stayed in view for the reaction time. It looks level, so a mouse right at its feet is
+// below the frame. Milestone 1 simplifications (design D8):
+// the 6 px size test is replaced by the view range; a mouse bot sees the cat all around (its
+// third-person camera turns freely) within its view range.
+import { BOT_LEVEL, BOT_VIEW_HALF_DEG, BODY } from "../../shared/constants";
+import type { Box, Vec3 } from "../../shared/geom";
+import { lineOfSight } from "../../shared/los";
+import { mouseSamples } from "../../shared/net-check";
+import type { Difficulty, Phase } from "../../shared/protocol";
+import type { Observation } from "./types";
+
+export interface Seeable {
+  id: string;
+  kind: "mouse" | "cat";
+  pos: Vec3;
+}
+
+/** Eye heights above the feet. */
+export const EYE = { cat: 0.88, mouse: 0.3 } as const;
+
+/** Half the vertical field of view of the cat's camera, degrees (it looks level while searching). */
+export const BOT_VIEW_HALF_V_DEG = 32;
+
+/**
+ * Whether `viewer` (of `kind`, facing `yaw`, looking level) has `target` on screen now: some sample
+ * point of it inside the cat's horizontal and vertical field of view (all around for a mouse),
+ * within the view range, with a clear line from the eye.
+ */
+export function onScreen(kind: "mouse" | "cat", pos: Vec3, yaw: number, target: Seeable, boxes: readonly Box[], difficulty: Difficulty): boolean {
+  const range = BOT_LEVEL[difficulty].viewRange;
+  if (Math.hypot(target.pos[0] - pos[0], target.pos[2] - pos[2]) > range) return false;
+  const eye: Vec3 = [pos[0], pos[1] + EYE[kind], pos[2]];
+  const points: Vec3[] = target.kind === "mouse" ? mouseSamples(target.pos, pos) : [[target.pos[0], target.pos[1] + BODY.cat.height * 0.5, target.pos[2]], [target.pos[0], target.pos[1] + BODY.cat.height * 0.9, target.pos[2]]];
+  const halfH = (BOT_VIEW_HALF_DEG * Math.PI) / 180;
+  const halfV = (BOT_VIEW_HALF_V_DEG * Math.PI) / 180;
+  const inView = (p: Vec3) => {
+    if (kind !== "cat") return true;
+    const dx = p[0] - eye[0];
+    const dy = p[1] - eye[1];
+    const dz = p[2] - eye[2];
+    const fwd = dx * Math.sin(yaw) + dz * Math.cos(yaw);
+    if (fwd <= 0.01) return false;
+    const side = dx * Math.cos(yaw) - dz * Math.sin(yaw);
+    // Both angles against the camera's forward depth, as a perspective projection does.
+    return Math.abs(Math.atan2(side, fwd)) <= halfH && Math.abs(Math.atan2(dy, fwd)) <= halfV;
+  };
+  return points.some((p) => inView(p) && lineOfSight(eye, p, boxes));
+}
+
+/**
+ * Keeps, per bot, how long each thing has been on screen, and turns that into anonymous
+ * observations: a thing enters the percept after the reaction time, keeps a local track number
+ * while it stays in view, and gets a new one after it was lost.
+ */
+export class Sight {
+  private since = new Map<string, { at: number; track: number }>();
+  private nextTrack = 1;
+
+  update(now: number, visible: Seeable[], reactionMs: number): Observation[] {
+    const ids = new Set(visible.map((v) => v.id));
+    for (const id of [...this.since.keys()]) if (!ids.has(id)) this.since.delete(id);
+    const out: Observation[] = [];
+    for (const v of visible) {
+      let s = this.since.get(v.id);
+      if (!s) this.since.set(v.id, (s = { at: now, track: this.nextTrack++ }));
+      if (now - s.at >= reactionMs) out.push({ kind: v.kind, pos: [...v.pos] as Vec3, track: s.track });
+    }
+    return out;
+  }
+
+  reset(): void {
+    this.since.clear();
+  }
+}
+
+/** The things a bot may look for in this phase: a seeker sees no mice while they hide. */
+export function lookable(role: "seeker" | "hider", phase: Phase, others: Seeable[]): Seeable[] {
+  if (role === "seeker") return phase === "seeking" ? others.filter((o) => o.kind === "mouse") : [];
+  return others.filter((o) => o.kind === "cat");
+}
+
+export { BOT_LEVEL };
