@@ -1,8 +1,10 @@
+import { randomBytes } from "node:crypto";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { category, checkSizes, type Budget } from "../../scripts/size-check";
+import { SourceMapGenerator } from "source-map-js";
+import { category, checkSizes, interfaceBytes, type Budget } from "../../scripts/size-check";
 
 function dist(): string {
   const d = mkdtempSync(join(tmpdir(), "nooks-dist-"));
@@ -44,5 +46,46 @@ describe("size:check (rich-house-art 1.6)", () => {
     const b = budget(8_000_000);
     b.perFile = 100_000;
     expect(checkSizes(dist(), b).errors.join("\n")).toMatch(/kitchen\.123\.glb: 300000 B over the per-file budget/);
+  });
+});
+
+function withMap(d: string, uiChars: number) {
+  // One bundle: the first part maps to src/client/ui/x.ts, the rest to src/client/game/y.ts.
+  const ui = Array.from(randomBytes(uiChars), (b) => String.fromCharCode(97 + (b % 26))).join("");
+  const rest = "console.log(2);".repeat(200);
+  const code = ui + rest;
+  const gen = new SourceMapGenerator({ file: "index-u.js" });
+  gen.addMapping({ generated: { line: 1, column: 0 }, original: { line: 1, column: 0 }, source: "../../src/client/ui/x.ts" });
+  gen.addMapping({ generated: { line: 1, column: ui.length }, original: { line: 1, column: 0 }, source: "../../src/client/game/y.ts" });
+  writeFileSync(join(d, "assets/index-u.js"), code);
+  writeFileSync(join(d, "assets/index-u.js.map"), gen.toString());
+}
+
+describe("size:check interface limits (redesign-game-ui 1.7)", () => {
+  it("keeps the title stills in their own category", () => {
+    expect(category("ui/title-1600.webp")).toBe("ui-images");
+    expect(category("assets/index-abc.js")).toBe("js");
+  });
+
+  it("measures interface code through the source maps and limits it", () => {
+    const d = dist();
+    const b = budget(8_000_000);
+    b.required = ["ui"];
+    b.categories.ui = 30_720;
+    expect(checkSizes(d, b).errors.join("\n")).toMatch(/ui: no interface code found/);
+    withMap(d, 2_000);
+    const ok = checkSizes(d, b);
+    expect(ok.errors).toEqual([]);
+    expect(ok.totals.ui).toBeGreaterThan(0);
+    expect(ok.totals.ui!).toBe(interfaceBytes(d));
+    b.categories.ui = 100;
+    expect(checkSizes(d, b).errors.join("\n")).toMatch(/ui: \d+ B over the budget of 100 B/);
+  });
+
+  it("the repository budget keeps the interface limits", async () => {
+    const { readFileSync } = await import("node:fs");
+    const b = JSON.parse(readFileSync(new URL("../../size-budget.json", import.meta.url), "utf8")) as Budget;
+    expect(b.categories).toMatchObject({ ui: 30_720, css: 10_240, html: 3_584, "ui-images": 133_120, fonts: 45_056 });
+    expect(b.required).toContain("ui");
   });
 });

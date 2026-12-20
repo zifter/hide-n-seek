@@ -1,0 +1,85 @@
+/* Design tokens, interface v3 (redesign-game-ui D1). The only place colours, type, shape and motion
+   values live. The palette is sampled from the game's own art: the stove's warm black, the wallpaper
+   cream, the cheese, the ginger cat, the brick counters and the sage wall panels. */
+
+/* Geologica (SIL OFL 1.1, ../fonts/OFL.txt): one variable face, weights 400-700, Latin and Cyrillic
+   subsets (41 KB woff2 together). Text shows in the fallback at once and swaps when loaded. */
+@font-face {
+  font-family: "Geologica";
+  src: url("../fonts/geologica-cyrillic.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: "Geologica";
+  src: url("../fonts/geologica-latin.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+:root {
+  /* Palette */
+  --ink-900: #17130f;
+  --ink-800: #211b16;
+  --ink-700: #2d251e;
+  --ink-600: #3b3128;
+  --paper: #f3eadb;
+  --paper-2: #c4b8a6;
+  --paper-3: #8d8273;
+  --cheese: #f2b53a;
+  --cheese-hi: #f6c257;
+  --ginger: #e47c2c;
+  --brick: #e0603f;
+  --sage: #a3b37a;
+  --line: rgba(243, 234, 219, 0.14);
+  --line-strong: rgba(243, 234, 219, 0.28);
+  --glass: rgba(23, 19, 15, 0.66);
+  --plate: rgba(23, 19, 15, 0.8);
+  --scrim: rgba(23, 19, 15, 0.9);
+  --shade: rgba(23, 19, 15, 0.55);
+  --text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55), 0 0 12px rgba(0, 0, 0, 0.25);
+
+  /* Type: one face; sentence case everywhere; tabular figures for every number. */
+  --font: "Geologica", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --fs-12: 12px;
+  --fs-13: 13px;
+  --fs-15: 15px;
+  --fs-17: 17px;
+  --fs-22: 22px;
+  --fs-28: 28px;
+  --fs-36: 36px;
+  --fs-44: 44px;
+  --fs-56: 56px;
+  --fs-wordmark: clamp(64px, 12vw, 104px);
+
+  /* Shape: 4 px spacing grid, 8 px corners, 1 px lines; nothing rounder, nothing thicker. */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+  --s7: 48px;
+  --r-sm: 4px;
+  --r: 8px;
+  --target: 48px;
+  --target-main: 56px;
+  --edge: 24px;
+
+  /* Safe areas: every edge placement uses these, so tests can simulate a notch (D15). */
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
+
+  /* Motion (D7): opacity and short moves; the press is the only scale. */
+  --dur-press: 90ms;
+  --dur-small: 160ms;
+  --dur-panel: 220ms;
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+
+  color-scheme: dark;
+}
