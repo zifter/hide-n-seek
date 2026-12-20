@@ -444,6 +444,52 @@ is 1.5 m, out of reach.
 Remaining audit failures are data slips that the port fixes per room, as the kitchen and the east
 rooms did (spots a centimetre inside a wall, moves from the wrong node).
 
+### D17. The full compiler and the rest of tier S
+
+Decided by the owner (via the coordinator) on 2026-12-19: closed doors and gates are solid at the
+full wall thickness, and the long `level:check` stays in CI, cached.
+
+- **Stairs.** A stair compiles as `n` steps of equal rise, solid down to its foot floor. When the
+  zones at both ends are open, the floor slabs of the upper floor and the ceiling slabs of the
+  lower floor get a hole over the stair. When only its foot is open (the main stair while the
+  landing is not built, or closed by the `upper` gate), it is a solid block up to the ceiling behind
+  its closed gate (only inside its foot room: the bulkhead stair beyond its closed garden door is
+  left out). The cellar stair foot has a 1.1 m rail on the hall floor across the stairwell
+  end.
+- **Floor slots and chutes** cut both slabs when the zones above and below are open. The pantry
+  slot is the whole floor under the bottom shelf from z 1 to the shelf's end (0.6 x 1.4 m), so no
+  lip of floor is left over the hole under the 0.42 m shelf.
+- **Walls** reach past the ends of each run by the half thickness, so the outer corners are closed
+  (an open 0.1 m square at each corner was standing room outside the house).
+- **Closed doors and gates are solid at the full wall thickness** (0.2 m), with the lintel above,
+  so no mouse can stand behind a thin panel and no line of sight passes. Gates off the zone walls
+  (the stair-foot door, the attic hatch) compile the same way and open only when the tier opens
+  their class and a zone of that class is built and open.
+- **The attic roof** is stepped bands 0.1 m across the pitch, each at the lowest roof height over
+  its width.
+- **Zone bounds** of the cellar end 6 cm below the ground floor, so a point on the ground floor is
+  in exactly one zone.
+- **Validator**: a move between cells at different heights needs a clear path (a straight line
+  from just above one surface to the other, or up, across and down over the higher one), and drops
+  of more than 1.05 m connect only cells that share an edge. Before, the generous reach let a mouse
+  drop through the kitchen floor onto the boiler top in the cellar and jump through walls; the
+  catchability report now counts uncaught mouse positions per zone.
+- **Rest of tier S** (pantry, mudroom, boiler and jam cellars; "S fix" in the data): pantry jar
+  shelves 0.45/0.95 with a 0.5 m step ladder as seeker perch (the 0.42 m spaces of 0.45/0.9/1.35
+  cannot be jumped into without crouching), jam shelves 0.28/0.8, the crate stair topping out
+  0.15 m under the pantry floor (a flat disguise on a 0.3 m-deep top crate was out of the net's
+  height range from both sides) with its hide spot under the slot, coal sacks 0.4 m deep (the
+  corner was a carrier pen), flour sacks 0.2 m off the shelf (clearance), the wine rack to 2.3 m
+  (its 1.6 m top was a jump from the bicycle that no seeker position nets), and four pantry jars
+  (only four fit outside the 6 m spawn circle). Result in every tier: 339 boxes, 0 uncaught of
+  9.8 M hider samples, carry routes 12.5-16.9 m to the nearest hole (counter 16.9, kitchen table
+  13.6, hearth 16.8, flour sacks 15.1, coal bin 12.5) with both holes reachable from every pickup;
+  `level:check` 8 minutes locally. The level `grandma-house` (`src/shared/level/house.ts`) replaces the
+  `ground-east` slice.
+- **CI**: `level:check` runs in its own job (60 min limit). On pull requests it is skipped when the
+  hash of its inputs (every `src/shared` source, `scripts/level-check.ts`, the lock file and the
+  Node version) matches a green run in the cache; on main it always runs in full.
+
 ## Risks / Trade-offs
 
 - [Bigger house makes the seeker too weak at 9-10 players] → alternating attic and garden

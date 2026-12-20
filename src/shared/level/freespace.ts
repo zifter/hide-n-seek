@@ -186,7 +186,36 @@ const centre = (c: Cell): [number, number] => [(c.x0 + c.x1) / 2, (c.z0 + c.z1) 
  * touch or overlap in plan (walking off an edge, stepping or jumping up). `gap` lets jumps cross
  * small horizontal gaps between surfaces of different heights.
  */
-export function adjacency(fs: FreeSpace, gap = 0): Adjacency {
+/** Larger height differences between cells are only crossed by dropping off a shared edge. */
+export const MAX_STACKED_RISE = 1.05;
+
+/**
+ * Optional line test for moves between cells at different heights (`true` = blocked), so the
+ * generous reach does not pass through a floor slab, a shelf board or a wall.
+ */
+export type SegmentTest = (a: Vec3, b: Vec3) => boolean;
+
+/** A move from cell a to cell b at another height has a clear path (see `adjacency`). */
+function clearBetween(a: Cell, b: Cell, blocked: SegmentTest): boolean {
+  // Nearest points of the two footprints (a point in the overlap when they overlap).
+  const px = (lo0: number, hi0: number, lo1: number, hi1: number): [number, number] => {
+    const lo = Math.max(lo0, lo1);
+    const hi = Math.min(hi0, hi1);
+    if (lo <= hi) return [(lo + hi) / 2, (lo + hi) / 2];
+    return hi0 < lo1 ? [hi0, lo1] : [lo0, hi1];
+  };
+  const [ax, bx] = px(a.x0, a.x1, b.x0, b.x1);
+  const [az, bz] = px(a.z0, a.z1, b.z0, b.z1);
+  const lo = Math.min(a.y, b.y);
+  const hi = Math.max(a.y, b.y);
+  // Straight (a step, a drop or a short hop): from just above each surface.
+  if (!blocked([ax, a.y + 0.05, az], [bx, b.y + 0.05, bz])) return true;
+  // Over the top: up from a, across above the higher surface, down to b.
+  const apex = hi + 0.3;
+  return !blocked([ax, a.y + 0.05, az], [ax, apex, az]) && !blocked([ax, apex, az], [bx, apex, bz]) && !blocked([bx, apex, bz], [bx, b.y + 0.05, bz]) && lo < apex;
+}
+
+export function adjacency(fs: FreeSpace, gap = 0, blocked?: SegmentTest): Adjacency {
   const idx = new CellIndex(fs.cells);
   const out: Adjacency["out"] = fs.cells.map(() => []);
   for (const a of fs.cells) {
@@ -204,6 +233,14 @@ export function adjacency(fs: FreeSpace, gap = 0): Adjacency {
         const dx = Math.max(0, Math.max(a.x0, b.x0) - Math.min(a.x1, b.x1));
         const dz = Math.max(0, Math.max(a.z0, b.z0) - Math.min(a.z1, b.z1));
         if (Math.hypot(dx, dz) > gap + 1e-6) continue;
+        // A drop of more than a jump happens off an edge: between cells that share an edge, never
+        // between stacked cells (a floor above a cellar) or across a gap through a slab.
+        if (Math.abs(a.y - b.y) > MAX_STACKED_RISE) {
+          const overlapX = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > 1e-6;
+          const overlapZ = Math.min(a.z1, b.z1) - Math.max(a.z0, b.z0) > 1e-6;
+          if ((overlapX && overlapZ) || dx > 1e-6 || dz > 1e-6) continue;
+        }
+        if (blocked && !clearBetween(a, b, blocked)) continue;
       }
       const [ax, az] = centre(a);
       const [bx, bz] = centre(b);

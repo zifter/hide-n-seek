@@ -357,8 +357,8 @@
    },
    "license": "CC0-1.0 (KayKit parts) AND MIT (generated parts)"
   },
-  "kitchen-ao.f66f0e5889.bin": {
-   "sha256": "f66f0e5889cecad60de5ce0c7cf4faea916b5723e2e74563a86dbc935ca3f0cb",
+  "kitchen-ao.92c9eed185.bin": {
+   "sha256": "92c9eed185577328962aa2c983bece0c7f396abdd69485a2959ff0c7d5ba3fff",
    "inputs": [
     {
      "level": "kitchen-pilot",
@@ -388,7 +388,7 @@
    "license": "MIT (own work, derived data)"
   },
   "manifest.json": {
-   "sha256": "6c9e8999aecc9567f14bb669af14a7ef452b0c658bc835081e0abf040acacf05",
+   "sha256": "6050139d8501860f3723c64107194dac078537e1fba7cdd9799ed6bd610e7496",
    "inputs": [
     {
      "generator": "scripts/assets/generate.ts",

@@ -44,16 +44,17 @@ L (attic round: bathroom, sewing room, attic) and LG (garden round: garden and s
 
 ### Pantry (x -10..-6, z -1..2.5)
 - **Landmarks**: floor-to-ceiling shelves of jars; the mesh-fronted cheese safe.
-- **Clutter**: west shelves 0.45/0.9/1.35 (top 2.5), east shelves 0.45/0.9, cheese safe 2.1,
-  flour sacks 0.5, pickle barrel 0.8, step ladder 0.75. Soft: strings of garlic, hanging
+- **Clutter**: west shelves 0.45/0.95 (top 2.2; 0.47 m jar shelf, open top shelf), east shelves
+  0.45/0.9, cheese safe 2.1, flour sacks 0.5, pickle barrel 0.8, step ladder 0.5 (a seeker perch). Soft: strings of garlic, hanging
   sausages, crates of apples on the shelves, mousetrap-free floor (no real traps as decor:
   they would confuse the seeker's item).
-- **Hiding**: O behind the barrel. C bottom shelf among jars; C at the floor slot under the
-  bottom shelf (escape to the cellar). R top shelf (ladder perch).
-- **Vertical**: shelves hop 0.45 per level; floor slot (0.42 x 1.2 m) down to the cellar crate
-  stair, two-way, carrier-legal.
+- **Hiding**: O behind the barrel. C bottom shelf among jars; C under the bottom shelf by the
+  floor slot (escape to the cellar). R top shelf 0.95 (ladder perch).
+- **Vertical**: floor 0 → jar shelf 0.45; ladder 0.5 → top shelf 0.95; floor slot (0.47 x 1.2 m,
+  under the bottom shelf, to the wall) down to the cellar crate stair, two-way, carrier-legal.
 - **Exits**: kitchen door, mudroom door, floor slot.
-- **Disguise props**: jar ×5 (north end of the west shelves, outside the 6 m spawn circle).
+- **Disguise props**: jar ×4 (north end of the west shelves, two per shelf: only four fit outside
+  the 6 m spawn circle).
 - **Cheese**: C2 on the flour sacks (0.5 m), 1 m from the slot.
 - **Pranks**: 2 doors, bulb lamp, 5 jars. **Spawns**: hider 4.
 
@@ -140,7 +141,7 @@ L (attic round: bathroom, sewing room, attic) and LG (garden round: garden and s
 
 ### Boiler cellar (x -10..-1, z -1..6)
 - **Landmarks**: the glowing boiler; coal chute light from the bulkhead.
-- **Clutter**: boiler 1.8, coal bin 0.6, coal sacks 0.35, potato bins 0.5 (moved east to keep
+- **Clutter**: boiler 1.8, coal bin 0.6, coal sacks 0.35 (0.4 m deep, clear of the crate stair), potato bins 0.5 (moved east to keep
   the bulkhead door clear), old mangle 0.6,
   pillar, crate stair (0.3 rises) up to the pantry slot, hall stair, bulkhead stair (garden rounds).
   Soft: pipes on the ceiling, cobwebs, a broken chair, paint tins, sledge, jam-jar boxes.
@@ -155,7 +156,7 @@ L (attic round: bathroom, sewing room, attic) and LG (garden round: garden and s
 
 ### Jam cellar (x -1..3, z -1..6)
 - **Landmarks**: shelves of jam jars lit from below; wine rack; the **cellar mouse hole**.
-- **Clutter**: jam shelves 0.45/0.9 (top 2.4), wine rack 1.6, workbench 0.85 with paint cans
+- **Clutter**: jam shelves 0.28/0.8 (top 2.4; the jar shelf is a step into a 0.49 m space), wine rack 2.3 (no room on top), workbench 0.85 with paint cans
   0.3 under it, crate 0.4. Soft: bicycle, hanging tools, onion nets, a cobwebbed radio.
 - **Hiding**: C jam shelves (jar disguise); C under the workbench by the paint cans. R on the workbench (crate perch).
 - **Exits**: two arches (north and south of the dividing wall) to the boiler cellar.
