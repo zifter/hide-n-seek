@@ -27,13 +27,15 @@ const zone = (id: string, en: string, ru: string, rect: [number, number, number,
   mood,
 });
 
+// Neighbours include the zones seen through open doors (rich-house-art D4 drawn check), not only
+// the zones that share a door.
 const ZONES: ZoneDef[] = [
-  zone("platform", "Platform", "Перрон", [3, 0, 24, 4], ["ticket", "hall", "cafe"], "moonlight"),
-  zone("ticket", "Ticket office", "Касса", [3, 4, 9, 12], ["platform", "hall", "corridor"], "desk-lamp"),
-  zone("hall", "Waiting hall", "Зал ожидания", [9, 4, 18, 12], ["platform", "ticket", "cafe", "corridor"], "stove-glow"),
-  zone("cafe", "Station café", "Буфет", [18, 4, 24, 11], ["platform", "hall", "kitchen"], "warm-lamps"),
-  zone("corridor", "Staff corridor", "Служебный коридор", [7.5, 12, 18, 14.4], ["ticket", "hall", "kitchen"], "work-light"),
-  zone("kitchen", "Café kitchen", "Кухня буфета", [18, 11, 24, 18], ["cafe", "corridor"], "warm-steam"),
+  zone("platform", "Platform", "Перрон", [3, 0, 24, 4], ["ticket", "hall", "cafe", "kitchen"], "moonlight"),
+  zone("ticket", "Ticket office", "Касса", [3, 4, 9, 12], ["platform", "hall", "corridor", "cafe"], "desk-lamp"),
+  zone("hall", "Waiting hall", "Зал ожидания", [9, 4, 18, 12], ["platform", "ticket", "cafe", "corridor", "kitchen"], "stove-glow"),
+  zone("cafe", "Station café", "Буфет", [18, 4, 24, 11], ["platform", "hall", "kitchen", "corridor", "ticket"], "warm-lamps"),
+  zone("corridor", "Staff corridor", "Служебный коридор", [7.5, 12, 18, 14.4], ["ticket", "hall", "kitchen", "cafe"], "work-light"),
+  zone("kitchen", "Café kitchen", "Кухня буфета", [18, 11, 24, 18], ["cafe", "corridor", "hall", "platform"], "warm-steam"),
 ];
 
 type Row = [id: string, artId: string, rect: [number, number, number, number], y: [number, number], shape: InstanceDef["shape"], extra?: Partial<InstanceDef>];
