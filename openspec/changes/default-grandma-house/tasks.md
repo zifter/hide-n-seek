@@ -12,7 +12,7 @@
 - [x] 2.1 `mapFor()` maps a missing or unknown level to the default house; the client starts on it; verify a unit test that it never returns the MVP map
 - [x] 2.2 `grandma-house` dressed; furniture without art drawn as placeholder boxes; verify at the plain URL with the production bundle (screenshots of the lobby and a round in the PR) and the house test
 - [x] 2.3 Panels cut the compiled slab holes and the step boxes are drawn; verify a geometry test per tier (drawn floor and ceiling cells equal the slabs; steps drawn at the hall stairs of tiers S and M)
-- [ ] 2.4 Lobby establishing view (dollhouse cutaway per open floor, every tier); verify a unit test that the shot frames the floor from above for every tier and the screenshots at the plain URL
+- [x] 2.4 Lobby establishing view (dollhouse cutaway per open floor, every tier); verify a unit test that the shot frames the floor from above for every tier and the screenshots at the plain URL
 
 ## 3. Release
 

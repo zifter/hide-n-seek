@@ -5,6 +5,8 @@ import { BODY, NET, PALETTE, PRANK, Posture, type PropKind } from "../../shared/
 import { disguiseOverlaps, nearestProp, propAabb } from "../../shared/disguise";
 import type { Box, GameMap, Vec3 } from "../../shared/map";
 import { DEFAULT_LEVEL, isLevelId, LEVELS, mapFor } from "../../shared/level/levels";
+import type { TierId } from "../../shared/level/types";
+import { overviewShot } from "./overview";
 import { loadArt } from "../art/assets";
 import { dressLevel, type AvatarKit, type DressedParts } from "../art/dress";
 import { Fxaa } from "../art/post";
@@ -840,6 +842,7 @@ export class Game {
       this.myAvatar.animateFlaw(serverNow);
     }
 
+    if (this.photo || role === "spectator" || mode !== "none" || this.isPlaying()) this.endOverview();
     if (this.photo) {
       // Dev-only fixed camera for style screenshots (window.__nooks; never set in production).
       this.camera.position.set(...this.photo.pos);
@@ -973,19 +976,43 @@ export class Game {
     placeCamera(this.camera, "third", [p[0], p[1] + 0.6, p[2]], yaw + this.me.yaw, 0.35 + this.me.pitch * 0.3, false, this.map.boxes);
   }
 
+  /** The shot's clipping plane (keeps geometry below the shown floor's ceiling) and the scene fog it set aside. */
+  private overviewClip = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0);
+  private overviewFog: { scene: THREE.Scene; fog: THREE.Fog | THREE.FogExp2 | null } | null = null;
+
+  /** Lobby and results: the dollhouse cutaway of the room's level (default-grandma-house D5). */
   private overviewCamera(now: number): void {
-    const a = now / 20000;
-    const { min, max } = this.map.bounds;
-    const cx = (min[0] + max[0]) / 2;
-    const cz = (min[2] + max[2]) / 2;
-    if (this.levelId) {
-      // Inside a room: slowly turn from the middle at seeker eye height.
-      this.camera.position.set(cx, 1.4, cz);
-      this.camera.rotation.set(-0.25, a * 2, 0, "YXZ");
+    const def = this.levelId ? LEVELS[this.levelId]?.def : undefined;
+    if (!def) {
+      const { min, max } = this.map.bounds;
+      const a = now / 20000;
+      const cx = (min[0] + max[0]) / 2;
+      const cz = (min[2] + max[2]) / 2;
+      this.camera.position.set(cx + Math.cos(a) * 18, 14, cz + Math.sin(a) * 18);
+      this.camera.lookAt(cx, 0, cz);
       return;
     }
-    this.camera.position.set(cx + Math.cos(a) * 18, 14, cz + Math.sin(a) * 18);
-    this.camera.lookAt(cx, 0, cz);
+    const shot = overviewShot(def, (this.levelTier as TierId) ?? "S", now, this.camera.fov, this.camera.aspect);
+    this.camera.position.set(...shot.pos);
+    this.camera.lookAt(...shot.target);
+    this.overviewClip.constant = shot.cutY;
+    this.renderer.clippingPlanes = [this.overviewClip];
+    // The shot is 10-20 m out: the room fog would grey it out, so it is set aside while it runs.
+    const scene = this.parts.scene;
+    if (this.overviewFog?.scene !== scene) {
+      this.endOverview();
+      this.overviewFog = { scene, fog: scene.fog };
+      scene.fog = null;
+    }
+  }
+
+  /** Leaves the establishing view: no clipping, the room fog back. */
+  private endOverview(): void {
+    this.renderer.clippingPlanes = [];
+    if (this.overviewFog) {
+      this.overviewFog.scene.fog = this.overviewFog.fog;
+      this.overviewFog = null;
+    }
   }
 
   // ---- HUD ------------------------------------------------------------------------------------
