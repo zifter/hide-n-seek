@@ -1,11 +1,14 @@
-# Workers Static Assets headers (design D11).
-# Hashed build assets never change: cache them for a year.
-/assets/*
+# Workers Static Assets headers.
+# Hashed build bundles never change: cache them for a year.
+/build/*
   Cache-Control: public, max-age=31536000, immutable
+
+# GLB assets and their manifest keep their names across deploys: revalidate them.
+/assets/*
+  Cache-Control: no-cache
 
 # The HTML entry is revalidated on every load so a new deploy takes effect on reload.
 /
   Cache-Control: no-cache
 /index.html
   Cache-Control: no-cache
-

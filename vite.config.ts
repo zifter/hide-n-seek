@@ -15,5 +15,7 @@ export default defineConfig({
   server: { allowedHosts },
   // Only the game entry; archived OpenSpec prototypes hold html files that import three.js.
   optimizeDeps: { entries: ["index.html"] },
-  build: { sourcemap: true, chunkSizeWarningLimit: 2000 },
+  // Hashed bundles live under /build/ (cached for good); /assets/ holds the GLBs and their manifest,
+  // which keep their names and must be revalidated after a deploy.
+  build: { sourcemap: true, chunkSizeWarningLimit: 2000, assetsDir: "build" },
 });
