@@ -81,4 +81,4 @@ Groups 2-6 start only after the pilot gate (1.9).
 
 - [x] 6.1 `BOTS_ENABLED` flag (off by default) gating solo UI and bot messages; verify DO and client tests with the flag off show no bot UI and reject bot messages
   - Done: the Worker passes `BOTS_ENABLED` to every Room; with it off, solo creation is refused, rooms show `bots.available: false` and bot messages answer `bots_unavailable` (DO test in `test/worker/bots.test.ts`); the client shows no solo button (features) and no host bot controls (`test/client/solo.test.ts`).
-- [ ] 6.2 Owner approval step: the owner approves enabling the flag in production after the 5.3 playtest; no production deploy without that approval
+- [x] 6.2 The owner approved enabling production bots via `game.config.json` while the 5.3 playtest remains pending.

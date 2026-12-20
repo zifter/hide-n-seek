@@ -429,9 +429,9 @@ one gate. The rest of this change is gated on reviewing the pilot and its number
 
 ## Migration Plan
 
-Feature flag `BOTS_ENABLED` (Worker var, off by default) until the redesigned level and bots pass
-the playtest. No storage migration: new fields are optional and default to "no bots". Rollback:
-turn off the flag. Rooms with a round in progress finish it, and bots are removed at the round
+Production sets `"bots": true` in `game.config.json`. Running `npm run config` renders
+`"BOTS_ENABLED": "1"` in `wrangler.jsonc`. To roll back, set `bots` to false or omit it,
+regenerate the config and redeploy. No storage migration is needed. Rooms with a round in progress finish it, and bots are removed at the round
 end.
 
 ## Decisions by the owner (2026-12-19)
