@@ -21,52 +21,65 @@ export interface GuardedStore {
   set(k: string, v: string): boolean;
 }
 
-/** A guarded adapter over sessionStorage (or memory, where it is denied, throws or is full). */
+/**
+ * A guarded adapter over sessionStorage. It never throws. Reads see this page's own writes and
+ * deletions first (an in-memory overlay), then the real storage, which stays readable even when
+ * writes fail (a full quota still lets a stored seat token be read). `persistent` says whether
+ * writes reach the real storage; it turns off at the first failed write.
+ */
 export function guardedSessionStore(get: () => Storage | undefined = () => globalThis.sessionStorage): GuardedStore {
-  const mem = new Map<string, string>();
+  /** Pending writes (a string) and deletions (null) of this page. */
+  const overlay = new Map<string, string | null>();
   let store: Storage | undefined;
   let persistent = false;
   try {
     store = get();
-    const k = "nooks:probe";
-    store?.setItem(k, "1");
-    persistent = store?.getItem(k) === "1";
-    store?.removeItem(k);
   } catch {
-    persistent = false;
+    store = undefined;
   }
-  if (!persistent) store = undefined;
+  if (store) {
+    try {
+      const k = "nooks:probe";
+      store.setItem(k, "1");
+      persistent = store.getItem(k) === "1";
+      store.removeItem(k);
+    } catch {
+      persistent = false;
+    }
+  }
+  const read = (k: string): string | null => {
+    if (overlay.has(k)) return overlay.get(k)!;
+    try {
+      return store ? store.getItem(k) : null;
+    } catch {
+      return null;
+    }
+  };
   const g: GuardedStore = {
     get persistent() {
       return persistent;
     },
-    getItem: (k) => {
-      try {
-        return store ? store.getItem(k) : (mem.get(k) ?? null);
-      } catch {
-        return mem.get(k) ?? null;
-      }
-    },
+    getItem: read,
     setItem: (k, v) => void g.set(k, v),
     removeItem: (k) => {
-      mem.delete(k);
+      overlay.set(k, null);
       try {
         store?.removeItem(k);
       } catch {
-        // ignore
+        persistent = false;
       }
     },
     set: (k, v) => {
-      mem.set(k, v);
-      if (!store) return false;
+      overlay.set(k, v);
+      if (!store || !persistent) return false;
       try {
         store.setItem(k, v);
-        return store.getItem(k) === v;
+        if (store.getItem(k) === v) return true;
       } catch {
-        // Full or denied now (a late failure): nothing persists from here on.
-        persistent = false;
-        return false;
+        // full or denied now (a late failure)
       }
+      persistent = false;
+      return false;
     },
   };
   return g;

@@ -11,12 +11,26 @@ import { injectSprite } from "./ui/icons";
 import { initDebug } from "./ui/debug";
 import { setReduceMotion } from "./ui/motion";
 
-initLang();
-const debug = initDebug();
-injectSprite();
-const app = new App(document.getElementById("app")!, { plugins: defaultPlugins, resultsExtra: (room, send) => shopPanel(room, send) });
-setReduceMotion(app.settings.reduceMotion);
-app.route();
+let app: App;
+let debug: ReturnType<typeof initDebug>;
+try {
+  initLang();
+  debug = initDebug();
+  injectSprite();
+  app = new App(document.getElementById("app")!, { plugins: defaultPlugins, resultsExtra: (room, send) => shopPanel(room, send) });
+  setReduceMotion(app.settings.reduceMotion);
+  app.route();
+  // Started: the boot watchdog's one automatic retry is available again for the next load.
+  try {
+    sessionStorage.removeItem("nooks:bootRetry");
+  } catch {
+    // storage denied
+  }
+} catch (e) {
+  // Never leave the splash spinning: offer a reload (index.html boot watchdog).
+  (window as unknown as { __nooksBootFail?: () => void }).__nooksBootFail?.();
+  throw e;
+}
 
 // Development-only hook for scripted browser checks (never in production builds).
 if (import.meta.env.DEV) {

@@ -36,6 +36,23 @@ Under the round timer and its phase line, centred, at most 46% of the width: cle
 top corners (stats, coins, pause) and the bottom-corner touch controls, on desktop and phones, in
 both languages.
 
+### D3b. The boot splash never spins forever
+Production report of 2026-12-20: the first load right after a deploy hung on the splash ("Загружаем ·
+Loading") until a manual reload. The splash is removed only by the app's first route, so a failed
+app bundle (for example a request answered 404 while a deploy propagates) leaves it spinning with no
+way out. An inline watchdog in `index.html` (before the bundle) catches a failed script or stylesheet
+load: the first failure in a tab reloads once by itself (`nooks:bootRetry`, cleared when the app
+starts), a second one shows "Не загрузилось · Failed to load" with a reload button. If the app has
+not started after 15 s, it shows a reload button and keeps loading underneath. A startup error in
+the app shows the button at once (`__nooksBootFail`). The local repro over a throttled cold cache
+did not hang; the blocked-bundle path was reproduced against the built Worker.
+
+### D3c. The guarded storage reads the real storage
+The guarded adapter keeps reading sessionStorage even when its probe write fails (a full quota still
+lets a stored seat token be read and rejoined), and reads see this page's own writes and deletions
+first, from memory, so a token whose write failed is still the one this page uses. Automatic reloads
+stay off as soon as any write failed.
+
 ### D4. Caching
 `/` and `/index.html` stay `no-cache`. `/assets/*` stays immutable for the hashed build output.
 `/assets/manifest.json` and `/assets/provenance.json` detach that rule (`! Cache-Control`) and are

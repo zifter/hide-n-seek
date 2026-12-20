@@ -35,3 +35,16 @@ rounds.
 #### Scenario: Stale copy of the page
 - **WHEN** a page reloaded for a new build still gets the old build
 - **THEN** it offers a reload instead of reloading again
+
+### Requirement: The loading screen never hangs
+The page SHALL never stay on its loading screen without a way out: when the game's code fails to
+load it SHALL retry once by itself and then offer a reload, and when the game has not started after
+15 seconds it SHALL offer a reload.
+
+#### Scenario: Code fails to load after a deploy
+- **WHEN** the game's script fails to load on the first visit after a deploy
+- **THEN** the page reloads once by itself and starts, or offers a reload if it fails again
+
+#### Scenario: Slow start
+- **WHEN** the game has not started 15 seconds after the page opened
+- **THEN** the loading screen offers a reload while it keeps loading

@@ -1,6 +1,7 @@
 // build-version-refresh: a returning player gets the new build, never mid-round, never in a loop.
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { Session } from "../../src/client/net/session";
 import { guardedSessionStore, isSafePhase, VersionWatch, type GuardedStore } from "../../src/client/net/version";
 import { isOtherBuild } from "../../src/shared/build";
 
@@ -136,6 +137,42 @@ describe("guarded session storage (build-version-refresh)", () => {
       expect(g.set("k", "v")).toBe(false);
       expect(g.getItem("k")).toBe("v");
     }
+  });
+
+  it("Session: a seat token stays readable when writes are rejected from the start (full quota)", () => {
+    const st = fake();
+    st.m.set("nooks:token:KRQV", "tok");
+    (st as unknown as { setItem: () => void }).setItem = () => {
+      throw new DOMException("full", "QuotaExceededError");
+    };
+    const g = guardedSessionStore(() => st as unknown as Storage);
+    const session = new Session(g);
+    expect(g.persistent).toBe(false);
+    expect(session.token("KRQV")).toBe("tok");
+    // A new token the page could not store is still what this page uses, and a clear wins over the stored one.
+    session.setToken("KRQV", "tok2");
+    expect(session.token("KRQV")).toBe("tok2");
+    session.clearToken("KRQV");
+    expect(session.token("KRQV")).toBeNull();
+  });
+
+  it("Session: a token write that fails after a good probe is kept in memory and read back", () => {
+    const st = fake();
+    const g = guardedSessionStore(() => st as unknown as Storage);
+    const session = new Session(g);
+    expect(g.persistent).toBe(true);
+    session.setToken("KRQV", "old");
+    expect(st.m.get("nooks:token:KRQV")).toBe("old");
+    (st as unknown as { setItem: () => void }).setItem = () => {
+      throw new DOMException("full", "QuotaExceededError");
+    };
+    session.setToken("KRQV", "new");
+    expect(session.token("KRQV")).toBe("new");
+    expect(g.persistent).toBe(false);
+    // Automatic reloads stay off once persistence failed.
+    const log: string[] = [];
+    new VersionWatch({ build: "aaaaaaa", reload: () => log.push("reload"), prompt: (b) => log.push(`prompt:${b}`), store: g }).server("bbbbbbb", true);
+    expect(log).toEqual(["prompt:bbbbbbb"]);
   });
   it("a write that fails later turns persistence off", () => {
     const st = fake();

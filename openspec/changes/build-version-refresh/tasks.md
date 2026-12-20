@@ -10,6 +10,9 @@
 - [x] 2.2 Rejoin after a reload in the lobby and mid-round keeps the player and seat; verify DO tests over real sockets (mid-round: the seed equals the position the server last accepted, same role and round)
 - [x] 2.3 Build label outside rounds; the prompt in both languages, placed under the timer; join retries carry the build too; verify the i18n key test, a socket test of the retry payload, and screenshots at 844x390 and 1280x720 in both languages
 
+- [x] 2.4 Boot watchdog: a failed app bundle reloads once, then offers a reload; 15 s without a started app or a startup error offers one; verify unit tests of the inline script and the blocked-bundle path against the built Worker (once: recovers; always: button, no loop)
+- [x] 2.5 Guarded storage reads the real storage when writes fail and sees its own pending writes and deletions; verify Session tests (full quota with a stored token; a later failed token write) and an App test that a readable token rejoins
+
 ## 3. Caching
 
 - [x] 3.1 The art manifest and provenance revalidated, not immutable; verify a test over `public/_headers` and the asset names

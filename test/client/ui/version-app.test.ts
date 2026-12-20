@@ -134,4 +134,30 @@ describe("build updates through the App (build-version-refresh)", () => {
       Object.defineProperty(window, "sessionStorage", desc);
     }
   });
+
+  it("a readable seat token with writes rejected still rejoins (no fresh join form)", async () => {
+    delayedFeatures();
+    const desc = Object.getOwnPropertyDescriptor(window, "sessionStorage")!;
+    const m = new Map<string, string>([["nooks:token:KRQV", "tok"]]);
+    const full = {
+      getItem: (k: string) => m.get(k) ?? null,
+      setItem: () => {
+        throw new DOMException("full", "QuotaExceededError");
+      },
+      removeItem: (k: string) => void m.delete(k),
+      clear: () => m.clear(),
+    };
+    Object.defineProperty(window, "sessionStorage", { configurable: true, get: () => full });
+    try {
+      history.replaceState(null, "", "/KRQV");
+      const app = new App(document.getElementById("app")!, { version: { build: "aaaaaaa", reload: vi.fn() } });
+      app.route();
+      await flush();
+      expect(document.querySelector(".rejoin")).not.toBeNull();
+      expect(document.querySelector(".join-form")).toBeNull();
+      app.current?.destroy();
+    } finally {
+      Object.defineProperty(window, "sessionStorage", desc);
+    }
+  });
 });
