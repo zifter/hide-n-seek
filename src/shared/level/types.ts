@@ -78,6 +78,8 @@ export interface InstanceDef {
   ascend?: "+x" | "-x" | "+z" | "-z";
   tags?: InstanceTag[];
   label?: string;
+  /** Surface velocity of a block's top face in m/s along x and z: a belt (add-halt-s-tier D6). */
+  surface?: [number, number];
 }
 
 export interface OpeningDef {

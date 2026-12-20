@@ -7,6 +7,8 @@ import { KITCHEN_PILOT } from "./kitchen-pilot";
 import { KITCHEN_PILOT_STAMP } from "./kitchen-pilot.stamp";
 import { GRANDMA_HOUSE } from "./house";
 import { GRANDMA_HOUSE_STAMP } from "./house.stamp";
+import { HALT } from "./halt";
+import { HALT_STAMP } from "./halt.stamp";
 import type { ContractStamp } from "./hash";
 import type { LevelDef, TierId } from "./types";
 
@@ -17,6 +19,9 @@ export const LEVELS: Readonly<Record<string, { def: LevelDef; stamp: ContractSta
   // cover yet is drawn as its collision boxes (default-grandma-house D2; needs list in
   // openspec/changes/redesign-house-level/art-needs.md).
   "grandma-house": { def: GRANDMA_HOUSE, stamp: GRANDMA_HOUSE_STAMP, dressed: true },
+  // The Branch-Line Halt (add-halt-s-tier): private, reachable only by the dev `?level=halt`
+  // parameter until map choice (add-map-choice) offers it; gray-box until its art pack lands.
+  halt: { def: HALT, stamp: HALT_STAMP, dressed: false },
 };
 
 /** The level every room plays by default, in production and in dev (default-grandma-house). */

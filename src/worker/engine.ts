@@ -12,7 +12,7 @@ import { disguiseOverlaps, disguiseSamples, settleCharges, settleDisguises, tryD
 import { dedupeName, hasRoomFor, isValidColor, sanitizeName, takenColors } from "../shared/identity";
 import { capsuleSamples, firstHitFraction, netOrigin, sweep, type SweepTarget } from "../shared/los";
 import { HOUSE, type GameMap, type Vec3 } from "../shared/map";
-import { checkMove, walkerMaxSpeed } from "../shared/movement";
+import { BELT_IDLE_MS, beltBoxAt, beltRestPoint, beltShift, checkMove, nextBeltState, walkerMaxSpeed } from "../shared/movement";
 import { bodyHeight, forward } from "../shared/physics";
 import { fitPose, normalizePosture } from "../shared/pose";
 import { activeObjects, tryPrank } from "../shared/prank";
@@ -547,6 +547,7 @@ export class RoomEngine {
     const s = this.live();
     if (!s || !isActive(s.phase) || !s.round) return;
     this.time("settle", () => {
+      this.advanceIdleRiders(now);
       this.settleDisguisesNow(now);
       for (const p of applyReturns(this.vol.pieces, now)) this.cheeseEvent("return", p.id, null, p.pos);
       for (const [id, t] of Object.entries(this.vol.takes)) if (now > t.expiresAt) delete this.vol.takes[id];
@@ -869,18 +870,52 @@ export class RoomEngine {
       if ((disguised || carrying) && msg.p[1] > prev.pos[1] + MOVE.stepUp + 0.05 && posture === Posture.airborne) return correct("no_jump");
       if (disguised) posture = Posture.standing;
       const maxSpeed = walkerMaxSpeed({ disguised, carrying, held: false });
-      const v = checkMove(this.map, prev.pos, prev.at, msg.p, now, { maxSpeed }, prev.tol ?? MOVE.tolerance);
+      // A belt's motion is credited from the belt state of the previous accepted position only.
+      const [bx, bz] = beltShift(prev.belt, prev.at, now);
+      const from: Vec3 = bx || bz ? [prev.pos[0] + bx, prev.pos[1], prev.pos[2] + bz] : prev.pos;
+      const v = checkMove(this.map, from, prev.at, msg.p, now, { maxSpeed }, prev.tol ?? MOVE.tolerance);
       if (!v.ok) return correct(v.reason);
       if (disguised && h?.disguise && disguiseOverlaps(this.map, h.disguise.prop, msg.p, h.disguise.yaw, this.otherDisguises(id))) return correct("overlap");
       budget = v.budget;
     }
     const from = prev.pos;
-    this.vol.pos[id] = { pos: [msg.p[0], msg.p[1], msg.p[2]], yaw: msg.yaw, pitch: msg.pitch, posture, at: now, prevPosture: prev.posture, tol: budget };
+    const belt = role === "ghost" ? undefined : nextBeltState(this.map, prev.belt, prev.at, msg.p, now, (role === "seeker" ? BODY.seeker : BODY.hider).radius);
+    this.vol.pos[id] = { pos: [msg.p[0], msg.p[1], msg.p[2]], yaw: msg.yaw, pitch: msg.pitch, posture, at: now, prevPosture: prev.posture, tol: budget, ...(belt ? { belt } : {}) };
     if (role !== "hider") return;
     const t = this.vol.takes[id];
     if (t && !takeStillValid(t, msg.p)) delete this.vol.takes[id];
     this.checkTraps(now, id, from, msg.p);
     if (carrying) this.checkDelivery(now, id, msg.p);
+  }
+
+  /**
+   * A walker standing on a belt whose uploads stopped for more than BELT_IDLE_MS is carried by the
+   * server to the belt's end, where it steps off and stops (add-halt-s-tier D6). The accepted
+   * position and its time move with it, so a resumed upload is checked from there and the same
+   * interval is never credited twice.
+   */
+  private advanceIdleRiders(now: number): void {
+    for (const [id, ps] of Object.entries(this.vol.pos)) {
+      if (ps.belt?.state !== "on" || (!ps.idle && now - ps.at <= BELT_IDLE_MS)) continue;
+      const box = beltBoxAt(this.map, ps.pos);
+      if (!box) {
+        delete ps.belt;
+        continue;
+      }
+      const role = roleOf(this.state!, id);
+      const r = (role === "seeker" ? BODY.seeker : BODY.hider).radius;
+      const dt = (now - ps.at) / 1000;
+      const next: Vec3 = [ps.pos[0] + ps.belt.vel[0] * dt, ps.pos[1], ps.pos[2] + ps.belt.vel[1] * dt];
+      const over = next[0] < box.min[0] || next[0] > box.max[0] || next[2] < box.min[2] || next[2] > box.max[2];
+      ps.pos = over ? (beltRestPoint(this.map, ps.pos, r) ?? next) : next;
+      ps.at = now;
+      ps.belt = over ? undefined : { ...ps.belt, since: now };
+      if (ps.belt) ps.idle = true;
+      else {
+        delete ps.belt;
+        delete ps.idle;
+      }
+    }
   }
 
   private otherDisguises(exclude: string): OtherDisguise[] {
@@ -1069,7 +1104,9 @@ export class RoomEngine {
   private dropCarried(id: string, now: number): void {
     const piece = carriedBy(this.vol.pieces, id);
     if (!piece) return;
-    const pos = this.vol.pos[id]?.pos ?? this.state?.players.find((p) => p.id === id)?.lastPos ?? piece.home;
+    const at = this.vol.pos[id]?.pos ?? this.state?.players.find((p) => p.id === id)?.lastPos ?? piece.home;
+    // Cheese dropped on a belt rides it and rests past its end (placed there at once).
+    const pos = beltRestPoint(this.map, at) ?? at;
     dropPiece(piece, pos, now);
     this.vol.lastDropAt[id] = now;
     this.cheeseEvent("drop", piece.id, id, piece.pos);
@@ -1309,7 +1346,7 @@ export class RoomEngine {
       const pos = this.vol.pos[piece.carrier]?.pos;
       if (pos) {
         const carrierId = piece.carrier; // dropPiece clears the carrier: keep the id for the recovery guard
-        dropPiece(piece, pos, now);
+        dropPiece(piece, beltRestPoint(this.map, pos) ?? pos, now);
         this.vol.lastDropAt[carrierId] = now;
       } else {
         piece.state = "home";

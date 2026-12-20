@@ -95,9 +95,12 @@ export function instanceBoxes(inst: InstanceDef, fy: number, zoneRect?: [number,
     case "block":
     case "raised":
     case "hang":
-    case "bush":
-      out.push(mk(tag, x0, y0, z0, x1, y1, z1));
+    case "bush": {
+      const b = mk(tag, x0, y0, z0, x1, y1, z1);
+      if (inst.surface && inst.shape === "block") b.vel = [inst.surface[0], inst.surface[1]];
+      out.push(b);
       break;
+    }
     case "table": {
       const small = Math.max(w, d) <= 0.6;
       const top = small ? 0.04 : 0.05;

@@ -11,6 +11,8 @@ export interface Box {
   min: Vec3;
   max: Vec3;
   tag: BoxTag;
+  /** Surface velocity of the top face in m/s along x and z (a belt, add-halt-s-tier D6). */
+  vel?: [number, number];
 }
 
 export type AreaName = "kitchen" | "pantry" | "hall" | "living" | "attic" | "garden";
