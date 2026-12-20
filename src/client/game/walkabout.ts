@@ -3,7 +3,8 @@
 // overlay with the collision boxes toggle. No server involved.
 import { PALETTE } from "../../shared/constants";
 import type { Vec3 } from "../../shared/geom";
-import { createAvatar, createNet, type Avatar } from "../scene/avatar";
+import { createAvatar, type Avatar } from "../scene/avatar";
+import { createFirstPersonNet } from "../scene/fp-net";
 import { placeCamera } from "../scene/camera";
 import type { Stage } from "../scene/stage";
 import type { World } from "../scene/world";
@@ -18,13 +19,7 @@ export function startWalkabout(stage: Stage, world: World, role: LocalRole): () 
   const me: Avatar | null = role === "ghost" ? null : createAvatar(stage.scene, role, PALETTE[0], world.lighting, "me");
   if (role === "cat") me?.setVisible(false);
   // The cat sees its net in first person.
-  const fpNet = role === "cat" ? createNet(stage.scene, "fp-net") : null;
-  if (fpNet) {
-    fpNet.parent = stage.camera;
-    fpNet.position.set(0.32, -0.75, 0.7);
-    fpNet.rotation.set(0.35, 0, -0.25);
-    fpNet.scaling.setAll(0.8);
-  }
+  const fpNet = role === "cat" ? createFirstPersonNet(stage.scene, stage.camera) : null;
   const extras: Avatar[] = [
     createAvatar(stage.scene, "cat", PALETTE[3], world.lighting, "npc-cat"),
     createAvatar(stage.scene, "mouse", PALETTE[1], world.lighting, "npc-mouse-1"),
@@ -39,7 +34,11 @@ export function startWalkabout(stage: Stage, world: World, role: LocalRole): () 
     const dt = stage.engine.getDeltaTime() / 1000;
     const s = input.read();
     player.update(dt, s, map);
-    if (s.action) me?.swing();
+    if (s.action) {
+      me?.swing();
+      fpNet?.swing();
+    }
+    fpNet?.update(dt);
     const p = player.drawPos();
     me?.setPose(p, player.yaw, player.speed, !player.body.onGround);
     placeCamera(stage.camera, role, p, player.yaw, player.pitch, map.boxes);
@@ -48,7 +47,7 @@ export function startWalkabout(stage: Stage, world: World, role: LocalRole): () 
     stage.scene.onBeforeRenderObservable.remove(obs);
     input.dispose();
     me?.dispose();
-    fpNet?.dispose(false, true);
+    fpNet?.dispose();
     for (const a of extras) a.dispose();
   };
 }

@@ -41,6 +41,8 @@ export interface MapRoom {
 export interface Spot {
   id: string;
   pos: Vec3;
+  /** The waypoint a bot walks from to reach the spot (and back); the map test walks that leg. */
+  near: string;
 }
 
 export interface HidingSpot extends Spot {
@@ -49,7 +51,8 @@ export interface HidingSpot extends Spot {
   kind: "under" | "on" | "behind";
 }
 
-export type BodyTag = "mouse" | "cat";
+/** Bodies on waypoint links: a mouse, a mouse carrying cheese (no jumps, slower), the cat. */
+export type BodyTag = "mouse" | "carrier" | "cat";
 
 export interface Waypoint {
   id: string;

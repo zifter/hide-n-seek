@@ -5,7 +5,6 @@ import { Scene } from "@babylonjs/core/scene";
 import { Color4 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { UniversalCamera } from "@babylonjs/core/Cameras/universalCamera";
-import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
 
 export type Quality = "low" | "high";
 
@@ -32,8 +31,6 @@ export function createStage(canvas: HTMLCanvasElement, quality: Quality): Stage 
   camera.minZ = 0.03;
   camera.fov = 1.1;
   camera.setTarget(new Vector3(0, 0.3, 0));
-  const fill = new HemisphericLight("fill", new Vector3(0.2, 1, 0.1), scene);
-  fill.intensity = 0.8;
 
   const setQuality = (q: Quality) => engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio || 1, pixelRatioCap(q)));
   setQuality(quality);

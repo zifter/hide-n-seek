@@ -19,10 +19,22 @@ describe("third-person camera", () => {
     expect(eye[2]).toBeCloseTo(-0.5 + MOUSE_CAM.margin, 6);
   });
 
-  it("stays under the kitchen table when the mouse hides there", () => {
-    const pivot: [number, number, number] = [10.8, MOUSE_CAM.pivot, 2.5];
-    const eye = thirdPersonEye(pivot, 0, 0.6, FLAT.boxes);
-    expect(eye[1]).toBeLessThan(0.72);
+  const inside = (p: number[]) => FLAT.boxes.some((b) => p.every((v, i) => v > b.min[i]! + 1e-9 && v < b.max[i]! - 1e-9));
+
+  for (const spot of ["under-coffee-table", "under-kitchen-table", "under-bench"])
+    it(`never puts the pivot or the eye inside a box at ${spot}`, () => {
+      const s = FLAT.hidingSpots.find((h) => h.id === spot)!;
+      const pivot: [number, number, number] = [s.pos[0], s.pos[1] + MOUSE_CAM.pivot, s.pos[2]];
+      expect(inside(pivot)).toBe(false);
+      for (let yaw = 0; yaw < 6.28; yaw += 0.5)
+        for (const pitch of [-0.8, 0, 0.3, 0.8, 1.2]) expect(inside(thirdPersonEye(pivot, yaw, pitch, FLAT.boxes)), `yaw ${yaw} pitch ${pitch}`).toBe(false);
+    });
+
+  it("stays in front of a wall the mouse backs into", () => {
+    // The south wall's inner face is z = 0; the mouse stands flush against it, looking north.
+    const eye = thirdPersonEye([3, MOUSE_CAM.pivot, 0.16], 0, 0, FLAT.boxes);
+    expect(eye[2]).toBeGreaterThan(0);
+    expect(eye[2]).toBeLessThanOrEqual(0.16);
   });
 
   it("looks along +z at yaw 0 and down for positive pitch", () => {
@@ -38,6 +50,17 @@ describe("GLB LODs", () => {
     const meshes = [mk("sofa_LOD0"), mk("sofa_LOD1"), mk("cushion_LOD0"), mk("frame")];
     expect(wireLods(meshes as never, 6)).toBe(1);
     expect(calls).toEqual([["sofa_LOD0", 6, "sofa_LOD1"]]);
+  });
+
+  it("pairs multi-primitive nodes primitive by primitive", () => {
+    const calls: [string, string][] = [];
+    const mk = (name: string) => ({ name, addLODLevel: (_d: number, m: { name: string }) => calls.push([name, m.name]) });
+    const meshes = ["part_LOD0_primitive0", "part_LOD0_primitive1", "part_LOD1_primitive0", "part_LOD1_primitive1"].map(mk);
+    expect(wireLods(meshes as never, 6)).toBe(2);
+    expect(calls).toEqual([
+      ["part_LOD0_primitive0", "part_LOD1_primitive0"],
+      ["part_LOD0_primitive1", "part_LOD1_primitive1"],
+    ]);
   });
 });
 

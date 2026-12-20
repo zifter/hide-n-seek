@@ -11,7 +11,7 @@ export function dimsOf(tag: BodyTag): BodyDims {
 }
 
 export function speedOf(tag: BodyTag): number {
-  return tag === "cat" ? MOVE.catSpeed : MOVE.mouseSpeed;
+  return tag === "cat" ? MOVE.catSpeed : tag === "carrier" ? MOVE.carrierSpeed : MOVE.mouseSpeed;
 }
 
 /** How close (horizontally, m) a body has to come to a waypoint to have reached it. */
@@ -40,6 +40,7 @@ export interface WalkResult {
 
 /** Walks a body from `from` to `to` as a bot would, jumping at the start if asked. */
 export function walkLink(map: Collision, tag: BodyTag, from: Vec3, to: Vec3, jump: boolean): WalkResult {
+  if (jump && tag === "carrier") return { ok: false, body: { pos: [...from] as Vec3, vy: 0, onGround: true }, seconds: 0 };
   const dims = dimsOf(tag);
   const speed = speedOf(tag);
   let body: Body = { pos: [from[0], from[1], from[2]], vy: 0, onGround: true };

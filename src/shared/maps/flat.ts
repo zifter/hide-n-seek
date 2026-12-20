@@ -20,7 +20,7 @@ const m = new MapBuilder();
 // ---- Room kit: floor and walls ---------------------------------------------------------------
 // Walls stand outside the 0..14 x 0..10 interior (outer) or straddle the room borders (inner).
 m.box("floor", -T, -0.1, -T, W + T, 0, D + T, "floor");
-m.placements.push({ slot: "floor", asset: "flat/floor", class: "roomkit", pos: [W / 2, 0, D / 2], yaw: 0, color: 0xb09878, castsShadow: false });
+m.placements.push({ slot: "floor", asset: "flat/floor", class: "roomkit", pos: [W / 2, -0.1, D / 2], yaw: 0, color: 0xb09878, castsShadow: false });
 m.placements.push({ slot: "walls", asset: "flat/walls", class: "roomkit", pos: [W / 2, 0, D / 2], yaw: 0, color: 0xe9dcc3, castsShadow: false });
 const wall = (x0: number, z0: number, x1: number, z1: number, y0 = 0, y1 = H) => m.box("wall", x0, y0, z0, x1, y1, z1, "walls");
 wall(-T, -T, W + T, 0); // south
@@ -48,7 +48,7 @@ const sofa: LocalBox[] = [
 ];
 m.piece("sofa", "flat/sofa", "large", [3.2, 0, 0.5], 0, 0x5f7a8c, sofa);
 // Wall shelf east of the sofa, reached by a jump from the sofa back.
-m.piece("shelf", "flat/wall-shelf", "large", [5.0, 0, 0.15], 0, 0x8a6a48, [[-0.5, 1.3, -0.15, 0.5, 1.35, 0.15]]);
+m.piece("shelf", "flat/wall-shelf", "large", [5.0, 1.3, 0.15], 0, 0x8a6a48, [[-0.5, 0, -0.15, 0.5, 0.05, 0.15]]);
 // Coffee table: a mouse fits under it (0.40 m), the cat does not.
 m.piece("coffee-table", "flat/coffee-table", "large", [3.2, 0, 1.9], 0, 0x7b5a3c, tableBoxes(1.2, 0.6, 0.45, 0.05, 0.05));
 // Armchair west of the doorway to the kitchen, facing west.
@@ -114,27 +114,27 @@ export const FLAT: MapDef = {
     [4.0, 0, 3.4],
   ],
   hidingSpots: [
-    { id: "under-coffee-table", room: "living", kind: "under", pos: [3.2, 0, 1.9] },
-    { id: "on-shelf", room: "living", kind: "on", pos: [5.1, 1.35, 0.15] },
-    { id: "behind-tv-stand", room: "living", kind: "behind", pos: [0.3, 0, 4.25] },
-    { id: "beside-bookcase", room: "living", kind: "behind", pos: [7.6, 0, 3.75] },
-    { id: "behind-armchair", room: "living", kind: "behind", pos: [7.2, 0, 3.4] },
-    { id: "under-kitchen-table", room: "kitchen", kind: "under", pos: [10.8, 0, 2.5] },
-    { id: "beside-fridge", room: "kitchen", kind: "behind", pos: [13.6, 0, 4.45] },
-    { id: "beside-bin", room: "kitchen", kind: "behind", pos: [8.4, 0, 0.85] },
-    { id: "under-bench", room: "hall", kind: "under", pos: [11.7, 0, 9.65] },
-    { id: "beside-washer", room: "hall", kind: "behind", pos: [9.15, 0, 9.75] },
-    { id: "beside-wardrobe", room: "hall", kind: "behind", pos: [4.75, 0, 9.75] },
+    { id: "under-coffee-table", room: "living", kind: "under", pos: [3.2, 0, 1.9], near: "L-sofa" },
+    { id: "on-shelf", room: "living", kind: "on", pos: [5.1, 1.35, 0.15], near: "L-shelf" },
+    { id: "behind-tv-stand", room: "living", kind: "behind", pos: [0.3, 0, 4.25], near: "L-nw" },
+    { id: "beside-bookcase", room: "living", kind: "behind", pos: [7.6, 0, 3.75], near: "L-e" },
+    { id: "behind-armchair", room: "living", kind: "behind", pos: [7.2, 0, 3.4], near: "L-e" },
+    { id: "under-kitchen-table", room: "kitchen", kind: "under", pos: [10.8, 0, 2.5], near: "K-mid" },
+    { id: "beside-fridge", room: "kitchen", kind: "behind", pos: [13.6, 0, 4.45], near: "K-ne" },
+    { id: "beside-bin", room: "kitchen", kind: "behind", pos: [8.4, 0, 0.85], near: "K-door-w" },
+    { id: "under-bench", room: "hall", kind: "under", pos: [11.7, 0, 9.65], near: "H-bench" },
+    { id: "beside-washer", room: "hall", kind: "behind", pos: [9.15, 0, 9.75], near: "H-washer" },
+    { id: "beside-wardrobe", room: "hall", kind: "behind", pos: [4.75, 0, 9.75], near: "H-wardrobe" },
   ],
   cheeseSpots: [
-    { id: "kitchen-table", pos: [10.8, 0.77, 2.3] },
-    { id: "counter", pos: [13.55, 0.9, 1.2] },
-    { id: "shelf", pos: [4.8, 1.35, 0.15] },
-    { id: "armchair", pos: [6.4, 0.45, 3.2] },
+    { id: "kitchen-table", pos: [10.8, 0.77, 2.3], near: "K-table" },
+    { id: "counter", pos: [13.55, 0.9, 1.2], near: "K-counter" },
+    { id: "shelf", pos: [4.8, 1.35, 0.15], near: "L-shelf" },
+    { id: "armchair", pos: [6.4, 0.45, 3.2], near: "L-armchair" },
   ],
   mouseHoles: [
-    { id: "hall-west", pos: [0.15, 0, 8.4] },
-    { id: "hall-east", pos: [13.85, 0, 7.6] },
+    { id: "hall-west", pos: [0.15, 0, 8.4], near: "H-west" },
+    { id: "hall-east", pos: [13.85, 0, 7.6], near: "H-east" },
   ],
   waypoints: [
     // Living room floor.
@@ -179,59 +179,59 @@ export const FLAT: MapDef = {
   ],
   links: [
     // Living room.
-    { a: "L-sw", b: "L-sofa", bodies: ["mouse", "cat"] },
-    { a: "L-sw", b: "L-nw", bodies: ["mouse", "cat"] },
-    { a: "L-sofa", b: "L-se", bodies: ["mouse", "cat"] },
-    { a: "L-sofa", b: "L-mid", bodies: ["mouse"] },
-    { a: "L-mid", b: "L-se", bodies: ["mouse", "cat"] },
-    { a: "L-mid", b: "L-ne", bodies: ["mouse", "cat"] },
-    { a: "L-mid", b: "L-nw", bodies: ["mouse", "cat"] },
-    { a: "L-mid", b: "L-door", bodies: ["mouse", "cat"] },
-    { a: "L-ne", b: "L-door", bodies: ["mouse", "cat"] },
-    { a: "L-se", b: "L-e", bodies: ["mouse", "cat"] },
-    { a: "L-mid", b: "L-armchair-front", bodies: ["mouse", "cat"] },
+    { a: "L-sw", b: "L-sofa", bodies: ["mouse", "carrier", "cat"] },
+    { a: "L-sw", b: "L-nw", bodies: ["mouse", "carrier", "cat"] },
+    { a: "L-sofa", b: "L-se", bodies: ["mouse", "carrier", "cat"] },
+    { a: "L-sofa", b: "L-mid", bodies: ["mouse", "carrier"] },
+    { a: "L-mid", b: "L-se", bodies: ["mouse", "carrier", "cat"] },
+    { a: "L-mid", b: "L-ne", bodies: ["mouse", "carrier", "cat"] },
+    { a: "L-mid", b: "L-nw", bodies: ["mouse", "carrier", "cat"] },
+    { a: "L-mid", b: "L-door", bodies: ["mouse", "carrier", "cat"] },
+    { a: "L-ne", b: "L-door", bodies: ["mouse", "carrier", "cat"] },
+    { a: "L-se", b: "L-e", bodies: ["mouse", "carrier", "cat"] },
+    { a: "L-mid", b: "L-armchair-front", bodies: ["mouse", "carrier", "cat"] },
     { a: "L-armchair-front", b: "L-armchair", bodies: ["mouse"], jump: true },
-    { a: "L-armchair", b: "L-armchair-front", bodies: ["mouse"], drop: true },
+    { a: "L-armchair", b: "L-armchair-front", bodies: ["mouse", "carrier"], drop: true },
     // Sofa and shelf: up with jumps, down by walking off the edge (drops).
     { a: "L-sofa", b: "L-seat", bodies: ["mouse"], jump: true },
     { a: "L-seat", b: "L-back", bodies: ["mouse"], jump: true },
     { a: "L-back", b: "L-shelf", bodies: ["mouse"], jump: true },
-    { a: "L-seat", b: "L-sofa", bodies: ["mouse"], drop: true },
-    { a: "L-shelf", b: "L-se", bodies: ["mouse"], drop: true },
+    { a: "L-seat", b: "L-sofa", bodies: ["mouse", "carrier"], drop: true },
+    { a: "L-shelf", b: "L-se", bodies: ["mouse", "carrier"], drop: true },
     // Living | kitchen doorway.
-    { a: "L-se", b: "K-door-w", bodies: ["mouse", "cat"] },
+    { a: "L-se", b: "K-door-w", bodies: ["mouse", "carrier", "cat"] },
     // Kitchen.
-    { a: "K-door-w", b: "K-sw", bodies: ["mouse", "cat"] },
-    { a: "K-door-w", b: "K-w", bodies: ["mouse", "cat"] },
-    { a: "K-w", b: "K-mid", bodies: ["mouse", "cat"] },
-    { a: "K-sw", b: "K-chair-front", bodies: ["mouse", "cat"] },
-    { a: "K-sw", b: "K-se", bodies: ["mouse", "cat"] },
-    { a: "K-sw", b: "K-stool-front", bodies: ["mouse", "cat"] },
-    { a: "K-mid", b: "K-ne", bodies: ["mouse", "cat"] },
-    { a: "K-mid", b: "K-door", bodies: ["mouse", "cat"] },
-    { a: "K-se", b: "K-ne", bodies: ["mouse", "cat"] },
-    { a: "K-ne", b: "K-door", bodies: ["mouse", "cat"] },
+    { a: "K-door-w", b: "K-sw", bodies: ["mouse", "carrier", "cat"] },
+    { a: "K-door-w", b: "K-w", bodies: ["mouse", "carrier", "cat"] },
+    { a: "K-w", b: "K-mid", bodies: ["mouse", "carrier", "cat"] },
+    { a: "K-sw", b: "K-chair-front", bodies: ["mouse", "carrier", "cat"] },
+    { a: "K-sw", b: "K-se", bodies: ["mouse", "carrier", "cat"] },
+    { a: "K-sw", b: "K-stool-front", bodies: ["mouse", "carrier", "cat"] },
+    { a: "K-mid", b: "K-ne", bodies: ["mouse", "carrier", "cat"] },
+    { a: "K-mid", b: "K-door", bodies: ["mouse", "carrier", "cat"] },
+    { a: "K-se", b: "K-ne", bodies: ["mouse", "carrier", "cat"] },
+    { a: "K-ne", b: "K-door", bodies: ["mouse", "carrier", "cat"] },
     // Kitchen climbing.
     { a: "K-chair-front", b: "K-chair", bodies: ["mouse"], jump: true },
     { a: "K-chair", b: "K-table", bodies: ["mouse"], jump: true },
-    { a: "K-chair", b: "K-chair-front", bodies: ["mouse"], drop: true },
-    { a: "K-table", b: "K-mid", bodies: ["mouse"], drop: true },
+    { a: "K-chair", b: "K-chair-front", bodies: ["mouse", "carrier"], drop: true },
+    { a: "K-table", b: "K-mid", bodies: ["mouse", "carrier"], drop: true },
     { a: "K-stool-front", b: "K-stool", bodies: ["mouse"], jump: true },
     { a: "K-stool", b: "K-counter", bodies: ["mouse"], jump: true },
-    { a: "K-counter", b: "K-se", bodies: ["mouse"], drop: true },
+    { a: "K-counter", b: "K-se", bodies: ["mouse", "carrier"], drop: true },
     // Doorways to the hall.
-    { a: "L-door", b: "H-living", bodies: ["mouse", "cat"] },
-    { a: "K-door", b: "H-kitchen", bodies: ["mouse", "cat"] },
+    { a: "L-door", b: "H-living", bodies: ["mouse", "carrier", "cat"] },
+    { a: "K-door", b: "H-kitchen", bodies: ["mouse", "carrier", "cat"] },
     // Hall.
-    { a: "H-living", b: "H-west", bodies: ["mouse", "cat"] },
-    { a: "H-living", b: "H-mid", bodies: ["mouse", "cat"] },
-    { a: "H-mid", b: "H-kitchen", bodies: ["mouse", "cat"] },
-    { a: "H-kitchen", b: "H-east", bodies: ["mouse", "cat"] },
-    { a: "H-kitchen", b: "H-bench", bodies: ["mouse", "cat"] },
-    { a: "H-bench", b: "H-east", bodies: ["mouse", "cat"] },
-    { a: "H-mid", b: "H-washer", bodies: ["mouse", "cat"] },
-    { a: "H-living", b: "H-wardrobe", bodies: ["mouse", "cat"] },
-    { a: "H-wardrobe", b: "H-mid", bodies: ["mouse", "cat"] },
-    { a: "H-washer", b: "H-kitchen", bodies: ["mouse", "cat"] },
+    { a: "H-living", b: "H-west", bodies: ["mouse", "carrier", "cat"] },
+    { a: "H-living", b: "H-mid", bodies: ["mouse", "carrier", "cat"] },
+    { a: "H-mid", b: "H-kitchen", bodies: ["mouse", "carrier", "cat"] },
+    { a: "H-kitchen", b: "H-east", bodies: ["mouse", "carrier", "cat"] },
+    { a: "H-kitchen", b: "H-bench", bodies: ["mouse", "carrier", "cat"] },
+    { a: "H-bench", b: "H-east", bodies: ["mouse", "carrier", "cat"] },
+    { a: "H-mid", b: "H-washer", bodies: ["mouse", "carrier", "cat"] },
+    { a: "H-living", b: "H-wardrobe", bodies: ["mouse", "carrier", "cat"] },
+    { a: "H-wardrobe", b: "H-mid", bodies: ["mouse", "carrier", "cat"] },
+    { a: "H-washer", b: "H-kitchen", bodies: ["mouse", "carrier", "cat"] },
   ],
 };

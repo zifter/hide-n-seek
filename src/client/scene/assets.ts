@@ -29,30 +29,44 @@ export async function loadManifest(url = "/assets/manifest.json"): Promise<Manif
 }
 
 /**
- * Pairs `<name>_LOD0` with `<name>_LOD1` meshes by name and wires the LOD level, so LOD1 takes over
- * beyond `distance`. Returns how many pairs were wired.
+ * Pairs LOD0 and LOD1 meshes by name and wires the LOD level, so LOD1 takes over beyond `distance`.
+ * The suffix is on the node name (`seat_LOD0`, `seat_LOD1`); a node with several primitives loads
+ * as `seat_LOD0_primitive0`, `seat_LOD0_primitive1`, …, and each primitive pairs with the same
+ * primitive of LOD1. Returns how many pairs were wired.
  */
 export function wireLods(meshes: readonly AbstractMesh[], distance: number): number {
-  const byName = new Map(meshes.map((m) => [m.name, m]));
+  const key = (name: string) => {
+    const m = /^(.*)_LOD([01])(?:_primitive(\d+))?$/.exec(name);
+    return m ? { base: `${m[1]}#${m[3] ?? ""}`, level: Number(m[2]) } : null;
+  };
+  const lod1 = new Map<string, AbstractMesh>();
+  for (const m of meshes) {
+    const k = key(m.name);
+    if (k?.level === 1) lod1.set(k.base, m);
+  }
   let n = 0;
   for (const m of meshes) {
-    const match = /^(.*)_LOD0$/.exec(m.name);
-    if (!match) continue;
-    const lod1 = byName.get(`${match[1]}_LOD1`) as Mesh | undefined;
-    if (!lod1 || !("addLODLevel" in m)) continue;
-    (m as Mesh).addLODLevel(distance, lod1);
+    const k = key(m.name);
+    if (k?.level !== 0 || !("addLODLevel" in m)) continue;
+    const low = lod1.get(k.base) as Mesh | undefined;
+    if (!low) continue;
+    (m as Mesh).addLODLevel(distance, low);
     n++;
   }
   return n;
 }
 
-/** Loads one GLB into the scene; returns its root, or null if it failed (the placeholder stays). */
-export async function loadAsset(scene: Scene, entry: AssetEntry): Promise<AbstractMesh | null> {
+/**
+ * Loads one GLB into the scene; returns its meshes (the first is the importer's root, which carries
+ * the glTF handedness conversion and must keep its transform), or null if it failed and the
+ * placeholder stays.
+ */
+export async function loadAsset(scene: Scene, entry: AssetEntry): Promise<AbstractMesh[] | null> {
   try {
     const { ImportMeshAsync } = await import("./gltf");
     const result = await ImportMeshAsync(`/assets/${entry.file}`, scene);
     wireLods(result.meshes, entry.lodDistance ?? 6);
-    return result.meshes[0] ?? null;
+    return result.meshes.length ? result.meshes : null;
   } catch (e) {
     console.warn(`asset ${entry.file} failed to load`, e);
     return null;

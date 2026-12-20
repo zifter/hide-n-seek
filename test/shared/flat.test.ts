@@ -31,6 +31,13 @@ describe("the flat: data", () => {
     expect(bodyBlocked(map.boxes, c, BODY.cat)).toBe(false);
   });
 
+  it("every placement's origin is the bottom of its boxes", () => {
+    for (const p of map.placements) {
+      const ys = map.boxes.filter((b) => b.slot === p.slot).map((b) => b.min[1]);
+      if (ys.length) expect(Math.min(...ys), p.slot).toBeCloseTo(p.pos[1], 6);
+    }
+  });
+
   it("every box belongs to a placement, and slots are unique", () => {
     const slots = new Set(map.placements.map((p) => p.slot));
     expect(slots.size).toBe(map.placements.length);
@@ -77,12 +84,22 @@ describe("the flat: waypoints (spec bot-players, waypoints are tested)", () => {
         });
     }
 
-  it("every hiding spot, cheese spot and mouse hole has a mouse waypoint within 1.5 m at its height", () => {
-    for (const s of [...map.hidingSpots, ...map.cheeseSpots, ...map.mouseHoles]) {
-      const w = nearestWaypoint(map, s.pos, "mouse");
-      expect(w && Math.hypot(w.pos[0] - s.pos[0], w.pos[2] - s.pos[2]), s.id).toBeLessThanOrEqual(1.5);
-    }
-  });
+  const wp = (id: string) => map.waypoints.find((w) => w.id === id)?.pos;
+
+  for (const s of [...map.hidingSpots, ...map.cheeseSpots, ...map.mouseHoles])
+    it(`a mouse walks from ${s.near} to ${s.id}`, () => {
+      const from = wp(s.near);
+      expect(from, s.near).toBeDefined();
+      expect(Math.hypot(from![0] - s.pos[0], from![2] - s.pos[2]), "approach within 1.5 m").toBeLessThanOrEqual(1.5);
+      expect(walkLink(map, "mouse", from!, s.pos, false).ok).toBe(true);
+    });
+
+  for (const c of map.cheeseSpots)
+    it(`a carrier gets from the ${c.id} cheese spot to a mouse hole without jumping`, () => {
+      expect(walkLink(map, "carrier", c.pos, wp(c.near)!, false).ok).toBe(true);
+      const routes = map.mouseHoles.map((h) => findPath(map, "carrier", c.near, h.near));
+      expect(routes.some((r) => r !== null)).toBe(true);
+    });
 
   it("the cat can reach every floor waypoint it uses from its spawn", () => {
     const start = nearestWaypoint(map, map.catSpawn.pos, "cat")!;

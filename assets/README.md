@@ -36,11 +36,15 @@ placeholder. A GLB never changes collision.
 
 - Metres. +Y is up. The asset faces **+Z** at yaw 0 (Babylon `rotation.y`). For a sofa, chair or
   armchair, that is the side you sit on; for a cabinet, fridge or stove, the doors.
-- The origin is the **bottom centre** of the collision boxes' footprint, so the size table below is
-  centred on it. For example, the sofa spans x −1.2…1.2, y 0…0.9, z −0.5…0.5, with its back at
+- The origin is the **bottom centre** of the collision boxes, so the size table below is centred on
+  it. The placement puts that origin at the bottom of the boxes: the shelf origin is at the board's
+  underside (1.30 m), the floor's at −0.10 m. For example, the sofa spans x −1.2…1.2, y 0…0.9, z −0.5…0.5, with its back at
   −z.
-- LODs are named meshes `<part>_LOD0` and `<part>_LOD1`. The loader wires them with `addLODLevel`, and
-  `lodDistance` in the manifest sets the switch distance.
+- LODs are named nodes: `<part>_LOD0` and `<part>_LOD1`, with the suffix on the node name. The
+  loader wires them with `addLODLevel`, and `lodDistance` in the manifest sets the switch distance.
+  A node with several primitives loads as `<part>_LOD0_primitive0`, `_primitive1` and so on, and
+  each primitive pairs with the same primitive of LOD1, so both levels must have the same primitives
+  in the same order.
 - PBR metallic-roughness materials. Textures (base colour, normal, ORM) are WebP. The loader
   supports `EXT_texture_webp`, `KHR_texture_transform`, `KHR_mesh_quantization` and
   `KHR_materials_emissive_strength`.

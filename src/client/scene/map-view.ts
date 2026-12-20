@@ -8,6 +8,7 @@ import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
 import { CreatePlane } from "@babylonjs/core/Meshes/Builders/planeBuilder";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Scene } from "@babylonjs/core/scene";
 import type { MapBox, MapDef, Placement } from "../../shared/maps/types";
 import { loadAsset, type Manifest } from "./assets";
@@ -56,9 +57,24 @@ function freeze(mesh: AbstractMesh): void {
   mesh.doNotSyncBoundingInfo = true;
 }
 
+/**
+ * Puts an imported asset at its placement: the slot transform goes on a new parent, and the
+ * importer's root keeps its own transform (the glTF right- to left-handed conversion), so the asset
+ * is neither mirrored nor turned around.
+ */
+export function attachToSlot(scene: Scene, p: Pick<Placement, "slot" | "pos" | "yaw">, root: AbstractMesh): TransformNode {
+  const slot = new TransformNode(`slot-${p.slot}`, scene);
+  slot.position.set(p.pos[0], p.pos[1], p.pos[2]);
+  slot.rotation.y = p.yaw;
+  root.parent = slot;
+  return slot;
+}
+
 export function createMapView(scene: Scene, map: MapDef, lighting: Lighting, manifest: Manifest): MapView {
   const meshes: AbstractMesh[] = [];
+  const roots: TransformNode[] = [];
   const art = new Set<string>();
+  let disposed = false;
   const bySlot = new Map<string, MapBox[]>();
   for (const b of map.boxes) if (b.slot) bySlot.set(b.slot, [...(bySlot.get(b.slot) ?? []), b]);
 
@@ -73,23 +89,30 @@ export function createMapView(scene: Scene, map: MapDef, lighting: Lighting, man
     }
     const entry = manifest.assets[p.asset];
     if (!entry) continue;
-    void loadAsset(scene, entry).then((root) => {
-      if (!root) return;
-      root.position.set(p.pos[0], p.pos[1], p.pos[2]);
-      root.rotationQuaternion = null;
-      root.rotation.y = p.yaw;
-      for (const m of root.getChildMeshes(false).concat(root)) {
-        m.receiveShadows = true;
-        if (p.castsShadow) lighting.addCaster(m);
+    void loadAsset(scene, entry).then((loaded) => {
+      if (!loaded) return;
+      if (disposed) {
+        // The view went away while the GLB was loading: drop it with its resources.
+        loaded[0]!.dispose(false, true);
+        return;
       }
-      root.computeWorldMatrix(true);
-      for (const m of root.getChildMeshes(false)) freeze(m);
+      const slot = attachToSlot(scene, p, loaded[0]!);
+      for (const m of loaded) {
+        m.receiveShadows = true;
+        if (p.castsShadow && m.getTotalVertices() > 0) lighting.addCaster(m);
+      }
+      slot.computeWorldMatrix(true);
+      for (const m of loaded) {
+        m.computeWorldMatrix(true);
+        freeze(m);
+      }
       if (placeholder) {
         lighting.removeCaster(placeholder);
-        placeholder.dispose();
+        placeholder.dispose(false, true);
+        meshes.splice(meshes.indexOf(placeholder), 1);
       }
       art.add(p.slot);
-      meshes.push(root);
+      roots.push(slot);
     });
   }
 
@@ -128,8 +151,10 @@ export function createMapView(scene: Scene, map: MapDef, lighting: Lighting, man
       debug?.setEnabled(on);
     },
     dispose() {
+      disposed = true;
       debug?.dispose(false, true);
       for (const m of meshes) m.dispose(false, true);
+      for (const r of roots) r.dispose(false, true);
     },
   };
   return view;

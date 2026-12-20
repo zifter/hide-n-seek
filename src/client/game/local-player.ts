@@ -20,6 +20,8 @@ export class LocalPlayer {
   /** Movement frozen (the cat during hiding). */
   frozen = false;
   private acc = 0;
+  /** A jump pressed on a frame without a fixed step waits for the next step. */
+  private jumpLatch = false;
   /** Horizontal speed of the last step, m/s. */
   speed = 0;
 
@@ -51,13 +53,13 @@ export class LocalPlayer {
     this.yaw += input.lookYaw;
     const [lo, hi] = PITCH[this.role];
     this.pitch = Math.max(lo, Math.min(hi, this.pitch + input.lookPitch));
-    let jump = input.jump;
+    this.jumpLatch ||= input.jump;
     this.acc = Math.min(this.acc + dt, 0.25);
     while (this.acc >= MOVE.dt) {
       this.acc -= MOVE.dt;
       this.prev = [...this.body.pos] as Vec3;
-      this.fixedStep(input, jump, map);
-      jump = false;
+      this.fixedStep(input, this.jumpLatch, map);
+      this.jumpLatch = false;
     }
   }
 
