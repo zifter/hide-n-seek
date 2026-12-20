@@ -347,8 +347,9 @@ describe("solo when only a non-default map is ready (review of PR #23)", () => {
     document.querySelector<HTMLButtonElement>('.solo-map button[data-map="kitchen-pilot"]')!.click();
     await start();
     expect(bodies.at(-1)?.level).toBe("kitchen-pilot");
-    expect(document.querySelector(".solo-screen .error")?.textContent).toBe("Bots can’t play Kitchen right now. Pick another map");
-    expect(document.querySelector(".solo-map")).toBeNull(); // one map left
+    // One map left: the picker is hidden, so the message names the map the next start plays.
+    expect(document.querySelector(".solo-screen .error")?.textContent).toBe("Bots can’t play Kitchen right now. Start again to play House");
+    expect(document.querySelector(".solo-map")).toBeNull();
     await start();
     expect(bodies.at(-1)?.level).toBe("grandma-house");
     expect(location.pathname).toBe("/KRQV");
@@ -389,5 +390,70 @@ describe("refusals and the current map on the panels (review of PR #23)", () => 
     soloPanel(root, { back: () => {}, change: true, maps: ["grandma-house", "kitchen-pilot"], map: "kitchen-pilot", start: async () => null });
     expect(root.querySelector('.solo-map button[aria-pressed="true"]')!.getAttribute("data-map")).toBe("kitchen-pilot");
     vi.unstubAllGlobals();
+  });
+});
+
+describe("a late solo answer after the player left the panel (fix-solo-late-answer)", () => {
+  let release: (r: Response) => void = () => {};
+  let sockets = 0;
+  beforeEach(() => {
+    sockets = 0;
+    document.body.innerHTML = '<div id="app"></div>';
+    sessionStorage.clear();
+    vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (String(url).includes("/api/features")) return { ok: true, json: async () => ({ bots: true, botMaps: ["grandma-house", "kitchen-pilot"], build: "dev" }) };
+        if (String(url) === "/api/rooms") return new Promise<Response>((r) => (release = r));
+        return new Response("no", { status: 500 });
+      }),
+    );
+    vi.stubGlobal(
+      "WebSocket",
+      class {
+        constructor() {
+          sockets++;
+        }
+        send() {}
+        close() {}
+      },
+    );
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    history.replaceState(null, "", "/");
+  });
+
+  const leaveWhileCreating = async () => {
+    setLang("en", mem);
+    const app = new App(document.getElementById("app")!, {});
+    app.route();
+    await flush();
+    (app as unknown as { showSolo(): void }).showSolo();
+    await flush();
+    document.querySelector<HTMLButtonElement>(".solo-screen button.primary")!.click();
+    await flush();
+    // Back while the room is being created.
+    document.querySelector<HTMLButtonElement>(".solo-screen .title-top button")!.click();
+    await flush();
+    expect(document.querySelector(".solo-screen")).toBeNull();
+    return app;
+  };
+
+  it("a refusal that arrives after Back does not reopen the panel", async () => {
+    await leaveWhileCreating();
+    release(new Response(JSON.stringify({ error: "bots_unavailable", level: "kitchen-pilot" }), { status: 503 }));
+    await flush();
+    expect(document.querySelector(".solo-screen")).toBeNull();
+  });
+
+  it("a room that arrives after Back is not entered", async () => {
+    await leaveWhileCreating();
+    release(new Response(JSON.stringify({ code: "KRQV", hostTicket: "t" }), { status: 200 }));
+    await flush();
+    expect(location.pathname).toBe("/");
+    expect(sockets).toBe(0);
+    expect(document.querySelector(".solo-screen")).toBeNull();
   });
 });
