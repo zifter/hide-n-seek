@@ -36,7 +36,7 @@ describe("solo and dev bot rooms (add-solo-bots 1.3, D12)", () => {
   it("reports bots as available when the flag is on and the level stamp matches", async () => {
     const res = await exports.default.fetch(`${ORIGIN}/api/features`);
     // The test bindings set DEV=1: the private kitchen pilot is offered too.
-    expect(await res.json()).toEqual({ bots: true, botMaps: ["grandma-house", "kitchen-pilot"], build: "dev" });
+    expect(await res.json()).toEqual({ bots: true, botMaps: ["grandma-house", "halt", "kitchen-pilot"], build: "dev" });
     const prod = await worker.fetch(new Request(`${ORIGIN}/api/features`), { ...env, DEV: undefined } as unknown as Env);
     expect(await prod.json()).toEqual({ bots: true, botMaps: ["grandma-house"], build: "dev" });
   });
@@ -98,7 +98,7 @@ describe("solo and dev bot rooms (add-solo-bots 1.3, D12)", () => {
       // A development Worker still offers the kitchen pilot (add-map-choice D2): bots are on for the
       // maps that passed, and a round with bots never resolves to the failed house.
       const fd = await worker.fetch(new Request(`${ORIGIN}/api/features`), env as unknown as Env);
-      expect(await fd.json()).toEqual({ bots: true, botMaps: ["kitchen-pilot"], build: "dev" });
+      expect(await fd.json()).toEqual({ bots: true, botMaps: ["halt", "kitchen-pilot"], build: "dev" });
       const fr = await exports.default.fetch(`${ORIGIN}/api/rooms`, { method: "POST", headers: { Origin: ORIGIN } });
       const { code: fcode, hostTicket: fticket } = (await fr.json()) as { code: string; hostTicket: string };
       const host = await connect(fcode);

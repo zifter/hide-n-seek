@@ -2,6 +2,6 @@
 // Per map: sha256 of the sources its contract stamp vouches for (add-map-choice D3).
 export const STAMP_SOURCE_HASH: Readonly<Record<string, string>> = {
   "grandma-house": "def4886e0d90b17e911695f137cf1e3570eca59c031deea95de154b356d45e75",
-  "halt": "aa343de6dab8bfad1094ba3154fa3157dc2fe91ae297a5042a85e08cf9af9241",
+  "halt": "55804b83a78e1852755799aa110f52d030a82d531569ee8b33827863defcb103",
   "kitchen-pilot": "3887e1cbc9b0967561d71a76c531c66a677d98de71ef189611b7431267ded303",
 };
