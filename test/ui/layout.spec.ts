@@ -39,7 +39,8 @@ for (const [w, h] of [[640, 360], [844, 390]] as const) {
 for (const [w, h] of [[640, 360], [844, 390], [1440, 900]] as const) {
   test(`hiding at ${w}x${h}: the cat's countdown and the shop never overlap`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });
-    await open(page, "s=hud&phase=hiding");
+    const touch = w < 900;
+    await open(page, `s=hud&phase=hiding${touch ? "&touch=1&safe=notch" : ""}`);
     const shop = (await boxes(page, ".hiding-shop"))[0]!;
     expect(shop).toBeTruthy();
     const parts = await boxes(page, ".backstage-title, .backstage-secs, .backstage-hint");
@@ -49,6 +50,13 @@ for (const [w, h] of [[640, 360], [844, 390], [1440, 900]] as const) {
       expect(p.x).toBeGreaterThanOrEqual(0);
     }
     await expect(page.locator(".hiding-shop .shop > .caption")).toHaveText("Покупки работают в этом раунде");
+    if (touch) {
+      // The pause button stays reachable above the shop; the idle stick is hidden while it is dark.
+      const pause = (await boxes(page, ".tbtn-pause"))[0]!;
+      expect(overlap(pause, shop), JSON.stringify({ pause, shop })).toBe(false);
+      await expect(page.locator(".joy-base")).toBeHidden();
+      for (const p of parts) expect(p.x).toBeGreaterThanOrEqual(47);
+    }
   });
 }
 

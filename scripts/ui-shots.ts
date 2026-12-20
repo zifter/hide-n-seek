@@ -26,7 +26,7 @@ for (const lang of ["ru", "en"]) {
       for (const long of [false, true]) {
         if (long && !["lobby", "results", "hud", "join"].includes(s)) continue;
         // Phones play with the touch layer on (the HUD then has no key tiles).
-        const touch = s === "hud" && tag !== "1440x900" ? "&touch=1" : "";
+        const touch = (s === "hud" || s === "hiding") && tag !== "1440x900" ? "&touch=1" : "";
         // "hiding": the cat's countdown with the hiding shop (the HUD screen in its hiding phase).
         const screen = s === "hiding" ? "hud&phase=hiding" : s;
         await page.goto(`http://localhost:5398/?s=${screen}&lang=${lang}${long ? "&long=1" : ""}${touch}`);

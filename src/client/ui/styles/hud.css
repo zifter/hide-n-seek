@@ -157,3 +157,9 @@
 :has(> .hiding-shop:not([hidden])) > .hud .hud-backstage { padding-right: calc(min(400px, 46vw) + max(var(--s3), var(--safe-r)) + var(--s3)); }
 @media (min-width: 900px) { :has(> .hiding-shop:not([hidden])) > .hud .hud-backstage { padding-right: calc(420px + max(40px, var(--safe-r)) + var(--s5)); } }
 @media (max-height: 500px) { .backstage-secs { font-size: 72px; } .backstage-title { font-size: var(--fs-22); } .hud-backstage { gap: var(--s2); } }
+/* Touch during the cat's hiding phase: the shop starts below the pause button, and the idle stick
+   is hidden while the screen is dark (the cat cannot move yet). */
+.room:has(.touch:not([hidden])) .hiding-shop { top: max(68px, calc(var(--safe-t) + 60px)); }
+.room:has(.hud-backstage:not([hidden])) .joy-base { display: none; }
+.hud-backstage { padding-left: max(var(--s4), calc(var(--safe-l) + var(--s3))); }
+.backstage-hint { max-width: 100%; }
