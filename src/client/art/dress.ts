@@ -13,7 +13,9 @@ import type { GameMap, Vec3 } from "../../shared/map";
 import type { SceneParts } from "../game/scene";
 import type { ArtPack } from "./assets";
 import { makeNet } from "../game/net";
-import { makeGhost, makeMouse, makeSeeker, type CharacterRig } from "./characters";
+import type { CharacterRig } from "./characters";
+import * as prime from "./characters";
+import * as legacy from "./legacy-characters";
 import type { QualityParams } from "./quality";
 
 export interface AvatarKit {
@@ -205,7 +207,7 @@ export function makePropModel(pack: Pick<ArtPack, "parts" | "manifest">, kind: P
   return g;
 }
 
-export function dressLevel(def: LevelDef, map: GameMap, pack: ArtPack, q: QualityParams): DressedParts {
+export function dressLevel(def: LevelDef, map: GameMap, pack: ArtPack, q: QualityParams, legacyCharacters = false): DressedParts {
   const high = q.standardMaterials;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x2a2420);
@@ -474,6 +476,7 @@ export function dressLevel(def: LevelDef, map: GameMap, pack: ArtPack, q: Qualit
   }
 
   const cheeseItem = pack.manifest.items["cheese"];
+  const { makeMouse, makeGhost, makeSeeker } = legacyCharacters ? legacy : prime;
   const kit: AvatarKit = {
     mouse: (color, bot) => makeMouse(color, bot),
     seeker: (color, bot, net) => makeSeeker(color, bot, net ?? makeNet()),
