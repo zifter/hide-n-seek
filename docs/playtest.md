@@ -14,7 +14,8 @@ npm run bots -- --room ABCD --count 9            # fill room ABCD with walking b
 npm run bots -- --count 9 --start                # or let the bots create a room and auto-start rounds
 ```
 
-- In the game: Pause → **Show FPS** shows the frame rate, the median frame time and the share of
+- Open the game with `?debug=1` (remembered for the tab; development builds always have it), then
+  Pause → Developer → **Show FPS** shows the frame rate, the median frame time and the share of
   frames over 50 ms (last 120 frames).
 - The first `npm run dev` writes `.dev.vars` with your LAN addresses. If your IP changes, delete
   `.dev.vars` and restart.
@@ -152,6 +153,13 @@ On a Galaxy A52-class Android (Chrome, remote debugging: `chrome://inspect`) and
 
 Desktop Chrome in Pixel 7 emulation (not a phone GPU; numbers for comparison only) are in the
 pilot PR description.
+
+## Interface cost probe (redesign-game-ui)
+
+With `?debug=1`, also in production builds, `window.__nooksDebug.hudStats()` returns, per frame tag
+(no moment, catch, caught, round end, results, title), the frame count, median, p95 and maximum
+interface time in ms, the maximum whole-frame time and DOM writes per second for the whole session.
+`window.__nooksDebug.stats()` returns the graphics numbers. Without the flag neither exists.
 
 ## The house, tier S (redesign-house-level 4.1)
 

@@ -3,16 +3,25 @@
 import type { ServerMsg, RoomView } from "../shared/protocol";
 import { DEEP_LINK_PATH, normalizeRoomCode } from "../shared/roomCode";
 import { Game, type GamePlugin } from "./game/game";
-import { onLangChange, t } from "./i18n";
+import { onLangChange, t, type MessageKey } from "./i18n";
 import { createRoom, features, lookupRoom } from "./net/api";
-import { loadArt } from "./art/assets";
+import { loadArt, onArtStatus } from "./art/assets";
 import { initialLevel } from "./art/quality";
 import { Session } from "./net/session";
 import { GameSocket, type ConnState } from "./net/socket";
 import { loadSettings, saveSettings, type Settings } from "./settings";
 import { clear, h } from "./ui/dom";
-import { renderConn, renderLobby, renderPause, renderResults, type ResultsHandlers } from "./ui/panels";
-import { joinForm, soloPanel, startScreen } from "./ui/start";
+import { rejoinCard, renderConn } from "./ui/panels";
+import { OUTCOME_KEY, renderResults, type ResultsHandlers } from "./ui/screens/results";
+import { confirmLeave, renderPause } from "./ui/screens/pause";
+import { renderLobby } from "./ui/screens/lobby";
+import { soloPanel } from "./ui/start";
+import { joinForm } from "./ui/screens/join";
+import { Router } from "./ui/router";
+import { Feedback } from "./ui/feedback";
+import { titleScreen } from "./ui/screens/title";
+import { friendsScreen } from "./ui/screens/friends";
+import { settingsSheet } from "./ui/screens/settings";
 
 export interface AppOptions {
   plugins?: () => GamePlugin[];
@@ -26,21 +35,50 @@ export class App {
   current: RoomSession | null = null;
   settings: Settings = loadSettings();
 
+  /** Sound cues and haptics (D6, D9). */
+  readonly feedback = new Feedback(() => this.settings);
+
+  /** Menu screens (title, friends) and their Back history (redesign-game-ui D2). */
+  readonly router: Router;
+
   constructor(
     private readonly root: HTMLElement,
     private readonly opts: AppOptions = {},
   ) {
-    window.addEventListener("popstate", () => this.route());
+    this.router = new Router(root);
+    // Audio starts on the first gesture; button presses click (D9).
+    const unlock = () => this.feedback.unlock();
+    window.addEventListener("pointerdown", unlock, { once: true, capture: true });
+    window.addEventListener("keydown", unlock, { once: true, capture: true });
+    root.addEventListener("click", (e) => {
+      if ((e.target as Element | null)?.closest?.("button")) this.feedback.cue("tap");
+    });
+    window.addEventListener("popstate", (e) => {
+      // Back inside a room asks before leaving (D2): put the guard back and show the confirmation.
+      if (this.current && this.roomGuard && DEEP_LINK_PATH.test(location.pathname)) {
+        history.pushState({ roomGuard: true }, "", location.pathname);
+        this.current.openPause(true);
+        return;
+      }
+      // Back inside the menus goes back a menu screen; anything else re-routes by the URL.
+      if ((e.state as { menu?: string } | null)?.menu === undefined && this.router.screenName === "friends" && !DEEP_LINK_PATH.test(location.pathname)) {
+        this.router.back();
+        return;
+      }
+      this.route();
+    });
   }
 
-  route(): void {
+  route(error?: string): void {
     this.cleanup?.();
     this.cleanup = null;
+    this.router.clear();
     clear(this.root);
+    document.getElementById("boot")?.remove();
     const m = DEEP_LINK_PATH.exec(location.pathname);
     const code = m ? normalizeRoomCode(m[1]!) : null;
     if (code) void this.openRoom(code);
-    else this.showStart();
+    else this.showStart(error);
   }
 
   private go(path: string): void {
@@ -51,37 +89,65 @@ export class App {
   /** Bots are offered only when the server has them (BOTS_ENABLED and a matching level stamp). */
   private bots: boolean | null = null;
 
-  private showStart(): void {
-    const screen = h("div", { class: "screen-wrap" });
-    this.root.append(screen);
+  private showStart(error?: string): void {
     if (this.bots === null) {
       void features().then((f) => {
         this.bots = f.bots;
-        if (f.bots && this.root.contains(screen)) this.route();
+        if (f.bots && this.router.screenName === "title") this.route();
       });
     }
-    this.cleanup = startScreen(screen, {
-      ...(this.bots ? { solo: () => this.showSolo() } : {}),
-      create: async () => {
-        const r = await createRoom();
-        if ("error" in r) return r.error === "rate_limited" ? t("error.rateLimited") : r.error === "network" ? t("error.network") : t("error.generic");
-        this.session.setTicket(r.code, r.hostTicket);
-        this.go(`/${r.code}`);
-        return null;
-      },
-      join: async (code) => {
-        const l = await lookupRoom(code);
-        if (!l) return t("error.network");
-        if (!l.exists) return t("start.notFound");
-        this.go(`/${code}`);
-        return null;
-      },
-    });
+    this.router.show("title", () =>
+      titleScreen(
+        {
+          friends: () => this.showFriends(),
+          ...(this.bots ? { solo: () => this.showSolo() } : {}),
+          settings: () => this.openSettings(),
+        },
+        error,
+      ),
+    );
+  }
+
+  private showFriends(): void {
+    history.pushState({ menu: "friends" }, "", location.pathname);
+    this.router.show(
+      "friends",
+      () =>
+        friendsScreen({
+          back: () => history.back(),
+          create: async () => {
+            const r = await createRoom();
+            if ("error" in r) return r.error === "rate_limited" ? t("error.rateLimited") : r.error === "network" ? t("error.network") : t("error.generic");
+            this.session.setTicket(r.code, r.hostTicket);
+            this.go(`/${r.code}`);
+            return null;
+          },
+          join: async (code) => {
+            const l = await lookupRoom(code);
+            if (!l) return t("error.network");
+            if (!l.exists) return t("start.notFound");
+            this.go(`/${code}`);
+            return null;
+          },
+        }),
+      { push: true },
+    );
+  }
+
+  /** Settings from the title (redesign-game-ui D4.19). */
+  openSettings(): void {
+    this.openSettingsFor(undefined, (s) => this.saveSettings(s));
+  }
+
+  /** Settings as a sheet over anything, also from pause. */
+  openSettingsFor(touch: boolean | undefined, change: (s: Settings) => void): void {
+    this.router.open("settings", () => settingsSheet(this.settings, { change, close: () => this.router.close("settings") }, touch === undefined ? {} : { touch }));
   }
 
   /** Solo (add-solo-bots, kitchen pilot): the art starts loading when the panel opens (D10). */
   private showSolo(): void {
     this.cleanup?.();
+    this.router.clear();
     clear(this.root);
     const screen = h("div", { class: "screen-wrap" });
     this.root.append(screen);
@@ -117,6 +183,16 @@ export class App {
     });
   }
 
+  /** Set when the stored seat expired, so the join form says so (redesign-game-ui D4.21). */
+  private expiredCode: string | null = null;
+
+  /** The seat of this tab is gone: back to the join form of the same room with a notice. */
+  seatExpired(code: string): void {
+    this.session.clearToken(code);
+    this.expiredCode = code;
+    this.route();
+  }
+
   private async openRoom(code: string): Promise<void> {
     // A tab that already holds a token for this room (page reload) rejoins directly.
     if (this.session.token(code)) {
@@ -134,9 +210,12 @@ export class App {
     if (l.level) loadArt().catch(() => {});
     let pending: ((err: string | null) => void) | null = null;
     let room: RoomSession | null = null;
+    const expired = this.expiredCode === code;
+    this.expiredCode = null;
     const form = joinForm(wrap, {
       code,
       lookup: l,
+      expired,
       back: () => this.go("/"),
       refresh: () => lookupRoom(code),
       submit: (name, color) =>
@@ -168,14 +247,15 @@ export class App {
 
   private showStartWithError(msg: string): void {
     history.replaceState(null, "", "/");
-    this.route();
-    const p = this.root.querySelector(".screen.start");
-    p?.append(h("p", { class: "error", role: "alert", text: msg }));
+    this.route(msg);
   }
 
   private enterRoom(code: string, join: { name: string; color: number } | null, cb: { onJoined?: () => void; onJoinError?: (code: string, params?: Record<string, unknown>) => void } = {}): RoomSession {
     const rs = new RoomSession(this, this.root, code, this.session, join, cb, this.opts);
     this.current = rs;
+    // A guard entry so the browser Back button asks before leaving the room.
+    history.pushState({ roomGuard: true }, "", location.pathname);
+    this.roomGuard = true;
     this.cleanup = () => rs.destroy();
     return rs;
   }
@@ -185,12 +265,18 @@ export class App {
     saveSettings(s);
   }
 
+  /** True while a Back guard entry sits on top of a room (D2). */
+  private roomGuard = false;
+
   toStart(): void {
+    this.roomGuard = false;
+    this.current = null;
     this.go("/");
   }
 }
 
 /** One joined room: socket, lobby/results panels, the 3D game, pause and connection overlays. */
+
 export class RoomSession {
   socket: GameSocket;
   game: Game | null = null;
@@ -201,6 +287,8 @@ export class RoomSession {
   private conn: HTMLElement;
   private joined = false;
   private copied = false;
+  /** Art loading progress shown in the lobby (0..1), undefined before it starts. */
+  private art: number | undefined;
   private offLang: () => void;
   private plugins: GamePlugin[];
 
@@ -230,6 +318,11 @@ export class RoomSession {
       message: (m) => this.onMessage(m),
       state: (s) => this.onConn(s),
     });
+    // A stored token returns straight to the room: say so until the welcome arrives (D4.21).
+    if (!join) {
+      this.panel.hidden = false;
+      this.panel.append(rejoinCard(code));
+    }
     this.socket.start(join);
     this.offLang = onLangChange(() => {
       this.renderPanels();
@@ -258,6 +351,7 @@ export class RoomSession {
         settings: () => this.app.settings,
         pause: () => this.openPause(),
         plugins: this.plugins,
+        cue: (c) => this.app.feedback.cue(c),
       });
       this.layer.prepend(this.game.renderer.domElement);
       this.game.start();
@@ -282,12 +376,65 @@ export class RoomSession {
 
   private setRoom(room: RoomView): void {
     const prevPhase = this.room?.phase;
+    const prevRole = this.room?.self.role;
+    // Host migration (redesign-game-ui D4.6): controls follow `host`; everyone sees who it is now.
+    const prevHost = this.room?.players.find((p) => p.host)?.id;
+    const host = room.players.find((p) => p.host);
+    if (prevHost && host && host.id !== prevHost) this.game?.addNotice(t("notice.newHost", { name: host.bot ? t(host.bot as MessageKey) : host.name }));
     this.room = room;
     const g = this.ensureGame();
     g.setRoom(room);
+    this.watchArt(room);
     if (room.phase === "hiding" && prevPhase !== "hiding") g.wantImmersive = true;
+    // Round end (D4.16): the outcome banner first, then the results within 1.6 s or on a tap.
+    // Results win over any moment running, and close pause.
+    if ((prevPhase === "hiding" || prevPhase === "seeking") && room.phase === "results" && room.results) {
+      this.holdResults = true;
+      if (!this.pause.hidden) this.closePause();
+      const outcome = room.results.outcome;
+      // Roles are "none" once the round is over, so the role from the round decides win or lose.
+      const won = (outcome === "seeker" && prevRole === "seeker") || ((outcome === "hiders" || outcome === "cheese") && (prevRole === "hider" || prevRole === "ghost"));
+      this.app.feedback.cue(outcome === "cold" || outcome === "none" || outcome === "abandoned" ? "replay" : won ? "win" : "lose");
+      g.moments.roundEnd(OUTCOME_KEY[room.results.outcome], () => {
+        this.holdResults = false;
+        this.renderPanels();
+      });
+    }
     this.renderPanels();
   }
+
+  /** Art loading for the lobby bar and the in-round notice (D4.7, D12); one shared load. */
+  private watchArt(room: RoomView): void {
+    if (!room.level || this.art !== undefined) return;
+    this.art = 0;
+    const g = this.ensureGame();
+    g.artStatus = 0;
+    const off = onArtStatus((st) => {
+      if (st.type === "failed") {
+        g.artStatus = "failed";
+        window.setTimeout(() => g.artStatus === "failed" && (g.artStatus = null), 6000);
+      }
+    });
+    void loadArt((l, total) => {
+      this.art = total ? l / total : 0;
+      g.artStatus = this.art;
+      if (this.room?.phase === "lobby") this.renderPanels();
+    }).then(
+      () => {
+        this.art = 1;
+        g.artStatus = null;
+        off();
+        if (this.room?.phase === "lobby") this.renderPanels();
+      },
+      () => off(),
+    );
+  }
+
+  /** The results tab on phones (D4.17). */
+  private resultsTab: "board" | "awards" | "shop" = "board";
+
+  /** True while the round-end banner plays before the results (D4.16). */
+  private holdResults = false;
 
   /** "Change settings" after a solo round: the panel's confirm sends the settings with the next round (D12). */
   private showSoloChange(): void {
@@ -323,7 +470,11 @@ export class RoomSession {
     this.soloChange = false;
     if (room.phase === "lobby") {
       this.panel.hidden = false;
+      this.watchArt(room);
+      const link = `${location.origin}/${room.code}`;
+      const nav = navigator as Navigator & { share?: (d: ShareData) => Promise<void> };
       renderLobby(this.panel, room, {
+        ...(typeof nav.share === "function" ? { share: () => void nav.share!({ title: t("app.title"), url: link }).catch(() => {}) } : {}),
         start: () => this.socket.send({ v: 2, t: "start" }),
         send: (m) => this.socket.send(m),
         copyLink: async () => {
@@ -340,7 +491,9 @@ export class RoomSession {
             return false;
           }
         },
-      }, this.copied);
+      }, this.copied, this.art);
+    } else if (room.phase === "results" && this.holdResults) {
+      this.panel.hidden = true;
     } else if (room.phase === "results") {
       this.panel.hidden = false;
       const handlers: ResultsHandlers = {
@@ -350,7 +503,10 @@ export class RoomSession {
         changeSettings: () => this.showSoloChange(),
         ...(this.opts.resultsExtra ? { extra: (r: RoomView) => this.opts.resultsExtra!(r, (m) => this.socket.send(m)) } : {}),
       };
-      renderResults(this.panel, room, handlers);
+      renderResults(this.panel, room, handlers, this.resultsTab, (tab) => {
+        this.resultsTab = tab;
+        this.renderPanels();
+      });
       document.exitPointerLock?.();
     } else {
       this.panel.hidden = true;
@@ -358,30 +514,44 @@ export class RoomSession {
     }
   }
 
-  private openPause(): void {
+  private stopPause: (() => void) | null = null;
+
+  /** Pause (D4.20): the round keeps running; settings open as a sheet over it. */
+  openPause(confirm = false): void {
     const g = this.game;
     if (g) g.paused = true;
     document.exitPointerLock?.();
     this.pause.hidden = false;
-    renderPause(this.pause, this.app.settings, {
-      resume: () => {
-        this.pause.hidden = true;
-        if (g) {
-          g.paused = false;
-          if (!g.touchMode && g.isPlaying()) g.keyboard.requestLock();
-        }
-      },
+    this.stopPause?.();
+    this.stopPause = renderPause(this.pause, {
+      touch: g?.touchMode ?? false,
+      role: () => this.room?.self.role ?? "none",
+      secondsLeft: () => (this.room?.phaseEndsAt ? Math.max(0, Math.ceil((this.room.phaseEndsAt - this.socket.clock.serverNow()) / 1000)) : null),
+      resume: () => this.closePause(true),
+      settings: () => this.app.openSettingsFor(g?.touchMode ?? false, (s) => {
+        const before = this.app.settings.quality;
+        this.app.saveSettings(s);
+        if (g && s.quality !== before) g.setQuality(initialLevel(s.quality, g.touchMode), s.quality !== "auto");
+      }),
       leave: () => {
         this.socket.leave();
         this.app.toStart();
       },
-      change: (s) => {
-        const before = this.app.settings.quality;
-        this.app.saveSettings(s);
-        if (g && s.quality !== before) g.setQuality(initialLevel(s.quality, g.touchMode), s.quality !== "auto");
-      },
-    }, g?.touchMode ?? false);
+    });
+    if (confirm) confirmLeave(this.pause);
   }
+
+  closePause(relock = false): void {
+    this.stopPause?.();
+    this.stopPause = null;
+    this.pause.hidden = true;
+    const g = this.game;
+    if (g) {
+      g.paused = false;
+      if (relock && !g.touchMode && g.isPlaying()) g.keyboard.requestLock();
+    }
+  }
+
 
   private onConn(state: ConnState): void {
     if (state === "failed" && !this.joined) {
@@ -389,8 +559,8 @@ export class RoomSession {
       return;
     }
     if (state === "expired") {
-      // Our slot is gone: back to the join form for this room.
-      this.app.route();
+      // Our slot is gone: back to the join form for this room, with a notice.
+      this.app.seatExpired(this.code);
       return;
     }
     renderConn(this.conn, state, {

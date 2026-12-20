@@ -29,9 +29,18 @@ let shared: Promise<ArtPack> | null = null;
 const listeners = new Set<ArtProgress>();
 export let artLoadStarts = 0;
 
+/** Retry and failure notices of the shared art load, for the loading UI (redesign-game-ui D12). */
+export type ArtStatus = { type: "retry"; attempt: number } | { type: "failed" };
+const statusListeners = new Set<(s: ArtStatus) => void>();
+export function onArtStatus(cb: (s: ArtStatus) => void): () => void {
+  statusListeners.add(cb);
+  return () => statusListeners.delete(cb);
+}
+
 async function fetchRetry(url: string, init?: RequestInit): Promise<Response> {
   let last: unknown;
   for (let i = 0; i < 3; i++) {
+    if (i > 0) statusListeners.forEach((l) => l({ type: "retry", attempt: i }));
     try {
       const r = await fetch(url, init);
       if (r.ok) return r;
@@ -40,6 +49,7 @@ async function fetchRetry(url: string, init?: RequestInit): Promise<Response> {
       last = e;
     }
   }
+  statusListeners.forEach((l) => l({ type: "failed" }));
   throw last;
 }
 

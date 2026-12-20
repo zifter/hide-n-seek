@@ -41,8 +41,8 @@ describe("i18n (game-localization)", () => {
   });
 
   it("renders message codes with params in each player's language", () => {
-    expect(tNotice("caught", { names: "Masha", n: 2 }, "en")).toBe("Masha caught! 2 left");
-    expect(tNotice("caught", { names: "Masha", n: 2 }, "ru")).toBe("Пойманы: Masha! Осталось: 2");
+    expect(tNotice("caught", { names: "Masha", n: 2 }, "en")).toBe("Masha in the net. 2 left");
+    expect(tNotice("caught", { names: "Masha", n: 2 }, "ru")).toBe("В сачке: Masha. Осталось 2");
     expect(tNotice("nope", {}, "en")).toBe("");
     expect(t("hud.hidersLeft", { n: 1, total: 3 }, "ru")).toBe("Мыши: 1/3");
   });
@@ -50,7 +50,7 @@ describe("i18n (game-localization)", () => {
 
 describe("anonymous delivery notice for spectators (re-review)", () => {
   it("renders in both languages without a name", () => {
-    expect(tNotice("deliveredAnon", { n: 1, of: 3 }, "en")).toBe("Cheese delivered: 1 of 3");
-    expect(tNotice("deliveredAnon", { n: 1, of: 3 }, "ru")).toBe("Сыр донесён: 1 из 3");
+    expect(tNotice("deliveredAnon", { n: 1, of: 3 }, "en")).toBe("Cheese home · 1 of 3");
+    expect(tNotice("deliveredAnon", { n: 1, of: 3 }, "ru")).toBe("Сыр в норке · 1 из 3");
   });
 });
