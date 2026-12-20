@@ -31,8 +31,9 @@ describe("bot cost in the Durable Object (spec bot-players, bot cost limits)", (
     const stub = env.ROOMS.get(env.ROOMS.idFromName(code));
     const { puts, seconds } = await runInDurableObject(stub, async (room: Room) => {
       let puts = 0;
-      const put = room.ctx.storage.put.bind(room.ctx.storage);
-      (room.ctx.storage as unknown as { put: typeof put }).put = ((...a: Parameters<typeof put>) => {
+      const storage = (room as unknown as { ctx: DurableObjectState }).ctx.storage;
+      const put = storage.put.bind(storage);
+      (storage as unknown as { put: typeof put }).put = ((...a: Parameters<typeof put>) => {
         puts++;
         return put(...a);
       }) as typeof put;
