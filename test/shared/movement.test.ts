@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MOVE, Posture } from "../../src/shared/constants";
+import { MOVE } from "../../src/shared/constants";
 import { HOUSE } from "../../src/shared/map";
 import { checkMove, walkerMaxSpeed } from "../../src/shared/movement";
 
@@ -25,7 +25,9 @@ describe("movement sanity check", () => {
   });
 
   it("uses the disguised, carrying and held speeds", () => {
-    const base = { posture: Posture.standing, prevPosture: Posture.standing, disguised: false, carrying: false, held: false } as const;
+    const base = { disguised: false, carrying: false, held: false } as const;
+    expect(walkerMaxSpeed(base)).toBe(MOVE.walkSpeed); // one walking speed: there is no crouch speed
+    expect("crouchSpeed" in MOVE).toBe(false);
     expect(walkerMaxSpeed({ ...base, disguised: true })).toBeCloseTo(MOVE.walkSpeed * 0.4);
     expect(walkerMaxSpeed({ ...base, carrying: true })).toBeCloseTo(MOVE.walkSpeed * 0.75);
     expect(walkerMaxSpeed({ ...base, held: true })).toBe(0);

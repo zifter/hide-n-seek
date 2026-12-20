@@ -63,22 +63,26 @@ describe("round state machine (round-lifecycle)", () => {
     expect(h.last("late", "roomState")!.room.self.role).toBe("spectator");
   });
 
-  it("four players: seeking lasts 110 s; ten players: 210 s", () => {
+  it("four players: seeking lasts 120 s; seven: 150 s; ten players: 200 s", () => {
     const h = new Harness();
     h.startWith(["a", "b", "c", "d"]);
     h.toSeeking();
-    expect(h.s.phaseEndsAt! - h.t).toBe(110_000);
+    expect(h.s.phaseEndsAt! - h.t).toBe(120_000);
+    const m = new Harness();
+    m.startWith("abcdefg".split(""));
+    m.toSeeking();
+    expect(m.s.phaseEndsAt! - m.t).toBe(150_000);
     const t = new Harness();
     t.startWith("abcdefghij".split(""));
     t.toSeeking();
-    expect(t.s.phaseEndsAt! - t.t).toBe(210_000);
+    expect(t.s.phaseEndsAt! - t.t).toBe(200_000);
   });
 
   it("results, next round with the next seeker and scores carried over, back to lobby", () => {
     const h = new Harness();
     const first = h.startWith(["a", "b", "c"]);
     h.toSeeking();
-    h.advanceBy(100_000);
+    h.advanceBy(120_000);
     expect(h.s.phase).toBe("results");
     expect(h.last("b", "results")!.outcome).toBe("hiders");
     const scores = h.s.players.map((p) => p.score);
@@ -88,7 +92,7 @@ describe("round state machine (round-lifecycle)", () => {
     expect(second).not.toBe(first);
     expect(h.s.players.map((p) => p.score)).toEqual(scores);
     h.toSeeking();
-    h.advanceBy(100_000);
+    h.advanceBy(120_000);
     h.send("b", { t: "toLobby" }); // not host
     expect(h.s.phase).toBe("results");
     h.send("a", { t: "toLobby" });

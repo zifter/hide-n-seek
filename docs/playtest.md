@@ -69,7 +69,7 @@ Chrome**) over LAN. Two full rounds. Tick each item:
 - [ ] The host leaves: the next player becomes host
 - [ ] A server restart mid-round (stop and restart `npm run dev`): everyone rejoins
 - [ ] Touch: joystick + look with two thumbs; a notification or app switch during a drag leaves no
-      stuck input; toggle crouch; ghost up/down; the item button swipe never uses an item
+      stuck input; no crouch button for any role; ghost up/down; the item button swipe never uses an item
 - [ ] Touch laptop or tablet: the touch controls appear on the first touch
 - [ ] Phone: fullscreen/landscape on round start (Android), rotate hint in portrait
 - [ ] Russian and English UI on different devices in the same room
@@ -84,9 +84,9 @@ Record findings; change constants only with the owner's sign-off.
   45 s / 60 s recharge / 40% speed fun?
 - Ghost pranks: distracting but not spoiling? Include a session with 8 ghosts and 2 living players.
 - Equal-speed chases around two-exit loops: can a hider escape, can the seeker corner?
-- Every hiding spot reachable (jumps, crouch gaps): checklist per room (kitchen, pantry, hall,
+- Every hiding spot reachable standing (jumps, gaps under furniture; there is no crouch): checklist per room (kitchen, pantry, hall,
   living room, attic, garden).
-- Two-thumb play on a phone per role: hider (move + turn + transform, toggle crouch), seeker
+- Two-thumb play on a phone per role: hider (move + turn + transform + cheese), seeker
   (move + turn + swing), ghost (fly + turn + up/down + prank).
 - Is the 0.15 s wind-up dodgeable? (May grow to about 0.25 s.)
 - Cheese with 4 and 10 players: how many pieces get delivered, three runners at once, each spot's
@@ -160,3 +160,49 @@ With `?debug=1`, also in production builds, `window.__nooksDebug.hudStats()` ret
 (no moment, catch, caught, round end, results, title), the frame count, median, p95 and maximum
 interface time in ms, the maximum whole-frame time and DOM writes per second for the whole session.
 `window.__nooksDebug.stats()` returns the graphics numbers. Without the flag neither exists.
+
+## Ground floor east slice (redesign-house-level 4.1)
+
+The kitchen, hall, living room, dining room and sunroom as one gray-box level (`ground-east`), with
+the real sunroom mouse hole. Start a solo room on it from a dev server:
+`http://localhost:5173/?level=ground-east` → Solo (the `level` parameter works in dev builds only;
+without it solo rooms play the kitchen pilot). Play at least one round as the mouse and one as the
+seeker on desktop and one of each on a phone (touch controls), and note:
+
+| Check | Desktop | Phone | Notes |
+|---|---|---|---|
+| Seeker finds the under-furniture spots (sofa, dining table, console) without crouching | | | |
+| Mouse reaches the risky spots (console, piano, mantel, sideboard) by the step routes | | | |
+| Carrying cheese from the hearth, the kitchen table and the counter to the sunroom hole (16.8-27.6 m) | | | |
+| Mouse-only crack between the kitchen and the living room found and used | | | |
+| The seeker spawn in the hall feels central (all rooms within about 15 s) | | | |
+
+## Solo play with bots (add-solo-bots 5.3)
+
+Dev server with bots on (`BOTS_ENABLED=1`, `DEV_TOOLS=1` in `.dev.vars`), on desktop and on a phone
+(touch controls), in Russian and in English. Open the console and run `__nooks.botDebug(true)` to
+see each bot's role, state, path and what it sees (dev builds only).
+
+1. **Play solo** as the mouse, 5 bots, at each difficulty (easy, normal, hard), one round each:
+   - fairness: the cat never walks straight to you through walls, never reacts to a prank or a
+     hider it could not see, and a still mouse in a clever spot survives an easy cat more often than
+     a hard one;
+   - the cat checks hiding spots, jumps to check high ones, chases what it sees and misses now and
+     then (more on easy);
+   - stuck bots: any bot that stands still for more than 10 s outside its hiding spot, walks into a
+     wall, or jitters in place (note where, with the debug overlay on);
+   - after you are caught: ghost bots float near the cat and prank, never hover on a hiding mouse.
+2. **Play solo** as the cat, 5 and 9 bots, each difficulty:
+   - mice spread to different spots, disguise at prop clusters, flee when you come close looking
+     their way, and try cheese runs when you look away or are far; a carrier drops the cheese when
+     you rush at it;
+   - hard mice are harder to find than easy ones; note the round outcomes.
+3. **Take turns** with 3 bots for four rounds: you and each bot seek once.
+4. **Change settings** on the results screen: switch to hard; the next round starts at once with
+   hard bots and the scores carry over.
+5. **Friends**: a friend opens the solo link with 5 bots (all bots stay), then with 9 bots (the
+   newest bot leaves, its leave notice shows); a friend who joins mid-round watches and plays the
+   next round in a bot's place.
+6. **Host controls** in the lobby and on the results screen: bots −/+, difficulty, who seeks, bots
+   seek too; a quick double tap is rejected politely ("too fast").
+7. Fun per difficulty (1-5) for both roles, with notes. Record the results in the PR.

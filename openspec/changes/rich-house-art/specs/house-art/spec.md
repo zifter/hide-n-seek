@@ -67,7 +67,7 @@ items SHALL not look like cover. A check SHALL compare the art bounds with the l
 data and fail on a mismatch.
 
 #### Scenario: Sofa gap
-- **WHEN** the collision leaves a gap under a sofa that a crouched mouse fits through
+- **WHEN** the collision leaves a gap under a sofa that a mouse fits through
 - **THEN** the sofa model shows the gap at the same height, and the check passes
 
 #### Scenario: Oversized model
@@ -79,8 +79,8 @@ A tool SHALL sweep a body of each allowed kind along every navigation move again
 and fail when art blocks a passage that the collision allows. It SHALL also fail when the art shows
 an opening at mouse height where the collision is solid.
 
-#### Scenario: Art blocks a crouch passage
-- **WHEN** a dressing item's tablecloth hangs into a crouch move under a table
+#### Scenario: Art blocks a passage under a table
+- **WHEN** a dressing item's tablecloth hangs into a walk move under a table
 - **THEN** the gap check fails and names the move and the item
 
 #### Scenario: Painted hole in a solid wall
@@ -147,13 +147,13 @@ Lamp pranks SHALL flicker the lamp's light and pool, not only the bulb.
 
 ### Requirement: Animated characters
 Mice SHALL be cute low-poly mouse characters with the player color on an accessory (not the whole
-body), and SHALL play idle, run, crouch, crouch-walk, jump, carry, caught and ghost animations
+body), and SHALL play idle, run, jump, carry, caught and ghost animations
 chosen from their synced state. The seeker SHALL be a character with a modelled net and SHALL play
 idle, walk, wind-up and swing animations, with the swing in sync with the server swing events.
 
-#### Scenario: Crouching mouse
-- **WHEN** a remote mouse crouches and walks under a table
-- **THEN** other players see the crouch-walk animation and the mouse's player-colored scarf
+#### Scenario: Mouse under a table
+- **WHEN** a remote mouse runs under a table
+- **THEN** other players see the run animation and the mouse's player-colored scarf
 
 #### Scenario: Caught
 - **WHEN** a mouse is caught by the net

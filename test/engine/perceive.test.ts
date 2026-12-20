@@ -13,7 +13,7 @@ const map = mapFor("kitchen-pilot", "S");
 const level = new LevelAdapter(KITCHEN_PILOT, "S");
 const normal = BOTS.difficulty.normal;
 
-const seeker = (pos: Vec3, yaw: number): SelfView => ({ role: "seeker", pos, yaw, posture: Posture.standing, carrying: false, disguised: null, charges: 0, swingReadyAt: 0, heldUntil: 0 });
+const seeker = (pos: Vec3, yaw: number): SelfView => ({ role: "seeker", pos, yaw, posture: Posture.standing, carrying: false, disguised: null, charges: 0, swingReadyAt: 0, heldUntil: 0, prankReadyAt: 0 });
 const mouse = (id: string, p: Vec3, posture: Posture = Posture.standing): SnapPlayer => [id, p[0], p[1], p[2], 0, 0, posture, "", 0, "", 0];
 const disguised = (id: string, p: Vec3, kind: PropKind, flaw: number, variant = "a"): SnapPlayer => [id, p[0], p[1], p[2], 0, 0, Posture.standing, kind, 0, "", 0, variant, flaw];
 
@@ -41,7 +41,7 @@ describe("perception (add-solo-bots 1.6)", () => {
   it("does not see a mouse behind a wall (the icebox)", () => {
     const b = new PerceptBuilder();
     const self = seeker([-9.5, 0, -1.5], 0); // facing north along the west wall
-    run(b, self, [mouse("m", [-9.6, 0, -3.6], Posture.crouching)], 0, 2000);
+    run(b, self, [mouse("m", [-9.6, 0, -3.6], Posture.standing)], 0, 2000);
     expect(b.observations(2000, normal.reactionMs).filter((o) => o.kind === "mouse")).toHaveLength(0);
   });
 
@@ -73,7 +73,7 @@ describe("perception (add-solo-bots 1.6)", () => {
     // Exactly one event per window, inside it.
     const counted = events.filter((at) => at > 500);
     expect(counted.length).toBe(windows.length);
-    for (const at of counted) expect(windows.some((w) => at >= w.start && at <= w.end + 50)).toBe(true);
+    for (const at of counted) expect(windows.some((w) => at >= w.start && at <= w.end)).toBe(true);
   });
 
   it("emits no wobble event for a disguise out of view", () => {
@@ -86,6 +86,30 @@ describe("perception (add-solo-bots 1.6)", () => {
       b.update({ now, self: eyeSelf, players: [back], cheese: [], selfId: "me", map, level, budget: new LosBudget(1e9), windows: cache, difficulty: normal });
     }
     expect(b.takeEvents()).toEqual([]);
+  });
+
+  it("checks a wobble where the disguise is now, and never after its window (review fix)", () => {
+    const seed = 778;
+    const cache: WindowCache = new Map();
+    const front = disguised("d", [-7.5, 0, -2.4], "slipper", seed);
+    const back = disguised("d", [-2, 0, -2.4], "slipper", seed);
+    const all = wobbleWindows(seed, 0, 30_000);
+    const first = all.find((w) => w.start > 1_000)!;
+    // Tracked in front; the disguise is behind the seeker during the window: no event.
+    const b = new PerceptBuilder();
+    for (let now = 0; now <= first.end + 200; now += 100) {
+      cache.set(seed, wobbleWindows(seed, now - 100, now + 300));
+      const at = now >= first.start - 100 ? back : front;
+      b.update({ now, self: eyeSelf, players: [at], cheese: [], selfId: "me", map, level, budget: new LosBudget(1e9), windows: cache, difficulty: normal });
+    }
+    expect(b.takeEvents().filter((e) => e.at >= first.start)).toEqual([]);
+    // A window that already ended gives nothing, even if the tick runs just after it.
+    const c = new PerceptBuilder();
+    for (let now = 0; now <= 30_000; now += 100) {
+      cache.set(seed, wobbleWindows(seed, now - 100, now + 300));
+      c.update({ now, self: eyeSelf, players: [front], cheese: [], selfId: "me", map, level, budget: new LosBudget(1e9), windows: cache, difficulty: normal });
+    }
+    for (const e of c.takeEvents()) expect(all.some((w) => e.at >= w.start && e.at <= w.end)).toBe(true);
   });
 
   it("a disguised hider is observed exactly like a real prop of that kind", () => {
@@ -121,11 +145,11 @@ describe("perception (add-solo-bots 1.6)", () => {
     expect(see(dark)).toBe(0);
   });
 
-  it("a crouched disguised slipper is observed with exactly the values of a real slipper", () => {
+  it("an airborne disguised slipper is observed with exactly the values of a real slipper", () => {
     const b = new PerceptBuilder();
     const self = seeker([-3.7, 0, -4.8], 0);
-    const crouched: SnapPlayer = ["d", -3.7, 0, -6.2, 0, 0, Posture.crouching, "slipper", 0.123, "", 0, "a", 9];
-    run(b, self, [crouched], 0, 1500);
+    const airborne: SnapPlayer = ["d", -3.7, 0, -6.2, 0, 0, Posture.airborne, "slipper", 0.123, "", 0, "a", 9];
+    run(b, self, [airborne], 0, 1500);
     const props = b.observations(1500, normal.reactionMs).filter((o) => o.kind === "prop" && o.propKind === "slipper");
     expect(props.length).toBeGreaterThanOrEqual(3);
     for (const o of props) {
@@ -158,5 +182,60 @@ describe("perception (add-solo-bots 1.6)", () => {
     const far = new PerceptBuilder();
     run(far, eyeSelf, [mouse("m", [-4.5 - 2.5, 0, -2.4 - 0.8])], 0, 2000);
     expect(far.observations(2000, normal.reactionMs).filter((o) => o.kind === "mouse")).toHaveLength(1);
+  });
+});
+
+describe("observable clues (add-solo-bots D3, 4.1)", () => {
+  const eyeSelf = seeker([-4.5, 0, -2.4], Math.PI / 2); // open kitchen, facing west
+  const step = (b: PerceptBuilder, self: SelfView, players: SnapPlayer[], now: number, cheese: import("../../src/shared/protocol").CheeseView[] = []) =>
+    b.update({ now, self, players, cheese, selfId: "me", map, level, budget: new LosBudget(1e9), windows: new Map(), difficulty: normal });
+
+  it("a prank on an object in view is a clue; a prank out of view is not", () => {
+    const b = new PerceptBuilder();
+    b.notePrank([-7.5, 0.4, -2.4], 1000); // in front
+    step(b, eyeSelf, [], 1000);
+    expect(b.takeClues().map((c) => c.kind)).toEqual(["prank"]);
+    b.notePrank([-1.5, 0.4, -2.4], 1100); // behind the seeker
+    step(b, eyeSelf, [], 1100);
+    expect(b.takeClues()).toEqual([]);
+  });
+
+  it("a crumb trail is a clue only when a crumb is on screen", () => {
+    const carrier: SnapPlayer = ["c", -1.5, 0, -2.4, 0, 0, Posture.standing, "", 0, "p1", 0];
+    const b = new PerceptBuilder();
+    for (let now = 0; now <= 1200; now += 100) step(b, eyeSelf, [carrier], now);
+    expect(b.takeClues().filter((c) => c.kind === "crumb")).toEqual([]);
+    const ahead: SnapPlayer = ["c", -7, 0, -2.4, 0, 0, Posture.standing, "", 0, "p1", 0];
+    for (let now = 1300; now <= 2500; now += 100) step(b, eyeSelf, [ahead], now);
+    expect(b.takeClues().some((c) => c.kind === "crumb")).toBe(true);
+  });
+
+  it("Missing cheese not yet seen: no clue until the bot sees the empty spot", () => {
+    const spot: Vec3 = [-7.5, 0, -2.4];
+    const piece = { id: "p1", state: "home" as const, pos: spot, carrier: null };
+    const b = new PerceptBuilder();
+    // Seen at home while facing it, then taken while the seeker looks the other way.
+    for (let now = 0; now <= 1200; now += 100) step(b, eyeSelf, [], now, [piece]);
+    const away = seeker([-4.5, 0, -2.4], -Math.PI / 2);
+    for (let now = 1300; now <= 3000; now += 100) step(b, away, [], now, [{ ...piece, state: "carried", pos: null, carrier: "x" }]);
+    expect(b.takeClues().filter((c) => c.kind === "cheeseGone")).toEqual([]);
+    for (let now = 3100; now <= 4000; now += 100) step(b, eyeSelf, [], now, [{ ...piece, state: "carried", pos: null, carrier: "x" }]);
+    expect(b.takeClues().filter((c) => c.kind === "cheeseGone")).toHaveLength(1);
+  });
+
+  it("a cheese spot the bot never saw occupied gives no clue when seen empty", () => {
+    const b = new PerceptBuilder();
+    for (let now = 0; now <= 2000; now += 100) step(b, eyeSelf, [], now, [{ id: "p1", state: "carried", pos: null, carrier: "x" }]);
+    expect(b.takeClues()).toEqual([]);
+  });
+
+  it("the seeker's facing is observed (a human sees where the cat looks)", () => {
+    const b = new PerceptBuilder();
+    b.setSeekerId("s");
+    const self: SelfView = { ...eyeSelf, role: "hider" };
+    const cat: SnapPlayer = ["s", -7, 0, -2.4, 1.2, 0, Posture.standing, "", 0, "", 0];
+    for (let now = 0; now <= 1200; now += 100) step(b, self, [cat], now);
+    const o = b.observations(1200, normal.reactionMs).find((x) => x.kind === "seeker");
+    expect(o?.yaw).toBe(1.2);
   });
 });

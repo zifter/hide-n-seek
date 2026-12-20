@@ -28,7 +28,7 @@ function textureBytes(t: THREE.Texture): number {
   const w = img?.width ?? 0;
   const h = img?.height ?? 0;
   const mips = t.generateMipmaps && t.minFilter !== THREE.LinearFilter && t.minFilter !== THREE.NearestFilter ? 4 / 3 : 1;
-  return Math.round(w * h * 4 * mips);
+  return Math.round(w * h * (t.type === THREE.FloatType ? 16 : 4) * mips);
 }
 
 function geometryBytes(g: THREE.BufferGeometry): number {
@@ -44,6 +44,7 @@ export function gpuMemory(scene: THREE.Object3D, t: TargetInfo): GpuBytes {
   scene.traverse((o) => {
     const m = o as THREE.Mesh;
     if (!m.isMesh && !(o as THREE.Sprite).isSprite && !(o as THREE.Line).isLine) return;
+    if (m instanceof THREE.SkinnedMesh && m.skeleton.boneTexture) textures.add(m.skeleton.boneTexture);
     if (m.geometry) geometries.add(m.geometry as THREE.BufferGeometry);
     const mats = Array.isArray(m.material) ? m.material : [m.material];
     for (const mat of mats) {

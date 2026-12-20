@@ -178,9 +178,10 @@ wallZ(10, -10, 6, ATTIC_Y, ATTIC_WALL_TOP);
 // Kitchen furniture (x in [-10, 1], z in [-10, -2]).
 box("furniture", -9.9, 0, -9.9, -4, 0.9, -9.3); // counter
 box("furniture", -9.9, 0, -3.5, -9.2, 1.8, -2.6); // fridge
-// Low cabinet on legs: 0.25 m gap, a crouched mouse fits, a standing one does not.
-box("furniture", -3, 0.25, -9.9, 0, 0.9, -9.4);
-for (const lx of [-3, -0.05]) for (const lz of [-9.9, -9.45]) box("furniture", lx, 0, lz, lx + 0.05, 0.25, lz + 0.05);
+// Cabinet on legs: 0.45 m gap, a mouse walks under, the seeker does not (remove-crouch: it was a
+// 0.25 m crouch-only gap).
+box("furniture", -3, 0.45, -9.9, 0, 0.9, -9.4);
+for (const lx of [-3, -0.05]) for (const lz of [-9.9, -9.45]) box("furniture", lx, 0, lz, lx + 0.05, 0.45, lz + 0.05);
 table(-6, -6, -4, -5, 0.77); // kitchen table
 table(-6.7, -5.8, -6.3, -5.4, 0.46, 0.04, 0.04); // chair
 table(-3.7, -5.8, -3.3, -5.4, 0.46, 0.04, 0.04); // chair
@@ -197,7 +198,7 @@ table(-1, 5.4, 0.8, 5.9, 0.45);
 box("furniture", 0.4, 0, -1.6, 0.8, 1.7, -1.2); // coat stand
 
 // Living room (x in [1, 10], z in [-10, 6]).
-box("furniture", 4, 0.2, -9.5, 7, 0.45, -8.6); // sofa seat (0.2 m gap: too low even crouched)
+box("furniture", 4, 0.2, -9.5, 7, 0.45, -8.6); // sofa seat (0.2 m gap: too low for a mouse)
 box("furniture", 4, 0.2, -9.9, 7, 0.9, -9.5); // sofa back
 box("furniture", 3.7, 0, -9.9, 4, 0.65, -8.6); // sofa arm
 box("furniture", 7, 0, -9.9, 7.3, 0.65, -8.6); // sofa arm

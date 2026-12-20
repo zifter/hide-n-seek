@@ -67,7 +67,7 @@ export class Harness {
   }
 
   join(name: string, color = this.ids.size, ticket: string | null = null) {
-    const r = this.e.join(this.t, { v: 1, t: "join", name, color }, `tok-${name}`, ticket);
+    const r = this.e.join(this.t, { v: 2, t: "join", name, color }, `tok-${name}`, ticket);
     this.collect();
     if (r.ok) {
       this.ids.set(name, r.playerId);
@@ -93,7 +93,7 @@ export class Harness {
   }
 
   send(name: string, msg: NoV<ClientMsg>) {
-    this.e.handle(this.t, this.id(name), { v: 1, ...msg } as ClientMsg);
+    this.e.handle(this.t, this.id(name), { v: 2, ...msg } as ClientMsg);
     this.collect();
   }
 

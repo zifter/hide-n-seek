@@ -2,17 +2,20 @@
 // markers, the start button with its reason (host) or the waiting bug (guests), and the art bar.
 // Host controls follow `host` in each room state, so a host change moves them at the next state.
 import { PALETTE, ROOM } from "../../../shared/constants";
-import type { PlayerInfo, RoomView } from "../../../shared/protocol";
+import type { ClientMsg, PlayerInfo, RoomView } from "../../../shared/protocol";
 import { t, type MessageKey } from "../../i18n";
 import { clear, colorHex, h } from "../dom";
 import { icon } from "../icons";
 import { bug, iconButton } from "./common";
+import { botControls } from "../panels";
 
 export interface LobbyHandlers {
   start(): void;
   copyLink(): Promise<boolean>;
   /** Present where the device can share (navigator.share). */
   share?: () => void;
+  /** Host bot settings (setBots / setSeekerMode, add-solo-bots D11). */
+  send?(msg: ClientMsg): void;
 }
 
 /** A player's display name: bots get their localized name. */
@@ -32,6 +35,8 @@ export function playerRow(p: PlayerInfo, selfId: string, extra?: Node | null): H
     p.id === selfId ? chip(t("lobby.you"), "you") : null,
     crown,
     p.bot ? chip(t("bot.badge"), "bot") : null,
+    p.leaving ? chip(t("bot.leaving")) : null,
+    p.waiting ? chip(t("bot.waiting")) : null,
     p.leader ? chip(t("lobby.leader")) : null,
     !p.connected ? chip(t("lobby.offline"), "off") : null,
     extra ?? null,
@@ -77,6 +82,8 @@ export function renderLobby(root: HTMLElement, room: RoomView, handlers: LobbyHa
           ? iconButton("play", t("lobby.start"), { class: "primary big", disabled: !canStart, onclick: handlers.start, "aria-describedby": reason ? "lobby-reason" : undefined })
           : h("div", { class: "wait" }, bug(t("lobby.waitHost"), "live")),
         reason ? h("p", { class: "note", id: "lobby-reason", text: reason }) : null,
+        isHost && room.bots?.available && connected < ROOM.recommendedPlayers ? h("p", { class: "note", text: t("bots.offer") }) : null,
+        handlers.send ? botControls(room, handlers.send) : null,
       ),
     ),
   );

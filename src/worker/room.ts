@@ -71,6 +71,8 @@ export class Room extends DurableObject<Env> {
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
+    // Bot messages and the solo setup work only with the flag on (add-solo-bots 6.1).
+    this.engine.botsEnabled = env.BOTS_ENABLED === "1";
     void ctx.blockConcurrencyWhile(() => this.load());
   }
 
@@ -121,6 +123,21 @@ export class Room extends DurableObject<Env> {
       writes: { ...this.writes },
       planner: e.bots.planned,
     };
+  }
+
+  /** Per-bot state for the dev debug overlay (paths, percepts, brain state; DEV_TOOLS only). */
+  async botDebug(): Promise<{ at: number; bots: { id: string; name: string; role: string; mode: string; pos: Vec3; goal: Vec3 | null; path: Vec3[]; seen: { kind: string; pos: Vec3 }[] }[] }> {
+    const e = this.engine;
+    const s = e.state;
+    const nodes = new Map<string, Vec3>();
+    const out = [];
+    for (const p of s?.players.filter((x) => x.bot) ?? []) {
+      const d = e.bots.debug(p.id);
+      if (!d) continue;
+      for (const m of d.moves) if (!nodes.has(m.to)) nodes.set(m.to, e.bots.nodePos(m.to) ?? [0, 0, 0]);
+      out.push({ id: p.id, name: p.name, role: d.role, mode: d.mode, pos: d.pos, goal: d.goal, path: d.moves.map((m) => nodes.get(m.to)!), seen: d.seen.map((o) => ({ kind: o.kind, pos: o.pos })) });
+    }
+    return { at: this.now(), bots: out };
   }
 
   async lookup(): Promise<{ exists: boolean; phase: string | null; playerCount: number; takenColors: number[]; level?: string }> {
@@ -175,14 +192,14 @@ export class Room extends DurableObject<Env> {
         const [tokenHash, ticketHash] = await Promise.all([sha256(token), msg.ticket ? sha256(msg.ticket) : Promise.resolve(null)]);
         const res = this.engine.join(this.now(), msg, tokenHash, ticketHash);
         if (!res.ok) {
-          this.sendRaw(ws, { v: 1, t: "error", code: res.code, ...(res.params ? { params: res.params } : {}) });
+          this.sendRaw(ws, { v: 2, t: "error", code: res.code, ...(res.params ? { params: res.params } : {}) });
         } else {
           ws.serializeAttachment({ playerId: res.playerId, epoch: res.epoch } satisfies Attachment);
           for (const o of this.engine.out) if ("to" in o && o.to === res.playerId && o.msg.t === "welcome") o.msg.you.token = token;
         }
       } else if (msg.t === "rejoin") {
         const res = this.engine.rejoin(this.now(), await sha256(msg.token));
-        if (!res.ok) this.sendRaw(ws, { v: 1, t: "error", code: res.code });
+        if (!res.ok) this.sendRaw(ws, { v: 2, t: "error", code: res.code });
         else ws.serializeAttachment({ playerId: res.playerId, epoch: res.epoch } satisfies Attachment);
       }
       await this.commit(this.now());

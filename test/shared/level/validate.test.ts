@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
+import { BODY } from "../../../src/shared/constants";
 import { compileLevel } from "../../../src/shared/level/compile";
+import { freeSpace } from "../../../src/shared/level/freespace";
 import { KITCHEN_PILOT, KITCHEN_PILOT_LIMITS } from "../../../src/shared/level/kitchen-pilot";
 import { levelRules, physicsChecks, structuralChecks, validateBotLevel, FULL_LEVEL_LIMITS, type Issue } from "../../../src/shared/level/validate";
 import type { LevelDef } from "../../../src/shared/level/types";
 import { baseLevel, block, OPEN_LIMITS } from "./fixtures";
+import { carrierAdjacency, MIN_CARRIER_WALK, type FreeSpace } from "../../../src/shared/level/freespace";
+import type { Vec3 } from "../../../src/shared/map";
 
 const checks = (issues: Issue[]) => [...new Set(issues.map((i) => i.check))].sort();
 const rules = (def: LevelDef, limits = OPEN_LIMITS) => levelRules(def, "S", compileLevel(def, "S"), limits).issues;
@@ -17,10 +21,19 @@ describe("validator core (redesign-house-level 1.4, add-solo-bots 1.2)", () => {
     expect(rules(def)).toEqual([]);
   });
 
-  it("fails a 0.22 m gap under a 0.25 m shelf (clearance rule)", () => {
+  it("fails a deep 0.40 m gap under a shelf (clearance rule: a mouse walks in, the net may not reach)", () => {
+    const def = baseLevel();
+    def.instances.push(block("shelf", [1, 1, 3, 3], [0.4, 0.43], "raised"));
+    expect(checks(rules(def))).toContain("clearance");
+  });
+
+  it("a 0.22 m gap (crouch-only before remove-crouch) is closed to the mouse: no free space, no clearance issue", () => {
     const def = baseLevel();
     def.instances.push(block("shelf", [1, 1, 3, 3], [0.22, 0.25], "raised"));
-    expect(checks(rules(def))).toContain("clearance");
+    const map = compileLevel(def, "S");
+    expect(checks(levelRules(def, "S", map, OPEN_LIMITS).issues)).not.toContain("clearance");
+    const under = freeSpace(map, BODY.hider, BODY.hider.height).cells.filter((c) => c.y < 0.1 && c.x1 > 1.2 && c.x0 < 2.8 && c.z1 > 1.2 && c.z0 < 2.8);
+    expect(under).toEqual([]);
   });
 
   it("fails a 0.08 m lane behind a tall sack that the seeker cannot enter (catchability, exact free space)", () => {
@@ -101,6 +114,29 @@ describe("validator core (redesign-house-level 1.4, add-solo-bots 1.2)", () => {
     expect(rules(def).some((i) => i.check === "carry" && /c1: no carrier route to hole/.test(i.message))).toBe(true);
   });
 
+  it("walks a carrier step between close cells (the hearth finding: a 0.1 m platform is no trap)", () => {
+    // Two neighbouring cells as on the living-room hearth edge: the top of a 0.1 m slab and the
+    // floor beside it, centres 8 cm apart. The scripted walk arrives within 0.2 m / 0.15 m, so a
+    // walk aimed at the floor cell's centre ended where it started and the step was lost.
+    const dims = { radius: 0.16, height: 0.36 };
+    const fs: FreeSpace = {
+      dims,
+      cells: [
+        { id: 0, y: 0.1, x0: 1.64, z0: 0, x1: 1.76, z1: 0.1, samples: [[1.7, 0.1, 0.05]] },
+        { id: 1, y: 0, x0: 1.6, z0: 0, x1: 1.64, z1: 0.1, samples: [[1.62, 0, 0.05]] },
+      ],
+    };
+    const walks: [Vec3, Vec3][] = [];
+    const adj = carrierAdjacency({ boxes: [], bounds: { min: [0, -1, 0], max: [4, 3, 4] } }, fs, (from, to) => {
+      walks.push([from, to]);
+      return { end: [1.62, 0, 0.05], length: Math.hypot(to[0] - from[0], to[2] - from[2]) };
+    });
+    expect(MIN_CARRIER_WALK).toBe(0.3);
+    expect(walks.length).toBe(2);
+    for (const [from, to] of walks) expect(Math.hypot(to[0] - from[0], to[2] - from[2])).toBeCloseTo(0.3, 6);
+    expect(adj.out[0]!.some((e) => e.to === 1)).toBe(true);
+  });
+
   it("reports a miss that only shows at a corner 1 mm behind an occlusion edge (exact samples, no rounding)", () => {
     const def = baseLevel();
     const H = 2.8;
@@ -122,8 +158,8 @@ describe("validator core (redesign-house-level 1.4, add-solo-bots 1.2)", () => {
     def.spots.find((x) => x.kind === "hiderSpawn")!.pos = [3.99925, 0, 1.5];
     const issue = rules(def).find((i) => i.check === "catchability");
     expect(issue).toBeDefined();
-    expect(issue!.message).toMatch(/crouched 3, standing 3/);
-    expect(issue!.message).toMatch(/crouched at \(4\.00, 0\.00, 1\.\d\d\)/);
+    expect(issue!.message).toMatch(/mouse 3/);
+    expect(issue!.message).toMatch(/mouse at \(4\.00, 0\.00, 1\.\d\d\)/);
   });
 
   describe("bot contract checks, one broken fixture per check (add-solo-bots D4)", () => {

@@ -14,12 +14,27 @@ import { capsuleSamples, firstHitFraction, netOrigin, sweep, type SweepTarget } 
 import { HOUSE, type GameMap, type Vec3 } from "../shared/map";
 import { checkMove, walkerMaxSpeed } from "../shared/movement";
 import { bodyHeight, forward } from "../shared/physics";
+import { fitPose, normalizePosture } from "../shared/pose";
 import { activeObjects, tryPrank } from "../shared/prank";
-import { CLOSE, r3v, type ClientMsg, type ErrorCode, type ServerMsg } from "../shared/protocol";
-import { mulberry32, pickDistinct } from "../shared/rng";
+import { CLOSE, r3v, type BotsView, type ClientMsg, type ErrorCode, type RoomView, type ServerMsg } from "../shared/protocol";
+import { hashString, mulberry32, pickDistinct } from "../shared/rng";
 import { checkEnd, endRound, isCarrierCatch, recordDelivery, startRound } from "../shared/rules";
 import { buy } from "../shared/shop";
-import { hidersInPlay, isActive, newRoomState, roleOf, type BotDifficulty, type Outcome, type PlayerRec, type RoomSetup, type RoomState } from "../shared/state";
+import {
+  activeCount,
+  hidersInPlay,
+  isActive,
+  newRoomState,
+  reservationCount,
+  roleOf,
+  soloSeekerMode,
+  type BotDifficulty,
+  type BotSettings,
+  type Outcome,
+  type PlayerRec,
+  type RoomSetup,
+  type RoomState,
+} from "../shared/state";
 import { canSee, catchPositionsFor, roomView, seesHiders, viewCheese, viewPlayers, viewTraps } from "../shared/view";
 import { newVolatile, type Checkpoint, type Volatile } from "../shared/volatile";
 
@@ -32,6 +47,8 @@ export interface EngineOptions {
   random?: () => number;
   /** Clock for the timing instrumentation (tests may inject one). */
   perf?: () => number;
+  /** Bots allowed (the Worker's BOTS_ENABLED flag; default on for engine tests). */
+  bots?: boolean;
 }
 
 /** Per-stage timing totals (add-solo-bots D13 instrumentation). */
@@ -73,12 +90,19 @@ export class RoomEngine {
   private profileAt = new Map<string, number>();
   private lastNow = 0;
   private economyDefault: boolean;
+  /** Bots allowed by the Worker (BOTS_ENABLED); the room also needs a validated level. */
+  botsEnabled: boolean;
+  /** Last accepted host bot setting (D12 throttle, one per 2 s per room; memory only). */
+  private botSettingAt = -Infinity;
+  /** Times of recent bot roster changes (at most 10 per minute per room; memory only). */
+  private rosterAt: number[] = [];
 
   constructor(opts: EngineOptions = {}) {
     this.baseMap = opts.map ?? HOUSE;
     this.random = opts.random ?? Math.random;
     this.economyDefault = opts.economy ?? true;
     this.perf = opts.perf ?? (() => performance.now());
+    this.botsEnabled = opts.bots ?? true;
     this.bots = new BotDriver(this);
   }
 
@@ -124,22 +148,51 @@ export class RoomEngine {
 
   // ---- Bots (add-solo-bots D1, D12) ------------------------------------------------------------
 
+  /** Bots can run in this room: the Worker allows them and the room plays a validated level. */
+  botsAvailable(): boolean {
+    const s = this.live();
+    return this.botsEnabled && !!s?.level && isLevelId(s.level);
+  }
+
+  /** Most bots the room can hold now: 10 places minus humans and an unused host ticket's place. */
+  botRoom(s: RoomState): number {
+    // Waiting humans count: they take their reserved bots' places at the round end.
+    const humans = s.players.filter((p) => !p.bot).length;
+    return Math.max(0, Math.min(BOTS.maxBots, ROOM.maxPlayers - humans - (s.ticket ? 1 : 0)));
+  }
+
+  /** The room's bot settings for the host controls (sent in every room view). */
+  botsView(s: RoomState): BotsView {
+    return {
+      available: this.botsAvailable(),
+      solo: !!s.solo,
+      count: s.players.filter((p) => p.bot).length,
+      max: this.botRoom(s),
+      difficulty: s.botDifficulty ?? "normal",
+      seekerMode: s.seekerMode ?? "rotate",
+      botsSeek: !!s.botsSeek,
+      reservations: reservationCount(s),
+      readyAt: Math.max(0, this.botSettingAt + BOTS.settingIntervalMs),
+    };
+  }
+
+  /** The room view for one recipient (with the bot settings). */
+  view(id: string, now: number): RoomView {
+    const s = this.state!;
+    return roomView(s, this.vol, id, now, this.botsView(s));
+  }
+
   /** Adds a bot player (lobby or results only, never more than 10 players). */
   addBot(difficulty: BotDifficulty): PlayerRec | null {
     const s = this.live();
-    if (!s || (s.phase !== "lobby" && s.phase !== "results") || s.players.length >= ROOM.maxPlayers) return null;
+    if (!s || (s.phase !== "lobby" && s.phase !== "results") || activeCount(s) >= ROOM.maxPlayers) return null;
     const used = new Set(s.players.filter((p) => p.bot).map((p) => p.bot!.nameKey));
     const n = BOT_NAMES.findIndex((_, i) => !used.has(`bot.name.${i + 1}`));
     const idx = n < 0 ? s.players.filter((p) => p.bot).length % BOT_NAMES.length : n;
-    // A palette color no human and no other bot holds, else one shared with another bot.
-    const held = new Set(s.players.map((p) => p.color));
-    const humanHeld = new Set(s.players.filter((p) => !p.bot).map((p) => p.color));
-    let color = PALETTE.findIndex((_, i) => !held.has(i));
-    if (color < 0) color = PALETTE.findIndex((_, i) => !humanHeld.has(i));
     const p: PlayerRec = {
       id: this.newId(),
       name: dedupeName(BOT_NAMES[idx]!, s.players.map((x) => x.name)),
-      color: Math.max(0, color),
+      color: this.botColor(s),
       joinSeq: s.nextJoinSeq++,
       tokenHash: "",
       epoch: 0,
@@ -159,16 +212,137 @@ export class RoomEngine {
     return p;
   }
 
+  /**
+   * A palette color no human and no other bot holds, else one no human holds, shared with the
+   * fewest other bots (D11: humans have distinct colors; bots are told apart by the badge, the
+   * name label and the bot marker).
+   */
+  private botColor(s: RoomState, except?: PlayerRec): number {
+    const others = s.players.filter((p) => p !== except);
+    const human = new Set(others.filter((p) => !p.bot).map((p) => p.color));
+    const free = PALETTE.findIndex((_, i) => !others.some((p) => p.color === i));
+    if (free >= 0) return free;
+    let best = 0;
+    let bestN = Infinity;
+    PALETTE.forEach((_, i) => {
+      if (human.has(i)) return;
+      const n = others.filter((p) => p.color === i).length;
+      if (n < bestN) {
+        bestN = n;
+        best = i;
+      }
+    });
+    return best;
+  }
+
+  /** A human took a color: bots holding it switch to another color. */
+  private recolorBots(s: RoomState, color: number): void {
+    for (const b of s.players) if (b.bot && b.color === color) b.color = this.botColor(s, b);
+  }
+
+  /** Removes a bot (host roster change, replacement by a human, or a reserved bot at the round end). */
+  private removeBot(s: RoomState, b: PlayerRec, notice: boolean): void {
+    s.players = s.players.filter((p) => p !== b);
+    delete this.vol.pos[b.id];
+    if (notice) this.notice("left", { name: b.name, bot: b.bot!.nameKey });
+  }
+
+  /** The newest bot no waiting human has reserved yet. */
+  private newestFreeBot(s: RoomState): PlayerRec | null {
+    let best: PlayerRec | null = null;
+    for (const p of s.players) if (p.bot && !p.bot.reservedBy && (!best || p.joinSeq > best.joinSeq)) best = p;
+    return best;
+  }
+
+  /** Sets the number of bots (clamped to the room's free places), newest bots leave first. */
+  private setBotCount(s: RoomState, wanted: number): void {
+    const target = Math.max(0, Math.min(wanted, this.botRoom(s)));
+    const bots = () => s.players.filter((p) => p.bot);
+    while (bots().length > target) this.removeBot(s, bots().reduce((a, b) => (b.joinSeq > a.joinSeq ? b : a)), false);
+    while (bots().length < target && this.addBot(s.botDifficulty ?? "normal")) {
+      /* added */
+    }
+  }
+
+  /**
+   * Checks a host bot request against the D12 rules without changing anything. Returns null when
+   * it may apply, or the error to answer with.
+   */
+  private botRequestError(s: RoomState, now: number, change: BotSettings): { code: ErrorCode; params?: Record<string, unknown> } | null {
+    const count = s.players.filter((p) => p.bot).length;
+    // With bots off (flag or level), every bot setting is refused, seeker modes included.
+    if (!this.botsAvailable()) return { code: "bots_unavailable" };
+    if (now - this.botSettingAt < BOTS.settingIntervalMs) return { code: "rate_limited", params: { retryAt: this.botSettingAt + BOTS.settingIntervalMs } };
+    if (change.bots !== undefined && change.bots > count && reservationCount(s) > 0) return { code: "bots_reserved" };
+    const roster = change.bots !== undefined && Math.min(change.bots, this.botRoom(s)) !== count;
+    if (roster) {
+      const recent = this.rosterAt.filter((t) => now - t < 60_000);
+      if (recent.length >= BOTS.rosterChangesPerMinute) return { code: "rate_limited", params: { retryAt: recent[0]! + 60_000 } };
+    }
+    return null;
+  }
+
+  /** Applies checked bot settings (one accepted request). */
+  private applyBotSettings(s: RoomState, now: number, change: BotSettings): void {
+    this.botSettingAt = now;
+    if (change.difficulty !== undefined) {
+      s.botDifficulty = change.difficulty;
+      for (const p of s.players) if (p.bot) p.bot.difficulty = change.difficulty;
+    }
+    if (change.seekerMode !== undefined) s.seekerMode = change.seekerMode;
+    if (change.botsSeek !== undefined) s.botsSeek = change.botsSeek;
+    if (change.bots !== undefined) {
+      const before = s.players.filter((p) => p.bot).length;
+      this.setBotCount(s, change.bots);
+      if (s.players.filter((p) => p.bot).length !== before) {
+        this.rosterAt = this.rosterAt.filter((t) => now - t < 60_000);
+        this.rosterAt.push(now);
+      }
+    }
+  }
+
+  /** setBots / setSeekerMode (host, lobby or results; anything else is ignored, D11/D12). */
+  private botSettings(now: number, p: PlayerRec, change: BotSettings): void {
+    const s = this.state!;
+    if (s.hostId !== p.id || (s.phase !== "lobby" && s.phase !== "results")) return;
+    const err = this.botRequestError(s, now, change);
+    if (err) return this.error(p.id, err.code, err.params);
+    this.applyBotSettings(s, now, change);
+  }
+
+  /** "Next round" with settings: the settings and the round start apply together or not at all (D12). */
+  private nextRound(now: number, p: PlayerRec, settings: BotSettings | undefined): void {
+    const s = this.state!;
+    if (s.hostId !== p.id || s.phase !== "results") return;
+    if (!settings) return this.startRound(now);
+    const err = this.botRequestError(s, now, settings);
+    if (err) return this.error(p.id, err.code === "rate_limited" ? "rate_limited" : "settings_invalid", { ...err.params, reason: err.code });
+    const backup = structuredClone(s);
+    const throttle = { at: this.botSettingAt, roster: [...this.rosterAt] };
+    const out = this.out.length;
+    this.applyBotSettings(s, now, settings);
+    this.startRound(now);
+    if (this.state!.phase === "results") {
+      // The round could not start: nothing changes.
+      this.state = backup;
+      this.botSettingAt = throttle.at;
+      this.rosterAt = throttle.roster;
+      this.out.length = out;
+      this.error(p.id, "settings_invalid", { reason: "cannot_start" });
+    }
+  }
+
   /** Applies the stored room setup in one turn when the creator joins (D12). */
   private applySetup(now: number): void {
     const s = this.state!;
     const setup = s.setup;
     if (!setup) return;
     s.setup = null;
-    const n = Math.max(0, Math.min(BOTS.maxBots, ROOM.maxPlayers - s.players.length, Math.floor(setup.bots)));
-    for (let i = 0; i < n; i++) this.addBot(setup.difficulty);
-    s.seekerMode = setup.role === "seeker" ? "me" : "notMe";
-    s.botsSeek = setup.role === "mouse";
+    if (!this.botsAvailable()) return; // bots switched off since the room was created: a plain room
+    s.solo = true;
+    s.botDifficulty = setup.difficulty;
+    Object.assign(s, soloSeekerMode(setup.role));
+    this.setBotCount(s, Math.floor(setup.bots));
     if (setup.start && s.phase === "lobby") this.startRound(now);
   }
 
@@ -176,7 +350,8 @@ export class RoomEngine {
     this.advance(now);
     const s = this.live();
     if (!s) return { exists: false, phase: null, playerCount: 0, takenColors: [] };
-    return { exists: true, phase: s.phase, playerCount: s.players.length, takenColors: takenColors(s.players), ...(s.level ? { level: s.level } : {}) };
+    // Only human-held colors are taken for a joining human (D11): a bot switches color instead.
+    return { exists: true, phase: s.phase, playerCount: s.players.length, takenColors: takenColors(s.players.filter((p) => !p.bot)), ...(s.level ? { level: s.level } : {}) };
   }
 
   live(): RoomState | null {
@@ -288,14 +463,23 @@ export class RoomEngine {
     this.stats = null;
   }
 
+  /**
+   * Every round end (also the cold abort): reserved bots played and scored (their points are in the
+   * results), then leave (D8, D11); with bots switched off, every bot leaves (migration plan).
+   */
+  private afterRound(s: RoomState): void {
+    for (const b of s.players.filter((p) => p.bot && (p.bot.reservedBy || !this.botsAvailable()))) this.removeBot(s, b, true);
+  }
+
   private onRoundEnd(outcome: Outcome): void {
     const endAt = this.state?.results?.endedAt ?? 0;
     // The round is already gone from the state here; disguise intervals close at the end time.
     this.foldStats(endAt);
     this.clearRoundVolatile();
     const s = this.state!;
+    this.afterRound(s);
     if (s.results) {
-      for (const p of this.connected()) this.send(p.id, { v: 1, t: "results", results: s.results, outcome });
+      for (const p of this.connected()) this.send(p.id, { v: 2, t: "results", results: s.results, outcome });
     }
     this.broadcastPhase(s.results?.endedAt ?? 0);
   }
@@ -338,14 +522,15 @@ export class RoomEngine {
       for (const [id, t] of Object.entries(this.vol.takes)) if (now > t.expiresAt) delete this.vol.takes[id];
     });
     // Bots act through the human handlers, after advance and settling (D2).
-    if (s.players.some((p) => p.bot)) this.bots.step(now);
+    // Restored bots stay still while bots are switched off; they leave at the round end.
+    if (s.players.some((p) => p.bot) && this.botsAvailable()) this.bots.step(now);
     const live = this.live();
     if (live && isActive(live.phase) && live.round) {
       // Snapshots go to humans only; bots read their own view in the percept builder.
       const snaps = this.time("snapshotBuild", () =>
         this.connected()
           .filter((p) => !p.bot)
-          .map((p) => ({ id: p.id, msg: { v: 1, t: "snapshot", at: now, players: viewPlayers(live, this.vol, p.id, now), cheese: viewCheese(live, this.vol, p.id) } as ServerMsg })),
+          .map((p) => ({ id: p.id, msg: { v: 2, t: "snapshot", at: now, players: viewPlayers(live, this.vol, p.id, now), cheese: viewCheese(live, this.vol, p.id) } as ServerMsg })),
       );
       for (const x of snaps) this.send(x.id, x.msg);
     }
@@ -372,10 +557,21 @@ export class RoomEngine {
     if (!s) return { ok: false, code: "room_not_found" };
     const name = sanitizeName(msg.name);
     if (!name) return { ok: false, code: "name_invalid" };
-    if (!isValidColor(msg.color)) return { ok: false, code: "color_taken", params: { taken: takenColors(s.players) } };
+    const humans = s.players.filter((p) => !p.bot);
+    if (!isValidColor(msg.color)) return { ok: false, code: "color_taken", params: { taken: takenColors(humans) } };
     const withTicket = !!ticketHash && !!s.ticket && s.ticket.hash === ticketHash && now < s.ticket.expiresAt;
-    if (!hasRoomFor(s.players.length, !!s.ticket, withTicket)) return { ok: false, code: "room_full" };
-    if (s.players.some((p) => p.color === msg.color)) return { ok: false, code: "color_taken", params: { taken: takenColors(s.players) } };
+    // Capacity counts active players (humans and bots); a room full only because of bots gives a
+    // bot's place to the human: at once between rounds, or reserved to the round end (D11).
+    let replace: PlayerRec | null = null;
+    if (!hasRoomFor(activeCount(s), !!s.ticket, withTicket)) {
+      replace = this.newestFreeBot(s);
+      if (!replace || (isActive(s.phase) && reservationCount(s) >= BOTS.maxReservations)) return { ok: false, code: "room_full" };
+    }
+    if (humans.some((p) => p.color === msg.color)) return { ok: false, code: "color_taken", params: { taken: takenColors(humans) } };
+    if (replace && !isActive(s.phase)) {
+      this.removeBot(s, replace, true);
+      replace = null;
+    }
     const id = this.newId();
     const p: PlayerRec = {
       id,
@@ -396,6 +592,8 @@ export class RoomEngine {
       lastPosAt: null,
     };
     s.players.push(p);
+    if (replace?.bot) replace.bot.reservedBy = id;
+    this.recolorBots(s, p.color);
     s.emptyExpiresAt = null;
     if (withTicket) {
       s.hostId = id;
@@ -460,24 +658,24 @@ export class RoomEngine {
           : null
       : null;
     this.send(id, {
-      v: 1,
+      v: 2,
       t: "welcome",
       you: { id, token: "" }, // the Room fills in the raw token for fresh joins
       now,
-      room: roomView(s, this.vol, id, now),
+      room: this.view(id, now),
       seed,
       objects: activeObjects(this.vol, now),
       cheese: viewCheese(s, this.vol, id),
       traps: viewTraps(this.vol),
     });
-    if (rejoin && isActive(s.phase)) this.send(id, { v: 1, t: "resync" });
+    if (rejoin && isActive(s.phase)) this.send(id, { v: 2, t: "resync" });
   }
 
   /** Called after a hibernation wake or cold restart: ask live clients for their state. */
   requestResync(): void {
     const s = this.live();
     if (!s || !isActive(s.phase)) return;
-    for (const p of this.connected()) this.send(p.id, { v: 1, t: "resync" });
+    for (const p of this.connected()) this.send(p.id, { v: 2, t: "resync" });
   }
 
   // ---- Messages ----------------------------------------------------------------------------
@@ -496,8 +694,11 @@ export class RoomEngine {
         if (s.hostId === playerId && s.phase === "lobby") this.startRound(now);
         return;
       case "nextRound":
-        if (s.hostId === playerId && s.phase === "results") this.startRound(now);
-        return;
+        return this.nextRound(now, p, msg.settings);
+      case "setBots":
+        return this.botSettings(now, p, { ...(msg.count !== undefined ? { bots: msg.count } : {}), ...(msg.difficulty !== undefined ? { difficulty: msg.difficulty } : {}) });
+      case "setSeekerMode":
+        return this.botSettings(now, p, { seekerMode: msg.mode, ...(msg.botsSeek !== undefined ? { botsSeek: msg.botsSeek } : {}) });
       case "toLobby":
         if (s.hostId === playerId && s.phase === "results") {
           s.phase = "lobby";
@@ -553,15 +754,24 @@ export class RoomEngine {
       p.name = dedupeName(n, s.players.filter((x) => x.id !== p.id).map((x) => x.name));
     }
     if (msg.color !== undefined) {
-      if (!isValidColor(msg.color) || s.players.some((x) => x.id !== p.id && x.color === msg.color)) {
-        return this.error(p.id, "color_taken", { taken: takenColors(s.players) });
+      const humans = s.players.filter((x) => !x.bot);
+      if (!isValidColor(msg.color) || humans.some((x) => x.id !== p.id && x.color === msg.color)) {
+        return this.error(p.id, "color_taken", { taken: takenColors(humans) });
       }
       p.color = msg.color;
+      this.recolorBots(s, p.color);
     }
   }
 
   private startRound(now: number): void {
     const s = this.state!;
+    // Never more than 10 active players: stale reservations leave, then the newest bots (D11).
+    this.afterRound(s);
+    while (s.players.length > ROOM.maxPlayers) {
+      const b = s.players.filter((p) => p.bot).reduce<PlayerRec | null>((a, p) => (!a || p.joinSeq > a.joinSeq ? p : a), null);
+      if (!b) break;
+      this.removeBot(s, b, true);
+    }
     const seed = Math.floor(this.random() * 2 ** 31);
     const res = startRound(s, now, seed);
     if (!res) return;
@@ -584,7 +794,7 @@ export class RoomEngine {
     this.broadcastPhase(now);
     for (const id of [r.seekerId, ...r.hiderOrder]) {
       const ps = this.vol.pos[id]!;
-      this.send(id, { v: 1, t: "correction", p: ps.pos, yaw: ps.yaw, posture: ps.posture, reason: "spawn" });
+      this.send(id, { v: 2, t: "correction", p: ps.pos, yaw: ps.yaw, posture: ps.posture, reason: "spawn" });
     }
   }
 
@@ -600,7 +810,7 @@ export class RoomEngine {
     const r = s.round;
     const h = r.hiders[id];
     const correct = (reason: string) =>
-      this.send(id, { v: 1, t: "correction", p: r3v(prev.pos), yaw: prev.yaw, posture: prev.posture, reason });
+      this.send(id, { v: 2, t: "correction", p: r3v(prev.pos), yaw: prev.yaw, posture: prev.posture, reason });
 
     if (role === "seeker" && s.phase === "hiding") {
       if (dist3(msg.p, prev.pos) > 0.05) return correct("frozen");
@@ -627,7 +837,7 @@ export class RoomEngine {
     } else {
       if ((disguised || carrying) && msg.p[1] > prev.pos[1] + MOVE.stepUp + 0.05 && posture === Posture.airborne) return correct("no_jump");
       if (disguised) posture = Posture.standing;
-      const maxSpeed = walkerMaxSpeed({ posture, prevPosture: prev.posture, disguised, carrying, held: false });
+      const maxSpeed = walkerMaxSpeed({ disguised, carrying, held: false });
       const v = checkMove(this.map, prev.pos, prev.at, msg.p, now, { maxSpeed }, prev.tol ?? MOVE.tolerance);
       if (!v.ok) return correct(v.reason);
       if (disguised && h?.disguise && disguiseOverlaps(this.map, h.disguise.prop, msg.p, h.disguise.yaw, this.otherDisguises(id))) return correct("overlap");
@@ -669,7 +879,7 @@ export class RoomEngine {
     const st = this.roundStats();
     if (st) st.swings++;
     for (const p of this.connected()) {
-      if (canSee(s, p.id, id)) this.send(p.id, { v: 1, t: "swing", seeker: id, startAt: now, yaw, resolveAt });
+      if (canSee(s, p.id, id)) this.send(p.id, { v: 2, t: "swing", seeker: id, startAt: now, yaw, resolveAt });
     }
   }
 
@@ -691,10 +901,10 @@ export class RoomEngine {
       const d = r.hiders[hid]!.disguise;
       targets.push({
         id: hid,
-        samples: d ? disguiseSamples(d, ps.pos) : capsuleSamples(ps.pos, BODY.hider.radius, bodyHeight(BODY.hider, ps.posture), seekerPos.pos),
+        samples: d ? disguiseSamples(d, ps.pos) : capsuleSamples(ps.pos, BODY.hider.radius, bodyHeight(BODY.hider), seekerPos.pos),
       });
     }
-    const caught = sweep({ pos: seekerPos.pos, yaw: seekerPos.yaw, dims: BODY.seeker, posture: seekerPos.posture }, targets, this.map.grid ?? this.map.boxes);
+    const caught = sweep({ pos: seekerPos.pos, yaw: seekerPos.yaw, dims: BODY.seeker }, targets, this.map.grid ?? this.map.boxes);
     this.vol.swing.nextAllowedAt = caught.length ? pending.resolveAt + NET.swingMs : pending.resolveAt + NET.missCooldownMs;
     // The cooldown is volatile (no state write, so no roomState broadcast): tell the seeker directly.
     this.sendRoomState(r.seekerId, now);
@@ -725,7 +935,7 @@ export class RoomEngine {
     for (const p of this.connected()) {
       // Whether a catch recovered cheese tells who carried it: only for those who may see hiders.
       const full = seesHiders(s, p.id);
-      this.send(p.id, { v: 1, t: "caught", ids: caught, names, remaining, pos: catchPositionsFor(s, p.id, positions), carrier: full && anyCarrier });
+      this.send(p.id, { v: 2, t: "caught", ids: caught, names, remaining, pos: catchPositionsFor(s, p.id, positions), carrier: full && anyCarrier });
     }
     checkEnd(s, now) && this.onRoundEnd(s.results!.outcome);
   }
@@ -758,7 +968,7 @@ export class RoomEngine {
     const s = this.state!;
     const ps = this.vol.pos[id];
     if (!ps) return;
-    for (const p of this.connected()) if (canSee(s, p.id, id)) this.send(p.id, { v: 1, t: "poof", id, pos: r3v(ps.pos), into });
+    for (const p of this.connected()) if (canSee(s, p.id, id)) this.send(p.id, { v: 2, t: "poof", id, pos: r3v(ps.pos), into });
   }
 
   // ---- Ghost pranks ------------------------------------------------------------------------------
@@ -768,7 +978,10 @@ export class RoomEngine {
     if (!isActive(s.phase) || roleOf(s, id) !== "ghost") return;
     const ps = this.vol.pos[id];
     if (!ps) return;
-    const res = tryPrank(this.map, this.vol, id, ps.pos, now, this.random, s.economy ? this.vol.traps : []);
+    // The target is drawn from the round seed, the ghost and the time (not the room RNG), so the
+    // same prank message gives the same result in a replay or a twin room (add-solo-bots D10).
+    const rng = mulberry32(hashString(`${s.round?.seed ?? 0}:${id}:${now}`));
+    const res = tryPrank(this.map, this.vol, id, ps.pos, now, rng, s.economy ? this.vol.traps : []);
     if (!res.ok) {
       const code: ErrorCode = res.error === "cooldown" ? "prank_cooldown" : res.error === "room_cooldown" ? "prank_room_cooldown" : "prank_nothing_near";
       return this.error(id, code, res.retryAt !== undefined ? { retryAt: res.retryAt } : undefined);
@@ -778,12 +991,12 @@ export class RoomEngine {
     if (res.prank.kind === "trap") {
       const trap = this.vol.traps.find((t) => t.id === res.prank.id);
       this.vol.traps = this.vol.traps.filter((t) => t.id !== res.prank.id);
-      for (const p of this.connected()) this.send(p.id, { v: 1, t: "itemEvent", kind: "trapDisarmed", id: res.prank.id, pos: trap?.pos ?? null, at: now });
-      this.send(id, { v: 1, t: "roomState", now, room: roomView(s, this.vol, id, now) });
+      for (const p of this.connected()) this.send(p.id, { v: 2, t: "itemEvent", kind: "trapDisarmed", id: res.prank.id, pos: trap?.pos ?? null, at: now });
+      this.send(id, { v: 2, t: "roomState", now, room: this.view(id, now) });
       return;
     }
-    for (const p of this.connected()) this.send(p.id, { v: 1, t: "objectEvent", id: res.prank.id, anim: res.prank.anim, startAt: res.prank.startAt });
-    this.send(id, { v: 1, t: "roomState", now, room: roomView(s, this.vol, id, now) });
+    for (const p of this.connected()) this.send(p.id, { v: 2, t: "objectEvent", id: res.prank.id, anim: res.prank.anim, startAt: res.prank.startAt });
+    this.send(id, { v: 2, t: "roomState", now, room: this.view(id, now) });
   }
 
   // ---- Cheese ------------------------------------------------------------------------------------
@@ -843,8 +1056,8 @@ export class RoomEngine {
     const name = s.players.find((p) => p.id === id)?.name ?? "?";
     // The courier's name tells a restricted spectator who carried cheese: they get the count only.
     for (const p of this.connected()) {
-      if (seesHiders(s, p.id)) this.send(p.id, { v: 1, t: "notice", code: "delivered", params: { name, n: r.deliveries.length, of: CHEESE.pieces } });
-      else this.send(p.id, { v: 1, t: "notice", code: "deliveredAnon", params: { n: r.deliveries.length, of: CHEESE.pieces } });
+      if (seesHiders(s, p.id)) this.send(p.id, { v: 2, t: "notice", code: "delivered", params: { name, n: r.deliveries.length, of: CHEESE.pieces } });
+      else this.send(p.id, { v: 2, t: "notice", code: "deliveredAnon", params: { n: r.deliveries.length, of: CHEESE.pieces } });
     }
     if (checkEnd(s, now)) this.onRoundEnd(s.results!.outcome);
   }
@@ -860,12 +1073,12 @@ export class RoomEngine {
     const delivered = s.round?.deliveries.length ?? 0;
     for (const p of this.connected()) {
       if (seesHiders(s, p.id)) {
-        this.send(p.id, { v: 1, t: "cheeseEvent", kind, piece, by, pos: pos ? r3v(pos) : null, delivered });
+        this.send(p.id, { v: 2, t: "cheeseEvent", kind, piece, by, pos: pos ? r3v(pos) : null, delivered });
         continue;
       }
       const publicEvent = kind === "deliver" || kind === "return" || (kind === "pickup" && fromHome);
       if (!publicEvent) continue;
-      this.send(p.id, { v: 1, t: "cheeseEvent", kind, piece, by: null, pos: kind === "return" && pos ? r3v(pos) : null, delivered });
+      this.send(p.id, { v: 2, t: "cheeseEvent", kind, piece, by: null, pos: kind === "return" && pos ? r3v(pos) : null, delivered });
     }
   }
 
@@ -896,12 +1109,12 @@ export class RoomEngine {
       r.items.used.mousetrap++;
       const trap = { id: `trap${++this.vol.seq}`, pos: at, placedAt: now };
       this.vol.traps.push(trap);
-      for (const p of this.connected()) this.send(p.id, { v: 1, t: "itemEvent", kind: "trapPlaced", id: trap.id, pos: r3v(at), at: now });
+      for (const p of this.connected()) this.send(p.id, { v: 2, t: "itemEvent", kind: "trapPlaced", id: trap.id, pos: r3v(at), at: now });
       return;
     }
     // Popper: straight throw along the facing to the first box hit or 10 m, landing on the floor below.
     r.items.used.popper++;
-    const origin = netOrigin(ps.pos, BODY.seeker, ps.posture);
+    const origin = netOrigin(ps.pos, BODY.seeker);
     const [fx, fz] = forward(yaw);
     const cp = Math.cos(pitch);
     const dir: Vec3 = [fx * cp, Math.sin(pitch), fz * cp];
@@ -912,7 +1125,7 @@ export class RoomEngine {
     const landAt = now + ECONOMY.popperFlightMs;
     const popper = { id: `popper${++this.vol.seq}`, from: origin, to, thrownAt: now, landAt, popAt: landAt + ECONOMY.popperFuseMs, roundId: r.id };
     this.vol.poppers.push(popper);
-    for (const p of this.connected()) this.send(p.id, { v: 1, t: "itemEvent", kind: "popperThrown", id: popper.id, pos: r3v(origin), to: r3v(to), at: now, landAt });
+    for (const p of this.connected()) this.send(p.id, { v: 2, t: "itemEvent", kind: "popperThrown", id: popper.id, pos: r3v(origin), to: r3v(to), at: now, landAt });
   }
 
   private popPopper(popperId: string, now: number): void {
@@ -932,8 +1145,8 @@ export class RoomEngine {
         pos.push(r3v(ps.pos));
       }
     }
-    for (const p of this.connected()) this.send(p.id, { v: 1, t: "itemEvent", kind: "popperPopped", id: popper.id, pos: r3v(popper.to), at: now });
-    this.send(s.round.seekerId, { v: 1, t: "reveal", ids, pos, until: now + ECONOMY.revealMs });
+    for (const p of this.connected()) this.send(p.id, { v: 2, t: "itemEvent", kind: "popperPopped", id: popper.id, pos: r3v(popper.to), at: now });
+    this.send(s.round.seekerId, { v: 2, t: "reveal", ids, pos, until: now + ECONOMY.revealMs });
   }
 
   private checkTraps(now: number, id: string, from: Vec3, to: Vec3): void {
@@ -953,7 +1166,7 @@ export class RoomEngine {
       }
       delete this.vol.takes[id];
       for (const p of this.connected()) {
-        this.send(p.id, { v: 1, t: "itemEvent", kind: "trapTriggered", id: trap.id, pos: r3v(trap.pos), at: now, ...(p.id === s.round!.seekerId || p.id === id ? { target: id } : {}) });
+        this.send(p.id, { v: 2, t: "itemEvent", kind: "trapTriggered", id: trap.id, pos: r3v(trap.pos), at: now, ...(p.id === s.round!.seekerId || p.id === id ? { target: id } : {}) });
       }
       return;
     }
@@ -981,6 +1194,21 @@ export class RoomEngine {
    * Cold restart and wake reconcile (design D4). `live` maps player id → epoch of each open socket.
    * `attachments` carry the last accepted positions of live sockets (hibernation wake).
    */
+  /**
+   * A restored position where the player's body fits (remove-crouch: state from before the update may
+   * hold a crouched body under furniture the one body height no longer fits under). Ghosts fly
+   * through geometry and keep their position; a body with no free place within 3 m goes to its spawn.
+   */
+  private repairPose(s: RoomState, id: string, pos: Vec3): Vec3 {
+    const role = roleOf(s, id);
+    if (role !== "seeker" && role !== "hider") return [...pos] as Vec3;
+    const dims = role === "seeker" ? BODY.seeker : BODY.hider;
+    const fixed = fitPose(this.map, dims, pos);
+    if (fixed) return fixed;
+    const spawn = role === "seeker" ? this.map.seekerSpawn.pos : (this.map.hiderSpawns[0] ?? this.map.seekerSpawn.pos);
+    return [...spawn] as Vec3;
+  }
+
   restore(state: RoomState, ckpt: Checkpoint | null, live: Map<string, { epoch: number; pos?: Vec3; at?: number; yaw?: number; posture?: Posture }>, now: number): void {
     this.state = state;
     this.vol = newVolatile();
@@ -990,7 +1218,8 @@ export class RoomEngine {
     const ckptUsable = !!ckpt && !!round && ckpt.roundId === round.id && now - ckpt.at <= ROUND.checkpointMaxAgeMs;
     if (round && isActive(s.phase)) {
       if (ckpt && ckpt.roundId === round.id) {
-        for (const [id, [x, y, z, yaw, posture]] of Object.entries(ckpt.pos)) {
+        for (const [id, [x, y, z, yaw, raw]] of Object.entries(ckpt.pos)) {
+          const posture = normalizePosture(raw);
           this.vol.pos[id] = { pos: [x, y, z], yaw, pitch: 0, posture, at: ckpt.at, prevPosture: posture };
         }
         this.vol.pieces = structuredClone(ckpt.pieces);
@@ -1007,6 +1236,9 @@ export class RoomEngine {
     // Newest known position per player: checkpoint, disconnect position or live attachment.
     const active = !!round && isActive(s.phase);
     for (const p of s.players) {
+      // State from before remove-crouch may hold the old crouching posture and a crouched pose.
+      p.lastPosture = normalizePosture(p.lastPosture);
+      if (p.lastPos) p.lastPos = this.repairPose(s, p.id, p.lastPos);
       const cands: { pos: Vec3; at: number; yaw: number; posture: Posture }[] = [];
       const ck = this.vol.pos[p.id];
       if (ck) cands.push({ pos: ck.pos, at: ck.at, yaw: ck.yaw, posture: ck.posture });
@@ -1014,7 +1246,8 @@ export class RoomEngine {
       const a = live.get(p.id);
       if (a?.pos && a.epoch === p.epoch) cands.push({ pos: a.pos, at: a.at ?? 0, yaw: a.yaw ?? 0, posture: a.posture ?? Posture.standing });
       if (!cands.length) continue;
-      const best = cands.reduce((x, y) => (y.at > x.at ? y : x));
+      const newest = cands.reduce((x, y) => (y.at > x.at ? y : x));
+      const best = { ...newest, posture: normalizePosture(newest.posture), pos: this.repairPose(s, p.id, newest.pos) };
       if (active) this.vol.pos[p.id] = { pos: [...best.pos] as Vec3, yaw: best.yaw, pitch: 0, posture: best.posture, at: best.at, prevPosture: best.posture };
       // Reconcile every session without a live socket of its current epoch into grace (bots have none).
       const isLive = (!!a && a.epoch === p.epoch) || !!p.bot;
@@ -1071,6 +1304,7 @@ export class RoomEngine {
       if (s.results) s.results.statsPartial = true;
       this.stats = null;
       this.clearRoundVolatile();
+      this.afterRound(s);
     }
     // Positions were accepted before the restart; give movement checks a fresh credit window.
     for (const ps of Object.values(this.vol.pos)) ps.at = Math.max(ps.at, now - MOVE.maxCreditMs);
@@ -1096,34 +1330,34 @@ export class RoomEngine {
   }
 
   error(to: string, code: ErrorCode, params?: Record<string, unknown>): void {
-    this.send(to, { v: 1, t: "error", code, ...(params ? { params } : {}) });
+    this.send(to, { v: 2, t: "error", code, ...(params ? { params } : {}) });
   }
 
   /** Notice to all connected players (or one, or all but one). */
   notice(code: string, params: Record<string, string | number>, except?: string, only?: string): void {
     for (const p of this.connected()) {
       if (p.id === except || (only && p.id !== only)) continue;
-      this.send(p.id, { v: 1, t: "notice", code, params });
+      this.send(p.id, { v: 2, t: "notice", code, params });
     }
   }
 
   broadcastPhase(now: number): void {
     const s = this.live();
     if (!s) return;
-    for (const p of this.connected()) this.send(p.id, { v: 1, t: "phase", phase: s.phase, endsAt: s.phaseEndsAt, roundId: s.round?.id ?? null, now });
+    for (const p of this.connected()) this.send(p.id, { v: 2, t: "phase", phase: s.phase, endsAt: s.phaseEndsAt, roundId: s.round?.id ?? null, now });
   }
 
   /** roomState for one player (volatile deadlines that cause no persisted change). */
   sendRoomState(id: string, now: number): void {
     const s = this.live();
-    if (s) this.send(id, { v: 1, t: "roomState", now, room: roomView(s, this.vol, id, now) });
+    if (s) this.send(id, { v: 2, t: "roomState", now, room: this.view(id, now) });
   }
 
   /** Sends roomState to every connected player (after a persisted change). */
   broadcastRoom(now: number): void {
     const s = this.live();
     if (!s) return;
-    for (const p of this.connected()) this.send(p.id, { v: 1, t: "roomState", now, room: roomView(s, this.vol, p.id, now) });
+    for (const p of this.connected()) this.send(p.id, { v: 2, t: "roomState", now, room: this.view(p.id, now) });
   }
 
   private newId(): string {

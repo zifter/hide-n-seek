@@ -17,7 +17,7 @@ export class Client {
     ws.addEventListener("close", (e) => (this.closed = { code: e.code, reason: e.reason }));
   }
   send(m: object) {
-    this.ws.send(JSON.stringify({ v: 1, ...m }));
+    this.ws.send(JSON.stringify({ v: 2, ...m }));
   }
   of<T extends ServerMsg["t"]>(t: T): Extract<ServerMsg, { t: T }>[] {
     return this.msgs.filter((m) => m.t === t) as Extract<ServerMsg, { t: T }>[];

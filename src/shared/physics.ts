@@ -17,7 +17,6 @@ export interface WalkInput {
   vx: number;
   vz: number;
   jump: boolean;
-  crouch: boolean;
 }
 
 export interface WalkOptions {
@@ -25,8 +24,6 @@ export interface WalkOptions {
   extra?: readonly Box[];
   /** Disallow jumping (disguised, carrying, held). */
   noJump?: boolean;
-  /** Force the crouched body (disguised movement). */
-  forceCrouch?: boolean;
 }
 
 const EPS = 1e-4;
@@ -35,8 +32,9 @@ export function forward(yaw: number): [number, number] {
   return [-Math.sin(yaw), -Math.cos(yaw)];
 }
 
-export function bodyHeight(dims: BodyDims, posture: Posture): number {
-  return posture === Posture.crouching ? dims.crouchHeight : dims.height;
+/** Body height: one height per body (crouching was removed, remove-crouch). */
+export function bodyHeight(dims: BodyDims): number {
+  return dims.height;
 }
 
 /** Squared horizontal distance from (x, z) to the box footprint. */
@@ -123,15 +121,10 @@ export function stepWalker(
   let vy = s.vy;
   let onGround = s.onGround;
 
-  // Posture: crouch at will; stand up only if there is headroom.
-  let crouched = s.posture === Posture.crouching;
-  const wantCrouch = opts.forceCrouch || input.crouch;
-  if (wantCrouch) crouched = true;
-  else if (crouched && !bodyBlocked(boxes, pos, r, dims.height)) crouched = false;
-  const h = crouched ? dims.crouchHeight : dims.height;
+  const h = dims.height;
 
-  // Jump: only from the ground, never while crouched.
-  if (input.jump && onGround && !crouched && !opts.noJump) {
+  // Jump: only from the ground.
+  if (input.jump && onGround && !opts.noJump) {
     vy = MOVE.jumpSpeed;
     onGround = false;
   }
@@ -201,7 +194,7 @@ export function stepWalker(
     onGround = true;
   }
 
-  const posture = crouched ? Posture.crouching : onGround ? Posture.standing : Posture.airborne;
+  const posture = onGround ? Posture.standing : Posture.airborne;
   return { pos, vy, posture, onGround };
 }
 

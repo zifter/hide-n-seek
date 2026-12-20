@@ -28,7 +28,7 @@ describe("client yaw stays wrapped (re-review)", () => {
     const me = new LocalPlayer();
     for (let i = 0; i < 100_000; i++) me.look(0.37, 0);
     expect(Math.abs(me.yaw)).toBeLessThanOrEqual(Math.PI);
-    const raw = JSON.stringify({ v: 1, t: "move", p: [0, 0, 0], yaw: me.yaw, pitch: me.pitch, posture: 0 });
+    const raw = JSON.stringify({ v: 2, t: "move", p: [0, 0, 0], yaw: me.yaw, pitch: me.pitch, posture: 0 });
     expect(parseClientMsg(raw).ok).toBe(true);
     for (let i = 0; i < 100_000; i++) me.look(-0.91, 0);
     expect(Math.abs(me.yaw)).toBeLessThanOrEqual(Math.PI);

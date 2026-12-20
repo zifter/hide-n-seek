@@ -37,7 +37,9 @@ export function chooseSeeker(state: RoomState): PlayerRec | null {
   const mode = state.seekerMode ?? "rotate";
   const host = state.players.find((p) => p.id === state.hostId && p.connected) ?? null;
   if (mode === "me" && host) return host;
-  if (mode === "notMe") return pickSeeker(state.players.filter((p) => p.id !== state.hostId), true);
+  // Bots seek only when allowed (owner decision: not with friends by default), in every mode. With
+  // nobody else allowed, "never the host" falls back to the host.
+  if (mode === "notMe") return pickSeeker(state.players.filter((p) => p.id !== state.hostId), !!state.botsSeek) ?? (host as PlayerRec | null);
   return pickSeeker(state.players, !!state.botsSeek);
 }
 

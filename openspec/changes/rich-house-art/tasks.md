@@ -32,7 +32,7 @@ Group 1 is the kitchen pilot (design D11), shared as group 1 with `redesign-hous
 
 ## 3. Characters and props
 
-- [ ] 3.1 Complete the mouse clips (crouch walk, jump, carry, caught, ghost), the seeker character with the net (idle, walk, wind-up, swing) and the bot marker (antenna on the ear band and the seeker's hat); verify a unit test checks triangle counts (each at most 3k) and clip names, and a screenshot of two bots sharing a color shows both markers
+- [ ] 3.1 Complete the mouse clips (jump, carry, caught, ghost; there is no crouch walk since `remove-crouch`), the seeker character with the net (idle, walk, wind-up, swing) and the bot marker (antenna on the ear band and the seeker's hat); verify a unit test checks triangle counts (each at most 3k) and clip names, and a screenshot of two bots sharing a color shows both markers
 - [ ] 3.2 Client character controller: clip selection from interpolated state and swing events, player color on accessories, blob shadows, half-rate animation beyond 15 m; verify unit tests for clip selection and a manual check with bots in a room
 - [ ] 3.3 Variant identity: props carry one `artId` and one `variant` each in level data, snapshots of disguised hiders carry the copied prop's variant (optional field), and disguises render the same model, variant, scale and material; verify the identity test (D7) and the `hider-disguise` "Variant copied" scenario in a DO plus client test
 - [ ] 3.4 Final art for cheese, holes, crumbs, doors, lamps, traps and poppers; verify each model's bounds against its gameplay size in a unit test and a screenshot set in the PR

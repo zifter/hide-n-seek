@@ -51,7 +51,7 @@ export function shopPanel(room: RoomView, send: (m: ClientMsg) => void, title?: 
           h("span", { class: "muted small", text: t(`item.${k}.desc` as MessageKey) }),
           why ? h("span", { class: "why small", text: t(why) }) : null,
         ),
-        h("button", { type: "button", class: why ? "" : "primary", disabled: !!why, "aria-label": `${t(`item.${k}` as MessageKey)}: ${t("shop.buy", { price })}`, onclick: () => send({ v: 1, t: "buy", item: k }) }, icon("star"), String(price)),
+        h("button", { type: "button", class: why ? "" : "primary", disabled: !!why, "aria-label": `${t(`item.${k}` as MessageKey)}: ${t("shop.buy", { price })}`, onclick: () => send({ v: 2, t: "buy", item: k }) }, icon("star"), String(price)),
       ),
     );
   }

@@ -15,6 +15,8 @@ export interface Observation {
   /** Props (real or disguised, indistinguishable): kind and pose. */
   propKind?: PropKind;
   propYaw?: number;
+  /** Seekers: facing (radians), as drawn on screen. */
+  yaw?: number;
   firstSeenAt: number;
   lastSeenAt: number;
   /** In view at the last refresh. */
@@ -27,18 +29,32 @@ export interface FlawEvent {
   at: number;
 }
 
+/**
+ * An observable clue (D3 "other clues"): a prank on an object in view at the time of the prank, a
+ * visible crumb, a cheese spot seen empty after it was seen occupied, or a change of the HUD's
+ * delivered counter (no position).
+ */
+export interface Clue {
+  kind: "prank" | "crumb" | "cheeseGone" | "delivered";
+  pos: Vec3 | null;
+  at: number;
+}
+
 export type SelfRole = "seeker" | "hider" | "ghost" | "spectator" | "none";
 
 export interface SelfView {
   role: SelfRole;
   pos: Vec3;
   yaw: number;
+  /** Camera pitch (radians, negative looks down); seekers tilt toward what they chase. */
+  pitch?: number;
   posture: Posture;
   carrying: boolean;
   disguised: PropKind | null;
   charges: number;
   swingReadyAt: number;
   heldUntil: number;
+  prankReadyAt: number;
 }
 
 export interface Percept {
@@ -54,18 +70,24 @@ export interface Percept {
   events: FlawEvent[];
   /** Cheese pieces at their home spots that this bot can see (id and position). */
   cheese: { id: string; pos: Vec3 }[];
+  /** Clues observed since the last brain step. */
+  clues: Clue[];
+  /** Map knowledge: objects a ghost can prank (doors, lamps, props). */
+  prankTargets: readonly Vec3[];
 }
 
 /** What a brain wants this tick. The driver plans and walks; actions become client messages. */
 export interface BrainOutput {
   /** Where to go (null: stay). */
   goal: Vec3 | null;
-  /** Stop at the goal crouched. */
-  crouch: boolean;
   /** Facing when standing still (radians). */
   face?: number;
+  /** Camera pitch (radians); absent keeps the current one. */
+  pitch?: number;
   /** Carrier routing (no jumps). */
   carrier?: boolean;
+  /** Jump in place this tick (a seeker checking a high spot swings at the top of a jump). */
+  jump?: boolean;
   actions: BotAction[];
 }
 
@@ -76,7 +98,8 @@ export type BotAction =
   | { t: "takeStart"; piece: string }
   | { t: "takeCommit" }
   | { t: "takeCancel" }
-  | { t: "dropCheese" };
+  | { t: "dropCheese" }
+  | { t: "prank" };
 
 export interface BrainContext {
   difficulty: BotDifficultyRow;

@@ -48,6 +48,22 @@ describe("solo and dev bot rooms (add-solo-bots 1.3, D12)", () => {
     expect(rs.room.players.filter((p) => p.bot).map((p) => p.bot)).toEqual(["bot.name.1", "bot.name.2", "bot.name.3", "bot.name.4"]);
   });
 
+  it("starts a solo room on another shipped level when asked (the ground floor east slice), and on the bot level otherwise", async () => {
+    const res = await createSolo({ solo: { role: "seeker", bots: 3, difficulty: "normal" }, level: "ground-east" });
+    expect(res.status).toBe(200);
+    const { code, hostTicket } = (await res.json()) as { code: string; hostTicket: string };
+    const c = await connect(code);
+    c.send({ t: "join", name: "Me", color: 0, ticket: hostTicket });
+    await c.wait("welcome");
+    await c.wait("phase");
+    const st = await inRoom(code, (r) => ({ level: r.engine.state!.level, phase: r.engine.state!.phase, spawn: r.engine.map.seekerSpawn.pos }));
+    expect(st).toMatchObject({ level: "ground-east", phase: "hiding", spawn: [-4.6, 0, 3] });
+    const bad = await createSolo({ solo: { role: "seeker", bots: 1, difficulty: "normal" }, level: "no-such-level" });
+    const code2 = ((await bad.json()) as { code: string }).code;
+    expect(await inRoom(code2, (r) => r.engine.state!.level)).toBe("kitchen-pilot");
+    c.ws.close();
+  });
+
   it("rejects bad solo bodies and solo rooms when bots are off", async () => {
     expect((await createSolo({ solo: { role: "cat", bots: 3 } })).status).toBe(400);
     expect((await createSolo({ solo: { role: "mouse", bots: 12 } })).status).toBe(400);
@@ -175,4 +191,59 @@ describe("room instrumentation counters (review finding 3)", () => {
     expect(r.t.messages.count - r.m0).toBe(10_050);
     expect(r.t.onTick.count).toBeGreaterThanOrEqual(10_020);
   }, 120_000);
+});
+
+describe("bots in rooms with friends over sockets (add-solo-bots 3.1, 6.1)", () => {
+  async function friendsRoom() {
+    const res = await exports.default.fetch(`${ORIGIN}/api/rooms`, { method: "POST", headers: { Origin: ORIGIN } });
+    const { code, hostTicket } = (await res.json()) as { code: string; hostTicket: string };
+    const host = await connect(code);
+    host.send({ t: "join", name: "Host", color: 0, ticket: hostTicket });
+    await host.wait("welcome");
+    return { code, host };
+  }
+
+  it("the host adds bots, every client sees them with the settings, and a human replaces a bot in a full lobby", async () => {
+    const { code, host } = await friendsRoom();
+    const friend = await connect(code);
+    friend.send({ t: "join", name: "Friend", color: 1 });
+    await friend.wait("welcome");
+    host.send({ t: "setBots", count: 8, difficulty: "easy" });
+    for (let i = 0; i < 200 && (friend.last("roomState")?.room.players.filter((p) => p.bot).length ?? 0) < 8; i++) await new Promise((r) => setTimeout(r, 5));
+    const rs = friend.last("roomState")!;
+    expect(rs.room.players.filter((p) => p.bot)).toHaveLength(8);
+    expect(rs.room.bots).toMatchObject({ available: true, count: 8, max: 8, difficulty: "easy", reservations: 0 });
+    // A bot holds a color, yet the lookup offers only human colors as taken.
+    const look = await exports.default.fetch(`${ORIGIN}/api/rooms/lookup`, { method: "POST", headers: { Origin: ORIGIN, "Content-Type": "application/json" }, body: JSON.stringify({ code }) });
+    expect(((await look.json()) as { takenColors: number[] }).takenColors).toEqual([0, 1]);
+    const third = await connect(code);
+    third.send({ t: "join", name: "Third", color: 2 });
+    await third.wait("welcome");
+    const st = await inRoom(code, (r) => ({ n: r.engine.state!.players.length, bots: r.engine.state!.players.filter((p) => p.bot).length }));
+    expect(st).toEqual({ n: 10, bots: 7 });
+    expect(host.of("notice").some((n) => n.code === "left" && typeof n.params?.bot === "string")).toBe(true);
+    for (const c of [host, friend, third]) c.ws.close();
+  });
+
+  it("rate-limits bot setting spam over the socket", async () => {
+    const { code, host } = await friendsRoom();
+    for (let i = 0; i < 5; i++) host.send({ t: "setBots", count: i + 1 });
+    await host.wait("error");
+    for (let i = 0; i < 100 && host.of("error").length < 4; i++) await new Promise((r) => setTimeout(r, 5));
+    expect(host.of("error").map((e) => e.code)).toEqual(["rate_limited", "rate_limited", "rate_limited", "rate_limited"]);
+    expect(await inRoom(code, (r) => r.engine.state!.players.filter((p) => p.bot).length)).toBe(1);
+    host.ws.close();
+  });
+
+  it("with BOTS_ENABLED off, rooms show no bots and reject bot messages", async () => {
+    const { code, host } = await friendsRoom();
+    await inRoom(code, (r) => {
+      r.engine.botsEnabled = false;
+    });
+    host.send({ t: "setBots", count: 3 });
+    const err = await host.wait("error");
+    expect(err.code).toBe("bots_unavailable");
+    expect(await inRoom(code, (r) => ({ bots: r.engine.state!.players.filter((p) => p.bot).length, view: r.engine.view(r.engine.state!.hostId!, T).bots!.available }))).toEqual({ bots: 0, view: false });
+    host.ws.close();
+  });
 });

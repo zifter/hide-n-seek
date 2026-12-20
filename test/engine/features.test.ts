@@ -128,10 +128,12 @@ describe("ghost pranks in the room", () => {
     h.clear();
     h.send(g, { t: "prank" });
     for (const n of [seeker, b, "late", g]) expect(h.msgs(n, "objectEvent"), n).toHaveLength(1);
+    const target = h.msgs(seeker, "objectEvent")[0]!.id;
     h.advanceBy(4000);
     h.send(g, { t: "prank" });
     expect(h.last(g, "error")).toMatchObject({ code: "prank_cooldown" });
-    expect(h.e.vol.objects.jar1).toBeDefined();
+    // The target is one of the objects near the pantry shelf (drawn from the round seed).
+    expect(h.e.vol.objects[target]).toBeDefined();
   });
 
   it("living players cannot prank; nothing nearby is rejected", () => {
@@ -249,7 +251,7 @@ describe("cheese heist in the room", () => {
     expect(h.s.round!.deliveries).toHaveLength(1);
     expect(h.s.round!.hiders[h.id(b)]!.charges).toBe(1);
     expect(h.last(c, "cheeseEvent")).toMatchObject({ kind: "deliver", delivered: 1 });
-    expect(h.last("late", "notice")).toEqual({ v: 1, t: "notice", code: "deliveredAnon", params: { n: 1, of: 3 } }); // no courier name
+    expect(h.last("late", "notice")).toEqual({ v: 2, t: "notice", code: "deliveredAnon", params: { n: 1, of: 3 } }); // no courier name
   });
 
   it("third delivery: cheese victory", () => {

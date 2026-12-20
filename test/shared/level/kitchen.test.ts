@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 import { KITCHEN_INSTANCES, KITCHEN_PROPS } from "../../../src/shared/level/grandma-house";
 import { KITCHEN_PILOT, KITCHEN_PILOT_LIMITS } from "../../../src/shared/level/kitchen-pilot";
 import { compileLevel, zonesAt } from "../../../src/shared/level/compile";
-import { structuralChecks } from "../../../src/shared/level/validate";
+import { physicsChecks, structuralChecks } from "../../../src/shared/level/validate";
+import { BODY } from "../../../src/shared/constants";
+import { standsAt } from "../../../src/shared/level/freespace";
+import { runMove } from "../../../src/shared/level/walk";
 import { TIER_IDS } from "../../../src/shared/level/types";
 
 describe("kitchen level data (redesign-house-level 1.2)", () => {
@@ -49,5 +52,18 @@ describe("kitchen level data (redesign-house-level 1.2)", () => {
     expect(m.mouseHoles.map((h) => h.id)).toEqual(["hole-kitchen-crack"]);
     expect(m.hiderSpawns.length).toBeGreaterThanOrEqual(9);
     expect(m.level).toEqual({ id: "kitchen-pilot", tier: "S" });
+  });
+
+  it("needs no crouching (remove-crouch): every move is walk, jump or drop, every hide fits the mouse at full height", () => {
+    expect(new Set(KITCHEN_PILOT.nav.moves.map((m) => m.move))).toEqual(new Set(["walk", "jump", "drop"]));
+    const map = compileLevel(KITCHEN_PILOT, "S");
+    for (const s of KITCHEN_PILOT.spots.filter((x) => x.kind === "hide")) {
+      expect(standsAt(map.boxes, BODY.hider, BODY.hider.height, s.pos[0], s.pos[2], s.pos[1]), s.id).toBe(true);
+    }
+    // Under the kitchen table (crouch move before remove-crouch): walked in and out standing.
+    const nodes = new Map(KITCHEN_PILOT.nav.nodes.map((n) => [n.id, n.pos]));
+    expect(runMove(map, "mouse", nodes.get("k_c")!, nodes.get("s:h-kitchen-1")!, { move: "walk" }).ok).toBe(true);
+    expect(runMove(map, "mouse", nodes.get("s:h-kitchen-1")!, nodes.get("k_c")!, { move: "walk" }).ok).toBe(true);
+    expect(physicsChecks(KITCHEN_PILOT, "S", map)).toEqual([]);
   });
 });

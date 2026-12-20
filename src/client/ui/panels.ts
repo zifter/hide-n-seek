@@ -1,6 +1,6 @@
 // Lobby, results, pause and connection panels (game-rooms, round-lifecycle, realtime-sync).
 import { ROOM } from "../../shared/constants";
-import type { RoomView } from "../../shared/protocol";
+import type { ClientMsg, RoomView } from "../../shared/protocol";
 import type { Outcome } from "../../shared/state";
 import { LANGS, getLang, setLang, t, type MessageKey } from "../i18n";
 import type { ConnState } from "../net/socket";
@@ -16,6 +16,54 @@ export function displayName(p: { name: string; bot?: string } | undefined, fallb
   return p.bot ? t(p.bot as MessageKey) : p.name;
 }
 
+/**
+ * Host room controls (add-solo-bots D11, D12), the same in the lobby and on the results screen:
+ * number of bots within capacity, difficulty, who seeks and whether bots seek. Only the host sees
+ * them, and only when the room can have bots. A request the server rejects leaves the shown value
+ * as the next room state says.
+ */
+export function botControls(room: RoomView, send: (msg: ClientMsg) => void): HTMLElement | null {
+  const b = room.bots;
+  const isHost = room.players.find((p) => p.id === room.self.id)?.host ?? false;
+  if (!b || !b.available || !isHost) return null;
+  const choice = (on: boolean, key: MessageKey, msg: ClientMsg) =>
+    h("button", { type: "button", class: `choice${on ? " on" : ""}`, "aria-pressed": on ? "true" : "false", text: t(key), onclick: () => send(msg) });
+  const canAdd = b.count < b.max && b.reservations === 0;
+  const seekBox = h("input", { type: "checkbox", ...(b.botsSeek ? { checked: true } : {}) }) as HTMLInputElement;
+  seekBox.addEventListener("change", () => send({ v: 2, t: "setSeekerMode", mode: b.seekerMode, botsSeek: seekBox.checked }));
+  return h(
+    "div",
+    { class: "panel-section bots" },
+    h("h3", { text: t("bots.title") }),
+    h(
+      "div",
+      { class: "row stepper" },
+      h("button", { type: "button", "aria-label": t("bots.remove"), disabled: b.count <= 0, text: "−", onclick: () => send({ v: 2, t: "setBots", count: b.count - 1 }) }),
+      h("span", { class: "count", text: t("bots.count", { n: b.count }) }),
+      h("button", { type: "button", "aria-label": t("bots.add"), disabled: !canAdd, text: "+", onclick: () => send({ v: 2, t: "setBots", count: b.count + 1 }) }),
+    ),
+    b.reservations > 0 ? h("p", { class: "note", text: t("bots.reserved") }) : null,
+    h(
+      "div",
+      { class: "row" },
+      choice(b.difficulty === "easy", "bots.easy", { v: 2, t: "setBots", difficulty: "easy" }),
+      choice(b.difficulty === "normal", "bots.normal", { v: 2, t: "setBots", difficulty: "normal" }),
+      choice(b.difficulty === "hard", "bots.hard", { v: 2, t: "setBots", difficulty: "hard" }),
+    ),
+    h("span", { class: "muted", text: t("bots.whoSeeks") }),
+    h(
+      "div",
+      { class: "row" },
+      choice(b.seekerMode === "rotate", "bots.rotate", { v: 2, t: "setSeekerMode", mode: "rotate" }),
+      choice(b.seekerMode === "me", "bots.me", { v: 2, t: "setSeekerMode", mode: "me" }),
+      choice(b.seekerMode === "notMe", "bots.notMe", { v: 2, t: "setSeekerMode", mode: "notMe" }),
+    ),
+    // "Bots seek too" matters in take turns and in "never me" (D9: no bot seeks unless allowed); only
+    // "always me" makes it moot.
+    b.seekerMode !== "me" ? h("label", { class: "row bots-seek" }, seekBox, h("span", { text: t("bots.botsSeek") })) : null,
+  );
+}
+
 export function playerList(room: RoomView, scores = false): HTMLElement {
   const ul = h("ul", { class: "players" });
   for (const p of room.players) {
@@ -26,6 +74,8 @@ export function playerList(room: RoomView, scores = false): HTMLElement {
         h("span", { class: "dot", style: `background:${colorHex(PALETTE[p.color] ?? 0xffffff)}` }),
         h("span", { class: "pname", text: displayName(p) }),
         p.bot ? h("span", { class: "badge bot", text: t("bot.badge") }) : null,
+        p.leaving ? h("span", { class: "badge", text: t("bot.leaving") }) : null,
+        p.waiting ? h("span", { class: "badge", text: t("bot.waiting") }) : null,
         p.id === room.self.id ? h("span", { class: "badge", text: t("lobby.you") }) : null,
         p.host ? h("span", { class: "badge host", text: t("lobby.host") }) : null,
         p.leader ? h("span", { class: "badge", text: t("lobby.leader") }) : null,

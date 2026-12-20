@@ -79,14 +79,22 @@ describe("touch input layer", () => {
     expect(consume(input).edges.size).toBe(0);
   });
 
-  it("toggle crouch keeps crouching until tapped again", () => {
-    settings.toggleCrouch = true;
-    ptr("pointerdown", 7, 0, 0, btn("crouch"));
-    ptr("pointerup", 7, 0, 0, btn("crouch"));
-    expect(input.crouch).toBe(true);
-    ptr("pointerdown", 8, 0, 0, btn("crouch"));
-    ptr("pointerup", 8, 0, 0, btn("crouch"));
-    expect(input.crouch).toBe(false);
+  it("there is no crouch button for any role, and the setting is gone (remove-crouch)", () => {
+    for (const role of ["seeker", "hider", "ghost", "spectator", "none"] as const) {
+      touch.setRole(role);
+      expect(touch.el.querySelector('[data-act="crouch"]')).toBeNull();
+    }
+    touch.setRole("hider");
+    const shown = [...touch.el.querySelectorAll<HTMLElement>(".tbtn")].filter((b) => !b.hidden).map((b) => b.dataset.act).sort();
+    expect(shown).toEqual(["cheese", "jump", "pause", "transform"]);
+    touch.setRole("seeker");
+    expect([...touch.el.querySelectorAll<HTMLElement>(".tbtn")].filter((b) => !b.hidden).map((b) => b.dataset.act).sort()).toEqual(["jump", "net", "pause"]);
+    expect("crouch" in input).toBe(false);
+    expect("toggleCrouch" in DEFAULT_SETTINGS).toBe(false);
+    const legacy = { getItem: () => JSON.stringify({ invertY: true, toggleCrouch: true }) };
+    const loaded = loadSettings(legacy);
+    expect(loaded.invertY).toBe(true);
+    expect("toggleCrouch" in loaded).toBe(false);
   });
 
   it("a swipe on the item button never uses an item; a tap does", () => {

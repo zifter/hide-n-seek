@@ -19,7 +19,21 @@ setReduceMotion(app.settings.reduceMotion);
 app.route();
 
 // Development-only hook for scripted browser checks (never in production builds).
-if (import.meta.env.DEV) (window as unknown as { __nooks: App }).__nooks = app;
+if (import.meta.env.DEV) {
+  const w = window as unknown as { __nooks: App & { botDebug?: (on: boolean) => Promise<void> } };
+  w.__nooks = app;
+  // Bot debug overlay (add-solo-bots 5.2): paths, percepts and brain state per bot.
+  let stop: (() => void) | null = null;
+  w.__nooks.botDebug = async (on: boolean) => {
+    stop?.();
+    stop = null;
+    if (!on) return;
+    const { startBotDebug } = await import("./dev/bot-debug");
+    // The room session's private room view and game (dev-only access).
+    const cur = () => app.current as unknown as { room: { code: string } | null; game: { parts: { scene: import("three").Scene } } | null } | null;
+    stop = startBotDebug(() => cur()?.room?.code ?? null, () => cur()?.game?.parts.scene ?? null);
+  };
+}
 // Read-only measurement probe, only with the debug flag, also in production (redesign-game-ui D14).
 if (debug.enabled) {
   (window as unknown as { __nooksDebug: object }).__nooksDebug = Object.freeze({

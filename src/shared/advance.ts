@@ -90,13 +90,18 @@ function applyGrace(state: RoomState, id: string, at: number, events: AdvanceEve
     }
   }
   state.players.splice(idx, 1);
+  // A waiting human's reservation is released when their grace expires before the round ends: the
+  // bot stays (D11). If the round already ended earlier in this batch, the bot's place was given
+  // at that end: the reservation stays and the engine removes the bot with the round end.
+  if (isActive(state.phase) && state.round) for (const b of state.players) if (b.bot?.reservedBy === id) delete b.bot.reservedBy;
   events.push({ type: "left", id, name: p.name, at });
   if (state.hostId === id) {
     state.hostId = successor(state);
     events.push({ type: "host", id: state.hostId });
   }
-  // The last human left: bots never keep a room alive (add-solo-bots D8, minimal pilot rule:
-  // the bots leave with no scores, the room waits empty and expires).
+  // The last human left: bots never keep a room alive (add-solo-bots D8, "no humans left"): the
+  // round ends at this expiry with no winner and no points for anyone, staged cheese points are
+  // dropped with the round, the bots leave, and the empty room waits in the lobby and expires.
   if (state.players.length && state.players.every((x) => x.bot)) {
     state.players = [];
     if (state.round) events.push({ type: "roundEnd", outcome: "none", at });

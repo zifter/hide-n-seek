@@ -2,7 +2,7 @@
 // module"). Times are in milliseconds, distances in meters, angles in degrees unless named *Rad.
 // Score values are provisional and tuned after playtests (design D19).
 
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 2;
 
 // ---- Rooms ---------------------------------------------------------------------------------
 export const ROOM = {
@@ -27,8 +27,11 @@ export const PALETTE = [
 // ---- Rounds --------------------------------------------------------------------------------
 export const ROUND = {
   hidingMs: 30_000,
-  /** Seeking length by player count in the round (seeker + hiders), design D19. */
-  seekingMsByPlayers: { 2: 100_000, 3: 100_000, 4: 110_000, 5: 125_000, 6: 145_000, 7: 160_000, 8: 175_000, 9: 195_000, 10: 210_000 } as Record<number, number>,
+  /**
+   * Seeking length by house size (redesign-house-level D4; owner decision 2026-12-19): S for 2-5
+   * players in the round, M for 6-8, and L or LG (alternating) for 9-10.
+   */
+  seekingMsBySize: { S: 120_000, M: 150_000, L: 200_000 } as const,
   checkpointMs: 5_000,
   /** A checkpoint up to this old is used after a cold restart; older aborts the round. */
   checkpointMaxAgeMs: 15_000,
@@ -37,9 +40,10 @@ export const ROUND = {
   attachmentIntervalMs: 1_000,
 } as const;
 
+/** Seeking length for the players in the round (seeker + hiders): 120 s, 150 s or 200 s by house size. */
 export function seekingMsFor(playersInRound: number): number {
   const n = Math.max(2, Math.min(10, Math.floor(playersInRound)));
-  return ROUND.seekingMsByPlayers[n]!;
+  return n <= 5 ? ROUND.seekingMsBySize.S : n <= 8 ? ROUND.seekingMsBySize.M : ROUND.seekingMsBySize.L;
 }
 
 export const SCORE = {
@@ -57,18 +61,16 @@ export const SCORE = {
 export interface BodyDims {
   radius: number;
   height: number;
-  crouchHeight: number;
 }
 
 export const BODY = {
-  hider: { radius: 0.16, height: 0.36, crouchHeight: 0.22 } satisfies BodyDims,
-  seeker: { radius: 0.25, height: 1.0, crouchHeight: 0.6 } satisfies BodyDims,
+  hider: { radius: 0.16, height: 0.36 } satisfies BodyDims,
+  seeker: { radius: 0.25, height: 1.0 } satisfies BodyDims,
   ghostRadius: 0.2,
 } as const;
 
 export const MOVE = {
   walkSpeed: 3.0,
-  crouchSpeed: 1.6,
   gravity: 15,
   jumpSpeed: 4.6,
   stepUp: 0.3,
@@ -82,7 +84,8 @@ export const MOVE = {
   uploadIntervalMs: 100,
 } as const;
 
-export const Posture = { standing: 0, crouching: 1, airborne: 2 } as const;
+/** Wire values; 1 was "crouching" before remove-crouch and is never sent any more. */
+export const Posture = { standing: 0, airborne: 2 } as const;
 export type Posture = (typeof Posture)[keyof typeof Posture];
 
 // ---- Net (seeker-tagging, design D6) -----------------------------------------------------------
@@ -217,14 +220,25 @@ export interface BotDifficultyRow {
   misplacedNoticePerS: number;
   fleeDistance: number;
   calmBeforeCheeseMs: number;
+  /**
+   * Mouse spot choice (D6): `nearest5` random of the nearest 5, mostly `obvious`; `exposure`
+   * weighted by exposure, any quality; `best` best free by exposure and distance, preferring
+   * `clever` and `risky`.
+   */
+  spotChoice: "nearest5" | "exposure" | "best";
+  /** Seeker search style: chance to sweep the net at a checked spot (else it only looks), and how long it lingers there. */
+  sweepChance: number;
+  lingerMs: number;
+  /** Seeker search order: obvious spots first, any, or clever spots first. */
+  searchOrder: "obvious" | "any" | "clever";
 }
 
 export const BOTS = {
   maxBots: 9,
   difficulty: {
-    easy: { reactionMs: 900, viewRange: 8, aimErrorDeg: 20, checkedSpotMemoryMs: 20_000, wobbleNotice: 0.1, misplacedNoticePerS: 0.02, fleeDistance: 3, calmBeforeCheeseMs: 40_000 },
-    normal: { reactionMs: 500, viewRange: 12, aimErrorDeg: 10, checkedSpotMemoryMs: 45_000, wobbleNotice: 0.35, misplacedNoticePerS: 0.06, fleeDistance: 5, calmBeforeCheeseMs: 25_000 },
-    hard: { reactionMs: 250, viewRange: 16, aimErrorDeg: 4, checkedSpotMemoryMs: 90_000, wobbleNotice: 0.7, misplacedNoticePerS: 0.12, fleeDistance: 7, calmBeforeCheeseMs: 12_000 },
+    easy: { reactionMs: 900, viewRange: 8, aimErrorDeg: 20, checkedSpotMemoryMs: 20_000, wobbleNotice: 0.1, misplacedNoticePerS: 0.02, fleeDistance: 3, calmBeforeCheeseMs: 40_000, spotChoice: "nearest5", sweepChance: 0.45, lingerMs: 2_000, searchOrder: "obvious" },
+    normal: { reactionMs: 500, viewRange: 12, aimErrorDeg: 10, checkedSpotMemoryMs: 45_000, wobbleNotice: 0.35, misplacedNoticePerS: 0.06, fleeDistance: 5, calmBeforeCheeseMs: 25_000, spotChoice: "exposure", sweepChance: 0.8, lingerMs: 1_100, searchOrder: "any" },
+    hard: { reactionMs: 250, viewRange: 16, aimErrorDeg: 4, checkedSpotMemoryMs: 90_000, wobbleNotice: 0.7, misplacedNoticePerS: 0.12, fleeDistance: 7, calmBeforeCheeseMs: 12_000, spotChoice: "best", sweepChance: 1, lingerMs: 700, searchOrder: "clever" },
   } as Record<"easy" | "normal" | "hard", BotDifficultyRow>,
   /** D5 caps. */
   astarExpansions: 2_000,
@@ -238,13 +252,20 @@ export const BOTS = {
   stuckFailures: 3,
   blockedMoveMs: 10_000,
   maxReservations: 3,
+  /** D12 throttles: host bot messages share the profile change interval; roster changes per minute. */
+  settingIntervalMs: 2_000,
+  rosterChangesPerMinute: 10,
+  /** Ghost bots (D6, bot-players "Ghost bots"): never within 1 m of a hiding hider for more than 2 s. */
+  ghostHiderClearM: 1,
+  ghostHiderMaxMs: 2_000,
+  /** A ghost pranks near the seeker: it hovers this far from the seeker's last seen place. */
+  ghostSeekerDistM: 3,
   /** D3 perception. */
   minProjectedPx: 6,
   referenceHeightPx: 720,
   trackMatchM: 1,
   trackDropMs: 500,
   mouseFreeLookRange: 15,
-  crouchedSizeFactor: 0.7,
   /** Seeker first-person camera (matches the client camera). */
   cameraFovDeg: 70,
   eyeFraction: 0.9,

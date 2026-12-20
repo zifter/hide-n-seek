@@ -11,11 +11,11 @@ function kitchenRoom() {
   const e = new RoomEngine({ random: mulberry32(9) });
   e.create("FLAW", T0, "th", { level: "kitchen-pilot" });
   const ids = ["a", "b", "c"].map((n, i) => {
-    const r = e.join(T0, { v: 1, t: "join", name: n, color: i }, `tok-${n}`, i === 0 ? "th" : null);
+    const r = e.join(T0, { v: 2, t: "join", name: n, color: i }, `tok-${n}`, i === 0 ? "th" : null);
     if (!r.ok) throw new Error("join");
     return r.playerId;
   });
-  e.handle(T0, ids[0]!, { v: 1, t: "start" });
+  e.handle(T0, ids[0]!, { v: 2, t: "start" });
   e.drain();
   const s = e.state!;
   const seeker = s.round!.seekerId;
@@ -28,7 +28,7 @@ describe("per-disguise flaw seed and variant (add-solo-bots 1.4, rich-house-art 
     const { e, seeker, hider } = kitchenRoom();
     // Next to the breakfast mug on the table (variant a).
     e.vol.pos[hider]!.pos = [-5.25, 0.75, -4.5];
-    e.handle(T0 + 100, hider, { v: 1, t: "disguise" });
+    e.handle(T0 + 100, hider, { v: 2, t: "disguise" });
     const d = e.state!.round!.hiders[hider]!.disguise!;
     expect(d.prop).toBe("mug");
     expect(d.variant).toBe("a");
@@ -42,10 +42,10 @@ describe("per-disguise flaw seed and variant (add-solo-bots 1.4, rich-house-art 
 
   it("does not send the seed to recipients who do not render the disguise (restricted spectators)", () => {
     const { e, hider } = kitchenRoom();
-    const late = e.join(T0 + 50, { v: 1, t: "join", name: "late", color: 5 }, "tok-late", null);
+    const late = e.join(T0 + 50, { v: 2, t: "join", name: "late", color: 5 }, "tok-late", null);
     expect(late.ok).toBe(true);
     e.vol.pos[hider]!.pos = [-5.25, 0.75, -4.5];
-    e.handle(T0 + 100, hider, { v: 1, t: "disguise" });
+    e.handle(T0 + 100, hider, { v: 2, t: "disguise" });
     const spectatorView = viewPlayers(e.state!, e.vol, late.ok ? late.playerId : "", T0 + 200);
     expect(spectatorView.find((p) => p[0] === hider)).toBeUndefined();
     expect(JSON.stringify(spectatorView)).not.toContain(String(e.state!.round!.hiders[hider]!.disguise!.flaw));
@@ -56,7 +56,7 @@ describe("per-disguise flaw seed and variant (add-solo-bots 1.4, rich-house-art 
     const b = kitchenRoom();
     for (const r of [a, b]) {
       r.e.vol.pos[r.hider]!.pos = [-5.25, 0.75, -4.5];
-      r.e.handle(T0 + 100, r.hider, { v: 1, t: "disguise" });
+      r.e.handle(T0 + 100, r.hider, { v: 2, t: "disguise" });
     }
     expect(a.e.state!.round!.hiders[a.hider]!.disguise!.flaw).toBe(b.e.state!.round!.hiders[b.hider]!.disguise!.flaw);
     const seeds = new Set([flawSeed(7, "p1", 100), flawSeed(7, "p1", 101), flawSeed(7, "p2", 100), flawSeed(8, "p1", 100)]);

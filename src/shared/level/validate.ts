@@ -5,7 +5,7 @@
 // - level rules on exact free space (catchability for three hider bodies, the 0.20 / 0.45
 //   clearance rule, carry routes, traversal budget): CI.
 // Pure; the CI script `npm run level:check` runs everything and writes the contract stamp.
-import { BODY, CHEESE, PROP_KINDS, PROP_SIZE, Posture, type BodyDims } from "../constants";
+import { BODY, CHEESE, PROP_KINDS, PROP_SIZE, type BodyDims } from "../constants";
 import { DISGUISED_DIMS, propAabb, boxesOverlap } from "../disguise";
 import { capsuleSamples, propSamples, sweep, type SweepTarget } from "../los";
 import type { Box, GameMap, Vec3 } from "../map";
@@ -203,12 +203,10 @@ export function physicsChecks(def: LevelDef, tier: TierId, map: GameMap, timings
     const n = byId.get(id)!;
     const touching = moves.filter((m) => m.from === id || m.to === id);
     const bodies = new Set(touching.flatMap((m) => m.bodies));
-    const crouchOnly = touching.length > 0 && touching.every((m) => m.move === "crouch");
     for (const b of bodies) {
       const dims = dimsOf(b);
-      const h = crouchOnly ? dims.crouchHeight : dims.height;
-      const s = settle(map, dims, n.pos, crouchOnly);
-      if (!standsAt(map.boxes, dims, h, n.pos[0], n.pos[2], s.pos[1]) || Math.abs(s.pos[1] - n.pos[1]) > 0.05) {
+      const s = settle(map, dims, n.pos);
+      if (!standsAt(map.boxes, dims, dims.height, n.pos[0], n.pos[2], s.pos[1]) || Math.abs(s.pos[1] - n.pos[1]) > 0.05) {
         out.push({ check: "nodes", tier, message: `node ${id}: a ${b} body does not stand there (settles at y ${s.pos[1].toFixed(2)})` });
       }
     }
@@ -225,10 +223,10 @@ export function physicsChecks(def: LevelDef, tier: TierId, map: GameMap, timings
       }
     }
   }
-  // Hide spots fit a crouched mouse; spawns fit their bodies.
+  // Hide spots fit the mouse body (there is no crouching: remove-crouch); spawns fit their bodies.
   const open = new Set(openZones(def, tier).map((z) => z.id));
   for (const s of def.spots.filter((x) => open.has(x.zone))) {
-    if (s.kind === "hide" && !standsAt(map.boxes, BODY.hider, BODY.hider.crouchHeight, s.pos[0], s.pos[2], s.pos[1])) out.push({ check: "spots", tier, message: `hide spot ${s.id}: a crouched mouse does not fit there` });
+    if (s.kind === "hide" && !standsAt(map.boxes, BODY.hider, BODY.hider.height, s.pos[0], s.pos[2], s.pos[1])) out.push({ check: "spots", tier, message: `hide spot ${s.id}: a mouse does not fit there` });
     if (s.kind === "hiderSpawn" && !standsAt(map.boxes, BODY.hider, BODY.hider.height, s.pos[0], s.pos[2], s.pos[1])) out.push({ check: "spots", tier, message: `hider spawn ${s.id}: a mouse does not stand there` });
     if (s.kind === "seekerSpawn" && !standsAt(map.boxes, BODY.seeker, BODY.seeker.height, s.pos[0], s.pos[2], s.pos[1])) out.push({ check: "spots", tier, message: `seeker spawn ${s.id}: the seeker does not stand there` });
   }
@@ -238,7 +236,7 @@ export function physicsChecks(def: LevelDef, tier: TierId, map: GameMap, timings
 // ---- Level rules on exact free space (CI) --------------------------------------------------------
 
 export interface RuleMetrics {
-  cells: { mouseStanding: number; mouseCrouched: number; seekerStanding: number; seekerCrouched: number };
+  cells: { mouse: number; seeker: number };
   hiderSamples: number;
   seekerSamples: number;
   sweepsTested: number;
@@ -248,7 +246,7 @@ export interface RuleMetrics {
 
 interface HiderSample {
   pos: Vec3;
-  body: "standing" | "crouched" | `prop:${string}`;
+  body: "mouse" | `prop:${string}`;
   /** Disguise yaw (radians) for prop bodies. */
   yaw?: number;
 }
@@ -256,19 +254,14 @@ interface HiderSample {
 /** Disguise yaws swept for catchability: every 45 degrees (a box repeats after 180). */
 export const DISGUISE_YAWS = [0, Math.PI / 4, Math.PI / 2, (3 * Math.PI) / 4];
 
-/** Reachable cells of a body (crouched space) from start points, plus the standing samples inside them. */
+/** Reachable cells of a body (its one height: there is no crouching) from start points. */
 function reachableSpace(map: GameMap, dims: BodyDims, starts: Vec3[], maxRise: number, gap: number) {
-  const crouched = freeSpace(map, dims, dims.crouchHeight);
-  const standing = freeSpace(map, dims, dims.height);
-  const cIdx = new CellIndex(crouched.cells);
-  const adj = adjacency(crouched, gap);
+  const space = freeSpace(map, dims, dims.height);
+  const cIdx = new CellIndex(space.cells);
+  const adj = adjacency(space, gap);
   const startCells = starts.map((p) => cIdx.at([p[0], p[1], p[2]])?.id).filter((x): x is number => x !== undefined);
-  const reach = reachable(crouched, adj, startCells, maxRise);
-  const inReach = (p: Vec3) => {
-    const c = cIdx.at(p);
-    return !!c && reach.has(c.id);
-  };
-  return { crouched, standing, cIdx, adj, reach, inReach, startCells };
+  const reach = reachable(space, adj, startCells, maxRise);
+  return { space, cIdx, adj, reach, startCells };
 }
 
 export function levelRules(def: LevelDef, tier: TierId, map: GameMap, limits: LevelLimits = FULL_LEVEL_LIMITS): { issues: Issue[]; metrics: RuleMetrics } {
@@ -278,14 +271,13 @@ export function levelRules(def: LevelDef, tier: TierId, map: GameMap, limits: Le
   const hiderStarts = spots.filter((s) => s.kind === "hiderSpawn").map((s) => s.pos);
   const seekerStart = spots.filter((s) => s.kind === "seekerSpawn").map((s) => s.pos);
 
-  // Hiders: crouched-body reach from the hider spawns with the generous mouse reach.
+  // Hiders: mouse-body reach from the hider spawns with the generous mouse reach.
   const mouse = reachableSpace(map, BODY.hider, hiderStarts, MOUSE_REACH.rise, MOUSE_REACH.gap);
   const seeker = reachableSpace(map, BODY.seeker, seekerStart, SEEKER_HOP, 0);
 
   const hiderSamples: HiderSample[] = [];
-  for (const c of mouse.crouched.cells) if (mouse.reach.has(c.id)) for (const p of c.samples) hiderSamples.push({ pos: p, body: "crouched" });
-  for (const c of mouse.standing.cells) for (const p of c.samples) if (mouse.inReach(p)) hiderSamples.push({ pos: p, body: "standing" });
-  // Disguised hiders move with the crouched body; the net tests the prop box.
+  for (const c of mouse.space.cells) if (mouse.reach.has(c.id)) for (const p of c.samples) hiderSamples.push({ pos: p, body: "mouse" });
+  // Disguised hiders move with the mouse body; the net tests the prop box.
   const propBoxesBlocked = (kind: (typeof PROP_KINDS)[number], p: Vec3, yaw: number) => {
     const b = propAabb(kind, p, yaw);
     const shrunk: Box = { tag: b.tag, min: [b.min[0] + 1e-3, b.min[1] + 1e-3, b.min[2] + 1e-3], max: [b.max[0] - 1e-3, b.max[1] - 1e-3, b.max[2] - 1e-3] };
@@ -293,7 +285,7 @@ export function levelRules(def: LevelDef, tier: TierId, map: GameMap, limits: Le
   };
   // Every legal disguise pose: each free sample of the cell (centre and inset corners) at every
   // swept yaw where the prop box does not overlap a collider.
-  for (const c of mouse.crouched.cells) {
+  for (const c of mouse.space.cells) {
     if (!mouse.reach.has(c.id)) continue;
     for (const kind of PROP_KINDS) {
       for (const p of c.samples) {
@@ -315,9 +307,8 @@ export function levelRules(def: LevelDef, tier: TierId, map: GameMap, limits: Le
     hiderSamples.length = 0;
     for (const k of kept) hiderSamples.push(k);
   }
-  const seekerSamples: { pos: Vec3; posture: Posture }[] = [];
-  for (const c of seeker.crouched.cells) if (seeker.reach.has(c.id)) for (const p of c.samples) seekerSamples.push({ pos: p, posture: Posture.crouching });
-  for (const c of seeker.standing.cells) for (const p of c.samples) if (seeker.inReach(p)) seekerSamples.push({ pos: p, posture: Posture.standing });
+  const seekerSamples: { pos: Vec3 }[] = [];
+  for (const c of seeker.space.cells) if (seeker.reach.has(c.id)) for (const p of c.samples) seekerSamples.push({ pos: p });
   // Spatial hash of seeker samples (0.5 m).
   const buckets = new Map<string, number[]>();
   seekerSamples.forEach((s, i) => {
@@ -330,7 +321,7 @@ export function levelRules(def: LevelDef, tier: TierId, map: GameMap, limits: Le
   const reach = 2.1;
   for (const hs of hiderSamples) {
     const isProp = hs.body.startsWith("prop:");
-    const h = hs.body === "standing" ? BODY.hider.height : DISGUISED_DIMS.height;
+    const h = hs.body === "mouse" ? BODY.hider.height : DISGUISED_DIMS.height;
     const kind = isProp ? (hs.body.slice(5) as (typeof PROP_KINDS)[number]) : null;
     const topY = hs.pos[1] + (kind ? PROP_SIZE[kind][1] : h);
     // Search seeker positions in rings of 0.5 m buckets outward; stop at the first catch.
@@ -360,7 +351,7 @@ export function levelRules(def: LevelDef, tier: TierId, map: GameMap, limits: Le
         const yaw = Math.hypot(dx, dz) < 1e-6 ? 0 : Math.atan2(-dx, -dz);
         const target: SweepTarget = { id: "h", samples: kind ? propSamples(hs.pos, kind, hs.yaw ?? 0) : capsuleSamples(hs.pos, BODY.hider.radius, h, sp.pos) };
         sweepsTested++;
-        if (sweep({ pos: sp.pos, yaw, dims: BODY.seeker, posture: sp.posture }, [target], colliders).length) {
+        if (sweep({ pos: sp.pos, yaw, dims: BODY.seeker }, [target], colliders).length) {
           caught = true;
           break;
         }
@@ -378,7 +369,7 @@ export function levelRules(def: LevelDef, tier: TierId, map: GameMap, limits: Le
 
   // Clearance rule: gaps of 0.21-0.44 m only where every point under them is within 0.6 m of an open edge.
   {
-    const cells = mouse.crouched.cells;
+    const cells = mouse.space.cells;
     const covered = (c: (typeof cells)[number]) => {
       const cx = (c.x0 + c.x1) / 2;
       const cz = (c.z0 + c.z1) / 2;
@@ -395,7 +386,7 @@ export function levelRules(def: LevelDef, tier: TierId, map: GameMap, limits: Le
       else sources.set(c.id, 0);
     }
     if (cov.size) {
-      const d = shortest(mouse.crouched, mouse.adj, sources, (rise) => Math.abs(rise) < 1e-6);
+      const d = shortest(mouse.space, mouse.adj, sources, (rise) => Math.abs(rise) < 1e-6);
       const deep = [...cov].filter((id) => d[id]! > CLEARANCE.maxDepth);
       if (deep.length) {
         const c = cells[deep[0]!]!;
@@ -406,24 +397,24 @@ export function levelRules(def: LevelDef, tier: TierId, map: GameMap, limits: Le
 
   // Traversal budget: every hide and cheese spot is reachable with rises of at most 0.55 m.
   {
-    const strict = reachable(mouse.crouched, mouse.adj, mouse.startCells, MAX_REQUIRED_RISE);
+    const strict = reachable(mouse.space, mouse.adj, mouse.startCells, MAX_REQUIRED_RISE);
     for (const s of spots.filter((x) => x.kind === "hide" || x.kind === "cheese")) {
       // A cheese spot is reached when any legal pickup position is.
-      const cellsNear = s.kind === "hide" ? [mouse.cIdx.at(s.pos)].filter(Boolean) : mouse.crouched.cells.filter((c) => c.samples.some((p) => dist3(p, s.pos) <= CHEESE.pickupRange));
+      const cellsNear = s.kind === "hide" ? [mouse.cIdx.at(s.pos)].filter(Boolean) : mouse.space.cells.filter((c) => c.samples.some((p) => dist3(p, s.pos) <= CHEESE.pickupRange));
       if (!cellsNear.some((c) => strict.has(c!.id))) issues.push({ check: "traversal", tier, message: `${s.id} needs a rise above ${MAX_REQUIRED_RISE} m` });
     }
   }
 
-  // Carry routes (D6): the carrier graph has only physics-verified moves (walk, crouch, step up
+  // Carry routes (D6): the carrier graph has only physics-verified moves (walk, step up
   // at most 0.3 m, drop). Distances to each hole are searched backwards from the hole, so every
   // legal pickup position is checked on its own, and every cell a carrier can reach from a pickup
   // (every edge it may drop from) must still reach a hole: nothing strands a carrier.
   const carry: RuleMetrics["carry"] = {};
   {
     const holes = spots.filter((s) => s.kind === "hole");
-    const fs: FreeSpace = mouse.crouched;
+    const fs: FreeSpace = mouse.space;
     const carrierAdj = carrierAdjacency(map, fs, (from, to) => {
-      const r = runMove(map, "mouse", from, to, { move: "crouch", carrier: true }, 2);
+      const r = runMove(map, "mouse", from, to, { move: "walk", carrier: true }, 2);
       let length = 0;
       for (let i = 1; i < r.trace.length; i++) length += Math.hypot(r.trace[i]![0] - r.trace[i - 1]![0], r.trace[i]![2] - r.trace[i - 1]![2]);
       return { end: r.end, length };
@@ -500,7 +491,7 @@ export function levelRules(def: LevelDef, tier: TierId, map: GameMap, limits: Le
   return {
     issues,
     metrics: {
-      cells: { mouseStanding: mouse.standing.cells.length, mouseCrouched: mouse.crouched.cells.length, seekerStanding: seeker.standing.cells.length, seekerCrouched: seeker.crouched.cells.length },
+      cells: { mouse: mouse.space.cells.length, seeker: seeker.space.cells.length },
       hiderSamples: hiderSamples.length,
       seekerSamples: seekerSamples.length,
       sweepsTested,

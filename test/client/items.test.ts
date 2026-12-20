@@ -24,8 +24,8 @@ function fakeGame(now: { t: number }) {
   };
   return { g: g as unknown as Game, scene };
 }
-const reveal = (ids: string[], until: number): ServerMsg => ({ v: 1, t: "reveal", ids, pos: ids.map((_, i) => [i, 0, 0]), until });
-const welcome = { v: 1, t: "welcome", you: { id: "s", token: "" }, now: 0, room: {} as never, seed: null, objects: [], cheese: [], traps: [] } as ServerMsg;
+const reveal = (ids: string[], until: number): ServerMsg => ({ v: 2, t: "reveal", ids, pos: ids.map((_, i) => [i, 0, 0]), until });
+const welcome = { v: 2, t: "welcome", you: { id: "s", token: "" }, now: 0, room: {} as never, seed: null, objects: [], cheese: [], traps: [] } as ServerMsg;
 
 describe("seeker item effects (review)", () => {
   it("reveal silhouettes are tracked by hider id: a second reveal replaces, not duplicates", () => {
@@ -48,12 +48,12 @@ describe("seeker item effects (review)", () => {
     const p = new ItemsPlugin();
     p.attach(g);
     const before = scene.children.length;
-    p.message({ v: 1, t: "itemEvent", kind: "popperThrown", id: "p1", pos: [0, 1, 0], to: [0, 0, -5], at: 0, landAt: 600 });
+    p.message({ v: 2, t: "itemEvent", kind: "popperThrown", id: "p1", pos: [0, 1, 0], to: [0, 0, -5], at: 0, landAt: 600 });
     p.message(reveal(["h1"], 99_999));
     expect(scene.children.length - before).toBe(2);
     p.message(welcome);
     expect(scene.children.length - before).toBe(0);
-    p.message({ v: 1, t: "itemEvent", kind: "popperThrown", id: "p2", pos: [0, 1, 0], to: [0, 0, -5], at: 0, landAt: 600 });
+    p.message({ v: 2, t: "itemEvent", kind: "popperThrown", id: "p2", pos: [0, 1, 0], to: [0, 0, -5], at: 0, landAt: 600 });
     now.t = 10_000;
     p.frame(0.016, new Set(), null);
     expect(scene.children.length - before).toBe(0);

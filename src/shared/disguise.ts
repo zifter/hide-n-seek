@@ -1,5 +1,5 @@
 // Hider disguise rules (hider-disguise, design D15). Pure; the room server is authoritative.
-import { BODY, DISGUISE, PROP_SIZE, type PropKind } from "./constants";
+import { BODY, DISGUISE, PROP_SIZE, type BodyDims, type PropKind } from "./constants";
 import type { Box, GameMap, PropInstance, Vec3 } from "./map";
 import { propSamples } from "./los";
 import type { DisguiseState, HiderRound } from "./state";
@@ -120,8 +120,8 @@ export function settleDisguises(hiders: Record<string, HiderRound>, now: number)
   return out;
 }
 
-/** Disguised movement collides as a crouched mouse (clearance rule). */
-export const DISGUISED_DIMS = { radius: BODY.hider.radius, height: BODY.hider.crouchHeight, crouchHeight: BODY.hider.crouchHeight };
+/** Disguised movement collides as the mouse body, so returning to mouse form always fits. */
+export const DISGUISED_DIMS: BodyDims = { radius: BODY.hider.radius, height: BODY.hider.height };
 
 /** Sample points for the net: the prop box when disguised. */
 export function disguiseSamples(d: DisguiseState, pos: Vec3): Vec3[] {

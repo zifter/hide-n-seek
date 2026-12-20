@@ -1,7 +1,10 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
-import { NET, Posture } from "../../src/shared/constants";
+import { BODY, NET, Posture } from "../../src/shared/constants";
 import { clipFor, makeGhost, makeMouse, makeNet, makeSeeker, type CharacterRig } from "../../src/client/art/characters";
+import { stepWalker, type WalkerState } from "../../src/shared/physics";
+import { HOUSE, type GameMap } from "../../src/shared/map";
+import { InterpolationBuffer } from "../../src/client/game/interpolation";
 import { Avatar } from "../../src/client/game/avatar";
 import { netTriangles } from "../../src/client/game/net";
 import type { AvatarKit } from "../../src/client/art/dress";
@@ -9,7 +12,7 @@ import type { AvatarKit } from "../../src/client/art/dress";
 const drawCalls = (r: CharacterRig) => (r as unknown as { drawCalls(): number }).drawCalls();
 const parts = (r: CharacterRig) => r.root.getObjectByName("body")!.userData.parts as string[];
 
-/** World position of a bone after the mixer has advanced to time t of the current clip. */
+/** World position of a bone after the rig has advanced to time t of the current clip. */
 function boneAt(r: CharacterRig, bone: string): THREE.Vector3 {
   r.root.updateMatrixWorld(true);
   return r.root.getObjectByName(bone)!.getWorldPosition(new THREE.Vector3());
@@ -18,14 +21,15 @@ function boneAt(r: CharacterRig, bone: string): THREE.Vector3 {
 describe("characters (rich-house-art D6, living-hall-art D5)", () => {
   it("the mouse has idle, run, jump, carry, caught and disguise clips, no crouch, under 3k triangles", () => {
     const m = makeMouse(0xe6194b);
-    expect(m.clipNames.sort()).toEqual(["carry", "caught", "disguise", "idle", "jump", "run"]);
+    expect(m.clipNames.sort()).toEqual(["air", "carry", "caught", "disguise", "emote", "fidget", "idle", "jump", "land", "reveal", "run", "walk"]);
     expect(m.clipNames.some((c) => /crouch/i.test(c))).toBe(false);
     expect(m.triangles()).toBeLessThanOrEqual(3000);
     expect(parts(m)).toContain("scarf");
     expect(parts(m)).toContain("backpack");
     // One skinned mesh plus the blob shadow: two draw calls per mouse.
     expect(drawCalls(m)).toBe(2);
-    for (const bone of ["pose", "torso", "head", "tail", "tailTip", "earL", "earR", "armL", "armR", "legL", "legR", "scarfEnd", "backpack"]) expect(m.root.getObjectByName(bone), bone).toBeDefined();
+    for (const bone of ["pose", "torso", "head", "tail", "tailTip", "earL", "earR", "armL", "armR", "legL", "legR", "scarfEnd", "backpack"])
+      expect(m.root.getObjectByName(bone), bone).toBeDefined();
     expect(m.root.getObjectByName("botMarker")).toBeUndefined();
     expect(makeMouse(0x3cb44b, true).root.getObjectByName("botMarker")).toBeDefined();
   });
@@ -36,14 +40,15 @@ describe("characters (rich-house-art D6, living-hall-art D5)", () => {
     const body = m.root.getObjectByName("body") as THREE.SkinnedMesh;
     const col = body.geometry.getAttribute("color");
     let player = 0;
-    for (let i = 0; i < col.count; i++) if (Math.abs(col.getX(i) - color.r) < 1e-3 && Math.abs(col.getY(i) - color.g) < 1e-3 && Math.abs(col.getZ(i) - color.b) < 1e-3) player++;
+    for (let i = 0; i < col.count; i++)
+      if (Math.abs(col.getX(i) - color.r) < 1e-3 && Math.abs(col.getY(i) - color.g) < 1e-3 && Math.abs(col.getZ(i) - color.b) < 1e-3) player++;
     expect(player / col.count).toBeGreaterThan(0.05);
     expect(player / col.count).toBeLessThan(0.35);
   });
 
   it("the seeker is a cat in a nightcap with a net: idle, run, jump and catch, under 3k triangles", () => {
     const s = makeSeeker(0x4363d8, false, makeNet());
-    expect(s.clipNames.sort()).toEqual(["catch", "idle", "jump", "run"]);
+    expect(s.clipNames.sort()).toEqual(["air", "catch", "emote", "fidget", "idle", "jump", "land", "run", "success", "walk"]);
     // The 3k character budget covers the cat with its net.
     expect(s.triangles() + netTriangles(s.net!)).toBeLessThanOrEqual(3000);
     expect(parts(s)).toContain("nightcap");
@@ -58,7 +63,7 @@ describe("characters (rich-house-art D6, living-hall-art D5)", () => {
 
   it("the ghost is a translucent mouse spirit with the scarf, idle and run, under 3k triangles", () => {
     const g = makeGhost(0xf58231);
-    expect(g.clipNames.sort()).toEqual(["idle", "run"]);
+    expect(g.clipNames.sort()).toEqual(["arrival", "drift", "float", "idle", "prank", "run"]);
     expect(g.triangles()).toBeLessThanOrEqual(3000);
     expect(parts(g)).toContain("scarf");
     const body = g.root.getObjectByName("body") as THREE.SkinnedMesh;
@@ -78,7 +83,7 @@ describe("characters (rich-house-art D6, living-hall-art D5)", () => {
     expect(clipFor({ speed: 0, airborne: true }, "ghost")).toBe("idle");
   });
 
-  it("switches clips and advances the mixer; the run clip moves the legs", () => {
+  it("switches clips and advances the gait; the run clip moves the legs", () => {
     const m = makeMouse(0xffe119);
     m.update(0.1, { speed: 3, airborne: false });
     expect(m.current).toBe("run");
@@ -128,7 +133,7 @@ describe("avatar events drive the one-shots", () => {
 
   it("a swing plays the seeker's catch clip", () => {
     const av = new Avatar("s1", "Cat", 0, "seeker", kit);
-    av.setPose(0, 0, 0, 0, Posture.standing);
+    av.setPose(0, 0, 0, 0);
     av.animate(0.016);
     av.swingStartAt = 1234;
     av.animate(0.016);
@@ -137,7 +142,7 @@ describe("avatar events drive the one-shots", () => {
 
   it("taking a disguise plays the poof, then hides the mouse; dropping it brings the mouse back", () => {
     const av = new Avatar("h1", "Mouse", 1, "mouse", kit);
-    av.setPose(0, 0, 0, 0, Posture.standing);
+    av.setPose(0, 0, 0, 0);
     av.animate(0.016);
     // Seen plain in the previous update: the disguise is a transition this client observed.
     av.setDisguise(null, 0, false);
@@ -161,7 +166,7 @@ describe("avatar events drive the one-shots", () => {
     const scene = new THREE.Scene();
     const av = new Avatar("h2", "Mouse", 2, "mouse", kit);
     scene.add(av.root);
-    av.setPose(0, 0, 0, 0, Posture.standing);
+    av.setPose(0, 0, 0, 0);
     av.animate(0.016);
     const mouseBody = av.rig!.root;
     av.setKind("ghost");
@@ -302,6 +307,34 @@ describe("review fixes: disguise reveal, caught body, airborne (living-hall-art)
     av.setKind("ghost");
     expect(mouse.parent).toBeNull();
     expect(s.children.length).toBe(1);
+  });
+
+  it.each([
+    [30, 1],
+    [30, 2],
+    [30, 3],
+    [60, 1],
+    [60, 2],
+    [60, 3],
+  ] as const)("lands once with 100 ms snapshots at %i Hz, jump at tick %i", (hz, jumpTick) => {
+    const av = new Avatar("h19", "Mouse", 3, "mouse", kit);
+    const map: GameMap = { ...HOUSE, boxes: [{ tag: "furniture", min: [-2, -0.1, -2], max: [2, 0, 2] }] };
+    let walker: WalkerState = { pos: [0, 0, 0], vy: 0, onGround: true, posture: Posture.standing };
+    const buffer = new InterpolationBuffer();
+    const clips: string[] = [];
+    for (let i = 0; i < 1.5 * hz; i++) {
+      if (i % (hz / 30) === 0 && i > 0) walker = stepWalker(map, BODY.hider, walker, { vx: 0, vz: 0, jump: i === (jumpTick * hz) / 30 }, 1 / 30);
+      const now = (i * 1000) / hz;
+      if (i % (hz / 10) === 0) buffer.push({ at: now, x: 0, y: Math.round(walker.pos[1] * 100) / 100, z: 0, yaw: 0 });
+      const { y } = buffer.sample(now)!;
+      av.setPose(0, y, 0, 0);
+      av.animate(1 / hz);
+      const clip = av.rig!.current;
+      if (clips.at(-1) !== clip) clips.push(clip);
+      if (clip === "land") expect(y).toBeCloseTo(0);
+    }
+    expect(clips).toEqual(["idle", "jump", "air", "land", "idle"]);
+    av.dispose();
   });
 
   it("plays the jump clip from vertical motion, without a posture argument", () => {

@@ -180,8 +180,8 @@
 <text x="417.6" y="328.0" font-size="8.5" text-anchor="middle" dominant-baseline="middle">Rocking horse</text>
 <rect x="403.2" y="336.0" width="12.8" height="11.2" fill="#c9b48f" stroke="#5c4a2e" stroke-width="1"/>
 <text x="409.6" y="341.6" font-size="8.5" text-anchor="middle" dominant-baseline="middle">Blocks</text>
-<rect x="313.6" y="443.2" width="25.6" height="38.4" fill="url(#hatch)" stroke="#5c4a2e" stroke-width="1"/>
-<text x="326.4" y="462.4" font-size="8.5" text-anchor="middle" dominant-baseline="middle">Pram</text>
+<rect x="313.6" y="404.8" width="25.6" height="38.4" fill="url(#hatch)" stroke="#5c4a2e" stroke-width="1"/>
+<text x="326.4" y="424.0" font-size="8.5" text-anchor="middle" dominant-baseline="middle">Pram</text>
 <rect x="451.2" y="315.2" width="12.8" height="57.6" fill="#7a6040" stroke="#5c4a2e" stroke-width="1"/>
 <line x1="455.5" y1="315.2" x2="455.5" y2="372.8" stroke="#fff"/>
 <line x1="459.7" y1="315.2" x2="459.7" y2="372.8" stroke="#fff"/>
@@ -197,6 +197,8 @@
 <line x1="224.0" y1="283.2" x2="256.0" y2="283.2" stroke="#8b5a2b" stroke-width="3" />
 <line x1="307.2" y1="289.6" x2="307.2" y2="328.0" stroke="#fff" stroke-width="7"/>
 <line x1="307.2" y1="289.6" x2="307.2" y2="328.0" stroke="#8b5a2b" stroke-width="3" />
+<line x1="307.2" y1="478.4" x2="307.2" y2="504.0" stroke="#fff" stroke-width="7"/>
+<line x1="307.2" y1="478.4" x2="307.2" y2="504.0" stroke="#8b5a2b" stroke-width="3" />
 <line x1="211.2" y1="212.8" x2="211.2" y2="244.8" stroke="#fff" stroke-width="7"/>
 <line x1="211.2" y1="212.8" x2="211.2" y2="244.8" stroke="#8b5a2b" stroke-width="3" />
 <rect x="201.2" y="210.8" width="20" height="13" rx="3" fill="#c92a2a"/><text x="211.2" y="220.8" font-size="9" fill="#fff" text-anchor="middle" class="nh">L</text>
@@ -293,7 +295,7 @@
 <rect x="692.4" y="130" width="18" height="10" fill="#c9b48f" fill-opacity="0.45" stroke="#5c4a2e" stroke-dasharray="3 2"/>
 <text x="718.4" y="140" font-size="11">table / chair: walk under</text>
 <rect x="692.4" y="149" width="18" height="10" fill="url(#hatch)" stroke="#5c4a2e"/>
-<text x="718.4" y="159" font-size="11">raised: ≥ 0.45 m gap, crouch-sweepable</text>
+<text x="718.4" y="159" font-size="11">raised: ≥ 0.45 m gap, net-sweepable from the edge</text>
 <rect x="692.4" y="168" width="18" height="10" fill="#e3d9c6" fill-opacity="0.25" stroke="#5c4a2e" stroke-dasharray="1 2"/>
 <text x="718.4" y="178" font-size="11">hanging (coats, sheets, shelf)</text>
 <circle cx="701.4" cy="192" r="4" fill="#c92a2a"/>
@@ -342,7 +344,7 @@
 <text x="718.4" y="596" font-size="11">landmark (art focus)</text>
 <text x="692.4" y="617" font-size="10" fill="#555">Room fill: beige = tier S, blue = upper floor,</text>
 <text x="692.4" y="630" font-size="10" fill="#555">darker blue = bathroom + sewing (L), lilac = attic (L), green = garden + shed (LG).</text>
-<text x="692.4" y="643" font-size="10" fill="#555">Mouse: r 0.16, h 0.36 (crouch 0.22), jump ≈0.7 m.</text>
-<text x="692.4" y="656" font-size="10" fill="#555">Seeker: r 0.25, h 1.0 (crouch 0.6).</text>
+<text x="692.4" y="643" font-size="10" fill="#555">Mouse: r 0.16, h 0.36, jump ≈0.7 m (no crouching).</text>
+<text x="692.4" y="656" font-size="10" fill="#555">Seeker: r 0.25, h 1.0, net from the chest 0.7 m.</text>
 <text x="692.4" y="669" font-size="10" fill="#555">Net: 1.8 m (+0.3), 90° (+20°), feet −0.2…+1.0 m.</text>
 </svg>

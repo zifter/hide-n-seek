@@ -5,7 +5,6 @@ export interface Settings {
   mouseSensitivity: number; // 0.2 .. 3, multiplier
   touchSensitivity: number; // 0.2 .. 3, multiplier
   invertY: boolean;
-  toggleCrouch: boolean;
   showFps: boolean;
   /** Rendering quality (rich-house-art D8). */
   quality: QualitySetting;
@@ -20,7 +19,7 @@ export interface Settings {
   reduceMotion: "system" | "on" | "off";
 }
 
-export const DEFAULT_SETTINGS: Settings = { mouseSensitivity: 1, touchSensitivity: 1, invertY: false, toggleCrouch: false, showFps: false, quality: "auto", showStats: false, volume: 0.7, muted: false, haptics: true, reduceMotion: "system" };
+export const DEFAULT_SETTINGS: Settings = { mouseSensitivity: 1, touchSensitivity: 1, invertY: false, showFps: false, quality: "auto", showStats: false, volume: 0.7, muted: false, haptics: true, reduceMotion: "system" };
 const KEY = "nooks:settings";
 
 export function loadSettings(store: Pick<Storage, "getItem"> | null = safe()): Settings {
@@ -33,7 +32,6 @@ export function loadSettings(store: Pick<Storage, "getItem"> | null = safe()): S
       mouseSensitivity: clampNum(o.mouseSensitivity, 1),
       touchSensitivity: clampNum(o.touchSensitivity, 1),
       invertY: o.invertY === true,
-      toggleCrouch: o.toggleCrouch === true,
       showFps: o.showFps === true,
       quality: o.quality === "low" || o.quality === "medium" || o.quality === "high" ? o.quality : "auto",
       showStats: o.showStats === true,

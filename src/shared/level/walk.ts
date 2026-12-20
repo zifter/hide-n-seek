@@ -42,9 +42,8 @@ export interface SteerMemory {
 
 export const newSteerMemory = (): SteerMemory => ({ holdForward: false });
 
-function speedFor(o: SteerOptions, crouch: boolean): number {
-  const base = crouch ? MOVE.crouchSpeed : MOVE.walkSpeed;
-  return base * (o.carrier ? CHEESE.carrySpeedFactor : 1) * (o.speedFactor ?? 1);
+function speedFor(o: SteerOptions): number {
+  return MOVE.walkSpeed * (o.carrier ? CHEESE.carrySpeedFactor : 1) * (o.speedFactor ?? 1);
 }
 
 export function arrived(s: WalkerState, target: Vec3): boolean {
@@ -52,7 +51,7 @@ export function arrived(s: WalkerState, target: Vec3): boolean {
 }
 
 /**
- * One controller step toward `target`: walk straight at it, crouch on crouch moves, and jump
+ * One controller step toward `target`: walk straight at it, and jump
  * when the walk is blocked or the target is higher than a step (jump moves only; carriers never
  * jump). Deterministic.
  */
@@ -61,12 +60,12 @@ type JumpPolicy = "forward" | "hold";
 /** Simulates a jump started now; returns where the body lands (or null if it does not land soon). */
 function simulateJump(map: Pick<GameMap, "boxes" | "bounds" | "grid">, dims: BodyDims, s: WalkerState, vx: number, vz: number, policy: JumpPolicy, dt: number, extra?: readonly Box[]): WalkerState | null {
   const opts = extra ? { extra } : {};
-  let st = stepWalker(map, dims, s, { vx: policy === "hold" ? 0 : vx, vz: policy === "hold" ? 0 : vz, jump: true, crouch: false }, dt, opts);
+  let st = stepWalker(map, dims, s, { vx: policy === "hold" ? 0 : vx, vz: policy === "hold" ? 0 : vz, jump: true }, dt, opts);
   let hold = policy === "hold";
   for (let i = 0; i < 40; i++) {
     if (st.onGround) return st;
     if (hold && st.vy <= 0.4) hold = false;
-    st = stepWalker(map, dims, st, { vx: hold ? 0 : vx, vz: hold ? 0 : vz, jump: false, crouch: false }, dt, opts);
+    st = stepWalker(map, dims, st, { vx: hold ? 0 : vx, vz: hold ? 0 : vz, jump: false }, dt, opts);
   }
   return null;
 }
@@ -84,8 +83,7 @@ export function steerStep(
   const dx = target[0] - s.pos[0];
   const dz = target[2] - s.pos[2];
   const dist = Math.hypot(dx, dz);
-  const crouch = o.move === "crouch" || (s.posture === Posture.crouching && o.move !== "jump");
-  const speed = speedFor(o, crouch);
+  const speed = speedFor(o);
   const v = dist > 1e-6 ? Math.min(speed, dist / dt) : 0;
   let vx = dist > 1e-6 ? (dx / dist) * v : 0;
   let vz = dist > 1e-6 ? (dz / dist) * v : 0;
@@ -95,7 +93,7 @@ export function steerStep(
     vx = 0;
     vz = 0;
   } else mem.holdForward = false;
-  const walk = stepWalker(map, dims, s, { vx, vz, jump: false, crouch }, dt, opts);
+  const walk = stepWalker(map, dims, s, { vx, vz, jump: false }, dt, opts);
   const canJump = o.move === "jump" && !o.carrier && s.onGround;
   const higher = target[1] > s.pos[1] + MOVE.stepUp - 0.02;
   if (!canJump || !higher) return { state: walk, jumped: false };
@@ -112,7 +110,7 @@ export function steerStep(
     if (up && closer) {
       mem.holdForward = policy === "hold";
       const j = policy === "hold" ? { vx: 0, vz: 0 } : { vx: fvx, vz: fvz };
-      return { state: stepWalker(map, dims, s, { ...j, jump: true, crouch: false }, dt, opts), jumped: true };
+      return { state: stepWalker(map, dims, s, { ...j, jump: true }, dt, opts), jumped: true };
     }
   }
   return { state: walk, jumped: false };
@@ -128,16 +126,16 @@ export interface MoveRun {
 }
 
 /** Settles a body dropped at `pos` onto the surface under it. */
-export function settle(map: Pick<GameMap, "boxes" | "bounds" | "grid">, dims: BodyDims, pos: Vec3, crouch = false): WalkerState {
-  let s: WalkerState = { pos: [pos[0], pos[1] + 0.01, pos[2]], vy: 0, posture: crouch ? Posture.crouching : Posture.standing, onGround: false };
-  for (let i = 0; i < 20 && !s.onGround; i++) s = stepWalker(map, dims, s, { vx: 0, vz: 0, jump: false, crouch }, STEP_DT);
+export function settle(map: Pick<GameMap, "boxes" | "bounds" | "grid">, dims: BodyDims, pos: Vec3): WalkerState {
+  let s: WalkerState = { pos: [pos[0], pos[1] + 0.01, pos[2]], vy: 0, posture: Posture.standing, onGround: false };
+  for (let i = 0; i < 20 && !s.onGround; i++) s = stepWalker(map, dims, s, { vx: 0, vz: 0, jump: false }, STEP_DT);
   return s;
 }
 
 /** Walks one nav move with the shared physics and the scripted controller. */
 export function runMove(map: Pick<GameMap, "boxes" | "bounds" | "grid">, body: Body, from: Vec3, to: Vec3, o: SteerOptions, timeoutS = MOVE_TIMEOUT_S): MoveRun {
   const dims = dimsOf(body);
-  let s = settle(map, dims, from, o.move === "crouch");
+  let s = settle(map, dims, from);
   const trace: Vec3[] = [[...s.pos] as Vec3];
   let jumps = 0;
   const mem = newSteerMemory();

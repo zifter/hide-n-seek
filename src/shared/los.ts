@@ -10,7 +10,6 @@ function along(a: Vec3, b: Vec3, src: Colliders): readonly Box[] {
   return src instanceof Broadphase ? src.alongSegment(a, b) : src;
 }
 import { bodyHeight, forward } from "./physics";
-import type { Posture } from "./constants";
 
 const EPS = 1e-6;
 
@@ -69,8 +68,8 @@ export function firstHitFraction(a: Vec3, b: Vec3, src: Colliders): number {
 }
 
 /** Net origin: on the seeker's capsule axis at chest height, never in front of the body. */
-export function netOrigin(pos: Vec3, dims: BodyDims, posture: Posture): Vec3 {
-  return [pos[0], pos[1] + bodyHeight(dims, posture) * NET.chestFraction, pos[2]];
+export function netOrigin(pos: Vec3, dims: BodyDims): Vec3 {
+  return [pos[0], pos[1] + bodyHeight(dims) * NET.chestFraction, pos[2]];
 }
 
 /**
@@ -114,7 +113,6 @@ export interface SweepSeeker {
   pos: Vec3;
   yaw: number;
   dims: BodyDims;
-  posture: Posture;
 }
 
 export interface SweepTarget {
@@ -143,7 +141,7 @@ export function inSweptVolume(seeker: SweepSeeker, p: Vec3, tolerance = true): b
  * from the net origin to that same sample.
  */
 export function sweep(seeker: SweepSeeker, targets: readonly SweepTarget[], boxes: Colliders): string[] {
-  const origin = netOrigin(seeker.pos, seeker.dims, seeker.posture);
+  const origin = netOrigin(seeker.pos, seeker.dims);
   const caught: string[] = [];
   for (const t of targets) {
     for (const p of t.samples) {

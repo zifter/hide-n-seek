@@ -9,14 +9,15 @@ export interface LookupResult {
 }
 
 export interface SoloRequest {
-  role: "seeker" | "mouse";
+  role: "seeker" | "mouse" | "turns";
   bots: number;
   difficulty?: "easy" | "normal" | "hard";
 }
 
-export async function createRoom(solo?: SoloRequest): Promise<{ code: string; hostTicket: string } | { error: "rate_limited" | "network" | "generic" | "bots_unavailable" }> {
+/** `level` (solo rooms only): a shipped level id; the server falls back to the bot level. */
+export async function createRoom(solo?: SoloRequest, level?: string | null): Promise<{ code: string; hostTicket: string } | { error: "rate_limited" | "network" | "generic" | "bots_unavailable" }> {
   try {
-    const res = solo ? await fetch("/api/rooms", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ solo }) }) : await fetch("/api/rooms", { method: "POST" });
+    const res = solo ? await fetch("/api/rooms", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(level ? { solo, level } : { solo }) }) : await fetch("/api/rooms", { method: "POST" });
     if (res.status === 429) return { error: "rate_limited" };
     if (res.status === 403 || res.status === 503) return { error: "bots_unavailable" };
     if (!res.ok) return { error: "generic" };

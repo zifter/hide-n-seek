@@ -1,7 +1,7 @@
 // Results (redesign-game-ui D4.17): the outcome title, the scoreboard (my row first, aggregate
 // totals only), the trophy ceremony and the shop. Phones get three tabs, desktops columns.
 import { PALETTE } from "../../../shared/constants";
-import type { RoomView } from "../../../shared/protocol";
+import type { ClientMsg, RoomView } from "../../../shared/protocol";
 import type { Outcome } from "../../../shared/state";
 import { awardsFor, type Award } from "../../../shared/awards";
 import { t, type MessageKey } from "../../i18n";
@@ -10,6 +10,7 @@ import { icon } from "../icons";
 import { reducedMotion } from "../motion";
 import { displayName } from "./lobby";
 import { iconButton } from "./common";
+import { botControls } from "../panels";
 
 export const OUTCOME_KEY: Record<Outcome, MessageKey> = {
   seeker: "results.seeker",
@@ -23,6 +24,10 @@ export const OUTCOME_KEY: Record<Outcome, MessageKey> = {
 export interface ResultsHandlers {
   next(): void;
   lobby(): void;
+  /** Host bot settings on the results screen (add-solo-bots D11). */
+  send?(msg: ClientMsg): void;
+  /** Solo rooms: reopen the solo panel; its confirm sends the settings and the next round (D12). */
+  changeSettings?(): void;
   /** The shop for this player's next role (room economy), if any. */
   extra?: (room: RoomView) => HTMLElement | null;
 }
@@ -98,7 +103,13 @@ export function renderResults(root: HTMLElement, room: RoomView, handlers: Resul
       .map((k) => h("button", { type: "button", role: "tab", "aria-selected": k === tab ? "true" : "false", class: k === tab ? "on" : "", text: t(`results.tab.${k}` as MessageKey), onclick: () => onTab?.(k) })),
   );
   const buttons = isHost
-    ? h("div", { class: "row results-buttons" }, h("button", { type: "button", class: "big", onclick: handlers.lobby, text: t("results.toLobby") }), iconButton("play", t("results.next"), { class: "primary big", onclick: handlers.next }))
+    ? h(
+        "div",
+        { class: "row results-buttons" },
+        h("button", { type: "button", class: "big", onclick: handlers.lobby, text: t("results.toLobby") }),
+        room.bots?.solo && room.bots.available && handlers.changeSettings ? h("button", { type: "button", class: "big", onclick: handlers.changeSettings, text: t("solo.change") }) : null,
+        iconButton("play", t("results.next"), { class: "primary big", onclick: handlers.next }),
+      )
     : h("div", { class: "results-buttons" }, h("span", { class: "bug live" }, h("span", { text: t("results.waitHost") })));
   root.append(
     h(
@@ -110,7 +121,7 @@ export function renderResults(root: HTMLElement, room: RoomView, handlers: Resul
         "div",
         { class: "results-cols" },
         h("section", { class: "panel scoreboard" }, h("div", { class: "row board-head" }, h("h3", { text: t("results.board", { n: r.roundId }) }), coins), board, spectators.length ? h("p", { class: "muted small", text: `${t("results.audience")}: ${spectators.map((e) => displayName(room.players.find((p) => p.id === e.id), e.name)).join(", ")}` }) : null),
-        h("div", { class: "results-side" }, ceremony, shop ? h("section", { class: "shop-col" }, shop) : null),
+        h("div", { class: "results-side" }, ceremony, shop ? h("section", { class: "shop-col" }, shop) : null, handlers.send && !room.bots?.solo ? botControls(room, handlers.send) : null),
       ),
       buttons,
     ),
