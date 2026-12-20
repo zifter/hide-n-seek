@@ -49,4 +49,35 @@ describe("seeker rotation with bots (fair-seeker-rotation)", () => {
     expect(play("seeker")).toEqual(["a", "a", "a", "a"]);
     expect(play("turns")).toEqual(["a", "bot", "bot", "bot"]);
   });
+
+  it("after a human leaves, the bots carry no backlog: the remaining human seeks again after one turn of each bot (review of PR #29)", () => {
+    const h = new Harness({ level: "grandma-house" });
+    h.join("a", 0, "ticket-hash");
+    h.join("b", 1);
+    h.send("a", { t: "setBots", count: 3 });
+    expect(seekers(h, 6)).toEqual(["a", "b", "a", "b", "a", "b"]);
+    // b leaves for good (the grace runs out during the next round).
+    h.drop("b");
+    expect(seekers(h, 8)).toEqual(["bot", "bot", "bot", "a", "bot", "bot", "bot", "a"]);
+    // A second human arrives: only humans seek again (the newcomer first, with the fewest turns).
+    h.join("c", 1);
+    const next = seekers(h, 4);
+    expect(next[0]).toBe("c");
+    expect(next.every((n) => n !== "bot")).toBe(true);
+  });
+
+  it("the results shop offers a lone human the hider items when a bot seeks next (review of PR #29)", () => {
+    const h = new Harness({ level: "grandma-house" });
+    h.join("a", 0, "ticket-hash");
+    h.send("a", { t: "setBots", count: 3 });
+    expect(seekers(h, 1)).toEqual(["a"]);
+    expect(h.s.phase).toBe("results");
+    const me = h.s.players.find((p) => p.id === h.id("a"))!;
+    me.wallet = 10;
+    expect(h.e.view(h.id("a"), h.t).self.shop).toBe("hider");
+    h.send("a", { t: "buy", item: "spare" });
+    expect(me.reservations.map((r) => r.item)).toEqual(["spare"]);
+    h.send("a", { t: "nextRound" });
+    expect(h.s.players.find((p) => p.id === h.s.round!.seekerId)!.bot).toBeTruthy();
+  });
 });

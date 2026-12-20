@@ -1,6 +1,6 @@
 // Room economy rules (room-economy, design D18). Pure functions over RoomState.
 import { ECONOMY, type ItemKind } from "./constants";
-import { pickSeeker } from "./rules";
+import { chooseSeeker } from "./rules";
 import type { PlayerRec, RoomState } from "./state";
 
 export type ShopRole = "seeker" | "hider";
@@ -30,7 +30,9 @@ export function shopRole(state: RoomState, playerId: string): ShopRole | null {
   if (state.phase === "results") {
     const p = state.players.find((x) => x.id === playerId);
     if (!p || !p.connected) return null;
-    const next = pickSeeker(state.players);
+    // The room's own rule (seeker mode, bots in the rotation), not humans only: when a bot seeks
+    // next, a human shops as a hider (review of PR #29).
+    const next = chooseSeeker(state);
     return next?.id === playerId ? "seeker" : "hider";
   }
   if (state.phase === "hiding" && state.round?.seekerId === playerId) return "seeker";

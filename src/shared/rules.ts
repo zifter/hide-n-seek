@@ -41,10 +41,29 @@ export function chooseSeeker(state: RoomState): PlayerRec | null {
   // turns with a human who is alone with them (below). With
   // nobody else allowed, "never the host" falls back to the host.
   if (mode === "notMe") return pickSeeker(state.players.filter((p) => p.id !== state.hostId), !!state.botsSeek) ?? (host as PlayerRec | null);
-  // Taking turns needs someone to take turns with: a human alone with bots would otherwise seek
-  // every round (fair-seeker-rotation), so the bots join the rotation then.
-  const humans = state.players.filter((p) => p.connected && !p.bot).length;
-  return pickSeeker(state.players, !!state.botsSeek || humans <= 1);
+  return pickSeeker(state.players, botsRotate(state));
+}
+
+/**
+ * Bots take part in the rotating mode when the room lets them seek, and when one human is connected:
+ * taking turns needs someone to take turns with (fair-seeker-rotation).
+ */
+function botsRotate(state: RoomState): boolean {
+  return !!state.botsSeek || state.players.filter((p) => p.connected && !p.bot).length <= 1;
+}
+
+/**
+ * Bots that were left out of the rotation (while two humans played) carry no backlog when they join
+ * it: each connected bot counts at least one seeker turn fewer than the human with the fewest, so the
+ * human seeks again after every bot has had one turn, never after a long run of bots (review of
+ * PR #29). Only a committed round start calls this.
+ */
+function levelBotTurns(state: RoomState): void {
+  if ((state.seekerMode ?? "rotate") !== "rotate" || !botsRotate(state)) return;
+  const humans = state.players.filter((p) => p.connected && !p.bot);
+  if (!humans.length) return;
+  const floor = Math.min(...humans.map((p) => p.seekerTurns)) - 1;
+  for (const b of state.players) if (b.bot && b.connected && b.seekerTurns < floor) b.seekerTurns = floor;
 }
 
 /** At least 2 connected players, at least one of them a human. */
@@ -79,6 +98,7 @@ export function newHiderRound(): HiderRound {
  */
 export function startRound(state: RoomState, now: number, seed: number): { refunds: Record<string, number> } | null {
   if (!canStart(state)) return null;
+  levelBotTurns(state);
   const seeker = chooseSeeker(state);
   if (!seeker) return null;
   const hiders = state.players.filter((p) => p.connected && p.id !== seeker.id).sort((a, b) => a.joinSeq - b.joinSeq);

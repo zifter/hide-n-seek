@@ -20,3 +20,7 @@ only one human is connected, so that a player alone with bots does not seek ever
 #### Scenario: A player alone with bots
 - **WHEN** one human plays with three bots in a room where bots do not seek, and the seeker rotates
 - **THEN** the human seeks in one round of every four, and the bots take the other rounds in turn
+
+#### Scenario: A player is left alone with bots
+- **WHEN** two humans have played several rounds with bots that do not seek, and one human leaves
+- **THEN** each bot seeks once, and then the remaining human seeks again
