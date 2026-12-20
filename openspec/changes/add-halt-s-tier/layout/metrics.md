@@ -17,10 +17,10 @@ walls, every vertical or one-way passage with explicit ends, a 1.15 detour facto
 
 | tier | players | seek | floor area | hide spots (obv/clev/risky) | mechanisms | tour (move + checks) | spare | spare, static fallback | carry to the nearest hole |
 |---|---|---|---|---|---|---|---|---|---|
-| S | 2-5 | 120 s | 309 m² | 27 (10/12/5) | belt, seesaw-plat | 37.5 + 33.0 s (riding 0.0 s) | 41.24% | 45.16% | 11.2-14.3 m |
-| M | 6-8 | 150 s | 483 m² | 36 (13/16/7) | belt, seesaw-plat, seesaw-track | 57.2 + 44.0 s (riding 0.0 s) | 32.55% | 34.57% | 11.2-19.6 m |
-| L | 9-10 | 200 s | 631.5 m² | 43 (15/19/9) | belt, lift, seesaw-plat, seesaw-track, dumbwaiter, chute | 80.2 + 52.5 s (riding 0.0 s) | 33.65% | 36.64% | 11.2-16.8 m |
-| LG | 9-10 | 200 s | 780 m² | 44 (16/18/10) | belt, lift, seesaw-plat, seesaw-track, trapdoor, turntable, hoist | 93.1 + 53.0 s (riding 0.0 s) | 26.95% | 30.42% | 10.6-15.0 m |
+| S | 2-5 | 120 s | 313.2 m² | 27 (10/12/5) | belt, seesaw-plat | 36.8 + 33.0 s (riding 0.0 s) | 41.87% | 41.87% | 11.2-14.3 m |
+| M | 6-8 | 150 s | 483 m² | 36 (13/16/7) | belt, seesaw-plat, seesaw-track | 56.4 + 44.0 s (riding 0.0 s) | 33.06% | 33.06% | 11.2-19.6 m |
+| L | 9-10 | 200 s | 631.5 m² | 43 (15/19/9) | belt, lift, seesaw-plat, seesaw-track, dumbwaiter, chute | 80.2 + 52.5 s (riding 0.0 s) | 33.66% | 33.66% | 11.2-16.8 m |
+| LG | 9-10 | 200 s | 780 m² | 44 (16/18/10) | belt, lift, seesaw-plat, seesaw-track, trapdoor, turntable, hoist | 91.0 + 53.0 s (riding 0.0 s) | 28.02% | 28.02% | 10.6-15.0 m |
 
 ## Carries per tier (full plan)
 
@@ -42,7 +42,7 @@ walls, every vertical or one-way passage with explicit ends, a 1.15 detour facto
 | c-ticket-desk | hole-west | 11.9 m | 0 s | - | hole-track 17.5, hole-east 24.9 |
 | c-cafe-counter | hole-east | 13.4 m | 0 s | - | hole-west 22.4, hole-track 26.3 |
 | c-lug-hamper | hole-west | 19.6 m | 0 s | - | hole-east 24.1, hole-track 25.2 |
-| c-post-parcel | hole-east | 11.9 m | 0 s | - | hole-west 23.1, hole-track 28.7 |
+| c-post-parcel | hole-east | 11.9 m | 0 s | - | hole-west 23.2, hole-track 28.8 |
 
 ### L
 
@@ -53,7 +53,7 @@ walls, every vertical or one-way passage with explicit ends, a 1.15 detour facto
 | c-ticket-desk | hole-upper | 11.3 m | 0 s | - | hole-west 11.9, hole-track 17.5, hole-east 24.9 |
 | c-cafe-counter | hole-east | 13.4 m | 0 s | - | hole-west 22.4, hole-track 26.3, hole-upper 29.6 |
 | c-lug-hamper | hole-upper | 13.3 m | 0 s | - | hole-west 19.6, hole-east 24.1, hole-track 25.2 |
-| c-post-parcel | hole-east | 11.9 m | 0 s | - | hole-upper 19.1, hole-west 23.1, hole-track 28.7 |
+| c-post-parcel | hole-east | 11.9 m | 0 s | - | hole-upper 19.1, hole-west 23.2, hole-track 28.8 |
 | c-flatk-dresser | hole-east | 16.8 m | 7.5 s | m-dumb-gu | hole-upper 17.9, hole-west 20.0, hole-track 24.5 |
 | c-gal-clock | hole-upper | 14.0 m | 0 s | - | hole-east 16.9, hole-west 19.8, hole-track 24.3 |
 
@@ -64,11 +64,11 @@ walls, every vertical or one-way passage with explicit ends, a 1.15 detour facto
 | c-plat-bench | hole-west | 11.2 m | 0 s | - | hole-track 15.2, hole-cellar 21.1, hole-east 22.2, hole-yard 31.6 |
 | c-hall-stove | hole-west | 14.3 m | 0 s | - | hole-east 17.6, hole-cellar 17.8, hole-track 18.8, hole-yard 28.3 |
 | c-ticket-desk | hole-west | 11.9 m | 0 s | - | hole-cellar 13.8, hole-track 17.5, hole-yard 23.8, hole-east 24.9 |
-| c-cafe-counter | hole-east | 13.4 m | 0 s | - | hole-west 22.4, hole-track 26.3, hole-cellar 26.3, hole-yard 35.2 |
+| c-cafe-counter | hole-east | 13.4 m | 0 s | - | hole-west 22.4, hole-track 26.3, hole-cellar 26.3, hole-yard 35.3 |
 | c-lug-hamper | hole-cellar | 10.6 m | 8.5 s | m-lift-gc | hole-yard 16.3, hole-west 19.6, hole-east 24.1, hole-track 25.2 |
-| c-post-parcel | hole-east | 11.9 m | 0 s | - | hole-cellar 15.2, hole-yard 21.3, hole-west 23.1, hole-track 28.7 |
+| c-post-parcel | hole-east | 11.9 m | 0 s | - | hole-cellar 15.2, hole-yard 21.3, hole-west 23.2, hole-track 28.8 |
 | c-shed-bench | hole-east | 12.0 m | 0 s | - | hole-yard 29.1, hole-cellar 34.8, hole-west 42.7, hole-track 47.4 |
-| c-yard-coal | hole-east | 15.0 m | 0 s | - | hole-yard 16.8, hole-cellar 24.7, hole-west 36.2, hole-track 41.8 |
+| c-yard-coal | hole-east | 15.0 m | 0 s | - | hole-yard 16.8, hole-cellar 24.7, hole-west 36.1, hole-track 41.7 |
 
 ## Problems
 

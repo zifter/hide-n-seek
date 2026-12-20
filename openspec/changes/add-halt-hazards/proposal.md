@@ -22,8 +22,9 @@ This is phase 4 of 5:
     parcels rooms.
   - **L:** the stationmaster's flat (parlour, bedroom, clock gallery, flat kitchen) by the flat
     stair, with the gallery drop into the hall.
-  - **LG:** the goods yard and shed, and the coal store by the coal stair. The turntable pit has a
-    fixed bridge and the shed loft has crate steps; phase 5 may replace both with motion.
+  - **LG:** the goods yard and shed, and the coal store. The coal store has two static exits: the
+    coal stair to the yard and a cellar stair to the luggage room. The turntable pit has a fixed
+    bridge and the shed loft has crate steps; phase 5 may replace both with motion.
 - **Mechanisms, each in its own task:**
   1. The lift, installed in L (luggage room ↔ bedroom), and a cellar stop for LG (luggage room ↔
      coal store). The LG trip is 3.0 m in 2.5 s.

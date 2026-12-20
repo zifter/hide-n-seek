@@ -28,12 +28,14 @@ it:
 - **Tier S as level data:**
   - the platform, the waiting hall (the mid, with the stove), the ticket office, the café, the
     café kitchen and the staff corridor;
-  - 27 hide spots, 4 cheese spots and 2 holes;
+  - 27 hide spots (the timetable shelf by crate steps), 4 cheese spots, 2 holes and 2 hider
+    spawns;
   - one real loop through shared walls: platform, hall, corridor, ticket office, platform.
 - **The parcel belt** in the staff corridor:
   - a static surface that carries anyone standing on it west at 0.8 m/s;
   - a step-height top, so carriers can board;
-  - an authoritative support rule on the server, so only real riders are credited.
+  - 0.8 m walkways beside it for the cat;
+  - a conservative server credit: only intervals that start and end on the belt.
 - **Static fallback rule.** Every tier of the halt meets its targets (seeker spare of at least 25%,
   carries of 10-40 m) with no mechanism but the belt. Later mechanisms only add routes.
 - **Night scene for S** with the S art, measured on the reference phones before more art is made.

@@ -48,7 +48,7 @@ export function svgMechanisms() {
     out.push(mouse(cx - 1.0 * s, yb - 0.08 * s));
   }
   // Row 2
-  box(16, 340, "P4 Trapdoor and lever (LG: luggage room)", "#e8590c", ["1.2 x 1.2 m. The lever (Use) starts a 1.2 s countdown", "ring on the trapdoor, then it opens for 3 s; 25 s lock.", "A 3 m fall onto the coal heap, no stun. The coal store", "has the coal stair to the yard and the lift as exits."]);
+  box(16, 340, "P4 Trapdoor and lever (LG: luggage room)", "#e8590c", ["1.2 x 1.2 m. The lever (Use) starts a 1.2 s countdown", "ring on the trapdoor, then it opens for 3 s; 25 s lock.", "A 3 m fall onto the coal heap, no stun. Static exits: the", "coal stair to the yard and the stair to the luggage room."]);
   {
     const x0 = 90, yb = 340 + 100;
     out.push(`<line x1="${x0}" y1="${yb}" x2="${x0 + 100}" y2="${yb}" stroke="#adb5bd" stroke-width="4"/><line x1="${x0 + 148}" y1="${yb}" x2="${x0 + 260}" y2="${yb}" stroke="#adb5bd" stroke-width="4"/>`);
@@ -72,12 +72,12 @@ export function svgMechanisms() {
     out.push(`<line x1="${x0 - 40}" y1="${yb}" x2="${x0 + 10}" y2="${yb}" stroke="#adb5bd" stroke-width="3"/><line x1="${x0 + 50}" y1="${yb + 124}" x2="${x0 + 160}" y2="${yb + 124}" stroke="#adb5bd" stroke-width="3"/>`);
   }
   // Row 3
-  box(16, 636, "P5 Turntable, experimental (LG yard)", "#5c940d", ["Pit 5 m wide, 0.9 m deep. Deck 5 x 1.2 m as two rows of", "0.6 m squares every 0.3 m (continuous at any angle),", "lips of 0.3 m at the aligned ends. Turns 90° in 3 s every", "12 s. With motion off, a fixed bridge spans the pit."]);
+  box(16, 636, "P5 Turntable, experimental (LG yard)", "#5c940d", ["Deck 4.8 x 1.2 m: two rows of 15 squares of 0.6 m every", "0.3 m (continuous at any angle); its boxes sweep a 5.09 m", "circle, so the pit is 5.4 m wide and 0.9 m deep, with lips.", "90° in 3 s every 12 s. Motion off: a fixed bridge."]);
   {
     const cx = 210, cy = 636 + 110, r = 62;
     out.push(`<circle cx="${cx}" cy="${cy}" r="${r}" fill="#e9ecef" stroke="#495057" stroke-width="2"/>`);
     const a = Math.PI / 6;
-    for (let i = -8; i <= 8; i++) for (const off of [-0.3, 0.3]) {
+    for (let i = -7; i <= 7; i++) for (const off of [-0.3, 0.3]) {
       const px = cx + Math.cos(a) * i * 0.3 * 0.62 * s - Math.sin(a) * off * 0.62 * s;
       const py = cy + Math.sin(a) * i * 0.3 * 0.62 * s + Math.cos(a) * off * 0.62 * s;
       out.push(`<rect x="${px - 7}" y="${py - 7}" width="14" height="14" fill="#adb5bd" stroke="#343a40" stroke-width="0.6"/>`);

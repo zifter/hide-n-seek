@@ -49,8 +49,8 @@
 <text x="28" y="360" font-size="13" font-weight="bold" fill="#e8590c">P4 Trapdoor and lever (LG: luggage room)</text>
 <text x="28" y="540" fill="#495057">1.2 x 1.2 m. The lever (Use) starts a 1.2 s countdown</text>
 <text x="28" y="554" fill="#495057">ring on the trapdoor, then it opens for 3 s; 25 s lock.</text>
-<text x="28" y="568" fill="#495057">A 3 m fall onto the coal heap, no stun. The coal store</text>
-<text x="28" y="582" fill="#495057">has the coal stair to the yard and the lift as exits.</text>
+<text x="28" y="568" fill="#495057">A 3 m fall onto the coal heap, no stun. Static exits: the</text>
+<text x="28" y="582" fill="#495057">coal stair to the yard and the stair to the luggage room.</text>
 <line x1="90" y1="440" x2="190" y2="440" stroke="#adb5bd" stroke-width="4"/><line x1="238" y1="440" x2="350" y2="440" stroke="#adb5bd" stroke-width="4"/>
 <line x1="190" y1="440" x2="190" y2="486" stroke="#c92a2a" stroke-width="4"/>
 <path d="M160,520 Q 215,485 270,520 Z" fill="#495057"/>
@@ -77,13 +77,11 @@
 <line x1="960" y1="400" x2="1010" y2="400" stroke="#adb5bd" stroke-width="3"/><line x1="1050" y1="524" x2="1160" y2="524" stroke="#adb5bd" stroke-width="3"/>
 <rect x="16" y="636" width="425" height="285" fill="#fff" stroke="#5c940d" stroke-width="1.5" rx="6"/>
 <text x="28" y="656" font-size="13" font-weight="bold" fill="#5c940d">P5 Turntable, experimental (LG yard)</text>
-<text x="28" y="836" fill="#495057">Pit 5 m wide, 0.9 m deep. Deck 5 x 1.2 m as two rows of</text>
-<text x="28" y="850" fill="#495057">0.6 m squares every 0.3 m (continuous at any angle),</text>
-<text x="28" y="864" fill="#495057">lips of 0.3 m at the aligned ends. Turns 90° in 3 s every</text>
-<text x="28" y="878" fill="#495057">12 s. With motion off, a fixed bridge spans the pit.</text>
+<text x="28" y="836" fill="#495057">Deck 4.8 x 1.2 m: two rows of 15 squares of 0.6 m every</text>
+<text x="28" y="850" fill="#495057">0.3 m (continuous at any angle); its boxes sweep a 5.09 m</text>
+<text x="28" y="864" fill="#495057">circle, so the pit is 5.4 m wide and 0.9 m deep, with lips.</text>
+<text x="28" y="878" fill="#495057">90° in 3 s every 12 s. Motion off: a fixed bridge.</text>
 <circle cx="210" cy="746" r="62" fill="#e9ecef" stroke="#495057" stroke-width="2"/>
-<rect x="155.17416796675022" y="702.7967709958438" width="14" height="14" fill="#adb5bd" stroke="#343a40" stroke-width="0.6"/>
-<rect x="147.73416796675022" y="715.6832290041563" width="14" height="14" fill="#adb5bd" stroke="#343a40" stroke-width="0.6"/>
 <rect x="161.6173969709064" y="706.5167709958438" width="14" height="14" fill="#adb5bd" stroke="#343a40" stroke-width="0.6"/>
 <rect x="154.17739697090641" y="719.4032290041563" width="14" height="14" fill="#adb5bd" stroke="#343a40" stroke-width="0.6"/>
 <rect x="168.06062597506266" y="710.2367709958438" width="14" height="14" fill="#adb5bd" stroke="#343a40" stroke-width="0.6"/>
@@ -114,8 +112,6 @@
 <rect x="237.93937402493734" y="767.7632290041562" width="14" height="14" fill="#adb5bd" stroke="#343a40" stroke-width="0.6"/>
 <rect x="251.8226030290936" y="758.5967709958437" width="14" height="14" fill="#adb5bd" stroke="#343a40" stroke-width="0.6"/>
 <rect x="244.3826030290936" y="771.4832290041562" width="14" height="14" fill="#adb5bd" stroke="#343a40" stroke-width="0.6"/>
-<rect x="258.2658320332498" y="762.3167709958437" width="14" height="14" fill="#adb5bd" stroke="#343a40" stroke-width="0.6"/>
-<rect x="250.82583203324975" y="775.2032290041562" width="14" height="14" fill="#adb5bd" stroke="#343a40" stroke-width="0.6"/>
 <text x="282" y="746">deck at 30°</text>
 <rect x="457" y="636" width="425" height="285" fill="#fff" stroke="#5c940d" stroke-width="1.5" rx="6"/>
 <text x="469" y="656" font-size="13" font-weight="bold" fill="#5c940d">P5 Crate hoist, experimental (LG shed)</text>

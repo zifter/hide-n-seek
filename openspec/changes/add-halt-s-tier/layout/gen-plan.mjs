@@ -41,10 +41,10 @@ const zones = [
   { id: "ticket", name: "Ticket office", floor: "ground", gate: "S", rect: [3, 4, 9, 12], lane: "west" },
   { id: "hall", name: "Waiting hall", floor: "ground", gate: "S", rect: [9, 4, 18, 12], lane: "mid" },
   { id: "cafe", name: "Station café", floor: "ground", gate: "S", rect: [18, 4, 24, 11], lane: "east" },
-  { id: "corr", name: "Staff corridor (belt)", floor: "ground", gate: "S", rect: [7.5, 12, 18, 14], lane: "south" },
+  { id: "corr", name: "Staff corridor (belt)", floor: "ground", gate: "S", rect: [7.5, 12, 18, 14.4], lane: "south" },
   { id: "kitchen", name: "Café kitchen", floor: "ground", gate: "S", rect: [18, 11, 24, 18], lane: "south" },
   { id: "luggage", name: "Luggage room", floor: "ground", gate: "M", rect: [3, 12, 7.5, 18], lane: "south" },
-  { id: "post", name: "Parcels room", floor: "ground", gate: "M", rect: [7.5, 14, 18, 18], lane: "south" },
+  { id: "post", name: "Parcels room", floor: "ground", gate: "M", rect: [7.5, 14.4, 18, 18], lane: "south" },
   { id: "coal", name: "Coal store", floor: "cellar", gate: "LG", rect: [3, 12, 7.5, 18], lane: "cellar" },
   { id: "sit", name: "Parlour", floor: "upper", gate: "L", rect: [3, 4, 9, 12], lane: "upper" },
   { id: "bed", name: "Bedroom", floor: "upper", gate: "L", rect: [3, 12, 9, 18], lane: "upper" },
@@ -90,12 +90,13 @@ const passages = [
   { id: "x-seesaw-track", a: "track", b: "plat", from: [12.25, -2.4], to: [12.25, 0.3], kind: "seesaw", secs: 3, phase: 4 },
   { id: "d-ticket-luggage", a: "ticket", b: "luggage", at: [5.25, 12], kind: "door" },
   { id: "d-corr-luggage", a: "corr", b: "luggage", at: [7.5, 13], kind: "door" },
-  { id: "d-corr-post", a: "corr", b: "post", at: [11.25, 14], kind: "door" },
+  { id: "d-corr-post", a: "corr", b: "post", at: [11.25, 14.4], kind: "door" },
   { id: "d-luggage-post", a: "luggage", b: "post", at: [7.5, 16.5], kind: "door" },
   { id: "d-post-kitchen", a: "post", b: "kitchen", at: [18, 16], kind: "door" },
   { id: "m-lift-gc", a: "luggage", b: "coal", from: [6.7, 12.9], to: [6.7, 12.9], kind: "lift", ride: 8.5, phase: 4 },
   { id: "m-trap", a: "luggage", b: "coal", from: [4, 16.8], to: [4, 16.8], kind: "trapdoor", phase: 4 },
   { id: "s-coal-yard", a: "coal", b: "yard", from: [6.5, 15], to: [6.5, 19.5], kind: "stair", walk: 6 },
+  { id: "s-coal-luggage", a: "coal", b: "luggage", from: [7.1, 17.5], to: [7.1, 14.2], kind: "stair", walk: 6 },
   // L
   { id: "s-flat", a: "ticket", b: "sit", from: [3.6, 10.6], to: [3.6, 5.6], kind: "stair", walk: 6 },
   { id: "d-sit-bed", a: "sit", b: "bed", at: [6, 12], kind: "door" },
@@ -115,18 +116,22 @@ const passages = [
 // ---- Mechanisms (sketch markers, swept areas and phases) ----------------------------------------
 // rect: the area the moving part sweeps in plan; floor: where the marker is drawn.
 const mechanisms = [
-  { id: "belt", kind: "conveyor", phase: 2, gate: "S", floor: "ground", rect: [10.5, 12.6, 16.5, 13.4], label: "Parcel belt: 6 m, 0.8 m/s west, top 0.25 m" },
+  { id: "belt", kind: "conveyor", phase: 2, gate: "S", floor: "ground", rect: [10.5, 12.9, 16.5, 13.5], label: "Parcel belt: 6 x 0.6 m, 0.8 m/s west, top 0.25 m" },
   { id: "lift", kind: "lift", phase: 3, gate: "X", floor: "ground", rect: [6, 12.2, 7.4, 13.6], label: "Luggage lift: ground-upper in L (phase 3), ground-cellar in LG (phase 4)" },
   { id: "seesaw-plat", kind: "seesaw", phase: 4, gate: "S", floor: "ground", rect: [4.2, 2.9, 6.6, 3.4], label: "Platform see-saw to the timetable shelf" },
   { id: "seesaw-track", kind: "seesaw", phase: 4, gate: "M", floor: "track", rect: [12, -2.6, 12.5, -0.2], label: "Track see-saw to the platform lip" },
   { id: "trapdoor", kind: "trapdoor", phase: 4, gate: "LG", floor: "ground", rect: [3.4, 16.2, 4.6, 17.4], label: "Trapdoor over the coal heap" },
   { id: "dumbwaiter", kind: "dumbwaiter", phase: 4, gate: "L", floor: "ground", rect: [23.2, 10.2, 23.8, 10.8], label: "Dumbwaiter: café to the flat kitchen (L)" },
   { id: "chute", kind: "chute", phase: 4, gate: "L", floor: "upper", rect: [8.1, 9.3, 8.7, 11.2], label: "Mail chute: parlour to the ticket office" },
-  { id: "turntable", kind: "turntable", phase: 5, gate: "LG", floor: "ground", rect: [8.5, 20.5, 13.5, 25.5], label: "Turntable (experimental): 5 m pit" },
+  { id: "turntable", kind: "turntable", phase: 5, gate: "LG", floor: "ground", rect: [8.3, 20.3, 13.7, 25.7], label: "Turntable (experimental): 5.4 m pit, 4.8 x 1.2 m deck" },
   { id: "hoist", kind: "hoist", phase: 5, gate: "LG", floor: "ground", rect: [23.5, 20, 25.5, 22], label: "Crate hoist (experimental)" },
 ];
 const LEVERS = [{ id: "lever-trap", zone: "luggage", at: [5.6, 17.6] }];
-const BELT = { rect: [10.5, 12.6, 16.5, 13.4], speed: 0.8, dir: -1 }; // westward
+const BELT = { rect: [10.5, 12.9, 16.5, 13.5], speed: 0.8, dir: -1 }; // westward
+// compile.ts builds every zone wall 0.1 m into the zone (WALL_HALF); the cat is 0.25 m in radius.
+const WALL_IN = 0.1;
+const CAT_R = 0.25;
+const WALKWAY_MARGIN = 0.15; // steering margin left after the cat body on each walkway
 
 // ---- Spots ---------------------------------------------------------------------------------------
 // [id, zone, x, z, kind, quality, note, extra]. extra: seconds the seeker needs on top of walking
@@ -134,6 +139,8 @@ const BELT = { rect: [10.5, 12.6, 16.5, 13.4], speed: 0.8, dir: -1 }; // westwar
 const RISKY_CLIMB = 1;
 const spots = [
   ["spawn-seeker", "hall", 13.5, 4.9, "spawn", null, "Seeker spawn inside the platform doors"],
+  ["spawn-hider-plat", "plat", 13.5, 2.6, "hspawn", null, "Hider spawn on the platform"],
+  ["spawn-hider-cafe", "cafe", 20.5, 8, "hspawn", null, "Hider spawn in the café"],
   // S: platform
   ["h-plat-bench-w", "plat", 10.5, 3.1, "hide", "obvious", "Under the west bench"],
   ["h-plat-bench-e", "plat", 16.5, 3.1, "hide", "obvious", "Under the east bench"],
@@ -170,10 +177,10 @@ const spots = [
   ["h-kit-range", "kitchen", 20.25, 17, "hide", "clever", "Beside the range"],
   ["hole-east", "kitchen", 23.8, 17.5, "hole", null, "Hole behind the range"],
   // S: corridor
-  ["h-corr-lockers", "corr", 9.5, 13.7, "hide", "clever", "Behind the lockers"],
-  ["h-corr-boots", "corr", 17.2, 13.7, "hide", "obvious", "Boot rack (slipper disguise)"],
+  ["h-corr-lockers", "corr", 9.5, 14.1, "hide", "clever", "Behind the lockers"],
+  ["h-corr-boots", "corr", 17.2, 14.1, "hide", "obvious", "Boot rack (slipper disguise)"],
   // Phase 4 in S: the see-saw shelf.
-  ["h-plat-shelf", "plat", 7.2, 3.8, "hide", "risky", "Timetable shelf (by the see-saw)", 3, 4],
+  ["h-plat-shelf", "plat", 7.2, 3.8, "hide", "risky", "Timetable shelf (crate steps; the see-saw from phase 4)", 2],
   // M
   ["h-platw-fence", "plat-w", 0.75, 3.5, "hide", "obvious", "Behind the fence planter"],
   ["h-track-under", "track", 9, -0.4, "hide", "clever", "Under the platform lip"],
@@ -251,6 +258,13 @@ for (let i = 0; i < mechanisms.length; i++) {
 const spawn = spots.find((s) => s[4] === "spawn");
 for (const m of mechanisms) if (m.floor === "ground" && rectGap(m.rect, [spawn[2], spawn[3], spawn[2], spawn[3]]) < 3) problems.push(`the seeker spawn is within 3 m of ${m.id}`);
 for (const p of passages) if (p.kind === "stair") for (const e of [p.from, p.to]) if (inRect(BELT.rect, e, 0.3)) problems.push(`${p.id}: a stair end is on the belt`);
+{
+  // Walkways beside the belt, after the walls compile.ts builds inside the zone.
+  const c = Z.corr.rect;
+  const north = BELT.rect[1] - (c[1] + WALL_IN);
+  const south = c[3] - WALL_IN - BELT.rect[3];
+  for (const [side, w] of [["north", north], ["south", south]]) if (w - 2 * CAT_R < WALKWAY_MARGIN - 1e-9) problems.push(`the ${side} walkway is ${w.toFixed(2)} m: ${(w - 2 * CAT_R).toFixed(2)} m of margin for the cat (${WALKWAY_MARGIN} m or more)`);
+}
 for (const p of passages) if (p.at && p.kind === "door" && inRect(BELT.rect, p.at, 0.2)) problems.push(`${p.id}: a door opens onto the belt`);
 
 // ---- Routing -------------------------------------------------------------------------------------
@@ -349,6 +363,32 @@ function dijkstra(g, from, key = "t") {
     }
   }
 }
+// Carries: a label-setting search keeping every label not dominated in (walked metres, ride
+// seconds), so a route over the ride cap never hides a longer walk within it.
+function paretoCarry(g, from) {
+  const labels = new Map([[from, [{ walked: 0, ride: 0, t: 0, path: [from] }]]]);
+  const queue = [{ node: from, walked: 0, ride: 0, t: 0, path: [from] }];
+  const dominated = (list, l) => list.some((o) => o.walked <= l.walked + 1e-9 && o.ride <= l.ride + 1e-9 && (o.walked < l.walked - 1e-9 || o.ride < l.ride - 1e-9 || o !== l));
+  while (queue.length) {
+    queue.sort((a, b) => a.walked - b.walked || a.ride - b.ride);
+    const cur = queue.shift();
+    const list = labels.get(cur.node) ?? [];
+    if (!list.includes(cur)) {
+      const same = list.find((o) => Math.abs(o.walked - cur.walked) < 1e-9 && Math.abs(o.ride - cur.ride) < 1e-9);
+      if (!same) continue;
+    }
+    for (const e of g.edges.get(cur.node) ?? []) {
+      if (cur.path.includes(e.to)) continue;
+      const nl = { node: e.to, walked: cur.walked + e.walked, ride: cur.ride + e.ride, t: cur.t + e.t, path: [...cur.path, e.to] };
+      if (nl.ride > RIDE_CAP) continue;
+      const ex = labels.get(e.to) ?? [];
+      if (ex.some((o) => o.walked <= nl.walked + 1e-9 && o.ride <= nl.ride + 1e-9)) continue;
+      labels.set(e.to, [...ex.filter((o) => !(nl.walked <= o.walked + 1e-9 && nl.ride <= o.ride + 1e-9)), nl]);
+      queue.push(nl);
+    }
+  }
+  return labels;
+}
 const pathOf = (res, to) => {
   const out = [];
   for (let n = to; n !== undefined; n = res.prev.get(n)) out.push(n);
@@ -400,12 +440,25 @@ function tierMetrics(tier, phaseMax) {
   const tourS = moveS + checkS;
   const tourM = legs.reduce((a, l) => a + l.walked, 0);
   const rideS = legs.reduce((a, l) => a + l.ride, 0);
-  const dm = dijkstra(gm, "spawn-seeker", "t");
-  const mouseUnreachable = hides.filter((h) => !dm.best.has(h));
+  // Every hide spot is reachable by a mouse from each hider spawn, and every hide spot has a way
+  // to a hole (an exit that needs no mechanism in the static fallback).
+  const hspawns = spots.filter((s) => s[4] === "hspawn" && oz.has(s[1])).map((s) => s[0]);
+  const mouseUnreachable = [];
+  for (const hs of hspawns) {
+    const dm = dijkstra(gm, hs, "t");
+    for (const h of hides) if (!dm.best.has(h)) mouseUnreachable.push(`${h} from ${hs}`);
+  }
+  for (const h of hides) {
+    const d = dijkstra(gm, h, "t");
+    if (!holes.some((x) => d.best.has(x))) mouseUnreachable.push(`${h}: no way to a hole`);
+  }
   const carries = cheese.map((c) => {
-    const d = dijkstra(gc, c, "walked");
-    const per = holes.map((h) => ({ hole: h, ...(d.best.get(h) ?? { t: Infinity, walked: Infinity, ride: 0 }), rides: [...new Set(pathOf(d, h).filter((n) => n.startsWith("m-")).map((n) => n.split(":")[0]))], path: pathOf(d, h) })).sort((a, b) => a.walked - b.walked);
-    const nearest = per.find((x) => x.ride <= RIDE_CAP) ?? per[0];
+    const lab = paretoCarry(gc, c);
+    const per = holes.map((h) => {
+      const best = (lab.get(h) ?? []).filter((l) => l.ride <= RIDE_CAP).sort((a, b) => a.walked - b.walked)[0];
+      return best ? { hole: h, walked: best.walked, ride: best.ride, t: best.t, rides: [...new Set(best.path.filter((n) => n.startsWith("m-")).map((n) => n.split(":")[0]))], path: best.path } : { hole: h, walked: Infinity, ride: 0, t: Infinity, rides: [], path: [] };
+    }).sort((a, b) => a.walked - b.walked);
+    const nearest = per[0];
     return { cheese: c, nearest, per, path: nearest.path.map((n) => gc.nodes.get(n)) };
   });
   const q = { obvious: 0, clever: 0, risky: 0 };
@@ -572,6 +625,7 @@ function svgTier(m) {
       if (kind === "hide") out.push(`<circle cx="${X(x)}" cy="${Y(z)}" r="5.5" fill="${qColor[q]}" stroke="#fff" stroke-width="1.2"><title>${esc(id)}</title></circle>`);
       if (kind === "cheese") out.push(`<polygon points="${X(x)},${Y(z) - 8} ${X(x) + 8},${Y(z) + 6} ${X(x) - 8},${Y(z) + 6}" fill="#ffd43b" stroke="#a07800"><title>${esc(id)}</title></polygon>`);
       if (kind === "hole") out.push(`<circle cx="${X(x)}" cy="${Y(z)}" r="7" fill="#212529"/><circle cx="${X(x)}" cy="${Y(z)}" r="3" fill="#868e96"/>`);
+      if (kind === "hspawn") out.push(`<rect x="${X(x) - 6}" y="${Y(z) - 6}" width="12" height="12" fill="#2b8a3e" transform="rotate(45 ${X(x)} ${Y(z)})"/>`);
       if (kind === "spawn") out.push(`<rect x="${X(x) - 7}" y="${Y(z) - 7}" width="14" height="14" fill="#c92a2a" transform="rotate(45 ${X(x)} ${Y(z)})"/>`);
     }
   });
@@ -597,6 +651,7 @@ function svgTier(m) {
   sym(`<path d="M${lx},${ly - 10} L${lx + 10},${ly - 10} L${lx + 5},${ly} Z" fill="#e03131"/>`, "one-way drop (circle: landing)");
   sym(`<rect x="LX" y="${ly - 8}" width="14" height="6" fill="#343a40" opacity="0.35"/>`, "stair / ramp (both ends drawn)");
   sym(`<rect x="LX" y="${ly - 10}" width="10" height="10" fill="#c92a2a" transform="rotate(45 ${lx + 5} ${ly - 5})"/>`, "seeker spawn");
+  sym(`<rect x="LX" y="${ly - 10}" width="10" height="10" fill="#2b8a3e" transform="rotate(45 ${lx + 5} ${ly - 5})"/>`, "hider spawn");
   line("Mechanisms, by the change that builds them:", 'font-weight="bold"');
   line("P2 add-halt-s-tier: belt", `fill="${phaseColor[2]}"`);
   line("P3 add-mechanism-lift: the lift, proved on a", `fill="${phaseColor[3]}"`);

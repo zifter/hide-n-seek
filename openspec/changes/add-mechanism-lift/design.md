@@ -69,6 +69,11 @@
   - Only motion while attached is credited, as the signed change of the cage transform over the
     attached part of the interval.
   - A claimed 3 m rise off the lift is therefore corrected.
+- **Vertical envelope** (a new check for every walker, not only riders). Without support from a
+  mechanism, a stair or a ramp, a walker's height may not exceed its height at its last ground
+  contact plus the jump apex and the step-up (0.7 m + 0.3 m). The 12 m/s vertical speed limit
+  alone would accept a 3 m rise in 250 ms. The negative fixture claims a 3 m rise over one 100 ms
+  interval and over five intervals, and both are corrected.
 - **Denied bodies.** None for the lift: every walker fits. Closed doors collide with players.
 - **Dropped cheese** on the cage floor gets the same anchor and rides. The cheese return timer and
   visibility use its world position.
@@ -82,11 +87,16 @@
 
 ### D3. The trigger state machine
 
-- **Persisted state.** `lift = { seq, phase, at, target, since, pending }`.
+- **Persisted state.**
+  `lift = { seq, phase, at, target, since, pending, reopens, dwellUntil, plates }`.
   - `phase` is one of `open`, `closing`, `moving` or `opening`.
   - `at` and `target` are stop indices.
   - `since` is integer server milliseconds.
   - `pending` holds at most one stop.
+  - `reopens` counts consecutive door reopenings.
+  - `dwellUntil` is the end of the current stop's dwell.
+  - `plates[i] = { latched, standingSince }` per landing plate. A plate is latched after it fired,
+    until nobody stands on it.
 - **Phases are closed-form.**
   - `closing` lasts 1,000 ms, `moving` lasts |Δh| / 1.2 m/s, and `opening` lasts 500 ms.
   - `open` lasts at least 4,000 ms, then leaves when `pending` is set.
@@ -97,16 +107,19 @@
   - A plate press: standing 500 ms on a landing plate. The plate re-arms only after the player has
     left it.
   - The «Use» control at a landing or on the cage panel.
-  - A call for the cage's own stop while it is `open` extends the dwell to at least 4,000 ms from
-    now.
+  - A call for the cage's own stop while it is `open` and nothing is pending extends `dwellUntil`
+    to 4,000 ms from now. The total dwell at one arrival is capped at 8,000 ms, and once a call is
+    pending no extension applies. Repeated same-floor presses can never postpone a pending
+    departure.
   - A call for the other stop sets `pending` and is idempotent.
   - During `closing`, `moving` or `opening`, a call for the stop being left is queued as `pending`.
 - **Concurrent calls in the same tick** are processed in order of stop index, then player id, so
   the result does not depend on message arrival order.
 - **Doors.** A body overlapping a door line during `closing` sends the phase back to `opening`
   (`seq` increments). After 3 reopenings in a row, the cage waits `open` until the line is clear.
-- **Restore.** The persisted state restores exactly. Plate timers (500 ms) are not persisted and
-  restart after a restore. That is documented and tested.
+- **Restore.** Everything in the tuple restores exactly, including `reopens`, `dwellUntil` and the
+  plate latches and standing times. A restore after two reopenings, or while a player still
+  stands on a plate that already fired, continues exactly as without the restore. Tested.
 - **Telegraph.** `closing` is the telegraph: an amber lamp on the cage and a countdown dial at both
   landings.
 
@@ -153,24 +166,32 @@
   - The client interpolates a remote rider in the cage's local space only between two snapshots
     with the same `on`.
   - When `on` changes, it blends from the old world position to the new one over 150 ms.
-- **Bound.** At 200 ms simulated latency, a rider's rendered position differs from the
-  server-derived pose by at most 5 cm from frame to frame, and never jumps more than 5 cm, through
-  a full ride including boarding and leaving.
+- **Bound, relative to legitimate motion.** At 200 ms simulated latency, a remote rider's rendered
+  position, expressed in the cage's local frame, differs from its true local trajectory by at most
+  5 cm through a full ride, boarding and leaving included. The error is measured against the
+  rider's own legitimate motion (walking at 3 m/s moves 10 cm per frame at 30 fps), not as an
+  absolute frame-to-frame step.
 
 ### D6. Temporal validation
 
 - **Timeline.** The validator simulates the lift's state space: `open` at each stop, `closing`,
   `moving`, `opening`, under a canonical cycle and an adversarial caller who calls the other stop
-  at every legal moment. It also covers a rider who stays aboard through repeated calls. Each
-  100 ms step evaluates every rider sample on the cage floor.
+  at every legal moment. It also covers a rider who stays aboard through repeated calls.
+  - The pose is closed-form, so the validator evaluates exactly at every phase boundary and
+    between them in 100 ms steps. Between boundaries, catchability changes only where the cage
+    floor crosses a landing's reach band, and those crossing times are computed exactly. There is
+    no error from the step size.
 - **Catchable at time t** means a seeker cell, reachable with static support or on the cage floor
   at that time, has the sample within net reach and line of sight. The grille does not block.
 - **Rules:**
   1. The longest consecutive uncatchable stretch for a rider, over all simulated timelines
      including waits, closing, repeated calls and the wrap of the cycle, is at most 4,000 ms. For
      this lift it is the 3,000 ms trip.
-  2. Each stop's landing has a seeker cell in net reach of the whole cage floor. The seeker can
-     wait at the landing.
+  2. Each stop's landing has a seeker cell in net reach of the whole cage floor, and that cell is
+     on the static seeker route graph (reached by walking from the seeker spawn, not assumed). A
+     seeker waiting there catches a rider who stays aboard at the cage's next arrival. With two
+     stops the cage returns within one trip, its dwell elsewhere (at most 8 s) and the trip back,
+     so a rider cannot ride away from a waiting seeker forever.
   3. With every shaft gate closed, the static graph keeps every route (the static-fallback rule of
      `add-halt-s-tier`). Gates cannot cut a path.
   4. Swept clearance: the cage's swept volume has 0.1 m of clearance from every static box except

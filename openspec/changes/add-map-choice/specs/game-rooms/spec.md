@@ -4,7 +4,8 @@
 
 ### Requirement: The room remembers its next map
 A room SHALL store the map chosen for its next round (a map or «Random»), the map of the current
-and the last round, and each map's count of large rounds. They SHALL survive a reconnect, a host
+and the last round, each map's count of large rounds, and the state of its map draw, which advances
+only when a round starts. They SHALL survive a reconnect, a host
 change and a room restore. A room stored without a next map SHALL play the default map.
 
 #### Scenario: Host changes after the choice

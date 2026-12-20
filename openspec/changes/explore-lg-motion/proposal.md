@@ -15,9 +15,10 @@ This is phase 5 of 5:
 
 ## What Changes
 
-- **A turntable** in the goods yard (LG). The pit is 5 m wide and 0.9 m deep. The deck is
-  5 x 1.2 m, modelled as two rows of 0.6 m squares every 0.3 m, so it is continuous at every angle.
-  It has 0.3 m boarding lips at the aligned ends. The deck turns 90° in 3 s every 12 s.
+- **A turntable** in the goods yard (LG). The deck is 4.8 x 1.2 m, modelled as two rows of 15
+  squares of 0.6 m every 0.3 m, so it is continuous at every angle. Its boxes sweep a 5.09 m
+  circle, so the pit is 5.4 m wide and 0.9 m deep. Boarding lips dock at the aligned ends. The
+  deck turns 90° in 3 s every 12 s.
 - **A swinging crate hoist** in the goods shed (LG). A 0.8 m crate moves between the floor and the
   1.6 m loft every 8 s, by translation only.
 - **Both run behind an experimental flag**, off by default. With the flag off, phase 4's static

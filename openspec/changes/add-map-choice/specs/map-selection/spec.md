@@ -43,6 +43,10 @@ the current map and the next one.
 - **WHEN** a connected client does not support a feature the chosen map needs
 - **THEN** the choice is refused with a reason naming the missing support
 
+#### Scenario: An old client joins a running round
+- **WHEN** a client without support for the current round's map joins or rejoins mid-round
+- **THEN** the client is asked to update and reload, and the round continues unchanged
+
 ### Requirement: The round start settles the map first
 At round start the server SHALL settle the map together with the players who enter the round
 before it fixes the tier, the random seed, the spawns and the timers. If the chosen map is no
@@ -55,6 +59,10 @@ longer eligible, the round SHALL play the default map and the lobby SHALL show w
 #### Scenario: Restore between rounds
 - **WHEN** a room is restored from storage between rounds
 - **THEN** the next round settles the same map and tier as it would have without the restore
+
+#### Scenario: No map fits
+- **WHEN** neither the chosen map nor the default map can be played by the entrants (for example, bots are present and no map is ready for them)
+- **THEN** the round does not start, and the lobby shows the reason to the host
 
 ### Requirement: Random map
 When «Random» is chosen, the server SHALL pick the map at each round start among the eligible
@@ -93,8 +101,8 @@ checking code that the server runs, and bots SHALL run on a map only when that r
 - **THEN** the build fails before it can be deployed
 
 ### Requirement: Only the played map is downloaded
-A client SHALL download the art of a map only when it is about to play it or when the host has
-settled on it for a few seconds. The lobby SHALL preview every map without downloading its art.
+A client SHALL download the art of a map only when that map is settled for the round it is about to
+play or is playing. The lobby SHALL preview every map without downloading its art.
 
 #### Scenario: Random on a cold first visit
 - **WHEN** a new player joins a lobby where «Random» is chosen

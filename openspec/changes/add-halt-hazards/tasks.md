@@ -10,7 +10,7 @@ Phase 4 of 5. Needs phases 1-3. Each group 3-7 is its own PR.
 
 - [ ] 2.1 Tier M blockout (platform ends, track bed with ramps and drops, luggage and parcels rooms); verify `level:check --level halt --tiers M` green within targets
 - [ ] 2.2 Tier L blockout (parlour, bedroom, gallery, flat kitchen, flat stair, gallery drop); verify `level:check` for L
-- [ ] 2.3 Tier LG blockout (yard, shed with crate steps to the loft, coal store and coal stair, fixed bridge over the turntable pit); verify `level:check` for LG
+- [ ] 2.3 Tier LG blockout (yard, shed with crate steps to the loft, coal store with the coal stair to the yard and the cellar stair to the luggage room, fixed bridge over the 5.4 m turntable pit); verify `level:check` for LG with every gate shut (two static exits from the coal store)
 - [ ] 2.4 Generated maps and metrics for M, L and LG; verify `npm run level:docs -- --check`
 
 ## 3. Lift in the halt

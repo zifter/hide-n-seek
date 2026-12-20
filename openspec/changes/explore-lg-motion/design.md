@@ -20,12 +20,18 @@ LG fully playable without them.
 
 ### D1. Turntable
 
-- **Pit.** 5 m in diameter, 0.9 m deep, with steps of 0.29 m out of the pit at four points. Anyone
-  who falls in walks out.
-- **Deck.** 5 x 1.2 m. Its collision is two rows of 0.6 x 0.6 m axis-aligned squares centred every
-  0.3 m along the deck axis: 17 per row, 34 in total. The squares overlap, so the walking surface
-  is continuous at every angle, and the 1.2 m width keeps the cat (0.5 m) clear of the edges.
-- **Lips.** 0.3 m lips at the yard and the shed approach align with the deck ends at 0° and 90°.
+- **Deck.** 4.8 x 1.2 m. Its collision is two rows of 0.6 x 0.6 m axis-aligned squares, centred
+  every 0.3 m along the deck axis from -2.1 to +2.1 m and at ±0.3 m across: 15 per row, 30 in
+  total.
+  - The squares overlap, so the walking surface is continuous at every angle, and the 1.2 m width
+    keeps the cat (0.5 m) clear of the edges.
+  - At any angle the farthest box corner is |(2.1, 0.3)| + 0.3·√2 = 2.546 m from the centre, so
+    the boxes sweep a circle of 5.09 m.
+- **Pit.** 5.4 m in diameter, giving 0.15 m of clearance round the swept boxes, and 0.9 m deep.
+  Steps of 0.29 m lead out of the pit at four points, so anyone who falls in walks out.
+- **Lips.** At 0° and 90° the deck ends stop 0.3 m short of the pit rim. 0.3 m lips bridge that
+  gap: rim boxes whose inner faces dock with the end squares at the aligned angles. They are the
+  listed exception to the swept-clearance rule.
 - **Schedule.**
   - 9 s aligned, then 3 s turning 90° (one quarter-turn per 12 s cycle).
   - The angle is quantised to 0.1° from integer milliseconds, and positions are rounded to 1 mm.
@@ -38,7 +44,10 @@ LG fully playable without them.
 - **Misaligned exits.** A rider stepping off a misaligned deck drops 0.9 m into the pit and walks
   out by the steps. That is a safe exit, not a trap.
 - **Validator:**
-  - support continuity at every 1° (a mouse and a cat placed along the deck stay supported);
+  - every quantised pose, all 900 of them over a quarter-turn at 0.1°, is checked for support
+    continuity (a mouse and a cat placed along the deck stay supported) and swept clearance;
+  - the docking at 0° and 90°: the lips and the end squares meet with no gap wider than 0.05 m
+    and no step higher than 0.05 m;
   - swept clearance of the deck circle from every static box, except the two docking lips (a
     listed exception: the lips may touch the swept circle at their faces only);
   - the timeline: a rider at the deck centre is in net reach only when the cat can board at an

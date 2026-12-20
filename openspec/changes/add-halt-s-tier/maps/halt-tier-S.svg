@@ -17,14 +17,14 @@
 <text x="274" y="257" fill="#222" font-weight="bold">Waiting hall</text>
 <rect x="504" y="244" width="156" height="182" fill="#f6e3f3" stroke="#444" stroke-width="1.6" />
 <text x="508" y="257" fill="#222" font-weight="bold">Station café</text>
-<rect x="231" y="452" width="273" height="52" fill="#e6e3f7" stroke="#444" stroke-width="1.6" />
+<rect x="231" y="452" width="273" height="62.400000000000006" fill="#e6e3f7" stroke="#444" stroke-width="1.6" />
 <text x="235" y="465" fill="#222" font-weight="bold">Staff corridor (belt)</text>
 <rect x="504" y="426" width="156" height="182" fill="#e6e3f7" stroke="#444" stroke-width="1.6" />
 <text x="508" y="439" fill="#222" font-weight="bold">Café kitchen</text>
 <rect x="114" y="452" width="117" height="156" fill="#f3f3f3" stroke="#ccc" stroke-width="1" stroke-dasharray="4 3"/>
 <text x="118" y="465" fill="#aaa" font-weight="bold">Luggage room (M+)</text>
-<rect x="231" y="504" width="273" height="104" fill="#f3f3f3" stroke="#ccc" stroke-width="1" stroke-dasharray="4 3"/>
-<text x="235" y="517" fill="#aaa" font-weight="bold">Parcels room (M+)</text>
+<rect x="231" y="514.4000000000001" width="273" height="93.6" fill="#f3f3f3" stroke="#ccc" stroke-width="1" stroke-dasharray="4 3"/>
+<text x="235" y="527.4000000000001" fill="#aaa" font-weight="bold">Parcels room (M+)</text>
 <rect x="374" y="337.6" width="26" height="26" fill="#b08968" opacity="0.45"/>
 <text x="374" y="373.6" font-size="9" fill="#6b4f3a">stove</text>
 <rect x="298.59999999999997" y="296" width="59.80000000000002" height="10.40000000000001" fill="#b08968" opacity="0.45"/>
@@ -46,7 +46,7 @@
 <text x="387" y="211.2" text-anchor="middle" fill="#495057" opacity="0.8" font-style="italic">north lane: the platform</text>
 <line x1="283" y1="420.8" x2="491" y2="420.8" stroke="#495057" stroke-width="2.5" opacity="0.25" marker-end="url(#ar)" marker-start="url(#ar)"/>
 <text x="387" y="434.8" text-anchor="middle" fill="#495057" opacity="0.8" font-style="italic">mid: the waiting hall</text>
-<g opacity="1"><rect x="309" y="467.59999999999997" width="156" height="20.80000000000002" fill="#ffc9de" stroke="#d6336c"/><line x1="454.6" y1="478" x2="439.00000000000006" y2="478" stroke="#d6336c" stroke-width="2" marker-end="url(#arm)"/><line x1="423.40000000000003" y1="478" x2="407.80000000000007" y2="478" stroke="#d6336c" stroke-width="2" marker-end="url(#arm)"/><line x1="392.20000000000005" y1="478" x2="376.6000000000001" y2="478" stroke="#d6336c" stroke-width="2" marker-end="url(#arm)"/><line x1="361.0000000000001" y1="478" x2="345.4000000000001" y2="478" stroke="#d6336c" stroke-width="2" marker-end="url(#arm)"/><line x1="329.8000000000001" y1="478" x2="314.2000000000001" y2="478" stroke="#d6336c" stroke-width="2" marker-end="url(#arm)"/><text x="309" y="464.59999999999997" font-size="9" font-weight="bold" fill="#d6336c">P2</text></g>
+<g opacity="1"><rect x="309" y="475.40000000000003" width="156" height="15.59999999999999" fill="#ffc9de" stroke="#d6336c"/><line x1="454.6" y1="483.2" x2="439.00000000000006" y2="483.2" stroke="#d6336c" stroke-width="2" marker-end="url(#arm)"/><line x1="423.40000000000003" y1="483.2" x2="407.80000000000007" y2="483.2" stroke="#d6336c" stroke-width="2" marker-end="url(#arm)"/><line x1="392.20000000000005" y1="483.2" x2="376.6000000000001" y2="483.2" stroke="#d6336c" stroke-width="2" marker-end="url(#arm)"/><line x1="361.0000000000001" y1="483.2" x2="345.4000000000001" y2="483.2" stroke="#d6336c" stroke-width="2" marker-end="url(#arm)"/><line x1="329.8000000000001" y1="483.2" x2="314.2000000000001" y2="483.2" stroke="#d6336c" stroke-width="2" marker-end="url(#arm)"/><text x="309" y="472.40000000000003" font-size="9" font-weight="bold" fill="#d6336c">P2</text></g>
 <g opacity="0.25"><rect x="192" y="457.2" width="36.400000000000006" height="36.400000000000006" fill="#d0ebff" stroke="#1864ab" stroke-width="2"/><text x="210.20000000000002" y="480.4" text-anchor="middle" font-size="16" fill="#1864ab">⇅</text><text x="192" y="454.2" font-size="9" font-weight="bold" fill="#1864ab">P3</text></g>
 <g opacity="1"><rect x="145.2" y="215.39999999999998" width="62.399999999999984" height="13" fill="#ffd8a8" stroke="#e8590c" stroke-width="1.5"/><text x="145.2" y="212.39999999999998" font-size="9" font-weight="bold" fill="#e8590c">P4</text></g>
 <g opacity="0.25"><rect x="348" y="72.39999999999999" width="13" height="62.4" fill="#ffd8a8" stroke="#e8590c" stroke-width="1.5"/><text x="348" y="69.39999999999999" font-size="9" font-weight="bold" fill="#e8590c">P4</text></g>
@@ -71,6 +71,8 @@
 <rect x="556.5" y="420" width="12" height="12" fill="#fff" stroke="#222" stroke-width="1.4"/>
 <circle cx="631.4" cy="426" r="5" fill="#ae3ec9"/>
 <rect x="380" y="260.4" width="14" height="14" fill="#c92a2a" transform="rotate(45 387 267.4)"/>
+<rect x="381" y="201.60000000000002" width="12" height="12" fill="#2b8a3e" transform="rotate(45 387 207.60000000000002)"/>
+<rect x="563" y="342" width="12" height="12" fill="#2b8a3e" transform="rotate(45 569 348)"/>
 <circle cx="309" cy="220.60000000000002" r="5.5" fill="#2f9e44" stroke="#fff" stroke-width="1.2"><title>h-plat-bench-w</title></circle>
 <circle cx="465" cy="220.60000000000002" r="5.5" fill="#2f9e44" stroke="#fff" stroke-width="1.2"><title>h-plat-bench-e</title></circle>
 <circle cx="532.6" cy="166" r="5.5" fill="#1971c2" stroke="#fff" stroke-width="1.2"><title>h-plat-churns</title></circle>
@@ -101,8 +103,8 @@
 <circle cx="649.6" cy="504" r="5.5" fill="#e8590c" stroke="#fff" stroke-width="1.2"><title>h-kit-larder</title></circle>
 <circle cx="562.5" cy="582" r="5.5" fill="#1971c2" stroke="#fff" stroke-width="1.2"><title>h-kit-range</title></circle>
 <circle cx="654.8000000000001" cy="595" r="7" fill="#212529"/><circle cx="654.8000000000001" cy="595" r="3" fill="#868e96"/>
-<circle cx="283" cy="496.2" r="5.5" fill="#1971c2" stroke="#fff" stroke-width="1.2"><title>h-corr-lockers</title></circle>
-<circle cx="483.2" cy="496.2" r="5.5" fill="#2f9e44" stroke="#fff" stroke-width="1.2"><title>h-corr-boots</title></circle>
+<circle cx="283" cy="506.59999999999997" r="5.5" fill="#1971c2" stroke="#fff" stroke-width="1.2"><title>h-corr-lockers</title></circle>
+<circle cx="483.2" cy="506.59999999999997" r="5.5" fill="#2f9e44" stroke="#fff" stroke-width="1.2"><title>h-corr-boots</title></circle>
 <circle cx="223.20000000000002" cy="238.8" r="5.5" fill="#e8590c" stroke="#fff" stroke-width="1.2"><title>h-plat-shelf</title></circle>
 <text x="814" y="66" font-weight="bold">Legend</text>
 <circle cx="819" cy="76" r="5" fill="#2f9e44"/>
@@ -125,25 +127,27 @@
 <text x="834" y="201">stair / ramp (both ends drawn)</text>
 <rect x="814" y="206" width="10" height="10" fill="#c92a2a" transform="rotate(45 819 211)"/>
 <text x="834" y="216">seeker spawn</text>
-<text x="814" y="231" font-weight="bold">Mechanisms, by the change that builds them:</text>
-<text x="814" y="246" fill="#d6336c">P2 add-halt-s-tier: belt</text>
-<text x="814" y="261" fill="#1864ab">P3 add-mechanism-lift: the lift, proved on a</text>
-<text x="814" y="276" fill="#1864ab">   fixture; installed in L and LG by P4</text>
-<text x="814" y="291" fill="#e8590c">P4 add-halt-hazards: see-saws, trapdoor,</text>
-<text x="814" y="306" fill="#e8590c">   dumbwaiter, chute, lift cellar stop (LG)</text>
-<text x="814" y="321" fill="#5c940d">P5 explore-lg-motion: turntable, hoist</text>
-<text x="814" y="336" fill="#f08c00">- - -  carry to the nearest hole (walked)</text>
-<text x="814" y="357" font-weight="bold">Tier S</text>
-<text x="814" y="372" >floor area 309 m² (all floors)</text>
-<text x="814" y="387" >hide spots 27: 10 obvious, 12 clever, 5 risky</text>
-<text x="814" y="402" >mechanisms:</text>
-<text x="814" y="417" >  belt, seesaw-plat</text>
-<text x="814" y="432" >seeker tour 70.5 s of 120 s: spare 41.24%</text>
-<text x="814" y="447" >  (move 37.5 s incl. 0.0 s riding, checks 33.0 s)</text>
-<text x="814" y="462" >static fallback (belt only): spare 45.16%</text>
-<text x="814" y="477" >carry to the nearest hole (walked, riding):</text>
-<text x="814" y="492" >  plat-bench: 11.2 m</text>
-<text x="814" y="507" >  hall-stove: 14.3 m</text>
-<text x="814" y="522" >  ticket-desk: 11.9 m</text>
-<text x="814" y="537" >  cafe-counter: 13.4 m</text>
+<rect x="814" y="221" width="10" height="10" fill="#2b8a3e" transform="rotate(45 819 226)"/>
+<text x="834" y="231">hider spawn</text>
+<text x="814" y="246" font-weight="bold">Mechanisms, by the change that builds them:</text>
+<text x="814" y="261" fill="#d6336c">P2 add-halt-s-tier: belt</text>
+<text x="814" y="276" fill="#1864ab">P3 add-mechanism-lift: the lift, proved on a</text>
+<text x="814" y="291" fill="#1864ab">   fixture; installed in L and LG by P4</text>
+<text x="814" y="306" fill="#e8590c">P4 add-halt-hazards: see-saws, trapdoor,</text>
+<text x="814" y="321" fill="#e8590c">   dumbwaiter, chute, lift cellar stop (LG)</text>
+<text x="814" y="336" fill="#5c940d">P5 explore-lg-motion: turntable, hoist</text>
+<text x="814" y="351" fill="#f08c00">- - -  carry to the nearest hole (walked)</text>
+<text x="814" y="372" font-weight="bold">Tier S</text>
+<text x="814" y="387" >floor area 313.2 m² (all floors)</text>
+<text x="814" y="402" >hide spots 27: 10 obvious, 12 clever, 5 risky</text>
+<text x="814" y="417" >mechanisms:</text>
+<text x="814" y="432" >  belt, seesaw-plat</text>
+<text x="814" y="447" >seeker tour 69.8 s of 120 s: spare 41.87%</text>
+<text x="814" y="462" >  (move 36.8 s incl. 0.0 s riding, checks 33.0 s)</text>
+<text x="814" y="477" >static fallback (belt only): spare 41.87%</text>
+<text x="814" y="492" >carry to the nearest hole (walked, riding):</text>
+<text x="814" y="507" >  plat-bench: 11.2 m</text>
+<text x="814" y="522" >  hall-stove: 14.3 m</text>
+<text x="814" y="537" >  ticket-desk: 11.9 m</text>
+<text x="814" y="552" >  cafe-counter: 13.4 m</text>
 </svg>

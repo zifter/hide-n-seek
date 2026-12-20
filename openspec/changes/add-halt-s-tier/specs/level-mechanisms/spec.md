@@ -22,8 +22,12 @@ A belt SHALL show its direction.
 - **THEN** the carrier moves east at the carry speed minus the belt speed
 
 #### Scenario: The cat beside the belt
-- **WHEN** the cat walks east along the corridor
-- **THEN** the cat can use the walkway beside the belt at its normal speed
+- **WHEN** the cat walks east along the corridor on either side of the belt
+- **THEN** the cat stays on the walkway at its normal speed without touching the belt
+
+#### Scenario: Cheese dropped on the belt
+- **WHEN** a carrier drops cheese on the belt
+- **THEN** the cheese rides to the belt's west end and rests on the floor beyond it
 
 ### Requirement: No mechanism is ever required
 Every tier of a map SHALL meet the seeker's spare-time target and the carry-distance rule, and

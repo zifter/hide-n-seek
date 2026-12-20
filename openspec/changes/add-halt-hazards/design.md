@@ -34,9 +34,9 @@ targets of the sketch model:
 
 | Tier | Spare in the sketch (static fallback) |
 |---|---|
-| M | 34.57% |
-| L | 36.64% |
-| LG | 30.42% |
+| M | 33.06% |
+| L | 33.66% |
+| LG | 28.02% |
 
 Every mechanism is then added in its own PR. It must keep every target and pass its own checks
 (below). A mechanism that fails is dropped, not forced.
@@ -85,8 +85,10 @@ Every mechanism is then added in its own PR. It must keep every target and pass 
 - **Lever** (Use, any walker). It starts a 1,200 ms countdown: a ring on the trapdoor and a creak
   shake that reduce motion replaces with the ring only. Then the trapdoor opens for 3,000 ms and
   locks for 25,000 ms. The state machine has `seq` and persists.
-- **A fall** is 3 m onto the heap, with no stun. Carriers keep the cheese. The coal store exits
-  are the coal stair to the yard and the lift. The cat walks back in about 12 s.
+- **A fall** is 3 m onto the heap, with no stun. Carriers keep the cheese.
+- **Coal store exits.** It has two static exits that do not need any mechanism: the coal stair to
+  the yard and a cellar stair up into the luggage room's south-east corner. The lift is a third,
+  optional exit. The cat walks back in about 10 s.
 - **Reaction.** From the last safe step, with 200 ms latency and jitter, the cat can step off
   within the 1,200 ms. Tested.
 - **Bots.** Mouse bots on normal and hard pull the lever only when they see the cat on the

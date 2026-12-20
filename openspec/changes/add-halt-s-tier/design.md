@@ -69,7 +69,7 @@ a 27 x 10 m goods yard in LG.
   break the sight lines.
 - **The waiting hall (the mid).** The stove is its landmark, and the seeker spawns inside the
   platform doors.
-- **The staff corridor (south lane).** A 2 m choke with the belt.
+- **The staff corridor (south lane).** A 2.4 m choke with the belt and a walkway on each side.
 - **The track bed (the M flank).** 0.9 m down, reached by ramps at the ends and one-way drops.
 
 **Connectors:** the ticket hatch (a mouse-only gap), the café counter gap, the corridor doors to
@@ -107,15 +107,23 @@ against 25%:
 
 | Tier | Players | Seek | Hide spots | Spare (full plan) | Spare (static fallback) | Carries |
 |---|---|---|---|---|---|---|
-| S | 2-5 | 120 s | 27 (26 in phase 2) | 41.24% | 45.16% | 11.2-14.3 m |
-| M | 6-8 | 150 s | 36 | 32.55% | 34.57% | 11.2-19.6 m |
-| L | 9-10 | 200 s | 43 | 33.65% | 36.64% | 11.2-16.8 m |
-| LG | 9-10 | 200 s | 44 | 26.95% | 30.42% | 10.6-15.0 m |
+| S | 2-5 | 120 s | 27 | 41.87% | 41.87% | 11.2-14.3 m |
+| M | 6-8 | 150 s | 36 | 33.06% | 33.06% | 11.2-19.6 m |
+| L | 9-10 | 200 s | 43 | 33.66% | 33.66% | 11.2-16.8 m |
+| LG | 9-10 | 200 s | 44 | 28.02% | 28.02% | 10.6-15.0 m |
 
-- **The S headroom (41%)** lets the blockout add up to 6 S spots if playtests ask for them, but
-  every S spot also counts in LG (26.95%), so LG then sheds one of its own per S spot.
-- **The model** is a sketch. `level:check` re-measures the blockout with free space and the
-  physics. The model's objective is the seeker's time: walking, belt, climbs and rides, plus checks.
+- **Same spots both ways.** The static fallback keeps every spot: the timetable shelf has a static
+  route (crate steps) from phase 2, and the see-saw only adds a faster one. The seeker's tour uses
+  no mechanism, so its spare is the same both ways. The carries differ, and both sets pass.
+- **The S headroom (42%)** lets the blockout add up to 6 S spots if playtests ask for them. Every
+  S spot also counts in LG (28.02%), so LG then sheds one of its own per S spot.
+- **The model** is a sizing estimate, not proof. `level:check` re-measures the blockout with free
+  space and the physics.
+  - The model's objective is the seeker's time: walking, belt, climbs and rides, plus checks.
+  - Mouse reach is checked from both hider spawns (platform and café), and every hide spot must
+    have a way to a hole.
+  - Carries use a label-setting search over walked metres and ride seconds, so a route over the
+    15 s ride cap never hides a valid longer walk.
 
 ### D4. Assertions in the sketch model
 
@@ -133,14 +141,17 @@ The generator fails on any of these (review of PR #22, finding 5):
 - **Targets.**
   - A tier's spare is below 25% (unrounded), in the full plan or in the static fallback.
   - A carry is outside 10-40 m walked, or rides more than 15 s.
-  - A mouse cannot reach a hide spot.
+  - A mouse cannot reach a hide spot from a hider spawn, or cannot get from a spot to a hole.
+- **Belt walkways.** A walkway beside the belt leaves less than 0.15 m of margin for the cat after
+  the 0.1 m walls that `compile.ts` builds inside each zone.
 
 It writes only its known outputs. Other files in `maps/` are never touched.
 
 ### D5. Tier S content
 
-- **Hide spots: 26** (10 obvious, 12 clever, 4 risky). The 27th, the timetable shelf, comes with
-  the see-saw in phase 4.
+- **Hide spots: 27** (10 obvious, 12 clever, 5 risky). The timetable shelf (1.2 m) is reached by
+  crate steps: 0.29 m and 0.58 m, then a 0.62 m hop for mice. The cat nets it from the platform.
+  The see-saw (phase 4) only adds a faster way up.
 - **Cheese:** the bench lunch box, the stove shelf, the clerk's tray and the café cheese board.
 - **Holes:** platform west and café kitchen.
 - **Disguise props.** At least 4 of each kind, with halt variants: enamel mugs, preserve jars,
@@ -152,29 +163,57 @@ It writes only its known outputs. Other files in `maps/` are never touched.
   - The stove, the station clock and the café counter are the landmarks.
 - **Camping.** The corridor is entered by three doors (ticket office, hall, kitchen), so the cat
   cannot camp the south lane from one door.
+- **Hider spawns:** the platform middle and the café.
 
 ### D6. The parcel belt
 
-- **Shape.** 6 m x 0.8 m at 0.25 m high, so carriers board it by the step-up. It sits along the
-  corridor from x 10.5 to 16.5, with 0.6 m walkways on both sides (the cat is 0.5 m wide). It is
-  more than 3 m from the seeker spawn and more than 2 m from the lift (phase 3). No door or stair
-  opens onto it.
-- **Motion.** Always on, 0.8 m/s west, a surface velocity on static boxes: no moving collision and
-  no timeline. Scrolling arrows on the belt show the direction.
+- **Shape.**
+  - 6 m x 0.6 m with its top at 0.25 m, so carriers board it by the step-up. It runs along the
+    corridor from x 10.5 to 16.5.
+  - The corridor is 2.4 m wide (z 12 to 14.4). After the 0.1 m walls that `compile.ts` builds
+    inside the zone, each walkway is 0.8 m. That leaves 0.3 m of steering margin for the 0.5 m
+    cat; the re-review measured zero margin with the earlier 2 m corridor.
+  - The belt is more than 3 m from the seeker spawn and more than 2 m from the lift (phase 3).
+    No door or stair opens onto it.
+- **Verified on the compiled level** (task 2.1):
+  - an eastbound cat path on each walkway, in free-space cells and with `stepWalker`;
+  - bot navigation along both walkways;
+  - touch steering in phone emulation.
+- **Motion.** Always on, 0.8 m/s west. It is a surface velocity on static boxes: no moving
+  collision and no timeline. Scrolling arrows on the belt show the direction.
 - **Physics.**
   - A walker whose feet are supported by the belt's top face at the start of a step gets the
     surface velocity added to its own.
-  - Walking against the belt is slower, and the walkways are the normal-speed way east.
-  - Bots get this through the shared walker.
-- **Server check (authoritative support).**
-  - `checkMove` credits belt motion for the time the player was supported by the belt top within
-    the upload interval. Support counts only when the feet are within 0.05 m of the top face and
-    the footprint overlaps it.
-  - The interval is split where the straight segment from the previous to the next position
-    enters or leaves the belt's footprint, and only the supported part is credited, at 0.8 m/s
-    along -x.
-  - A player who never touched the belt gets no credit. Tests cover boarding mid-interval,
-    leaving by a jump, packet gaps up to the 500 ms credit cap, and faked belt speed off the belt.
+  - A walker that leaves the belt by a jump or a fall keeps the belt's horizontal velocity until
+    it lands. A jump on the belt therefore lands where the belt would have carried it.
+  - Walking against the belt is slower; the walkways are the normal-speed way east.
+  - Bots get all of this through the shared walker.
+- **Server check: a conservative estimate, not a reconstruction.** The server does not infer steps
+  or jumps from the endpoints of an upload. The rule:
+  - An upload interval gets belt credit (0.8 m/s along -x, times the interval) only if the
+    player is supported by the belt at both its previous and its new accepted position. Supported
+    means the feet are within 0.05 m above the top face and the footprint overlaps it.
+  - Otherwise it gets no credit. Over-crediting is impossible: a player not on the belt at both
+    ends gets nothing, and a player on it at both ends really was carried, including through a
+    jump (inherited velocity).
+  - Boarding or leaving loses at most one interval of credit: 0.8 m/s × 100 ms (the upload
+    interval) = 8 cm. The 0.3 m movement tolerance absorbs it. A packet gap of up to 500 ms (the
+    credit cap) loses at most 0.4 m, which may give a small correction. That is acceptable and
+    tested.
+  - Tests use shared-walker traces for: stepping on, stepping off, a jump on the belt, a jump off
+    it, a curved path across the belt end, a crossing with both endpoints off (no credit), a
+    500 ms packet gap while boarding, and boarding with the tolerance already used up. Each test
+    asserts the correction is zero or bounded as above.
+- **Idle riders.**
+  - A human on the belt whose uploads stop for more than 250 ms is advanced by the server, like a
+    dropped item: west at 0.8 m/s to the belt end. Then it steps down onto the floor beyond the
+    end and stops.
+  - The client gets a correction to that position when it resumes.
+  - Snapshots, the net and line of sight use the advanced position.
+- **Items and traps.**
+  - Cheese dropped on the belt rides it the same way, and rests on the floor 0.3 m past the west
+    end.
+  - Mousetraps cannot be placed on the belt, so a hold never starts on it.
 - **Validator.**
   - Free-space walks and carries use the belt velocity, so routes west along it are faster.
   - A belt never makes a spot uncatchable: the cat stands on it or on the walkways.
@@ -223,11 +262,22 @@ blockout.
 
 ### D9. Phone and server budgets for S
 
-- **Phone.** On the reference phones (Galaxy A52 and iPhone 11), a 10-player round of 3 minutes on
-  the dressed S keeps a median of 30 fps or more and fewer than 5% of frames over 50 ms, with no
-  loading stall over 200 ms after the round starts. Memory is recorded.
+- **Phone.** Tier S is for 2-5 players and 120 s, so a private stress harness (dev only) forces
+  tier S with 10 players (bots and scripted clients) for 180 s. On the reference phones (Galaxy
+  A52 and iPhone 11), the dressed S under the harness keeps:
+  - a median of 30 fps or more;
+  - fewer than 5% of frames over 50 ms;
+  - no loading stall over 200 ms after the round starts.
+
+  Memory is recorded.
 - **Server.** The full-loop benchmark runs on the halt's S and keeps `onTick` p99 under 12 ms.
 - **CI.** The halt's S level job stays under 60 minutes.
+- **Stamping a private map with only some tiers.** `level:check --write` stamps every tier
+  today. For a private map under construction it gains `--partial`, which writes a stamp listing
+  its validated tiers.
+  - Bots and solo refuse tiers the stamp does not list.
+  - A public map needs all four tiers in its stamp; CI enforces that before the registry flag can
+    change.
 
 These measurements gate the art for M and the later phases.
 

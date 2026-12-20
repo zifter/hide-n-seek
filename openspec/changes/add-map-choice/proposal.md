@@ -28,17 +28,21 @@ The phases (review of PR #22):
   - It prefers a map different from the last round.
   - It counts large rounds (9-10 players) per map, so each map alternates its own L and LG rounds.
 - **Atomic round start.** The server resolves and validates the map together with the roster:
-  player range, bot readiness and client support. Only then does it commit the tier, RNG, spawns
-  and timers. A map that fails falls back by a defined rule.
+  player range, bot readiness and client support. Only then does it commit the tier, the map draw,
+  the spawns and the timers. The map draw is its own persisted generator (a seed and a draw count)
+  that advances only when a round starts.
+- **Fallback.** A chosen map that is not eligible falls back to the default map. If the default is
+  not eligible either, the round does not start, and the lobby shows the reason.
 - **Per-map readiness.**
   - Each map has its own stamp, CI jobs (map × tier), bot contract result, golden runs and art
     pack.
-  - The Worker checks a build-time constant that binds each stamp to the bundled physics and
-    validator sources, because the Worker cannot read source files at run time.
+  - The Worker cannot read source files at run time, so the build writes a constant: the hash of
+    a source manifest generated from the import graph. The Worker checks each stamp's `sources`
+    against it, as well as its contract, level and physics hashes.
 - **Lazy art packs.**
   - The lobby shows a lightweight preview: the compiled boxes and one still per map.
-  - The full pack is fetched only once the map is resolved for a round, plus a debounced
-    prefetch when the host settles on a concrete map.
+  - The full pack is fetched only once the map is resolved for a round (or for the round in
+    progress on a direct join). Nothing is downloaded speculatively.
   - Old GPU resources are released on a switch.
   - The size budget counts the JavaScript, the shared pack and one map pack.
 - **Client capability.** A client declares the map features it supports. A map that needs a
