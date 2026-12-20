@@ -99,7 +99,8 @@ export type ServerMsg =
   | { t: "welcome"; you: string; token: string; now: number; room: RoomView; states: PlayerState[] }
   | { t: "room"; now: number; room: RoomView }
   | { t: "snap"; now: number; states: PlayerState[] }
-  | { t: "swing"; id: string; yaw: number }
+  /** A swing started at server time `at` (clients play it in step with the delayed pose). */
+  | { t: "swing"; id: string; yaw: number; at: number }
   | { t: "catch"; ids: string[]; by: string; left: number; pos?: Vec3 }
   | { t: "correct"; pos: Vec3; yaw?: number }
   /** Send your current movement state now, even when standing still (after a rejoin or a wake). */

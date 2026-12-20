@@ -66,3 +66,13 @@ export class Track {
     return now - INTERP_DELAY_MS - this.lastSeen > HOLD_MS;
   }
 }
+
+/**
+ * A remote swing that started at server time `at`, on a render whose delayed clock shows `shown`:
+ * not yet (null), skip it (already over), or the offset into the clip to start from.
+ */
+export function swingDue(at: number, shown: number, clipMs: number): number | "skip" | null {
+  if (shown < at) return null;
+  const offset = shown - at;
+  return offset < clipMs ? offset : "skip";
+}

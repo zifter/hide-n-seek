@@ -1,18 +1,20 @@
-// Characters on screen. Until the Astra-made skinned GLBs of the mouse and the cat with the net are
-// accepted (rebuild-on-babylon 4.3), each is a small placeholder built from primitives with the
-// player colour as a material parameter. The game talks to the Avatar interface only, so the GLB
-// characters replace this file without touching the rest.
+// Characters on screen: the accepted skinned GLBs of the mouse and the cat with the net
+// (rebuild-on-babylon 4.3, loaded by characters.ts), with a small placeholder built from primitives
+// while they load or if they fail. The player colour tints each. The game talks to the Avatar
+// interface only.
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { CreateCapsule } from "@babylonjs/core/Meshes/Builders/capsuleBuilder";
 import { CreateCylinder } from "@babylonjs/core/Meshes/Builders/cylinderBuilder";
 import { CreateSphere } from "@babylonjs/core/Meshes/Builders/sphereBuilder";
 import { CreateTorus } from "@babylonjs/core/Meshes/Builders/torusBuilder";
+import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Scene } from "@babylonjs/core/scene";
 import { BODY } from "../../shared/constants";
 import type { Vec3 } from "../../shared/geom";
+import { instantiateCharacter, loadCharacter, locomotion, type CharacterInstance } from "./characters";
 import type { Lighting } from "./lights";
 
 export type AvatarKind = "mouse" | "cat";
@@ -22,8 +24,10 @@ export interface Avatar {
   readonly root: TransformNode;
   /** Feet position and facing; `speed` in m/s drives the walk bob. */
   setPose(pos: Vec3, yaw: number, speed: number, airborne: boolean): void;
-  /** Plays the net swing (cat only). */
-  swing(): void;
+  /** Plays the net swing (cat only), `offsetMs` after its start. */
+  swing(offsetMs?: number): void;
+  /** Plays the caught reaction (mouse only). */
+  caught(): void;
   setVisible(on: boolean): void;
   /** Ghost look: see-through and not casting a shadow. */
   setGhost(on: boolean): void;
@@ -69,7 +73,11 @@ export function createNet(scene: Scene, name: string): TransformNode {
   return net;
 }
 
-export function createAvatar(scene: Scene, kind: AvatarKind, color: number, lighting: Lighting | null, name: string = kind): Avatar {
+/**
+ * A character on screen: the accepted GLB once it has loaded (`useModels`), the primitive
+ * placeholder until then or without it.
+ */
+export function createAvatar(scene: Scene, kind: AvatarKind, color: number, lighting: Lighting | null, name: string = kind, useModels = true): Avatar {
   const root = new TransformNode(name, scene);
   const body = new TransformNode(`${name}-body`, scene);
   body.parent = root;
@@ -135,6 +143,49 @@ export function createAvatar(scene: Scene, kind: AvatarKind, color: number, ligh
   let bob = 0;
   let last = performance.now();
   let ghost = false;
+  let disposed = false;
+  let visible = true;
+  /** The accepted GLB character once loaded (the placeholder until then). */
+  let model: CharacterInstance | null = null;
+  /** A swing that started before the GLB arrived (performance time of its start). */
+  let pendingSwingAt: number | null = null;
+  let lastSpeed = 0;
+  let lastAir = false;
+  const setCasting = (meshes: readonly AbstractMesh[], on: boolean) => {
+    for (const m of meshes) {
+      if (on) lighting?.addCaster(m);
+      else lighting?.removeCaster(m);
+    }
+  };
+  if (useModels) {
+    void loadCharacter(scene, kind).then((container) => {
+      if (!container || disposed) return;
+      model = instantiateCharacter(container, name, player);
+      // The characters face -Z after import; the game faces +Z.
+      const holder = new TransformNode(`${name}-model`, scene);
+      holder.parent = root;
+      holder.rotation.y = Math.PI;
+      for (const r of model.entries.rootNodes) r.parent = holder;
+      for (const m of model.meshes) {
+        m.receiveShadows = true;
+        m.visibility = ghost ? 0.35 : 1;
+      }
+      if (!ghost) setCasting(model.meshes, true);
+      // The placeholder goes.
+      setCasting(parts, false);
+      body.dispose(false, true);
+      parts.length = 0;
+      net = null;
+      model.play(locomotion(lastSpeed, lastAir, kind));
+      // A swing in progress carries over to the model at the right point of the clip.
+      if (pendingSwingAt !== null && kind === "cat") {
+        const offset = performance.now() - pendingSwingAt;
+        if (offset < model.durationMs("catch")) model.action("catch", offset);
+      }
+      pendingSwingAt = null;
+      root.setEnabled(visible);
+    });
+  }
   const avatar: Avatar = {
     kind,
     root,
@@ -142,8 +193,15 @@ export function createAvatar(scene: Scene, kind: AvatarKind, color: number, ligh
       const now = performance.now();
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
+      lastSpeed = speed;
+      lastAir = airborne;
       root.position.set(pos[0], pos[1], pos[2]);
       root.rotation.y = yaw;
+      if (model) {
+        const clip = locomotion(speed, airborne, kind);
+        model.play(clip, clip === "walk" || clip === "run" ? Math.max(0.6, Math.min(1.6, speed / (clip === "run" ? 3 : 1.6))) : 1);
+        return;
+      }
       bob += dt * speed * (kind === "mouse" ? 9 : 5);
       body.position.y = airborne || speed < 0.1 ? 0 : Math.abs(Math.sin(bob)) * (kind === "mouse" ? 0.03 : 0.04);
       if (net && swingT >= 0) {
@@ -153,23 +211,30 @@ export function createAvatar(scene: Scene, kind: AvatarKind, color: number, ligh
         if (k >= 1) swingT = -1;
       }
     },
-    swing() {
-      swingT = 0;
+    swing(offsetMs = 0) {
+      swingT = offsetMs / 1000;
+      if (kind !== "cat") return;
+      if (model) model.action("catch", offsetMs);
+      else pendingSwingAt = performance.now() - offsetMs;
+    },
+    caught() {
+      if (model && kind === "mouse") model.action("caught");
     },
     setVisible(on) {
+      visible = on;
       root.setEnabled(on);
     },
     setGhost(on) {
       if (on === ghost) return;
       ghost = on;
-      for (const m of parts) {
-        m.visibility = on ? 0.35 : 1;
-        if (on) lighting?.removeCaster(m);
-        else lighting?.addCaster(m);
-      }
+      const meshes = [...parts, ...(model?.meshes ?? [])];
+      for (const m of meshes) m.visibility = on ? 0.35 : 1;
+      setCasting(meshes, !on);
     },
     dispose() {
-      for (const m of parts) lighting?.removeCaster(m);
+      disposed = true;
+      setCasting([...parts, ...(model?.meshes ?? [])], false);
+      model?.dispose();
       root.dispose(false, true);
     },
   };
