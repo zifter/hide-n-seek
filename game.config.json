@@ -1,3 +1,4 @@
 {
-  "host": "nooks.zifter.dev"
+  "host": "nooks.zifter.dev",
+  "bots": true
 }
