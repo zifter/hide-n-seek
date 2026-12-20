@@ -4,14 +4,14 @@
   "id": "kitchen-pilot",
   "hash": "dcddd53a965d21db92726167b178ea3e42cb1f6df189a44fecca6eb93f3c2b86"
  },
- "catalogHash": "a370cdd05b7c779a2f9a40e151920c8a2183fdbc3939330d0c07d9b54fe0603e",
+ "catalogHash": "a1bc70819eedd7e81105c03d304384770c73fb294cb8e4bd8f2023d8f5594fe9",
  "glb": {
-  "file": "kitchen.01698e6994.glb",
-  "bytes": 516760
+  "file": "kitchen.a4377baaa3.glb",
+  "bytes": 800652
  },
  "ao": {
-  "file": "kitchen-ao.92c9eed185.bin",
-  "bytes": 14695,
+  "file": "kitchen-ao.958d8c4d94.bin",
+  "bytes": 14747,
   "items": {
    "k-counter#0": {
     "offset": 0,
@@ -157,7 +157,7 @@
    },
    "kitchen:wall-e": {
     "offset": 14306,
-    "count": 389
+    "count": 441
    }
   }
  },
@@ -765,6 +765,770 @@
    "vertices": 642,
    "primitives": [
     642
+   ]
+  },
+  "gen:halt_belt": {
+   "bounds": {
+    "min": [
+     -3.049999952316284,
+     0.0001854009288061731,
+     -0.30612811428999903
+    ],
+    "max": [
+     3,
+     0.24981459907119383,
+     0.30612811428999903
+    ]
+   },
+   "triangles": 544,
+   "vertices": 1120,
+   "primitives": [
+    1120
+   ]
+  },
+  "gen:halt_bench": {
+   "bounds": {
+    "min": [
+     -0.8999999761581421,
+     -0.000023130976521124058,
+     -0.24997405264489428
+    ],
+    "max": [
+     0.8999999761581421,
+     0.452023123108708,
+     0.24997405264489428
+    ]
+   },
+   "triangles": 312,
+   "vertices": 514,
+   "primitives": [
+    514
+   ]
+  },
+  "gen:halt_boot_rack": {
+   "bounds": {
+    "min": [
+     -0.5,
+     0.00002746963876062991,
+     -0.1999725333414716
+    ],
+    "max": [
+     0.5,
+     0.3999725363217038,
+     0.1999725333414716
+    ]
+   },
+   "triangles": 804,
+   "vertices": 1400,
+   "primitives": [
+    1400
+   ]
+  },
+  "gen:halt_cafe_counter": {
+   "bounds": {
+    "min": [
+     -1.5,
+     0.00005034361970640555,
+     -0.39996032593768127
+    ],
+    "max": [
+     1.5,
+     0.8999496325384357,
+     0.39996032593768127
+    ]
+   },
+   "triangles": 1092,
+   "vertices": 1794,
+   "primitives": [
+    1794
+   ]
+  },
+  "gen:halt_cafe_table": {
+   "bounds": {
+    "min": [
+     -0.44999998807907104,
+     0.000017579853085369912,
+     -0.44999998807907104
+    ],
+    "max": [
+     0.44999998807907104,
+     0.7559824025039398,
+     0.44999998807907104
+    ]
+   },
+   "triangles": 504,
+   "vertices": 902,
+   "primitives": [
+    902
+   ]
+  },
+  "gen:halt_chair": {
+   "bounds": {
+    "min": [
+     -0.2250068017109948,
+     0,
+     -0.2250068017109948
+    ],
+    "max": [
+     0.2250068017109948,
+     0.4519999921321869,
+     0.2250068017109948
+    ]
+   },
+   "triangles": 456,
+   "vertices": 830,
+   "primitives": [
+    830
+   ]
+  },
+  "gen:halt_churns": {
+   "bounds": {
+    "min": [
+     -0.4729941897597898,
+     0,
+     -0.4729941897597898
+    ],
+    "max": [
+     0.4729941897597898,
+     1.2000000476837158,
+     0.4729941897597898
+    ]
+   },
+   "triangles": 1152,
+   "vertices": 2096,
+   "primitives": [
+    2096
+   ]
+  },
+  "gen:halt_clerk_desk": {
+   "bounds": {
+    "min": [
+     -1.5,
+     0.00002720963584934566,
+     -0.499938962981048
+    ],
+    "max": [
+     1.5,
+     0.7519727646149441,
+     0.499938962981048
+    ]
+   },
+   "triangles": 480,
+   "vertices": 876,
+   "primitives": [
+    876
+   ]
+  },
+  "gen:halt_clock": {
+   "bounds": {
+    "min": [
+     -0.23999999463558197,
+     0.013632935170496602,
+     -0.05999191032274255
+    ],
+    "max": [
+     0.23999999463558197,
+     0.48636707786801947,
+     0.04999191240890512
+    ]
+   },
+   "triangles": 312,
+   "vertices": 556,
+   "primitives": [
+    556
+   ]
+  },
+  "gen:halt_crate": {
+   "bounds": {
+    "min": [
+     -0.22600047477504887,
+     0,
+     -0.22600047477504887
+    ],
+    "max": [
+     0.22600047477504887,
+     0.4650000035762787,
+     0.22600047477504887
+    ]
+   },
+   "triangles": 340,
+   "vertices": 760,
+   "primitives": [
+    760
+   ]
+  },
+  "gen:halt_crates": {
+   "bounds": {
+    "min": [
+     -0.7540000081062317,
+     0.000007232926415523533,
+     -0.2250435470836216
+    ],
+    "max": [
+     0.75,
+     0.869992771841956,
+     0.22904355518985328
+    ]
+   },
+   "triangles": 360,
+   "vertices": 654,
+   "primitives": [
+    654
+   ]
+  },
+  "gen:halt_enamel_sign": {
+   "bounds": {
+    "min": [
+     -0.800000011920929,
+     -0.00003051850993077143,
+     -0.019973326822320517
+    ],
+    "max": [
+     0.800000011920929,
+     0.4000305244703952,
+     0.02397332747797161
+    ]
+   },
+   "triangles": 228,
+   "vertices": 412,
+   "primitives": [
+    412
+   ]
+  },
+  "gen:halt_fender": {
+   "bounds": {
+    "min": [
+     -0.5,
+     0.00001337505618032031,
+     -0.250038148136845
+    ],
+    "max": [
+     0.5,
+     0.28557506822308604,
+     0.250038148136845
+    ]
+   },
+   "triangles": 264,
+   "vertices": 432,
+   "primitives": [
+    432
+   ]
+  },
+  "gen:halt_flour_sacks": {
+   "bounds": {
+    "min": [
+     -0.5699999928474426,
+     -0.000026242780733487514,
+     -0.33003733285772147
+    ],
+    "max": [
+     0.5699999928474426,
+     0.5000262427807335,
+     0.3320373071085149
+    ]
+   },
+   "triangles": 516,
+   "vertices": 912,
+   "primitives": [
+    912
+   ]
+  },
+  "gen:halt_lamp_cafe": {
+   "bounds": {
+    "min": [
+     -0.12364501124886564,
+     0.04399999976158142,
+     -0.12364501124886564
+    ],
+    "max": [
+     0.12364501124886564,
+     0.699999988079071,
+     0.12364501124886564
+    ]
+   },
+   "triangles": 116,
+   "vertices": 230,
+   "primitives": [
+    86,
+    144
+   ]
+  },
+  "gen:halt_lamp_corridor": {
+   "bounds": {
+    "min": [
+     -0.12000274044218621,
+     0.07599999755620956,
+     -0.12000274044218621
+    ],
+    "max": [
+     0.12000274044218621,
+     0.3199999928474426,
+     0.12000274044218621
+    ]
+   },
+   "triangles": 184,
+   "vertices": 340,
+   "primitives": [
+    196,
+    144
+   ]
+  },
+  "gen:halt_lamp_platform": {
+   "bounds": {
+    "min": [
+     -0.10798180918330762,
+     0.05999999865889549,
+     -0.10798180918330762
+    ],
+    "max": [
+     0.10798180918330762,
+     0.699999988079071,
+     0.10798180918330762
+    ]
+   },
+   "triangles": 200,
+   "vertices": 370,
+   "primitives": [
+    226,
+    144
+   ]
+  },
+  "gen:halt_lamp_ticket": {
+   "bounds": {
+    "min": [
+     -0.21449076085004853,
+     0.09000000357627869,
+     -0.22002047043080317
+    ],
+    "max": [
+     0.21449076085004853,
+     0.8999999761581421,
+     0.22002047043080317
+    ]
+   },
+   "triangles": 202,
+   "vertices": 407,
+   "primitives": [
+    263,
+    144
+   ]
+  },
+  "gen:halt_larder": {
+   "bounds": {
+    "min": [
+     -1,
+     0.00005034361970646106,
+     -0.250038148136845
+    ],
+    "max": [
+     1,
+     1.8999496325384357,
+     0.250038148136845
+    ]
+   },
+   "triangles": 972,
+   "vertices": 1566,
+   "primitives": [
+    1566
+   ]
+  },
+  "gen:halt_lockers": {
+   "bounds": {
+    "min": [
+     -0.7000427073684673,
+     0,
+     -0.20000899666845554
+    ],
+    "max": [
+     0.7000427073684673,
+     1.7999999523162842,
+     0.23000899786054843
+    ]
+   },
+   "triangles": 432,
+   "vertices": 816,
+   "primitives": [
+    816
+   ]
+  },
+  "gen:halt_lost_shelves": {
+   "bounds": {
+    "min": [
+     -0.75,
+     0.00003255633547205594,
+     -0.40005188146610926
+    ],
+    "max": [
+     0.75,
+     0.8019674298362504,
+     0.40005188146610926
+    ]
+   },
+   "triangles": 288,
+   "vertices": 498,
+   "primitives": [
+    498
+   ]
+  },
+  "gen:halt_newsstand": {
+   "bounds": {
+    "min": [
+     -0.4000213629566332,
+     0,
+     -0.40000047339452477
+    ],
+    "max": [
+     0.4000213629566332,
+     1,
+     0.40700047267926903
+    ]
+   },
+   "triangles": 372,
+   "vertices": 684,
+   "primitives": [
+    684
+   ]
+  },
+  "gen:halt_palm": {
+   "bounds": {
+    "min": [
+     -0.36003570705511256,
+     0,
+     -0.36003570705511256
+    ],
+    "max": [
+     0.36003570705511256,
+     1.4253098964691162,
+     0.36003570705511256
+    ]
+   },
+   "triangles": 183,
+   "vertices": 321,
+   "primitives": [
+    321
+   ]
+  },
+  "gen:halt_papers": {
+   "bounds": {
+    "min": [
+     -0.5040000081062317,
+     -0.000013133645272334071,
+     -0.3999891346031452
+    ],
+    "max": [
+     0.5,
+     0.5800131169559718,
+     0.4039891427093769
+    ]
+   },
+   "triangles": 240,
+   "vertices": 436,
+   "primitives": [
+    436
+   ]
+  },
+  "gen:halt_pillar": {
+   "bounds": {
+    "min": [
+     -0.11993774224066897,
+     0,
+     -0.11993774224066897
+    ],
+    "max": [
+     0.11993774224066897,
+     3,
+     0.11993774224066897
+    ]
+   },
+   "triangles": 320,
+   "vertices": 502,
+   "primitives": [
+    502
+   ]
+  },
+  "gen:halt_poster_a": {
+   "bounds": {
+    "min": [
+     -0.299984745215383,
+     0,
+     -0.015018128237042742
+    ],
+    "max": [
+     0.299984745215383,
+     0.800000011920929,
+     0.021018128289196806
+    ]
+   },
+   "triangles": 120,
+   "vertices": 212,
+   "primitives": [
+    212
+   ]
+  },
+  "gen:halt_poster_b": {
+   "bounds": {
+    "min": [
+     -0.299984745215383,
+     0,
+     -0.015018128237042742
+    ],
+    "max": [
+     0.299984745215383,
+     0.800000011920929,
+     0.021018128289196806
+    ]
+   },
+   "triangles": 120,
+   "vertices": 212,
+   "primitives": [
+    212
+   ]
+  },
+  "gen:halt_range": {
+   "bounds": {
+    "min": [
+     -0.7599999904632568,
+     -0.000024090799664033824,
+     -0.3600255726597389
+    ],
+    "max": [
+     0.7599999904632568,
+     1.100024114641522,
+     0.37202556717611157
+    ]
+   },
+   "triangles": 492,
+   "vertices": 810,
+   "primitives": [
+    810
+   ]
+  },
+  "gen:halt_safe": {
+   "bounds": {
+    "min": [
+     -0.500021382825697,
+     0,
+     -0.39997233858560954
+    ],
+    "max": [
+     0.500021382825697,
+     1.2000000476837158,
+     0.4419723342940751
+    ]
+   },
+   "triangles": 300,
+   "vertices": 492,
+   "primitives": [
+    492
+   ]
+  },
+  "gen:halt_scuttle": {
+   "bounds": {
+    "min": [
+     -0.175014451995165,
+     0,
+     -0.175014451995165
+    ],
+    "max": [
+     0.175014451995165,
+     0.45916157960891724,
+     0.175014451995165
+    ]
+   },
+   "triangles": 272,
+   "vertices": 548,
+   "primitives": [
+    548
+   ]
+  },
+  "gen:halt_sink": {
+   "bounds": {
+    "min": [
+     -0.550000011920929,
+     0.49998169431252154,
+     -0.3000183176084074
+    ],
+    "max": [
+     0.550000011920929,
+     1.1000183295293364,
+     0.3000183176084074
+    ]
+   },
+   "triangles": 400,
+   "vertices": 688,
+   "primitives": [
+    688
+   ]
+  },
+  "gen:halt_stove": {
+   "bounds": {
+    "min": [
+     -0.5,
+     0,
+     -0.39999795323330717
+    ],
+    "max": [
+     0.5,
+     1,
+     0.401997957286423
+    ]
+   },
+   "triangles": 480,
+   "vertices": 798,
+   "primitives": [
+    798
+   ]
+  },
+  "gen:halt_stove_shelf": {
+   "bounds": {
+    "min": [
+     -0.5024999976158142,
+     0.0000047234002440443845,
+     -0.2525151817603686
+    ],
+    "max": [
+     0.5024999976158142,
+     0.5799952599104554,
+     0.2525151817603686
+    ]
+   },
+   "triangles": 248,
+   "vertices": 412,
+   "primitives": [
+    412
+   ]
+  },
+  "gen:halt_ticket_rack": {
+   "bounds": {
+    "min": [
+     -0.8000427259132664,
+     0,
+     -0.250038148136845
+    ],
+    "max": [
+     0.8000427259132664,
+     2,
+     0.250038148136845
+    ]
+   },
+   "triangles": 684,
+   "vertices": 1350,
+   "primitives": [
+    1350
+   ]
+  },
+  "gen:halt_timetable_board": {
+   "bounds": {
+    "min": [
+     -0.699999988079071,
+     -0.00004271314011489169,
+     -0.0199865404541243
+    ],
+    "max": [
+     0.699999988079071,
+     0.8000427250610438,
+     0.02598654143760094
+    ]
+   },
+   "triangles": 384,
+   "vertices": 730,
+   "primitives": [
+    730
+   ]
+  },
+  "gen:halt_timetable_shelf": {
+   "bounds": {
+    "min": [
+     -0.75,
+     0.00000534111168732504,
+     -0.19998016296884064
+    ],
+    "max": [
+     0.75,
+     0.049994659633370735,
+     0.19998016296884064
+    ]
+   },
+   "triangles": 96,
+   "vertices": 154,
+   "primitives": [
+    154
+   ]
+  },
+  "gen:halt_tray_table": {
+   "bounds": {
+    "min": [
+     -0.5,
+     -0.000022100169697891747,
+     -0.4000213629566332
+    ],
+    "max": [
+     0.5,
+     0.7530221211505328,
+     0.4000213629566332
+    ]
+   },
+   "triangles": 456,
+   "vertices": 828,
+   "primitives": [
+    828
+   ]
+  },
+  "gen:halt_trolley": {
+   "bounds": {
+    "min": [
+     -0.75,
+     0.002954731339929656,
+     -0.40005300401509847
+    ],
+    "max": [
+     0.7645623087882996,
+     0.4999818777494449,
+     0.40005300401509847
+    ]
+   },
+   "triangles": 664,
+   "vertices": 1106,
+   "primitives": [
+    1106
+   ]
+  },
+  "gen:halt_tub": {
+   "bounds": {
+    "min": [
+     -0.6050000190734863,
+     -0.000016945654899125362,
+     -0.404982769809804
+    ],
+    "max": [
+     0.6050000190734863,
+     0.5000169456548991,
+     0.404982769809804
+    ]
+   },
+   "triangles": 832,
+   "vertices": 1884,
+   "primitives": [
+    1884
+   ]
+  },
+  "gen:halt_waste_basket": {
+   "bounds": {
+    "min": [
+     -0.2524999976158142,
+     -0.0000032783791577006838,
+     -0.2524999976158142
+    ],
+    "max": [
+     0.2524999976158142,
+     0.5000032783791577,
+     0.2524999976158142
+    ]
+   },
+   "triangles": 336,
+   "vertices": 598,
+   "primitives": [
+    598
    ]
   },
   "gen:hearth": {
@@ -2631,11 +3395,432 @@
      ]
     }
    }
+  },
+  "halt/bench": {
+   "layout": "fit",
+   "variants": {
+    "a": {
+     "parts": [
+      "gen:halt_bench"
+     ]
+    }
+   }
+  },
+  "halt/churns": {
+   "layout": "fit",
+   "variants": {
+    "a": {
+     "parts": [
+      "gen:halt_churns"
+     ]
+    }
+   }
+  },
+  "halt/crates": {
+   "layout": "fit",
+   "variants": {
+    "a": {
+     "parts": [
+      "gen:halt_crates"
+     ]
+    }
+   },
+   "orient": "world"
+  },
+  "halt/pillar": {
+   "layout": "fit",
+   "variants": {
+    "a": {
+     "parts": [
+      "gen:halt_pillar"
+     ]
+    }
+   }
+  },
+  "halt/timetable-shelf": {
+   "layout": "fit",
+   "variants": {
+    "a": {
+     "parts": [
+      "gen:halt_timetable_shelf"
+     ]
+    }
+   }
+  },
+  "halt/trolley": {
+   "layout": "fit",
+   "variants": {
+    "a": {
+     "parts": [
+      "gen:halt_trolley"
+     ]
+    }
+   }
+  },
+  "halt/tub": {
+   "layout": "fit",
+   "variants": {
+    "a": {
+     "parts": [
+      "gen:halt_tub"
+     ]
+    }
+   }
+  },
+  "halt/chair": {
+   "layout": "fit",
+   "variants": {
+    "a": {
+     "parts": [
+      "gen:halt_chair"
+     ]
+    }
+   }
+  },
+  "halt/clerk-desk": {
+   "layout": "fit",
+   "variants": {
+    "a": {
+     "parts": [
+      "gen:halt_clerk_desk"
+     ]
+    }
+   }
+  },
+  "halt/safe": {
+   "layout": "fit",
+   "variants": {
+    "a": {
+     "parts": [
+      "gen:halt_safe"
+     ]
+    }
+   }
+  },
+  "halt/ticket-rack": {
+   "layout": "fit",
+   "variants": {
+    "a": {
+     "parts": [
+      "gen:halt_ticket_rack"
+     ]
+    }
+   }
+  },
+  "halt/tray-table": {
+   "layout": "fit",
+   "variants": {
+    "a": {
+     "parts": [
+      "gen:halt_tray_table"
+     ]
+    }
+   }
+  },
+  "halt/waste-basket": {
+   "layout": "fit",
+   "variants": {
+    "a": {
+     "parts": [
+      "gen:halt_waste_basket"
+     ]
+    }
+   }
+  },
+  "halt/fender": {
+   "layout": "fit",
+   "variants": {
+    "a": {
+     "parts": [
+      "gen:halt_fender"
+     ]
+    }
+   }
+  },
+  "halt/lost-shelves": {
+   "layout": "fit",
+   "variants": {
+    "a": {
+     "parts": [
+      "gen:halt_lost_shelves"
+     ]
+    }
+   }
+  },
+  "halt/newsstand": {
+   "layout": "fit",
+   "variants": {
+    "a": {
+     "parts": [
+      "gen:halt_newsstand"
+     ]
+    }
+   }
+  },
+  "halt/palm": {
+   "layout": "fit",
+   "variants": {
+    "a": {
+     "parts": [
+      "gen:halt_palm"
+     ]
+    }
+   }
+  },
+  "halt/papers": {
+   "layout": "fit",
+   "variants": {
+    "a": {
+     "parts": [
+      "gen:halt_papers"
+     ]
+    }
+   },
+   "orient": "world"
+  },
+  "halt/scuttle": {
+   "layout": "fit",
+   "variants": {
+    "a": {
+     "parts": [
+      "gen:halt_scuttle"
+     ]
+    }
+   }
+  },
+  "halt/stove": {
+   "layout": "fit",
+   "variants": {
+    "a": {
+     "parts": [
+      "gen:halt_stove"
+     ]
+    }
+   }
+  },
+  "halt/stove-shelf": {
+   "layout": "fit",
+   "variants": {
+    "a": {
+     "parts": [
+      "gen:halt_stove_shelf"
+     ]
+    }
+   }
+  },
+  "halt/umbrella-stand": {
+   "layout": "fit",
+   "variants": {
+    "a": {
+     "parts": [
+      "gen:umbrella_stand"
+     ]
+    }
+   }
+  },
+  "halt/cafe-counter": {
+   "layout": "fit",
+   "variants": {
+    "a": {
+     "parts": [
+      "gen:halt_cafe_counter"
+     ]
+    }
+   }
+  },
+  "halt/cafe-table": {
+   "layout": "fit",
+   "variants": {
+    "a": {
+     "parts": [
+      "gen:halt_cafe_table"
+     ]
+    }
+   }
+  },
+  "halt/coat-rack": {
+   "layout": "fit",
+   "variants": {
+    "a": {
+     "parts": [
+      "gen:coat_stand"
+     ]
+    }
+   }
+  },
+  "halt/crate": {
+   "layout": "fit",
+   "variants": {
+    "a": {
+     "parts": [
+      "gen:halt_crate"
+     ]
+    }
+   }
+  },
+  "halt/belt": {
+   "layout": "fit",
+   "variants": {
+    "a": {
+     "parts": [
+      "gen:halt_belt"
+     ]
+    }
+   }
+  },
+  "halt/boot-rack": {
+   "layout": "fit",
+   "variants": {
+    "a": {
+     "parts": [
+      "gen:halt_boot_rack"
+     ]
+    }
+   }
+  },
+  "halt/lockers": {
+   "layout": "fit",
+   "variants": {
+    "a": {
+     "parts": [
+      "gen:halt_lockers"
+     ]
+    }
+   }
+  },
+  "halt/flour-sacks": {
+   "layout": "fit",
+   "variants": {
+    "a": {
+     "parts": [
+      "gen:halt_flour_sacks"
+     ]
+    }
+   }
+  },
+  "halt/larder": {
+   "layout": "fit",
+   "variants": {
+    "a": {
+     "parts": [
+      "gen:halt_larder"
+     ]
+    }
+   }
+  },
+  "halt/range": {
+   "layout": "fit",
+   "variants": {
+    "a": {
+     "parts": [
+      "gen:halt_range"
+     ]
+    }
+   }
+  },
+  "halt/sink": {
+   "layout": "fit",
+   "variants": {
+    "a": {
+     "parts": [
+      "gen:halt_sink"
+     ]
+    }
+   }
+  },
+  "lamp/platform": {
+   "layout": "fit",
+   "variants": {
+    "a": {
+     "parts": [
+      "gen:halt_lamp_platform"
+     ]
+    }
+   },
+   "mount": "ceiling"
+  },
+  "lamp/ticket": {
+   "layout": "fit",
+   "variants": {
+    "a": {
+     "parts": [
+      "gen:halt_lamp_ticket"
+     ]
+    }
+   },
+   "mount": "ceiling"
+  },
+  "lamp/cafe": {
+   "layout": "fit",
+   "variants": {
+    "a": {
+     "parts": [
+      "gen:halt_lamp_cafe"
+     ]
+    }
+   },
+   "mount": "ceiling"
+  },
+  "lamp/corridor": {
+   "layout": "fit",
+   "variants": {
+    "a": {
+     "parts": [
+      "gen:halt_lamp_corridor"
+     ]
+    }
+   },
+   "mount": "ceiling"
+  },
+  "decor/timetable-board": {
+   "layout": "fit",
+   "variants": {
+    "a": {
+     "parts": [
+      "gen:halt_timetable_board"
+     ]
+    }
+   }
+  },
+  "decor/enamel-sign": {
+   "layout": "fit",
+   "variants": {
+    "a": {
+     "parts": [
+      "gen:halt_enamel_sign"
+     ]
+    }
+   }
+  },
+  "decor/station-clock": {
+   "layout": "fit",
+   "variants": {
+    "a": {
+     "parts": [
+      "gen:halt_clock"
+     ]
+    }
+   }
+  },
+  "decor/poster": {
+   "layout": "fit",
+   "variants": {
+    "a": {
+     "parts": [
+      "gen:halt_poster_a"
+     ]
+    },
+    "b": {
+     "parts": [
+      "gen:halt_poster_b"
+     ]
+    }
+   }
   }
  },
  "totals": {
-  "triangles": 28324,
-  "geometryBytes": 862264,
+  "triangles": 45081,
+  "geometryBytes": 1446806,
   "textureGpuBytes": 699050
  }
 }

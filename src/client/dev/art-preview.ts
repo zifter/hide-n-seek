@@ -259,6 +259,11 @@ async function main(): Promise<void> {
     w.__ready = true;
     return;
   }
+  if (mode === "halt") {
+    await haltView(pack);
+    w.__ready = true;
+    return;
+  }
   if (mode === "dressed") {
     await dressedRoom(pack);
     w.__ready = true;
@@ -824,6 +829,82 @@ async function dressedRoom(pack: ArtPack): Promise<void> {
     return;
   }
   title.textContent = `Dressed ${result.view}, phone ${ql}: ${result.drawCalls} calls, ${Math.round(result.triangles / 1000)}k tris, GPU ${result.gpuMB.total} MB`;
+}
+
+/** Views of the dressed halt, tier S (add-halt-art): seeker eye 0.9 m, mouse eye 0.22 m. */
+const HALT_VIEWS: Record<string, { eye: [number, number, number]; at: [number, number, number]; fov?: number }> = {
+  "platform-seeker": { eye: [23.2, 0.9, 2.7], at: [10, 0.6, 1.6] },
+  "platform-mouse": { eye: [10.2, 0.22, 1.0], at: [14, 0.35, 1.5] },
+  "ticket-seeker": { eye: [8.6, 0.9, 11.5], at: [4.2, 0.7, 6.5] },
+  "hall-seeker": { eye: [16.6, 0.9, 11.2], at: [11.5, 0.6, 6] },
+  "hall-mouse": { eye: [15.6, 0.22, 10.8], at: [13.5, 0.45, 8] },
+  "cafe-seeker": { eye: [19.4, 0.9, 10.5], at: [22.5, 0.6, 5.5] },
+  "corridor-seeker": { eye: [17.7, 0.9, 13.0], at: [9, 0.4, 13.3] },
+  "kitchen-seeker": { eye: [19.0, 0.9, 11.6], at: [22.5, 0.6, 16.5] },
+  overview: { eye: [13.5, 17, 27], at: [13.5, 0, 8], fov: 45 },
+  "overview-north": { eye: [13.5, 15, -11], at: [13.5, 0, 6], fov: 45 },
+};
+
+/**
+ * The halt dressed by the game's dresser (?mode=halt&view=hall-seeker&quality=medium) with a few
+ * mice and the cat for scale, at a phone's resolution by default (844 x 390). The overview hides
+ * the ceilings (a cutaway). window.__result has draw calls, triangles and GPU bytes.
+ */
+async function haltView(pack: ArtPack): Promise<void> {
+  const ql = (q.get("quality") ?? "medium") as QualityLevel;
+  const qp = QUALITY[ql];
+  const { HALT } = await import("../../shared/level/halt");
+  const { mapFor } = await import("../../shared/level/levels");
+  const parts = dressLevel(HALT, mapFor("halt", "S"), pack, qp);
+  const scene = parts.scene;
+  const name = q.get("view") ?? "overview";
+  const view = HALT_VIEWS[name]!;
+  if (name.startsWith("overview")) {
+    scene.fog = null; // the cutaway camera is far above the level
+    scene.traverse((o) => {
+      if (!(o instanceof THREE.Mesh) || !o.userData.levelPart) return;
+      const pos = (o.geometry as THREE.BufferGeometry).getAttribute("position");
+      if (!pos || pos.count < 3) return;
+      let all = true;
+      for (let i = 0; i < pos.count && all; i++) all = Math.abs(pos.getY(i) - 3) < 1e-3;
+      if (all) o.visible = false;
+    });
+  }
+  const put = (rig: CharacterRig, x: number, z: number, yaw: number, y = 0) => {
+    rig.root.position.set(x, y, z);
+    rig.root.rotation.y = yaw;
+    rig.update(0.4, { speed: 0, airborne: false });
+    scene.add(rig.root);
+  };
+  put(parts.kit.mouse(0xe6194b, false), 13.5, 9.6, 2.6, 0.29);
+  put(parts.kit.mouse(0x4363d8, true), 14.2, 1.4, -2.2, 0.5);
+  put(parts.kit.mouse(0x3cb44b, false), 12.5, 13.2, 1.6, 0.25);
+  put(parts.kit.mouse(0xffe119, false), 21.4, 9.0, 0.4);
+  put(parts.kit.mouse(0xf58231, false), 5.4, 10.6, 2.0);
+  put(parts.kit.seeker(0xf58231, false, null), 16.4, 6.8, -2.4);
+  const camera = new THREE.PerspectiveCamera(view.fov ?? 70, W / H, 0.03, 80);
+  camera.position.set(...view.eye);
+  camera.lookAt(...view.at);
+  const dpr = Math.min(3, qp.maxDpr) * qp.renderScale;
+  renderer.setPixelRatio(q.get("phone") ? dpr : 1);
+  renderer.setSize(W, H);
+  renderer.setScissorTest(false);
+  renderer.setViewport(0, 0, W, H);
+  renderer.shadowMap.enabled = qp.shadows !== "none";
+  renderer.shadowMap.autoUpdate = qp.shadows === "dynamic";
+  renderer.shadowMap.needsUpdate = true;
+  renderer.info.autoReset = false;
+  const fxaa = qp.aa === "fxaa" ? new Fxaa(renderer, scene, camera) : null;
+  const draw = () => (fxaa ? fxaa.draw() : renderer.render(scene, camera));
+  draw();
+  renderer.info.reset();
+  draw();
+  const size = renderer.getDrawingBufferSize(new THREE.Vector2());
+  const mem = gpuMemory(scene, { width: size.x, height: size.y, samples: qp.aa === "msaa" ? 4 : 1, extraTargets: fxaa ? 2 : 0, shadowMapSize: renderer.shadowMap.enabled ? qp.shadowMapSize : 0 });
+  const mb = (b: number) => +(b / (1024 * 1024)).toFixed(2);
+  const result = { view: name, quality: ql, drawingBuffer: `${size.x}x${size.y}`, drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles, gpuMB: { textures: mb(mem.textures), geometry: mb(mem.geometry), renderTargets: mb(mem.renderTargets), shadow: mb(mem.shadow), total: mb(mem.total) } };
+  (window as unknown as Record<string, unknown>).__result = result;
+  title.textContent = `Halt ${name} (${ql}): ${result.drawCalls} calls, ${Math.round(result.triangles / 1000)}k tris`;
 }
 
 void main().catch((e) => {

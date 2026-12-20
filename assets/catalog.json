@@ -801,6 +801,427 @@
           ]
         }
       }
+    },
+    "halt/bench": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:halt_bench"
+          ]
+        }
+      }
+    },
+    "halt/churns": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:halt_churns"
+          ]
+        }
+      }
+    },
+    "halt/crates": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:halt_crates"
+          ]
+        }
+      },
+      "orient": "world"
+    },
+    "halt/pillar": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:halt_pillar"
+          ]
+        }
+      }
+    },
+    "halt/timetable-shelf": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:halt_timetable_shelf"
+          ]
+        }
+      }
+    },
+    "halt/trolley": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:halt_trolley"
+          ]
+        }
+      }
+    },
+    "halt/tub": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:halt_tub"
+          ]
+        }
+      }
+    },
+    "halt/chair": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:halt_chair"
+          ]
+        }
+      }
+    },
+    "halt/clerk-desk": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:halt_clerk_desk"
+          ]
+        }
+      }
+    },
+    "halt/safe": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:halt_safe"
+          ]
+        }
+      }
+    },
+    "halt/ticket-rack": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:halt_ticket_rack"
+          ]
+        }
+      }
+    },
+    "halt/tray-table": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:halt_tray_table"
+          ]
+        }
+      }
+    },
+    "halt/waste-basket": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:halt_waste_basket"
+          ]
+        }
+      }
+    },
+    "halt/fender": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:halt_fender"
+          ]
+        }
+      }
+    },
+    "halt/lost-shelves": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:halt_lost_shelves"
+          ]
+        }
+      }
+    },
+    "halt/newsstand": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:halt_newsstand"
+          ]
+        }
+      }
+    },
+    "halt/palm": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:halt_palm"
+          ]
+        }
+      }
+    },
+    "halt/papers": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:halt_papers"
+          ]
+        }
+      },
+      "orient": "world"
+    },
+    "halt/scuttle": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:halt_scuttle"
+          ]
+        }
+      }
+    },
+    "halt/stove": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:halt_stove"
+          ]
+        }
+      }
+    },
+    "halt/stove-shelf": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:halt_stove_shelf"
+          ]
+        }
+      }
+    },
+    "halt/umbrella-stand": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:umbrella_stand"
+          ]
+        }
+      }
+    },
+    "halt/cafe-counter": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:halt_cafe_counter"
+          ]
+        }
+      }
+    },
+    "halt/cafe-table": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:halt_cafe_table"
+          ]
+        }
+      }
+    },
+    "halt/coat-rack": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:coat_stand"
+          ]
+        }
+      }
+    },
+    "halt/crate": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:halt_crate"
+          ]
+        }
+      }
+    },
+    "halt/belt": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:halt_belt"
+          ]
+        }
+      }
+    },
+    "halt/boot-rack": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:halt_boot_rack"
+          ]
+        }
+      }
+    },
+    "halt/lockers": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:halt_lockers"
+          ]
+        }
+      }
+    },
+    "halt/flour-sacks": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:halt_flour_sacks"
+          ]
+        }
+      }
+    },
+    "halt/larder": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:halt_larder"
+          ]
+        }
+      }
+    },
+    "halt/range": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:halt_range"
+          ]
+        }
+      }
+    },
+    "halt/sink": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:halt_sink"
+          ]
+        }
+      }
+    },
+    "lamp/platform": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:halt_lamp_platform"
+          ]
+        }
+      },
+      "mount": "ceiling"
+    },
+    "lamp/ticket": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:halt_lamp_ticket"
+          ]
+        }
+      },
+      "mount": "ceiling"
+    },
+    "lamp/cafe": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:halt_lamp_cafe"
+          ]
+        }
+      },
+      "mount": "ceiling"
+    },
+    "lamp/corridor": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:halt_lamp_corridor"
+          ]
+        }
+      },
+      "mount": "ceiling"
+    },
+    "decor/timetable-board": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:halt_timetable_board"
+          ]
+        }
+      }
+    },
+    "decor/enamel-sign": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:halt_enamel_sign"
+          ]
+        }
+      }
+    },
+    "decor/station-clock": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:halt_clock"
+          ]
+        }
+      }
+    },
+    "decor/poster": {
+      "layout": "fit",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:halt_poster_a"
+          ]
+        },
+        "b": {
+          "parts": [
+            "gen:halt_poster_b"
+          ]
+        }
+      }
     }
   }
 }

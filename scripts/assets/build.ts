@@ -13,7 +13,7 @@ import { dedup, mergeDocuments, meshopt, prune, unpartition, weld } from "@gltf-
 import { MeshoptDecoder, MeshoptEncoder } from "meshoptimizer";
 import { archPanels } from "../../src/shared/art/arch";
 import { KITCHEN_DECOR } from "../../src/shared/art/decor";
-import { backSide, multiply, placeItem, transformNormal, transformPoint, type CatalogItem, type Mat4, type PartBounds } from "../../src/shared/art/placement";
+import { backSide, instanceBack, multiply, placeItem, transformNormal, transformPoint, type CatalogItem, type Mat4, type PartBounds } from "../../src/shared/art/placement";
 import { compileLevel } from "../../src/shared/level/compile";
 import { canonicalJson } from "../../src/shared/level/hash";
 import { KITCHEN_PILOT } from "../../src/shared/level/kitchen-pilot";
@@ -191,7 +191,7 @@ export async function buildArt(): Promise<{ glb: Uint8Array; ao: Uint8Array; man
     const item = catalog.items[inst.artId];
     if (!item) throw new Error(`no catalog item for ${inst.artId}`);
     const box = { min: [inst.rect[0], inst.y[0], inst.rect[1]] as Vec3, max: [inst.rect[2], inst.y[1], inst.rect[3]] as Vec3 };
-    const placed = placeItem(item, inst.variant, box, backSide(inst.rect, zone.rect), (part) => parts[part]!.bounds);
+    const placed = placeItem(item, inst.variant, box, instanceBack(inst, zone.rect), (part) => parts[part]!.bounds);
     placed.forEach((pp, k) => {
       const offset = aoBytes.length;
       for (const { prim, matrix } of primitivesOf(nodeByName.get(pp.part)!)) {

@@ -14,7 +14,7 @@ import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
 import { MeshoptDecoder } from "meshoptimizer";
 import { readFileSync } from "node:fs";
 import { KITCHEN_DECOR } from "../../src/shared/art/decor";
-import { backSide, fitMatrix, multiply, placeItem, rotationY, transformPoint, translation, type Mat4, type PartBounds } from "../../src/shared/art/placement";
+import { backSide, instanceBack, doorArt, fitMatrix, multiply, placeItem, rotationY, transformPoint, translation, type Mat4, type PartBounds } from "../../src/shared/art/placement";
 import { BODY, MOVE, PROP_SIZE } from "../../src/shared/constants";
 import { compileLevel, instanceBoxes, zoneAt } from "../../src/shared/level/compile";
 import { KITCHEN_PILOT } from "../../src/shared/level/kitchen-pilot";
@@ -157,7 +157,7 @@ function rayAabb(o: Vec3, d: Vec3, min: Vec3, max: Vec3, maxT: number): boolean 
 }
 
 /** First art hit along a segment among the given items; returns the item id or null. */
-function artBlocks(a: Vec3, b: Vec3, items: { item: ArtItem; tris: Float32Array }[]): string | null {
+export function artBlocks(a: Vec3, b: Vec3, items: { item: ArtItem; tris: Float32Array }[]): string | null {
   const d: Vec3 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
   const len = Math.hypot(...d);
   if (len < 1e-9) return null;
@@ -452,7 +452,7 @@ export async function levelArtScene(def: LevelDef, decor: InstanceDef[]): Promis
     const z = zoneOf(inst.zone);
     const fy = def.floors.find((f) => f.id === z.floor)?.y ?? 0;
     const box = { min: [inst.rect[0], fy + inst.y[0], inst.rect[1]] as Vec3, max: [inst.rect[2], fy + inst.y[1], inst.rect[3]] as Vec3 };
-    const tris = placeItem(it, inst.variant, box, backSide(inst.rect, z.rect), bounds).flatMap((pp) => partTris(pp.part, pp.matrix));
+    const tris = placeItem(it, inst.variant, box, instanceBack(inst, z.rect), bounds).flatMap((pp) => partTris(pp.part, pp.matrix));
     items.push(item(inst.id, kind, inst.zone, Float32Array.from(tris), kind === "solid" ? { colliders: instanceBoxes(inst, fy, z.rect) } : {}));
   };
   for (const inst of def.instances) placeInst(inst, inst.solid ? "solid" : "decor");
@@ -470,8 +470,8 @@ export async function levelArtScene(def: LevelDef, decor: InstanceDef[]): Promis
   const doorItem = manifest.items["door"];
   if (doorItem) {
     for (const d of map.doors) {
-      const yaw = d.closed ? (d.closedYaw ?? 0) : d.openYaw;
-      const toWorld = multiply(translation(d.hinge[0], d.hinge[1], d.hinge[2]), rotationY(yaw));
+      const pose = doorArt(d);
+      const toWorld = multiply(translation(pose.pos[0], pose.pos[1], pose.pos[2]), rotationY(pose.yaw));
       const tris = placeItem(doorItem, "a", { min: [0, 0, -0.05], max: [d.width, d.height, 0.05] }, null, bounds).flatMap((pp) => partTris(pp.part, multiply(toWorld, pp.matrix)));
       const z = def.zones.find((zz) => d.hinge[0] >= zz.rect[0] - 0.2 && d.hinge[0] <= zz.rect[2] + 0.2 && d.hinge[2] >= zz.rect[1] - 0.2 && d.hinge[2] <= zz.rect[3] + 0.2) ?? zone;
       items.push(item(d.id, "door", z.id, Float32Array.from(tris)));

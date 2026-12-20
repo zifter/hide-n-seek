@@ -26,7 +26,7 @@ export interface SourcesLock {
 export const ALLOWED_LICENSES = ["CC0-1.0"];
 
 /** Generator modules whose output ships (provenance evidence for every `gen:` part). */
-export const GENERATOR_FILES = ["scripts/assets/generate.ts", "scripts/assets/generate-house.ts", "scripts/assets/mesh.ts"];
+export const GENERATOR_FILES = ["scripts/assets/generate.ts", "scripts/assets/generate-house.ts", "scripts/assets/generate-halt.ts", "scripts/assets/mesh.ts"];
 
 export const sha256 = (buf: Buffer | string) => createHash("sha256").update(buf).digest("hex");
 

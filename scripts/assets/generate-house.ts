@@ -49,13 +49,13 @@ export const PAL = {
 const box = (b: Builder, min: V3, max: V3, col: number) => b.box(min, max, col);
 
 /** Legs and top boxes the compiler makes for a "table" instance of this size (local, centred). */
-function tableBoxes(size: [number, number, number]): { min: V3; max: V3 }[] {
+export function tableBoxes(size: [number, number, number]): { min: V3; max: V3 }[] {
   const [w, h, d] = size;
   return instanceBoxes({ id: "g", zone: "z", artId: "g", variant: "a", transform: { pos: [0, 0, 0], yaw: 0, size }, solid: true, colliders: "auto", shape: "table" as InstanceShape, rect: [-w / 2, -d / 2, w / 2, d / 2], y: [0, h] }, 0).map((bx) => ({ min: bx.min as V3, max: bx.max as V3 }));
 }
 
 /** A table-shaped piece: soft top on the top collider, turned legs inside the leg colliders. */
-function tableLike(size: [number, number, number], top: number, leg: number, o: { turned?: boolean; apron?: number; topCol?: number } = {}): Builder {
+export function tableLike(size: [number, number, number], top: number, leg: number, o: { turned?: boolean; apron?: number; topCol?: number } = {}): Builder {
   const b = new Builder();
   const boxes = tableBoxes(size);
   const t = boxes[0]!;

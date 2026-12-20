@@ -1,8 +1,8 @@
 {
  "version": 1,
  "files": {
-  "kitchen.01698e6994.glb": {
-   "sha256": "01698e6994acfdeb6a38b24b87abd42eaaf130488678e35071c5df228999969e",
+  "kitchen.a4377baaa3.glb": {
+   "sha256": "a4377baaa324241fb4434de4e03a6576b387fe3a5bf697a1c03cc34fd70c9b4d",
    "inputs": [
     {
      "pack": "kaykit-furniture",
@@ -318,12 +318,17 @@
     },
     {
      "generator": "scripts/assets/generate.ts",
-     "gitBlob": "eaa5b9ce0fa7b8c95d62d1ece9f54ffa30006ba1",
+     "gitBlob": "a518fba05e8cc50afb800a07a53a5219462e3605",
      "license": "MIT (own work)"
     },
     {
      "generator": "scripts/assets/generate-house.ts",
-     "gitBlob": "d9894484cb5c13459815e2f8a94e39680e65bc96",
+     "gitBlob": "5b76fa61a05fa90eff7b9d9faa079f3669dd8ec9",
+     "license": "MIT (own work)"
+    },
+    {
+     "generator": "scripts/assets/generate-halt.ts",
+     "gitBlob": "153df587794ce35f1c60522ae360d762c2706d57",
      "license": "MIT (own work)"
     },
     {
@@ -333,7 +338,7 @@
     },
     {
      "generator": "scripts/assets/build.ts",
-     "gitBlob": "68a39b94a1a5533a890b4bc4bdaf7e2e4bf040c9",
+     "gitBlob": "02884bbe67a5f25ce0b979538d21baedab736638",
      "license": "MIT (own work)"
     },
     {
@@ -357,8 +362,8 @@
    },
    "license": "CC0-1.0 (KayKit parts) AND MIT (generated parts)"
   },
-  "kitchen-ao.92c9eed185.bin": {
-   "sha256": "92c9eed185577328962aa2c983bece0c7f396abdd69485a2959ff0c7d5ba3fff",
+  "kitchen-ao.958d8c4d94.bin": {
+   "sha256": "958d8c4d94def8c44d7dc5b6ee3cbcd19af8d471447929ffeca17f48e0189043",
    "inputs": [
     {
      "level": "kitchen-pilot",
@@ -366,10 +371,10 @@
     },
     {
      "catalog": "assets/catalog.json",
-     "sha256": "a370cdd05b7c779a2f9a40e151920c8a2183fdbc3939330d0c07d9b54fe0603e"
+     "sha256": "a1bc70819eedd7e81105c03d304384770c73fb294cb8e4bd8f2023d8f5594fe9"
     },
     {
-     "derivedFrom": "kitchen.01698e6994.glb"
+     "derivedFrom": "kitchen.a4377baaa3.glb"
     },
     {
      "generator": "scripts/assets/ao.ts",
@@ -388,16 +393,21 @@
    "license": "MIT (own work, derived data)"
   },
   "manifest.json": {
-   "sha256": "d9f06ad6ea11a3c101abc2e93a833b56ef0a8405af06ba5f03bc2d0451c495fb",
+   "sha256": "44bb62e87782f38911e46d7a131c2e572dd2d86842826e1cc4867d9a0a96d2dd",
    "inputs": [
     {
      "generator": "scripts/assets/generate.ts",
-     "gitBlob": "eaa5b9ce0fa7b8c95d62d1ece9f54ffa30006ba1",
+     "gitBlob": "a518fba05e8cc50afb800a07a53a5219462e3605",
      "license": "MIT (own work)"
     },
     {
      "generator": "scripts/assets/generate-house.ts",
-     "gitBlob": "d9894484cb5c13459815e2f8a94e39680e65bc96",
+     "gitBlob": "5b76fa61a05fa90eff7b9d9faa079f3669dd8ec9",
+     "license": "MIT (own work)"
+    },
+    {
+     "generator": "scripts/assets/generate-halt.ts",
+     "gitBlob": "153df587794ce35f1c60522ae360d762c2706d57",
      "license": "MIT (own work)"
     },
     {
@@ -407,7 +417,7 @@
     },
     {
      "generator": "scripts/assets/build.ts",
-     "gitBlob": "68a39b94a1a5533a890b4bc4bdaf7e2e4bf040c9",
+     "gitBlob": "02884bbe67a5f25ce0b979538d21baedab736638",
      "license": "MIT (own work)"
     },
     {

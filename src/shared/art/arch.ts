@@ -3,7 +3,7 @@
 // AO lands on the same vertices (rich-house-art D5).
 import type { Box, GameMap, Vec3 } from "../map";
 import type { LevelDef, Rect, TierId } from "../level/types";
-import { DOOR_HEIGHT, slabHoles, WALL_HALF } from "../level/compile";
+import { DOOR_HEIGHT, MOUSE_GAP_HEIGHT, slabHoles, WALL_HALF } from "../level/compile";
 
 export interface Panel {
   id: string;
@@ -77,11 +77,12 @@ export function archPanels(def: LevelDef, map: GameMap): Panel[] {
     const zsOf = (hs: Rect[]) => hs.flatMap((h) => [h[1], h[3]]);
     out.push(grid(`${z.id}:floor`, "floor", [0, 1, 0], lines(x0, x1, xsOf(fh)), lines(z0, z1, zsOf(fh)), (u, v) => [u, fy, v], cut(fh), true));
     out.push(grid(`${z.id}:ceiling`, "ceiling", [0, -1, 0], lines(x0, x1, xsOf(ch)), lines(z0, z1, zsOf(ch)), (u, v) => [u, cy, v], cut(ch)));
-    // Openings on each wall line: doors (closed or open) and windows are cut out of the panel.
+    // Openings on each wall line: doors (closed or open), windows and mouse gaps (the ticket hatch,
+    // a kitchen pass: open in the collision, so open in the art too) are cut out of the panel.
     const holes = (axis: "x" | "z", at: number) =>
       def.openings
         .filter((o) => o.floor === z.floor && o.wall === axis && o.at === at && o.span)
-        .map((o) => ({ a: o.span![0], b: o.span![1], y0: fy + (o.kind === "window" ? (o.sill ?? 0.9) : 0), y1: fy + (o.kind === "window" ? (o.top ?? 2.1) : o.kind === "mouseGap" ? 0 : DOOR_HEIGHT) }))
+        .map((o) => ({ a: o.span![0], b: o.span![1], y0: fy + (o.kind === "window" ? (o.sill ?? 0.9) : 0), y1: fy + (o.kind === "window" ? (o.top ?? 2.1) : o.kind === "mouseGap" ? MOUSE_GAP_HEIGHT : DOOR_HEIGHT) }))
         .filter((h) => h.y1 > h.y0);
     const wall = (id: string, axis: "x" | "z", at: number, face: number, a: number, b: number, normal: Vec3, flip: boolean) => {
       const hs = holes(axis, at);

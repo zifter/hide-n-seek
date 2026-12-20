@@ -79,14 +79,14 @@ export const LEVELS: Readonly<Record<string, LevelEntry>> = {
     artPack: "house",
     preview: "/ui/title-800.webp",
   },
-  // The Branch-Line Halt (add-halt-s-tier): private (dev Workers only) until its art and playtest
-  // are done; gray-box until its art pack lands. Tiers M, L and LG open the same rooms as S until
+  // The Branch-Line Halt (add-halt-s-tier): private (dev Workers only) until its playtest is
+  // done; dressed with its tier S art (add-halt-art). Tiers M, L and LG open the same rooms as S until
   // they are built. Clients must support the belt (a client without belt physics would be
   // corrected while riding).
   halt: {
     def: HALT,
     stamp: HALT_STAMP,
-    dressed: false,
+    dressed: true,
     public: false,
     name: "map.halt",
     players: { min: 2, max: 10 },

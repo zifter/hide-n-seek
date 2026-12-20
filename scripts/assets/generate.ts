@@ -4,6 +4,7 @@
 // bottom centre at the origin, front facing +z. Deterministic.
 import { instanceBoxes } from "../../src/shared/level/compile";
 
+import { HALT_GENERATED } from "./generate-halt";
 import { HOUSE_GENERATED } from "./generate-house";
 import { Builder, hex, type GenMesh, type V3 } from "./mesh";
 
@@ -204,6 +205,7 @@ export const GENERATED: Record<string, () => GenMesh[]> = {
   "gen:lamp_pendant": () => [lampShade(), lampBulb()],
   "gen:mouse_hole": () => [mouseHole()],
   ...HOUSE_GENERATED,
+  ...HALT_GENERATED,
 };
 
 export { GENERATOR_FILES } from "./lock";

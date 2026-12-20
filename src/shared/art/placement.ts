@@ -21,6 +21,10 @@ export interface CatalogItem {
   /** Tile: nominal module length in metres, and an accent part at a module index. */
   module?: number;
   accent?: { part: string; index: number };
+  /** "world": placed without turning (stepped items authored rising toward +x, add-halt-art). */
+  orient?: "world";
+  /** "ceiling": a lamp the dresser hangs from the ceiling at the lamp's position (add-halt-art). */
+  mount?: "ceiling";
   variants: Record<string, CatalogVariant>;
 }
 
@@ -119,7 +123,7 @@ export function freeYaw(b: PartBounds, box: { min: Vec3; max: Vec3 }): number {
 export function placeItem(item: CatalogItem, variant: string, box: { min: Vec3; max: Vec3 }, back: ReturnType<typeof backSide>, bounds: (part: string) => PartBounds): PlacedPart[] {
   const v = item.variants[variant] ?? Object.values(item.variants)[0]!;
   const yaw = yawAway(back);
-  if (item.layout === "fit" || !item.module) return v.parts.map((part) => ({ part, matrix: fitMatrix(bounds(part), back ? yaw : freeYaw(bounds(part), box), box.min, box.max) }));
+  if (item.layout === "fit" || !item.module) return v.parts.map((part) => ({ part, matrix: fitMatrix(bounds(part), item.orient === "world" ? 0 : back ? yaw : freeYaw(bounds(part), box), box.min, box.max) }));
   const alongX = box.max[0] - box.min[0] >= box.max[2] - box.min[2];
   const len = alongX ? box.max[0] - box.min[0] : box.max[2] - box.min[2];
   const n = Math.max(1, Math.round(len / item.module));
@@ -133,4 +137,32 @@ export function placeItem(item: CatalogItem, variant: string, box: { min: Vec3; 
     out.push({ part, matrix: fitMatrix(bounds(part), yaw, min, max) });
   }
   return out;
+}
+
+/** Gap between an open door panel and its wall line (wall half-thickness 0.1 + 2 cm). */
+export const OPEN_DOOR_OFFSET = 0.12;
+
+/**
+ * Where the art draws a door (add-halt-art): a closed door spans its doorway; an open door is
+ * folded flat against the wall beside the doorway, on the side it opened to, instead of standing
+ * square into the room (the compiled `openYaw`), where it would block a walkway the collision keeps
+ * free. The prank swing turns the panel away from the wall from this pose.
+ */
+export function doorArt(d: { hinge: Vec3; closed?: boolean; closedYaw?: number; openYaw: number }): { pos: Vec3; yaw: number } {
+  const closed = d.closedYaw ?? 0;
+  if (d.closed) return { pos: [...d.hinge] as Vec3, yaw: closed };
+  const side: Vec3 = [Math.cos(d.openYaw), 0, -Math.sin(d.openYaw)];
+  return { pos: [d.hinge[0] + side[0] * OPEN_DOOR_OFFSET, d.hinge[1], d.hinge[2] + side[2] * OPEN_DOOR_OFFSET], yaw: closed + Math.PI };
+}
+
+/**
+ * The wall side of an instance's art: for shelves, the compiler's rule (the back panel is across
+ * the long axis, on the side nearest the zone wall), so the art's back panel lands on the back
+ * collider even when two walls are equally near; for other shapes, backSide.
+ */
+export function instanceBack(inst: { shape?: string; rect: [number, number, number, number] }, zoneRect: [number, number, number, number]): ReturnType<typeof backSide> {
+  if (inst.shape !== "shelves") return backSide(inst.rect, zoneRect);
+  const [x0, z0, x1, z1] = inst.rect;
+  if (x1 - x0 >= z1 - z0) return Math.abs(zoneRect[3] - z1) < Math.abs(z0 - zoneRect[1]) ? "s" : "n";
+  return Math.abs(zoneRect[2] - x1) < Math.abs(x0 - zoneRect[0]) ? "e" : "w";
 }

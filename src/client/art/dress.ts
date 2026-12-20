@@ -5,8 +5,8 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { archPanels, stairDrawBoxes } from "../../shared/art/arch";
-import { KITCHEN_DECOR, LIVING_HALL_DECOR } from "../../shared/art/decor";
-import { backSide, fitMatrix, placeItem, type Mat4, type PartBounds } from "../../shared/art/placement";
+import { decorFor } from "../../shared/art/decor";
+import { backSide, instanceBack, doorArt, fitMatrix, placeItem, type Mat4, type PartBounds } from "../../shared/art/placement";
 import { PROP_SIZE, type PropKind } from "../../shared/constants";
 import { instanceBoxes } from "../../shared/level/compile";
 import type { LevelDef } from "../../shared/level/types";
@@ -18,6 +18,8 @@ import type { CharacterRig } from "./characters";
 import * as prime from "./characters";
 import * as legacy from "./legacy-characters";
 import type { QualityParams } from "./quality";
+import { beltOffset, lampFor, lightingFor, surfacesFor } from "./moods";
+import { beltTexture, ceilingTextureFor, floorTextureFor, wallTextureFor } from "./halt-textures";
 
 export interface AvatarKit {
   mouse(color: number, bot: boolean): CharacterRig;
@@ -213,8 +215,10 @@ export function makePropModel(pack: Pick<ArtPack, "parts" | "manifest">, kind: P
 export function dressLevel(def: LevelDef, map: GameMap, pack: ArtPack, q: QualityParams, legacyCharacters = false): DressedParts {
   const high = q.standardMaterials;
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x2a2420);
-  scene.fog = new THREE.Fog(0xe9dcc4, 14, 34);
+  // Lighting by the zones' moods: the house's late afternoon, or night for the halt (add-halt-art).
+  const lit = lightingFor(def.zones.map((z) => z.mood));
+  scene.background = new THREE.Color(lit.background);
+  scene.fog = new THREE.Fog(lit.fog.color, lit.fog.near, lit.fog.far);
   const bounds = (part: string): PartBounds => {
     const b = pack.manifest.parts[part];
     if (!b) throw new Error(`art: no part ${part}`);
@@ -230,10 +234,10 @@ export function dressLevel(def: LevelDef, map: GameMap, pack: ArtPack, q: Qualit
   };
 
   // ---- Lights ----------------------------------------------------------------------------------
-  scene.add(new THREE.HemisphereLight(0xfff1dc, 0x9a7b5c, 1.5));
+  scene.add(new THREE.HemisphereLight(lit.hemi.sky, lit.hemi.ground, lit.hemi.intensity));
   const zone = def.zones[0]!;
   const win = def.openings.find((o) => o.kind === "window" && o.span && o.at !== undefined);
-  const sun = new THREE.DirectionalLight(0xffd59a, 2.4);
+  const sun = new THREE.DirectionalLight(lit.key.color, lit.key.intensity);
   const wx = win ? (win.span![0] + win.span![1]) / 2 : (zone.rect[0] + zone.rect[2]) / 2;
   const wz = win?.at ?? zone.rect[1];
   sun.position.set(wx - 2.5, 4.2, wz - 3.2);
@@ -252,7 +256,25 @@ export function dressLevel(def: LevelDef, map: GameMap, pack: ArtPack, q: Qualit
     sun.shadow.bias = -0.0006;
     sun.shadow.normalBias = 0.02;
   }
-  const fill = new THREE.DirectionalLight(0xbcd0ff, 0.35);
+  if (lit.night) {
+    // The moon lights the whole level from the north-west, high: its shadow camera covers every
+    // zone (a level without windows has no sun patch to frame).
+    const xs = def.zones.flatMap((z) => [z.rect[0], z.rect[2]]);
+    const zs = def.zones.flatMap((z) => [z.rect[1], z.rect[3]]);
+    const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
+    const cz = (Math.min(...zs) + Math.max(...zs)) / 2;
+    const half = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs)) / 2 + 2;
+    sun.position.set(cx - 6, 14, cz - 9);
+    sun.target.position.set(cx, 0, cz);
+    const cam = sun.shadow.camera;
+    cam.left = -half;
+    cam.right = half;
+    cam.top = half;
+    cam.bottom = -half;
+    cam.near = 1;
+    cam.far = 40;
+  }
+  const fill = new THREE.DirectionalLight(lit.fill.color, lit.fill.intensity);
   fill.position.set(zone.rect[2] + 3, 3, zone.rect[3] + 2);
   scene.add(fill);
 
@@ -265,6 +287,16 @@ export function dressLevel(def: LevelDef, map: GameMap, pack: ArtPack, q: Qualit
   const floorMat = mk(wood, 0xffffff);
   const wallMat = mk(wallTex, 0xffffff);
   const ceilMat = mk(null, 0xfffaf0);
+  // Zone surfaces by mood (the house keeps its wallpaper and planks; add-halt-art).
+  const moodOf = new Map(def.zones.map((z) => [z.id, z.mood]));
+  const surfMats = new Map<string, THREE.Material>();
+  const surfMat = (key: string, tex: () => THREE.Texture) => surfMats.get(key) ?? surfMats.set(key, mk(tex(), 0xffffff)).get(key)!;
+  const panelMat = (id: string, kind: string): THREE.Material => {
+    const sf = surfacesFor(moodOf.get(id.split(":")[0]!), id);
+    if (kind === "floor") return sf.floor === "wood" ? floorMat : surfMat(`f:${sf.floor}`, () => floorTextureFor(sf.floor as "flags" | "quarry"));
+    if (kind === "wall") return sf.wall === "house" ? wallMat : surfMat(`w:${sf.wall}`, () => wallTextureFor(sf.wall as Exclude<typeof sf.wall, "house">));
+    return sf.ceiling === "plaster" ? ceilMat : surfMat(`c:${sf.ceiling}`, () => ceilingTextureFor("canopy"));
+  };
   for (const panel of archPanels(def, map)) {
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(panel.positions.flat(), 3));
@@ -273,7 +305,7 @@ export function dressLevel(def: LevelDef, map: GameMap, pack: ArtPack, q: Qualit
     g.setIndex(panel.indices);
     const e = pack.manifest.ao.panels[panel.id];
     applyAo(g, e && e.count === panel.positions.length ? pack.ao.subarray(e.offset, e.offset + e.count) : null);
-    const m = new THREE.Mesh(g, panel.kind === "floor" ? floorMat : panel.kind === "wall" ? wallMat : ceilMat);
+    const m = new THREE.Mesh(g, panelMat(panel.id, panel.kind));
     m.receiveShadow = true;
     m.castShadow = panel.kind !== "floor";
     m.matrixAutoUpdate = false;
@@ -374,10 +406,34 @@ export function dressLevel(def: LevelDef, map: GameMap, pack: ArtPack, q: Qualit
     if (!item || !z) continue;
     const fy = def.floors.find((f) => f.id === z.floor)?.y ?? 0;
     const box = { min: [inst.rect[0], fy + inst.y[0], inst.rect[1]] as Vec3, max: [inst.rect[2], fy + inst.y[1], inst.rect[3]] as Vec3 };
-    placeItem(item, inst.variant, box, backSide(inst.rect, z.rect), bounds).forEach((pp, k) => addStatic(place(clonePart(pp.part), pp.matrix), `${inst.id}#${k}`));
+    placeItem(item, inst.variant, box, instanceBack(inst, z.rect), bounds).forEach((pp, k) => addStatic(place(clonePart(pp.part), pp.matrix), `${inst.id}#${k}`));
+  }
+  // Moving belts (add-halt-art): a slatted surface with chevrons on the belt's top, scrolling at
+  // its surface velocity. Its own mesh (one draw call per belt), not part of the static batch.
+  for (const inst of def.instances) {
+    if (!inst.surface || inst.shape !== "block") continue;
+    const z = zoneOf.get(inst.zone);
+    if (!z) continue;
+    const fy = def.floors.find((f) => f.id === z.floor)?.y ?? 0;
+    const [vx] = inst.surface;
+    const tile = 0.5;
+    const w = inst.rect[2] - inst.rect[0] - 0.08;
+    const d = inst.rect[3] - inst.rect[1] - 0.1;
+    const tex = beltTexture(vx < 0 ? -1 : 1).clone();
+    tex.repeat.set(w / tile, 1);
+    tex.needsUpdate = true;
+    const belt = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshLambertMaterial({ map: tex }));
+    belt.rotation.x = -Math.PI / 2;
+    belt.position.set((inst.rect[0] + inst.rect[2]) / 2, fy + inst.y[1] + 0.004, (inst.rect[1] + inst.rect[3]) / 2);
+    belt.name = `belt:${inst.id}`;
+    belt.userData.levelPart = true;
+    belt.onBeforeRender = () => {
+      tex.offset.x = beltOffset(vx, performance.now() / 1000, tile);
+    };
+    scene.add(belt);
   }
   // Soft decor of every zone present in the level (zones not compiled are skipped below).
-  for (const inst of [...KITCHEN_DECOR, ...LIVING_HALL_DECOR]) {
+  for (const inst of decorFor(def.id)) {
     const item = pack.manifest.items[inst.artId];
     const z = zoneOf.get(inst.zone);
     if (!item || !z) continue;
@@ -429,8 +485,9 @@ export function dressLevel(def: LevelDef, map: GameMap, pack: ArtPack, q: Qualit
   const doorItem = pack.manifest.items["door"];
   for (const d of map.doors) {
     const hinge = new THREE.Group();
-    hinge.position.set(d.hinge[0], d.hinge[1], d.hinge[2]);
-    hinge.rotation.y = d.closed ? (d.closedYaw ?? 0) : d.openYaw;
+    const pose = doorArt(d);
+    hinge.position.set(pose.pos[0], pose.pos[1], pose.pos[2]);
+    hinge.rotation.y = pose.yaw;
     if (doorItem) for (const pp of placeItem(doorItem, "a", { min: [0, 0, -0.05], max: [d.width, d.height, 0.05] }, null, bounds)) hinge.add(place(clonePart(pp.part), pp.matrix));
     hinge.traverse((o) => {
       if (o instanceof THREE.Mesh) {
@@ -445,9 +502,16 @@ export function dressLevel(def: LevelDef, map: GameMap, pack: ArtPack, q: Qualit
     doors.set(d.id, hinge);
   }
   const lamps = new Map<string, { mesh: THREE.Mesh; light: THREE.Object3D | null }>();
-  const lampItem = pack.manifest.items["lamp/kitchen"];
-  const poolTex = radial("rgba(255,214,150,0.55)", "rgba(255,214,150,0)");
+  const lampDefs = new Map(def.lamps.map((l) => [l.id, l]));
+  const pools = new Map<string, THREE.Texture>();
   for (const l of map.lamps) {
+    // The lamp's own art when the catalog has a ceiling lamp for its art id, else the pendant.
+    const ld = lampDefs.get(l.id);
+    const own = ld ? pack.manifest.items[ld.artId] : undefined;
+    const lampItem = own?.mount === "ceiling" ? own : pack.manifest.items["lamp/kitchen"];
+    const style = lampFor(ld ? moodOf.get(ld.zone) : undefined);
+    const rgb = style.rgb.join(",");
+    const poolTex = pools.get(rgb) ?? pools.set(rgb, radial(`rgba(${rgb},${style.alpha})`, `rgba(${rgb},0)`)).get(rgb)!;
     const ceiling = l.pos[1] + 0.2;
     const g = new THREE.Group();
     let bulb: THREE.Mesh | null = null;
@@ -471,7 +535,7 @@ export function dressLevel(def: LevelDef, map: GameMap, pack: ArtPack, q: Qualit
     g.add(pool);
     let light: THREE.Object3D = pool;
     if (q.pointLights > 0) {
-      const pl = new THREE.PointLight(0xffd8a0, 2.2, 5, 1.6);
+      const pl = new THREE.PointLight(style.point, 2.2, 5, 1.6);
       pl.position.set(l.pos[0], ceiling - 0.6, l.pos[2]);
       g.add(pl);
       light = pool;

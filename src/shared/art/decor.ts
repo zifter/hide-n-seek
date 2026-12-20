@@ -44,3 +44,23 @@ export const LIVING_HALL_DECOR: InstanceDef[] = [
   decor("h-wellies", "decor/wellies", [-5.95, 4.9, -5.67, 5.18], [0, 0.28], "hall"),
   decor("h-plant", "decor/plant", [-1.5, 5.5, -1.1, 5.9], [0, 0.6], "hall", "b"),
 ];
+
+/**
+ * Wall and surface decor of the Branch-Line Halt, tier S (add-halt-art): the timetable board above
+ * its shelf, an enamel sign on the platform wall, the station clock in the hall, and posters (the cafe
+ * counter top is a cheese route, so it stays clear). Inner wall faces are WALL_HALF (0.1 m) inside the zone rects.
+ */
+export const HALT_DECOR: InstanceDef[] = [
+  decor("p-timetable", "decor/timetable-board", [5.0, 3.86, 6.3, 3.9], [1.35, 2.15], "platform"),
+  decor("p-sign", "decor/enamel-sign", [12.65, 3.86, 14.25, 3.9], [2.15, 2.55], "platform"),
+  decor("h-clock", "decor/station-clock", [13.25, 4.1, 13.75, 4.22], [2.0, 2.5], "hall"),
+  decor("h-poster", "decor/poster", [17.87, 6.0, 17.9, 6.6], [1.3, 2.1], "hall"),
+  decor("c-poster", "decor/poster", [18.1, 6.2, 18.13, 6.8], [1.3, 2.1], "cafe", "b"),
+];
+
+/** Soft decor by level id (zone ids repeat between levels: the house and the halt both have a hall). */
+export function decorFor(levelId: string): InstanceDef[] {
+  if (levelId === "halt") return HALT_DECOR;
+  if (levelId === "grandma-house") return [...KITCHEN_DECOR, ...LIVING_HALL_DECOR];
+  return KITCHEN_DECOR;
+}

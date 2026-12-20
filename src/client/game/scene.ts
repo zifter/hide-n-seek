@@ -3,6 +3,7 @@
 // doors, lamps) are separate meshes so pranks can animate them.
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { doorArt } from "../../shared/art/placement";
 import { PROP_SIZE, type PropKind } from "../../shared/constants";
 import type { BoxTag, GameMap } from "../../shared/map";
 
@@ -116,8 +117,10 @@ function buildGrayBox(map: GameMap): SceneParts {
   const doorMat = lambert(0x7b5b3e);
   for (const d of map.doors) {
     const hinge = new THREE.Group();
-    hinge.position.set(d.hinge[0], d.hinge[1], d.hinge[2]);
-    hinge.rotation.y = d.closed ? (d.closedYaw ?? 0) : d.openYaw;
+    // Open doors fold flat against the wall (doorArt), as in the dressed scene.
+    const pose = doorArt(d);
+    hinge.position.set(pose.pos[0], pose.pos[1], pose.pos[2]);
+    hinge.rotation.y = pose.yaw;
     const panel = new THREE.Mesh(new THREE.BoxGeometry(d.width, d.height, 0.04), doorMat);
     panel.position.set(d.width / 2, d.height / 2, 0);
     hinge.add(panel);
