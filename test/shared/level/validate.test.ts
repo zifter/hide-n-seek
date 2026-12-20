@@ -252,6 +252,25 @@ describe("validator core (redesign-house-level 1.4, add-solo-bots 1.2)", () => {
       expect(msgs.some((m) => m.startsWith("prop on:") || m.startsWith("prop floor:"))).toBe(false);
     });
 
+    it("prop placement boundary: the whole footprint, exactly at the support height (review of PR #18)", () => {
+      // A mug is 0.1 m square: centred 0.05 m from the edge its footprint ends exactly on the edge.
+      const mug = (id: string, pos: Vec3) => ({ id, zone: "room", kind: "mug" as const, artId: "prop/mug", variant: "a", pos, yaw: 0 });
+      const placed = (pos: Vec3) => {
+        const def = baseLevel();
+        def.instances.push(block("stand", [1, 1, 1.6, 1.6], [0, 0.5]));
+        def.props.push(mug("m", pos));
+        return physics(def).filter((i) => i.check === "props").map((i) => i.message);
+      };
+      expect(placed([1.55, 0.5, 1.3])).toEqual([]);
+      expect(placed([1.05, 0.5, 1.05])).toEqual([]);
+      expect(placed([1.5501, 0.5, 1.3]).join()).toMatch(/overhangs/);
+      expect(placed([1.3, 0.5, 1.0499]).join()).toMatch(/overhangs/);
+      expect(placed([1.3, 0.5009, 1.3]).join()).toMatch(/overhangs/);
+      expect(placed([1.3, 0.4991, 1.3]).join()).toMatch(/overhangs/);
+      // 0.9 mm over the edge while 0.9 mm above the top: the old 1 mm slack accepted it.
+      expect(placed([1.5509, 0.5009, 1.3]).join()).toMatch(/overhangs/);
+    });
+
     it("move that the physics cannot walk", () => {
       const def = baseLevel();
       def.instances.push(block("wall", [0.1, 4.9, 7.9, 5.1], [0, 2.8]));

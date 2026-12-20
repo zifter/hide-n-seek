@@ -251,7 +251,8 @@ export function physicsChecks(def: LevelDef, tier: TierId, map: GameMap, timings
  */
 export function propPlacementChecks(map: Pick<GameMap, "boxes" | "props">): string[] {
   const out: string[] = [];
-  const eps = 1e-3;
+  // Floating-point tolerance only: a 1 mm slack let a prop overhang and float (or sink) by 0.9 mm.
+  const eps = 1e-9;
   for (const p of map.props) {
     const b = propAabb(p.kind, p.pos, p.yaw);
     const support = map.boxes.some(
