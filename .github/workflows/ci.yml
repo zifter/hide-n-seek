@@ -21,8 +21,13 @@ jobs:
     timeout-minutes: 75
     strategy:
       matrix:
-        # Tier S, and tiers M, L and LG (which share one rules run while they compile alike).
-        tiers: ["S", "M,L,LG"]
+        # Tier S, and tiers M, L and LG (which share one rules run while they compile alike). The
+        # label names the shard in the cache key (cache keys cannot contain commas).
+        include:
+          - label: s
+            tiers: "S"
+          - label: m-l-lg
+            tiers: "M,L,LG"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -34,7 +39,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .level-check-ok
-          key: level-check-${{ matrix.tiers }}-${{ hashFiles('src/shared/**/*.ts', 'scripts/level-check.ts', 'package-lock.json', '.nvmrc') }}
+          key: level-check-${{ matrix.label }}-${{ hashFiles('src/shared/**/*.ts', 'scripts/level-check.ts', 'package-lock.json', '.nvmrc') }}
       - name: Install
         if: steps.level-cache.outputs.cache-hit != 'true' || github.ref == 'refs/heads/main'
         run: npm ci
