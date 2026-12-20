@@ -8,7 +8,7 @@ export const T0 = 1_000_000;
 export function newRoom(solo: SoloSettings | null = null): RoomEngine {
   let n = 0;
   const e = RoomEngine.create("ABCD", "ticket", T0, FLAT, solo);
-  return new RoomEngine(e.state, FLAT, () => `tok${++n}`);
+  return new RoomEngine(e.state, FLAT, { botsEnabled: true, random: () => `tok${++n}` });
 }
 
 export function join(e: RoomEngine, conn: string, name: string, color: number, now = T0, extra: { ticket?: string; token?: string } = {}): string | undefined {

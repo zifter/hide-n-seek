@@ -3,15 +3,18 @@
 // round a 50 ms loop applies deadlines, runs bots and sends 10 snapshots a second; between rounds
 // the object sleeps and an alarm wakes it for the next deadline.
 import { DurableObject } from "cloudflare:workers";
-import { MESSAGE_RATE_LIMIT, ROUND } from "../shared/constants";
+import { MESSAGE_RATE_LIMIT, PROTOCOL_VERSION, ROUND } from "../shared/constants";
 import { FLAT } from "../shared/maps/flat";
 import { CLOSE, parseClientMsg, type ServerMsg, type SoloSettings } from "../shared/protocol";
-import { RoomEngine } from "./engine";
+import { RoomEngine, type EngineOptions } from "./engine";
 import type { Env } from "./env";
 
 interface Attachment {
   conn: string;
+  /** The player this socket joined as; a socket joins once. */
   pid?: string;
+  /** The protocol version it joined with. */
+  v?: number;
 }
 
 const STATE_KEY = "state";
@@ -37,9 +40,13 @@ export class Room extends DurableObject<Env> {
       const json = await ctx.storage.get<string>(STATE_KEY);
       if (!json) return;
       const live = new Set(ctx.getWebSockets().map((ws) => (ws.deserializeAttachment() as Attachment | null)?.conn ?? ""));
-      this.engine = RoomEngine.restore(json, FLAT, Date.now(), live);
+      this.engine = RoomEngine.restore(json, FLAT, Date.now(), live, this.opts());
       await this.flush(Date.now());
     });
+  }
+
+  private opts(): EngineOptions {
+    return { botsEnabled: this.env.BOTS_ENABLED === "1" };
   }
 
   // ---- RPC from the Worker -------------------------------------------------------------------
@@ -47,7 +54,7 @@ export class Room extends DurableObject<Env> {
   /** Creates the room if the code is free. Returns false if a live room already has it. */
   async create(code: string, ticket: string, solo: SoloSettings | null): Promise<boolean> {
     if (this.engine && !this.engine.expired) return false;
-    this.engine = RoomEngine.create(code, ticket, Date.now(), FLAT, solo);
+    this.engine = RoomEngine.create(code, ticket, Date.now(), FLAT, solo, this.opts());
     this.engine.dirty = true;
     await this.flush(Date.now());
     return true;
@@ -89,9 +96,16 @@ export class Room extends DurableObject<Env> {
     }
     const msg = typeof data === "string" ? parseClientMsg(data) : null;
     if (!msg) return;
+    if (att.pid && att.v !== PROTOCOL_VERSION) {
+      // Joined with an older client (also across a restart): reload before anything is applied.
+      ws.close(CLOSE.reload, "reload");
+      return;
+    }
     if (msg.t === "join") {
+      // A socket joins once; after a refused join it may try again.
+      if (att.pid) return;
       const res = engine.join(att.conn, msg, now);
-      if (res.ok) ws.serializeAttachment({ conn: att.conn, pid: res.playerId } satisfies Attachment);
+      if (res.ok) ws.serializeAttachment({ conn: att.conn, pid: res.playerId, v: msg.v } satisfies Attachment);
     } else {
       // Only the player's current connection counts (spec realtime-sync, stale connections fenced).
       const p = att.pid ? engine.player(att.pid) : undefined;

@@ -6,12 +6,24 @@ import { RoomEngine } from "../../src/worker/engine";
 import { drain, join, newRoom, sent, T0 } from "./helpers";
 
 describe("rooms (spec game-rooms)", () => {
-  it("the ticket holder becomes host even after a friend joined first", () => {
+  it("the ticket holder becomes host even after a friend joined first; the friend cannot start meanwhile", () => {
     const e = newRoom();
     const friend = join(e, "c1", "Friend", 1)!;
-    expect(e.state.hostId).toBe(friend);
-    const host = join(e, "c2", "Host", 2, T0, { ticket: "ticket" })!;
+    join(e, "c3", "Other", 3);
+    expect(e.state.hostId).toBeNull();
+    e.message(friend, { t: "start" }, T0 + 10);
+    expect(e.state.phase).toBe("lobby");
+    const host = join(e, "c2", "Host", 2, T0 + 20, { ticket: "ticket" })!;
     expect(e.state.hostId).toBe(host);
+  });
+
+  it("if the creator never comes, the first friend hosts when the ticket expires", () => {
+    const e = newRoom();
+    const friend = join(e, "c1", "Friend", 1)!;
+    expect(e.nextDeadline()).toBe(T0 + ROOM.hostTicketMs);
+    e.advance(T0 + ROOM.hostTicketMs);
+    expect(e.state.hostId).toBe(friend);
+    expect(e.expired).toBe(false);
   });
 
   it("dedupes names and refuses a taken colour", () => {
@@ -21,7 +33,7 @@ describe("rooms (spec game-rooms)", () => {
     expect(e.player(id)!.name).toBe("masha 2");
     drain(e);
     expect(join(e, "c3", "Petya", 1)).toBeUndefined();
-    expect(sent(e, "c3")).toContainEqual({ t: "error", code: "color_taken" });
+    expect(sent(e, "c3")).toContainEqual({ t: "error", code: "color_taken", taken: [1, 2] });
   });
 
   it("keeps a place for the creator until the ticket is used", () => {
@@ -79,16 +91,53 @@ describe("rooms (spec game-rooms)", () => {
     expect(e.player(a)).toBeUndefined();
   });
 
-  it("expires a room nobody joined, and a room every human left", () => {
+  it("expires a room nobody joined after 2 minutes", () => {
     const e = newRoom();
     e.advance(T0 + ROOM.hostTicketMs);
     expect(e.expired).toBe(true);
+  });
+
+  it("keeps an emptied room's code for the expiry time without its bots, and a return cancels it", () => {
     const f = newRoom();
-    join(f, "c1", "A", 1);
+    const a = join(f, "c1", "A", 1, T0, { ticket: "ticket" })!;
     f.setBotCount(3, T0);
+    const token = f.player(a)!.token;
     f.disconnect("c1", T0);
     f.advance(T0 + ROOM.graceMs);
+    expect(f.expired).toBe(false);
+    expect(f.bots()).toHaveLength(0);
+    expect(f.nextDeadline()).toBe(T0 + ROOM.graceMs + ROOM.emptyRoomExpiryMs);
+    f.advance(T0 + ROOM.graceMs + ROOM.emptyRoomExpiryMs - 1);
+    expect(f.expired).toBe(false);
+    f.advance(T0 + ROOM.graceMs + ROOM.emptyRoomExpiryMs);
     expect(f.expired).toBe(true);
+    // A return within the time keeps the room.
+    const g = newRoom();
+    const b = join(g, "c1", "B", 1, T0, { ticket: "ticket" })!;
+    g.disconnect("c1", T0);
+    g.advance(T0 + ROOM.graceMs);
+    expect(join(g, "c2", "C", 2, T0 + ROOM.graceMs + 1000)).toBeDefined();
+    expect(g.state.emptyUntil).toBeNull();
+    void b;
+    void token;
+  });
+
+  it("passes the host only to a connected human; a returning player fills a vacancy", () => {
+    const e = newRoom();
+    const a = join(e, "c1", "A", 1, T0, { ticket: "ticket" })!;
+    const b = join(e, "c2", "B", 2)!;
+    const tokenB = e.player(b)!.token;
+    e.disconnect("c2", T0);
+    e.disconnect("c1", T0 + 1000);
+    // B's grace runs out first; then A's: nobody connected, so no host.
+    const c = join(e, "c3", "C", 3, T0 + 2000)!;
+    e.disconnect("c3", T0 + 3000);
+    e.advance(T0 + 1000 + ROOM.graceMs);
+    expect(e.player(a)).toBeUndefined();
+    expect(e.state.hostId).toBeNull();
+    join(e, "c4", "C", 3, T0 + 1000 + ROOM.graceMs + 10, { token: e.player(c)!.token });
+    expect(e.state.hostId).toBe(c);
+    void tokenB;
   });
 });
 
@@ -182,6 +231,7 @@ describe("rounds (spec round-lifecycle)", () => {
     seeker.pos = [5, 0, 8];
     h.pos = [6.8, 0, 8];
     h.lastMoveAt = t + 500;
+    h.budget = 1;
     drain(e);
     e.message(seeker.id, { t: "swing", yaw: Math.PI / 2 }, t + 500);
     expect(sent(e, "c1")).toContainEqual({ t: "swing", id: seeker.id, yaw: Math.PI / 2 });

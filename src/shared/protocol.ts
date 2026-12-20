@@ -28,13 +28,18 @@ export interface PlayerView {
   score: number;
 }
 
-export type Outcome = "seeker" | "hiders" | "aborted" | "empty";
+/** seeker / hiders win; aborted: the cat left; empty: nobody left in play; cold: lost to a restart. */
+export type Outcome = "seeker" | "hiders" | "aborted" | "empty" | "cold";
 
 export interface ResultLine {
   id: string;
+  /** Who it was, kept for players who left before the results. */
+  name: string;
+  botName?: number;
+  color: number;
   round: number;
   total: number;
-  /** Seeking time when caught or forfeited, ms; null if never. */
+  /** Seeking time when caught or when they left (forfeit), ms; null if never. */
   caughtAt: number | null;
   forfeited: boolean;
   role: "seeker" | "hider";
@@ -96,8 +101,10 @@ export type ServerMsg =
   | { t: "snap"; now: number; states: PlayerState[] }
   | { t: "swing"; id: string; yaw: number }
   | { t: "catch"; ids: string[]; by: string; left: number; pos?: Vec3 }
-  | { t: "correct"; pos: Vec3 }
-  | { t: "error"; code: JoinError | "not_allowed" | "bad_request" }
+  | { t: "correct"; pos: Vec3; yaw?: number }
+  /** Send your current movement state now, even when standing still (after a rejoin or a wake). */
+  | { t: "resync" }
+  | { t: "error"; code: JoinError | "not_allowed" | "bad_request" | "rate_limited"; taken?: number[] }
   | { t: "notice"; code: string; params?: Record<string, string | number> };
 
 export type JoinError = "full" | "color_taken" | "bad_name" | "bad_color" | "no_room";

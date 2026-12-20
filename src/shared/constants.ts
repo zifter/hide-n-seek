@@ -54,6 +54,8 @@ export const MOVE = {
   maxFallSpeed: 20,
   /** Client upload cap. */
   uploadIntervalMs: 100,
+  /** Highest rise above the last ground a jump can reach, with slack (0.705 m in theory). */
+  maxRise: 0.8,
 } as const;
 
 export const ROUND = {
@@ -100,6 +102,10 @@ export const NET = {
 export const BOTS = {
   maxBots: 9,
   defaultBots: 5,
+  /** Bots that keep playing the current round after giving their place to a late joiner, at most. */
+  maxReserved: 3,
+  /** The host may change bot settings once per this interval. */
+  settingsIntervalMs: 2_000,
 } as const;
 
 /** Incoming WebSocket messages per connection per second before it is closed (spec game-hosting). */

@@ -129,13 +129,16 @@ describe("solo (spec solo-play)", () => {
     expect(e.expired).toBe(true);
   });
 
-  it("the only human leaving a round with bots ends it with no points and closes the room", () => {
+  it("the only human leaving a round with bots ends it with no points; the bots go and the room empties", () => {
     const e = newRoom({ role: "mouse", bots: 3, difficulty: "normal" });
     join(e, "c1", "Me", 1, T0, { ticket: "ticket" });
     const t = T0 + ROUND.hidingMs + 10_000;
     e.advance(t);
     e.disconnect("c1", t);
     e.advance(t + ROOM.graceMs);
-    expect(e.expired).toBe(true);
+    // Spec round-lifecycle: the room returns to the lobby with no players, and its expiry runs.
+    expect(e.state.phase).toBe("lobby");
+    expect(e.players).toHaveLength(0);
+    expect(e.state.emptyUntil).toBe(t + ROOM.graceMs + ROOM.emptyRoomExpiryMs);
   });
 });

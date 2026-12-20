@@ -54,6 +54,14 @@ describe("rooms over WebSockets (spec game-rooms)", () => {
     expect(await c.waitFor((m) => m.t === "error")).toEqual({ t: "error", code: "full" });
   });
 
+  it("a socket joins once: a second join on it is ignored", async () => {
+    const { code, hostTicket } = await createRoom();
+    const host = await joinAs(code, "Host", 1, { ticket: hostTicket });
+    host.c.send({ t: "join", v: 1, name: "Sneaky", color: 5 });
+    await new Promise((r) => setTimeout(r, 100));
+    expect(await lookup(code)).toMatchObject({ playerCount: 1, takenColors: [1] });
+  });
+
   it("closes an old protocol with a reload request", async () => {
     const { code } = await createRoom();
     const c = await connect(code);
