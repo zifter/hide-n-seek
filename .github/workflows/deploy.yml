@@ -37,6 +37,13 @@ jobs:
       contents: read
       actions: read
     steps:
+      - name: Not before the Babylon.js build exists
+        # The three.js build was removed from main. Production keeps serving the last three.js deploy
+        # until the owner approves the Babylon.js build; this step is removed then
+        # (openspec/changes/rebuild-on-babylon, task 7.3).
+        run: |
+          echo "Deploys are paused until the owner approves the Babylon.js build (rebuild-on-babylon 7.3)." >&2
+          exit 1
       - name: Only from main
         if: github.ref != 'refs/heads/main'
         run: |

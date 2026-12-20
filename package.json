@@ -1,7 +1,7 @@
 {
   "name": "hide-n-seek",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Nooks: browser 3D multiplayer hide-and-seek for an evening with friends",
   "license": "MIT",
   "type": "module",
@@ -9,63 +9,9 @@
     "node": ">=22"
   },
   "scripts": {
-    "dev": "vite",
-    "build": "node scripts/stamp-sources.mjs --write && vite build",
-    "preview": "vite build && wrangler dev",
-    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p src/worker/tsconfig.json --noEmit && tsc -p scripts/tsconfig.json --noEmit",
-    "test": "vitest run",
-    "test:watch": "vitest",
     "config": "node scripts/render-wrangler.mjs",
     "config:check": "node scripts/render-wrangler.mjs --check",
     "tunnel": "node scripts/tunnel.mjs",
-    "bots": "tsx scripts/bots.ts",
-    "cf-typegen": "wrangler types src/worker/worker-configuration.d.ts",
-    "predev": "node scripts/ensure-dev-vars.mjs",
-    "level:check": "tsx scripts/level-check.ts",
-    "level:stamp": "tsx scripts/level-check.ts --write",
-    "level:docs": "tsx scripts/level-docs.ts",
-    "layout:audit": "tsx scripts/layout-audit.ts",
-    "bench:bots": "tsx scripts/bench-bots.ts",
-    "assets:fetch": "tsx scripts/assets/fetch.ts",
-    "assets:build": "tsx scripts/assets/build.ts",
-    "assets:rebuild-check": "tsx scripts/assets/build.ts --check",
-    "assets:check": "tsx scripts/assets/check.ts",
-    "assets:check-level": "tsx scripts/assets/check-level.ts",
-    "size:check": "tsx scripts/size-check.ts",
-    "test:ui": "playwright test",
-    "bundle:check": "tsx scripts/bundle-check.ts",
-    "art:shots": "tsx scripts/art-shots.ts",
-    "ui:still": "tsx scripts/ui/title-still.ts",
-    "ui:still-check": "tsx scripts/ui/title-still-key.ts",
-    "ui:shots": "tsx scripts/ui-shots.ts"
-  },
-  "devDependencies": {
-    "@cloudflare/vite-plugin": "^1.72.3",
-    "@cloudflare/vitest-plugin": "^1.13.0",
-    "@cloudflare/workers-types": "^5.20261217.1",
-    "@gltf-transform/core": "^4.5.1",
-    "@gltf-transform/extensions": "^4.5.1",
-    "@gltf-transform/functions": "^4.5.1",
-    "@playwright/test": "^1.66.1",
-    "@types/node": "^26.6.12",
-    "@types/three": "^0.187.0",
-    "@types/ws": "^8.18.2",
-    "happy-dom": "^21.0.4",
-    "meshoptimizer": "^1.3.0",
-    "source-map-js": "^1.3.0",
-    "tsx": "^4.23.16",
-    "typescript": "^7.1.2",
-    "vite": "^8.4.4",
-    "vitest": "^5.1.2",
-    "wrangler": "^4.176.0",
-    "ws": "^8.23.4"
-  },
-  "dependencies": {
-    "three": "^0.187.0"
-  },
-  "allowScripts": {
-    "esbuild": true,
-    "workerd": true,
-    "fsevents": true
+    "spec": "npx -y @fission-ai/openspec@2 validate --all --strict"
   }
 }

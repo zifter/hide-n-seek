@@ -4,7 +4,7 @@ DEV=1
 # Comma-separated full origins allowed in development: localhost, LAN addresses of this
 # machine (for phones on the same Wi-Fi) and the current `npm run tunnel` URL.
 DEV_ORIGINS=http://localhost:5173,http://127.0.0.1:5173,http://192.168.1.20:5173
-# Bots (kitchen pilot): solo rooms and the dev bot room option. Off in production.
+# Bots: solo rooms and the dev bot room option.
 BOTS_ENABLED=1
 # Dev-only endpoints (GET /api/dev/timings/<code>). Never set in production.
 DEV_TOOLS=1
