@@ -74,6 +74,21 @@ interface Runtime {
 
 const flat = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[2] - b[2]);
 
+/** Intent precision (D10): 1e-4 m for positions, 1e-4 rad for angles. */
+const q4 = (n: number) => Math.round(n * 1e4) / 1e4 + 0;
+
+/** A bot intent with its numbers on the canonical grid (sent and recorded as is). */
+export function canonicalIntent(msg: ClientMsg): ClientMsg {
+  switch (msg.t) {
+    case "move":
+      return { ...msg, p: [q4(msg.p[0]), q4(msg.p[1]), q4(msg.p[2])], yaw: q4(msg.yaw), pitch: q4(msg.pitch) };
+    case "swingStart":
+      return { ...msg, yaw: q4(msg.yaw) };
+    default:
+      return msg;
+  }
+}
+
 export class BotDriver {
   private rt = new Map<string, Runtime>();
   readonly claims = new Map<string, string>();
@@ -192,7 +207,11 @@ export class BotDriver {
   /** True while the driver submits bot intents (they are outputs, not recorded inputs). */
   inside = false;
 
-  private record(at: number, bot: string, msg: ClientMsg, rt: Runtime): string {
+  private record(at: number, bot: string, raw: ClientMsg, rt: Runtime): string {
+    // Intents go out canonical (D10): positions to 0.1 mm and angles to 0.1 mrad, as a client
+    // would round its upload. The trace and the golden pins then hold the exact messages, and the
+    // last-bit differences of Math results between platforms cannot reach the room.
+    const msg = canonicalIntent(raw);
     rt.inbox = [];
     this.inside = true;
     try {

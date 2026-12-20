@@ -404,7 +404,10 @@ one gate. The rest of this change is gated on reviewing the pilot and its number
   delayed batch where the round ended first, the bot leaves at that end); wobble checks use the
   disguise's current snapshot position and only inside the window; with bots off, every bot
   setting is refused, restored bots stay still and leave at the round end; `max` counts waiting
-  humans; golden runs pin the intent trace with its per-tick state hashes as well as the final state.
+  humans; golden runs pin the exact intent trace as well as the final state.
+- Bot intents are canonical at dispatch (positions to 0.1 mm, angles to 0.1 mrad, like a rounded
+  client upload), so the recorded trace and its golden pin are the exact messages the room got; a
+  change of 0.1 mm or 0.1 mrad in any one intent fails the pin.
 - When the driver cannot reach a goal (no path within the expansion cap, or stuck twice on the way),
   it tells the brain, which picks another known goal (D5 fallback).
 - Ghost bots float 1.6 m above the floor near objects close to the seeker, keep more than 1 m from

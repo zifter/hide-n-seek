@@ -63,7 +63,9 @@ export function botControls(room: RoomView, send: (msg: ClientMsg) => void): HTM
       choice(b.seekerMode === "me", "bots.me", { v: 2, t: "setSeekerMode", mode: "me" }),
       choice(b.seekerMode === "notMe", "bots.notMe", { v: 2, t: "setSeekerMode", mode: "notMe" }),
     ),
-    b.seekerMode === "rotate" ? h("label", { class: "row" }, seekBox, h("span", { text: t("bots.botsSeek") })) : null,
+    // "Bots seek too" matters in take turns and in "never me" (D9: no bot seeks unless allowed); only
+    // "always me" makes it moot.
+    b.seekerMode !== "me" ? h("label", { class: "row bots-seek" }, seekBox, h("span", { text: t("bots.botsSeek") })) : null,
   );
 }
 

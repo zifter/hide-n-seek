@@ -64,7 +64,7 @@ Groups 2-6 start only after the pilot gate (1.9).
 - [x] 4.3 Ghost brain; verify a test that a ghost bot's pranks respect both cooldowns and that it never stays within 1 m of a hiding hider for more than 2 s
   - Done: `src/worker/bots/brains/ghost.ts`; test in `test/engine/brains.test.ts` (both cooldowns, never within 1 m of a hiding hider for more than 2 s).
 - [x] 4.4 Golden runs: one seeded round per role and difficulty on the full level with pinned final hashes; verify they pass in CI and replay identically
-  - Done: `test/engine/golden.test.ts`: bot seeker and bot mice at each difficulty; kitchen hashes pinned per Node major version (22 for CI; V8's math can differ in the last bit between versions), every shipped level replayed.
+  - Done: `test/engine/golden.test.ts`: bot seeker and bot mice at each difficulty; kitchen final state and exact intent trace pinned per Node major version (22 for CI), intents canonical at dispatch (0.1 mm, 0.1 mrad), a test that a 0.0004 rad change to one intent fails the pin, every shipped level replayed.
 - [x] 4.5 Rerun the full-loop cost test (1.8) on the full level with 9 bots; verify whole tick at most 5 ms median and 12 ms p99, bots at most 3 ms median, writes no more than for humans
   - Done (kitchen pilot in CI, ground-floor slice locally): `npm run bench:bots` and `test/worker/bench.test.ts`; numbers in the PR.
 

@@ -9,6 +9,8 @@ import { LEVELS } from "../../src/shared/level/levels";
 import { hashString, mulberry32 } from "../../src/shared/rng";
 import type { BotDifficulty } from "../../src/shared/state";
 import { Recorder, replay, stateHash } from "../../src/worker/bots/replay";
+import { BotDriver, canonicalIntent } from "../../src/worker/bots/driver";
+import type { ClientMsg } from "../../src/shared/protocol";
 import { RoomEngine } from "../../src/worker/engine";
 
 const T0 = 1_000_000;
@@ -20,20 +22,20 @@ const T0 = 1_000_000;
  */
 const PINNED: Record<string, Record<string, string>> = {
   "22": {
-    "seeker/easy": "e6eb68c9:10f1/9349a113",
-    "seeker/normal": "77fe692a:e96/097f00f2",
-    "seeker/hard": "4345beb6:f4e/8b64b064",
-    "mouse/easy": "df808267:e51/cc8cf684",
-    "mouse/normal": "036750f3:e5c/e5061d7d",
-    "mouse/hard": "420faa15:e43/a4d2fcd2",
+    "seeker/easy": "ee0eff7f:1093/273a8217",
+    "seeker/normal": "4350cfe3:e0b/ea00523e",
+    "seeker/hard": "eaadce69:ed6/1892a4f5",
+    "mouse/easy": "5bba5e10:db1/b88265be",
+    "mouse/normal": "040cb472:db5/a2664f29",
+    "mouse/hard": "f06737a8:dbb/835344a4",
   },
   "26": {
-    "seeker/easy": "e6eb68c9:10f1/9349a113",
-    "seeker/normal": "77fe692a:e96/097f00f2",
-    "seeker/hard": "c2226239:106c/e7f09dc7",
-    "mouse/easy": "df808267:e51/cc8cf684",
-    "mouse/normal": "036750f3:e5c/e5061d7d",
-    "mouse/hard": "420faa15:e43/a4d2fcd2",
+    "seeker/easy": "ee0eff7f:1093/273a8217",
+    "seeker/normal": "4350cfe3:e0b/ea00523e",
+    "seeker/hard": "e13b556e:fd5/debd240b",
+    "mouse/easy": "5bba5e10:db1/b88265be",
+    "mouse/normal": "040cb472:db5/a2664f29",
+    "mouse/hard": "f06737a8:dbb/835344a4",
   },
 };
 const PINS = PINNED[process.versions.node.split(".")[0]!];
@@ -70,15 +72,12 @@ function golden(level: string, role: "seeker" | "mouse", difficulty: BotDifficul
     e.tick(t);
     e.drain();
   }
-  // The pin covers the final state and the whole intent trace, so a change to any bot decision
-  // fails even when the round ends the same way.
-  // The trace pin covers every intent (kind, time, bot, result) with its numbers rounded to 1 mm
-  // or 1 mrad, not the full-precision per-tick state hashes: the last bits of Math results differ
-  // between platforms (CI runs Linux x64) without changing any decision. Replay on one platform
-  // still checks the full-precision hashes tick by tick.
-  const round = (_k: string, v: unknown) => (typeof v === "number" ? Math.round(v * 1e3) / 1e3 : v);
+  // The pin covers the final state and the exact intent trace (every message each bot sent, with its
+  // time and the room's answer), so a change to any bot decision fails even when the round ends
+  // the same way. Intents are canonical at dispatch (0.1 mm, 0.1 mrad; driver `canonicalIntent`),
+  // so the trace is hashed as sent, with no further rounding.
   const intents = rec.rec.expected.map((t) => t.intents);
-  const trace = (hashString(JSON.stringify(intents, round)) >>> 0).toString(16).padStart(8, "0");
+  const trace = (hashString(JSON.stringify(intents)) >>> 0).toString(16).padStart(8, "0");
   return { rec: rec.rec, make, hash: `${stateHash(e)}/${trace}`, outcome: e.state!.results?.outcome, e };
 }
 
@@ -96,4 +95,30 @@ describe("golden runs (4.4)", () => {
       }
     }
   }
+});
+
+describe("golden pins catch tiny intent changes (review of 4.4)", () => {
+  it("intents are canonical: 0.1 mm and 0.1 mrad", () => {
+    const m = canonicalIntent({ v: 2, t: "move", p: [1.23456789, 0.00004, -2.00005001], yaw: 0.00041, pitch: -0.123449, posture: 0 } as ClientMsg);
+    expect(m).toEqual({ v: 2, t: "move", p: [1.2346, 0, -2.0001], yaw: 0.0004, pitch: -0.1234, posture: 0 });
+    expect(canonicalIntent({ v: 2, t: "swingStart", yaw: 1.000049 })).toEqual({ v: 2, t: "swingStart", yaw: 1 });
+  });
+
+  it("one mouse move's yaw changed by 0.0004 rad fails the mouse/easy pin", () => {
+    if (!PINS) return;
+    const proto = BotDriver.prototype as unknown as { record: (at: number, bot: string, msg: ClientMsg, rt: unknown) => string };
+    const orig = proto.record;
+    let n = 0;
+    proto.record = function (at, bot, msg, rt) {
+      // The 500th move of the round, nudged as in the review probe.
+      if (msg.t === "move" && ++n === 500) msg = { ...msg, yaw: msg.yaw + 0.0004 };
+      return orig.call(this, at, bot, msg, rt);
+    };
+    try {
+      expect(golden("kitchen-pilot", "mouse", "easy").hash).not.toBe(PINS["mouse/easy"]);
+    } finally {
+      proto.record = orig;
+    }
+    expect(golden("kitchen-pilot", "mouse", "easy").hash).toBe(PINS["mouse/easy"]);
+  }, 60_000);
 });
