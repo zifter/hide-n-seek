@@ -146,7 +146,7 @@ export const ru: Record<MessageKey, string> = {
   "hint.notAllowed": "Сейчас нельзя",
   "hint.keysSeeker": "WASD — ходить · мышь — смотреть · клик — сачок · Esc — меню",
   "hint.keysHider": "WASD — ходить · Space — прыжок · Esc — меню",
-  "hint.keysGhost": "WASD — лететь · Space — вверх · Shift — вниз · клик — шалость · Esc — меню",
+  "hint.keysGhost": "WASD — лететь · Space — вверх · Shift — вниз · Esc — меню",
 
   "prop.mug": "кружка",
   "prop.slipper": "тапок",

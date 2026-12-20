@@ -1,0 +1,53 @@
+// Phase moments for milestone 1 (redesign-game-ui D4.8-D4.16, interface v3): the role reveal at the
+// round start, «Кот ищет» / «Ищи» when seeking starts, and the catch line under the timer. They
+// never take input (the player keeps control) and each lasts at most 2 s; the results screen
+// replaces whatever is showing.
+import { t } from "../i18n";
+import { h } from "../dom";
+import { icon } from "../icons";
+import { play } from "../motion";
+
+export const MOMENT_MS = { reveal: 1600, banner: 1200, catchLine: 2000 } as const;
+
+export class Moments {
+  readonly el = h("div", { class: "moments" });
+  private timers: number[] = [];
+
+  private show(node: HTMLElement, ms: number, kind: "revealIn" | "bannerIn" | "plateIn"): void {
+    this.el.append(node);
+    void play(node, kind);
+    this.timers.push(window.setTimeout(() => node.remove(), ms));
+  }
+
+  /** The role reveal under the timer. */
+  reveal(role: "seeker" | "hider"): void {
+    this.clear();
+    const card = h(
+      "div",
+      { class: "plate reveal-card" },
+      icon(role === "seeker" ? "cat" : "mouse", `i big${role === "seeker" ? " cat" : ""}`),
+      h("div", { class: "reveal-text" }, h("span", { class: "reveal-title", text: t(role === "seeker" ? "reveal.cat" : "reveal.mouse") }), h("p", { text: t(role === "seeker" ? "reveal.catGoal" : "reveal.mouseGoal") })),
+    );
+    this.show(h("div", { class: "moment reveal", "data-moment": "reveal" }, card), MOMENT_MS.reveal, "revealIn");
+  }
+
+  /** Seeking starts: the cat is told to go, the mice that the cat is looking. */
+  seek(role: "seeker" | "hider" | "other"): void {
+    this.clear();
+    const text = role === "seeker" ? t("moment.seek") : t("moment.catAwake");
+    this.show(h("div", { class: "moment banner", "data-moment": "banner" }, h("div", { class: "plate banner-text", text })), MOMENT_MS.banner, "bannerIn");
+  }
+
+  /** A catch: who went into the net and how many are left. */
+  caught(names: string[], left: number): void {
+    const title = names.length === 1 ? t("catch.one", { name: names[0]! }) : names.length === 2 ? t("catch.two", { a: names[0]!, b: names[1]! }) : t("catch.many", { n: names.length });
+    const line = h("div", { class: "plate catch-line" }, icon("net"), h("div", {}, h("div", { class: "catch-title", text: title }), h("div", { class: "caption", text: t("catch.left", { n: left }) })));
+    this.show(h("div", { class: "moment-catch", "data-moment": "catch" }, line), MOMENT_MS.catchLine, "plateIn");
+  }
+
+  /** Removes everything at once (results, leaving). */
+  clear(): void {
+    for (const id of this.timers.splice(0)) window.clearTimeout(id);
+    this.el.replaceChildren();
+  }
+}

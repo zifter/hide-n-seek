@@ -1,10 +1,11 @@
 // One room on the client (rebuild-on-babylon 5.3, 5.4; spec realtime-sync): the socket, the local
-// player predicted with the shared `step()`, remote players interpolated from snapshots, the HUD in
-// a round, and the lobby and results screens between rounds. Caught mice fly as ghosts.
+// player predicted with the shared `step()`, remote players interpolated from snapshots, the HUD and
+// moments in a round, and the lobby and results screens between rounds. Caught mice fly as ghosts.
+import { Matrix, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { MOVE, NET, PALETTE } from "../../shared/constants";
 import type { Vec3 } from "../../shared/geom";
-import type { ClientMsg, PlayerView, Role, RoomView, ServerMsg } from "../../shared/protocol";
-import type { InputSource } from "../input/input";
+import type { ClientMsg, JoinError, PlayerView, Role, RoomView, ServerMsg } from "../../shared/protocol";
+import { emptyInput, type InputSource } from "../input/input";
 import { ServerClock } from "../net/clock";
 import { RoomSocket, type ConnState, type JoinInfo } from "../net/socket";
 import { createAvatar, type Avatar } from "../scene/avatar";
@@ -14,6 +15,7 @@ import type { Stage } from "../scene/stage";
 import type { World } from "../scene/world";
 import { h } from "../ui/dom";
 import { Hud } from "../ui/hud/hud";
+import { Moments } from "../ui/hud/moments";
 import { hudView } from "../ui/hud/view";
 import { t, tNotice } from "../ui/i18n";
 import { displayName, renderConn } from "../ui/panels";
@@ -33,8 +35,14 @@ export interface SessionContext {
   touch: boolean;
   /** Leaves the room (back to the title). */
   leave(): void;
+  /** The server refused the join: reopen the form with the reason. */
+  joinFailed(code: JoinError, taken?: number[]): void;
   /** Solo rooms: open the solo panel in "change settings" mode. */
   changeSolo?(room: RoomView, send: (m: ClientMsg) => void): void;
+  /** Closes overlays that only make sense on the results screen. */
+  closeResultsOverlays(): void;
+  /** Whether a menu overlay (settings, solo change) is on top. */
+  overlayOpen(): boolean;
   /** Opens the settings sheet. */
   openSettings(): void;
 }
@@ -43,6 +51,7 @@ interface Remote {
   avatar: Avatar;
   track: Track;
   kind: "mouse" | "cat";
+  label: HTMLElement | null;
 }
 
 const FEED_MS = 4000;
@@ -53,10 +62,15 @@ export class GameSession {
   room: RoomView | null = null;
   me = "";
   private local: LocalPlayer | null = null;
+  /** The authoritative start pose of this round arrived: prediction and uploads may run. */
+  private poseKnown = false;
+  private pendingPose: { pos: Vec3; yaw?: number } | null = null;
   private myAvatar: Avatar | null = null;
   private fpNet: FirstPersonNet | null = null;
   private remotes = new Map<string, Remote>();
   private hud = new Hud();
+  private moments = new Moments();
+  private labels = h("div", { class: "name-labels", "aria-hidden": "true" });
   private screen = h("div", { class: "panel-layer" });
   private conn = h("div", { class: "conn", hidden: true });
   private pauseRoot = h("div", { class: "pause-layer", hidden: true });
@@ -71,7 +85,8 @@ export class GameSession {
   private lastRole: Role = "none";
   private obs: unknown;
   private onKey = (e: KeyboardEvent) => {
-    if (e.code === "Escape" && this.inRound()) this.togglePause();
+    // Only the top layer takes Escape: an open settings sheet closes itself.
+    if (e.code === "Escape" && this.inRound() && !this.ctx.overlayOpen()) this.togglePause();
   };
 
   constructor(
@@ -79,7 +94,7 @@ export class GameSession {
     readonly code: string,
     join: JoinInfo,
   ) {
-    ctx.root.append(this.screen, this.hud.el, this.conn, this.pauseRoot);
+    ctx.root.append(this.screen, this.labels, this.hud.el, this.moments.el, this.conn, this.pauseRoot);
     this.socket = new RoomSocket(code, join, (m) => this.onMessage(m), (s) => this.onConn(s));
     this.obs = ctx.stage.scene.onBeforeRenderObservable.add(() => this.frame());
     window.addEventListener("keydown", this.onKey);
@@ -89,13 +104,20 @@ export class GameSession {
     this.socket.close();
     this.ctx.stage.scene.onBeforeRenderObservable.remove(this.obs as never);
     window.removeEventListener("keydown", this.onKey);
+    this.releasePointer();
     this.stopPause?.();
     this.stopResults?.();
+    this.moments.clear();
     this.clearWorld();
-    this.screen.remove();
-    this.hud.el.remove();
-    this.conn.remove();
-    this.pauseRoot.remove();
+    this.ctx.input.reset();
+    for (const el of [this.screen, this.labels, this.hud.el, this.moments.el, this.conn, this.pauseRoot]) el.remove();
+  }
+
+  /** Browser Back inside a room: in a round, the pause sheet with the leave confirmation. */
+  askLeave(): void {
+    if (!this.inRound()) return this.ctx.leave();
+    if (this.pauseRoot.hidden) this.togglePause();
+    (this.pauseRoot.querySelector(".pause .leave") as HTMLButtonElement | null)?.click();
   }
 
   private send(m: ClientMsg): void {
@@ -112,6 +134,10 @@ export class GameSession {
 
   private myRole(): Role {
     return this.myView()?.role ?? "none";
+  }
+
+  private releasePointer(): void {
+    if (typeof document !== "undefined" && document.pointerLockElement) document.exitPointerLock();
   }
 
   // ---- Messages ------------------------------------------------------------------------------
@@ -137,14 +163,17 @@ export class GameSession {
         if (m.id !== this.me) this.remotes.get(m.id)?.avatar.swing();
         return;
       case "catch": {
-        const names = m.ids.map((id) => displayName(this.room?.players.find((p) => p.id === id))).join(", ");
-        this.say(m.ids.includes(this.me) ? t("notice.caughtYou") : tNotice("caught", { names, n: m.left }));
+        const names = m.ids.map((id) => (id === this.me ? t("lobby.you") : displayName(this.room?.players.find((p) => p.id === id))));
         if (m.by === this.me) this.nextSwingAt = this.clock.now() + NET.swingMs;
+        // A caught mouse leaves the living players' view at once.
+        if (this.myRole() !== "ghost") for (const id of m.ids) this.dropRemote(id);
+        if (m.ids.includes(this.me)) this.say(t("notice.caughtYou"));
+        this.moments.caught(names, m.left);
         return;
       }
       case "correct":
-        this.local?.teleport(m.pos, m.yaw);
-        this.lastSent = { at: 0, pos: m.pos, yaw: m.yaw ?? this.local?.yaw ?? 0 };
+        this.pendingPose = { pos: m.pos, ...(m.yaw !== undefined ? { yaw: m.yaw } : {}) };
+        this.applyPose();
         return;
       case "resync":
         this.forceUpload = true;
@@ -155,10 +184,23 @@ export class GameSession {
         return;
       }
       case "error":
+        if (!this.me && (m.code === "full" || m.code === "color_taken" || m.code === "bad_name" || m.code === "bad_color" || m.code === "expired")) {
+          this.ctx.joinFailed(m.code, m.taken);
+          return;
+        }
         if (m.code === "rate_limited") this.say(t("bots.rateLimited"));
         else if (m.code === "not_allowed") this.say(t("hint.notAllowed"));
         return;
     }
+  }
+
+  /** Puts the local player at the server's pose once both exist. */
+  private applyPose(): void {
+    if (!this.local || !this.pendingPose) return;
+    this.local.teleport(this.pendingPose.pos, this.pendingPose.yaw);
+    this.lastSent = { at: 0, pos: [...this.pendingPose.pos] as Vec3, yaw: this.pendingPose.yaw ?? this.local.yaw };
+    this.pendingPose = null;
+    this.poseKnown = true;
   }
 
   private say(text: string): void {
@@ -167,6 +209,7 @@ export class GameSession {
   }
 
   private onConn(s: ConnState): void {
+    if (s !== "open" && s !== "connecting" && s !== "reconnecting") this.releasePointer();
     renderConn(this.conn, s, {
       playHere: () => this.socket.takeOver(),
       reload: () => location.reload(),
@@ -178,30 +221,47 @@ export class GameSession {
 
   private applyRoom(room: RoomView): void {
     const prevPhase = this.lastPhase;
+    const wasInRound = prevPhase === "hiding" || prevPhase === "seeking";
     this.room = room;
     const role = this.myRole();
     const phase = room.phase;
     if (phase === "hiding" || phase === "seeking") {
-      if (prevPhase !== "hiding" && prevPhase !== "seeking") this.enterRound();
+      if (!wasInRound) this.enterRound(role);
       if (role !== this.lastRole) this.setLocalRole(role);
+      if (prevPhase === "hiding" && phase === "seeking") this.moments.seek(role === "seeker" ? "seeker" : role === "hider" ? "hider" : "other");
       if (this.local) this.local.frozen = role === "seeker" && phase === "hiding";
+      this.leaveResults();
       this.screen.hidden = true;
     } else {
-      if (prevPhase === "hiding" || prevPhase === "seeking") this.clearWorld();
+      if (wasInRound) {
+        this.clearWorld();
+        this.moments.clear();
+        this.ctx.input.reset();
+        this.releasePointer();
+      }
+      if (phase !== "results") this.leaveResults();
       this.closePause();
       this.screen.hidden = false;
       this.renderScreen();
     }
-    // Remote avatars follow the roles (a caught mouse becomes a ghost).
-    for (const [id, r] of this.remotes) {
+    // Remote avatars follow the roles: ghosts only for ghosts, nobody out of the round.
+    const iAmGhost = role === "ghost";
+    for (const id of [...this.remotes.keys()]) {
       const p = room.players.find((x) => x.id === id);
-      if (!p || p.role === "none" || p.role === "spectator") {
-        r.avatar.dispose();
-        this.remotes.delete(id);
-      } else r.avatar.setGhost(p.role === "ghost");
+      if (!p || p.role === "none" || p.role === "spectator" || (p.role === "ghost" && !iAmGhost)) this.dropRemote(id);
+      else this.remotes.get(id)!.avatar.setGhost(p.role === "ghost");
     }
+    const roleChanged = role !== this.lastRole;
     this.lastPhase = phase;
     this.lastRole = role;
+    if (!this.pauseRoot.hidden && roleChanged) this.refreshPause();
+  }
+
+  /** Leaving the results screen: its timer and its overlays go. */
+  private leaveResults(): void {
+    this.stopResults?.();
+    this.stopResults = null;
+    this.ctx.closeResultsOverlays();
   }
 
   private renderScreen(): void {
@@ -210,21 +270,28 @@ export class GameSession {
     this.stopResults?.();
     this.stopResults = null;
     if (room.phase === "lobby") {
-      renderLobby(this.screen, room, this.me, this.ctx.botsAvailable, {
-        start: () => this.send({ t: "start" }),
-        copyLink: async () => {
-          try {
-            await navigator.clipboard.writeText(`${location.origin}/${room.code}`);
-            this.copied = true;
-            this.renderScreen();
-            return true;
-          } catch {
-            return false;
-          }
+      renderLobby(
+        this.screen,
+        room,
+        this.me,
+        this.ctx.botsAvailable,
+        {
+          start: () => this.send({ t: "start" }),
+          copyLink: async () => {
+            try {
+              await navigator.clipboard.writeText(`${location.origin}/${room.code}`);
+              this.copied = true;
+              this.renderScreen();
+              return true;
+            } catch {
+              return false;
+            }
+          },
+          share: typeof navigator.share === "function" ? () => void navigator.share({ title: t("app.title"), url: `${location.origin}/${room.code}` }).catch(() => {}) : undefined,
+          send: (m) => this.send(m),
         },
-        share: typeof navigator.share === "function" ? () => void navigator.share({ title: t("app.title"), url: `${location.origin}/${room.code}` }).catch(() => {}) : undefined,
-        send: (m) => this.send(m),
-      }, this.copied);
+        this.copied,
+      );
     } else if (room.phase === "results") {
       this.stopResults = renderResults(this.screen, room, this.me, this.ctx.botsAvailable, {
         next: () => this.send({ t: "start" }),
@@ -236,10 +303,13 @@ export class GameSession {
     }
   }
 
-  private enterRound(): void {
+  private enterRound(role: Role): void {
     this.clearWorld();
     this.feed = [];
     this.nextSwingAt = 0;
+    this.poseKnown = false;
+    this.ctx.input.reset();
+    if (role === "seeker" || role === "hider") this.moments.reveal(role);
   }
 
   /** The local body for my role in this round. */
@@ -250,15 +320,18 @@ export class GameSession {
     this.myAvatar = null;
     this.fpNet?.dispose();
     this.fpNet = null;
+    this.ctx.input.reset();
     if (!lr) {
       this.local = null;
       return;
     }
-    const from = this.local?.body.pos ?? (lr === "cat" ? map.catSpawn.pos : map.mouseSpawns[0]!);
-    if (!this.local) this.local = new LocalPlayer(lr, from, lr === "cat" ? map.catSpawn.yaw : 0);
-    else {
+    if (!this.local) {
+      this.local = new LocalPlayer(lr, lr === "cat" ? map.catSpawn.pos : map.mouseSpawns[0]!, lr === "cat" ? map.catSpawn.yaw : 0);
+      this.applyPose();
+    } else {
+      const from = this.local.body.pos;
       this.local.setRole(lr);
-      // A caught mouse rises a little as a ghost where it was caught.
+      // A caught mouse rises a little as a ghost where it was caught; its pose is already known.
       if (lr === "ghost") this.local.teleport([from[0], from[1] + 0.4, from[2]]);
     }
     const color = this.myView()?.color ?? 0;
@@ -275,26 +348,34 @@ export class GameSession {
     const kind = p.role === "seeker" ? "cat" : "mouse";
     let r = this.remotes.get(id);
     if (r && r.kind !== kind) {
-      r.avatar.dispose();
-      this.remotes.delete(id);
+      this.dropRemote(id);
       r = undefined;
     }
     if (!r) {
-      r = { avatar: createAvatar(this.ctx.stage.scene, kind, paletteOf(p.color), this.ctx.world.lighting, `p-${id}`), track: new Track(), kind };
+      r = { avatar: createAvatar(this.ctx.stage.scene, kind, paletteOf(p.color), this.ctx.world.lighting, `p-${id}`), track: new Track(), kind, label: null };
       r.avatar.setGhost(p.role === "ghost");
       this.remotes.set(id, r);
     }
     return r;
   }
 
+  private dropRemote(id: string): void {
+    const r = this.remotes.get(id);
+    if (!r) return;
+    r.avatar.dispose();
+    r.label?.remove();
+    this.remotes.delete(id);
+  }
+
   private clearWorld(): void {
-    for (const r of this.remotes.values()) r.avatar.dispose();
-    this.remotes.clear();
+    for (const id of [...this.remotes.keys()]) this.dropRemote(id);
     this.myAvatar?.dispose();
     this.myAvatar = null;
     this.fpNet?.dispose();
     this.fpNet = null;
     this.local = null;
+    this.poseKnown = false;
+    this.pendingPose = null;
     this.lastRole = "none";
   }
 
@@ -303,7 +384,13 @@ export class GameSession {
   private togglePause(): void {
     if (!this.pauseRoot.hidden) return this.closePause();
     this.pauseRoot.hidden = false;
-    if (document.pointerLockElement) document.exitPointerLock();
+    this.releasePointer();
+    this.ctx.input.reset();
+    this.refreshPause();
+  }
+
+  private refreshPause(): void {
+    this.stopPause?.();
     this.stopPause = renderPause(this.pauseRoot, {
       resume: () => this.closePause(),
       settings: () => this.ctx.openSettings(),
@@ -319,6 +406,7 @@ export class GameSession {
     this.stopPause = null;
     this.pauseRoot.hidden = true;
     this.pauseRoot.replaceChildren();
+    this.ctx.input.reset();
   }
 
   // ---- Frame ---------------------------------------------------------------------------------
@@ -326,7 +414,8 @@ export class GameSession {
   private frame(): void {
     const stage = this.ctx.stage;
     const dt = Math.min(0.1, stage.engine.getDeltaTime() / 1000);
-    const input = this.ctx.input.read();
+    const paused = !this.pauseRoot.hidden;
+    const input = paused ? emptyInput() : this.ctx.input.read();
     const room = this.room;
     const now = this.clock.now();
     const map = this.ctx.world.map;
@@ -334,13 +423,11 @@ export class GameSession {
       this.hud.update(hudView({ room: room ?? emptyRoom(), role: "none", secondsLeft: 0, now, nextSwingAt: 0, feed: [], touch: this.ctx.touch, portrait: false }));
       return;
     }
-    const paused = !this.pauseRoot.hidden;
     const local = this.local;
-    if (local) {
-      if (paused) local.update(dt, { moveX: 0, moveZ: 0, lookYaw: 0, lookPitch: 0, jump: false, action: false, up: false, down: false }, map);
-      else local.update(dt, input, map);
+    if (local && this.poseKnown) {
+      local.update(dt, input, map);
       const role = this.myRole();
-      if (!paused && input.action && role === "seeker" && room.phase === "seeking" && now >= this.nextSwingAt) {
+      if (input.action && role === "seeker" && room.phase === "seeking" && now >= this.nextSwingAt) {
         this.send({ t: "swing", yaw: local.yaw });
         this.fpNet?.swing();
         this.nextSwingAt = now + NET.missCooldownMs;
@@ -350,17 +437,19 @@ export class GameSession {
       this.myAvatar?.setPose(p, local.yaw, local.speed, !local.body.onGround);
       placeCamera(stage.camera, local.role, p, local.yaw, local.pitch, map.boxes);
       this.upload(local, now);
-    } else {
+    } else if (!local) {
       // Watching: follow the cat from above its shoulder.
       const cat = [...this.remotes.values()].find((r) => r.kind === "cat");
       const pose = cat?.track.at(now - INTERP_DELAY_MS);
       if (pose) placeCamera(stage.camera, "mouse", [pose.pos[0], pose.pos[1] + 0.6, pose.pos[2]], pose.yaw, 0.35, map.boxes);
     }
-    for (const [, r] of this.remotes) {
+    const ghostView = this.myRole() === "ghost";
+    for (const [id, r] of this.remotes) {
       const pose = r.track.at(now - INTERP_DELAY_MS);
       const visible = !!pose && !r.track.stale(now);
       r.avatar.setVisible(visible);
       if (pose && visible) r.avatar.setPose(pose.pos, pose.yaw, pose.speed, pose.air);
+      this.placeLabel(id, r, ghostView && visible && pose ? pose.pos : null);
     }
     const tnow = performance.now();
     this.feed = this.feed.filter((f) => f.until > tnow);
@@ -376,6 +465,29 @@ export class GameSession {
         portrait: this.ctx.touch && innerHeight > innerWidth,
       }),
     );
+  }
+
+  /** Ghosts see every player's name above the avatar, through walls (spec ghost-spectators). */
+  private placeLabel(id: string, r: Remote, at: Vec3 | null): void {
+    if (!at) {
+      if (r.label) r.label.hidden = true;
+      return;
+    }
+    const stage = this.ctx.stage;
+    const engine = stage.engine;
+    const head = new Vector3(at[0], at[1] + (r.kind === "cat" ? 1.15 : 0.5), at[2]);
+    const p = Vector3.Project(head, Matrix.IdentityReadOnly, stage.scene.getTransformMatrix(), stage.camera.viewport.toGlobal(engine.getRenderWidth(), engine.getRenderHeight()));
+    if (p.z < 0 || p.z > 1) {
+      if (r.label) r.label.hidden = true;
+      return;
+    }
+    if (!r.label) {
+      r.label = h("span", { class: "name-label", text: displayName(this.room?.players.find((x) => x.id === id)) });
+      this.labels.append(r.label);
+    }
+    const scale = engine.getHardwareScalingLevel();
+    r.label.hidden = false;
+    r.label.style.transform = `translate(${(p.x * scale).toFixed(1)}px, ${(p.y * scale).toFixed(1)}px) translate(-50%, -100%)`;
   }
 
   /** Sends my movement state when it changed, at most 10 times a second (spec realtime-sync). */

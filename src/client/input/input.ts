@@ -22,6 +22,8 @@ export const emptyInput = (): InputState => ({ moveX: 0, moveZ: 0, lookYaw: 0, l
 export interface InputSource {
   /** Returns the state for this frame and clears the one-shot parts. */
   read(): InputState;
+  /** Forgets held keys and pending presses (phase or role changes, pause). */
+  reset(): void;
   dispose(): void;
 }
 
@@ -79,6 +81,12 @@ export class DesktopInput implements InputSource {
     return s;
   }
 
+  reset(): void {
+    this.keys.clear();
+    this.yaw = this.pitch = 0;
+    this.jump = this.action = false;
+  }
+
   dispose(): void {
     for (const f of this.off) f();
     if (document.pointerLockElement === this.canvas) document.exitPointerLock();
@@ -104,6 +112,9 @@ export class MergedInput implements InputSource {
     const len = Math.hypot(out.moveX, out.moveZ);
     if (len > 1) (out.moveX /= len), (out.moveZ /= len);
     return out;
+  }
+  reset(): void {
+    for (const s of this.sources) s.reset();
   }
   dispose(): void {
     for (const s of this.sources) s.dispose();

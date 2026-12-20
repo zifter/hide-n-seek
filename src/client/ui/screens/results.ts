@@ -46,14 +46,16 @@ export function renderResults(root: HTMLElement, room: RoomView, selfId: string,
   const lines = [...r.lines].sort((a, b) => (a.id === selfId ? -1 : b.id === selfId ? 1 : b.round - a.round));
   const board = h("ol", { class: "board" }, h("li", { class: "board-head", "aria-hidden": "true" }, h("span", {}), h("span", { text: t("lobby.players") }), h("span", { class: "status", text: "" }), h("span", { class: "pts", text: t("results.round") }), h("span", { class: "total", text: t("results.total") })));
   for (const e of lines) {
+    // Who it was comes from the result line itself: players who left are no longer in the roster.
     const p = room.players.find((x) => x.id === e.id);
+    const who = { name: e.name, bot: !!e.botName, ...(e.botName ? { botName: e.botName } : {}) };
     const statusIcon: IconName = e.role === "seeker" ? "cat" : e.forfeited ? "leave" : e.caughtAt !== null ? "net" : "hole";
     board.append(
       h(
         "li",
         { class: e.id === selfId ? "me" : "" },
-        h("span", { class: "dot", style: `background:${colorHex(PALETTE[p?.color ?? 0] ?? 0xffffff)}` }),
-        h("span", { class: "pname", text: displayName(p) }, p?.bot ? icon("bot", "i bot-mark", t("bot.badge")) : null),
+        h("span", { class: "dot", style: `background:${colorHex(PALETTE[e.color] ?? 0xffffff)}` }),
+        h("span", { class: "pname", text: displayName(who) }, who.bot ? icon("bot", "i bot-mark", t("bot.badge")) : null),
         h("span", { class: "status" }, icon(statusIcon), h("span", { text: statusText(e) })),
         h("span", { class: "pts", text: `+${e.round}` }),
         h("span", { class: "total", text: String(p?.score ?? e.total) }),

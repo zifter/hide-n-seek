@@ -152,3 +152,9 @@ button.price { min-height: var(--target); padding: 0 var(--s3); font-size: var(-
 .session { position: absolute; inset: 0; pointer-events: none; }
 .session > .panel-layer, .session > .pause-layer, .session > .conn, .session .hud button { pointer-events: auto; }
 .results-buttons .auto-next { margin: 0; }
+/* The app root never covers the 3D view itself: menus and panels take input, the rest passes to
+   the canvas (pointer lock, mouse look, the net). */
+#app { pointer-events: none; }
+#app > :not(.session) { pointer-events: auto; }
+/* Screens built by a host element (join form, solo panel) fill the screen like the others. */
+.screen-host { position: absolute; inset: 0; }

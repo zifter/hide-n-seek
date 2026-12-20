@@ -57,8 +57,9 @@ export function hudView(i: HudInput): HudView {
   const inRound = room.phase === "hiding" || room.phase === "seeking";
   const hiders = room.players.filter((p) => p.role === "hider" || p.role === "ghost");
   const left = room.players.filter((p) => p.role === "hider").length;
+  const spectator = role === "spectator" || role === "none";
   const phaseKey: MessageKey =
-    role === "ghost" ? "hud.phase.ghost" : room.phase === "hiding" ? (role === "seeker" ? "hud.phase.hide.seeker" : "hud.phase.hide.hider") : role === "seeker" ? "hud.phase.seek.seeker" : "hud.phase.seek.hider";
+    spectator ? "hud.role.spectator" : role === "ghost" ? "hud.phase.ghost" : room.phase === "hiding" ? (role === "seeker" ? "hud.phase.hide.seeker" : "hud.phase.hide.hider") : role === "seeker" ? "hud.phase.seek.seeker" : "hud.phase.seek.hider";
   const actions: HudAction[] = [];
   if (role === "seeker" && room.phase === "seeking" && !i.touch) {
     const cd = Math.max(0, i.nextSwingAt - i.now);
@@ -72,7 +73,8 @@ export function hudView(i: HudInput): HudView {
     timer: { text: clock(i.secondsLeft), tone: room.phase === "seeking" && i.secondsLeft <= 10 ? "warn" : "plain" },
     phase: t(phaseKey),
     cheese: null,
-    mice: inRound ? { left, total: hiders.length } : null,
+    // A late joiner watches the cat and the timer only (spec realtime-sync, restricted spectator).
+    mice: inRound && !spectator ? { left, total: hiders.length } : null,
     coins: null,
     hint,
     actions,

@@ -145,7 +145,7 @@ export const en = {
   "hint.notAllowed": "Not now",
   "hint.keysSeeker": "WASD move · mouse look · click net · Esc menu",
   "hint.keysHider": "WASD move · Space jump · Esc menu",
-  "hint.keysGhost": "WASD fly · Space up · Shift down · click prank · Esc menu",
+  "hint.keysGhost": "WASD fly · Space up · Shift down · Esc menu",
 
   "prop.mug": "mug",
   "prop.slipper": "slipper",

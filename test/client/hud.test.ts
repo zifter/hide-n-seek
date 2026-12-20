@@ -30,6 +30,13 @@ describe("HUD view", () => {
     expect(v.actions[0]).toMatchObject({ id: "net", disabled: true, ring: 0.5 });
     expect(v.backstage).toBeNull();
   });
+  it("shows a late spectator the timer and the watching note, no mice or goals", () => {
+    const v = hudView({ ...base, room: room("seeking"), role: "spectator" });
+    expect(v.mice).toBeNull();
+    expect(v.spectatorCard).toBe(true);
+    expect(v.phase).toBe("Watching");
+  });
+
   it("hides between rounds and asks phones to turn sideways", () => {
     expect(hudView({ ...base, room: room("results"), role: "none" }).visible).toBe(false);
     expect(hudView({ ...base, room: room("seeking"), role: "hider", touch: true, portrait: true }).rotate).toBe(true);

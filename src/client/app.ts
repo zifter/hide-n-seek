@@ -1,7 +1,7 @@
 // The app shell: title, friends (create or join by code), the join form, room links, solo, settings,
 // and the room session (specs game-rooms, game-hosting, solo-play, game-ui).
 import { PALETTE } from "../shared/constants";
-import type { ClientMsg, RoomView, SoloSettings } from "../shared/protocol";
+import type { ClientMsg, JoinError, RoomView, SoloSettings } from "../shared/protocol";
 import { DEEP_LINK_PATH, normalizeRoomCode } from "../shared/roomCode";
 import { GameSession } from "./game/session";
 import type { InputSource } from "./input/input";
@@ -46,6 +46,10 @@ function stored(key: string): string {
   }
 }
 
+function joinErrorText(code: JoinError): string {
+  return code === "full" ? t("join.full") : code === "color_taken" ? t("join.colorTaken") : code === "bad_name" ? t("join.nameInvalid") : t("error.generic");
+}
+
 function apiError(e: string): string {
   return e === "rate_limited" ? t("error.rateLimited") : e === "network" ? t("error.network") : e === "bots_unavailable" ? t("solo.unavailable") : t("error.generic");
 }
@@ -57,6 +61,32 @@ export class App {
 
   constructor(private readonly d: AppDeps) {
     d.root.append(this.sessionRoot);
+    // Browser Back (also Android's): close the top overlay, go back a menu, or ask before leaving a
+    // round. Every menu step and the room push a history entry, so Back never leaves the site.
+    window.addEventListener("popstate", () => this.onBack());
+  }
+
+  private onBack(): void {
+    if (this.d.router.overlayNames.length) {
+      this.d.router.close();
+      this.keepEntry();
+      return;
+    }
+    if (this.session) {
+      this.keepEntry();
+      this.session.askLeave();
+      return;
+    }
+    if (!this.d.router.back()) this.title();
+  }
+
+  /** Puts back the history entry Back just used, so the page stays where it is. */
+  private keepEntry(): void {
+    history.pushState({ nooks: 1 }, "", location.pathname);
+  }
+
+  private push(path = location.pathname): void {
+    history.pushState({ nooks: 1 }, "", path);
   }
 
   /** The first screen: a room link opens its join form (or rejoins with a stored token), else the title. */
@@ -90,6 +120,7 @@ export class App {
   }
 
   private friends(): void {
+    this.push();
     this.d.router.show(
       "friends",
       () =>
@@ -115,15 +146,17 @@ export class App {
     );
   }
 
-  private showJoin(code: string, lookup: LookupResult, ticket?: string): void {
+  private showJoin(code: string, lookup: LookupResult, ticket?: string, error?: { code: JoinError; taken?: number[] }): void {
     let form: ReturnType<typeof joinForm> | null = null;
+    if (!error) this.push();
     this.d.router.show(
       "join",
       () => {
         const el = h("div", { class: "screen-host" });
         form = joinForm(el, {
           code,
-          lookup,
+          lookup: error?.taken ? { ...lookup, takenColors: error.taken } : lookup,
+          expired: error?.code === "expired",
           submit: async (name, color) => {
             this.enter(code, { name, color, ...(ticket ? { ticket } : {}) });
             return null;
@@ -134,13 +167,25 @@ export class App {
           },
           refresh: () => lookupRoom(code),
         });
+        if (error && error.code !== "expired") form.setError(joinErrorText(error.code), error.taken);
         return { el, leave: () => form?.destroy() };
       },
       { push: true },
     );
   }
 
+  /** The server refused the join: back to the form with the reason; the ticket stays for a retry. */
+  private joinRefused(code: string, join: { ticket?: string }, err: JoinError, taken?: number[]): void {
+    this.leaveSession();
+    this.stopBackdrop ??= this.d.backdrop();
+    void lookupRoom(code).then((lookup) => {
+      if (!lookup?.exists) return this.title(t("conn.roomGone"));
+      this.showJoin(code, lookup, join.ticket, { code: err, ...(taken ? { taken } : {}) });
+    });
+  }
+
   private solo(): void {
+    this.push();
     let stop: (() => void) | null = null;
     this.d.router.show(
       "solo",
@@ -164,6 +209,7 @@ export class App {
 
   /** Solo results: the panel in "change settings" mode; confirming sends the settings and the next round. */
   private changeSolo(_room: RoomView, send: (m: ClientMsg) => void): void {
+    if (this.d.router.overlayNames.includes("solo-change")) return;
     let stop: (() => void) | null = null;
     this.d.router.open("solo-change", () => {
       const el = h("div", { class: "overlay" });
@@ -184,7 +230,7 @@ export class App {
     this.stopBackdrop?.();
     this.stopBackdrop = null;
     this.d.router.clear();
-    history.replaceState(null, "", `/${code}`);
+    this.push(`/${code}`);
     this.leaveSession();
     this.session = new GameSession(
       {
@@ -198,7 +244,10 @@ export class App {
           history.replaceState(null, "", "/");
           this.title();
         },
+        joinFailed: (err, taken) => this.joinRefused(code, join, err, taken),
         changeSolo: (room, send) => this.changeSolo(room, send),
+        closeResultsOverlays: () => this.d.router.close("solo-change"),
+        overlayOpen: () => this.d.router.overlayNames.length > 0,
         openSettings: () => this.openSettings(),
       },
       code,

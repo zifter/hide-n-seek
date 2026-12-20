@@ -107,7 +107,7 @@ export type ServerMsg =
   | { t: "error"; code: JoinError | "not_allowed" | "bad_request" | "rate_limited"; taken?: number[] }
   | { t: "notice"; code: string; params?: Record<string, string | number> };
 
-export type JoinError = "full" | "color_taken" | "bad_name" | "bad_color" | "no_room";
+export type JoinError = "full" | "color_taken" | "bad_name" | "bad_color" | "no_room" | "expired";
 
 /** WebSocket close codes the client acts on. */
 export const CLOSE = {

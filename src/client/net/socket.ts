@@ -53,10 +53,12 @@ export class RoomSocket {
     if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(msg));
   }
 
-  /** "Play here" after being replaced: take the slot back with the token. */
+  /** "Play here" after being replaced: take the slot back with the token (once; repeated taps wait). */
   takeOver(): void {
+    if (this.ws || this.state !== "replaced") return;
     this.stopped = false;
     this.tries = 0;
+    this.set("connecting");
     this.open();
   }
 
@@ -78,16 +80,26 @@ export class RoomSocket {
     const ws = new WebSocket(`${proto}://${location.host}/ws/${this.code}`);
     this.ws = ws;
     ws.addEventListener("open", () => {
+      if (this.ws !== ws) return;
       const token = storedToken(this.code);
       // A ticket is used once; a rejoin uses the token.
       ws.send(JSON.stringify({ t: "join", v: PROTOCOL_VERSION, name: this.join.name, color: this.join.color, ...(token ? { token } : this.join.ticket ? { ticket: this.join.ticket } : {}) } satisfies ClientMsg));
     });
     ws.addEventListener("message", (e) => {
+      // Messages from a socket that is no longer the current one are ignored.
+      if (this.ws !== ws || this.stopped) return;
       let m: ServerMsg;
       try {
         m = JSON.parse(e.data as string) as ServerMsg;
       } catch {
         return;
+      }
+      if (m.t === "error" && this.state !== "open" && (m.code === "full" || m.code === "color_taken" || m.code === "bad_name" || m.code === "bad_color" || m.code === "expired")) {
+        // A refused join: stop here; the app reopens the form.
+        if (m.code === "expired") storeToken(this.code, null);
+        this.stopped = true;
+        this.ws = null;
+        ws.close(1000, "refused");
       }
       if (m.t === "welcome") {
         storeToken(this.code, m.token);
