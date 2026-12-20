@@ -58,10 +58,12 @@ The house is public with players 2-10. The kitchen pilot is private (the fixture
     «Random» draw nothing extra, so pinned replays keep their bot traces. `draws` increments only
     when a round start commits. A refused or failed start draws nothing, so a restore replays
     exactly.
-  - **Rooms stored before map choice** have no `lastLevel` or `largeRounds`. When such a room has
-    already played a round, its `level` is taken as the last map (so the first «Random» round never
-    repeats it), and when that round was a large round on the same map, its L/LG alternation
-    continues from the recorded tier. A never-played lobby has no last map.
+  - **Rooms stored before map choice** have no `lastLevel` or `largeRounds`. When such a room is
+    restored and has already played a round, its `level` is stored as the last map (so the first
+    «Random» round never repeats it), and when the round in play or the finished round on results
+    was a large round, that map's count is stored so its L/LG alternation continues from the
+    recorded tier. This happens at restore, before a lobby visit (which clears the results) or
+    another map's round could lose the tier. A never-played lobby has no last map.
 - **`setLevel`** comes from the host only, in the lobby or on results. The server validates:
   - the id is public, or the Worker is a dev Worker;
   - the player range fits the players connected now;

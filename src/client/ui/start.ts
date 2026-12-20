@@ -27,6 +27,8 @@ export interface SoloHandlers {
   maps?: readonly string[];
   /** The map to show selected instead of the remembered one (the room's current choice, in change mode). */
   map?: string;
+  /** A message to show at once (the panel rebuilt after a refusal). */
+  error?: string;
 }
 
 const SOLO_KEY = "nooks:solo";
@@ -62,7 +64,7 @@ export function soloPanel(root: HTMLElement, handlers: SoloHandlers): () => void
   // A remembered map the server no longer offers for bots: the default (or the first offered).
   if (!handlers.map && map !== RANDOM_LEVEL && !maps.includes(map)) map = maps.includes(DEFAULT_LEVEL) || !maps.length ? DEFAULT_LEVEL : maps[0]!;
   let busy = false;
-  let error = "";
+  let error = handlers.error ?? "";
   let progress = 0;
   const render = () => {
     clear(root);

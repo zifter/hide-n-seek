@@ -759,14 +759,19 @@ export class RoomEngine {
   }
 
   /**
-   * The large-round count of a room stored before per-map counts (review of PR #23): when its last
-   * round was a large round on this map, the count continues from that tier (L played → LG next).
+   * A room stored before map choice (review of PR #23) has no `lastLevel` and no per-map large-round
+   * counts. When it has played a round, that round was on its level: the level becomes the last map
+   * (the first «Random» round never repeats it), and when the round in play or the finished round
+   * on the results screen was a large round, the map's L/LG alternation continues from that tier.
+   * Done once at restore, before a lobby visit (which clears the results) or another map's round can
+   * lose the recorded tier; a never-played lobby has no history.
    */
-  private legacyLargeRounds(s: RoomState, level: string, prevLevel: string | undefined, tier: string | null): number {
-    if (s.largeRounds || s.lastLevel !== undefined || prevLevel !== level || !tier) return 0;
-    const alt = LEVELS[level]?.largeAlternation ?? [];
-    const i = (alt as readonly string[]).indexOf(tier);
-    return i < 0 ? 0 : i + 1;
+  private adoptLegacyMapHistory(s: RoomState): void {
+    if (s.lastLevel !== undefined || s.roundCounter <= 0 || !s.level || !isLevelId(s.level)) return;
+    s.lastLevel = s.level;
+    const tier = (s.round && isActive(s.phase) ? s.round.tier : s.results?.tier) ?? null;
+    const i = tier ? (LEVELS[s.level]!.largeAlternation as readonly string[]).indexOf(tier) : -1;
+    if (i >= 0 && !s.largeRounds?.[s.level]) s.largeRounds = { ...s.largeRounds, [s.level]: i + 1 };
   }
 
   /** The level in play when a round runs on a map whose features this client lacks. */
@@ -934,10 +939,7 @@ export class RoomEngine {
     }
     let pick: { level: string; drew: boolean; fallback?: Ineligible } | null = null;
     if (s.level && canStart(s)) {
-      // A room stored before map choice has no `lastLevel`: a round it already played was on its
-      // level (review of PR #23); a never-played lobby has no last map.
-      const last = s.lastLevel ?? (s.roundCounter > 0 ? s.level : undefined);
-      const r = resolveMap(s.nextLevel, last, this.entrants(s), this.choiceEnv(), s.nextLevel === RANDOM_LEVEL ? this.mapRngOf(s) : { seed: 0, draws: 0 });
+      const r = resolveMap(s.nextLevel, s.lastLevel, this.entrants(s), this.choiceEnv(), s.nextLevel === RANDOM_LEVEL ? this.mapRngOf(s) : { seed: 0, draws: 0 });
       if (!r.ok) {
         const to = by ?? s.hostId;
         if (to) this.error(to, "no_map", { reason: r.reason });
@@ -945,8 +947,6 @@ export class RoomEngine {
       }
       pick = r;
     }
-    const prevLevel = s.level;
-    const prevTier = s.results?.tier ?? null;
     const seed = Math.floor(this.random() * 2 ** 31);
     const res = startRound(s, now, seed);
     if (!res) return null;
@@ -954,7 +954,7 @@ export class RoomEngine {
       // The one commit of the map choice, with the round.
       const level = pick.level;
       const players = s.round!.hiderOrder.length + 1;
-      const large = s.largeRounds?.[level] ?? this.legacyLargeRounds(s, level, prevLevel, prevTier);
+      const large = s.largeRounds?.[level] ?? 0;
       s.level = level;
       s.round!.tier = tierFor(level, players, large);
       if (isLargeRound(level, players)) (s.largeRounds ??= {})[level] = large + 1;
@@ -1401,6 +1401,7 @@ export class RoomEngine {
     this.vol = newVolatile();
     const s = state;
     if (s.deleted) return;
+    this.adoptLegacyMapHistory(s);
     const round = s.round;
     const ckptUsable = !!ckpt && !!round && ckpt.roundId === round.id && now - ckpt.at <= ROUND.checkpointMaxAgeMs;
     if (round && isActive(s.phase)) {

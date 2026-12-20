@@ -192,7 +192,7 @@ export class App {
   }
 
   /** Solo (add-solo-bots, kitchen pilot): the art starts loading when the panel opens (D10). */
-  private showSolo(): void {
+  private showSolo(error?: string): void {
     this.cleanup?.();
     this.router.clear();
     clear(this.root);
@@ -201,6 +201,7 @@ export class App {
     // No art before the room resolves the round's map (add-map-choice D4): the solo round starts at
     // once, and its intro and hiding phase cover the pack load.
     this.cleanup = soloPanel(screen, {
+      ...(error ? { error } : {}),
       back: () => this.route(),
       maps: this.botMaps,
       start: async ({ role, bots, difficulty, map }) => {
@@ -211,9 +212,13 @@ export class App {
         const r = await createRoom({ role, bots, difficulty }, dev ?? (this.botMaps.length ? map : null));
         if ("error" in r) {
           if (r.error === "bots_unavailable" && r.level) {
-            // Readiness changed since the title asked: forget that map, and name it.
+            // Readiness changed since the title asked: forget that map and rebuild the panel with
+            // the maps left (its picker and selection follow), naming the map; with none left,
+            // solo is unavailable and Back returns (re-review of PR #23).
             this.botMaps = this.botMaps.filter((m) => m !== r.level);
-            return t("solo.unavailableMap", { map: mapName(r.level) });
+            const msg = this.botMaps.length ? t("solo.unavailableMap", { map: mapName(r.level) }) : t("solo.unavailable");
+            this.showSolo(msg);
+            return msg;
           }
           return r.error === "bots_unavailable" ? t("solo.unavailable") : r.error === "client_update" ? t("map.update") : r.error === "rate_limited" ? t("error.rateLimited") : r.error === "network" ? t("error.network") : t("error.generic");
         }

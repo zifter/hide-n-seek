@@ -288,41 +288,70 @@ describe("a round on a map this client cannot play (review of PR #23)", () => {
 });
 
 describe("solo when only a non-default map is ready (review of PR #23)", () => {
-  let bodies: unknown[] = [];
+  let bodies: { level?: string }[] = [];
+  let botMaps: string[] = [];
+  let ready: string[] = [];
   beforeEach(() => {
     bodies = [];
     document.body.innerHTML = '<div id="app"></div>';
     sessionStorage.clear();
-    vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
+    const store = new Map<string, string>();
+    vi.stubGlobal("localStorage", { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v), removeItem: (k: string) => store.delete(k) });
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string, init?: RequestInit) => {
-        if (String(url).includes("/api/features")) return { ok: true, json: async () => ({ bots: true, botMaps: ["kitchen-pilot"], build: "dev" }) };
+        if (String(url).includes("/api/features")) return { ok: true, json: async () => ({ bots: true, botMaps, build: "dev" }) };
         if (String(url) === "/api/rooms") {
-          bodies.push(JSON.parse(String(init?.body)));
-          return new Response(JSON.stringify({ error: "bots_unavailable", level: "kitchen-pilot" }), { status: 503 });
+          const body = JSON.parse(String(init?.body)) as { level?: string };
+          bodies.push(body);
+          if (body.level && ready.includes(body.level)) return new Response(JSON.stringify({ code: "KRQV", hostTicket: "t" }), { status: 200 });
+          return new Response(JSON.stringify({ error: "bots_unavailable", level: body.level }), { status: 503 });
         }
         return new Response("no", { status: 500 });
       }),
     );
+    vi.stubGlobal("WebSocket", class { send() {} close() {} });
   });
   afterEach(() => {
     vi.unstubAllGlobals();
     history.replaceState(null, "", "/");
   });
-
-  it("sends the one ready map even though the picker is hidden, and names a map that became unavailable", async () => {
+  const openSolo = async () => {
     setLang("en", mem);
     const app = new App(document.getElementById("app")!, {});
     app.route();
     await flush();
     (app as unknown as { showSolo(): void }).showSolo();
     await flush();
-    expect(document.querySelector(".solo-map")).toBeNull(); // a single map: no picker
+    return app;
+  };
+  const start = async () => {
     document.querySelector<HTMLButtonElement>(".solo-screen button.primary")!.click();
     await flush();
+  };
+
+  it("sends the one ready map even though the picker is hidden; when it becomes unavailable, solo says bots are unavailable", async () => {
+    botMaps = ["kitchen-pilot"];
+    ready = [];
+    await openSolo();
+    expect(document.querySelector(".solo-map")).toBeNull(); // a single map: no picker
+    await start();
     expect(bodies).toEqual([expect.objectContaining({ level: "kitchen-pilot" })]);
+    expect(document.querySelector(".solo-screen .error")?.textContent).toBe("Bots are unavailable right now");
+  });
+
+  it("a refused map leaves the panel: the picker and the selection follow the maps left, and the retry plays one", async () => {
+    botMaps = ["grandma-house", "kitchen-pilot"];
+    ready = ["grandma-house"];
+    await openSolo();
+    document.querySelector<HTMLButtonElement>('.solo-map button[data-map="kitchen-pilot"]')!.click();
+    await start();
+    expect(bodies.at(-1)?.level).toBe("kitchen-pilot");
     expect(document.querySelector(".solo-screen .error")?.textContent).toBe("Bots can’t play Kitchen right now. Pick another map");
+    expect(document.querySelector(".solo-map")).toBeNull(); // one map left
+    await start();
+    expect(bodies.at(-1)?.level).toBe("grandma-house");
+    expect(location.pathname).toBe("/KRQV");
   });
 });
 

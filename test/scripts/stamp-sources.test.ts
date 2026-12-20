@@ -64,6 +64,17 @@ describe("the import scanner fails closed (review of PR #23)", () => {
     expect(runtimeImports("x.ts", `import { A } from "three";`)).toEqual([]);
   });
 
+  it("a semicolon-free type declaration never hides the import or re-export after it (re-review of PR #23)", () => {
+    expect(runtimeImports("x.ts", `export type Options = { enabled: boolean }\nexport { run } from "./helper";`)).toEqual(["./helper"]);
+    expect(runtimeImports("x.ts", `type A = { x: number }\nimport { B } from "./b"`)).toEqual(["./b"]);
+    expect(runtimeImports("x.ts", `interface I { a: number }\nexport * from "./all"`)).toEqual(["./all"]);
+    expect(runtimeImports("x.ts", `import D, { E as F } from "./d"; import * as G from "./g"; export * as H from "./h"; import type T from "./t"; export type { U } from "./u"`)).toEqual(["./d", "./g", "./h"]);
+  });
+
+  it("refuses a from-clause of an unknown shape", () => {
+    expect(() => runtimeImports("x.ts", `export default from "./x";`)).toThrow(/cannot read/);
+  });
+
   it("refuses what it cannot read: a dynamic import, a require", () => {
     expect(() => runtimeImports("x.ts", `const m = await import("./lazy");`)).toThrow(/dynamic import/);
     expect(() => runtimeImports("x.ts", `const m = require("./lazy");`)).toThrow(/dynamic import or require/);

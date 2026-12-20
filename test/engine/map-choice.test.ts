@@ -336,15 +336,21 @@ describe("bots on a restored round (review of PR #23)", () => {
 });
 
 describe("rooms stored before map choice (review of PR #23)", () => {
-  /** A room that played rounds before map choice: no lastLevel, no largeRounds, no mapRng. */
+  /**
+   * A room that played a round before map choice (no lastLevel, largeRounds, mapRng or nextLevel),
+   * stored on results with the finished round's tier, then restored by the Room.
+   */
   function legacyRoom(names: string[], tier: string, seed: number): Harness {
     const h = room(names, { seed });
     h.send("a", { t: "start" });
     finishRound(h);
-    delete h.s.lastLevel;
-    delete h.s.largeRounds;
-    delete h.s.mapRng;
-    h.s.results!.tier = tier;
+    const stored = structuredClone(h.s);
+    delete stored.lastLevel;
+    delete stored.largeRounds;
+    delete stored.mapRng;
+    delete stored.nextLevel;
+    stored.results!.tier = tier;
+    h.e.wake(stored, null, new Map(names.map((n) => [h.id(n), { epoch: 1 }])), h.t);
     return h;
   }
 
@@ -361,17 +367,45 @@ describe("rooms stored before map choice (review of PR #23)", () => {
 
   it("a never-played lobby has no last map; the next choice stays the default", () => {
     const h = room(["a", "b"]);
-    delete h.s.nextLevel;
+    const stored = structuredClone(h.s);
+    delete stored.nextLevel;
+    h.e.wake(stored, null, new Map(["a", "b"].map((n) => [h.id(n), { epoch: 1 }])), h.t);
+    expect(h.s.lastLevel).toBeUndefined();
     expect(h.e.view(h.id("a"), h.t).nextLevel).toBe(DEFAULT_LEVEL);
     h.send("a", { t: "start" });
     expect(h.s.level).toBe(DEFAULT_LEVEL);
   });
 
-  it("the L/LG alternation continues from the last large tier the room played", () => {
+  it("the L/LG alternation continues from the last large tier the room played, directly or after a detour", () => {
+    addTestMap();
     for (const [last, next] of [["L", "LG"], ["LG", "L"]] as const) {
-      const h = legacyRoom(NINE, last, 3);
-      h.send("a", { t: "nextRound" });
-      expect(h.s.round!.tier).toBe(next);
+      // Straight on from results.
+      const direct = legacyRoom(NINE, last, 3);
+      direct.send("a", { t: "nextRound" });
+      expect(direct.s.round!.tier).toBe(next);
+      // Through the lobby (which clears the results and their tier).
+      const lobby = legacyRoom(NINE, last, 3);
+      lobby.send("a", { t: "toLobby" });
+      lobby.send("a", { t: "start" });
+      expect(lobby.s.round!.tier).toBe(next);
+      // Another map's large round in between («Random» moves off the house first).
+      const other = legacyRoom(NINE, last, 3);
+      other.e.devLevels = false;
+      other.send("a", { t: "setLevel", level: RANDOM_LEVEL });
+      other.send("a", { t: "nextRound" });
+      expect([other.s.level, other.s.round!.tier]).toEqual([TEST_MAP, "L"]);
+      finishRound(other);
+      other.send("a", { t: "nextRound" });
+      expect([other.s.level, other.s.round!.tier]).toEqual([DEFAULT_LEVEL, next]);
+      // A small round in between leaves the large count alone.
+      const small = legacyRoom(NINE, last, 3);
+      for (const n of NINE.slice(3)) small.drop(n);
+      small.send("a", { t: "nextRound" });
+      expect(small.s.round!.tier).toBe("S");
+      finishRound(small);
+      NINE.slice(3).forEach((_, k) => expect(small.join(`late${k}`, 3 + k).ok).toBe(true));
+      small.send("a", { t: "nextRound" });
+      expect(small.s.round!.tier).toBe(next);
     }
   });
 });

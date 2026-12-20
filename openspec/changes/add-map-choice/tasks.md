@@ -53,11 +53,14 @@ Phase 1 of 5 (`add-map-choice`, `add-halt-s-tier`, `add-mechanism-lift`, `add-ha
 - [x] R.2 `client_update` at the session boundary: no retries, the seat token kept, a fresh join form settled with the reason, the «getting back in» card replaced by a reload card (socket and App tests, both languages)
 - [x] R.3 Solo sends its resolved map even with one option; a refusal names the map (`bots_unavailable` with `level`); an explicit map the Worker does not offer is refused with `unknown_level`
 - [x] R.4 Refused starts and choices shown on the lobby and results panel; the fallback notice names the reason
-- [x] R.5 Rooms stored before map choice: the last map inferred from a played round, L/LG continued from the recorded tier
+- [x] R.5 Rooms stored before map choice: the last map and the L/LG count taken from the recorded round at restore (see R.9)
 - [x] R.6 The source scanner strips comments and fails closed on imports it cannot read (dynamic import, require, an unread `from`)
 - [x] R.7 The solo change form starts from the room's choice and sends the map inside the `nextRound` settings, checked against the new roster
+- [x] R.9 (re-review at 9002f43) Legacy history adopted at restore, so L/LG survives a lobby visit, another map's round and a small round; the scanner matches exact import/export clause shapes, so a semicolon-free type declaration cannot hide a re-export; a refused solo map rebuilds the panel with the maps left
 - [x] R.8 Disabled-map reasons as visible text; the map named in pause and, for direct arrivals into a running round, in the feed
 
 ## Workflow follow-up
 
-- Archive after merge. No production deploy without the owner's approval.
+- Archive only after 4.1b is done (or its acceptance criteria are moved to a follow-up change that
+  is approved before archiving); merging phase 1 does not archive it. No production deploy without
+  the owner's approval.

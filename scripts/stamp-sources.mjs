@@ -89,33 +89,41 @@ export function stripComments(src) {
   return out;
 }
 
-// Static imports and re-exports (`import ... from`, `export ... from`), side-effect imports, and
-// type-only forms. A type-only import or re-export carries no behaviour (it is erased), so a change
-// to a type-only dependency does not need a new stamp.
-const FROM = /\b(import|export)\s+(type\s+(?!from\b))?([^;"'`]*?)\bfrom\s*(["'])([^"']+)\4/g;
+// Static imports and re-exports, matched by their exact clause shape (a default name, `{ ... }`,
+// `* as name`, `*`), so a clause can never run across another statement: a type declaration
+// without a semicolon before an import or re-export cannot hide it (review of PR #23). A type-only
+// import or re-export carries no behaviour (it is erased), so a change to a type-only dependency
+// does not need a new stamp.
+const NAME = "[A-Za-z_$][\\w$]*";
+const IMPORT_FROM = new RegExp(`\\bimport\\s+(type\\s+)?((?:${NAME}\\s*,\\s*)?(?:\\{[^{}]*\\}|\\*\\s*as\\s+${NAME})|${NAME})\\s*from\\s*(["'])([^"']+)\\3`, "g");
+const EXPORT_FROM = new RegExp(`\\bexport\\s+(type\\s+)?(\\{[^{}]*\\}|\\*(?:\\s*as\\s+${NAME})?)\\s*from\\s*(["'])([^"']+)\\3`, "g");
 const SIDE = /\bimport\s*(["'])([^"']+)\1/g;
 
 /**
- * The relative modules a source imports at runtime. Fails closed: any other module reference (a
- * dynamic import, a require, a `from` the patterns did not take) stops the build, so a dependency
- * can never be left out of a stamp or a cache key.
+ * The relative modules a source imports at runtime. Fails closed: every `from "..."` must belong to
+ * an import or re-export of a known shape, and a dynamic import or a require stops the build, so a
+ * dependency can never be left out of a stamp or a cache key.
  */
 export function runtimeImports(file, src) {
   const code = stripComments(src);
   const out = [];
   let taken = 0;
-  for (const m of code.matchAll(FROM)) {
-    taken++;
-    if (!m[2] && m[5].startsWith(".")) out.push(m[5]);
+  for (const re of [IMPORT_FROM, EXPORT_FROM]) {
+    for (const m of code.matchAll(re)) {
+      taken++;
+      if (!m[1] && m[4].startsWith(".")) out.push(m[4]);
+    }
   }
+  let sides = 0;
   for (const m of code.matchAll(SIDE)) {
-    taken++;
+    sides++;
     if (m[2].startsWith(".")) out.push(m[2]);
   }
-  const all = (code.match(/\bfrom\s*["']/g) ?? []).length + (code.match(/\bimport\s*["']/g) ?? []).length;
-  if (all !== taken) throw new Error(`${file}: an import or re-export the source graph cannot read (${all} found, ${taken} read)`);
+  const froms = (code.match(/\bfrom\s*["']/g) ?? []).length;
+  const imports = (code.match(/\bimport\s*["']/g) ?? []).length;
+  if (froms !== taken || imports !== sides) throw new Error(`${file}: an import or re-export the source graph cannot read (${froms} from-clauses, ${taken} read)`);
   if (/\bimport\s*\(|\brequire\s*\(/.test(code)) throw new Error(`${file}: a dynamic import or require; the source graph needs static imports`);
-  return out;
+  return [...new Set(out)];
 }
 
 /** Repo-relative paths of `roots` and every relative module they import at runtime, sorted. */
