@@ -12,7 +12,15 @@ const watchdog = /<script>\s*([\s\S]*?)<\/script>/.exec(html)![1]!;
 const bootHtml = /<div id="boot"[\s\S]*?<\/div><span>[^<]*<\/span><\/div>/.exec(html)![0];
 
 let reload: ReturnType<typeof vi.fn>;
+/** Listeners the inline script adds to the window, removed after each test (one page per test). */
+let added: [string, EventListenerOrEventListenerObject, boolean | AddEventListenerOptions | undefined][] = [];
+const realAdd = window.addEventListener.bind(window);
 beforeEach(() => {
+  added = [];
+  window.addEventListener = ((t: string, l: EventListenerOrEventListenerObject, o?: boolean | AddEventListenerOptions) => {
+    added.push([t, l, o]);
+    realAdd(t, l, o);
+  }) as typeof window.addEventListener;
   vi.useFakeTimers();
   sessionStorage.clear();
   document.body.innerHTML = bootHtml + '<div id="app"></div>';
@@ -22,6 +30,9 @@ beforeEach(() => {
   new Function(watchdog)();
 });
 afterEach(() => {
+  for (const [t, l, o] of added) window.removeEventListener(t, l, o);
+  window.addEventListener = realAdd;
+  vi.clearAllTimers();
   vi.useRealTimers();
 });
 
@@ -60,17 +71,48 @@ describe("boot watchdog (build-version-refresh)", () => {
     expect(reload).not.toHaveBeenCalled();
   });
 
-  it("the app removes the splash on start: nothing is offered later", () => {
+  it("once the app has started, nothing ever reloads (a late script failure, the 15 s timer)", () => {
     boot()!.remove();
-    vi.advanceTimersByTime(20_000);
+    (window as unknown as { __nooksStarted: () => void }).__nooksStarted();
     failScript();
+    vi.advanceTimersByTime(20_000);
+    expect(reload).not.toHaveBeenCalled();
+    expect(boot()).toBeNull();
+  });
+
+  it("a failed stylesheet never reloads (the app still starts without it)", () => {
+    const l = document.createElement("link");
+    l.rel = "stylesheet";
+    document.head.appendChild(l);
+    l.dispatchEvent(new Event("error"));
     vi.advanceTimersByTime(2_000);
     expect(reload).not.toHaveBeenCalled();
   });
 
-  it("a startup error in the app offers a reload at once", () => {
+  it("a marker that does not read back (storage silently dropping writes) offers the button, never reloads", () => {
+    const desc = Object.getOwnPropertyDescriptor(window, "sessionStorage")!;
+    const noop = { getItem: () => null, setItem: () => {}, removeItem: () => {}, clear: () => {} };
+    Object.defineProperty(window, "sessionStorage", { configurable: true, get: () => noop });
+    try {
+      failScript();
+      vi.advanceTimersByTime(2_000);
+      expect(reload).not.toHaveBeenCalled();
+      expect(boot()!.querySelector("button")).not.toBeNull();
+    } finally {
+      Object.defineProperty(window, "sessionStorage", desc);
+    }
+  });
+
+  it("a startup error in the app offers a reload at once, recreating the splash if it is gone", () => {
     (window as unknown as { __nooksBootFail: () => void }).__nooksBootFail();
     expect(boot()!.textContent).toContain("Something went wrong");
     expect(boot()!.querySelectorAll("button")).toHaveLength(1);
+    boot()!.remove();
+    new Function(watchdog)(); // a fresh page whose splash was already removed
+    (window as unknown as { __nooksBootFail: () => void }).__nooksBootFail();
+    expect(boot()!.textContent).toContain("Something went wrong");
+    expect(boot()!.querySelectorAll("button")).toHaveLength(1);
+    vi.advanceTimersByTime(20_000);
+    expect(reload).not.toHaveBeenCalled();
   });
 });

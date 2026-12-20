@@ -20,14 +20,12 @@ try {
   app = new App(document.getElementById("app")!, { plugins: defaultPlugins, resultsExtra: (room, send) => shopPanel(room, send) });
   setReduceMotion(app.settings.reduceMotion);
   app.route();
-  // Started: the boot watchdog's one automatic retry is available again for the next load.
-  try {
-    sessionStorage.removeItem("nooks:bootRetry");
-  } catch {
-    // storage denied
-  }
+  // The first screen is mounted: only now the splash goes, and the watchdog stands down for good
+  // (it never reloads a started app; its one automatic retry is available again next time).
+  document.getElementById("boot")?.remove();
+  (window as unknown as { __nooksStarted?: () => void }).__nooksStarted?.();
 } catch (e) {
-  // Never leave the splash spinning: offer a reload (index.html boot watchdog).
+  // Never leave the page without a way out: the watchdog shows (or recreates) the splash with a reload button.
   (window as unknown as { __nooksBootFail?: () => void }).__nooksBootFail?.();
   throw e;
 }

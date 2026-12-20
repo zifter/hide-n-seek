@@ -109,7 +109,6 @@ export class App {
     this.cleanup = null;
     this.router.clear();
     clear(this.root);
-    document.getElementById("boot")?.remove();
     const m = DEEP_LINK_PATH.exec(location.pathname);
     const code = m ? normalizeRoomCode(m[1]!) : null;
     if (code) void this.openRoom(code);
