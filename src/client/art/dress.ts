@@ -18,7 +18,7 @@ import type { CharacterRig } from "./characters";
 import * as prime from "./characters";
 import * as legacy from "./legacy-characters";
 import type { QualityParams } from "./quality";
-import { beltOffset, lampFor, lightingFor, surfacesFor } from "./moods";
+import { beltOffset, lampFor, lightingFor, nearestLights, pointLightCandidates, surfacesFor } from "./moods";
 import { beltTexture, ceilingTextureFor, floorTextureFor, wallTextureFor } from "./halt-textures";
 
 export interface AvatarKit {
@@ -501,9 +501,13 @@ export function dressLevel(def: LevelDef, map: GameMap, pack: ArtPack, q: Qualit
     scene.add(hinge);
     doors.set(d.id, hinge);
   }
-  const lamps = new Map<string, { mesh: THREE.Mesh; light: THREE.Object3D | null }>();
+  const lamps = new Map<string, { mesh: THREE.Mesh; light: THREE.Object3D | null; level?: number }>();
   const lampDefs = new Map(def.lamps.map((l) => [l.id, l]));
   const pools = new Map<string, THREE.Texture>();
+  // Hangers from each fixture's top to its zone's ceiling (one merged mesh), and the candidates for
+  // real point lights: at most one per zone (its first lamp).
+  const hangers: THREE.BufferGeometry[] = [];
+  const allPoints: { id: string; zone: string; pos: [number, number, number]; color: number }[] = [];
   for (const l of map.lamps) {
     // The lamp's own art when the catalog has a ceiling lamp for its art id, else the pendant.
     const ld = lampDefs.get(l.id);
@@ -513,6 +517,12 @@ export function dressLevel(def: LevelDef, map: GameMap, pack: ArtPack, q: Qualit
     const rgb = style.rgb.join(",");
     const poolTex = pools.get(rgb) ?? pools.set(rgb, radial(`rgba(${rgb},${style.alpha})`, `rgba(${rgb},0)`)).get(rgb)!;
     const ceiling = l.pos[1] + 0.2;
+    const lz = ld ? zoneOf.get(ld.zone) : undefined;
+    const lf = lz ? def.floors.find((f) => f.id === lz.floor) : undefined;
+    const roomCeiling = lf ? lf.y + lf.ceiling : ceiling;
+    if (own?.mount === "ceiling" && roomCeiling - ceiling > 0.01) {
+      hangers.push(new THREE.CylinderGeometry(0.009, 0.009, roomCeiling - ceiling, 6, 1, true).translate(l.pos[0], (ceiling + roomCeiling) / 2, l.pos[2]));
+    }
     const g = new THREE.Group();
     let bulb: THREE.Mesh | null = null;
     if (lampItem) {
@@ -533,16 +543,43 @@ export function dressLevel(def: LevelDef, map: GameMap, pack: ArtPack, q: Qualit
     pool.position.set(l.pos[0], surf + 0.004, l.pos[2]);
     pool.renderOrder = 2;
     g.add(pool);
-    let light: THREE.Object3D = pool;
-    if (q.pointLights > 0) {
-      const pl = new THREE.PointLight(style.point, 2.2, 5, 1.6);
-      pl.position.set(l.pos[0], ceiling - 0.6, l.pos[2]);
-      g.add(pl);
-      light = pool;
-    }
+    const light: THREE.Object3D = pool;
+    allPoints.push({ id: l.id, zone: ld?.zone ?? l.id, pos: [l.pos[0], ceiling - 0.6, l.pos[2]], color: style.point });
     g.userData.levelPart = true;
     scene.add(g);
-    lamps.set(l.id, { mesh: bulb ?? new THREE.Mesh(), light });
+    lamps.set(l.id, { mesh: bulb ?? new THREE.Mesh(), light, level: 1 });
+  }
+  if (hangers.length) {
+    const merged = mergeGeometries(hangers, false);
+    for (const h of hangers) h.dispose();
+    if (merged) {
+      const rods = new THREE.Mesh(merged, mk(null, 0x2e3236));
+      rods.userData.levelPart = true;
+      scene.add(rods);
+    }
+  }
+  // Real point lights (High): a fixed set of at most q.pointLights, moved each frame to the lamps
+  // nearest the camera (one per zone; a constant light count keeps shaders from recompiling), and
+  // dimmed with their lamp's prank level.
+  const pointCandidates = pointLightCandidates(allPoints);
+  const points: THREE.PointLight[] = [];
+  for (let i = 0; i < Math.min(q.pointLights, pointCandidates.length); i++) {
+    const pl = new THREE.PointLight(0xffd8a0, 2.2, 5, 1.6);
+    pl.userData.levelPart = true;
+    scene.add(pl);
+    points.push(pl);
+  }
+  if (points.length) {
+    scene.onBeforeRender = (_r, _s, camera) => {
+      const cam = camera.getWorldPosition(new THREE.Vector3());
+      const nearest = nearestLights(pointCandidates, [cam.x, cam.y, cam.z], points.length);
+      points.forEach((pl, i) => {
+        const c = nearest[i]!;
+        pl.position.set(...c.pos);
+        pl.color.setHex(c.color);
+        pl.intensity = 2.2 * (lamps.get(c.id)?.level ?? 1);
+      });
+    };
   }
   const holes: THREE.Object3D[] = [];
   const holeItem = pack.manifest.items["hole"];

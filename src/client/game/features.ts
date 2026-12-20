@@ -2,7 +2,7 @@
 // (ghost-spectators) and seeker items (room-economy).
 import * as THREE from "three";
 import { CHEESE, ECONOMY, ITEM_KINDS, PRANK, type ItemKind } from "../../shared/constants";
-import { doorArt } from "../../shared/art/placement";
+import { doorPrankYaw } from "../../shared/art/placement";
 import { HOUSE, type Vec3 } from "../../shared/map";
 import { SNAP_FLAG, type CheeseView, type RoomView, type ServerMsg } from "../../shared/protocol";
 import type { PrankAnim } from "../../shared/volatile";
@@ -271,10 +271,11 @@ export class PrankPlugin implements GamePlugin {
       if (door) {
         const d = this.g.map.doors.find((x) => x.id === id);
         // A closed door (gate) only rattles in its frame; an open one swings.
-        if (d) door.rotation.y = d.closed ? (d.closedYaw ?? 0) + d.swingSign * pose.swing * 0.08 : doorArt(d).yaw + d.swingSign * pose.swing;
+        if (d) door.rotation.y = doorPrankYaw(d, pose.swing);
       }
       const lamp = parts.lamps.get(id);
       if (lamp) {
+        lamp.level = pose.light > 0.5 ? 1 : 0.1;
         (lamp.mesh.material as THREE.MeshBasicMaterial).color?.setHex(pose.light > 0.5 ? 0xfff2c0 : 0x4a4636);
         const pool = lamp.light as THREE.Mesh | null;
         if (pool && (pool as THREE.Mesh).isMesh) (pool.material as THREE.MeshBasicMaterial).opacity = pose.light > 0.5 ? 1 : 0.15;

@@ -30,7 +30,11 @@ a cool moon over the whole level with a shadow camera covering every zone, a dim
 with a warm floor bounce, a warm fill). Lamp pools and point lights take their tint from the
 zone's mood (warm in the hall, café, kitchen and ticket office, cool white in the corridor).
 Lamps use their own art when the catalog marks the item `mount: "ceiling"` (platform lanterns,
-ticket-office shade, café globe, corridor cage light); other art ids keep the pendant.
+ticket-office shade, café globe, corridor cage light), with a hanger up to the zone's ceiling;
+other art ids keep the pendant. Real point lights (High only) follow the brief: at most one per
+zone (its first lamp) and at most `QUALITY.high.pointLights` (4) active, a fixed set moved each
+frame to the candidates nearest the camera (a constant light count, no shader recompiles), dimmed
+with their lamp when a ghost flickers it. Every lamp keeps its bulb and pool.
 
 ### D3. Structure kit by mood
 Wall, floor and ceiling materials per zone (`surfacesFor`): brick, stone flags and a plank canopy
@@ -44,7 +48,9 @@ kitchen pass) are cut out of the wall art: the art drew a solid wall where the c
 Open doors were drawn square into the room (the compiled `openYaw`); in the halt they stood in
 walkways the collision keeps free (the gap check failed on six moves). The art now folds an open
 door flat against the wall beside its doorway, on the side it opened to (`doorArt`, used by the
-dresser, the gray-box scene, the prank swing and the check). This also changes the house's look.
+dresser, the gray-box scene and the check). The prank swing (`doorPrankYaw`) turns a folded door
+away from the wall into the room it opened to, back toward its compiled open angle, never through
+the wall; a closed door still only rattles in its frame. This also changes the house's look.
 
 ### D5. The belt
 A separate plane on the belt's top with a slat and chevron texture scrolling at the instance's

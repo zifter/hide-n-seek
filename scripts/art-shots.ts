@@ -170,11 +170,11 @@ async function main(): Promise<void> {
     // (844 x 390) at Low and Medium, a desktop-size still of each, and the cutaway overview.
     if (only === "halt") {
       const results: unknown[] = [];
-      const views = ["overview", "overview-north", "platform-seeker", "platform-mouse", "ticket-seeker", "hall-seeker", "hall-mouse", "cafe-seeker", "corridor-seeker", "kitchen-seeker"];
+      const views = ["overview", "overview-north", "platform-seeker", "platform-mouse", "platform-cat-dark", "ticket-seeker", "ticket-mouse", "hatch-mouse", "hall-seeker", "hall-mouse", "cafe-seeker", "cafe-mouse", "pass-mouse", "corridor-seeker", "corridor-mouse", "kitchen-seeker", "kitchen-mouse"];
       for (const view of views) {
         await open(c, `${base}/art-preview.html?mode=halt&view=${view}&quality=high&w=1600&h=900`, 1600, 900);
         await shot(c, `${OUT}/halt-${view}.png`);
-        for (const quality of ["low", "medium"]) {
+        for (const quality of ["low", "medium", "high"]) {
           await open(c, `${base}/art-preview.html?mode=halt&view=${view}&quality=${quality}&w=844&h=390&phone=1`, 844, 390);
           await shot(c, `${OUT}/halt-${view}-phone-${quality}.png`);
           results.push(await evaluate(c, "window.__result"));

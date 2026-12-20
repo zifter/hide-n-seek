@@ -13,6 +13,9 @@
 - [x] 2.4 `LEVELS.halt.dressed` true; verify the level registry tests
 - [x] 2.5 Open doors folded against the wall in the art (`doorArt`); verify the gap check on the halt and the house
 
+- [x] 2.6 Review fixes (Astra, PR #25 at 3895864): the door prank swings away from the wall (`doorPrankYaw`), point lights capped at one per zone and four active with prank dimming, hangers to the ceiling; verify `test/shared/door-art.test.ts` (every open door on both maps, both wall axes, through the whole swing) and the point-light tests in `test/client/moods.test.ts`
+
 ## 3. Review
 
-- [ ] 3.1 Screenshots of each area at mouse and seeker height in the PR; Astra review
+- [x] 3.1 Screenshots of each area at mouse and seeker height in the PR, including views through the ticket hatch and the kitchen pass and a cat against the dark platform backdrop; Low, Medium and High phone measurements with the raw file
+- [ ] 3.2 Astra review

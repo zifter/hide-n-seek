@@ -832,7 +832,7 @@ async function dressedRoom(pack: ArtPack): Promise<void> {
 }
 
 /** Views of the dressed halt, tier S (add-halt-art): seeker eye 0.9 m, mouse eye 0.22 m. */
-const HALT_VIEWS: Record<string, { eye: [number, number, number]; at: [number, number, number]; fov?: number }> = {
+const HALT_VIEWS: Record<string, { eye: [number, number, number]; at: [number, number, number]; fov?: number; cat?: [number, number, number] }> = {
   "platform-seeker": { eye: [23.2, 0.9, 2.7], at: [10, 0.6, 1.6] },
   "platform-mouse": { eye: [10.2, 0.22, 1.0], at: [14, 0.35, 1.5] },
   "ticket-seeker": { eye: [8.6, 0.9, 11.5], at: [4.2, 0.7, 6.5] },
@@ -841,6 +841,15 @@ const HALT_VIEWS: Record<string, { eye: [number, number, number]; at: [number, n
   "cafe-seeker": { eye: [19.4, 0.9, 10.5], at: [22.5, 0.6, 5.5] },
   "corridor-seeker": { eye: [17.7, 0.9, 13.0], at: [9, 0.4, 13.3] },
   "kitchen-seeker": { eye: [19.0, 0.9, 11.6], at: [22.5, 0.6, 16.5] },
+  "ticket-mouse": { eye: [8.4, 0.22, 11.4], at: [4.5, 0.4, 7.5] },
+  "cafe-mouse": { eye: [19.0, 0.22, 10.4], at: [22, 0.4, 6] },
+  "corridor-mouse": { eye: [17.5, 0.22, 13.2], at: [10, 0.3, 12.6] },
+  "kitchen-mouse": { eye: [19.0, 0.22, 12.0], at: [22, 0.5, 16] },
+  // Through the ticket hatch from the hall, and along the kitchen pass from the kitchen.
+  "hatch-mouse": { eye: [10.0, 0.15, 6.5], at: [6, 0.2, 6.5] },
+  "pass-mouse": { eye: [22.9, 0.15, 12.0], at: [22.9, 0.2, 8] },
+  // The cat coming down the platform toward a mouse, against the dark track backdrop.
+  "platform-cat-dark": { eye: [12.5, 0.22, 3.6], at: [12.8, 0.6, 0.2], cat: [12.9, 1.5, Math.PI] },
   overview: { eye: [13.5, 17, 27], at: [13.5, 0, 8], fov: 45 },
   "overview-north": { eye: [13.5, 15, -11], at: [13.5, 0, 6], fov: 45 },
 };
@@ -881,7 +890,8 @@ async function haltView(pack: ArtPack): Promise<void> {
   put(parts.kit.mouse(0x3cb44b, false), 12.5, 13.2, 1.6, 0.25);
   put(parts.kit.mouse(0xffe119, false), 21.4, 9.0, 0.4);
   put(parts.kit.mouse(0xf58231, false), 5.4, 10.6, 2.0);
-  put(parts.kit.seeker(0xf58231, false, null), 16.4, 6.8, -2.4);
+  const cat = view.cat ?? [16.4, 6.8, -2.4];
+  put(parts.kit.seeker(0xf58231, false, null), cat[0], cat[1], cat[2]);
   const camera = new THREE.PerspectiveCamera(view.fov ?? 70, W / H, 0.03, 80);
   camera.position.set(...view.eye);
   camera.lookAt(...view.at);

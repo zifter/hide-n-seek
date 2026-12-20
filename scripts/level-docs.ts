@@ -12,6 +12,7 @@ import { PROP_SIZE } from "../src/shared/constants";
 import { compileLevel } from "../src/shared/level/compile";
 import { GRANDMA_HOUSE } from "../src/shared/level/house";
 import { HALT } from "../src/shared/level/halt";
+import { LEVELS } from "../src/shared/level/levels";
 import type { InstanceDef, LevelDef, ZoneDef } from "../src/shared/level/types";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
@@ -110,7 +111,9 @@ const HALT_HEADER = (def: LevelDef): string[] => [
   "the collider sizes the art must match (silhouettes within ±5 cm of the colliders, nothing that looks",
   "solid without a collider, nothing invisible that blocks). Sizes are width (x) × height × depth (z) in",
   "metres; heights are above the floor. \"In catalog\" is `assets/catalog.json`; until an item is there",
-  "the game draws its collider boxes (the halt is gray-box: `LEVELS.halt.dressed` is false).",
+  LEVELS.halt?.dressed
+    ? "the game draws its collider boxes (the halt is dressed: `LEVELS.halt.dressed` is true, add-halt-art)."
+    : "the game draws its collider boxes (the halt is gray-box: `LEVELS.halt.dressed` is false).",
   "",
   "## Brief for the 3D artist (add-halt-s-tier D8)",
   "",

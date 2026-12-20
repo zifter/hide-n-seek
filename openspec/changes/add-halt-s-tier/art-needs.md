@@ -4,7 +4,7 @@ Level `halt` (`src/shared/level/halt.ts`): what each room of tier S needs from t
 the collider sizes the art must match (silhouettes within ±5 cm of the colliders, nothing that looks
 solid without a collider, nothing invisible that blocks). Sizes are width (x) × height × depth (z) in
 metres; heights are above the floor. "In catalog" is `assets/catalog.json`; until an item is there
-the game draws its collider boxes (the halt is gray-box: `LEVELS.halt.dressed` is false).
+the game draws its collider boxes (the halt is dressed: `LEVELS.halt.dressed` is true, add-halt-art).
 
 ## Brief for the 3D artist (add-halt-s-tier D8)
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { beltOffset, lampFor, lightingFor, surfacesFor } from "../../src/client/art/moods";
+import { beltOffset, lampFor, lightingFor, nearestLights, pointLightCandidates, surfacesFor } from "../../src/client/art/moods";
+import { QUALITY } from "../../src/client/art/quality";
 import { HALT } from "../../src/shared/level/halt";
 import { GRANDMA_HOUSE } from "../../src/shared/level/house";
 
@@ -37,5 +38,24 @@ describe("lighting moods and zone surfaces (add-halt-art)", () => {
     expect(beltOffset(-0.8, 10, tile)).toBeGreaterThanOrEqual(0);
     expect(beltOffset(-0.8, 10, tile)).toBeLessThan(1);
     expect(beltOffset(0.8, 0.25, tile)).toBeCloseTo(1 - 0.4, 6);
+  });
+});
+
+describe("point-light budget on High (review of PR #25)", () => {
+  const lamps = HALT.lamps.map((l) => ({ id: l.id, zone: l.zone, pos: l.pos as [number, number, number] }));
+  it("one candidate per zone: the halt's two platform lanterns give one", () => {
+    const c = pointLightCandidates(lamps);
+    expect(HALT.lamps.length).toBe(7);
+    expect(c.length).toBe(new Set(HALT.zones.map((z) => z.id)).size);
+    expect(c.filter((x) => x.zone === "platform").length).toBe(1);
+  });
+  it("at most QUALITY.high.pointLights (4) active, the nearest to the camera", () => {
+    const c = pointLightCandidates(lamps);
+    const corridor: [number, number, number] = [13, 0.9, 13.2];
+    const picked = nearestLights(c, corridor, QUALITY.high.pointLights);
+    expect(QUALITY.high.pointLights).toBe(4);
+    expect(picked.length).toBe(4);
+    expect(picked[0]!.zone).toBe("corridor");
+    expect(nearestLights(c, corridor, QUALITY.medium.pointLights)).toEqual([]);
   });
 });

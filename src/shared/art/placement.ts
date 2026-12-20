@@ -166,3 +166,13 @@ export function instanceBack(inst: { shape?: string; rect: [number, number, numb
   if (x1 - x0 >= z1 - z0) return Math.abs(zoneRect[3] - z1) < Math.abs(z0 - zoneRect[1]) ? "s" : "n";
   return Math.abs(zoneRect[2] - x1) < Math.abs(x0 - zoneRect[0]) ? "e" : "w";
 }
+
+/**
+ * The door's yaw during a prank swing (`swing` >= 0, radians at the peak): a closed door rattles in
+ * its frame; an open door, folded flat against the wall (doorArt), swings away from the wall into
+ * the room it opened to, back toward its compiled open angle, never through the wall.
+ */
+export function doorPrankYaw(d: { hinge: Vec3; closed?: boolean; closedYaw?: number; openYaw: number; swingSign: number }, swing: number): number {
+  if (d.closed) return (d.closedYaw ?? 0) + d.swingSign * swing * 0.08;
+  return doorArt(d).yaw - Math.min(Math.abs(swing), Math.PI / 2);
+}

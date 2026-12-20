@@ -64,7 +64,8 @@ export interface SceneParts {
   scene: THREE.Scene;
   props: Map<string, THREE.Object3D>;
   doors: Map<string, THREE.Object3D>;
-  lamps: Map<string, { mesh: THREE.Mesh; light: THREE.Object3D | null }>;
+  /** `level` is the prank's light level (1 lit, 0 off): the dressed scene's point lights follow it. */
+  lamps: Map<string, { mesh: THREE.Mesh; light: THREE.Object3D | null; level?: number }>;
   holes: THREE.Object3D[];
   dispose(): void;
 }

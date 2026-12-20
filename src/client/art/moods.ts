@@ -89,3 +89,22 @@ export function beltOffset(vx: number, t: number, tile: number): number {
   const o = (-vx * t) / tile;
   return ((o % 1) + 1) % 1;
 }
+
+/**
+ * Point-light candidates (High): the first lamp of each zone, so no room gets two (the halt brief:
+ * one point light per room at most).
+ */
+export function pointLightCandidates<T extends { id: string; zone: string }>(lamps: T[]): T[] {
+  const seen = new Set<string>();
+  return lamps.filter((l) => !seen.has(l.zone) && seen.add(l.zone));
+}
+
+/** The `n` candidates nearest the camera (squared distance, stable for ties). */
+export function nearestLights<T extends { pos: [number, number, number] }>(cands: T[], cam: [number, number, number], n: number): T[] {
+  const d = (p: [number, number, number]) => (p[0] - cam[0]) ** 2 + (p[1] - cam[1]) ** 2 + (p[2] - cam[2]) ** 2;
+  return cands
+    .map((c, i) => ({ c, i, d: d(c.pos) }))
+    .sort((a, b) => a.d - b.d || a.i - b.i)
+    .slice(0, Math.max(0, n))
+    .map((x) => x.c);
+}
