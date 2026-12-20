@@ -44,7 +44,8 @@
 - [x] 4.2 Landing, bedroom and spare room (tier M); verify `level:check` for tier M and the chimney chase lands as designed
   - Done (D18): the landing, bedroom and spare room in `grandma-house`, the main stair opening in tier M, the chimney chase (a test drops a mouse from the bedroom to the living room, the climb back and the seeker fail); `level:check` green in every tier (tier M: 465 boxes, 0 uncaught of 11.7 M hider samples, carry 12.5-21.0 m to the nearest hole, the bedroom nightstand 21.0 m); L and LG compile to M until task 4.3.
   - Also from task 5.2: the client recompiles the map when the round's tier changes (it kept the lobby's tier S map in a tier M round).
-- [ ] 4.3 Bathroom, sewing room and attic (tier L) and the garden and shed (tier LG); verify `level:check` for both and that the laundry chute lands on the heap
+- [x] 4.3 Bathroom, sewing room and attic (tier L) and the garden and shed (tier LG); verify `level:check` for both and that the laundry chute lands on the heap
+  - Done (D19): all 17 zones in `grandma-house`; `level:check` green in every tier (L 712 boxes, LG 549; carry to the nearest hole: attic trunk 25.4 m, shed bench 15.3 m; no uncaught hider positions); tests drop a mouse down the laundry chute onto the heap and down the attic chimney gap into the bedroom, and walk both bodies on the attic stair (L) and the bulkhead (LG).
 - [ ] 4.4 Gray-box readability until art lands: color by height band, mark mouse gaps and gates; verify on desktop and in mobile emulation
 
 ## 5. Tiers in the game

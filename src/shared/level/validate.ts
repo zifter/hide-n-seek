@@ -113,7 +113,8 @@ export function structuralChecks(def: LevelDef, limits: LevelLimits = FULL_LEVEL
     if (!zones.has(p.zone)) err("props", `prop ${p.id}: zone ${p.zone} does not exist`);
     if (!p.artId || !p.variant) err("props", `prop ${p.id}: artId and variant are required`);
     if (!PROP_KINDS.includes(p.kind)) err("props", `prop ${p.id}: unknown kind ${p.kind}`);
-    if (seeker && Math.hypot(p.pos[0] - seeker.pos[0], p.pos[2] - seeker.pos[2]) < limits.propFromSeekerSpawn) err("props", `prop ${p.id} is closer than ${limits.propFromSeekerSpawn} m to the seeker spawn`);
+    // In 3D: a prop a floor above or below the spawn is out of the seeker's first look.
+    if (seeker && dist3(p.pos, seeker.pos) < limits.propFromSeekerSpawn) err("props", `prop ${p.id} is closer than ${limits.propFromSeekerSpawn} m to the seeker spawn`);
   }
   for (let i = 0; i < def.props.length; i++) {
     for (let j = i + 1; j < def.props.length; j++) {

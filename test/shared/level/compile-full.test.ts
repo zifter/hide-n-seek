@@ -3,7 +3,7 @@
 // budget, checked on the house (tier S built) and on small fixtures.
 import { describe, expect, it } from "vitest";
 import { BODY } from "../../../src/shared/constants";
-import { compileLevel, roofBoxes, stairBoxes, subtractRect, WALL_HALF } from "../../../src/shared/level/compile";
+import { compileLevel, openZones, roofBoxes, stairBoxes, subtractRect, WALL_HALF, zoneAt } from "../../../src/shared/level/compile";
 import { freeSpace, standsAt } from "../../../src/shared/level/freespace";
 import { GRANDMA_HOUSE } from "../../../src/shared/level/house";
 import { runMove } from "../../../src/shared/level/walk";
@@ -71,7 +71,15 @@ describe("full compiler (redesign-house-level 2.2)", () => {
   });
 
   it("lets a mouse through every open door and mouse gap, and stops the seeker at the mouse gap", () => {
-    const openOnLine = GRANDMA_HOUSE.openings.filter((o) => (o.kind === "door" || o.kind === "mouseGap" || o.kind === "arch") && o.wall && o.span && (!o.gate || o.gate === "core") && !house.doors.find((d) => d.id === o.id)?.closed);
+    // Openings between two rooms open in tier S (the bathroom pipe gap and the shed gap open later).
+    const sZones = new Set(openZones(GRANDMA_HOUSE, "S").map((z) => z.id));
+    const sideZones = (o: OpeningDef) => {
+      const fy = GRANDMA_HOUSE.floors.find((f) => f.id === o.floor)!.y + 0.1;
+      const m = (o.span![0] + o.span![1]) / 2;
+      const pts: Vec3[] = o.wall === "x" ? [[o.at! - 0.3, fy, m], [o.at! + 0.3, fy, m]] : [[m, fy, o.at! - 0.3], [m, fy, o.at! + 0.3]];
+      return pts.map((p) => zoneAt(GRANDMA_HOUSE, p)?.id);
+    };
+    const openOnLine = GRANDMA_HOUSE.openings.filter((o) => (o.kind === "door" || o.kind === "mouseGap" || o.kind === "arch") && o.wall && o.span && !o.gate && sideZones(o).every((z) => z && sZones.has(z)) && !house.doors.find((d) => d.id === o.id)?.closed);
     const fy = (o: OpeningDef) => GRANDMA_HOUSE.floors.find((f) => f.id === o.floor)!.y;
     const ends = (o: OpeningDef): [Vec3, Vec3] => {
       const m = (o.span![0] + o.span![1]) / 2;
