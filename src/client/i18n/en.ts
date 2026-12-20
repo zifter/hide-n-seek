@@ -179,6 +179,7 @@ export const en = {
   "item.spare.desc": "Start the round with two masks",
   "item.hud": "{item} ×{n}",
   "item.err.near_hole": "Too close to a mouse hole",
+  "item.err.on_belt": "Not on the moving belt",
   "item.err.none_left": "None left",
   "item.err.not_allowed": "Items work only while seeking",
   "hint.useItem": "Q / right click: use {item}",

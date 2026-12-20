@@ -897,6 +897,7 @@ export class RoomEngine {
   private advanceIdleRiders(now: number): void {
     for (const [id, ps] of Object.entries(this.vol.pos)) {
       if (ps.belt?.state !== "on" || (!ps.idle && now - ps.at <= BELT_IDLE_MS)) continue;
+      if ((this.vol.heldUntil[id] ?? 0) > now) continue; // a held walker keeps its trap anchor
       const box = beltBoxAt(this.map, ps.pos);
       if (!box) {
         delete ps.belt;
@@ -1174,6 +1175,8 @@ export class RoomEngine {
       if (this.map.mouseHoles.some((h) => Math.hypot(h.pos[0] - at[0], h.pos[2] - at[2]) < ECONOMY.trapHoleExclusion && Math.abs(h.pos[1] - at[1]) < 1.5)) {
         return this.error(id, "item_failed", { reason: "near_hole", item });
       }
+      // A trap would ride the belt; a hold must never start on a moving surface (add-halt-s-tier D6).
+      if (beltBoxAt(this.map, at)) return this.error(id, "item_failed", { reason: "on_belt", item });
       r.items.used.mousetrap++;
       const trap = { id: `trap${++this.vol.seq}`, pos: at, placedAt: now };
       this.vol.traps.push(trap);

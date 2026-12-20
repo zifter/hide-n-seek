@@ -15,9 +15,9 @@ export class Harness {
   ids = new Map<string, string>(); // name -> player id
   epochs = new Map<string, number>();
 
-  constructor(opts: { economy?: boolean; seed?: number } = {}) {
+  constructor(opts: { economy?: boolean; seed?: number; level?: string } = {}) {
     this.e = new RoomEngine({ random: mulberry32(opts.seed ?? 1), economy: opts.economy ?? true });
-    this.e.create("ABCD", this.t, "ticket-hash");
+    this.e.create("ABCD", this.t, "ticket-hash", opts.level ? { level: opts.level } : undefined);
   }
 
   private lastJson = "";

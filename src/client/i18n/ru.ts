@@ -180,6 +180,7 @@ export const ru: Record<MessageKey, string> = {
   "item.spare.desc": "Начни раунд с двумя масками",
   "item.hud": "{item} ×{n}",
   "item.err.near_hole": "Слишком близко к норке",
+  "item.err.on_belt": "Не на движущейся ленте",
   "item.err.none_left": "Больше нет",
   "item.err.not_allowed": "Предметы работают только во время поиска",
   "hint.useItem": "Q / правая кнопка: {item}",
