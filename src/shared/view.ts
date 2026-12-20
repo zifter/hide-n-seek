@@ -4,7 +4,7 @@ import { ITEM_KINDS, type ItemKind } from "./constants";
 import { carriedBy } from "./cheese";
 import { settleCharges } from "./disguise";
 import type { Vec3 } from "./map";
-import { r2, SNAP_FLAG, type CheeseView, type PlayerInfo, type RoomView, type SnapPlayer, type TrapView } from "./protocol";
+import { r2, SNAP_FLAG, type BotsView, type CheeseView, type PlayerInfo, type RoomView, type SnapPlayer, type TrapView } from "./protocol";
 import { priceFor, shopRole } from "./shop";
 import { hidersInPlay, isActive, roleOf, type RoleView, type RoomState } from "./state";
 import type { Volatile } from "./volatile";
@@ -106,12 +106,13 @@ function visibleRole(state: RoomState, recipient: string, subject: string): Play
   return sr;
 }
 
-export function roomView(state: RoomState, vol: Volatile, recipient: string, now: number): RoomView {
+export function roomView(state: RoomState, vol: Volatile, recipient: string, now: number, bots?: BotsView): RoomView {
   const r = state.round;
   const me = state.players.find((p) => p.id === recipient);
   const myRole = roleOf(state, recipient);
   const h = r?.hiders[recipient];
   if (h) settleCharges(h, now);
+  const waiting = new Set(state.players.map((p) => p.bot?.reservedBy).filter((x): x is string => !!x));
   const prices = Object.fromEntries(ITEM_KINDS.map((k) => [k, priceFor(state, recipient, k)])) as Record<ItemKind, number>;
   return {
     code: state.code,
@@ -138,7 +139,10 @@ export function roomView(state: RoomState, vol: Volatile, recipient: string, now
       role: visibleRole(state, recipient, p.id),
       leader: state.leaders.includes(p.id),
       ...(p.bot ? { bot: p.bot.nameKey } : {}),
+      ...(p.bot?.reservedBy ? { leaving: true as const } : {}),
+      ...(!p.bot && waiting.has(p.id) ? { waiting: true as const } : {}),
     })),
+    ...(bots ? { bots } : {}),
     self: {
       id: recipient,
       role: myRole,

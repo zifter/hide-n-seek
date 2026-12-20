@@ -96,10 +96,10 @@ export class App {
           live = false;
         };
       },
-      start: async (role, bots) => {
+      start: async ({ role, bots, difficulty }) => {
         // Dev and playtests: `?level=grandma-house` starts a solo room on another shipped level.
         const level = import.meta.env.DEV ? new URLSearchParams(location.search).get("level") : null;
-        const r = await createRoom({ role, bots, difficulty: "normal" }, level);
+        const r = await createRoom({ role, bots, difficulty }, level);
         if ("error" in r) return r.error === "bots_unavailable" ? t("solo.unavailable") : r.error === "rate_limited" ? t("error.rateLimited") : r.error === "network" ? t("error.network") : t("error.generic");
         this.session.setTicket(r.code, r.hostTicket);
         history.pushState(null, "", `/${r.code}`);
@@ -289,13 +289,43 @@ export class RoomSession {
     this.renderPanels();
   }
 
+  /** "Change settings" after a solo round: the panel's confirm sends the settings with the next round (D12). */
+  private showSoloChange(): void {
+    const room = this.room;
+    if (!room) return;
+    this.soloChange = true;
+    clear(this.panel);
+    const wrap = h("div", { class: "screen-wrap" });
+    this.panel.append(wrap);
+    const close = soloPanel(wrap, {
+      change: true,
+      back: () => {
+        close();
+        this.soloChange = false;
+        this.renderPanels();
+      },
+      start: async ({ role, bots, difficulty }) => {
+        const mode = role === "seeker" ? { seekerMode: "me" as const, botsSeek: false } : role === "mouse" ? { seekerMode: "notMe" as const, botsSeek: true } : { seekerMode: "rotate" as const, botsSeek: true };
+        this.socket.send({ v: 2, t: "nextRound", settings: { bots, difficulty, ...mode } });
+        close();
+        this.soloChange = false;
+        return null;
+      },
+    });
+  }
+
+  private soloChange = false;
+
   private renderPanels(): void {
     const room = this.room;
     if (!room) return;
+    if (this.soloChange && room.phase === "results") return;
+    this.soloChange = false;
     if (room.phase === "lobby") {
       this.panel.hidden = false;
       renderLobby(this.panel, room, {
         start: () => this.socket.send({ v: 2, t: "start" }),
+        send: (m) => this.socket.send(m),
         copyLink: async () => {
           try {
             await navigator.clipboard.writeText(`${location.origin}/${room.code}`);
@@ -316,6 +346,8 @@ export class RoomSession {
       const handlers: ResultsHandlers = {
         next: () => this.socket.send({ v: 2, t: "nextRound" }),
         lobby: () => this.socket.send({ v: 2, t: "toLobby" }),
+        send: (m) => this.socket.send(m),
+        changeSettings: () => this.showSoloChange(),
         ...(this.opts.resultsExtra ? { extra: (r: RoomView) => this.opts.resultsExtra!(r, (m) => this.socket.send(m)) } : {}),
       };
       renderResults(this.panel, room, handlers);

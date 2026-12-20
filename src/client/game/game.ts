@@ -519,6 +519,10 @@ export class Game {
       prank_nothing_near: "hint.prankNothing",
       take_failed: "hint.takeFailed",
       not_allowed: "hint.notAllowed",
+      rate_limited: "bots.rateLimited",
+      bots_unavailable: "bots.unavailable",
+      bots_reserved: "bots.reserved",
+      settings_invalid: "bots.invalid",
     };
     if (code === "prank_cooldown") {
       const at = Number(params?.retryAt ?? 0);
