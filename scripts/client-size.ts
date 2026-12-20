@@ -1,5 +1,5 @@
 // Gzipped size of the built client (rebuild-on-babylon task 1.3): every JS, CSS, HTML and font file
-// Vite emits for the browser. Public files (GLB assets) are counted by the asset budget check instead.
+// Vite writes for the browser, index.html included (measured after the HTML is emitted). Public files (GLB assets) are counted by the asset budget check instead.
 import { gzipSync } from "node:zlib";
 import type { Plugin } from "vite";
 
@@ -28,7 +28,7 @@ export function clientSize(limit = CLIENT_GZIP_LIMIT): Plugin {
     name: "nooks-client-size",
     apply: "build",
     applyToEnvironment: (env) => env.name === "client",
-    generateBundle(_opts, bundle) {
+    writeBundle(_opts, bundle) {
       const files: Record<string, string | Uint8Array> = {};
       for (const [name, out] of Object.entries(bundle)) files[name] = out.type === "chunk" ? out.code : out.source;
       const { lines, total } = gzipSizes(files);

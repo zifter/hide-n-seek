@@ -32,7 +32,7 @@ export function titleScreen(handlers: TitleHandlers, error?: string): Screen {
           handlers.solo ? h("button", { type: "button", class: "secondary big", onclick: handlers.solo, text: t("start.solo") }) : null,
         ),
       ),
-      h("div", { class: "title-foot" }, iconButton("settings", t("settings.title"), { class: "quiet", onclick: handlers.settings }), langToggle()),
+      h("div", { class: "title-foot" }, iconButton("settings", t("settings.title"), { class: "quiet", "aria-label": t("settings.title"), onclick: handlers.settings }), langToggle()),
     );
   };
   render();

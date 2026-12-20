@@ -34,6 +34,9 @@
   .title-main { padding-top: max(var(--s4), var(--safe-t)); padding-bottom: 72px; gap: var(--s3); }
   .wordmark { font-size: 52px; }
   .title-actions { margin-top: var(--s2); flex-direction: row; }
+  /* The footer joins the flow under the actions so they never overlap on short screens. */
+  .title-main { min-height: 0; padding-bottom: var(--s3); }
+  .title-foot { position: relative; left: auto; bottom: auto; margin: 0 0 max(var(--s3), var(--safe-b)) max(clamp(24px, 7vw, 104px), var(--safe-l)); }
 }
 
 /* Sheets: centred panels with the back button above */
