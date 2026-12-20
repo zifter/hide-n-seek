@@ -42,6 +42,8 @@ export interface Player {
   budget: number;
   /** Feet height of the last accepted grounded position (the jump limit counts from it). */
   groundY: number;
+  /** When the last accepted grounded position was taken (airborne time counts from it), ms. */
+  groundAt: number;
   /** A swing in wind-up, resolved at `at` with the latest accepted facing. */
   swing: { at: number } | null;
   nextSwingAt: number;
@@ -73,6 +75,10 @@ export interface RoomState {
   /** Last position checkpoint, ms. */
   checkpointAt: number;
   lastSettingsAt: number;
+  /** When a human last disconnected (the empty-room expiry counts from it), ms. */
+  lastDisconnectAt?: number | null;
+  /** Times of bot roster changes in the last minute (at most ten, spec game-rooms). */
+  rosterChanges?: number[];
 }
 
 export type Out = { to: "all" | string[]; msg: ServerMsg } | { close: string; code: number; reason: string };
@@ -110,6 +116,8 @@ function shuffled<T>(arr: readonly T[], seed: number): T[] {
 
 /** Spacing of the swept-body samples between two uploaded positions, m. */
 const SWEEP_STEP = 0.05;
+/** How long a jump may still rise, s (it peaks at jumpSpeed / gravity = 0.31 s), with slack. */
+const AIR_RISE_S = 0.4;
 
 export class RoomEngine {
   out: Out[] = [];
@@ -374,6 +382,7 @@ export class RoomEngine {
       lastMoveAt: now,
       budget: 0,
       groundY: 0,
+      groundAt: now,
       swing: null,
       nextSwingAt: 0,
     };
@@ -390,8 +399,21 @@ export class RoomEngine {
     if (!p) return;
     p.conn = null;
     p.graceUntil = now + ROOM.graceMs;
+    if (!p.bot) this.state.lastDisconnectAt = now;
     this.dirty = true;
     this.sendRoom(now);
+  }
+
+  /** Counts a bot roster change; false when the room already had ten in the last minute. */
+  private rosterChange(now: number): boolean {
+    const list = (this.state.rosterChanges ?? []).filter((t) => now - t < 60_000);
+    if (list.length >= BOTS.rosterChangesPerMinute) {
+      this.state.rosterChanges = list;
+      return false;
+    }
+    list.push(now);
+    this.state.rosterChanges = list;
+    return true;
   }
 
   /** A free colour for a bot: one nobody holds, else one only bots hold (never a human's). */
@@ -476,6 +498,7 @@ export class RoomEngine {
         if (!changed) return;
         if (msg.bots !== undefined && !this.botsEnabled) return refuse("not_allowed");
         if (now - this.state.lastSettingsAt < BOTS.settingsIntervalMs) return refuse("rate_limited");
+        if (msg.bots !== undefined && msg.bots !== st.bots && !this.rosterChange(now)) return refuse("rate_limited");
         this.state.lastSettingsAt = now;
         if (msg.difficulty) st.difficulty = msg.difficulty;
         if (msg.botsSeek !== undefined) st.botsSeek = msg.botsSeek;
@@ -491,6 +514,7 @@ export class RoomEngine {
         if (!host || this.state.phase !== "results") return;
         if (!this.botsEnabled) return refuse("not_allowed");
         if (now - this.state.lastSettingsAt < BOTS.settingsIntervalMs) return refuse("rate_limited");
+        if (msg.solo.bots !== this.state.settings.bots && (this.state.rosterChanges ?? []).filter((t) => now - t < 60_000).length >= BOTS.rosterChangesPerMinute) return refuse("rate_limited");
         const backup = JSON.stringify(this.state);
         const outLen = this.out.length;
         this.applySolo(msg.solo, now);
@@ -500,6 +524,7 @@ export class RoomEngine {
           return refuse("not_allowed");
         }
         this.state.lastSettingsAt = now;
+        if (msg.solo.bots !== JSON.parse(backup).settings.bots) this.rosterChange(now);
         return;
       }
       case "join":
@@ -526,40 +551,61 @@ export class RoomEngine {
     const from = p.pos;
     const dist = Math.hypot(pos[0] - from[0], pos[2] - from[2]);
     let ok: boolean;
-    let budget: number;
+    let refill: number;
+    let cost: number;
     if (p.role === "ghost") {
       const cap = MOVE.ghostSpeed * (MOVE.maxCreditMs / 1000) + MOVE.tolerance;
-      budget = Math.min(cap, p.budget + MOVE.ghostSpeed * elapsed);
-      ok = inBounds && Math.hypot(pos[0] - from[0], pos[1] - from[1], pos[2] - from[2]) <= budget;
-      budget -= Math.hypot(pos[0] - from[0], pos[1] - from[1], pos[2] - from[2]);
+      refill = Math.min(cap, p.budget + MOVE.ghostSpeed * elapsed);
+      cost = Math.hypot(pos[0] - from[0], pos[1] - from[1], pos[2] - from[2]);
+      ok = inBounds && cost <= refill + 1e-6;
     } else {
       const speed = p.role === "seeker" ? MOVE.catSpeed : MOVE.mouseSpeed;
       const dims = p.role === "seeker" ? BODY.cat : BODY.mouse;
       const cap = speed * (MOVE.maxCreditMs / 1000) + MOVE.tolerance;
-      budget = Math.min(cap, p.budget + speed * elapsed);
+      refill = Math.min(cap, p.budget + speed * elapsed);
+      cost = dist;
       const rise = pos[1] - p.groundY;
       const fall = from[1] - pos[1];
       ok =
         inBounds &&
-        dist <= budget &&
+        pos[1] + dims.height <= b.max[1] + 1e-6 &&
+        dist <= refill + 1e-6 &&
         rise <= MOVE.maxRise &&
         fall <= MOVE.maxFallSpeed * Math.max(elapsed, 0.05) + MOVE.tolerance &&
+        this.airborneOk(p, pos, air, elapsed, now) &&
         this.sweptClear(from, pos, dims) &&
         (air || this.standing(pos, dims));
-      budget -= dist;
-      if (ok && !air) p.groundY = pos[1];
     }
     if (!ok) {
+      // A refused move keeps the refilled budget; only accepted moves spend it.
       p.lastMoveAt = now;
-      p.budget = Math.min(p.budget, budget + dist);
+      p.budget = Math.max(0, refill);
       correct();
       return;
     }
-    p.budget = budget;
+    p.budget = refill - cost;
+    if (p.role !== "ghost" && !air) {
+      p.groundY = pos[1];
+      p.groundAt = now;
+    } else if (p.role !== "ghost" && !p.air) p.groundAt = p.lastMoveAt;
     p.pos = [pos[0], pos[1], pos[2]];
     p.yaw = yaw;
     p.air = air;
     p.lastMoveAt = now;
+  }
+
+  /**
+   * Airborne moves follow a jump: rising only in the first part of the flight (a jump peaks after
+   * 0.31 s), and after that every update has to come down at least as gravity would from rest
+   * (half of it, for slack), so nobody hovers.
+   */
+  private airborneOk(p: Player, pos: Vec3, air: boolean, elapsed: number, now: number): boolean {
+    if (!air) return true;
+    const airStart = p.air ? p.groundAt : p.lastMoveAt;
+    const t = (now - airStart) / 1000;
+    const dy = pos[1] - p.pos[1];
+    if (t <= AIR_RISE_S) return true;
+    return dy <= -0.25 * MOVE.gravity * elapsed * elapsed + 1e-3;
   }
 
   /** Whether a body stands on the floor or on a box top at `pos`. */
@@ -570,9 +616,11 @@ export class RoomEngine {
   }
 
   /**
-   * Whether the body passes from `a` to `b` without going through the map. The samples use a body
-   * lifted by the step-up and slightly thinner, so stepping onto a ledge or clipping an edge in a
-   * jump arc between two uploads does not count, while a wall or a floor still does.
+   * Whether the body passes from `a` to `b` without going through the map. The samples follow the
+   * straight path, height included, with a body lifted by the step-up and slightly thinner, so
+   * stepping onto a ledge or clipping an edge in a jump arc between two uploads does not count,
+   * while a wall, a floor or a table top passed through from below still does. The head stays
+   * under the top of the bounds.
    */
   sweptClear(a: Vec3, b: Vec3, dims: { radius: number; height: number }): boolean {
     if (bodyBlocked(this.map.boxes, b, dims)) return false;
@@ -580,8 +628,9 @@ export class RoomEngine {
     const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / SWEEP_STEP);
     for (let i = 1; i < n; i++) {
       const k = i / n;
-      const p: Vec3 = [a[0] + (b[0] - a[0]) * k, Math.max(a[1], b[1]) + MOVE.stepUp + 0.02, a[2] + (b[2] - a[2]) * k];
+      const p: Vec3 = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k + MOVE.stepUp + 0.02, a[2] + (b[2] - a[2]) * k];
       if (bodyBlocked(this.map.boxes, p, thin)) return false;
+      if (a[1] + (b[1] - a[1]) * k + dims.height > this.map.bounds.max[1] + 1e-6) return false;
     }
     return true;
   }
@@ -685,6 +734,7 @@ export class RoomEngine {
         p.yaw = 0;
       }
       p.groundY = p.pos[1];
+      p.groundAt = now;
     }
     s.hidersAtStart = participants.length - 1;
     this.dirty = true;
@@ -884,7 +934,8 @@ export class RoomEngine {
       for (const b of this.bots()) this.removePlayer(b);
       if (this.inRound()) this.toLobby(at);
       if (s.phase === "results") this.toLobby(at);
-      s.emptyUntil = at + ROOM.emptyRoomExpiryMs;
+      // The expiry counts from the last human's disconnect (spec game-rooms).
+      s.emptyUntil = (s.lastDisconnectAt ?? at) + ROOM.emptyRoomExpiryMs;
       return;
     }
     this.sendRoom(at);
@@ -914,11 +965,11 @@ export class RoomEngine {
       }
       p.lastMoveAt = now;
     }
+    // A round whose positions are missing or stale ends cold before any deadline can score it.
+    const cold = e.inRound() && !(typeof s.checkpointAt === "number" && now - s.checkpointAt <= ROUND.checkpointMaxAgeMs);
+    if (cold) e.endRound("cold", now);
     e.advance(now);
-    if (e.inRound()) {
-      if (now - s.checkpointAt > ROUND.checkpointMaxAgeMs) e.endRound("cold", now);
-      else for (const p of s.players) if (!p.bot && p.conn && p.role !== "spectator") e.toPlayer(p, { t: "resync" });
-    }
+    if (!cold && e.inRound()) for (const p of s.players) if (!p.bot && p.conn && p.role !== "spectator") e.toPlayer(p, { t: "resync" });
     return e;
   }
 }

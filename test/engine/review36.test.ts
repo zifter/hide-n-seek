@@ -232,3 +232,67 @@ describe("round rules", () => {
     expect(e.nextDeadline()).toBe(before);
   });
 });
+
+describe("re-review of PR #36", () => {
+  it("refuses rising through a table top from underneath", () => {
+    const { e, t } = seeking();
+    const h = e.hidersInPlay()[0]!;
+    h.pos = [3.2, 0, 1.9];
+    h.groundY = 0;
+    h.lastMoveAt = t;
+    e.message(h.id, { t: "move", pos: [3.2, 0.45, 1.9], yaw: 0, air: false }, t + 100);
+    expect(h.pos).toEqual([3.2, 0, 1.9]);
+  });
+
+  it("refuses hovering, and accepts the fall after the correction", () => {
+    const { e, t } = seeking();
+    const h = e.hidersInPlay()[0]!;
+    h.pos = [5, 0, 8];
+    h.groundY = 0;
+    h.groundAt = t;
+    h.lastMoveAt = t;
+    e.message(h.id, { t: "move", pos: [5, 0.6, 8], yaw: 0, air: true }, t + 300);
+    expect(h.pos[1]).toBe(0.6);
+    let now = t + 300;
+    for (let i = 0; i < 10; i++) e.message(h.id, { t: "move", pos: [5, 0.6, 8], yaw: 0.01 * i, air: true }, (now += 100));
+    // Held in the air: no update after the rise is accepted.
+    expect(h.yaw).toBe(0);
+    let y = 0.6;
+    for (let i = 0; i < 4; i++) {
+      y = Math.max(0, y - 0.2);
+      e.message(h.id, { t: "move", pos: [5, y, 8], yaw: 0, air: y > 0 }, (now += 100));
+    }
+    expect(h.pos[1]).toBe(0);
+  });
+
+  it("a stale checkpoint past the seeking deadline still ends cold with no points", () => {
+    const { e, t } = seeking();
+    e.state.checkpointAt = t;
+    const r = RoomEngine.restore(e.serialize(), FLAT, t + e.state.seekingMs + 1, new Set(["c1", "c2", "c3"]));
+    expect(r.state.results!.outcome).toBe("cold");
+    for (const l of r.state.results!.lines) expect(l.round).toBe(0);
+  });
+
+  it("accepts at most ten bot roster changes a minute", () => {
+    const e = newRoom();
+    const a = join(e, "c1", "A", 1, T0, { ticket: "ticket" })!;
+    for (let i = 1; i <= 11; i++) e.message(a, { t: "settings", bots: i % 2 ? 1 : 2 }, T0 + 10_000 + i * 2_100);
+    expect(e.state.rosterChanges).toHaveLength(10);
+    drain(e);
+    e.message(a, { t: "settings", bots: 3 }, T0 + 10_000 + 12 * 2_100);
+    expect(sent(e, "c1")).toContainEqual({ t: "error", code: "rate_limited" });
+  });
+
+  it("a refused vertical ghost move does not leave the budget in debt", () => {
+    const { e, t } = seeking();
+    const g = e.hidersInPlay()[0]!;
+    g.role = "ghost";
+    g.pos = [5, 1, 8];
+    g.budget = 0;
+    g.lastMoveAt = t;
+    e.message(g.id, { t: "move", pos: [5, 2.5, 8], yaw: 0, air: true }, t + 100);
+    expect(g.budget).toBeGreaterThanOrEqual(0);
+    e.message(g.id, { t: "move", pos: [5, 1.3, 8], yaw: 0, air: true }, t + 200);
+    expect(g.pos[1]).toBe(1.3);
+  });
+});

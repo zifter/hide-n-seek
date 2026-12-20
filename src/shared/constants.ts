@@ -106,6 +106,8 @@ export const BOTS = {
   maxReserved: 3,
   /** The host may change bot settings once per this interval. */
   settingsIntervalMs: 2_000,
+  /** Bot roster changes (adding or removing bots) a room accepts per minute. */
+  rosterChangesPerMinute: 10,
 } as const;
 
 /** Incoming WebSocket messages per connection per second before it is closed (spec game-hosting). */

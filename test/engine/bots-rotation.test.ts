@@ -139,6 +139,6 @@ describe("solo (spec solo-play)", () => {
     // Spec round-lifecycle: the room returns to the lobby with no players, and its expiry runs.
     expect(e.state.phase).toBe("lobby");
     expect(e.players).toHaveLength(0);
-    expect(e.state.emptyUntil).toBe(t + ROOM.graceMs + ROOM.emptyRoomExpiryMs);
+    expect(e.state.emptyUntil).toBe(t + ROOM.emptyRoomExpiryMs);
   });
 });

@@ -106,10 +106,11 @@ describe("rooms (spec game-rooms)", () => {
     f.advance(T0 + ROOM.graceMs);
     expect(f.expired).toBe(false);
     expect(f.bots()).toHaveLength(0);
-    expect(f.nextDeadline()).toBe(T0 + ROOM.graceMs + ROOM.emptyRoomExpiryMs);
-    f.advance(T0 + ROOM.graceMs + ROOM.emptyRoomExpiryMs - 1);
+    // The expiry counts from the disconnect (spec game-rooms), not from the end of the grace.
+    expect(f.nextDeadline()).toBe(T0 + ROOM.emptyRoomExpiryMs);
+    f.advance(T0 + ROOM.emptyRoomExpiryMs - 1);
     expect(f.expired).toBe(false);
-    f.advance(T0 + ROOM.graceMs + ROOM.emptyRoomExpiryMs);
+    f.advance(T0 + ROOM.emptyRoomExpiryMs);
     expect(f.expired).toBe(true);
     // A return within the time keeps the room.
     const g = newRoom();
