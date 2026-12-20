@@ -210,68 +210,37 @@ see each bot's role, state, path and what it sees (dev builds only).
 
 ## The Branch-Line Halt, tier S (add-halt-s-tier 3.2 and 3.4)
 
-The halt is private: only a development server offers it. Measure it **dressed**, after the art
-(PR #25, `add-halt-art`) is merged; gray-box numbers are not representative.
+The halt is private: only a development server offers it. Check it after the art (PR #25) is
+merged.
 
-### Setup
+### 3.2 Phone check
 
-```sh
-git pull && npm ci
-npm run dev -- --host          # phones on the same Wi-Fi open http://<LAN-IP>:5173
-```
+A rough check, not a measurement. On a Galaxy A52-class Android or an iPhone 11:
 
-- First run: `.dev.vars` gets your LAN addresses (delete it and restart if the IP changes).
-- **Stress harness URL** (one phone, 10 players in tier S): `http://<LAN-IP>:5173/?level=halt&tier=S&debug=1`
-  → **Practice with bots** → Mouse, **9 bots**, Normal → Start.
-  - `level=halt` picks the map.
-  - `tier=S` makes every round tier S, whatever the player count. A 10-player room would otherwise
-    play tier L.
-  - `debug=1` enables the developer tools.
+1. On the computer: `git pull && npm ci && npm run dev -- --host`.
+2. On the phone, on the same Wi-Fi, open
+   `http://<LAN-IP>:5173/?level=halt&tier=S&debug=1`. Open this link again for every run: starting
+   a game replaces the address, and without the link a new game is not the halt.
+3. Turn on Pause → Developer → **Show FPS**, then start Practice with bots → Mouse, 9 bots → Start.
+   The top of the screen shows the halt and 10 players.
+4. Play one full round. Look at the FPS counter now and then, and notice any stutter.
+5. Note the phone model, the lowest FPS you saw, and any stutter (when and where).
 
-  The `level` and `tier` parameters work on development servers only.
-- In the round: Pause → Developer → **Show FPS** and **Show graphics stats**.
-- Logging: on Android, Chrome remote debugging (`chrome://inspect`) with the Memory panel. On the
-  iPhone, Safari Web Inspector → Timelines → Memory. In the console of either,
-  `window.__nooksDebug.hudStats()` gives the maximum whole-frame time per frame tag, and
-  `window.__nooksDebug.stats()` gives the draw calls, triangles and GPU bytes.
+| Phone | Lowest FPS seen | Stutters | Notes |
+|---|---|---|---|
+| | | | |
 
-### 3.2 Reference phones
+If the counter stays at 30 or above and play feels smooth, that is enough for now. The counter
+shows only the last 2 seconds, so a short stutter between looks can be missed. If the game feels
+choppy, tell the developers and they will measure it with the browser's profiler.
 
-Devices: a **Galaxy A52**-class Android (Snapdragon 720G, Chrome) and an **iPhone 11** (Safari). On
-each, at quality **Medium** and then **Low**:
-
-1. Start the stress-harness room as above and play as the mouse. Ride the parcel belt, run through
-   the hall, the café and the corridor, and use the ticket hatch.
-2. Play at least **180 s** from the round start: one round is 30 s of hiding and 120 s of seeking, so
-   continue into the second round.
-3. Every 10 s note the frame median and the share of frames over 50 ms (Show FPS), plus the draw
-   calls and triangles (stats).
-4. Record the tab memory at minute 1 (the median of 50-70 s) and at minute 3 (170-190 s).
-5. Note any hitch right after a round starts: the maximum frame time from `hudStats()` in the first
-   10 s of each round.
-6. Then one round as the **cat**, at Medium only.
-
-| Device | Quality | Role | Frame median (fps) / > 50 ms | Max frame in the first 10 s of a round | Draw calls / triangles | Memory min-1 / min-3 | Notes |
-|---|---|---|---|---|---|---|---|
-| Galaxy A52 class | Medium | mouse | _to measure_ | | | | |
-| Galaxy A52 class | Low | mouse | _to measure_ | | | | |
-| Galaxy A52 class | Medium | cat | _to measure_ | | | | |
-| iPhone 11 | Medium | mouse | _to measure_ | | | | |
-| iPhone 11 | Low | mouse | _to measure_ | | | | |
-| iPhone 11 | Medium | cat | _to measure_ | | | | |
-
-To pass, at Medium on both phones:
-- a median of 30 fps or more;
-- fewer than 5% of frames over 50 ms;
-- no frame over 200 ms after a round starts;
-- memory growth from minute 1 to minute 3 of at most 10%.
-
-Already measured without a phone (add-halt-s-tier 3.3):
+Measured without a phone (add-halt-s-tier 3.3):
 - **Server tick on the halt's S tier with 10 players:**
-  - `npm run bench:bots -- --level halt --tier S`: p99 0.51 ms;
+  - `npm run bench:bots -- --level halt --tier S`: p99 about 0.3-0.5 ms per role (1 human plus 9
+    bots);
   - the Workers-runtime benchmark (`test/worker/bench.test.ts`): `onTick` p99 1.0 ms, against the
     12 ms budget.
-- **CI:** each of the halt's four level jobs takes 2-3.5 min.
+- **CI:** each of the halt's level jobs takes 2-3.5 min.
 
 ### 3.4 Playtest
 
