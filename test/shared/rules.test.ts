@@ -52,10 +52,13 @@ describe("seeking length and survival points", () => {
   it("chooses the seeking length from the player count at round start", () => {
     const s4 = mkRoom(["A", "B", "C", "D"]);
     startRound(s4, 0, 1);
-    expect(s4.round!.seekingMs).toBe(110_000);
+    expect(s4.round!.seekingMs).toBe(120_000);
+    const s6 = mkRoom("ABCDEF".split(""));
+    startRound(s6, 0, 1);
+    expect(s6.round!.seekingMs).toBe(150_000);
     const s10 = mkRoom("ABCDEFGHIJ".split(""));
     startRound(s10, 0, 1);
-    expect(s10.round!.seekingMs).toBe(210_000);
+    expect(s10.round!.seekingMs).toBe(200_000);
   });
 
   it("gives 1 point per full sixth", () => {
@@ -75,7 +78,7 @@ function seeking(ids: string[], economy = false) {
 }
 
 describe("scoring", () => {
-  it("hider caught after 95 s of 210 s earns 2, of 110 s earns 5", () => {
+  it("hider caught after 95 s of 200 s earns 2, of 120 s earns 4", () => {
     const s = seeking("ABCDEFGHIJ".split(""));
     const r = s.round!;
     r.hiders.B!.status = "caught";
@@ -86,7 +89,7 @@ describe("scoring", () => {
     const q = t.round!;
     q.hiders.B!.status = "caught";
     q.hiders.B!.at = q.seekingAt + 95_000;
-    expect(roundPoints(t, "hiders", q.seekingAt + q.seekingMs).B).toBe(5);
+    expect(roundPoints(t, "hiders", q.seekingAt + q.seekingMs).B).toBe(4);
   });
 
   it("full survival gives 6 + 2 at any length", () => {
@@ -147,11 +150,11 @@ describe("scoring", () => {
     const s = seeking(["A", "B", "C"]);
     const r = s.round!;
     stageDelivery(r, "B"); // B +3, C +1
-    drop(s, "A", r.seekingAt + 20_000); // grace ends at 50 s into a 100 s phase
-    const res = advance(s, r.seekingAt + 50_000);
+    drop(s, "A", r.seekingAt + 30_000); // grace ends at 60 s into a 120 s phase
+    const res = advance(s, r.seekingAt + 60_000);
     expect(res.state.results!.outcome).toBe("abandoned");
     const pts = Object.fromEntries(res.state.results!.entries.map((e) => [e.id, e.points]));
-    // 50 s of 100 s = 3 sixths
+    // 60 s of 120 s = 3 sixths
     expect(pts).toMatchObject({ A: 0, B: 3 + 3, C: 3 + 1 });
   });
 

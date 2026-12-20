@@ -13,7 +13,7 @@ describe("constants match the specs", () => {
   });
 
   it("seeking length table (design D19)", () => {
-    expect([2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => seekingMsFor(n) / 1000)).toEqual([100, 100, 110, 125, 145, 160, 175, 195, 210]);
+    expect([2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => seekingMsFor(n) / 1000)).toEqual([120, 120, 120, 120, 150, 150, 150, 200, 200]);
   });
 
   it("scores (provisional)", () => {
