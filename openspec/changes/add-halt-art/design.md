@@ -24,6 +24,11 @@ would squash the model). New for the halt:
 - **Shared bench** (`halt/bench` at 1.8 x 0.5 on the platform and 2.3 x 0.45 in the hall): slim
   4.5 cm legs 1 cm in from the corners stay inside the 7 cm leg colliders at both sizes.
 
+### D1b. Owner decisions (2026-12-20)
+The stove gets a cast-iron flue pipe to the ceiling on the thin flue collider the level added
+(`halt/stove-flue`), and the hall a brass station gasolier with four frosted tulip shades
+(`lamp/halt-hall`, ceiling mount) instead of the borrowed house pendant.
+
 ### D2. Night by mood
 `src/client/art/moods.ts`: a level with a `moonlight` zone is lit as night (dark-blue sky and fog,
 a cool moon over the whole level with a shadow camera covering every zone, a dim cool ambient
@@ -61,7 +66,7 @@ Zone ids repeat between levels (both have a hall and a kitchen), so soft decor i
 (`decorFor`): the halt's timetable board, enamel sign, station clock and posters.
 
 ### D7. One pack
-The halt rides in the shared pack (801 KB of the 1.5 MB level budget;
+The halt rides in the shared pack (822 KB of the 1.5 MB level budget;
 the pack was 517 KB): per-level packs are not needed yet.
 
 ## Measurements (dev preview, the game's dresser, 844 x 390 CSS px)

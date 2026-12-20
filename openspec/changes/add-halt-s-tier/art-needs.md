@@ -76,6 +76,7 @@ Disguise props (art D7: identical to the disguise models):
 | `halt/papers` | a | 1 | 1 × 0.58 × 0.8 | steps | stepped levels rising along the listed axis; levels 0.29 / 0.58; rises toward +x | yes | h-papers | - |
 | `halt/scuttle` | a | 1 | 0.35 × 0.45 × 0.35 | block | solid box: the art fills it (±5 cm) | yes | h-scuttle | - |
 | `halt/stove` | a | 1 | 1 × 1 × 0.8 | block | solid box: the art fills it (±5 cm) | yes | h-stove | - |
+| `halt/stove-flue` | a | 1 | 0.15 × 2 × 0.15 | block | solid box: the art fills it (±5 cm); bottom at 1 | yes | h-flue | - |
 | `halt/stove-shelf` | a | 1 | 1 × 0.58 × 0.5 | block | solid box: the art fills it (±5 cm) | yes | h-stove-shelf | - |
 | `halt/umbrella-stand` | a | 1 | 0.4 × 0.6 × 0.4 | block | solid box: the art fills it (±5 cm) | yes | h-umbrella | - |
 
@@ -84,7 +85,7 @@ Disguise props (art D7: identical to the disguise models):
 - `prop/book` variant a × 1 (0.22 × 0.05 × 0.16 m)
 - `prop/jar` variant a × 1 (0.12 × 0.18 × 0.12 m)
 - `prop/jar` variant b × 1 (0.12 × 0.18 × 0.12 m)
-- Lamp `lamp/hall` at (13.5, 2.6, 6.8)
+- Lamp `lamp/halt-hall` at (13.5, 2.6, 6.8)
 
 ## Station café (cafe, mood `warm-lamps`)
 

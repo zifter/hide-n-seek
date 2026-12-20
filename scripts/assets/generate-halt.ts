@@ -247,6 +247,19 @@ function stove(): GenMesh[] {
   return [b.m];
 }
 
+/**
+ * The stove's flue pipe (owner decision, add-halt-art): a cast-iron pipe from the stove top to the
+ * ceiling with joint collars, a brass damper ring and a ceiling flange, filling its 0.15 m collider.
+ * 0.15 x 2 x 0.15 (bottom at the stove top).
+ */
+function stoveFlue(): GenMesh[] {
+  const b = new Builder();
+  b.lathe(0, 0, [[0.075, 0], [0.075, 0.06], [0.068, 0.08], [0.068, 1.92], [0.075, 1.94], [0.075, 2]], 10, HALT.iron);
+  for (const y of [0.5, 1.0, 1.5]) b.cylinder(0, 0, y, y + 0.03, 0.074, 0.074, 10, HALT.ironLight, 1, false);
+  b.cylinder(0, 0, 0.3, 0.34, 0.075, 0.075, 10, PAL.brass, 1, false);
+  return [b.m];
+}
+
 /** Warming shelf: an iron-banded wooden box with a kettle on it. 1 x 0.58 x 0.5. */
 function stoveShelf(): GenMesh[] {
   const b = new Builder();
@@ -616,6 +629,7 @@ export const HALT_GENERATED: Record<string, () => GenMesh[]> = {
   "gen:halt_tray_table": trayTable,
   "gen:halt_waste_basket": wasteBasket,
   "gen:halt_stove": stove,
+  "gen:halt_stove_flue": stoveFlue,
   "gen:halt_stove_shelf": stoveShelf,
   "gen:halt_fender": fender,
   "gen:halt_scuttle": scuttle,

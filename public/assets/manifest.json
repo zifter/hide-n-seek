@@ -4,10 +4,10 @@
   "id": "kitchen-pilot",
   "hash": "dcddd53a965d21db92726167b178ea3e42cb1f6df189a44fecca6eb93f3c2b86"
  },
- "catalogHash": "d4c42bfb19d58dba160c824fcfbdfa78f56c8e2a9d1bb22693d53885d4d45015",
+ "catalogHash": "ec7a108743649132e74659144b7c83dd9e7b9470a771899b9a8b9ec94a1dc528",
  "glb": {
-  "file": "kitchen.3b7c8dcd1f.glb",
-  "bytes": 817532
+  "file": "kitchen.18e503ef58.glb",
+  "bytes": 821732
  },
  "ao": {
   "file": "kitchen-ao.958d8c4d94.bin",
@@ -1397,6 +1397,25 @@
    "vertices": 798,
    "primitives": [
     798
+   ]
+  },
+  "gen:halt_stove_flue": {
+   "bounds": {
+    "min": [
+     -0.07129123813592944,
+     0,
+     -0.07495345927304911
+    ],
+    "max": [
+     0.07129123813592944,
+     2,
+     0.07495345927304911
+    ]
+   },
+   "triangles": 200,
+   "vertices": 382,
+   "primitives": [
+    382
    ]
   },
   "gen:halt_stove_shelf": {
@@ -3847,11 +3866,21 @@
      ]
     }
    }
+  },
+  "halt/stove-flue": {
+   "layout": "fit",
+   "variants": {
+    "a": {
+     "parts": [
+      "gen:halt_stove_flue"
+     ]
+    }
+   }
   }
  },
  "totals": {
-  "triangles": 45985,
-  "geometryBytes": 1479158,
+  "triangles": 46185,
+  "geometryBytes": 1486470,
   "textureGpuBytes": 699050
  }
 }

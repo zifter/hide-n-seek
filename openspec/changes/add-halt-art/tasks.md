@@ -15,6 +15,8 @@
 
 - [x] 2.6 Review fixes (Astra, PR #25 at 3895864): the door prank swings away from the wall (`doorPrankYaw`), point lights capped at one per zone and four active with prank dimming, hangers to the ceiling; verify `test/shared/door-art.test.ts` (every open door on both maps, both wall axes, through the whole swing) and the point-light tests in `test/client/moods.test.ts`
 
+- [x] 2.7 Owner decisions of 2026-12-20: the stove flue pipe (`halt/stove-flue`, on the flue collider of `add-halt-s-tier`) and the station hall lamp (`lamp/halt-hall`, a brass gasolier); verify `test/scripts/halt-art.test.ts`
+
 ## 3. Review
 
 - [x] 3.1 Screenshots of each area at mouse and seeker height in the PR, including views through the ticket hatch and the kitchen pass and a cat against the dark platform backdrop; Low, Medium and High phone measurements with the raw file
