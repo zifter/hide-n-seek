@@ -521,6 +521,41 @@ then (their gates stay closed: a gate opens only when a zone of its class is bui
 - **CI**: the `level` job runs as two parallel shards, tier S and tiers M/L/LG
   (`level:check --tiers`), each cached by the input hash (tier M alone takes 10 minutes locally).
 
+### D19. The attic round and the garden round
+
+The bathroom, sewing room and attic (tier L) and the garden and shed (tier LG) complete the
+`grandma-house` level (task 4.3): all 17 zones, 72 hide spots and 8 cheese spots of the design.
+
+- **Tiers**: L opens the `upper-west` doors (landing to bathroom and sewing room, sewing room to
+  bedroom), the attic hatch and the attic stair (11 steps); LG opens the front, back and sunroom
+  garden doors, the sunroom vent and the cellar bulkhead. The bulkhead stairwell belongs to the
+  garden zone (so its door at the cellar wall joins two zones and opens with the garden gate), with
+  cheek walls 0.6 m above the lawn.
+- **One-way drops**: the laundry chute from the bathroom lands on the mudroom heap, and the
+  attic chimney gap lands in the bedroom by the chest of drawers; both are walked with the shared
+  physics, and tests check the landing points and that the climb back and the seeker fail.
+- **Seeker spawn distance** for disguise props is measured in 3D: a prop a floor above or below
+  the hall (the bathroom jars) is out of the seeker's first look; even so a third bath-salt jar was
+  5.9 m away and the bathroom has two.
+- **Data fixes** ("L fix"): the garden graph rebuilt with legs of at most about 6 m round the beds,
+  gnomes, birdbath, woodpile and bulkhead (the layout's legs were up to 11 m); a 0.5 m tub; the
+  bath-salt shelves open toward the WC (step and perch); 0.45 m bathroom stool and sewing chair;
+  steps and blocks of 0.29 m instead of 0.3 m (suitcases, pot stack, book crate, yarn baskets, the
+  attic stair as 11 steps), because a rise of exactly the 0.3 m step-up fails by rounding;
+  shelves with 0.47-0.57 m spaces (sewing bookcase, shed seed shelves); nodes beside the chute and
+  the chimney gap rather than over them; the yarn hide on a basket; waypoints round the ironing
+  board; the rain barrel 1 m west (from the 0.6 m bulkhead cheek a mouse jumped onto its 1.2 m
+  top); the garden bench 1 m west (from it a mouse jumped onto the 1.2 m hedge); the hedges 1.8 m (from the bench and the
+  wheelbarrow their 1.2 m tops were jumps no seeker nets); a knee board along the south attic eave beyond z 5.5 (the last 0.3 m was at the edge of
+  the net's reach); the shed pot stack 0.4 m south (the corner behind it was a carrier pen).
+- **Decor placement** (review of PR #18): the validator checks, per tier, that each prop's whole
+  footprint lies on the top face of one box at its base height and that the prop box clips no box,
+  and that every lamp is at least 0.5 m from every prop and lamp (the 0.5 m decor spacing). The
+  checks moved a garden cactus that overhung the pots, the bathroom and pantry jars that clipped
+  shelf side panels by 1 cm, the sewing lamp from between its two jars, and the bedroom book from
+  the bedside table (past its edge and 0.2 m from the bedside lamp) to the bed bench.
+- **CI**: one `level` job per tier (S, M, L, LG), each cached by the input hash.
+
 ## Risks / Trade-offs
 
 - [Bigger house makes the seeker too weak at 9-10 players] → alternating attic and garden

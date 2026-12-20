@@ -64,6 +64,8 @@
 <text x="148.5" y="106.5" font-size="9" text-anchor="middle" fill="#222">Step ladder 0.5 0.5</text>
 <line x1="72.0" y1="132.0" x2="72.0" y2="192.0" stroke="#74c0fc" stroke-width="4"/>
 <line x1="72.0" y1="282.0" x2="72.0" y2="342.0" stroke="#74c0fc" stroke-width="4"/>
+<line x1="156.0" y1="72.0" x2="180.0" y2="72.0" stroke="#e03131" stroke-width="7"/>
+<line x1="72.0" y1="312.0" x2="72.0" y2="384.0" stroke="#74c0fc" stroke-width="4"/>
 <line x1="216.0" y1="48.0" x2="222.0" y2="138.0" stroke="#2b8a3e" stroke-width="1.5" opacity="0.8"/>
 <line x1="234.0" y1="267.0" x2="228.0" y2="408.0" stroke="#2b8a3e" stroke-width="1.5" opacity="0.8"/>
 <line x1="222.0" y1="138.0" x2="234.0" y2="267.0" stroke="#2b8a3e" stroke-width="1.5" opacity="0.8"/>
@@ -92,10 +94,10 @@
 <circle cx="94.8" cy="150.0" r="8" fill="#c2255c" stroke="#fff" stroke-width="1.5"/><text x="104.8" y="144.0" font-size="10" font-weight="bold" fill="#c2255c">pantry-4 0.95</text>
 <polygon points="150.0,259.2 168.0,259.2 159.0,243.0" fill="#fcc419" stroke="#5c4a2e"/><text x="169.0" y="266.0" font-size="10" fill="#8f6b00">c-pantry-sacks 0.5</text>
 <rect x="211.0" y="127.0" width="10" height="10" fill="#37b24d" stroke="#fff"/>
-<circle cx="94.8" cy="82.8" r="3.5" fill="#ae3ec9" stroke="#fff" stroke-width="0.8"><title>pantry-jar-1 (jar a) at 0.45</title></circle>
-<circle cx="94.8" cy="112.8" r="3.5" fill="#ae3ec9" stroke="#fff" stroke-width="0.8"><title>pantry-jar-2 (jar b) at 0.45</title></circle>
-<circle cx="94.8" cy="82.8" r="3.5" fill="#ae3ec9" stroke="#fff" stroke-width="0.8"><title>pantry-jar-3 (jar c) at 0.95</title></circle>
-<circle cx="94.8" cy="112.8" r="3.5" fill="#ae3ec9" stroke="#fff" stroke-width="0.8"><title>pantry-jar-4 (jar a) at 0.95</title></circle>
+<circle cx="94.8" cy="84.0" r="3.5" fill="#ae3ec9" stroke="#fff" stroke-width="0.8"><title>pantry-jar-1 (jar a) at 0.45</title></circle>
+<circle cx="94.8" cy="114.0" r="3.5" fill="#ae3ec9" stroke="#fff" stroke-width="0.8"><title>pantry-jar-2 (jar b) at 0.45</title></circle>
+<circle cx="94.8" cy="84.0" r="3.5" fill="#ae3ec9" stroke="#fff" stroke-width="0.8"><title>pantry-jar-3 (jar c) at 0.95</title></circle>
+<circle cx="94.8" cy="114.0" r="3.5" fill="#ae3ec9" stroke="#fff" stroke-width="0.8"><title>pantry-jar-4 (jar a) at 0.95</title></circle>
 <text x="192.0" y="184.0" font-size="14" text-anchor="middle" fill="#e8590c">✦</text>
 </g>
 <line x1="10" y1="372" x2="70" y2="372" stroke="#000" stroke-width="2"/><text x="74" y="376" font-size="10">1 m</text>

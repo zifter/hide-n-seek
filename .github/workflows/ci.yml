@@ -18,16 +18,20 @@ jobs:
   # level data, the validator and the shared physics); on main it always runs in full.
   level:
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 90
     strategy:
       matrix:
-        # Tier S, and tiers M, L and LG (which share one rules run while they compile alike). The
-        # label names the shard in the cache key (cache keys cannot contain commas).
+        # One job per tier: each tier opens different zones, so each is its own rules run. The label
+        # names the shard in the cache key (cache keys cannot contain commas).
         include:
           - label: s
             tiers: "S"
-          - label: m-l-lg
-            tiers: "M,L,LG"
+          - label: m
+            tiers: "M"
+          - label: l
+            tiers: "L"
+          - label: lg
+            tiers: "LG"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

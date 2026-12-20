@@ -362,18 +362,6 @@
       -0.06,
       6
      ]
-    },
-    {
-     "min": [
-      -9,
-      -2.6,
-      6
-     ],
-     "max": [
-      -7.8,
-      -0.06,
-      9.9
-     ]
     }
    ],
    "mood": "boiler-glow",
@@ -691,6 +679,18 @@
       14,
       3,
       18
+     ]
+    },
+    {
+     "min": [
+      -9,
+      -2.6,
+      6
+     ],
+     "max": [
+      -7.8,
+      -0.06,
+      9.9
      ]
     }
    ],
@@ -1432,7 +1432,7 @@
    "up": "N",
    "from": 3,
    "to": 6,
-   "steps": 10,
+   "steps": 11,
    "label": "Attic stair"
   }
  ],
@@ -4879,7 +4879,7 @@
     "yaw": 0,
     "size": [
      0.8,
-     0.6,
+     0.5,
      1.8
     ]
    },
@@ -4894,7 +4894,7 @@
    ],
    "y": [
     0,
-    0.6
+    0.5
    ],
    "tags": [
     "landmark"
@@ -4908,15 +4908,15 @@
    "variant": "a",
    "transform": {
     "pos": [
-     -9.65,
+     -9.525,
      3,
-     1.525
+     1.45
     ],
     "yaw": 0,
     "size": [
-     0.5,
+     0.75,
      2.45,
-     0.75
+     0.6
     ]
    },
    "solid": true,
@@ -4925,15 +4925,15 @@
    "rect": [
     -9.9,
     1.15,
-    -9.4,
-    1.9
+    -9.15,
+    1.75
    ],
    "y": [
     0,
     2.45
    ],
    "levels": [
-    0.45,
+    0.3,
     0.9
    ],
    "label": "Bath salts"
@@ -5116,19 +5116,19 @@
     ],
     "yaw": 0,
     "size": [
-     0.4,
      0.45,
-     0.4
+     0.45,
+     0.45
     ]
    },
    "solid": true,
    "colliders": "auto",
    "shape": "table",
    "rect": [
-    -7.2,
-    0.5,
-    -6.8,
-    0.9
+    -7.225,
+    0.475,
+    -6.775,
+    0.925
    ],
    "y": [
     0,
@@ -5188,19 +5188,19 @@
     ],
     "yaw": 0,
     "size": [
-     0.4,
      0.45,
-     0.4
+     0.45,
+     0.45
     ]
    },
    "solid": true,
    "colliders": "auto",
    "shape": "table",
    "rect": [
-    -9,
-    -7,
-    -8.6,
-    -6.6
+    -9.025,
+    -7.025,
+    -8.575,
+    -6.575
    ],
    "y": [
     0,
@@ -5325,7 +5325,7 @@
     "yaw": 0,
     "size": [
      0.5,
-     0.3,
+     0.29,
      0.5
     ]
    },
@@ -5340,7 +5340,7 @@
    ],
    "y": [
     0,
-    0.3
+    0.29
    ],
    "tags": [
     "step"
@@ -5361,7 +5361,7 @@
     "yaw": 0,
     "size": [
      0.5,
-     0.3,
+     0.29,
      0.5
     ]
    },
@@ -5376,7 +5376,7 @@
    ],
    "y": [
     0,
-    0.3
+    0.29
    ],
    "tags": [
     "step"
@@ -5415,7 +5415,7 @@
     2.3
    ],
    "levels": [
-    0.4,
+    0.3,
     0.8
    ],
    "label": "Bookcase"
@@ -6367,7 +6367,7 @@
     "yaw": 0,
     "size": [
      0.6,
-     0.9,
+     0.87,
      1.2
     ]
    },
@@ -6382,12 +6382,12 @@
    ],
    "y": [
     0,
-    0.9
+    0.87
    ],
    "levels": [
-    0.3,
-    0.6,
-    0.9
+    0.29,
+    0.58,
+    0.87
    ],
    "label": "Suitcases",
    "ascend": "+z"
@@ -6572,7 +6572,7 @@
     "yaw": 0,
     "size": [
      0.6,
-     0.3,
+     0.29,
      0.6
     ]
    },
@@ -6587,7 +6587,7 @@
    ],
    "y": [
     0,
-    0.3
+    0.29
    ],
    "tags": [
     "step"
@@ -6966,7 +6966,7 @@
    "variant": "a",
    "transform": {
     "pos": [
-     -10.2,
+     -11.2,
      0,
      6.6
     ],
@@ -6981,9 +6981,9 @@
    "colliders": "auto",
    "shape": "block",
    "rect": [
-    -10.6,
+    -11.6,
     6.2,
-    -9.8,
+    -10.8,
     7
    ],
    "y": [
@@ -7369,7 +7369,7 @@
    "variant": "a",
    "transform": {
     "pos": [
-     -11,
+     -12,
      0,
      17.85
     ],
@@ -7384,9 +7384,9 @@
    "colliders": "auto",
    "shape": "table",
    "rect": [
-    -12,
+    -13,
     17.5,
-    -10,
+    -11,
     18.2
    ],
    "y": [
@@ -7442,7 +7442,7 @@
     "yaw": 0,
     "size": [
      3.6,
-     1.2,
+     1.8,
      0.8
     ]
    },
@@ -7457,7 +7457,7 @@
    ],
    "y": [
     0,
-    1.2
+    1.8
    ],
    "label": "Hedge"
   },
@@ -7475,7 +7475,7 @@
     "yaw": 0,
     "size": [
      3.8,
-     1.2,
+     1.8,
      0.8
     ]
    },
@@ -7490,7 +7490,7 @@
    ],
    "y": [
     0,
-    1.2
+    1.8
    ],
    "label": "Hedge"
   },
@@ -7595,9 +7595,9 @@
     2.5
    ],
    "levels": [
-    0.45,
-    0.9,
-    1.35
+    0.3,
+    0.8,
+    1.3
    ],
    "label": "Seed shelves"
   },
@@ -7643,12 +7643,12 @@
     "pos": [
      6.6,
      0,
-     14.2
+     14.6
     ],
     "yaw": 0,
     "size": [
      0.6,
-     0.9,
+     0.87,
      1.2
     ]
    },
@@ -7657,18 +7657,18 @@
    "shape": "steps",
    "rect": [
     6.3,
-    13.6,
+    14,
     6.9,
-    14.8
+    15.2
    ],
    "y": [
     0,
-    0.9
+    0.87
    ],
    "levels": [
-    0.3,
-    0.6,
-    0.9
+    0.29,
+    0.58,
+    0.87
    ],
    "tags": [
     "perch"
@@ -8010,6 +8010,105 @@
    ],
    "label": "Boxed eave behind the stair rail",
    "note": "remove-crouch: closes the low pocket behind rail-1 that no standing seeker can see into"
+  },
+  {
+   "id": "g-bulk-w",
+   "zone": "garden",
+   "artId": "garden/bulkhead",
+   "variant": "a",
+   "transform": {
+    "pos": [
+     -9.05,
+     -2.6,
+     7.95
+    ],
+    "yaw": 0,
+    "size": [
+     0.1,
+     3.2,
+     3.9
+    ]
+   },
+   "solid": true,
+   "colliders": "auto",
+   "shape": "block",
+   "rect": [
+    -9.1,
+    6,
+    -9,
+    9.9
+   ],
+   "y": [
+    -2.6,
+    0.6
+   ],
+   "label": "Bulkhead cheek"
+  },
+  {
+   "id": "g-bulk-e",
+   "zone": "garden",
+   "artId": "garden/bulkhead",
+   "variant": "a",
+   "transform": {
+    "pos": [
+     -7.75,
+     -2.6,
+     7.95
+    ],
+    "yaw": 0,
+    "size": [
+     0.1,
+     3.2,
+     3.9
+    ]
+   },
+   "solid": true,
+   "colliders": "auto",
+   "shape": "block",
+   "rect": [
+    -7.8,
+    6,
+    -7.7,
+    9.9
+   ],
+   "y": [
+    -2.6,
+    0.6
+   ],
+   "label": "Bulkhead cheek"
+  },
+  {
+   "id": "at-knee-s",
+   "zone": "attic",
+   "artId": "attic/knee-board",
+   "variant": "a",
+   "transform": {
+    "pos": [
+     -3,
+     6,
+     5.75
+    ],
+    "yaw": 0,
+    "size": [
+     14,
+     0.5,
+     0.5
+    ]
+   },
+   "solid": true,
+   "colliders": "auto",
+   "shape": "block",
+   "rect": [
+    -10,
+    5.5,
+    4,
+    6
+   ],
+   "y": [
+    0,
+    0.5
+   ],
+   "label": "Eave knee board"
   }
  ],
  "props": [
@@ -8300,11 +8399,11 @@
    "id": "pc-bathroom-jar-18",
    "zone": "bathroom",
    "kind": "jar",
-   "n": 3,
+   "n": 2,
    "pos": [
-    -9.65,
-    3.9,
-    1.55
+    -9.8,
+    3.6,
+    1.45
    ],
    "artId": "prop/jar",
    "variants": [
@@ -8433,9 +8532,9 @@
    "kind": "book",
    "n": 3,
    "pos": [
-    -2.1,
-    6.3,
-    3.5
+    -1.6,
+    6,
+    2.9
    ],
    "artId": "prop/book",
    "variants": [
@@ -8500,8 +8599,8 @@
    "n": 3,
    "pos": [
     8.7,
-    0.45,
-    13.3
+    0.3,
+    13.32
    ],
    "artId": "prop/jar",
    "variants": [
@@ -9628,9 +9727,9 @@
    "kind": "hide",
    "zone": "bathroom",
    "pos": [
-    -9.65,
+    -9.5,
     3.9,
-    1.55
+    1.45
    ],
    "quality": "clever",
    "tags": [
@@ -9678,7 +9777,7 @@
    "zone": "bathroom",
    "pos": [
     -9.5,
-    3.6,
+    3.5,
     0.1
    ],
    "quality": "risky",
@@ -9724,8 +9823,8 @@
    "zone": "sewing",
    "pos": [
     -9.55,
-    3.3,
-    -3.5
+    3.29,
+    -3.15
    ],
    "quality": "clever",
    "tags": [
@@ -9974,7 +10073,7 @@
    "pos": [
     -0.5,
     6,
-    5.4
+    5.3
    ],
    "quality": "clever",
    "tags": [
@@ -9994,7 +10093,7 @@
    "zone": "attic",
    "pos": [
     -2.1,
-    6.3,
+    6.29,
     2.5
    ],
    "quality": "clever",
@@ -10018,7 +10117,7 @@
    "zone": "attic",
    "pos": [
     -2.7,
-    6.9,
+    6.87,
     -2.6
    ],
    "quality": "risky",
@@ -10040,9 +10139,9 @@
    "kind": "hide",
    "zone": "garden",
    "pos": [
-    -10.2,
+    -11.85,
     0,
-    7.4
+    6.6
    ],
    "quality": "obvious",
    "tags": [
@@ -10224,8 +10323,8 @@
    "zone": "shed",
    "pos": [
     8.7,
-    0.45,
-    13.3
+    0.3,
+    13.32
    ],
    "quality": "clever",
    "tags": [
@@ -11821,9 +11920,9 @@
    {
     "id": "s:h-bathroom-2",
     "pos": [
-     -9.65,
+     -9.5,
      3.9,
-     1.55
+     1.45
     ],
     "zone": "bathroom"
    },
@@ -11840,7 +11939,7 @@
     "id": "s:h-bathroom-4",
     "pos": [
      -9.5,
-     3.6,
+     3.5,
      0.1
     ],
     "zone": "bathroom"
@@ -11858,8 +11957,8 @@
     "id": "s:h-sewing-2",
     "pos": [
      -9.55,
-     3.3,
-     -3.5
+     3.29,
+     -3.15
     ],
     "zone": "sewing"
    },
@@ -11958,7 +12057,7 @@
     "pos": [
      -0.5,
      6,
-     5.4
+     5.3
     ],
     "zone": "attic"
    },
@@ -11966,7 +12065,7 @@
     "id": "s:h-attic-3",
     "pos": [
      -2.1,
-     6.3,
+     6.29,
      2.5
     ],
     "zone": "attic"
@@ -11975,7 +12074,7 @@
     "id": "s:h-attic-4",
     "pos": [
      -2.7,
-     6.9,
+     6.87,
      -2.6
     ],
     "zone": "attic"
@@ -11983,9 +12082,9 @@
    {
     "id": "s:h-garden-1",
     "pos": [
-     -10.2,
+     -11.85,
      0,
-     7.4
+     6.6
     ],
     "zone": "garden"
    },
@@ -12056,8 +12155,8 @@
     "id": "s:h-shed-2",
     "pos": [
      8.7,
-     0.45,
-     13.3
+     0.3,
+     13.32
     ],
     "zone": "shed"
    },
@@ -12150,6 +12249,15 @@
      5.5
     ],
     "zone": "landing"
+   },
+   {
+    "id": "ba_wc",
+    "pos": [
+     -9.6,
+     3.45,
+     2.3
+    ],
+    "zone": "bathroom"
    }
   ],
   "moves": [
@@ -15383,24 +15491,6 @@
     "carrierOk": true
    },
    {
-    "from": "ba_c",
-    "to": "s:h-bathroom-2",
-    "move": "jump",
-    "bodies": [
-     "mouse"
-    ],
-    "carrierOk": false
-   },
-   {
-    "from": "s:h-bathroom-2",
-    "to": "ba_c",
-    "move": "drop",
-    "bodies": [
-     "mouse"
-    ],
-    "carrierOk": true
-   },
-   {
     "from": "ba_gap",
     "to": "s:h-bathroom-3",
     "move": "walk",
@@ -16111,6 +16201,42 @@
     "bodies": [
      "mouse",
      "seeker"
+    ],
+    "carrierOk": true
+   },
+   {
+    "from": "ba_c",
+    "to": "ba_wc",
+    "move": "jump",
+    "bodies": [
+     "mouse"
+    ],
+    "carrierOk": false
+   },
+   {
+    "from": "ba_wc",
+    "to": "ba_c",
+    "move": "drop",
+    "bodies": [
+     "mouse"
+    ],
+    "carrierOk": true
+   },
+   {
+    "from": "ba_wc",
+    "to": "s:h-bathroom-2",
+    "move": "jump",
+    "bodies": [
+     "mouse"
+    ],
+    "carrierOk": false
+   },
+   {
+    "from": "s:h-bathroom-2",
+    "to": "ba_wc",
+    "move": "drop",
+    "bodies": [
+     "mouse"
     ],
     "carrierOk": true
    }

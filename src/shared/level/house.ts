@@ -1,7 +1,6 @@
-// The redesigned grandma's house (redesign-house-level), as far as it is built: tier S (the ground
-// floor and the cellar) and tier M (the landing, bedroom and spare room, task 4.2), with the stairs
-// compiled (task 2.2). The bathroom, sewing room, attic, garden and shed are added in task 4.3; until
-// then tiers L and LG compile to tier M, their gates stay closed and the attic stair is boxed in.
+// The redesigned grandma's house (redesign-house-level): every zone of the design. Tier S opens the
+// ground floor and the cellar, M adds the landing, bedroom and spare room, L (attic round) the
+// bathroom, sewing room and attic, LG (garden round) the garden and shed (design D4).
 import {
   CELLAR_EAST_ZONE,
   CELLAR_INSTANCES,
@@ -47,6 +46,18 @@ import {
   UPPER_PROPS,
   UPPER_SPOTS,
   UPPER_STAIRS,
+  ATTIC_ZONE,
+  BATHROOM_ZONE,
+  GARDEN_ZONE,
+  LG_INSTANCES,
+  LG_LAMPS,
+  LG_MOVES,
+  LG_NODES,
+  LG_OPENINGS,
+  LG_PROPS,
+  LG_SPOTS,
+  SEWING_ZONE,
+  SHED_ZONE,
   WEST_LAMPS,
   WEST_MOVES,
   WEST_NODES,
@@ -57,7 +68,7 @@ import {
 } from "./grandma-house";
 import type { LevelDef, ZoneDef } from "./types";
 
-const ZONES = [KITCHEN_ZONE, PANTRY_ZONE, MUDROOM_ZONE, HALL_ZONE, LIVING_ZONE, DINING_ZONE, SUNROOM_ZONE, CELLAR_WEST_ZONE, CELLAR_EAST_ZONE, LANDING_ZONE, BEDROOM_ZONE, SPARE_ZONE];
+const ZONES = [KITCHEN_ZONE, PANTRY_ZONE, MUDROOM_ZONE, HALL_ZONE, LIVING_ZONE, DINING_ZONE, SUNROOM_ZONE, CELLAR_WEST_ZONE, CELLAR_EAST_ZONE, LANDING_ZONE, BEDROOM_ZONE, SPARE_ZONE, BATHROOM_ZONE, SEWING_ZONE, ATTIC_ZONE, GARDEN_ZONE, SHED_ZONE];
 const IDS = new Set(ZONES.map((z) => z.id));
 /** Neighbours among the built zones only. */
 const built = (z: ZoneDef): ZoneDef => ({ ...z, neighbours: z.neighbours.filter((n) => IDS.has(n)) });
@@ -66,14 +77,14 @@ export const GRANDMA_HOUSE: LevelDef = {
   id: "grandma-house",
   version: 2,
   formatVersion: 1,
-  floors: FLOORS.filter((f) => f.id !== "attic"),
+  floors: FLOORS,
   tiers: TIERS,
   zones: ZONES.map(built),
-  instances: [...KITCHEN_INSTANCES, ...PANTRY_INSTANCES, ...MUDROOM_INSTANCES, ...HALL_INSTANCES, HALL_STAIR_RAIL, ...LIVING_INSTANCES, ...DINING_INSTANCES, ...SUNROOM_INSTANCES, ...CELLAR_INSTANCES, ...UPPER_INSTANCES],
-  openings: [...KITCHEN_OPENINGS, ...EAST_OPENINGS, ...WEST_OPENINGS, ...UPPER_OPENINGS],
+  instances: [...KITCHEN_INSTANCES, ...PANTRY_INSTANCES, ...MUDROOM_INSTANCES, ...HALL_INSTANCES, HALL_STAIR_RAIL, ...LIVING_INSTANCES, ...DINING_INSTANCES, ...SUNROOM_INSTANCES, ...CELLAR_INSTANCES, ...UPPER_INSTANCES, ...LG_INSTANCES],
+  openings: [...KITCHEN_OPENINGS, ...EAST_OPENINGS, ...WEST_OPENINGS, ...UPPER_OPENINGS, ...LG_OPENINGS],
   stairs: [...HALL_STAIRS, ...WEST_STAIRS, ...UPPER_STAIRS],
-  props: [...KITCHEN_PROPS, ...EAST_PROPS, ...WEST_PROPS, ...UPPER_PROPS],
-  lamps: [...KITCHEN_LAMPS, ...EAST_LAMPS, ...WEST_LAMPS, ...UPPER_LAMPS],
-  spots: [...KITCHEN_SPOTS, ...EAST_SPOTS, ...WEST_SPOTS, ...UPPER_SPOTS],
-  nav: { nodes: [...KITCHEN_NODES, ...EAST_NODES, ...WEST_NODES, ...UPPER_NODES], moves: [...KITCHEN_MOVES, ...EAST_MOVES, ...WEST_MOVES, ...UPPER_MOVES] },
+  props: [...KITCHEN_PROPS, ...EAST_PROPS, ...WEST_PROPS, ...UPPER_PROPS, ...LG_PROPS],
+  lamps: [...KITCHEN_LAMPS, ...EAST_LAMPS, ...WEST_LAMPS, ...UPPER_LAMPS, ...LG_LAMPS],
+  spots: [...KITCHEN_SPOTS, ...EAST_SPOTS, ...WEST_SPOTS, ...UPPER_SPOTS, ...LG_SPOTS],
+  nav: { nodes: [...KITCHEN_NODES, ...EAST_NODES, ...WEST_NODES, ...UPPER_NODES, ...LG_NODES], moves: [...KITCHEN_MOVES, ...EAST_MOVES, ...WEST_MOVES, ...UPPER_MOVES, ...LG_MOVES] },
 };

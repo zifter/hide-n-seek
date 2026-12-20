@@ -622,10 +622,9 @@ export const CELLAR_WEST_ZONE: ZoneDef = {
   tier: "core",
   name: { en: "Boiler cellar", ru: "Котельная" },
   rect: [-10, -1, -1, 6],
-  bounds: [
-    { min: [-10, -2.6, -1], max: [-1, -0.06, 6] },
-    { min: [-9, -2.6, 6], max: [-7.8, -0.06, 9.9] },
-  ],
+  // L fix: the bulkhead stairwell (x -9..-7.8, z 6..9.9) belongs to the garden, so its door at the
+  // cellar wall joins two zones and opens with the garden gate.
+  bounds: [{ min: [-10, -2.6, -1], max: [-1, -0.06, 6] }],
   neighbours: ["cellar-east", "garden", "hall", "pantry"],
   mood: "boiler-glow",
 };
@@ -723,10 +722,11 @@ export const WEST_STAIRS: StairDef[] = [
 
 export const WEST_PROPS: PropDef[] = [
   // pc-pantry-jar-6: jars on the west shelves, 6 m from the seeker spawn (4 fit outside the circle).
-  prop("pantry-jar-1", "pantry", "jar", "a", [-9.62, 0.45, -0.82]),
-  prop("pantry-jar-2", "pantry", "jar", "b", [-9.62, 0.45, -0.32]),
-  prop("pantry-jar-3", "pantry", "jar", "c", [-9.62, 0.95, -0.82]),
-  prop("pantry-jar-4", "pantry", "jar", "a", [-9.62, 0.95, -0.32]),
+  // Placement fix: z -0.8/-0.3 (were -0.82/-0.32: the jar clipped the shelves' north side panel by 1 cm).
+  prop("pantry-jar-1", "pantry", "jar", "a", [-9.62, 0.45, -0.8]),
+  prop("pantry-jar-2", "pantry", "jar", "b", [-9.62, 0.45, -0.3]),
+  prop("pantry-jar-3", "pantry", "jar", "c", [-9.62, 0.95, -0.8]),
+  prop("pantry-jar-4", "pantry", "jar", "a", [-9.62, 0.95, -0.3]),
   // pc-cellar-east-jar-17: 6 jam jars on the jam shelves beside the hide spot.
   prop("cellar-jar-1", "cellar-east", "jar", "a", [0.2, -2.32, -0.72]),
   prop("cellar-jar-2", "cellar-east", "jar", "b", [1.2, -2.32, -0.72]),
@@ -884,7 +884,7 @@ export const LANDING_ZONE: ZoneDef = {
   tier: "upper",
   name: { en: "Landing", ru: "Лестничная площадка" },
   rect: [-6, -1, -1, 6],
-  bounds: [{ min: [-6, 3, -1], max: [-1, 6, 6] }],
+  bounds: [{ min: [-6, 3, -1], max: [-1, 5.94, 6] }],
   neighbours: ["attic", "bathroom", "bedroom", "hall", "sewing", "spare"],
   mood: "skylight",
 };
@@ -895,7 +895,7 @@ export const BEDROOM_ZONE: ZoneDef = {
   tier: "upper",
   name: { en: "Bedroom", ru: "Спальня" },
   rect: [-4, -8, 4, -1],
-  bounds: [{ min: [-4, 3, -8], max: [4, 6, -1] }],
+  bounds: [{ min: [-4, 3, -8], max: [4, 5.94, -1] }],
   neighbours: ["attic", "landing", "living", "sewing", "spare"],
   mood: "night-lamp",
 };
@@ -906,7 +906,7 @@ export const SPARE_ZONE: ZoneDef = {
   tier: "upper",
   name: { en: "Spare room", ru: "Детская" },
   rect: [-1, -1, 4, 6],
-  bounds: [{ min: [-1, 3, -1], max: [4, 6, 6] }],
+  bounds: [{ min: [-1, 3, -1], max: [4, 5.94, 6] }],
   neighbours: ["bedroom", "landing"],
   mood: "nursery-soft",
 };
@@ -983,15 +983,17 @@ export const UPPER_OPENINGS: OpeningDef[] = [
   upperWin("w-spare-s", "z", 6, [1.8, 3.2], 0.9, 2.1),
 ];
 
-export const UPPER_STAIRS: StairDef[] = [{ id: "st-attic", floor: "upper", rect: [-6, 0.2, -4.8, 4.7], up: "N", from: 3, to: 6, steps: 10 }];
+// L fix: 11 steps (10 rose exactly the 0.3 m step-up, which fails by rounding).
+export const UPPER_STAIRS: StairDef[] = [{ id: "st-attic", floor: "upper", rect: [-6, 0.2, -4.8, 4.7], up: "N", from: 3, to: 6, steps: 11 }];
 
 export const UPPER_PROPS: PropDef[] = [
   // pc-bedroom-slipper-22: 3 slippers by the bed bench, beside the hide spot.
   prop("bedroom-slipper-1", "bedroom", "slipper", "a", [1.1, UPPER_Y, -5.3], 0.2),
   prop("bedroom-slipper-2", "bedroom", "slipper", "b", [0.6, UPPER_Y, -4.8], 1.4),
   prop("bedroom-slipper-3", "bedroom", "slipper", "c", [1.1, UPPER_Y, -4.8], -0.3),
-  // pc-bedroom-book-23: a book on the bedside table and one on the quilt.
-  prop("bedroom-book-1", "bedroom", "book", "a", [0.45, UPPER_Y + 0.6, -7.5], 0.4),
+  // pc-bedroom-book-23: a book on the bed bench and one on the quilt. Placement fix: the first book was on
+  // the bedside table, past its edge and 0.2 m from the bedside lamp (decor spacing is 0.5 m).
+  prop("bedroom-book-1", "bedroom", "book", "a", [-1.2, UPPER_Y + 0.45, -5.375]),
   prop("bedroom-book-2", "bedroom", "book", "b", [-0.2, UPPER_Y + 0.75, -6.2], 1.1),
   // pc-bedroom-mug-24: a mug on the vanity.
   prop("bedroom-mug-1", "bedroom", "mug", "b", [-3.65, UPPER_Y + 0.75, -6.2], 0.6),
@@ -1098,4 +1100,445 @@ export const UPPER_MOVES: NavMove[] = [
   ...pair("sp_doll", "s:h-spare-2", "walk", mouse),
   ...pair("sp_c", "sp_blocks", "jump", mouse, "drop"),
   ...pair("sp_blocks", "s:h-spare-3", "jump", mouse, "drop"),
+];
+
+// ---- Tiers L and LG (redesign-house-level 4.3): the bathroom, sewing room and attic (attic round,
+// L) and the garden and shed (garden round, LG). Changes against the layout are marked "L fix".
+
+const ATTIC_Y = 6;
+
+export const BATHROOM_ZONE: ZoneDef = {
+  id: "bathroom",
+  floor: "upper",
+  tier: "upper-west",
+  name: { en: "Bathroom", ru: "Ванная" },
+  rect: [-10, -1, -6, 6],
+  bounds: [{ min: [-10, 3, -1], max: [-6, 5.94, 6] }],
+  neighbours: ["landing", "mudroom", "sewing"],
+  mood: "cool-tile",
+};
+
+export const SEWING_ZONE: ZoneDef = {
+  id: "sewing",
+  floor: "upper",
+  tier: "upper-west",
+  name: { en: "Sewing room", ru: "Швейная" },
+  rect: [-10, -8, -4, -1],
+  bounds: [{ min: [-10, 3, -8], max: [-4, 5.94, -1] }],
+  neighbours: ["bathroom", "bedroom", "landing"],
+  mood: "craft-lamp",
+};
+
+export const ATTIC_ZONE: ZoneDef = {
+  id: "attic",
+  floor: "attic",
+  tier: "attic",
+  name: { en: "Attic", ru: "Чердак" },
+  rect: [-10, -8, 4, 6],
+  bounds: [{ min: [-10, 6, -8], max: [4, 8.7, 6] }],
+  neighbours: ["bedroom", "landing"],
+  mood: "dusty-shafts",
+};
+
+export const GARDEN_ZONE: ZoneDef = {
+  id: "garden",
+  floor: "ground",
+  tier: "garden",
+  name: { en: "Garden", ru: "Сад" },
+  rect: [-14, 6, 14, 20],
+  bounds: [
+    { min: [-14, 0, 6], max: [14, 2.94, 13] },
+    { min: [-14, 0, 18], max: [14, 2.94, 20] },
+    { min: [-14, 0, 13], max: [6, 2.94, 18] },
+    { min: [11, 0, 13], max: [14, 2.94, 18] },
+    { min: [-9, -2.6, 6], max: [-7.8, -0.06, 9.9] },
+  ],
+  neighbours: ["cellar-west", "hall", "mudroom", "shed", "sunroom"],
+  mood: "afternoon",
+};
+
+export const SHED_ZONE: ZoneDef = {
+  id: "shed",
+  floor: "ground",
+  tier: "garden",
+  name: { en: "Shed", ru: "Сарай" },
+  rect: [6, 13, 11, 18],
+  bounds: [{ min: [6, 0, 13], max: [11, 2.94, 18] }],
+  neighbours: ["garden"],
+  mood: "dusty-window",
+};
+
+const BATHROOM_ROWS: InstanceRow[] = [
+  // L fix: 0.5 m (was 0.6, above the 0.55 m rise budget): a step for the mouse and the seeker's perch
+  // for the bath-salt shelf.
+  ["ba-tub", "bathroom/tub", [-9.9, -0.8, -9.1, 1], [0, 0.5], "block", { tags: ["landmark", "perch", "step"], label: "Claw-foot tub" }],
+  // L fix (no crouch): shelves 0.3/0.9 (were 0.45/0.9, a 0.42 m slot a jumping mouse cannot enter),
+  // 0.75 x 0.6 m open to the south (was 0.5 x 0.75 m open to the east): the WC is the mouse's step and
+  // the seeker's perch for the upper shelf.
+  ["ba-cabinet", "bathroom/cabinet", [-9.9, 1.15, -9.15, 1.75], [0, 2.45], "shelves", { levels: [0.3, 0.9], label: "Bath-salt shelves" }],
+  ["ba-toilet", "bathroom/toilet", [-9.9, 2, -9.3, 2.6], [0, 0.45], "block", { tags: ["step", "perch"], label: "WC" }],
+  ["ba-sink", "bathroom/sink", [-6.6, 0.5, -6.1, 1], [0, 0.85], "table", { label: "Pedestal sink" }],
+  ["ba-towels", "bathroom/towels", [-7.8, -0.95, -6.8, -0.8], [0.3, 1.2], "hang", { label: "Towels" }],
+  ["ba-hamper", "bathroom/hamper", [-8.6, 5.2, -8, 5.8], [0, 0.6], "block", { label: "Hamper" }],
+  ["ba-scale", "bathroom/scale", [-8.8, 1.4, -8.4, 1.8], [0, 0.08], "block", { label: "Scale" }],
+  // L fix: 0.45 m square (was 0.4 m: the mouse's width between the legs).
+  ["ba-stool", "bathroom/stool", [-7.225, 0.475, -6.775, 0.925], [0, 0.45], "table", { tags: ["perch"], label: "Stool" }],
+];
+
+const SEWING_ROWS: InstanceRow[] = [
+  ["sw-machine", "sewing/machine", [-9.9, -7.9, -8.4, -7.2], [0, 0.75], "table", { tags: ["landmark"], label: "Treadle sewing machine" }],
+  // L fix: 0.45 m square (was 0.4 m).
+  ["sw-chair", "sewing/chair", [-9.025, -7.025, -8.575, -6.575], [0, 0.45], "table", { label: "Chair" }],
+  ["sw-form", "sewing/form", [-5, -7.6, -4.6, -7.2], [0, 1.5], "block", { label: "Dress form" }],
+  ["sw-ironing", "sewing/ironing", [-7.5, -3, -5.5, -2.6], [0, 0.85], "table", { label: "Ironing board" }],
+  ["sw-basket", "sewing/basket", [-7.95, -3, -7.55, -2.6], [0, 0.45], "block", { tags: ["step", "perch"], label: "Laundry basket" }],
+  ["sw-yarn-1", "sewing/yarn", [-9.8, -4.2, -9.3, -3.7], [0, 0.29], "block", { tags: ["step"], label: "Yarn basket" }],
+  ["sw-yarn-2", "sewing/yarn", [-9.8, -3.4, -9.3, -2.9], [0, 0.29], "block", { tags: ["step"], label: "Yarn basket" }],
+  // L fix (no crouch): shelves 0.3/0.8 (were 0.4/0.8, 0.37 m slots).
+  ["sw-bookcase", "sewing/bookcase", [-7.8, -7.95, -6, -7.5], [0, 2.3], "shelves", { levels: [0.3, 0.8], label: "Pattern bookcase" }],
+  ["sw-armchair", "sewing/armchair", [-5.2, -5, -4.4, -4.2], [0, 0.45], "block", { label: "Armchair" }],
+  ["sw-fabric", "sewing/fabric", [-9.7, -2.3, -8.8, -1.4], [0, 0.35], "block", { label: "Fabric pile" }],
+  ["sw-trunk", "sewing/trunk", [-7.5, -5.5, -6.5, -5], [0, 0.5], "block", { label: "Trunk" }],
+];
+
+const ATTIC_ROWS: InstanceRow[] = [
+  ["at-trunk-1", "attic/trunk", [-9.5, -4, -8.3, -3.2], [0, 0.5], "block", { label: "Trunk" }],
+  ["at-trunk-2", "attic/trunk", [1, 1.5, 2.2, 2.3], [0, 0.5], "block", { label: "Trunk" }],
+  // L fix: steps of 0.29 m (0.3 m failed the step-up by rounding).
+  ["at-suitcases", "attic/suitcases", [-3, -3.6, -2.4, -2.4], [0, 0.87], "steps", { levels: [0.29, 0.58, 0.87], ascend: "+z", label: "Suitcase tower" }],
+  ["at-wardrobe", "attic/wardrobe", [-1, -4.5, 0, -3.7], [0, 1.5], "block", { label: "Old wardrobe" }],
+  ["at-form", "attic/form", [-6.5, -2, -6.1, -1.6], [0, 1.5], "block", { label: "Dress form" }],
+  ["at-carpets", "attic/carpets", [-9.8, 2.5, -6.2, 3], [0, 0.35], "block", { label: "Rolled carpets" }],
+  ["at-xmas", "attic/xmas", [-3.5, 2, -2.5, 3], [0, 0.6], "block", { label: "Christmas boxes" }],
+  ["at-horse", "attic/horse", [0.5, -2, 1.4, -1.6], [0, 0.6], "block", { label: "Rocking horse" }],
+  ["at-books", "attic/books", [-2.4, 2.2, -1.8, 2.8], [0, 0.29], "block", { tags: ["step"], label: "Book crate" }],
+  ["at-tank", "attic/tank", [-9.5, 0, -8, 1.5], [0, 1.5], "block", { label: "Water tank" }],
+  ["at-chimney", "attic/chimney", [2.3, -8, 3.3, -7.4], [0, 2], "block", { tags: ["landmark"], label: "Chimney" }],
+  ["at-mattress", "attic/mattress", [3.2, -3, 3.9, 0.5], [0, 1.2], "block", { label: "Leaning mattress" }],
+  ["at-gramophone", "attic/gramophone", [-5.5, -4.5, -4.9, -3.9], [0, 0.6], "block", { label: "Gramophone" }],
+  ["at-birdcage", "attic/birdcage", [-1.8, 0.8, -1.4, 1.2], [0, 0.6], "block", { label: "Birdcage" }],
+  ["at-chairs", "attic/chairs", [-7.5, -4.6, -6.5, -3.9], [0, 0.9], "block", { label: "Broken chairs" }],
+  ["at-rail-1", "attic/rail", [-6, 4.7, -4.8, 4.75], [0, 1.1], "block", { label: "Stairwell rail" }],
+  ["at-rail-2", "attic/rail", [-4.8, 0.2, -4.75, 4.7], [0, 1.1], "block", { label: "Stairwell rail" }],
+  ["at-eave-box", "attic/eave-box", [-6, 4.75, -4.8, 6], [0, 0.75], "block", { label: "Boxed eave behind the stair rail" }],
+  // L fix: a knee board along the south eave beyond z 5.5 (under the roof, which is 0.46 m there):
+  // the last 0.3 m of the eave was at the edge of the net's reach from the 1.0 m roof line.
+  ["at-knee-s", "attic/knee-board", [-10, 5.5, 4, 6], [0, 0.5], "block", { label: "Eave knee board" }],
+];
+
+const GARDEN_ROWS: InstanceRow[] = [
+  ["g-porch", "garden/porch", [-6, 6, 1, 7.6], [0, 0.2], "block", { label: "Porch deck" }],
+  ["g-rocker", "garden/rocker", [-2, 6.3, -1.2, 7.1], [0.2, 0.65], "block", { label: "Porch rocker" }],
+  ["g-pots", "garden/pots", [0, 6.8, 0.8, 7.4], [0.2, 0.5], "block", { label: "Cactus pots" }],
+  // L fix: 1 m further west (was x -10.6..-9.8): from the bulkhead cheek wall (0.6 m) a mouse jumped
+  // onto its 1.2 m top, which no seeker position nets.
+  ["g-barrel", "garden/barrel", [-11.6, 6.2, -10.8, 7], [0, 1.2], "block", { label: "Rain barrel" }],
+  ["g-bed-1", "garden/bed", [-3, 10, 1, 11.5], [0, 0.4], "block", { label: "Cabbages" }],
+  ["g-bed-2", "garden/bed", [-3, 13, 1, 14.5], [0, 0.4], "block", { label: "Carrots" }],
+  ["g-bed-3", "garden/bed", [2, 10, 5.5, 11.5], [0, 0.4], "block", { label: "Strawberries" }],
+  ["g-sheet-1", "garden/sheet", [-11, 15, -9, 15.08], [0.4, 1.8], "hang", { label: "Sheet" }],
+  ["g-sheet-2", "garden/sheet", [-8.5, 15, -6.5, 15.08], [0.4, 1.8], "hang", { label: "Sheet" }],
+  ["g-tree", "garden/tree", [8, 8, 8.6, 8.6], [0, 3], "block", { tags: ["landmark"], label: "Apple tree" }],
+  ["g-birdbath", "garden/birdbath", [1.6, 16, 2.2, 16.6], [0, 0.8], "table", { label: "Birdbath" }],
+  ["g-flowerpot", "garden/flowerpot", [2.25, 16.1, 2.6, 16.45], [0, 0.4], "block", { tags: ["step", "perch"], label: "Flowerpot" }],
+  ["g-barrow", "garden/barrow", [-1, 17, 0.4, 17.8], [0.45, 0.65], "raised", { label: "Wheelbarrow" }],
+  ["g-compost", "garden/compost", [11.5, 7, 13.5, 9], [0, 1.2], "block", { label: "Compost" }],
+  ["g-coldframe", "garden/coldframe", [2, 17.5, 4.5, 19], [0, 0.5], "block", { label: "Cold frame" }],
+  // L fix: 1 m further west (was x -12..-10): from the bench a mouse jumped onto the 1.2 m hedge, which
+  // no seeker position nets.
+  ["g-bench", "garden/bench", [-13, 17.5, -11, 18.2], [0, 0.45], "table", { label: "Garden bench" }],
+  ["g-gnomes", "garden/gnomes", [-1.5, 8, 0, 8.5], [0, 0.35], "block", { label: "Gnomes" }],
+  // L fix: hedges 1.8 m (were 1.2): from the bench and the wheelbarrow a mouse jumped onto the 1.2 m
+  // tops, which no seeker position nets; 1.8 m is out of reach from everything near them.
+  ["g-hedge-1", "garden/hedge", [-9, 18.8, -5.4, 19.6], [0, 1.8], "bush", { label: "Hedge" }],
+  ["g-hedge-2", "garden/hedge", [-3.8, 18.8, 0, 19.6], [0, 1.8], "bush", { label: "Hedge" }],
+  ["g-wood-nw", "garden/wood", [-13.6, 8, -12.81, 8.79], [0, 1.2], "block", { tags: ["landmark"], label: "Woodpile" }],
+  ["g-wood-ne", "garden/wood", [-12.39, 8, -11.6, 8.79], [0, 1.2], "block"],
+  ["g-wood-sw", "garden/wood", [-13.6, 9.21, -12.81, 10.4], [0, 1.2], "block"],
+  ["g-wood-se", "garden/wood", [-12.39, 9.21, -11.6, 10.4], [0, 1.2], "block"],
+  ["g-wood-roof-ew", "garden/wood-roof", [-13.6, 8.79, -11.6, 9.21], [0.75, 1.2], "raised"],
+  ["g-wood-roof-ns", "garden/wood-roof", [-12.81, 8, -12.39, 10.4], [0.75, 1.2], "raised"],
+  // L fix: cheek walls of the cellar bulkhead (0.6 m above the lawn), so the stairwell is entered
+  // only from its top end and the steps have sides down to the cellar.
+  ["g-bulk-w", "garden/bulkhead", [-9.1, 6, -9, 9.9], [-2.6, 0.6], "block", { label: "Bulkhead cheek" }],
+  ["g-bulk-e", "garden/bulkhead", [-7.8, 6, -7.7, 9.9], [-2.6, 0.6], "block", { label: "Bulkhead cheek" }],
+];
+
+const SHED_ROWS: InstanceRow[] = [
+  ["s-bench", "shed/bench", [6.2, 17.3, 10.8, 17.9], [0, 0.9], "table", { tags: ["landmark"], label: "Potting bench" }],
+  ["s-bucket", "shed/bucket", [7.2, 16.6, 7.6, 17], [0, 0.45], "block", { tags: ["step"], label: "Bucket" }],
+  // L fix (no crouch): shelves 0.3/0.8/1.3 (were 0.45/0.9/1.35, 0.42 m slots).
+  ["s-shelves", "shed/shelves", [7, 13.1, 10.5, 13.5], [0, 2.5], "shelves", { levels: [0.3, 0.8, 1.3], label: "Seed shelves" }],
+  ["s-mower", "shed/mower", [9.5, 14.5, 10.7, 15.5], [0, 0.5], "block", { label: "Mower" }],
+  // L fix: steps of 0.29 m.
+  // L fix (also): 0.4 m further south (was z 13.6..14.8), so the corner between the walls, the seed
+  // shelves and the pots opens to the room (it was a pen a carrier could drop into).
+  ["s-pots", "shed/pots", [6.3, 14, 6.9, 15.2], [0, 0.87], "steps", { levels: [0.29, 0.58, 0.87], ascend: "-z", tags: ["perch"], label: "Pot stack" }],
+  ["s-sacks", "shed/sacks", [9.8, 16, 10.8, 16.8], [0, 0.5], "block", { label: "Sacks" }],
+];
+
+export const LG_INSTANCES: InstanceDef[] = [
+  ...BATHROOM_ROWS.map((r) => instance("bathroom", r, UPPER_Y)),
+  ...SEWING_ROWS.map((r) => instance("sewing", r, UPPER_Y)),
+  ...ATTIC_ROWS.map((r) => instance("attic", r, ATTIC_Y)),
+  ...GARDEN_ROWS.map((r) => instance("garden", r)),
+  ...SHED_ROWS.map((r) => instance("shed", r)),
+];
+
+export const LG_OPENINGS: OpeningDef[] = [
+  { id: "g-bathroom-sewing-pipe", kind: "mouseGap", floor: "upper", wall: "z", at: -1, span: [-8.6, -8.2] },
+  { id: "c-laundry-chute", kind: "chute", floor: "upper", rect: [-9.7, 5, -9.28, 5.6], note: "one-way mouse drop onto the mudroom laundry heap" },
+  { id: "s-attic-chimney-gap", kind: "floorSlot", floor: "attic", rect: [3.4, -7.4, 3.84, -7], note: "chimney chase, upper part: one-way mouse drop into the bedroom" },
+  { id: "d-shed", kind: "door", floor: "ground", wall: "x", at: 6, span: [15, 16.2] },
+  { id: "g-shed-back", kind: "mouseGap", floor: "ground", wall: "x", at: 11, span: [14, 14.4] },
+  upperWin("w-bath-w", "x", -10, [3, 4.2], 1, 2),
+  upperWin("w-sewing-w", "x", -10, [-6, -4.5], 0.9, 2.1),
+  win("w-shed-s", "z", 18, [7, 10], 1, 1.8),
+];
+
+export const LG_PROPS: PropDef[] = [
+  // pc-bathroom-jar-18: bath salts on the cabinet, beside the hide spot (two: a third on the cabinet
+  // would be within 6 m of the seeker spawn below).
+  // Placement fix: x -9.8 (was -9.82: the jar clipped the cabinet's west side panel by 1 cm).
+  prop("bathroom-jar-1", "bathroom", "jar", "a", [-9.8, UPPER_Y + 0.9, 1.45]),
+  prop("bathroom-jar-2", "bathroom", "jar", "b", [-9.75, UPPER_Y + 0.3, 1.45]),
+  // pc-sewing-book-19, pc-sewing-jar-20, pc-sewing-slipper-21.
+  prop("sewing-book-1", "sewing", "book", "a", [-7.4, UPPER_Y + 0.3, -7.72], 0.1),
+  prop("sewing-book-2", "sewing", "book", "b", [-6.9, UPPER_Y + 0.3, -7.72], 0.1),
+  prop("sewing-book-3", "sewing", "book", "c", [-6.4, UPPER_Y + 0.3, -7.72], 0.1),
+  prop("sewing-jar-1", "sewing", "jar", "a", [-9.6, UPPER_Y + 0.75, -7.6]),
+  prop("sewing-jar-2", "sewing", "jar", "c", [-9, UPPER_Y + 0.75, -7.6]),
+  prop("sewing-slipper-1", "sewing", "slipper", "a", [-4.8, UPPER_Y, -3.9], 0.3),
+  prop("sewing-slipper-2", "sewing", "slipper", "b", [-5.3, UPPER_Y, -3.9], -0.2),
+  // pc-attic-book-26: by the book crate (moved off the eave line); pc-attic-jar-27; pc-attic-mug-28.
+  prop("attic-book-1", "attic", "book", "a", [-1.5, ATTIC_Y, 2.5], 0.6),
+  prop("attic-book-2", "attic", "book", "b", [-1.5, ATTIC_Y, 3], 1.5),
+  prop("attic-book-3", "attic", "book", "c", [-2.1, ATTIC_Y, 3.1], 2.2),
+  prop("attic-jar-1", "attic", "jar", "b", [-9.2, ATTIC_Y + 0.5, -3.6]),
+  prop("attic-jar-2", "attic", "jar", "a", [-8.6, ATTIC_Y + 0.5, -3.6]),
+  prop("attic-mug-1", "attic", "mug", "c", [-5.2, ATTIC_Y + 0.6, -4.2], 0.9),
+  // pc-garden-cactus-29: cactus pots on the porch beside the hide spot; pc-shed-jar-30; pc-shed-cactus-31.
+  // Placement fix: all three inside the pots' 0.8 x 0.6 m top (the third was 5 cm past its south edge).
+  prop("garden-cactus-1", "garden", "cactus", "a", [0.1, 0.5, 6.9]),
+  prop("garden-cactus-2", "garden", "cactus", "b", [0.7, 0.5, 6.9]),
+  prop("garden-cactus-3", "garden", "cactus", "c", [0.4, 0.5, 7.32]),
+  prop("shed-jar-1", "shed", "jar", "a", [8.2, 0.3, 13.32]),
+  prop("shed-jar-2", "shed", "jar", "b", [9.2, 0.3, 13.32]),
+  prop("shed-jar-3", "shed", "jar", "c", [9.7, 0.3, 13.32]),
+  prop("shed-cactus-1", "shed", "cactus", "a", [9.8, 0.9, 17.6]),
+  prop("shed-cactus-2", "shed", "cactus", "b", [10.3, 0.9, 17.6]),
+];
+
+export const LG_LAMPS = [
+  { id: "lamp-bath", zone: "bathroom", pos: [-8, 5.4, 2.5] as [number, number, number], artId: "lamp/bath" },
+  // Placement fix: x -8.5 (was -9.2, between the two jars and 0.25 m from the second).
+  { id: "lamp-sewing", zone: "sewing", pos: [-8.5, 3.9, -7.6] as [number, number, number], artId: "lamp/sewing" },
+  { id: "lamp-attic", zone: "attic", pos: [-3, 8.2, -1] as [number, number, number], artId: "lamp/attic" },
+  { id: "lamp-porch", zone: "garden", pos: [-4.6, 2.4, 6.3] as [number, number, number], artId: "lamp/porch" },
+  { id: "lamp-shed", zone: "shed", pos: [8.5, 2.2, 15.5] as [number, number, number], artId: "lamp/shed" },
+];
+
+export const LG_SPOTS: SpotDef[] = [
+  hide("h-bathroom-1", "bathroom", [-9.6, UPPER_Y, 2.9], "obvious", ["behind"], ["ba-toilet"], "Behind the WC"),
+  hide("h-bathroom-2", "bathroom", [-9.5, UPPER_Y + 0.9, 1.45], "clever", ["high", "prop-cluster"], ["ba-tub", "ba-cabinet", "ba-toilet"], "Bath-salt shelf (jar disguise)"),
+  hide("h-bathroom-3", "bathroom", [-6.35, UPPER_Y, 0.75], "clever", ["dark", "under"], ["ba-sink", "ba-stool"], "Under the pedestal sink"),
+  hide("h-bathroom-4", "bathroom", [-9.5, UPPER_Y + 0.5, 0.1], "risky", ["behind"], ["ba-tub"], "On the tub rim"),
+  hide("h-sewing-1", "sewing", [-9.1, UPPER_Y, -7.5], "obvious", ["dark", "under"], ["sw-machine", "sw-chair"], "Under the treadle machine"),
+  // L fix: on a yarn basket (the layout's spot was in the gap between the two).
+  hide("h-sewing-2", "sewing", [-9.55, UPPER_Y + 0.29, -3.15], "clever", ["inside"], ["sw-yarn-1", "sw-yarn-2"], "Yarn baskets"),
+  hide("h-sewing-3", "sewing", [-9.25, UPPER_Y + 0.35, -1.85], "clever", ["behind"], ["sw-fabric"], "Fabric pile by the pipe gap"),
+  hide("h-sewing-4", "sewing", [-6.5, UPPER_Y + 0.85, -2.8], "risky", ["high"], ["sw-ironing"], "On the ironing board"),
+  hide("h-attic-1", "attic", [-8.9, ATTIC_Y, -2.9], "obvious", ["behind", "dark"], ["at-trunk-1"], "Behind the trunks"),
+  hide("h-attic-2", "attic", [-0.5, ATTIC_Y, 5.3], "clever", ["dark", "under"], [], "Under the eaves"),
+  hide("h-attic-3", "attic", [-2.1, ATTIC_Y + 0.29, 2.5], "clever", ["dark", "prop-cluster"], ["at-xmas", "at-books"], "Book crate (book disguise)"),
+  hide("h-attic-4", "attic", [-2.7, ATTIC_Y + 0.87, -2.6], "risky", ["dark", "high"], ["at-suitcases"], "Top of the suitcase tower"),
+  hide("h-garden-1", "garden", [-11.85, 0, 6.6], "obvious", ["behind"], ["g-barrel"], "Behind the rain barrel"),
+  hide("h-garden-2", "garden", [-1, 0.4, 10.75], "obvious", ["behind"], ["g-bed-1"], "Among the cabbages"),
+  hide("h-garden-3", "garden", [-12.6, 0, 9], "clever", ["inside"], ["g-wood-sw", "g-wood-se", "g-wood-roof-ew", "g-wood-roof-ns"], "Woodpile tunnels"),
+  hide("h-garden-4", "garden", [0.4, 0.5, 7.1], "clever", ["prop-cluster"], ["g-porch", "g-pots"], "Cactus pots on the porch"),
+  hide("h-garden-5", "garden", [-10, 0, 15.3], "clever", ["behind"], ["g-sheet-1"], "Behind the hanging sheets"),
+  hide("h-garden-6", "garden", [-0.3, 0, 17.4], "obvious", ["dark", "under"], ["g-barrow"], "Under the wheelbarrow"),
+  hide("h-garden-7", "garden", [1.9, 0.8, 16.3], "risky", ["high"], ["g-birdbath", "g-flowerpot"], "Birdbath rim"),
+  hide("h-shed-1", "shed", [10.1, 0, 15.75], "obvious", ["behind"], ["s-mower", "s-sacks"], "Behind the mower"),
+  hide("h-shed-2", "shed", [8.7, 0.3, 13.32], "clever", ["prop-cluster"], ["s-shelves"], "Seed jars on the shelf"),
+  hide("h-shed-3", "shed", [10.9, 0, 14.2], "clever", ["behind"], ["s-mower"], "Back gap (escape)"),
+  hide("h-shed-4", "shed", [7.2, 0.9, 17.6], "risky", ["high"], ["s-bench"], "On the potting bench"),
+  { id: "c-attic-trunk", kind: "cheese", zone: "attic", pos: [1.6, ATTIC_Y + 0.5, 1.9], node: "a_trunk", label: "trunk lid under the ridge (tier L)" },
+  { id: "c-shed-bench", kind: "cheese", zone: "shed", pos: [8.5, 0.9, 17.6], node: "sh_bench", label: "potting bench in the shed (tier LG)" },
+];
+
+export const LG_NODES: NavNode[] = [
+  node("ba_c", "bathroom", [-8, UPPER_Y, 3]),
+  // L fix: beside the chute, not over it.
+  node("ba_chute", "bathroom", [-9.49, UPPER_Y, 4.75]),
+  node("ba_gap", "bathroom", [-8.4, UPPER_Y, -0.6]),
+  node("ba_tubstep", "bathroom", [-8.85, UPPER_Y, 0.1]),
+  node("ba_tub", "bathroom", [-9.5, UPPER_Y + 0.5, 0.6]),
+  node("ba_wc", "bathroom", [-9.6, UPPER_Y + 0.45, 2.3]),
+  node("sw_c", "sewing", [-7, UPPER_Y, -4.5]),
+  node("sw_gap", "sewing", [-8.4, UPPER_Y, -1.4]),
+  node("sw_dBR", "sewing", [-4.25, UPPER_Y, -2.7]),
+  // L fix: inside the landing door (the line from u_dSW ran into the wall beside it).
+  node("sw_dU", "sewing", [-5.2, UPPER_Y, -1.4]),
+  node("sw_basket", "sewing", [-7.75, UPPER_Y + 0.45, -2.8]),
+  // L fix: waypoints round the ironing board (the straight lines ran into it).
+  node("sw_w", "sewing", [-8.4, UPPER_Y, -3.5]),
+  node("sw_e", "sewing", [-5, UPPER_Y, -3.5]),
+  node("a_top", "attic", [-5.4, ATTIC_Y, -0.3]),
+  node("a_w", "attic", [-8, ATTIC_Y, -1]),
+  node("a_c", "attic", [-2, ATTIC_Y, -1]),
+  node("a_e", "attic", [2, ATTIC_Y, -1]),
+  node("a_trunk", "attic", [1.6, ATTIC_Y + 0.5, 1.9]),
+  // L fix: beside the chimney gap, not over it.
+  node("a_gap", "attic", [3.62, ATTIC_Y, -6.75]),
+  node("a_s", "attic", [-0.5, ATTIC_Y, 3.5]),
+  node("a_n", "attic", [-4, ATTIC_Y, -4.1]),
+  node("a_suit", "attic", [-2.7, ATTIC_Y, -4.1]),
+  // L fix: the garden graph with legs of at most about 6 m round the beds, gnomes, birdbath, woodpile
+  // and the bulkhead (the layout's legs were up to 11 m and crossed them).
+  node("g_porch", "garden", [-4.6, 0.2, 6.8]),
+  node("g_back", "garden", [-6.7, 0, 6.6]),
+  node("g_pw", "garden", [-6.6, 0, 8.6]),
+  node("g_be", "garden", [-7.2, 0, 10.3]),
+  node("g_bulk", "garden", [-8.4, 0, 10.3]),
+  node("g_bw", "garden", [-9.6, 0, 10.3]),
+  node("g_wood_e", "garden", [-11.3, 0, 9]),
+  node("g_wood_ne", "garden", [-11.2, 0, 7.6]),
+  node("g_wood_se", "garden", [-11.2, 0, 10.8]),
+  node("g_wood_n", "garden", [-12.6, 0, 7.7]),
+  node("g_wood_s", "garden", [-12.6, 0, 10.7]),
+  node("g_wood_w", "garden", [-13.73, 0, 9]),
+  node("g_w", "garden", [-9, 0, 13]),
+  node("g_mid", "garden", [-4, 0, 9]),
+  node("g_pp", "garden", [0.5, 0, 9]),
+  node("g_pots", "garden", [0.4, 0, 7.9]),
+  node("g_cw", "garden", [-3.6, 0, 12.3]),
+  node("g_c", "garden", [0, 0, 12.3]),
+  node("g_ce", "garden", [5.6, 0, 12.3]),
+  node("g_e", "garden", [11, 0, 11]),
+  node("g_sr", "garden", [7.8, 0, 6.6]),
+  node("g_vent", "garden", [9.4, 0, 6.6]),
+  node("g_sm", "garden", [-4.5, 0, 14.5]),
+  node("g_s", "garden", [0, 0, 16]),
+  node("g_sb", "garden", [3, 0, 15.2]),
+  node("g_fpot", "garden", [2.42, 0.4, 16.27]),
+  node("g_shed", "garden", [5.4, 0, 15.6]),
+  node("g_shedgap", "garden", [11.6, 0, 14.2]),
+  node("sh_c", "shed", [8, 0, 15.5]),
+  node("sh_n", "shed", [9, 0, 14.1]),
+  node("sh_s", "shed", [9, 0, 16.2]),
+  node("sh_bench", "shed", [8.5, 0.9, 17.6]),
+  node("sh_bucket", "shed", [7.4, 0.45, 16.8]),
+  node("sh_gap", "shed", [10.6, 0, 14.2]),
+  node("m_chute", "mudroom", [-9.49, 0.3, 5.3]),
+  ...LG_SPOTS.filter((s) => s.kind === "hide").map((s) => node(s.node!, s.zone, s.pos)),
+];
+
+const gated = (a: string, b: string, gate: NavMove["gate"], bodies: NavMove["bodies"] = both): NavMove[] => [
+  { from: a, to: b, move: "walk", bodies, carrierOk: true, gate },
+  { from: b, to: a, move: "walk", bodies, carrierOk: true, gate },
+];
+
+export const LG_MOVES: NavMove[] = [
+  // Doors and stairs to the rest of the house.
+  ...gated("u_dBA", "ba_c", "upper-west"),
+  ...gated("u_dSW", "sw_dU", "upper-west"),
+  ...gated("sw_dBR", "br_c", "upper-west"),
+  ...gated("u_afoot", "a_top", "attic"),
+  ...gated("h_front", "g_porch", "garden"),
+  ...gated("m_back", "g_back", "garden"),
+  ...gated("c_bulk", "g_bulk", "garden"),
+  ...gated("sr_door", "g_sr", "garden"),
+  { from: "ba_chute", to: "m_chute", move: "drop", bodies: mouse, carrierOk: true },
+  ...pair("m_chute", "m_heap", "walk", mouse),
+  ...gated("holeA", "g_vent", "garden", mouse),
+  { from: "a_gap", to: "br_drop", move: "drop", bodies: mouse, carrierOk: true },
+  // Bathroom.
+  ...pair("ba_c", "ba_chute", "walk", both),
+  ...pair("ba_c", "ba_gap", "walk", both),
+  ...pair("ba_gap", "sw_gap", "walk", mouse),
+  ...pair("ba_gap", "ba_tubstep", "walk", both),
+  ...pair("ba_tubstep", "ba_tub", "jump", mouse, "drop"),
+  ...pair("ba_c", "s:h-bathroom-1", "walk", mouse),
+  ...pair("ba_c", "ba_wc", "jump", mouse, "drop"),
+  ...pair("ba_wc", "s:h-bathroom-2", "jump", mouse, "drop"),
+  ...pair("ba_gap", "s:h-bathroom-3", "walk", mouse),
+  ...pair("ba_tub", "s:h-bathroom-4", "walk", mouse),
+  // Sewing room.
+  ...pair("sw_dU", "sw_e", "walk", both),
+  ...pair("sw_e", "sw_c", "walk", both),
+  ...pair("sw_gap", "sw_w", "walk", both),
+  ...pair("sw_w", "sw_c", "walk", both),
+  ...pair("sw_c", "sw_dBR", "walk", both),
+  ...pair("sw_c", "s:h-sewing-1", "walk", mouse),
+  ...pair("sw_gap", "s:h-sewing-2", "walk", mouse),
+  ...pair("sw_gap", "s:h-sewing-3", "jump", mouse, "drop"),
+  ...pair("sw_c", "sw_basket", "jump", mouse, "drop"),
+  ...pair("sw_basket", "s:h-sewing-4", "jump", mouse, "drop"),
+  // Attic.
+  ...pair("a_top", "a_w", "walk", both),
+  ...pair("a_top", "a_c", "walk", both),
+  ...pair("a_c", "a_e", "walk", both),
+  ...pair("a_e", "a_trunk", "jump", mouse, "drop"),
+  ...pair("a_e", "a_gap", "walk", mouse),
+  ...pair("a_e", "a_s", "walk", both),
+  ...pair("a_top", "a_n", "walk", both),
+  ...pair("a_n", "a_suit", "walk", both),
+  ...pair("a_w", "s:h-attic-1", "walk", mouse),
+  ...pair("a_s", "s:h-attic-2", "walk", mouse),
+  ...pair("a_c", "s:h-attic-3", "walk", mouse),
+  ...pair("a_suit", "s:h-attic-4", "walk", mouse),
+  // Garden.
+  ...pair("g_porch", "g_back", "walk", both),
+  ...pair("g_porch", "g_mid", "walk", both),
+  ...pair("g_back", "g_pw", "walk", both),
+  ...pair("g_pw", "g_mid", "walk", both),
+  ...pair("g_pw", "g_be", "walk", both),
+  ...pair("g_be", "g_bulk", "walk", both),
+  ...pair("g_bulk", "g_bw", "walk", both),
+  ...pair("g_bw", "g_wood_e", "walk", both),
+  ...pair("g_bw", "g_w", "walk", both),
+  ...pair("g_wood_e", "g_wood_ne", "walk", both),
+  ...pair("g_wood_e", "g_wood_se", "walk", both),
+  ...pair("g_wood_ne", "g_wood_n", "walk", both),
+  ...pair("g_wood_se", "g_wood_s", "walk", both),
+  ...pair("g_wood_w", "g_wood_n", "walk", mouse),
+  ...pair("g_wood_w", "g_wood_s", "walk", mouse),
+  ...pair("g_wood_w", "g_wood_e", "walk", mouse),
+  ...pair("g_wood_n", "g_wood_s", "walk", mouse),
+  ...pair("g_mid", "g_pp", "walk", both),
+  ...pair("g_pp", "g_pots", "walk", both),
+  ...pair("g_mid", "g_cw", "walk", both),
+  ...pair("g_cw", "g_c", "walk", both),
+  ...pair("g_c", "g_ce", "walk", both),
+  ...pair("g_ce", "g_e", "walk", both),
+  ...pair("g_ce", "g_shed", "walk", both),
+  ...pair("g_e", "g_sr", "walk", both),
+  ...pair("g_e", "g_vent", "walk", both),
+  ...pair("g_e", "g_shedgap", "walk", both),
+  ...pair("g_cw", "g_sm", "walk", both),
+  ...pair("g_w", "g_sm", "walk", both),
+  ...pair("g_sm", "g_s", "walk", both),
+  ...pair("g_shed", "g_sb", "walk", both),
+  ...pair("g_sb", "g_s", "walk", both),
+  ...pair("g_sb", "g_fpot", "jump", mouse, "drop"),
+  ...pair("g_wood_ne", "s:h-garden-1", "walk", mouse),
+  ...pair("g_c", "s:h-garden-2", "jump", mouse, "drop"),
+  ...pair("g_wood_e", "s:h-garden-3", "walk", mouse),
+  ...pair("g_pots", "s:h-garden-4", "jump", mouse, "drop"),
+  ...pair("g_w", "s:h-garden-5", "walk", mouse),
+  ...pair("g_s", "s:h-garden-6", "walk", mouse),
+  ...pair("g_fpot", "s:h-garden-7", "jump", mouse, "drop"),
+  // Shed.
+  ...pair("g_shed", "sh_c", "walk", both),
+  ...pair("sh_c", "sh_bucket", "jump", mouse, "drop"),
+  ...pair("sh_bucket", "sh_bench", "jump", mouse, "drop"),
+  ...pair("sh_c", "sh_n", "walk", both),
+  ...pair("sh_n", "sh_gap", "walk", both),
+  ...pair("sh_c", "sh_s", "walk", both),
+  ...pair("sh_gap", "g_shedgap", "walk", mouse),
+  ...pair("sh_s", "s:h-shed-1", "walk", mouse),
+  ...pair("sh_c", "s:h-shed-2", "walk", mouse),
+  ...pair("sh_gap", "s:h-shed-3", "walk", mouse),
+  ...pair("sh_bench", "s:h-shed-4", "walk", mouse),
 ];
