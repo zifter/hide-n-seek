@@ -255,7 +255,10 @@ It writes only its known outputs. Other files in `maps/` are never touched.
     `belt` correction with an id (`ack`). Until the client's upload answering the latest correction
     (marked `resync` with that `ack`; the client sends it at once) or for 1 s at most, the server
     ignores uploads. Those uploads were sent before the correction and would otherwise undo the
-    advance within the tolerance. An answer to an older correction is as stale as any other.
+    advance within the tolerance. An answer to an older correction is as stale as any other, and
+    it stays stale after the wait: the server keeps the latest correction id and ignores an upload
+    carrying any other id at any time (re-review of PR #24: a delayed answer to the first
+    correction arrived after the 1 s wait and restored the belt position).
     Re-review of PR #24: the answer to the first correction restored the belt position after the
     second had put the rider on the floor. Old clients that send no `ack` wait out the 1 s.
   - Snapshots, the net and line of sight use the advanced position.

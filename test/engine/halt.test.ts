@@ -200,4 +200,47 @@ describe("belt riders on the server (review of PR #24)", () => {
     expect(e.vol.pos[me]!.pos[0]).toBe(15);
     expect(tt).toBeGreaterThan(t);
   });
+
+  it("ignores a superseded correction's answer after the wait too; the latest answer and an old client still resume (re-review of PR #24)", () => {
+    const run = () => {
+      const { e, me, t } = riderAt([10.61, 0.25, 13.2]);
+      const acks: number[] = [];
+      let tt = t;
+      for (let i = 0; i < 4; i++) {
+        tt += 100;
+        e.runTimers(tt);
+        e.tick(tt);
+        for (const m of e.drain() as { msg?: { t?: string; reason?: string; ack?: number } }[]) if (m.msg?.t === "correction" && m.msg.reason === "belt") acks.push(m.msg.ack!);
+      }
+      expect(acks).toHaveLength(2);
+      return { e, me, t, acks, floor: [...e.vol.pos[me]!.pos] as Vec3 };
+    };
+    const old = [10.37, 0.25, 13.2] as Vec3;
+    // The answer to correction 1, 1001 ms after correction 2 (the wait is over): still stale.
+    {
+      const { e, me, t, acks, floor } = run();
+      e.handle(t + 1401, me, { v: 2, t: "move", p: old, yaw: 0, pitch: 0, posture: Posture.standing, resync: true, ack: acks[0] });
+      expect(e.vol.pos[me]!.pos).toEqual(floor);
+      expect(e.vol.pos[me]!.belt).toBeUndefined();
+      // Before the wait ends too.
+      e.handle(t + 1402, me, { v: 2, t: "move", p: old, yaw: 0, pitch: 0, posture: Posture.standing, ack: acks[0] });
+      expect(e.vol.pos[me]!.pos).toEqual(floor);
+      // The latest answer is accepted after the wait, and so are later plain uploads.
+      e.handle(t + 1450, me, { v: 2, t: "move", p: floor, yaw: 0, pitch: 0, posture: Posture.standing, resync: true, ack: acks[1] });
+      e.handle(t + 1550, me, { v: 2, t: "move", p: [floor[0] - 0.2, 0, floor[2]], yaw: 0, pitch: 0, posture: Posture.standing });
+      expect(e.vol.pos[me]!.pos[0]).toBeCloseTo(floor[0] - 0.2, 6);
+      // Correction 1's answer is still stale after other accepted uploads.
+      e.handle(t + 1650, me, { v: 2, t: "move", p: old, yaw: 0, pitch: 0, posture: Posture.standing, resync: true, ack: acks[0] });
+      expect(e.vol.pos[me]!.pos[0]).toBeCloseTo(floor[0] - 0.2, 6);
+    }
+    // An old client (no ack) resumes once the 1 s wait is over, checked from the advanced position.
+    {
+      const { e, me, t, floor } = run();
+      e.handle(t + 1000, me, { v: 2, t: "move", p: floor, yaw: 0, pitch: 0, posture: Posture.standing, resync: true });
+      expect(e.vol.pos[me]!.syncUntil).toBeDefined();
+      e.handle(t + 1401, me, { v: 2, t: "move", p: [floor[0] - 0.1, 0, floor[2]], yaw: 0, pitch: 0, posture: Posture.standing });
+      expect(e.vol.pos[me]!.pos[0]).toBeCloseTo(floor[0] - 0.1, 6);
+      expect(e.vol.pos[me]!.syncUntil).toBeUndefined();
+    }
+  });
 });

@@ -19,7 +19,10 @@ export interface PosState {
   idle?: true;
   /** After a "belt" correction: uploads before this time are ignored unless they answer it. */
   syncUntil?: number;
-  /** The id of the latest "belt" correction; only a resync upload with this ack answers it. */
+  /**
+   * The id of the latest "belt" correction: only a resync upload with this ack answers it, and an
+   * upload with any other ack is stale at any time (kept after the wait ends).
+   */
   syncAck?: number;
 }
 

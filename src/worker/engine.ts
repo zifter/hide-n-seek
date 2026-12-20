@@ -1018,10 +1018,12 @@ export class RoomEngine {
     // wait for the client's first upload after the correction (marked resync), at most 1 s.
     // Only the answer to the latest belt correction (its ack) ends the wait: an answer to an older
     // one is as stale as any upload in flight (review of PR #24).
+    // A reply to a superseded correction is stale whenever it arrives, also after the wait
+    // (re-review of PR #24): the latest correction id is kept for that.
+    if (msg.ack !== undefined && msg.ack !== prev.syncAck) return;
     if (prev.syncUntil !== undefined) {
       if (now < prev.syncUntil && !(msg.resync && msg.ack === prev.syncAck)) return;
       delete prev.syncUntil;
-      delete prev.syncAck;
     }
     const held = (this.vol.heldUntil[id] ?? 0) > now;
     if (held) {
@@ -1053,7 +1055,7 @@ export class RoomEngine {
       belt = v.belt;
     }
     const from = prev.pos;
-    this.vol.pos[id] = { pos: [msg.p[0], msg.p[1], msg.p[2]], yaw: msg.yaw, pitch: msg.pitch, posture, at: now, prevPosture: prev.posture, tol: budget, ...(belt ? { belt } : {}) };
+    this.vol.pos[id] = { pos: [msg.p[0], msg.p[1], msg.p[2]], yaw: msg.yaw, pitch: msg.pitch, posture, at: now, prevPosture: prev.posture, tol: budget, ...(belt ? { belt } : {}), ...(prev.syncAck !== undefined ? { syncAck: prev.syncAck } : {}) };
     if (role !== "hider") return;
     const t = this.vol.takes[id];
     if (t && !takeStillValid(t, msg.p)) delete this.vol.takes[id];
