@@ -37,10 +37,14 @@ export function chooseSeeker(state: RoomState): PlayerRec | null {
   const mode = state.seekerMode ?? "rotate";
   const host = state.players.find((p) => p.id === state.hostId && p.connected) ?? null;
   if (mode === "me" && host) return host;
-  // Bots seek only when allowed (owner decision: not with friends by default), in every mode. With
+  // Bots seek only when allowed (owner decision: not with friends by default), except that they take
+  // turns with a human who is alone with them (below). With
   // nobody else allowed, "never the host" falls back to the host.
   if (mode === "notMe") return pickSeeker(state.players.filter((p) => p.id !== state.hostId), !!state.botsSeek) ?? (host as PlayerRec | null);
-  return pickSeeker(state.players, !!state.botsSeek);
+  // Taking turns needs someone to take turns with: a human alone with bots would otherwise seek
+  // every round (fair-seeker-rotation), so the bots join the rotation then.
+  const humans = state.players.filter((p) => p.connected && !p.bot).length;
+  return pickSeeker(state.players, !!state.botsSeek || humans <= 1);
 }
 
 /** At least 2 connected players, at least one of them a human. */
