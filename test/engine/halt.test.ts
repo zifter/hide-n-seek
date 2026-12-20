@@ -113,7 +113,11 @@ describe("belt riders on the server (review of PR #24)", () => {
     e.handle(t + 301, me, { v: 2, t: "move", p: [15, 0.25, 13.2], yaw: 0, pitch: 0, posture: Posture.standing });
     expect(e.vol.pos[me]!.pos[0]).toBe(advanced);
     // The client's answer to the correction is checked from the advanced position.
-    e.handle(t + 340, me, { v: 2, t: "move", p: [advanced - 0.05, 0.25, 13.2], yaw: 0, pitch: 0, posture: Posture.standing, resync: true });
+    // A resync upload without the correction's ack (an old client, or an older correction) is
+    // not the answer either.
+    e.handle(t + 320, me, { v: 2, t: "move", p: [15, 0.25, 13.2], yaw: 0, pitch: 0, posture: Posture.standing, resync: true });
+    expect(e.vol.pos[me]!.pos[0]).toBe(advanced);
+    e.handle(t + 340, me, { v: 2, t: "move", p: [advanced - 0.05, 0.25, 13.2], yaw: 0, pitch: 0, posture: Posture.standing, resync: true, ack: e.vol.pos[me]!.syncAck });
     expect(e.vol.pos[me]!.pos[0]).toBeCloseTo(advanced - 0.05, 6);
     expect(e.vol.pos[me]!.syncUntil).toBeUndefined();
   });
@@ -160,5 +164,40 @@ describe("belt riders on the server (review of PR #24)", () => {
     expect(e.vol.pos[me]!.pos[0]).toBeCloseTo(14.92, 6);
     tt = runTicks(e, tt, 400);
     expect(e.vol.pos[me]!.pos[0]).toBeGreaterThan(14.92 - 0.8 * 0.5 - 0.05);
+  });
+
+  it("ignores the answer to an earlier belt correction after a later one (re-review of PR #24)", () => {
+    // Astra's case: the first correction leaves the rider on the belt near the west end, the second
+    // puts it on the floor; the late answer to the first must not restore the belt position.
+    const { e, me, t } = riderAt([10.61, 0.25, 13.2]);
+    const acks: number[] = [];
+    let tt = t;
+    for (let i = 0; i < 4; i++) {
+      tt += 100;
+      e.runTimers(tt);
+      e.tick(tt);
+      for (const m of e.drain() as { msg?: { t?: string; reason?: string; ack?: number } }[]) if (m.msg?.t === "correction" && m.msg.reason === "belt") acks.push(m.msg.ack!);
+    }
+    expect(acks).toHaveLength(2);
+    const floor = e.vol.pos[me]!.pos;
+    expect(floor[1]).toBeCloseTo(0, 6);
+    e.handle(tt + 5, me, { v: 2, t: "move", p: [10.37, 0.25, 13.2], yaw: 0, pitch: 0, posture: Posture.standing, resync: true, ack: acks[0] });
+    expect(e.vol.pos[me]!.pos).toEqual(floor);
+    expect(e.vol.pos[me]!.belt).toBeUndefined();
+    e.handle(tt + 10, me, { v: 2, t: "move", p: floor, yaw: 0, pitch: 0, posture: Posture.standing, resync: true, ack: acks[1] });
+    expect(e.vol.pos[me]!.syncUntil).toBeUndefined();
+  });
+
+  it("starts movement credit at the release of a silent trap hold (re-review of PR #24)", () => {
+    const { e, me, t } = riderAt([15, 0, 11.5]);
+    const ps = e.vol.pos[me]!;
+    delete ps.belt;
+    // A 4 s hold with no uploads (a still client sends nothing), then a 1.5 m move 1 ms after it.
+    e.vol.heldUntil[me] = t + 4000;
+    const tt = runTicks(e, t, 4000);
+    e.handle(t + 4001, me, { v: 2, t: "move", p: [13.5, 0, 11.5], yaw: 0, pitch: 0, posture: Posture.standing });
+    expect(JSON.stringify(e.drain())).toContain('"correction"');
+    expect(e.vol.pos[me]!.pos[0]).toBe(15);
+    expect(tt).toBeGreaterThan(t);
   });
 });

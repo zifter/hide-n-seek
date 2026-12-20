@@ -563,7 +563,7 @@ export class Game {
         this.hasPosition = true;
         // The server carried this walker on a belt while it was silent: answer at once, so the
         // server stops ignoring uploads that were already on their way (add-halt-s-tier D6).
-        if (msg.reason === "belt") this.sendMove(performance.now(), true);
+        if (msg.reason === "belt") this.sendMove(performance.now(), true, msg.ack);
         break;
       case "resync":
         if (this.pendingSeed) {
@@ -753,7 +753,7 @@ export class Game {
 
   // ---- Frame ----------------------------------------------------------------------------------
 
-  private sendMove(now: number, force = false): void {
+  private sendMove(now: number, force = false, ack?: number): void {
     const s = this.me.state;
     const key = moveKey(s.pos, this.me.yaw, this.me.pitch, s.posture);
     if (force) this.uploader.force();
@@ -764,7 +764,7 @@ export class Game {
     this.wasCarried = carried;
     if (!this.hasPosition && !force) return;
     if (this.uploader.shouldSend(now, key)) {
-      this.deps.send({ v: 2, t: "move", p: [s.pos[0], s.pos[1], s.pos[2]], yaw: this.me.yaw, pitch: this.me.pitch, posture: s.posture, ...(force ? { resync: true } : {}) });
+      this.deps.send({ v: 2, t: "move", p: [s.pos[0], s.pos[1], s.pos[2]], yaw: this.me.yaw, pitch: this.me.pitch, posture: s.posture, ...(force ? { resync: true } : {}), ...(ack !== undefined ? { ack } : {}) });
     }
   }
 

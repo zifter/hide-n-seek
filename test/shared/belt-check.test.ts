@@ -1,10 +1,11 @@
 // The server's belt credit (add-halt-s-tier D6), tested on shared-walker traces: a client walker
-// stepped at 30 Hz uploads every 100 ms, and each upload is checked the way the room does it
-// (credit from the belt state of the previous accepted position, then the next state).
+// stepped at 30, 60 or 120 Hz uploads through the real client throttle, and each upload is checked
+// with the room's own check (credit from the belt state of the previous accepted position).
 import { describe, expect, it } from "vitest";
 import { BODY, MOVE, Posture } from "../../src/shared/constants";
 import { HOUSE, type Box, type GameMap, type Vec3 } from "../../src/shared/map";
-import { beltRestPoint, beltShift, checkMove, nextBeltState, standsOnSomething, type BeltState } from "../../src/shared/movement";
+import { beltRestPoint, checkWalkerMove, nextBeltState, standsOnSomething, type BeltState } from "../../src/shared/movement";
+import { moveKey, Uploader } from "../../src/client/net/upload";
 import { stepWalker, type WalkerState } from "../../src/shared/physics";
 import { compileLevel } from "../../src/shared/level/compile";
 import { HALT } from "../../src/shared/level/halt";
@@ -12,7 +13,6 @@ import { HALT } from "../../src/shared/level/halt";
 const box = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, vel?: [number, number]): Box => ({ tag: "furniture", min: [x0, y0, z0], max: [x1, y1, z1], ...(vel ? { vel } : {}) });
 // The halt's belt: 6 m x 0.6 m at 0.25 m, 0.8 m/s west, on a floor.
 const beltMap: GameMap = { ...HOUSE, bounds: { min: [-10, -0.5, -10], max: [10, 6, 10] }, boxes: [box(-10, -0.2, -10, 10, 0, 10), box(-3, 0, -0.3, 3, 0.25, 0.3, [-0.8, 0])] };
-const DT_MS = 100 / 3;
 const R = BODY.hider.radius;
 
 interface Server {
@@ -24,37 +24,39 @@ interface Server {
 }
 
 /**
- * Runs a client walker with an input per frame; uploads every `every` frames (skipping `lost`).
- * `flush`: the client uploads at once on the frame it boards a belt (game.ts sendMove), as the
- * real client does since the review of PR #24.
+ * Runs a client walker at `fps` frames per second with one input per frame. Uploads are decided by
+ * the real client throttle (`Uploader`, 100 ms, only on change), primed by an upload at t = 0, so
+ * the run starts right after a regular upload. `flush` (default on, as the real client since the
+ * review of PR #24): the client uploads at once on the frame it boards a belt. Every upload is
+ * checked with the room's own `checkWalkerMove`; `lost` drops uploads by their number.
  */
-function trace(start: WalkerState, input: (frame: number) => { vx: number; vz?: number; jump?: boolean }, frames: number, opts: { tol?: number; maxSpeed?: number; every?: number; lost?: (upload: number) => boolean; flush?: boolean; map?: GameMap } = {}): { server: Server; client: WalkerState } {
+function trace(start: WalkerState, input: (frame: number) => { vx: number; vz?: number; jump?: boolean }, frames: number, opts: { tol?: number; maxSpeed?: number; fps?: number; lost?: (upload: number) => boolean; flush?: boolean; map?: GameMap } = {}): { server: Server; client: WalkerState } {
   const map = opts.map ?? beltMap;
+  const frameMs = 1000 / (opts.fps ?? 30);
   let s = start;
   const server: Server = { pos: [...start.pos] as Vec3, at: 0, tol: opts.tol ?? MOVE.tolerance, corrections: 0 };
   server.belt = nextBeltState(map, undefined, 0, server.pos, 0, R);
-  const every = opts.every ?? 3;
+  const uploader = new Uploader();
+  uploader.shouldSend(0, moveKey(s.pos, 0, 0, s.posture));
   let upload = 0;
   let carried = !!s.carry;
   for (let f = 1; f <= frames; f++) {
     const i = input(f);
-    s = stepWalker(map, BODY.hider, s, { vx: i.vx, vz: i.vz ?? 0, jump: !!i.jump }, DT_MS / 1000);
-    const boarded = !!s.carry && !carried;
+    s = stepWalker(map, BODY.hider, s, { vx: i.vx, vz: i.vz ?? 0, jump: !!i.jump }, frameMs / 1000);
+    const now = f * frameMs;
+    if ((opts.flush ?? true) && !!s.carry && !carried) uploader.force();
     carried = !!s.carry;
-    if (f % every !== 0 && !(opts.flush && boarded)) continue;
+    if (!uploader.shouldSend(now, moveKey(s.pos, 0, 0, s.posture))) continue;
     upload++;
     if (opts.lost?.(upload)) continue;
-    const now = Math.round(f * DT_MS);
-    const [bx, bz] = beltShift(server.belt, server.at, now);
-    const from: Vec3 = [server.pos[0] + bx, server.pos[1], server.pos[2] + bz];
-    const v = checkMove(map, from, server.at, s.pos, now, { maxSpeed: opts.maxSpeed ?? MOVE.walkSpeed }, server.tol);
+    const v = checkWalkerMove(map, server, s.pos, now, { maxSpeed: opts.maxSpeed ?? MOVE.walkSpeed, r: R });
     if (!v.ok) {
       server.corrections++;
       s = { pos: [...server.pos] as Vec3, vy: 0, posture: Posture.standing, onGround: true };
       server.at = now;
       continue;
     }
-    server.belt = nextBeltState(map, server.belt, server.at, s.pos, now, R);
+    server.belt = v.belt;
     server.pos = [...s.pos] as Vec3;
     server.at = now;
     server.tol = v.budget;
@@ -138,5 +140,36 @@ describe("belt credit on the server", () => {
     // Without the flush the server never saw the walker on the belt: the crossing earns no credit
     // and the move is corrected (the no-credit rule for unseen crossings is kept).
     expect(run(false).server.corrections).toBeGreaterThan(0);
+  });
+
+  for (const fps of [30, 60, 120]) {
+    it(`accepts boarding right after a regular upload and jumping on frame 3 at ${fps} Hz with depleted tolerance (re-review of PR #24)`, () => {
+      // Astra's cases: from the floor just east of the belt's top on the compiled tier S, run west at
+      // full speed; the boarding upload comes a frame after the regular one.
+      const halt = compileLevel(HALT, "S");
+      for (const x of [16.65, 16.67, 16.68]) {
+        const r = trace(at(x, 0, 13.2), (f) => ({ vx: -MOVE.walkSpeed, jump: f === 3 }), fps, { fps, tol: 0.01, map: halt });
+        expect(r.server.corrections, `x ${x}`).toBe(0);
+      }
+    });
+
+    it(`gives no credit for belt speed off the belt at ${fps} Hz`, () => {
+      expect(trace(at(0, 0, 3), () => ({ vx: -(MOVE.walkSpeed + 0.8) }), fps, { fps }).server.corrections).toBeGreaterThan(0);
+    });
+  }
+
+  it("does not let a step-up excuse a rise beyond one step", () => {
+    // A 0.6 m rise onto a standing surface within 10 ms is still a vertical violation.
+    const steps: GameMap = { ...beltMap, boxes: [...beltMap.boxes, box(4, 0, -1, 5, 0.6, 1)] };
+    const v = checkWalkerMove(steps, { pos: [3.7, 0, 0], at: 0, tol: 0.01 }, [4.2, 0.6, 0], 10, { maxSpeed: MOVE.walkSpeed, r: R });
+    expect(v.ok).toBe(false);
+  });
+
+  it("starts credit at the release of a hold", () => {
+    // Held for 4 s with no upload: a 1.5 m move 1 ms after release is not covered by held time.
+    const v = checkWalkerMove(beltMap, { pos: [0, 0, 3], at: 0, tol: MOVE.tolerance }, [1.5, 0, 3], 4001, { maxSpeed: MOVE.walkSpeed, r: R, heldUntil: 4000 });
+    expect(v.ok).toBe(false);
+    const ok = checkWalkerMove(beltMap, { pos: [0, 0, 3], at: 0, tol: MOVE.tolerance }, [0.4, 0, 3], 4100, { maxSpeed: MOVE.walkSpeed, r: R, heldUntil: 4000 });
+    expect(ok.ok).toBe(true);
   });
 });

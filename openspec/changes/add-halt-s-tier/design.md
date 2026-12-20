@@ -213,6 +213,17 @@ It writes only its known outputs. Other files in `maps/` are never touched.
     launch velocity lasts until landing.
   - **No credit** if the state at its start was `off`, which includes boarding. Boarding loses at
     most one interval: 0.8 m/s × 100 ms (the upload interval) = 8 cm, within the 0.3 m tolerance.
+  - **The step-up allowance.** A move that ends standing on a surface at most one step-up (0.3 m)
+    above the previous position is allowed that rise whatever the interval. The physics lifts a
+    walker onto a step in one frame, and a boarding upload can come 8 ms after the previous one
+    at 120 Hz. Re-review of PR #24: at 60 and 120 Hz with the tolerance used up, the 0.25 m step
+    onto the belt failed the vertical speed check. Airborne movement keeps its bounds, and a
+    larger rise is still a violation.
+  - **Credit starts at release.** Credit for an interval starts at the later of the previous
+    accepted time and the end of a trap hold, even when no upload came during the hold (a still
+    client sends nothing). Re-review of PR #24.
+  - **One check.** The room and the tests run one shared function (`checkWalkerMove`): belt
+    credit, the step-up allowance, the hold clamp and the next belt state.
   - **The boarding upload.** The client uploads its position at once on the frame it boards a
     belt, outside the regular 100 ms cadence. The server therefore sees the walker `on` before a
     jump can carry it onward unseen. Review of PR #24: boarding from the floor and jumping before
@@ -241,13 +252,17 @@ It writes only its known outputs. Other files in `maps/` are never touched.
   - Each advance moves the walker's accepted position and its time (`prev`, `prevAt`) to the
     advanced point, so no interval is credited twice.
   - **Reconciling the resume.** When the carrying starts and when it ends, the rider gets a
-    `belt` correction. Until the client's first upload after that correction (marked `resync`;
-    the client sends it at once) or for 1 s at most, the server ignores uploads. These were sent
-    before the correction and would otherwise undo the advance within the tolerance.
+    `belt` correction with an id (`ack`). Until the client's upload answering the latest correction
+    (marked `resync` with that `ack`; the client sends it at once) or for 1 s at most, the server
+    ignores uploads. Those uploads were sent before the correction and would otherwise undo the
+    advance within the tolerance. An answer to an older correction is as stale as any other.
+    Re-review of PR #24: the answer to the first correction restored the belt position after the
+    second had put the rider on the floor. Old clients that send no `ack` wait out the 1 s.
   - Snapshots, the net and line of sight use the advanced position.
 - **Items and traps.**
-  - Cheese dropped on the belt rides it the same way, and rests on the floor 0.3 m past the west
-    end.
+  - Cheese dropped on the belt is placed at once on the floor 0.3 m past the west end, where the
+    belt would leave it. It sends one drop event and no per-tick cheese traffic, so there is no
+    visible ride.
   - Mousetraps cannot be placed on the belt.
   - A trap never holds a rider: a walker the server holds as `on` or `launched`, or whose position
     is on a belt, does not trigger a trap even within its reach. Review of PR #24: a floor trap

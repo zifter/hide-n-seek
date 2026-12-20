@@ -13,7 +13,7 @@ import { disguiseOverlaps, disguiseSamples, settleCharges, settleDisguises, tryD
 import { dedupeName, hasRoomFor, isValidColor, sanitizeName, takenColors } from "../shared/identity";
 import { capsuleSamples, firstHitFraction, netOrigin, sweep, type SweepTarget } from "../shared/los";
 import { HOUSE, type GameMap, type Vec3 } from "../shared/map";
-import { BELT_IDLE_MS, BELT_SYNC_MS, IDLE_STEP_MS, beltBoxAt, beltRestPoint, beltShift, checkMove, nextBeltState, walkerMaxSpeed } from "../shared/movement";
+import { BELT_IDLE_MS, BELT_SYNC_MS, IDLE_STEP_MS, beltBoxAt, beltRestPoint, checkMove, checkWalkerMove, nextBeltState, walkerMaxSpeed, type BeltState } from "../shared/movement";
 import { bodyHeight, forward, stepWalker, type WalkerState } from "../shared/physics";
 import { fitPose, normalizePosture } from "../shared/pose";
 import { activeObjects, tryPrank } from "../shared/prank";
@@ -860,9 +860,12 @@ export class RoomEngine {
     }
     // After the server carried an idle rider and corrected it, uploads already in flight are stale:
     // wait for the client's first upload after the correction (marked resync), at most 1 s.
+    // Only the answer to the latest belt correction (its ack) ends the wait: an answer to an older
+    // one is as stale as any upload in flight (review of PR #24).
     if (prev.syncUntil !== undefined) {
-      if (now < prev.syncUntil && !msg.resync) return;
+      if (now < prev.syncUntil && !(msg.resync && msg.ack === prev.syncAck)) return;
       delete prev.syncUntil;
+      delete prev.syncAck;
     }
     const held = (this.vol.heldUntil[id] ?? 0) > now;
     if (held) {
@@ -878,6 +881,7 @@ export class RoomEngine {
     const carrying = role === "hider" && !!carriedBy(this.vol.pieces, id);
     let posture = msg.posture;
     let budget: number;
+    let belt: BeltState | undefined;
     if (role === "ghost") {
       const v = checkMove(this.map, prev.pos, prev.at, msg.p, now, { maxSpeed: MOVE.ghostSpeed, flying: true }, prev.tol ?? MOVE.tolerance);
       if (!v.ok) return correct(v.reason);
@@ -886,16 +890,13 @@ export class RoomEngine {
       if ((disguised || carrying) && msg.p[1] > prev.pos[1] + MOVE.stepUp + 0.05 && posture === Posture.airborne) return correct("no_jump");
       if (disguised) posture = Posture.standing;
       const maxSpeed = walkerMaxSpeed({ disguised, carrying, held: false });
-      // A belt's motion is credited from the belt state of the previous accepted position only.
-      const [bx, bz] = beltShift(prev.belt, prev.at, now);
-      const from: Vec3 = bx || bz ? [prev.pos[0] + bx, prev.pos[1], prev.pos[2] + bz] : prev.pos;
-      const v = checkMove(this.map, from, prev.at, msg.p, now, { maxSpeed }, prev.tol ?? MOVE.tolerance);
+      const v = checkWalkerMove(this.map, prev, msg.p, now, { maxSpeed, r: (role === "seeker" ? BODY.seeker : BODY.hider).radius, heldUntil: this.vol.heldUntil[id] });
       if (!v.ok) return correct(v.reason);
       if (disguised && h?.disguise && disguiseOverlaps(this.map, h.disguise.prop, msg.p, h.disguise.yaw, this.otherDisguises(id))) return correct("overlap");
       budget = v.budget;
+      belt = v.belt;
     }
     const from = prev.pos;
-    const belt = role === "ghost" ? undefined : nextBeltState(this.map, prev.belt, prev.at, msg.p, now, (role === "seeker" ? BODY.seeker : BODY.hider).radius);
     this.vol.pos[id] = { pos: [msg.p[0], msg.p[1], msg.p[2]], yaw: msg.yaw, pitch: msg.pitch, posture, at: now, prevPosture: prev.posture, tol: budget, ...(belt ? { belt } : {}) };
     if (role !== "hider") return;
     const t = this.vol.takes[id];
@@ -939,7 +940,8 @@ export class RoomEngine {
       }
       if (started || !belt) {
         ps.syncUntil = now + BELT_SYNC_MS;
-        this.send(id, { v: 2, t: "correction", p: r3v(ps.pos), yaw: ps.yaw, posture: ps.posture, reason: "belt" });
+        ps.syncAck = ++this.vol.seq;
+        this.send(id, { v: 2, t: "correction", p: r3v(ps.pos), yaw: ps.yaw, posture: ps.posture, reason: "belt", ack: ps.syncAck });
       }
     }
   }

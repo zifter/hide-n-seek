@@ -17,8 +17,10 @@ export interface PosState {
   belt?: BeltState;
   /** The server is carrying this walker along a belt (no upload since): advance every tick. */
   idle?: true;
-  /** After a "belt" correction: uploads before this time are ignored unless marked resync. */
+  /** After a "belt" correction: uploads before this time are ignored unless they answer it. */
   syncUntil?: number;
+  /** The id of the latest "belt" correction; only a resync upload with this ack answers it. */
+  syncAck?: number;
 }
 
 export type PieceState = "home" | "carried" | "dropped" | "delivered";

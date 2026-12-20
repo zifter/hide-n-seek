@@ -8,6 +8,12 @@ export interface MoveLimits {
   maxSpeed: number;
   /** Ghosts fly: vertical movement is limited by the ghost speed too. */
   flying?: boolean;
+  /**
+   * The new position stands on a surface at most one step-up above the old one: the physics lifts
+   * a walker onto it in a single frame, so the vertical allowance covers the step whatever the
+   * interval (a boarding upload can come 8 ms after the previous one; review of PR #24).
+   */
+  stepUp?: boolean;
 }
 
 export type MoveVerdict = { ok: true; budget: number } | { ok: false; reason: "speed" | "bounds" | "vertical" | "frozen" };
@@ -44,7 +50,7 @@ export function checkMove(
   } else {
     allowed = limits.maxSpeed * credit;
     moved = horizontal;
-    excessV = Math.max(0, Math.abs(next[1] - prev[1]) - MOVE.maxVerticalSpeed * credit);
+    excessV = Math.max(0, Math.abs(next[1] - prev[1]) - Math.max(MOVE.maxVerticalSpeed * credit, limits.stepUp ? MOVE.stepUp + 0.01 : 0));
     if (excessV > budget) return { ok: false, reason: "vertical" };
   }
   const excess = Math.max(0, moved - allowed) + excessV;
@@ -153,4 +159,33 @@ export function beltRestPoint(map: BoxSource, pos: Vec3, r = 0): Vec3 | null {
   if (Math.abs(vx) >= Math.abs(vz)) out[0] = vx < 0 ? b.min[0] - gap : b.max[0] + gap;
   else out[2] = vz < 0 ? b.min[2] - gap : b.max[2] + gap;
   return out;
+}
+
+/** The server's accepted state of a walker, as far as the movement check needs it. */
+export interface WalkerTrack {
+  pos: Vec3;
+  at: number;
+  tol?: number;
+  belt?: BeltState;
+}
+
+export type WalkerVerdict = { ok: true; budget: number; belt: BeltState | undefined } | Extract<MoveVerdict, { ok: false }>;
+
+/**
+ * The movement check for a walking player (the room and the tests run this one function):
+ * - credit starts at the later of the previous accepted time and the end of a trap hold, so held
+ *   time earns nothing even when no upload came during the hold;
+ * - a belt's motion is credited from the belt state of the previous accepted position;
+ * - a step up onto a surface within one step-up is allowed whatever the interval;
+ * - the result carries the belt state of the new position.
+ */
+export function checkWalkerMove(map: Pick<GameMap, "bounds"> & BoxSource, prev: WalkerTrack, next: Vec3, now: number, opts: { maxSpeed: number; r: number; heldUntil?: number }): WalkerVerdict {
+  const since = opts.heldUntil !== undefined && opts.heldUntil > prev.at ? Math.min(opts.heldUntil, now) : prev.at;
+  const [bx, bz] = beltShift(prev.belt, since, now);
+  const from: Vec3 = bx || bz ? [prev.pos[0] + bx, prev.pos[1], prev.pos[2] + bz] : prev.pos;
+  const rise = next[1] - prev.pos[1];
+  const stepUp = rise > 0 && rise <= MOVE.stepUp + 0.01 && standsOnSomething(map, next, opts.r);
+  const v = checkMove(map, from, since, next, now, { maxSpeed: opts.maxSpeed, stepUp }, prev.tol ?? MOVE.tolerance);
+  if (!v.ok) return v;
+  return { ok: true, budget: v.budget, belt: nextBeltState(map, prev.belt, since, next, now, opts.r) };
 }

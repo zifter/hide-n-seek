@@ -13,6 +13,9 @@ describe("protocol v1 guards", () => {
     // 1 was "crouching" in protocol v1 (before remove-crouch): v2 never carries it.
     expect(p({ v: 2, t: "move", p: [1, 2, 3], yaw: 0.1, pitch: 0, posture: 1 })).toEqual({ ok: false, error: "malformed" });
     expect(p({ v: 2, t: "move", p: [1, 2, 3], yaw: 0.1, pitch: 0, posture: 0, resync: true })).toMatchObject({ ok: true, msg: { resync: true } });
+    // The answer to a belt correction carries its id (add-halt-s-tier D6); only non-negative integers.
+    expect(p({ v: 2, t: "move", p: [1, 2, 3], yaw: 0, pitch: 0, posture: 0, resync: true, ack: 7 })).toMatchObject({ ok: true, msg: { resync: true, ack: 7 } });
+    for (const ack of [-1, 1.5, "7", null]) expect((p({ v: 2, t: "move", p: [1, 2, 3], yaw: 0, pitch: 0, posture: 0, resync: true, ack }) as { msg?: { ack?: unknown } }).msg?.ack).toBeUndefined();
     for (const t of ["start", "nextRound", "toLobby", "disguise", "undisguise", "prank", "takeCancel", "takeCommit", "dropCheese"]) {
       expect(p({ v: 2, t }).ok, t).toBe(true);
     }

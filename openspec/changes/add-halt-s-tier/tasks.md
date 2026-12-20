@@ -18,6 +18,8 @@ Phase 2 of 5. Needs `add-map-choice` (phase 1). The concept and sketches are don
 
 - [x] 1.5 Review of PR #24 at 73ab059: the boarding upload (a jump between uploads after boarding is no longer rejected), footprint support on the belt for the client and the server (no stranding on the west lip; idle riders walked by the shared walker), the `belt` correction and resync gate (a stale upload cannot undo an idle advance), no trap holds on riders and no credit for held time, and the 10-player spawn test on a forced tier S; verify `test/shared/belt.test.ts`, `test/shared/belt-check.test.ts`, `test/engine/halt.test.ts`
 
+- [x] 1.6 Re-review of PR #24 at 3dd7c87: the step-up allowance (boarding right after a regular upload at 60 and 120 Hz with the tolerance used up), correction ids (`ack`) so only the answer to the latest belt correction ends the wait, and credit starting at the release of a silent hold, all in the shared `checkWalkerMove`; verify `test/shared/belt-check.test.ts` (30, 60 and 120 Hz through the real `Uploader`) and `test/engine/halt.test.ts`
+
 ## 2. Tier S blockout
 
 - [x] 2.1 `src/shared/level/halt.ts` tier S (zones, instances, 27 spots with the shelf's crate steps, 4 cheese, 2 holes, 12 hider spawns in two zones, nav graph, props), registered private; verify `npm run level:check -- --level halt --tiers S` green within the targets, twelve distinct hider spawns that each stand and get one hider each in a 10-player stress roster, and an eastbound cat path on each belt walkway in the compiled free space, with `stepWalker`, with bot navigation and with touch steering in phone emulation

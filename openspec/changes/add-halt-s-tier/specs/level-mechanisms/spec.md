@@ -35,7 +35,7 @@ A belt SHALL show its direction.
 
 #### Scenario: Cheese dropped on the belt
 - **WHEN** a carrier drops cheese on the belt
-- **THEN** the cheese rides to the belt's west end and rests on the floor beyond it
+- **THEN** the cheese appears at once on the floor just past the belt's west end, where the belt would leave it
 
 ### Requirement: No mechanism is ever required
 Every tier of a map SHALL meet the seeker's spare-time target and the carry-distance rule, and
