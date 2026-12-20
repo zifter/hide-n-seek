@@ -55,7 +55,7 @@
   `seeker-tagging`, `realtime-sync`). Verify: Workers Vitest tests of a round to the end both ways.
 - [ ] 5.3 Client net: snapshots, interpolation, local prediction with `step()`. Verify: two browsers
   see each other move smoothly; a catch shows on both.
-- [x] 5.4 Caught mice become free-flying ghosts (no pranks yet). Verify: by hand.
+- [ ] 5.4 Caught mice become free-flying ghosts (no pranks yet). Verify: by hand.
 
 ## 6. Bots and solo
 
