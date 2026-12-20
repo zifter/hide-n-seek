@@ -114,6 +114,8 @@ jobs:
         run: npm ci
       - name: Browsers
         run: npx playwright install --with-deps chromium webkit
+      - name: Production build (the loading-screen spec runs the built HTML and bundle)
+        run: npx vite build
       - name: UI browser tests
         run: npm run test:ui
       - name: Upload the report on failure

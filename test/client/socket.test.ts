@@ -66,7 +66,7 @@ describe("GameSocket", () => {
     session.setTicket("ABCD", "tkt");
     gs.start({ name: "Masha", color: 2 });
     sockets[0]!.open();
-    expect(sockets[0]!.sent[0]).toEqual({ v: 2, t: "join", name: "Masha", color: 2, ticket: "tkt" });
+    expect(sockets[0]!.sent[0]).toEqual({ v: 2, t: "join", name: "Masha", color: 2, ticket: "tkt", build: "dev" });
     sockets[0]!.recv(welcome("secret"));
     expect(session.token("ABCD")).toBe("secret");
     expect(session.ticket("ABCD")).toBeNull();
@@ -77,7 +77,7 @@ describe("GameSocket", () => {
     const { gs, sockets } = setup("tok");
     gs.start({ name: "Masha", color: 2 });
     sockets[0]!.open();
-    expect(sockets[0]!.sent[0]).toEqual({ v: 2, t: "rejoin", token: "tok" });
+    expect(sockets[0]!.sent[0]).toEqual({ v: 2, t: "rejoin", token: "tok", build: "dev" });
   });
 
   it("reconnects with backoff using the token, shows reconnecting, hides it after the welcome", () => {
@@ -90,7 +90,7 @@ describe("GameSocket", () => {
     advance(BACKOFF_MS[0]!);
     expect(sockets).toHaveLength(2);
     sockets[1]!.open();
-    expect(sockets[1]!.sent[0]).toEqual({ v: 2, t: "rejoin", token: "tok" });
+    expect(sockets[1]!.sent[0]).toEqual({ v: 2, t: "rejoin", token: "tok", build: "dev" });
     sockets[1]!.recv(welcome(""));
     expect(states).toEqual(["open", "reconnecting", "open"]);
   });
@@ -119,7 +119,7 @@ describe("GameSocket", () => {
     expect(sockets).toHaveLength(1);
     gs.playHere();
     sockets[1]!.open();
-    expect(sockets[1]!.sent[0]).toEqual({ v: 2, t: "rejoin", token: "tok" });
+    expect(sockets[1]!.sent[0]).toEqual({ v: 2, t: "rejoin", token: "tok", build: "dev" });
   });
 
   it("4002 asks for a reload; an expired slot forgets the token", () => {
@@ -169,5 +169,18 @@ describe("clock and upload throttle", () => {
     let sent = 0;
     for (let t = 1000; t < 2000; t += 16) if (u.shouldSend(t, moveKey([t / 1000, 0, 0], 0, 0, 0))) sent++;
     expect(sent).toBeLessThanOrEqual(10);
+  });
+});
+
+describe("join retry carries the build (build-version-refresh)", () => {
+  it("a retried join on the still-open socket (after color_taken) sends the same payload with the build", () => {
+    const { gs, sockets, session } = setup();
+    session.setTicket("ABCD", "tkt");
+    gs.start({ name: "Masha", color: 2 });
+    sockets[0]!.open();
+    sockets[0]!.recv({ v: 2, t: "error", code: "color_taken" } as ServerMsg);
+    gs.retryJoin({ name: "Masha", color: 4 });
+    expect(sockets).toHaveLength(1);
+    expect(sockets[0]!.sent.at(-1)).toEqual({ v: 2, t: "join", name: "Masha", color: 4, ticket: "tkt", build: "dev" });
   });
 });
