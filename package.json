@@ -12,6 +12,7 @@
     "config": "node scripts/render-wrangler.mjs",
     "config:check": "node scripts/render-wrangler.mjs --check",
     "tunnel": "node scripts/tunnel.mjs",
-    "spec": "npx -y @fission-ai/openspec@2 validate --all --strict"
+    "spec": "npx -y @fission-ai/openspec@2 validate --all --strict",
+    "assets:check": "node scripts/check-assets.mjs"
   }
 }
