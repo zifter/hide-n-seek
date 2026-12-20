@@ -87,7 +87,8 @@ player's screen:
   enters the percept.
 
 **3. It is anonymous.** A percept contains **observations**, not player ids: `{ track, kind, pos,
-posture, carrying, lastSeenAt }` where `kind` is `mouse`, `prop`, `seeker`, `crumb` or `cheese`.
+posture, carrying, lastSeenAt }` where `kind` is `mouse`, `prop`, `seeker`, `crumb` or `cheese`; a
+seeker observation also carries its facing (`yaw`), which a human sees on screen.
 `track` is a local number that the percept builder assigns by nearest-neighbour matching between
 frames (max 1 m jump). The builder drops a track after 0.5 s out of view, so a mouse that leaves view
 and comes back gets a new track. Brains import only percept types. A lint rule (an import
@@ -149,8 +150,8 @@ players L (attic round) and LG (garden round), which alternate by round number. 
 the tier does not open, and moves whose `gate` names such a zone class, do not exist for bots that
 round.
 
-Seeking times: `redesign-house-level` proposes 120 s for 2-4 players, 150 s for 6 and 200 s for 9
-(the other counts unchanged), approved by the owner on 2026-12-19. Bots and their tests take the
+Seeking times: one time per house size, 120 s for S (2-5 players), 150 s for M (6-8) and 200 s
+for L and LG (9-10), approved by the owner on 2026-12-19 (`redesign-house-level` D4). Bots and their tests take the
 seeking time from the shared table for the round's player count and never hard-code it.
 
 | Field | Check |
@@ -277,8 +278,10 @@ orders, and exact ties) and check that the result does not depend on when the ad
 ### D9. Seeker choice with bots
 `RoomState.seekerMode`: `rotate` (default), `me` (the host always seeks), `notMe` (the host never
 seeks). In `rotate`, bots join the rotation after the humans only when `botsSeek` is on (host
-toggle, default off; solo "take turns" sets it on). In `notMe`, the seeker rotates among the other
-players. Late-join and grace rules are unchanged.
+toggle, default off; solo "take turns" and solo "mouse" set it on). In `notMe`, the seeker rotates
+among the other humans, and among the bots too only when `botsSeek` is on; with nobody else
+allowed, the host seeks. A bot never seeks while `botsSeek` is off, in any mode (owner decision:
+bots do not seek with friends by default). Late-join and grace rules are unchanged.
 
 ### D10. Determinism and replay
 - Each bot has an RNG seeded from `(roomCode, roundCounter, botId)`; the percept builder uses no
@@ -360,6 +363,58 @@ numbers for the estimate. Its contents, in order:
 The kitchen pilot is task group 1 in all three changes (`redesign-house-level` for the level data,
 compiler and validator core; this change for bots; `rich-house-art` for the art), and they share
 one gate. The rest of this change is gated on reviewing the pilot and its numbers.
+
+### D14. Groups 2-6: interfaces and decisions made during implementation
+**Client interface** (for `redesign-game-ui` G2; `src/shared/protocol.ts`):
+- client messages `setBots { count?, difficulty? }` (at least one field), `setSeekerMode { mode:
+  rotate | me | notMe, botsSeek? }` and `nextRound { settings?: { bots?, difficulty?, seekerMode?,
+  botsSeek? } }`; the solo body of `POST /api/rooms` takes `role: seeker | mouse | turns`;
+- `RoomView.bots` (`BotsView`): `available` (flag and validated level), `solo`, `count`, `max` (bots
+  the room can hold now: 10 places minus humans, waiting humans and an unused host ticket), `difficulty`,
+  `seekerMode`, `botsSeek`, `reservations` (0-3; while above 0, bots cannot be added) and `readyAt`
+  (the next accepted bot setting, server clock);
+- `PlayerInfo.leaving` (a bot a waiting human reserved; it leaves at the round end) and
+  `PlayerInfo.waiting` (that human); the bot leave notice is `left` with `params.bot` = the bot's
+  name key, so clients show the localized name;
+- error codes `rate_limited` (with `retryAt` when known), `bots_unavailable`, `bots_reserved` and
+  `settings_invalid` (a `nextRound` rejected as a whole; `params.reason` names the cause);
+- the room lookup's `takenColors` lists human-held colors only (D11).
+
+**Decisions:**
+- With `BOTS_ENABLED` on and the level contract passing, every new room (also "Play with friends")
+  plays the bot level, so the host can add bots; with the flag off, rooms are unchanged.
+- Throttle state (the 2 s interval and the roster changes per minute) lives in the room's memory:
+  a restart forgets it, which can only allow one more request.
+- Bots that change state in one tick commit together, so with bots a round can take fewer state
+  writes than the same actions by humans (each human message commits alone). The cost test checks
+  "no more than humans" per storage key and equal checkpoint counts.
+- A prank's target is drawn from the round seed, the ghost and the time, not the room RNG, so the
+  same prank message gives the same result in a replay or a twin room (D10).
+- Seekers act as a human with a mouse would: the bot camera has a pitch (sent in its `move`
+  messages) and tilts toward what it checks or chases; a high hiding spot is checked with a jump and
+  a swing on the way up; a chase that misses gets closer before the next swing.
+- Search style per difficulty, beside the D6 table: the chance to sweep the net at a checked spot
+  (easy 45%, normal 80%, hard 100%), how long the seeker lingers there (2.0 / 1.1 / 0.7 s) and the
+  search order (obvious spots first, any, clever spots first). Mice reset their calm time and flee
+  only when the seeker is close and looking or coming their way (its facing and its own movement),
+  never because they themselves walk toward it.
+- Review fixes (Astra, at 84e02c3): every round end, the cold abort included, removes reserved
+  bots, and a round start drops stale reservations and the newest bots above 10 active players; a
+  waiting human's grace expiry releases the reservation only while the round is still running (in a
+  delayed batch where the round ended first, the bot leaves at that end); wobble checks use the
+  disguise's current snapshot position and only inside the window; with bots off, every bot
+  setting is refused, restored bots stay still and leave at the round end; `max` counts waiting
+  humans; golden runs pin the exact intent trace as well as the final state.
+- Bot intents are canonical at dispatch (positions to 0.1 mm, angles to 0.1 mrad, like a rounded
+  client upload), so the recorded trace and its golden pin are the exact messages the room got; a
+  change of 0.1 mm or 0.1 mrad in any one intent fails the pin.
+- When the driver cannot reach a goal (no path within the expansion cap, or stuck twice on the way),
+  it tells the brain, which picks another known goal (D5 fallback).
+- Ghost bots float 1.6 m above the floor near objects close to the seeker, keep more than 1 m from
+  every mouse and prop they see, and prank when their own cooldown is over.
+- The difficulty-ordering brain test needs a level with several rooms: on the one-room kitchen pilot
+  every seeker finds every still mouse; it runs on the largest shipped bot level as soon as one with
+  three or more zones ships (the ground-floor slice of `redesign-house-level`).
 
 ## Risks / Trade-offs
 

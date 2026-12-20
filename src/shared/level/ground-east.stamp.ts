@@ -5,5 +5,5 @@ export const GROUND_EAST_STAMP: ContractStamp = {
   contract: 1,
   level: "25cd34ef84ef4f3ee98f6c4be1289991799775900f60647b92f27acefcb3fc1a",
   physics: "5bd23a7a2c20d4433a887e17ca12e6b09f960d413be4ab8dd0ee1f6684be7793",
-  sources: "87c4562be201895788f4429c972a7295c89f458d2286b4b68f147dfb91e02e01"
+  sources: "bd111e61d384e51e7d57fcfcc92615aece8b9603edf7ba008ad1a9c7f418947f"
 };

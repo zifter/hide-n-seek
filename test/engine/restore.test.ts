@@ -156,7 +156,7 @@ describe("cold restart from stored state in each phase", () => {
     const r = new Harness();
     r.startWith(["a", "b"]);
     r.toSeeking();
-    r.advanceBy(100_000);
+    r.advanceBy(120_000);
     expect(r.s.phase).toBe("results");
     r.t += 1000;
     r.e.restore(structuredClone(r.e.state!), null, new Map(), r.t);

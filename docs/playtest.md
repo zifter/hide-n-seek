@@ -168,3 +168,33 @@ seeker on desktop and one of each on a phone (touch controls), and note:
 | Carrying cheese from the hearth, the kitchen table and the counter to the sunroom hole (16.8-27.6 m) | | | |
 | Mouse-only crack between the kitchen and the living room found and used | | | |
 | The seeker spawn in the hall feels central (all rooms within about 15 s) | | | |
+
+## Solo play with bots (add-solo-bots 5.3)
+
+Dev server with bots on (`BOTS_ENABLED=1`, `DEV_TOOLS=1` in `.dev.vars`), on desktop and on a phone
+(touch controls), in Russian and in English. Open the console and run `__nooks.botDebug(true)` to
+see each bot's role, state, path and what it sees (dev builds only).
+
+1. **Play solo** as the mouse, 5 bots, at each difficulty (easy, normal, hard), one round each:
+   - fairness: the cat never walks straight to you through walls, never reacts to a prank or a
+     hider it could not see, and a still mouse in a clever spot survives an easy cat more often than
+     a hard one;
+   - the cat checks hiding spots, jumps to check high ones, chases what it sees and misses now and
+     then (more on easy);
+   - stuck bots: any bot that stands still for more than 10 s outside its hiding spot, walks into a
+     wall, or jitters in place (note where, with the debug overlay on);
+   - after you are caught: ghost bots float near the cat and prank, never hover on a hiding mouse.
+2. **Play solo** as the cat, 5 and 9 bots, each difficulty:
+   - mice spread to different spots, disguise at prop clusters, flee when you come close looking
+     their way, and try cheese runs when you look away or are far; a carrier drops the cheese when
+     you rush at it;
+   - hard mice are harder to find than easy ones; note the round outcomes.
+3. **Take turns** with 3 bots for four rounds: you and each bot seek once.
+4. **Change settings** on the results screen: switch to hard; the next round starts at once with
+   hard bots and the scores carry over.
+5. **Friends**: a friend opens the solo link with 5 bots (all bots stay), then with 9 bots (the
+   newest bot leaves, its leave notice shows); a friend who joins mid-round watches and plays the
+   next round in a bot's place.
+6. **Host controls** in the lobby and on the results screen: bots −/+, difficulty, who seeks, bots
+   seek too; a quick double tap is rejected politely ("too fast").
+7. Fun per difficulty (1-5) for both roles, with notes. Record the results in the PR.

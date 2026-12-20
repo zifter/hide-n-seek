@@ -49,8 +49,8 @@ met by bot players that run inside the room server and follow the same rules as 
   gated on it.
 - **Tiers**: bots play on the level compiled for the round's tier (S 2-5, M 6-8, and for 9-10
   players L and LG alternating), using only the zones and moves open in it. Seeking times come from
-  the shared table, including the proposed 120 s at 2-4, 150 s at 6 and 200 s at 9 players if the
-  owner approves them.
+  the shared table: 120 s for S (2-5 players), 150 s for M (6-8) and 200 s for L/LG (9-10); the
+  owner approved them on 2026-12-19.
 - UI: bot badge and localized bot names, solo panel and lobby bot controls (RU/EN).
 
 ## Capabilities

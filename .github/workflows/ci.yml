@@ -44,6 +44,8 @@ jobs:
         run: npm test
       - name: Build
         run: npm run build
+      - name: Dev-only bot tools absent from the client bundle (add-solo-bots 5.2)
+        run: "! grep -rlE --include='*.js' --include='*.html' 'api/dev/(bots|timings)|data-bot-debug|botDebug' dist/client"
       - name: Download size budget
         run: npm run size:check -- --no-build
       - name: Deploy dry run (rendered config, no Cloudflare credentials needed)

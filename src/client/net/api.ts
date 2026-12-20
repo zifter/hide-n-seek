@@ -9,7 +9,7 @@ export interface LookupResult {
 }
 
 export interface SoloRequest {
-  role: "seeker" | "mouse";
+  role: "seeker" | "mouse" | "turns";
   bots: number;
   difficulty?: "easy" | "normal" | "hard";
 }
