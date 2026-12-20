@@ -3,7 +3,7 @@ import type { ContractStamp } from "./hash";
 
 export const HALT_STAMP: ContractStamp = {
   contract: 1,
-  level: "9a64404d060a47cc39880fe226c7682e00ea4a44dbbde792eb56cc5b95873a2c",
+  level: "3becb349916e7fb20cb104902d672ac63dbf9fce96bc0b9c224b2c66e62df220",
   physics: "5bd23a7a2c20d4433a887e17ca12e6b09f960d413be4ab8dd0ee1f6684be7793",
-  sources: "573dd4d303e7376ca3607ba9fca1a154cab78ec59252526c2c793ae3da7db3dc"
+  sources: "7ae1f502248ab9a4bfab58dc81ae8e0cb052794323eddea7cdb9e90b94fcef42"
 };
