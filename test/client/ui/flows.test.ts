@@ -50,11 +50,11 @@ describe("connection cards (D4.21)", () => {
     expect(root.className).toBe("conn toast");
     expect(root.getAttribute("role")).toBe("status");
     renderConn(root, "replaced", h);
-    expect(root.textContent).toContain("Шоу открыто в другой вкладке");
+    expect(root.textContent).toContain("Игра открыта в другой вкладке");
     (root.querySelector("button.primary") as HTMLButtonElement).click();
     expect(h.playHere).toHaveBeenCalled();
     renderConn(root, "failed", h);
-    expect([...root.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Попробовать снова", "На главную"]);
+    expect([...root.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Попробовать снова", "На главный экран"]);
     renderConn(root, "open", h);
     expect(root.hidden).toBe(true);
   });
@@ -67,7 +67,7 @@ describe("rejoin and expired seats (D4.21)", () => {
     const app = new App(document.getElementById("app")!);
     app.route();
     await flush();
-    expect(document.querySelector(".rejoin")!.textContent).toContain("Возвращаемся в эфир…");
+    expect(document.querySelector(".rejoin")!.textContent).toContain("Возвращаемся в комнату…");
     expect(document.querySelector(".join-form")).toBeNull();
     app.current?.destroy();
   });
@@ -92,13 +92,13 @@ describe("rejoin and expired seats (D4.21)", () => {
     await flush();
     window.dispatchEvent(new PopStateEvent("popstate", { state: null }));
     await flush();
-    expect(document.querySelector(".pause")!.textContent).toContain("Точно уйти?");
+    expect(document.querySelector(".pause")!.textContent).toContain("Покинуть комнату?");
     expect(app.current).not.toBeNull();
     expect(location.pathname).toBe("/KRQV");
     app.current?.destroy();
   });
 
   it("the rejoin card names the room", () => {
-    expect(rejoinCard("KRQV").textContent).toContain("Студия KRQV");
+    expect(rejoinCard("KRQV").textContent).toContain("Комната KRQV");
   });
 });

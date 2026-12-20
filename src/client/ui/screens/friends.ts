@@ -1,4 +1,4 @@
-// «В эфир с друзьями» (redesign-game-ui D4.4): create a room, or join by a 4-letter code typed into
+// «Играть с друзьями» (redesign-game-ui D4.4): create a room, or join by a 4-letter code typed into
 // four tiles. Pasting a code or a whole room link fills all four. Letters outside the code alphabet
 // are rejected with a shake and a hint.
 import { ROOM } from "../../../shared/constants";
@@ -7,7 +7,7 @@ import { onLangChange, t } from "../../i18n";
 import { clear, h } from "../dom";
 import { play } from "../motion";
 import type { Screen } from "../router";
-import { iconButton, roundButton } from "./common";
+import { roundButton } from "./common";
 
 export interface FriendsHandlers {
   create(): Promise<string | null>;
@@ -42,7 +42,7 @@ export function friendsScreen(handlers: FriendsHandlers): Screen {
     tiles.length = 0;
     const row = h("div", { class: "tiles", role: "group", "aria-label": t("start.joinByCode") });
     for (let i = 0; i < ROOM.codeLength; i++) {
-      const inp = h("input", { class: "tile", maxlength: 1, value: letters[i], autocomplete: "off", autocapitalize: "characters", spellcheck: "false", inputmode: "text", "aria-label": `${t("start.joinByCode")} ${i + 1}` }) as HTMLInputElement;
+      const inp = h("input", { class: "code-cell", maxlength: 1, value: letters[i], autocomplete: "off", autocapitalize: "characters", spellcheck: "false", inputmode: "text", "aria-label": `${t("start.joinByCode")} ${i + 1}` }) as HTMLInputElement;
       inp.addEventListener("input", () => onInput(i, inp));
       inp.addEventListener("keydown", (e) => onKey(i, e));
       inp.addEventListener("paste", (e) => onPaste(e));
@@ -66,7 +66,9 @@ export function friendsScreen(handlers: FriendsHandlers): Screen {
         { class: "panel sheet" },
         h("h2", { text: t("start.friends") }),
         h("p", { class: "muted", text: t("friends.lead") }),
-        iconButton("friends", busy === "create" ? t("start.creating") : t("start.create"), {
+        h("button", {
+          type: "button",
+          text: busy === "create" ? t("start.creating") : t("start.create"),
           class: "primary big",
           disabled: busy !== null,
           onclick: async () => {
@@ -78,7 +80,7 @@ export function friendsScreen(handlers: FriendsHandlers): Screen {
           },
         }),
         h("div", { class: "sep" }),
-        h("form", { class: "join-by-code", onsubmit: submit }, h("label", { text: t("start.joinByCode") }), row, h("button", { type: "submit", class: "big", disabled: busy !== null || code().length < ROOM.codeLength, text: t("start.join") })),
+        h("form", { class: "join-by-code", onsubmit: submit }, h("label", { class: "caption", text: t("start.joinByCode") }), h("div", { class: "code-row" }, row, h("button", { type: "submit", class: "secondary big", disabled: busy !== null || code().length < ROOM.codeLength, text: t("start.join") }))),
         h("p", { class: "muted small", text: t("friends.paste") }),
         error ? h("p", { class: "error", role: "alert", text: error }) : null,
       ),
@@ -89,7 +91,7 @@ export function friendsScreen(handlers: FriendsHandlers): Screen {
     render();
     if (tile !== undefined) {
       tiles[tile]?.classList.add("bad");
-      void play(tiles[tile]!, "jolt");
+      void play(tiles[tile]!, "nudge");
       tiles[tile]?.focus();
     }
   };

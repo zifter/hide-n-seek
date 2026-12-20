@@ -1,4 +1,4 @@
-// Pause (redesign-game-ui D4.20): the round keeps running. Live timer, resume, settings, the
+// Pause (redesign-game-ui D4.20, interface v3): the round keeps running. Live timer, resume, settings, the
 // controls of the current role, and leaving with a confirmation.
 import { t, type MessageKey } from "../../i18n";
 import { clear, h } from "../dom";
@@ -20,7 +20,7 @@ export interface PauseHandlers {
 const CONTROLS: Record<"seeker" | "hider" | "ghost", [string, IconName, MessageKey][]> = {
   seeker: [["WASD", "jump", "rules.move"], ["key.lmb", "net", "touch.net"], ["Q", "trap", "reveal.items"], ["Space", "jump", "touch.jump"]],
   hider: [["WASD", "jump", "rules.move"], ["Q", "mask", "touch.transform"], ["E", "cheese", "touch.cheese"], ["Space", "jump", "touch.jump"]],
-  ghost: [["WASD", "sparkle", "rules.fly"], ["key.lmb", "sparkle", "touch.prank"], ["Space", "up", "touch.up"], ["Shift", "down", "touch.down"]],
+  ghost: [["WASD", "ghost", "rules.fly"], ["key.lmb", "prank", "touch.prank"], ["Space", "up", "touch.up"], ["Shift", "down", "touch.down"]],
 };
 
 export function renderPause(root: HTMLElement, handlers: PauseHandlers): () => void {
@@ -31,7 +31,7 @@ export function renderPause(root: HTMLElement, handlers: PauseHandlers): () => v
   };
   const render = () => {
     clear(root);
-    const timer = h("span", { class: "led pause-timer", role: "timer", text: clock() });
+    const timer = h("span", { class: "num pause-timer", role: "timer", text: clock() });
     const head = h("div", { class: "sheet-head" }, h("h2", { text: t("pause.title") }), timer);
     let body: Node[];
     if (mode === "rules") {
@@ -39,20 +39,20 @@ export function renderPause(root: HTMLElement, handlers: PauseHandlers): () => v
       const rows = role === "seeker" || role === "hider" || role === "ghost" ? CONTROLS[role] : [];
       body = [
         h("h3", { text: t("pause.rules") }),
-        h("ul", { class: "rules" }, ...rows.map(([k, ic, label]) => h("li", {}, handlers.touch ? icon(ic) : h("b", { class: "keycap", text: k.startsWith("key.") ? t(k as MessageKey) : k }), h("span", { text: t(label) })))),
-        h("button", { type: "button", class: "big", onclick: () => ((mode = "main"), render()), text: t("join.back") }),
+        h("ul", { class: "rules" }, ...rows.map(([k, ic, label]) => h("li", {}, handlers.touch ? icon(ic) : h("kbd", { class: "key", text: k.startsWith("key.") ? t(k as MessageKey) : k }), h("span", { text: t(label) })))),
+        h("button", { type: "button", class: "secondary big", onclick: () => ((mode = "main"), render()), text: t("join.back") }),
       ];
     } else if (mode === "confirm") {
       body = [
-        h("p", { class: "note", text: t("pause.leaveConfirm") }),
-        h("div", { class: "row" }, h("button", { type: "button", class: "danger big", onclick: handlers.leave, text: t("pause.leaveYes") }), h("button", { type: "button", class: "primary big", onclick: () => ((mode = "main"), render()), text: t("pause.stay") })),
+        h("p", { text: t("pause.leaveConfirm") }),
+        h("div", { class: "row pause-row" }, h("button", { type: "button", class: "danger-fill big", onclick: handlers.leave, text: t("pause.leaveYes") }), h("button", { type: "button", class: "primary big", onclick: () => ((mode = "main"), render()), text: t("pause.stay") })),
       ];
     } else {
       body = [
         h("p", { class: "muted", text: t("pause.live") }),
-        iconButton("play", t("pause.resume"), { class: "primary big", onclick: handlers.resume }),
-        h("div", { class: "row pause-row" }, iconButton("gear", t("settings.title"), { onclick: handlers.settings }), iconButton("trophy", t("pause.rules"), { onclick: () => ((mode = "rules"), render()) })),
-        h("button", { type: "button", class: "link", onclick: () => ((mode = "confirm"), render()), text: t("pause.leave") }),
+        h("button", { type: "button", class: "primary big block", onclick: handlers.resume }, h("span", { text: t("pause.resume") }), handlers.touch ? null : h("kbd", { class: "key", text: "Esc" })),
+        h("div", { class: "row pause-row" }, iconButton("settings", t("settings.title"), { class: "secondary", onclick: handlers.settings }), h("button", { type: "button", class: "secondary", onclick: () => ((mode = "rules"), render()), text: t("pause.rules") })),
+        iconButton("leave", t("pause.leave"), { class: "danger leave", onclick: () => ((mode = "confirm"), render()) }),
       ];
     }
     root.append(h("div", { class: "panel pause", role: "dialog", "aria-modal": "true", "aria-label": t("pause.title") }, head, ...body));
@@ -68,5 +68,5 @@ export function renderPause(root: HTMLElement, handlers: PauseHandlers): () => v
 
 /** Opens the leave confirmation directly (browser Back inside a room). */
 export function confirmLeave(root: HTMLElement): void {
-  (root.querySelector(".pause .link") as HTMLButtonElement | null)?.click();
+  (root.querySelector(".pause .leave") as HTMLButtonElement | null)?.click();
 }

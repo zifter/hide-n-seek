@@ -15,9 +15,11 @@ const render = (r = room("lobby"), copied = false, art?: number) => {
 };
 
 describe("lobby (D4.6)", () => {
-  it("shows the code as four LED tiles and the markers of each player", () => {
+  it("shows the code large and the quiet marks of each player", () => {
     const root = render();
-    expect([...root.querySelectorAll(".code-tiles .led")].map((e) => e.textContent).join("")).toBe("KRQV");
+    expect(root.querySelector(".room-code")!.textContent).toBe("KRQV");
+    expect(root.querySelector(".room-code")!.getAttribute("aria-label")).toBe("Код комнаты: K R Q V");
+    expect(root.querySelectorAll(".how li")).toHaveLength(3);
     const rows = [...root.querySelectorAll(".players li")];
     expect(rows).toHaveLength(6);
     expect(rows[0]!.textContent).toContain("ты");
@@ -25,14 +27,14 @@ describe("lobby (D4.6)", () => {
     expect(rows[1]!.textContent).toContain("Пуговка");
     expect(rows[1]!.textContent).toContain("бот");
     expect(rows[5]!.classList.contains("offline")).toBe(true);
-    expect(rows[5]!.textContent).toContain("не в эфире");
+    expect(rows[5]!.textContent).toContain("переподключается");
   });
 
-  it("host sees Start; guests see the waiting bug", () => {
-    expect(render().querySelector("button.primary")!.textContent).toBe("Начать выпуск");
+  it("host sees Start; guests see the waiting line", () => {
+    expect(render().querySelector("button.primary")!.textContent).toBe("Начать раунд");
     const guest = render(room("lobby", { host: false }));
     expect(guest.querySelector("button.primary")).toBeNull();
-    expect(guest.textContent).toContain("Ждём, когда хозяин начнёт выпуск");
+    expect(guest.textContent).toContain("Ждём, пока хозяин начнёт");
   });
 
   it("host alone: Start disabled with the reason; three players: the 4+ hint", () => {
@@ -40,12 +42,12 @@ describe("lobby (D4.6)", () => {
     alone.players = alone.players.slice(0, 1);
     const a = render(alone);
     expect(a.querySelector<HTMLButtonElement>("button.primary")!.disabled).toBe(true);
-    expect(a.querySelector("#lobby-reason")!.textContent).toBe("Нужно хотя бы 2 участника");
+    expect(a.querySelector("#lobby-reason")!.textContent).toBe("Нужно хотя бы 2 игрока");
     const three = room("lobby");
     three.players = three.players.slice(0, 3);
     const b = render(three);
     expect(b.querySelector<HTMLButtonElement>("button.primary")!.disabled).toBe(false);
-    expect(b.textContent).toContain("Лучше 4 и больше");
+    expect(b.textContent).toContain("Веселее всего вчетвером и больше");
   });
 
   it("host migration: the controls follow the host at the next room state", () => {
@@ -59,8 +61,8 @@ describe("lobby (D4.6)", () => {
   });
 
   it("copy confirms, and the art bar shows while loading", () => {
-    expect(render(room("lobby"), true).textContent).toContain("Скопировано!");
-    expect(render(room("lobby"), false, 0.42).querySelector(".led-bar")!.getAttribute("aria-valuenow")).toBe("42");
-    expect(render(room("lobby"), false, 1).querySelector(".led-bar")).toBeNull();
+    expect(render(room("lobby"), true).textContent).toContain("Скопировано");
+    expect(render(room("lobby"), false, 0.42).querySelector(".bar")!.getAttribute("aria-valuenow")).toBe("42");
+    expect(render(room("lobby"), false, 1).querySelector(".bar")).toBeNull();
   });
 });

@@ -5,6 +5,10 @@ import { t, type MessageKey } from "../i18n";
 import type { Settings } from "../settings";
 import { releaseAll, type InputState } from "./state";
 
+/** Icon per button (interface v3); the label sits under the icon, the pause button shows only the icon. */
+const ICONS: Record<Act, string> = { pause: "pause", jump: "jump", net: "net", item: "trap", transform: "mask", cheese: "take", up: "up", down: "down", prank: "prank" };
+const SVG_NS = "http://www.w3.org/2000/svg";
+
 export type TouchRole = "seeker" | "hider" | "ghost" | "spectator" | "none";
 
 type Act = "pause" | "jump" | "net" | "transform" | "cheese" | "up" | "down" | "prank" | "item";
@@ -68,6 +72,16 @@ export class TouchInput {
       btn.className = `tbtn tbtn-${b.act}`;
       btn.dataset.act = b.act;
       btn.type = "button";
+      const svg = doc.createElementNS(SVG_NS, "svg");
+      svg.setAttribute("class", "i");
+      svg.setAttribute("viewBox", "0 0 24 24");
+      svg.setAttribute("aria-hidden", "true");
+      const use = doc.createElementNS(SVG_NS, "use");
+      use.setAttribute("href", `#i-${ICONS[b.act]}`);
+      svg.appendChild(use);
+      const label = doc.createElement("span");
+      label.className = "tlabel";
+      btn.append(svg, label);
       this.buttons.set(b.act, btn);
       this.el.appendChild(btn);
     }
@@ -123,7 +137,14 @@ export class TouchInput {
   /** Updates button labels and states that depend on game state. */
   setButtonLabel(act: Act, text: string): void {
     const b = this.buttons.get(act);
-    if (b && b.textContent !== text) b.textContent = text;
+    const label = b?.lastElementChild;
+    if (b && label && label.textContent !== text) {
+      label.textContent = text;
+      b.setAttribute("aria-label", text);
+      if (act === "cheese") b.querySelector("use")?.setAttribute("href", text === t("touch.drop") ? "#i-drop" : "#i-take");
+      if (act === "item") b.querySelector("use")?.setAttribute("href", text.startsWith(t("item.popper")) ? "#i-popper" : "#i-trap");
+      if (act === "transform") b.querySelector("use")?.setAttribute("href", text === t("touch.back") ? "#i-mouse" : "#i-mask");
+    }
   }
 
   setButtonState(act: Act, attrs: { disabled?: boolean; progress?: number; active?: boolean }): void {
@@ -135,7 +156,11 @@ export class TouchInput {
   }
 
   relabel(): void {
-    for (const b of BUTTONS) this.buttons.get(b.act)!.textContent = t(b.label);
+    for (const b of BUTTONS) {
+      const btn = this.buttons.get(b.act)!;
+      btn.lastElementChild!.textContent = t(b.label);
+      btn.setAttribute("aria-label", t(b.label));
+    }
   }
 
   /** Releases everything (interruptions). */

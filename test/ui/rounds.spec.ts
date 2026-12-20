@@ -7,7 +7,7 @@ const open = async (page: Page, query: string) => {
   await expect(page.locator("body[data-ready='1']")).toBeAttached();
 };
 
-test("a catch starburst with confetti and two overlapping catches under 4x CPU throttling: little interface work, no long frame, at most 16 animations", async ({ page, browserName }) => {
+test("a catch line with the aim mark and two overlapping catches under 4x CPU throttling: little interface work, no long frame, at most 16 animations", async ({ page, browserName }) => {
   test.skip(browserName !== "chromium", "CPU throttling needs the Chrome DevTools protocol");
   await open(page, "s=moments");
   const cdp = await page.context().newCDPSession(page);
@@ -24,7 +24,7 @@ test("a catch starburst with confetti and two overlapping catches under 4x CPU t
     const setup = [];
     for (const names of [["Пуговка"], ["Max"], ["Лёля"]]) {
       const t0 = performance.now();
-      m.starburst(names, true);
+      m.catchLine(names, true, 2, true);
       setup.push(performance.now() - t0);
       await new Promise((r) => setTimeout(r, 150));
     }
@@ -47,7 +47,7 @@ test("the title animates at most 20 elements", async ({ page }) => {
 });
 
 for (const how of ["system", "setting"]) {
-  test(`reduced motion (${how}): only short opacity crossfades, no confetti`, async ({ page }) => {
+  test(`reduced motion (${how}): only short opacity crossfades, no aim mark`, async ({ page }) => {
     if (how === "system") await page.emulateMedia({ reducedMotion: "reduce" });
     await open(page, `s=moments${how === "setting" ? "&rm=1" : ""}`);
     const seen = (await page.evaluate(`(() => {
@@ -56,11 +56,10 @@ for (const how of ["system", "setting"]) {
       const grab = () => { for (const a of document.getAnimations()) { const e = a.effect; out.push({ d: e.getTiming().duration, props: e.getKeyframes().flatMap((k) => Object.keys(k).filter((p) => !["offset", "easing", "composite", "computedOffset"].includes(p))) }); } };
       m.reveal("hider", false); grab();
       m.banner("moment.seek", "magenta", true); grab();
-      m.starburst(["Пуговка"], false); grab();
+      m.catchLine(["Пуговка"], false, 3, true); grab();
       m.roundEnd("results.cheese", () => {}); grab();
-      return { out, confetti: document.querySelectorAll(".confetti-piece").length };
-    })()`)) as { out: { d: number; props: string[] }[]; confetti: number };
-    expect(seen.confetti).toBe(0);
+      return { out };
+    })()`)) as { out: { d: number; props: string[] }[] };
     for (const a of seen.out) {
       expect(a.d).toBeLessThanOrEqual(150);
       expect(a.props.every((p) => p === "opacity")).toBe(true);

@@ -19,26 +19,27 @@ export interface MotionSpec {
   reducedMs: number;
 }
 
-const OUT = "cubic-bezier(.2,.8,.2,1)";
-const PUNCH = "cubic-bezier(.34,1.7,.6,1)";
-const IN = "cubic-bezier(.5,0,1,1)";
+// Interface v3 motion rules: opacity plus a short move (8 px), ease-out in, ease-in out at about
+// 0.7 of the in time; scale only for a press; no overshoot, no skew, no loops.
+const OUT = "cubic-bezier(.2,.7,.2,1)";
+const IN = "cubic-bezier(.4,0,1,1)";
 
 export const MOTION = {
-  tap: { kind: "tap", durationMs: 100, elements: 1, keyframes: [{ transform: "translateY(0)" }, { transform: "translateY(4px)" }, { transform: "translateY(0)" }], easing: OUT, reducedMs: 0 },
-  screenIn: { kind: "screen", durationMs: 180, elements: 1, keyframes: [{ opacity: 0, transform: "translateY(12px)" }, { opacity: 1, transform: "none" }], easing: OUT, reducedMs: 120 },
-  screenOut: { kind: "screen", durationMs: 120, elements: 1, keyframes: [{ opacity: 1 }, { opacity: 0 }], easing: IN, reducedMs: 120 },
-  wipe: { kind: "screen", durationMs: 240, elements: 1, keyframes: [{ transform: "translateX(-120%) skewX(-14deg)" }, { transform: "translateX(120%) skewX(-14deg)" }], easing: OUT, reducedMs: 0 },
-  wipeShort: { kind: "moment", durationMs: 120, elements: 1, keyframes: [{ transform: "translateX(-120%) skewX(-14deg)" }, { transform: "translateX(120%) skewX(-14deg)" }], easing: OUT, reducedMs: 0 },
-  punch: { kind: "moment", durationMs: 240, elements: 1, keyframes: [{ opacity: 0, transform: "scale(1.15)" }, { opacity: 1, transform: "scale(1)" }], easing: PUNCH, reducedMs: 150 },
-  starburstIn: { kind: "moment", durationMs: 200, elements: 1, holdMs: 550, keyframes: [{ opacity: 0, transform: "scale(.4) rotate(-6deg)" }, { opacity: 1, transform: "scale(1) rotate(0deg)" }], easing: PUNCH, reducedMs: 150 },
-  starburstOut: { kind: "moment", durationMs: 150, elements: 1, keyframes: [{ opacity: 1 }, { opacity: 0 }], easing: IN, reducedMs: 150 },
-  confetti: { kind: "moment", durationMs: 900, elements: 1, keyframes: [{ opacity: 1, transform: "translate(0,0) rotate(0deg)" }, { opacity: 0, transform: "translate(40px,160px) rotate(540deg)" }], easing: "linear", reducedMs: 0 },
-  ledFlip: { kind: "ambient", durationMs: 100, elements: 1, keyframes: [{ transform: "scaleY(.6)" }, { transform: "scaleY(1)" }], easing: OUT, reducedMs: 0 },
-  bannerIn: { kind: "moment", durationMs: 240, elements: 1, holdMs: 1200, keyframes: [{ opacity: 0, transform: "translateY(-40px) rotate(-3deg)" }, { opacity: 1, transform: "rotate(-3deg)" }], easing: PUNCH, reducedMs: 150 },
-  revealIn: { kind: "moment", durationMs: 240, elements: 1, holdMs: 1360, keyframes: [{ opacity: 0, transform: "scale(1.15) skew(-4deg)" }, { opacity: 1, transform: "skew(-4deg)" }], easing: PUNCH, reducedMs: 150 },
-  countUp: { kind: "moment", durationMs: 600, elements: 1, keyframes: [{ opacity: 1 }, { opacity: 1 }], easing: "linear", reducedMs: 0 },
-  jolt: { kind: "moment", durationMs: 66, elements: 1, keyframes: [{ transform: "translate(0,0)" }, { transform: "translate(3px,-2px)" }, { transform: "translate(0,0)" }], easing: "linear", reducedMs: 0 },
-} satisfies Record<string, MotionSpec>;
+  tap: { kind: "tap", durationMs: 90, elements: 1, keyframes: [{ transform: "scale(1)" }, { transform: "scale(.97)" }, { transform: "scale(1)" }], easing: OUT, reducedMs: 0 },
+  screenIn: { kind: "screen", durationMs: 220, elements: 1, keyframes: [{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], easing: OUT, reducedMs: 120 },
+  screenOut: { kind: "screen", durationMs: 150, elements: 1, keyframes: [{ opacity: 1 }, { opacity: 0 }], easing: IN, reducedMs: 120 },
+  /** The scene darkens under the round-end line (and quicker after a catch freeze). */
+  dim: { kind: "screen", durationMs: 240, elements: 1, keyframes: [{ opacity: 0 }, { opacity: 1 }], easing: OUT, reducedMs: 0 },
+  dimShort: { kind: "moment", durationMs: 120, elements: 1, keyframes: [{ opacity: 0 }, { opacity: 1 }], easing: OUT, reducedMs: 0 },
+  plateIn: { kind: "moment", durationMs: 160, elements: 1, keyframes: [{ opacity: 0, transform: "translateY(-8px)" }, { opacity: 1, transform: "none" }], easing: OUT, reducedMs: 150 },
+  cardIn: { kind: "moment", durationMs: 220, elements: 1, keyframes: [{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], easing: OUT, reducedMs: 150 },
+  hitMark: { kind: "moment", durationMs: 120, elements: 1, holdMs: 240, keyframes: [{ opacity: 0, transform: "scale(.8)" }, { opacity: 1, transform: "scale(1)" }], easing: OUT, reducedMs: 0 },
+  plateOut: { kind: "moment", durationMs: 110, elements: 1, keyframes: [{ opacity: 1 }, { opacity: 0 }], easing: IN, reducedMs: 110 },
+  bannerIn: { kind: "moment", durationMs: 160, elements: 1, holdMs: 1040, keyframes: [{ opacity: 0, transform: "translateY(-8px)" }, { opacity: 1, transform: "none" }], easing: OUT, reducedMs: 150 },
+  revealIn: { kind: "moment", durationMs: 220, elements: 1, holdMs: 1380, keyframes: [{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], easing: OUT, reducedMs: 150 },
+  /** A refused letter in the code cells: one small sideways nudge. */
+  nudge: { kind: "moment", durationMs: 90, elements: 1, keyframes: [{ transform: "translateX(0)" }, { transform: "translateX(3px)" }, { transform: "translateX(0)" }], easing: "linear", reducedMs: 0 },
+} as const satisfies Record<string, MotionSpec>;
 
 export type MotionName = keyof typeof MOTION;
 

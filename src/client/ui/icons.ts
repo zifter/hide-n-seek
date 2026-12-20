@@ -1,44 +1,76 @@
-// One inline SVG icon sprite, drawn in this repository (MIT), 24 px grid, strokes in currentColor
-// (redesign-game-ui D1). Icons are referenced with <use href="#i-name">, so each path ships once.
+// One inline SVG icon sprite, drawn for this game in this repository (MIT), interface v3
+// (redesign-game-ui D1). 24 px grid, 2 px stroke, straight facets only, like the low-poly models:
+// round shapes are octagons, the mouse hole is a five-facet arch on a baseline. Butt caps, miter
+// joins, at most one solid detail per icon. Icons are referenced with <use href="#i-name">.
+
+type Pt = [number, number];
+const f = (n: number) => String(+n.toFixed(2));
+const pts = (a: Pt[]) => a.map(([x, y]) => `${f(x)},${f(y)}`).join(" ");
+/** An n-gon approximating a circle or an ellipse. */
+const ngon = (cx: number, cy: number, rx: number, ry = rx, n = 8, rot = 22.5): Pt[] =>
+  Array.from({ length: n }, (_, k) => {
+    const a = ((rot + (360 / n) * k) * Math.PI) / 180;
+    return [cx + rx * Math.cos(a), cy + ry * Math.sin(a)] as Pt;
+  });
+/** An arch: vertical sides from the baseline up to `springY`, then a four-facet top. */
+const arch = (x1: number, x2: number, baseY: number, springY: number): Pt[] => {
+  const cx = (x1 + x2) / 2;
+  const r = (x2 - x1) / 2;
+  const top = [180, 225, 270, 315, 360].map((d) => [cx + r * Math.cos((d * Math.PI) / 180), springY + r * Math.sin((d * Math.PI) / 180)] as Pt);
+  return [[x1, baseY], ...top, [x2, baseY]];
+};
+const poly = (a: Pt[], closed = false) => `<${closed ? "polygon" : "polyline"} points="${pts(a)}"/>`;
+const solid = (a: Pt[]) => `<polygon points="${pts(a)}" fill="currentColor" stroke="none"/>`;
+const cut = (a: Pt[]) => `<polygon points="${pts(a)}" fill="var(--icon-cut, #17130f)" stroke="none"/>`;
+const line = (x1: number, y1: number, x2: number, y2: number) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
+const diamond = (cx: number, cy: number, r: number) => solid([[cx, cy - r], [cx + r, cy], [cx, cy + r], [cx - r, cy]]);
+
+const MASK: Pt[] = [[2.5, 9], [5, 6.5], [12, 7.8], [19, 6.5], [21.5, 9], [20, 14.5], [15.5, 16.5], [12, 13.2], [8.5, 16.5], [4, 14.5]];
+const HEAD: Pt[] = [[5.5, 13], [7.5, 10], [12, 9], [16.5, 10], [18.5, 13], [16, 18.5], [12, 20.5], [8, 18.5]];
+const WEDGE: Pt[] = [[3, 18], [21, 18], [21, 8], [3, 13.5]];
+const SPEAKER: Pt[] = [[3, 9], [7, 9], [13, 4], [13, 20], [7, 15], [3, 15]];
+const mouseHead = (dy = 0) => `<polygon points="${pts(HEAD.map(([x, y]) => [x, y + dy] as Pt))}" fill="var(--icon-cut, #17130f)"/>`;
 
 const P = {
-  play: '<path d="M7 4v16l13-8z" fill="currentColor"/>',
-  friends: '<circle cx="9" cy="8" r="3.5"/><circle cx="17" cy="9" r="2.8"/><path d="M2.5 20c.5-4 3.2-6 6.5-6s6 2 6.5 6M15 14.5c3 0 5.5 1.6 6 5"/>',
-  gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>',
-  pause: '<path d="M8 5v14M16 5v14" stroke-width="3.4"/>',
-  close: '<path d="M6 6l12 12M18 6 6 18"/>',
-  back: '<path d="M15 5l-7 7 7 7"/>',
-  copy: '<rect x="8" y="8" width="11" height="12" rx="2"/><path d="M5 15V5h10"/>',
-  share: '<path d="M12 14V3M8 7l4-4 4 4M6 11v9h12v-9"/>',
-  crown: '<path d="M4 17 3 8l5 4 4-6 4 6 5-4-1 9z"/>',
-  bot: '<rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 8V4M9.5 13.5h0M14.5 13.5h0" stroke-width="3"/>',
-  "wifi-off": '<path d="M3.5 9.5a13 13 0 0 1 17 0M6.5 13a8.5 8.5 0 0 1 11 0M9.5 16a4 4 0 0 1 5 0M4 4l16 16"/>',
-  cheese: '<path d="M3 17 18 8l3 3v7H3z"/><circle cx="10" cy="14.5" r="1"/><circle cx="15" cy="13" r="1.2"/>',
-  star: '<path d="m12 3 2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5l-5.3 2.9 1.2-6-4.5-4.1 6-.7z"/>',
-  clock: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M10 2h4"/>',
-  mouse: '<circle cx="7" cy="7" r="3.5"/><circle cx="17" cy="7" r="3.5"/><path d="M5 14a7 6 0 0 0 14 0 7 6 0 0 0-14 0z"/>',
-  paw: '<ellipse cx="12" cy="15.5" rx="4.5" ry="3.8"/><circle cx="6.5" cy="10.5" r="1.8"/><circle cx="10" cy="7" r="1.8"/><circle cx="14" cy="7" r="1.8"/><circle cx="17.5" cy="10.5" r="1.8"/>',
-  net: '<circle cx="9" cy="9" r="6"/><path d="M13.5 13.5 21 21M5 6l8 8M9 3l3 12"/>',
-  trap: '<rect x="3" y="14" width="18" height="6" rx="1"/><path d="M6 14c0-5 3-8 6-8s6 3 6 8"/>',
-  popper: '<path d="m4 20 5-12 7 7z"/><path d="m14 6 1-2.5M17.5 9l2.5-1M16.5 4.5l2-2"/>',
-  mask: '<path d="M3 10c0-2 3-3 9-3s9 1 9 3c0 4-2.5 6-5 6-1.6 0-2.5-1.5-4-1.5S9.6 16 8 16c-2.5 0-5-2-5-6z"/><path d="M7 11h2M15 11h2"/>',
-  jump: '<path d="M4 20h16M7 16c1.5-7 8-9 10-4"/><path d="m14 9 3 3 1-4"/>',
-  up: '<path d="M12 19V5M6 11l6-6 6 6"/>',
-  down: '<path d="M12 5v14M6 13l6 6 6-6"/>',
-  sparkle: '<path d="m12 3 2 6.2L20 11l-6 2-2 7-2-7-6-2 6-1.8z"/>',
-  trophy: '<path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M9 20h6M12 14v6"/>',
-  replay: '<path d="M4 12a8 8 0 1 0 8-8H8M8 1v6h6"/><path d="M10 9v6l5-3z" fill="currentColor"/>',
-  sound: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>',
-  "sound-off": '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="m16 9 5 6M21 9l-5 6"/>',
-  vibrate: '<rect x="8" y="4" width="8" height="16" rx="2"/><path d="M4 8v8M20 8v8M2 10v4M22 10v4"/>',
-  globe: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.6 2.6 2.6 14.4 0 17M12 3.5c-2.6 2.6-2.6 14.4 0 17"/>',
-  quality: '<rect x="3.5" y="5" width="17" height="12" rx="1.5"/><path d="m6.5 14 3.5-4 3 3 2-2 2.5 3M9 20.5h6"/>',
-  motion: '<circle cx="15" cy="12" r="4.5"/><path d="M3.5 9h5M2.5 12h5M3.5 15h5"/>',
-  check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
-  lock: '<rect x="5" y="11" width="14" height="9" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
-  hole: '<path d="M4 20v-7a8 8 0 0 1 16 0v7z"/>',
-  rotate: '<rect x="3" y="8" width="18" height="10" rx="2"/><path d="M7 5.5A7 7 0 0 1 18 6M18.5 2.8 18 6l-3.2-.6"/>',
-  signal: '<path d="M4 20v-3M9 20v-7M14 20V9M19 20V4" stroke-width="3"/>',
+  // Game
+  cheese: poly(WEDGE, true) + solid(ngon(15.5, 13.6, 1.5, 1.5, 6, 0)) + solid(ngon(9, 15.6, 1.2, 1.2, 6, 0)),
+  "cheese-fill": `<polygon points="${pts(WEDGE)}" fill="currentColor"/>` + cut(ngon(15.5, 13.6, 1.6, 1.6, 6, 0)) + cut(ngon(9, 15.6, 1.3, 1.3, 6, 0)),
+  hole: line(2, 20, 22, 20) + solid(arch(6.5, 17.5, 20, 12.5)),
+  net: poly(ngon(9, 7.5, 6.5, 2.8), true) + poly([[2.5, 7.5], [4.5, 14], [9, 17.5], [13.5, 14], [15.5, 7.5]]) + line(3.6, 11.8, 14.4, 11.8) + line(9, 10.3, 9, 17.5) + line(15.2, 6.2, 21.5, 2.5),
+  mask: poly(MASK, true) + diamond(8, 11, 1.9) + diamond(16, 11, 1.9),
+  spare: `<g transform="translate(0 3) scale(.8)">${poly(MASK, true)}${diamond(8, 11, 1.9)}${diamond(16, 11, 1.9)}</g>` + line(19, 1.5, 19, 8.5) + line(15.5, 5, 22.5, 5),
+  jump: line(2, 20, 9, 20) + poly([[5.5, 17], [7.5, 10.5], [11.5, 6.5], [15.5, 6.5], [18.5, 10]]) + solid([[21, 13.5], [16, 11.5], [20.5, 8.5]]),
+  take: poly([[5, 21], [19, 21], [19, 15], [5, 18.5]], true) + line(12, 12, 12, 3.5) + poly([[8, 7.5], [12, 3.5], [16, 7.5]]),
+  drop: poly([[5, 9], [19, 9], [19, 3], [5, 6.5]], true) + line(12, 12, 12, 20.5) + poly([[8, 16.5], [12, 20.5], [16, 16.5]]),
+  mouse: poly(ngon(6.5, 7.5, 3.6), true) + poly(ngon(17.5, 7.5, 3.6), true) + mouseHead() + diamond(10, 14, 1.2) + diamond(14, 14, 1.2),
+  bot: line(12, 9, 12, 4.5) + diamond(12, 2.8, 1.9) + poly(ngon(6.5, 9.5, 3), true) + poly(ngon(17.5, 9.5, 3), true) + mouseHead(1) + diamond(10, 15, 1.2) + diamond(14, 15, 1.2),
+  cat: poly([[4, 12.5], [5, 3.5], [9.5, 7.5], [14.5, 7.5], [19, 3.5], [20, 12.5], [17.5, 18], [12, 20.5], [6.5, 18]], true) + solid([[8, 12.5], [10.5, 12.5], [9.6, 14], [8.6, 14]]) + solid([[13.5, 12.5], [16, 12.5], [15.4, 14], [14.4, 14]]),
+  host: line(3, 20, 21, 20) + poly([[5.5, 20], [7.5, 12], [11, 7], [16, 4.5], [20, 7], [16.5, 10], [18.5, 20]]) + line(6.6, 15.5, 17.8, 15.5) + diamond(20, 10.5, 2.2),
+  ghost: poly([...arch(5, 19, 20, 11), [16.7, 18], [14.3, 20], [12, 18], [9.7, 20], [7.3, 18]], true) + diamond(9.5, 11.5, 1.5) + diamond(14.5, 11.5, 1.5),
+  prank: `<g transform="rotate(-24 11 14)">${poly([[5, 9], [15, 9], [15, 17.5], [13, 19.5], [7, 19.5], [5, 17.5]], true)}${poly([[15, 11], [18, 11], [18, 15.5], [15, 15.5]])}</g>` + line(17.5, 3, 19, 6) + line(21.5, 6.5, 19.5, 8),
+  trap: poly([[2, 15.5], [22, 15.5], [22, 20], [2, 20]], true) + poly([[5, 15.5], [5, 9], [13, 9], [13, 15.5]]) + line(9, 9, 9, 15.5) + solid([[15.5, 15.5], [21, 15.5], [21, 11.5], [15.5, 13.5]]),
+  popper: poly([[3, 21.5], [8, 9.5], [15, 16.5]], true) + line(11.5, 7.5, 12.5, 2.5) + line(16.5, 12.5, 21.5, 11.5) + line(15, 8.5, 19, 4.5) + diamond(19.5, 8, 1.2) + diamond(8, 3.5, 1.2),
+  up: poly([[5, 15.5], [12, 8.5], [19, 15.5]]),
+  down: poly([[5, 8.5], [12, 15.5], [19, 8.5]]),
+  coin: poly(ngon(12, 12, 9), true) + solid(arch(8.8, 15.2, 17, 12.2)),
+  eye: poly([[2, 12], [7, 6.5], [17, 6.5], [22, 12], [17, 17.5], [7, 17.5]], true) + diamond(12, 12, 3.2),
+  // System
+  pause: solid([[6.5, 5], [10, 5], [10, 19], [6.5, 19]]) + solid([[14, 5], [17.5, 5], [17.5, 19], [14, 19]]),
+  settings: line(3, 6, 21, 6) + line(3, 12, 21, 12) + line(3, 18, 21, 18) + diamond(8, 6, 3) + diamond(16, 12, 3) + diamond(10, 18, 3),
+  back: poly([[15, 4], [7, 12], [15, 20]]),
+  close: line(5, 5, 19, 19) + line(19, 5, 5, 19),
+  check: poly([[4, 12.5], [9.5, 18], [20.5, 6.5]]),
+  copy: poly([[8, 8], [20, 8], [20, 20], [8, 20]], true) + poly([[4, 16], [4, 4], [16, 4]]),
+  share: line(12, 15, 12, 3) + poly([[7, 8], [12, 3], [17, 8]]) + poly([[8, 11], [5, 11], [5, 21], [19, 21], [19, 11], [16, 11]]),
+  replay: poly([[5.2, 8], [8, 4.8], [12, 3.5], [16, 4.8], [19, 8], [20.5, 12], [19, 16], [16, 19.2], [12, 20.5], [8, 19.2], [5, 16], [3.5, 12]]) + solid([[1, 11], [6.2, 11], [3.6, 14.8]]),
+  sound: poly(SPEAKER, true) + poly([[16, 8.5], [17.8, 12], [16, 15.5]]) + poly([[19, 5.5], [21.5, 12], [19, 18.5]]),
+  mute: poly(SPEAKER, true) + line(16, 9, 22, 15) + line(22, 9, 16, 15),
+  signal: poly(arch(3, 21, 20, 12)) + poly(arch(7.5, 16.5, 20, 15.5)) + solid(arch(10.5, 13.5, 20, 18.5)),
+  "signal-off": poly(arch(3, 21, 20, 12)) + poly(arch(7.5, 16.5, 20, 15.5)) + line(3, 3, 21, 21),
+  leave: poly([[13, 21], [3, 21], ...arch(3, 13, 21, 9).slice(1, -1), [13, 10.5]]) + line(8, 15, 21, 15) + poly([[17.5, 11.5], [21, 15], [17.5, 18.5]]),
+  plus: line(12, 4, 12, 20) + line(4, 12, 20, 12),
+  minus: line(4, 12, 20, 12),
+  rotate: poly([[3, 8], [21, 8], [21, 18], [3, 18]], true) + poly([[7, 5], [12, 2.5], [17, 5]]) + solid([[19.5, 2], [19.5, 7], [15, 5.5]]),
 } as const;
 
 export type IconName = keyof typeof P;
@@ -47,7 +79,7 @@ export const ICON_NAMES = Object.keys(P) as IconName[];
 /** The sprite markup: one <symbol> per icon. */
 export function iconSprite(): string {
   const symbols = ICON_NAMES.map((n) => `<symbol id="i-${n}" viewBox="0 0 24 24">${P[n]}</symbol>`).join("");
-  return `<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="display:none" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${symbols}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="display:none" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="4">${symbols}</svg>`;
 }
 
 /** Adds the sprite to the document once. */

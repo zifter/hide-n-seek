@@ -69,7 +69,7 @@ describe("timelines (D4.15, D4.16)", () => {
 describe("moments (D4.8-D4.16)", () => {
   it("the reveal shows the role and goes away by itself; a key skips it", () => {
     m.reveal("hider", false);
-    expect(m.el.textContent).toContain("Ты — мышь!");
+    expect(m.el.textContent).toContain("Ты мышь");
     expect(m.el.querySelector(".moment.reveal")!.matches(".moment.reveal")).toBe(true);
     clock.advance(1600);
     expect(m.showing).toBeNull();
@@ -78,23 +78,30 @@ describe("moments (D4.8-D4.16)", () => {
     expect(m.showing).toBeNull();
   });
 
-  it("catch starburst: one, two and many names, with cheese, no points; overlapping catches merge", () => {
-    m.starburst(["Пуговка"], false);
-    expect(m.el.textContent).toContain("Пуговка выбывает");
-    expect(m.el.textContent).not.toMatch(/\+\d/);
-    const confetti = m.el.querySelectorAll(".confetti-piece").length;
-    expect(confetti).toBe(10);
+  it("catch line: one, two and many names, mice left, with cheese, no points; overlapping catches merge", () => {
+    m.catchLine(["Пуговка"], false, 3);
+    expect(m.el.querySelector(".catch-title")!.textContent).toBe("Пуговка в сачке");
+    expect(m.el.textContent).toContain("Осталось 3 мыши");
+    expect(m.el.textContent).not.toMatch(/\+\d|!/);
     clock.advance(300);
-    m.starburst(["Max"], true);
-    expect(m.el.textContent).toContain("Пуговка и Max выбывают");
-    expect(m.el.textContent).toContain("…с сыром!");
-    expect(m.el.querySelectorAll(".moment-burst").length).toBe(1);
-    expect(m.el.querySelectorAll(".confetti-piece").length).toBe(confetti);
+    m.catchLine(["Max"], true, 2);
+    expect(m.el.querySelector(".catch-title")!.textContent).toBe("Пуговка и Max в сачке");
+    expect(m.el.textContent).toContain("Осталось 2 мыши · вместе с сыром");
+    expect(m.el.querySelectorAll(".moment-catch").length).toBe(1);
     clock.advance(100);
-    m.starburst(["Лёля"], false);
-    expect(m.el.textContent).toContain("В сачке сразу 3!");
-    clock.advance(1000);
-    expect(m.el.querySelector(".moment-burst")).toBeNull();
+    m.catchLine(["Лёля"], false, 1);
+    expect(m.el.querySelector(".catch-title")!.textContent).toBe("В сачке сразу 3");
+    expect(m.el.textContent).toContain("Осталось 1 мышь");
+    clock.advance(2100);
+    expect(m.el.querySelector(".moment-catch")).toBeNull();
+  });
+
+  it("the cat gets the aim mark with the line; nobody else does", () => {
+    m.catchLine(["Пуговка"], false, 3, true);
+    expect(m.el.querySelectorAll(".hit-mark").length).toBe(1);
+    m.finish();
+    m.catchLine(["Пуговка"], false, 3, false);
+    expect(m.el.querySelectorAll(".hit-mark").length).toBe(0);
   });
 
   it("caught: ghost controls live at the hand-over, or at once on a tap", () => {
@@ -134,9 +141,8 @@ describe("moments (D4.8-D4.16)", () => {
     expect(onResults).toHaveBeenCalledTimes(1);
   });
 
-  it("reduced motion: no confetti", () => {
-    setReduceMotion("on");
-    m.starburst(["Пуговка"], false);
-    expect(m.el.querySelectorAll(".confetti-piece").length).toBe(0);
+  it("caught: the player reads «Ты в сачке» over the greyed scene", () => {
+    m.caught(() => {});
+    expect(m.el.querySelector(".moment.caught h2")!.textContent).toBe("Ты в сачке");
   });
 });

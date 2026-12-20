@@ -50,7 +50,7 @@ describe("join form (D4.5)", () => {
   });
 
   it("says when a round is running, and when the seat expired", () => {
-    expect(open({ lookup: { exists: true, phase: "seeking", playerCount: 3, takenColors: [] } }).root.textContent).toContain("Идёт выпуск");
+    expect(open({ lookup: { exists: true, phase: "seeking", playerCount: 3, takenColors: [] } }).root.textContent).toContain("Идёт раунд");
     expect(open({ expired: true }).root.textContent).toContain("Твоё место освободилось");
   });
 
@@ -59,12 +59,12 @@ describe("join form (D4.5)", () => {
     let status!: (s: { type: "retry"; attempt: number } | { type: "failed" }) => void;
     const { root } = open({ art: (p, s) => ((progress = p), (status = s), () => {}) });
     progress(0.5);
-    expect(root.querySelector(".led-bar")!.getAttribute("aria-valuenow")).toBe("50");
+    expect(root.querySelector(".bar")!.getAttribute("aria-valuenow")).toBe("50");
     status({ type: "retry", attempt: 1 });
     expect(root.querySelector(".art-note")!.textContent).toBe("Пробуем ещё раз (1/2)");
     status({ type: "retry", attempt: 2 });
     status({ type: "failed" });
-    expect(root.querySelector(".art-note")!.textContent).toBe("Декорации не загрузились — играем в коробках");
+    expect(root.querySelector(".art-note")!.textContent).toBe("Дом не загрузился. Играем с коробками");
     expect(root.querySelector<HTMLButtonElement>("button[type=submit]")!.disabled).toBe(false);
   });
 });

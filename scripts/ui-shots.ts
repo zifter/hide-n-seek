@@ -25,7 +25,9 @@ for (const lang of ["ru", "en"]) {
     for (const s of SCREENS) {
       for (const long of [false, true]) {
         if (long && !["lobby", "results", "hud", "join"].includes(s)) continue;
-        await page.goto(`http://localhost:5398/?s=${s}&lang=${lang}${long ? "&long=1" : ""}`);
+        // Phones play with the touch layer on (the HUD then has no key tiles).
+        const touch = s === "hud" && tag !== "1440x900" ? "&touch=1" : "";
+        await page.goto(`http://localhost:5398/?s=${s}&lang=${lang}${long ? "&long=1" : ""}${touch}`);
         await page.waitForSelector("body[data-ready='1']");
         await page.waitForTimeout(700);
         await page.screenshot({ path: `${out}/${lang}-${s}${long ? "-long" : ""}-${tag}.png` });

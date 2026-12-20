@@ -116,7 +116,7 @@ export class Game {
   /** Interface cost per frame, tagged by phase moment (redesign-game-ui D14; read via __nooksDebug). */
   readonly probe = new FrameProbe();
   private hudView: Hud;
-  /** Phase moments: reveal, banners, catch starburst, caught, round end (redesign-game-ui D4). */
+  /** Phase moments: reveal, banners, catch line, caught, round end (redesign-game-ui D4). */
   readonly moments: Moments;
   /** Filled each frame by the cheese and item plugins for the desktop action bar (redesign-game-ui D5). */
   hudCheese: { carrying: boolean; inRange: boolean; progress: number } | undefined;
@@ -623,7 +623,7 @@ export class Game {
           if (tl.replay) window.setTimeout(() => this.startPlayback(frames, 600, at, "catch", [me]), 300);
           this.deps.cue?.("caught");
         } else if (this.role === "seeker" || this.role === "hider" || this.role === "ghost") {
-          this.moments.starburst(names, !!msg.carrier);
+          this.moments.catchLine(names, !!msg.carrier, msg.remaining, this.role === "seeker");
           this.deps.cue?.("catch");
         }
         if (!msg.ids.includes(me)) this.addNotice(tNotice("caught", { names: names.join(", "), n: msg.remaining }));

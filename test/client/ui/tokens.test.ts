@@ -17,21 +17,23 @@ export const contrast = (a: string, b: string) => {
   return (x + 0.05) / (y + 0.05);
 };
 
-/** [text, background, minimum]: 4.5 for body text, 3 only for bold text of 18 px or more. */
+/** [text, background, minimum]: 4.5 for body text (interface v3 palette). */
 const PAIRS: [string, string, number][] = [
-  ["stage", "white", 4.5],
-  ["white", "stage", 4.5],
-  ["stage", "lemon", 4.5],
-  ["stage", "cyan", 4.5],
-  ["stage", "orange", 4.5],
-  ["stage", "ghost", 4.5],
-  ["stage", "magenta", 4.5],
-  ["stage", "panel-2", 4.5],
-  ["ink-soft", "white", 4.5],
-  ["ink-soft", "panel-2", 4.5],
-  ["lemon", "stage", 4.5],
-  ["cyan", "stage", 4.5],
-  ["white", "magenta", 3],
+  ["paper", "ink-900", 4.5],
+  ["paper", "ink-800", 4.5],
+  ["paper", "ink-700", 4.5],
+  ["paper-2", "ink-900", 4.5],
+  ["paper-2", "ink-800", 4.5],
+  ["paper-2", "ink-700", 4.5],
+  ["paper-3", "ink-900", 4.5],
+  ["paper-3", "ink-800", 4.5],
+  ["ink-900", "cheese", 4.5],
+  ["ink-900", "paper", 4.5],
+  ["ink-900", "brick", 4.5],
+  ["cheese", "ink-900", 4.5],
+  ["ginger", "ink-900", 4.5],
+  ["brick", "ink-900", 4.5],
+  ["brick", "ink-800", 4.5],
 ];
 
 describe("design tokens (redesign-game-ui D1, D13)", () => {
@@ -39,12 +41,27 @@ describe("design tokens (redesign-game-ui D1, D13)", () => {
     expect(contrast(token(fg), token(bg))).toBeGreaterThanOrEqual(min);
   });
 
-  it("ships no font files and no @font-face", () => {
-    for (const f of ["tokens.css", "base.css", "hud.css", "show.css", "screens.css"]) expect(readFileSync(new URL(`../../../src/client/ui/styles/${f}`, import.meta.url), "utf8")).not.toMatch(/@font-face|url\(/);
+  it("one typeface: Geologica faces only in tokens, Latin and Cyrillic subsets, swap", () => {
+    const faces = css.match(/@font-face\s*{[^}]*}/g) ?? [];
+    expect(faces).toHaveLength(2);
+    for (const f of faces) {
+      expect(f).toContain('"Geologica"');
+      expect(f).toContain("font-display: swap");
+      expect(f).toMatch(/url\("\.\.\/fonts\/geologica-(latin|cyrillic)\.woff2"\)/);
+    }
+    for (const f of ["base.css", "hud.css", "screens.css"]) expect(readFileSync(new URL(`../../../src/client/ui/styles/${f}`, import.meta.url), "utf8")).not.toMatch(/@font-face|url\(/);
+  });
+
+  it("no theme leftovers: no skew, no pill corners, uppercase only in the room code cells", () => {
+    for (const f of ["base.css", "hud.css", "screens.css"]) {
+      const src = readFileSync(new URL(`../../../src/client/ui/styles/${f}`, import.meta.url), "utf8");
+      expect(src, f).not.toMatch(/skew\(|border-radius:\s*999px/);
+      expect((src.match(/text-transform:\s*uppercase/g) ?? []).length, f).toBe(f === "screens.css" ? 1 : 0);
+    }
   });
 
   it("keeps colors in tokens: component styles use no raw hex colors", () => {
-    for (const f of ["base.css", "hud.css", "show.css", "screens.css"]) {
+    for (const f of ["base.css", "hud.css", "screens.css"]) {
       const src = readFileSync(new URL(`../../../src/client/ui/styles/${f}`, import.meta.url), "utf8");
       expect(src.match(/#[0-9a-fA-F]{3,6}\b/g) ?? []).toEqual([]);
     }

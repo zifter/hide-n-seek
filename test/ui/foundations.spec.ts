@@ -1,4 +1,4 @@
-// Foundations in real browsers (redesign-game-ui 1.2a, 1.8): no font files, heavy display type,
+// Foundations in real browsers (redesign-game-ui 1.2a, 1.8, interface v3): one typeface, plain display type,
 // every harness screen renders in both languages without errors, swatches fit a 360 px phone.
 import { expect, test, type Page } from "@playwright/test";
 
@@ -13,19 +13,22 @@ async function open(page: Page, query: string) {
   return errors;
 }
 
-test("no font file is requested", async ({ page }) => {
+test("only the Geologica subsets are requested, and only woff2", async ({ page }) => {
   const fonts: string[] = [];
   page.on("request", (r) => /\.(woff2?|ttf|otf)(\?|$)/.test(r.url()) && fonts.push(r.url()));
   await open(page, "s=title");
   await page.waitForLoadState("networkidle");
-  expect(fonts).toEqual([]);
+  expect(fonts.length).toBeGreaterThan(0);
+  for (const f of fonts) expect(f).toMatch(/geologica-(latin|cyrillic)[^/]*\.woff2/);
+  expect(await page.evaluate(() => document.fonts.check('700 64px "Geologica"', "Норки"))).toBe(true);
 });
 
-test("display headings render at weight 900 in uppercase", async ({ page }) => {
+test("the wordmark is set in Geologica 700, sentence case", async ({ page }) => {
   await open(page, "s=title");
   const h = page.locator(".wordmark");
-  await expect(h).toHaveCSS("font-weight", "900");
-  await expect(h).toHaveCSS("text-transform", "uppercase");
+  await expect(h).toHaveCSS("font-weight", "700");
+  await expect(h).toHaveCSS("text-transform", "none");
+  await expect(h).toHaveCSS("font-family", /Geologica/);
 });
 
 for (const lang of ["ru", "en"]) {

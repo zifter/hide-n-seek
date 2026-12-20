@@ -1,15 +1,14 @@
-// Results (redesign-game-ui D4.17): the outcome title, the scoreboard (my row first, aggregate
-// totals only), the trophy ceremony and the shop. Phones get three tabs, desktops columns.
+// Results (redesign-game-ui D4.17, interface v3): the outcome in one line, the scoreboard as rows
+// (my row first, aggregate totals only), the awards with icons from the set, and the shop. Phones
+// get three tabs, desktops columns. Numbers change at once (no count-up).
 import { PALETTE } from "../../../shared/constants";
 import type { ClientMsg, RoomView } from "../../../shared/protocol";
 import type { Outcome } from "../../../shared/state";
 import { awardsFor, type Award } from "../../../shared/awards";
 import { t, type MessageKey } from "../../i18n";
 import { clear, colorHex, h } from "../dom";
-import { icon } from "../icons";
-import { reducedMotion } from "../motion";
+import { icon, type IconName } from "../icons";
 import { displayName } from "./lobby";
-import { iconButton } from "./common";
 import { botControls } from "../panels";
 
 export const OUTCOME_KEY: Record<Outcome, MessageKey> = {
@@ -47,6 +46,8 @@ export function earnedCoins(e: NonNullable<RoomView["results"]>["entries"][numbe
   return outcome !== "cold" && e.role !== "spectator" && e.status !== "forfeited";
 }
 
+const AWARD_ICON: Record<string, IconName> = { cheeseTycoon: "cheese", untouchables: "hole", beltStaysHome: "cat", slipperMaster: "mask", firstInNet: "net", retiredCat: "cat", uselessGhost: "ghost", butterfingers: "net" };
+
 function awardText(a: Award, room: RoomView): { title: string; reason: string } {
   const name = (id: string) => displayName(room.players.find((p) => p.id === id), room.results?.entries.find((e) => e.id === id)?.name ?? "?");
   const who = a.ids.map(name).join(", ");
@@ -64,33 +65,34 @@ export function renderResults(root: HTMLElement, room: RoomView, handlers: Resul
   const spectators = r.entries.filter((e) => e.role === "spectator");
   entries.sort((a, b) => (a.id === me ? -1 : b.id === me ? 1 : b.points - a.points));
   const leader = [...room.players].sort((a, b) => b.score - a.score)[0];
-  const board = h("ol", { class: "board" });
+  const board = h("ol", { class: "board" }, h("li", { class: "board-head", "aria-hidden": "true" }, h("span", {}), h("span", { text: t("lobby.players") }), h("span", { class: "status", text: "" }), h("span", { class: "pts", text: t("results.round") }), h("span", { class: "total", text: t("results.total") })));
   for (const e of entries) {
     const p = room.players.find((x) => x.id === e.id);
     const total = p?.score;
+    const statusIcon: IconName = e.role === "seeker" ? "cat" : e.status === "caught" ? "net" : e.status === "forfeited" ? "leave" : "hole";
     board.append(
       h(
         "li",
         { class: e.id === me ? "me" : "" },
         h("span", { class: "dot", style: `background:${colorHex(PALETTE[p?.color ?? 0] ?? 0xffffff)}` }),
-        h("span", { class: "pname", text: displayName(p, e.name) }, p && leader && p.id === leader.id && leader.score > 0 ? icon("crown") : null),
-        h("span", { class: "status" }, e.role === "seeker" ? icon("paw") : null, statusText(e, r.outcome), e.cheese ? ` · ${t("results.cheeseCount", { n: e.cheese })}` : ""),
-        h("span", { class: "pts", "data-to": e.points, text: reducedMotion() ? `+${e.points}` : "+0" }),
+        h("span", { class: "pname", text: displayName(p, e.name) }, p?.bot ? icon("bot", "i bot-mark", t("bot.badge")) : null, p && leader && p.id === leader.id && leader.score > 0 ? h("span", { class: "mark", text: t("lobby.leader") }) : null),
+        h("span", { class: "status" }, icon(statusIcon), h("span", { text: statusText(e, r.outcome) + (e.cheese ? ` · ${t("results.cheeseCount", { n: e.cheese })}` : "") })),
+        h("span", { class: "pts", text: `+${e.points}` }),
         h("span", { class: "total", text: total === undefined ? "–" : String(total) }),
       ),
     );
   }
   const mine = r.entries.find((e) => e.id === me);
-  const coins = r.coins && mine && earnedCoins(mine, r.outcome) ? h("span", { class: "bug lemon" }, h("span", { text: t("results.coins", { n: r.coins }) })) : null;
+  const coins = r.coins && mine && earnedCoins(mine, r.outcome) ? h("span", { class: "caption coins-note" }, icon("coin"), h("span", { text: t("results.coins", { n: r.coins }) })) : null;
   const awards = awardsFor(r, room.players.map((p) => p.id));
   const ceremony = h(
     "section",
     { class: "ceremony" },
-    h("h3", { text: t("results.awards") }),
+    h("h3", { class: "h2", text: t("results.awards") }),
     ...(awards.length
       ? awards.map((a, i) => {
           const { title, reason } = awardText(a, room);
-          return h("div", { class: `award tone-${a.tone}`, style: `--i:${i}` }, h("span", { class: "emblem" }, icon("trophy")), h("div", { class: "award-text" }, h("strong", { text: `«${title}»` }), h("span", { text: reason })));
+          return h("div", { class: `award tone-${a.tone}`, style: `--i:${i}` }, icon(AWARD_ICON[a.id] ?? "cheese"), h("div", { class: "award-text" }, h("strong", { text: title }), h("span", { text: reason })));
         })
       : [h("p", { class: "muted", text: t("results.noAwards") })]),
   );
@@ -105,38 +107,34 @@ export function renderResults(root: HTMLElement, room: RoomView, handlers: Resul
   const buttons = isHost
     ? h(
         "div",
-        { class: "row results-buttons" },
-        h("button", { type: "button", class: "big", onclick: handlers.lobby, text: t("results.toLobby") }),
-        room.bots?.solo && room.bots.available && handlers.changeSettings ? h("button", { type: "button", class: "big", onclick: handlers.changeSettings, text: t("solo.change") }) : null,
-        iconButton("play", t("results.next"), { class: "primary big", onclick: handlers.next }),
+        { class: "results-buttons" },
+        coins,
+        h("span", { class: "grow" }),
+        h("button", { type: "button", class: "secondary big", onclick: handlers.lobby, text: t("results.toLobby") }),
+        room.bots?.solo && room.bots.available && handlers.changeSettings ? h("button", { type: "button", class: "secondary big", onclick: handlers.changeSettings, text: t("solo.change") }) : null,
+        h("button", { type: "button", class: "primary big", onclick: handlers.next, text: t("results.next") }),
       )
-    : h("div", { class: "results-buttons" }, h("span", { class: "bug live" }, h("span", { text: t("results.waitHost") })));
+    : h("div", { class: "results-buttons" }, coins, h("span", { class: "grow" }), h("p", { class: "wait", role: "status", text: t("results.waitHost") }));
+  const pips = h("span", { class: "pips" }, ...[0, 1, 2].map((i) => icon(i < r.delivered ? "cheese-fill" : "cheese", `i pip-cheese${i < r.delivered ? " on" : ""}`)));
   root.append(
     h(
       "div",
       { class: "results-screen", "data-tab": tab },
-      h("h2", { class: "results-title wordmark", text: t(OUTCOME_KEY[r.outcome]) }),
+      h(
+        "header",
+        { class: "results-head" },
+        h("span", { class: "caption", text: t("results.board", { n: r.roundId }) }),
+        h("h2", { class: "results-title", text: t(OUTCOME_KEY[r.outcome]) }),
+        h("div", { class: "results-sub" }, pips, h("span", { text: t("results.delivered", { n: r.delivered }) })),
+      ),
       tabs,
       h(
         "div",
         { class: "results-cols" },
-        h("section", { class: "panel scoreboard" }, h("div", { class: "row board-head" }, h("h3", { text: t("results.board", { n: r.roundId }) }), coins), board, spectators.length ? h("p", { class: "muted small", text: `${t("results.audience")}: ${spectators.map((e) => displayName(room.players.find((p) => p.id === e.id), e.name)).join(", ")}` }) : null),
+        h("section", { class: "scoreboard" }, board, spectators.length ? h("p", { class: "muted small", text: `${t("results.audience")}: ${spectators.map((e) => displayName(room.players.find((p) => p.id === e.id), e.name)).join(", ")}` }) : null),
         h("div", { class: "results-side" }, ceremony, shop ? h("section", { class: "shop-col" }, shop) : null, handlers.send && !room.bots?.solo ? botControls(room, handlers.send) : null),
       ),
       buttons,
     ),
   );
-  if (!reducedMotion()) countUp(root);
-}
-
-/** Points count up from 0 over 600 ms (instant with reduced motion). */
-function countUp(root: HTMLElement): void {
-  const els = [...root.querySelectorAll<HTMLElement>(".pts[data-to]")];
-  const t0 = performance.now();
-  const step = () => {
-    const k = Math.min(1, (performance.now() - t0) / 600);
-    for (const el of els) el.textContent = `+${Math.round(Number(el.dataset.to) * (1 - (1 - k) ** 3))}`;
-    if (k < 1 && root.isConnected) requestAnimationFrame(step);
-  };
-  requestAnimationFrame(step);
 }

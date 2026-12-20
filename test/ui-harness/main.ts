@@ -4,9 +4,8 @@
 import "../../src/client/ui/styles/tokens.css";
 import "../../src/client/ui/styles/base.css";
 import "../../src/client/ui/styles/hud.css";
-import "../../src/client/ui/styles/show.css";
 import "../../src/client/ui/styles/screens.css";
-import { setLang } from "../../src/client/i18n";
+import { setLang, t, tNotice } from "../../src/client/i18n";
 import { injectSprite } from "../../src/client/ui/icons";
 import { setReduceMotion } from "../../src/client/ui/motion";
 import { rejoinCard, renderConn } from "../../src/client/ui/panels";
@@ -24,6 +23,8 @@ import { titleScreen } from "../../src/client/ui/screens/title";
 import { friendsScreen } from "../../src/client/ui/screens/friends";
 import { settingsSheet } from "../../src/client/ui/screens/settings";
 import { DEFAULT_SETTINGS } from "../../src/client/settings";
+import { TouchInput } from "../../src/client/input/touch";
+import { newInput } from "../../src/client/input/state";
 import { room } from "./fixtures";
 
 const q = new URLSearchParams(location.search);
@@ -114,8 +115,15 @@ const SCREENS: Record<string, () => void> = {
     app.append(w);
     const hud = new Hud();
     w.append(hud.el);
-    const feed = [`В сачке: ${r.players[2]!.name}! Осталось: 3`, `Сыр в норке: ${r.players[0]!.name}! 1 из 3`];
-    hud.update(buildHudView({ room: r, serverNow: now, now: 0, touchMode: q.get("touch") === "1", needLock: false, portrait: false, lastSwingAt: -1e9, hint: "Держи E! Зал замер!", feed, cheese: { carrying: false, inRange: true, progress: 0.55 }, item: role === "seeker" ? { kind: "mousetrap", left: 2 } : null }));
+    const feed = [tNotice("caught", { names: r.players[2]!.name, n: 3 }), tNotice("delivered", { name: r.players[0]!.name, n: 1, of: 3 })];
+    // Phones: the real touch layer over the HUD, as in a round (interface v3 thumb zones).
+    if (q.get("touch") === "1") {
+      const touch = new TouchInput(w, newInput(), () => DEFAULT_SETTINGS);
+      touch.setRole(role === "spectator" ? "spectator" : role);
+      touch.setVisible(true);
+      if (role === "seeker") touch.setItemVisible(true);
+    }
+    hud.update(buildHudView({ room: r, serverNow: now, now: 0, touchMode: q.get("touch") === "1", needLock: false, portrait: false, lastSwingAt: -1e9, hint: t("hint.take"), feed, cheese: { carrying: false, inRange: true, progress: 0.55 }, item: role === "seeker" ? { kind: "mousetrap", left: 2 } : null }));
   },
   rejoin: () => layer().append(rejoinCard("KRQV")),
   replaced: () => renderConn(layer("conn"), "replaced", { playHere: noop, reload: noop, toStart: noop }),

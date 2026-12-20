@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// Title, «В эфир с друзьями» and settings (redesign-game-ui 2.2, 2.3, 2.7).
+// Title, «Играть с друзьями» and settings (redesign-game-ui 2.2, 2.3, 2.7).
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setLang } from "../../../src/client/i18n";
 import { DEFAULT_SETTINGS, type Settings } from "../../../src/client/settings";
@@ -27,15 +27,15 @@ describe("title (D4.2)", () => {
     setLang(lang, mem);
     const el = mount(titleScreen({ friends: vi.fn(), solo: vi.fn(), settings: vi.fn() }));
     const buttons = [...el.querySelectorAll(".title-actions button")].map((b) => b.textContent);
-    expect(buttons).toEqual(lang === "ru" ? ["В эфир с друзьями", "Репетиция в одиночку"] : ["Go live with friends", "Rehearse solo"]);
-    expect(el.querySelector(".wordmark")!.textContent).toBe(lang === "ru" ? "Норки!" : "Nooks!");
+    expect(buttons).toEqual(lang === "ru" ? ["Играть с друзьями", "Тренировка с ботами"] : ["Play with friends", "Practice with bots"]);
+    expect(el.querySelector(".wordmark")!.textContent).toBe(lang === "ru" ? "Норки" : "Nooks");
   });
 
-  it("hides solo without bots and opens settings from the gear", () => {
+  it("hides solo without bots and opens settings from the foot", () => {
     const settings = vi.fn();
     const el = mount(titleScreen({ friends: vi.fn(), settings }));
     expect(el.querySelectorAll(".title-actions button").length).toBe(1);
-    (el.querySelector("button[aria-label='Настройки']") as HTMLButtonElement).click();
+    ([...el.querySelectorAll(".title-foot button")].find((b) => b.textContent === "Настройки") as HTMLButtonElement).click();
     expect(settings).toHaveBeenCalled();
   });
 });
@@ -51,21 +51,21 @@ describe("friends (D4.4)", () => {
 
   it("pasting a link fills all four tiles and enables Join", () => {
     const el = mount(friendsScreen({ create: vi.fn(), join: vi.fn(), back: vi.fn() }));
-    const tile = el.querySelector<HTMLInputElement>(".tile")!;
+    const tile = el.querySelector<HTMLInputElement>(".code-cell")!;
     const e = new Event("paste", { bubbles: true, cancelable: true }) as ClipboardEvent;
     Object.defineProperty(e, "clipboardData", { value: { getData: () => "https://nooks.zifter.dev/KRQV" } });
     tile.dispatchEvent(e);
-    expect([...el.querySelectorAll<HTMLInputElement>(".tile")].map((t) => t.value).join("")).toBe("KRQV");
+    expect([...el.querySelectorAll<HTMLInputElement>(".code-cell")].map((t) => t.value).join("")).toBe("KRQV");
     expect(el.querySelector<HTMLButtonElement>("form button[type=submit]")!.disabled).toBe(false);
   });
 
   it("rejects a letter outside the alphabet with a hint", () => {
     const el = mount(friendsScreen({ create: vi.fn(), join: vi.fn(), back: vi.fn() }));
-    const tile = el.querySelector<HTMLInputElement>(".tile")!;
+    const tile = el.querySelector<HTMLInputElement>(".code-cell")!;
     tile.value = "O";
     tile.dispatchEvent(new Event("input"));
-    expect(el.querySelector(".error")!.textContent).toBe("В кодах 4 латинские буквы, без O и I");
-    expect(el.querySelector(".tile")!.classList.contains("bad")).toBe(true);
+    expect(el.querySelector(".error")!.textContent).toBe("В коде 4 латинские буквы, без O и I");
+    expect(el.querySelector(".code-cell")!.classList.contains("bad")).toBe(true);
   });
 
   it("shows not found, rate limited and network errors from the handlers", async () => {

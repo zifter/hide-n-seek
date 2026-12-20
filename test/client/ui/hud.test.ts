@@ -2,7 +2,7 @@
 // HUD view and components (redesign-game-ui 3.1, D5).
 import { beforeEach, describe, expect, it } from "vitest";
 import { setLang } from "../../../src/client/i18n";
-import { Hud } from "../../../src/client/ui/hud/hud";
+import { Hud, splitKeyHint } from "../../../src/client/ui/hud/hud";
 import { buildHudView, type HudSource } from "../../../src/client/ui/hud/view";
 import { room } from "../../ui-harness/fixtures";
 import type { RoomView } from "../../../src/shared/protocol";
@@ -28,9 +28,9 @@ describe("HUD view (D5)", () => {
   it("mouse: timer, mice left, cheese, coins and the action bar without crouch", () => {
     const v = buildHudView(src(seeking("hider", { charges: { charges: 1, cap: 2, nextChargeAt: null, disguisedSince: null, prop: null } }), { cheese: { carrying: false, inRange: true, progress: 0.55 } }));
     expect(v.timer).toEqual({ text: "1:42", tone: "live" });
-    expect(v.roleLabel).toBe("Участник: мышь");
-    expect(v.mice).toBe("3/4");
-    expect(v.cheese).toBe("1/3");
+    expect(v.phase).toBe("Кот ищет");
+    expect(v.mice).toEqual({ left: 3, total: 4 });
+    expect(v.cheese).toBe(1);
     expect(v.coins).toBe("9");
     expect(v.actions.map((a) => a.id)).toEqual(["disguise", "cheese", "jump"]);
     expect(v.actions[0]).toMatchObject({ key: "Q", badge: "1", ring: 1, disabled: false });
@@ -40,15 +40,17 @@ describe("HUD view (D5)", () => {
 
   it("disguised mouse: back button with a draining ring", () => {
     const v = buildHudView(src(seeking("hider", { charges: { charges: 0, cap: 2, nextChargeAt: null, disguisedSince: T0 - 22_500, prop: "mug" } })));
-    expect(v.actions[0]).toMatchObject({ label: "Назад", ring: 0.5, active: true });
+    expect(v.actions[0]).toMatchObject({ label: "Снять", icon: "mouse", ring: 0.5, active: true });
   });
 
-  it("cat: net cooldown, item and the last 15 s in magenta", () => {
+  it("cat: net cooldown, item and the last 10 s in ginger", () => {
     const r = seeking("seeker", { swingReadyAt: T0 + 500 });
     r.phaseEndsAt = T0 + 14_000;
+    expect(buildHudView(src(r)).timer.tone).toBe("live");
+    r.phaseEndsAt = T0 + 9_000;
     const v = buildHudView(src(r, { item: { kind: "mousetrap", left: 2 } }));
     expect(v.timer.tone).toBe("late");
-    expect(v.roleLabel).toBe("Чемпион: кот");
+    expect(v.phase).toBe("Поиск");
     expect(v.actions.map((a) => a.id)).toEqual(["net", "item", "jump"]);
     expect(v.actions[0]).toMatchObject({ disabled: true, ring: 0.5 });
     expect(v.actions[1]).toMatchObject({ badge: "2", label: "Капкан" });
@@ -63,7 +65,8 @@ describe("HUD view (D5)", () => {
 
   it("ghost: prank cooldown ring, up and down", () => {
     const v = buildHudView(src(seeking("ghost", { prankReadyAt: T0 + 4000 })));
-    expect(v.roleLabel).toBe("Вне игры: призрак");
+    expect(v.phase).toBe("Призрак");
+    expect(v.actions[0]!.icon).toBe("prank");
     expect(v.actions.map((a) => a.id)).toEqual(["prank", "up", "down"]);
     expect(v.actions[0]!.ring).toBe(0.6);
   });
@@ -75,12 +78,12 @@ describe("HUD view (D5)", () => {
     expect(v.coins).toBeNull();
     expect(v.spectatorCard).toBe(true);
     expect(v.actions).toEqual([]);
-    expect(v.cheese).toBe("1/3");
+    expect(v.cheese).toBe(1);
   });
 
   it("a round that starts before the art shows the loading notice, then the box fallback (D4.7, D12)", () => {
-    expect(buildHudView(src(seeking("hider"), { art: 0.64 })).loading).toBe("Ставим декорации… 64%");
-    expect(buildHudView(src(seeking("hider"), { art: "failed" })).loading).toBe("Декорации не загрузились — играем в коробках");
+    expect(buildHudView(src(seeking("hider"), { art: 0.64 })).loading).toBe("Загружаем дом… 64%");
+    expect(buildHudView(src(seeking("hider"), { art: "failed" })).loading).toBe("Дом не загрузился. Играем с коробками");
     expect(buildHudView(src(seeking("hider"), { art: null })).loading).toBe("");
   });
 
@@ -90,6 +93,11 @@ describe("HUD view (D5)", () => {
 });
 
 describe("HUD components (D5)", () => {
+  it("splits a leading key out of a hint into a key cap", () => {
+    expect(splitKeyHint("Q Стать: тапок")).toEqual({ key: "Q", text: "Стать: тапок" });
+    expect(splitKeyHint("Держи E")).toEqual({ key: "", text: "Держи E" });
+  });
+
   it("writes the DOM only on change: at most 30 writes per second over a quiet round", () => {
     let writes = 0;
     const hud = new Hud(() => writes++);
@@ -107,10 +115,15 @@ describe("HUD components (D5)", () => {
     expect(hud.el.querySelector("[data-act=disguise]")!.getAttribute("data-state")).toBe("off");
   });
 
-  it("renders the role, counts and action keys", () => {
+  it("renders the phase, cheese and mice as pips, and the action keys", () => {
     const hud = new Hud();
     hud.update(buildHudView(src(seeking("hider", { charges: { charges: 1, cap: 2, nextChargeAt: null, disguisedSince: null, prop: null } }))));
-    expect(hud.el.querySelector(".hud-role")!.textContent).toBe("Участник: мышь");
+    expect(hud.el.querySelector(".hud-phase")!.textContent).toBe("Кот ищет");
+    expect(hud.el.querySelectorAll(".pip-cheese.on")).toHaveLength(1);
+    expect(hud.el.querySelectorAll(".pip-cheese")).toHaveLength(3);
+    expect(hud.el.querySelectorAll(".pip-mouse")).toHaveLength(4);
+    expect(hud.el.querySelectorAll(".pip-mouse.out")).toHaveLength(1);
+    expect(hud.el.querySelector(".hud-mice")!.getAttribute("aria-label")).toBe("Мыши: 3/4");
     expect([...hud.el.querySelectorAll(".act-key")].map((e) => e.textContent)).toEqual(["Q", "E", "Space"]);
     expect(hud.el.hidden).toBe(false);
   });

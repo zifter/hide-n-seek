@@ -3,22 +3,23 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
-    <meta name="theme-color" content="#14101c" />
+    <meta name="theme-color" content="#17130f" />
     <title>Норки · Nooks</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <!-- Boot splash (redesign-game-ui D4.1): painted before any script; the app removes it. -->
+    <!-- Boot splash (redesign-game-ui D4.1, interface v3): painted before any script; the app removes it. -->
     <style>
-      #boot{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;background:radial-gradient(ellipse at 50% 110%,#3a1f4d 0,#14101c 60%);font:900 16px "Arial Black","Avenir Next","Helvetica Neue","Segoe UI",Roboto,system-ui,sans-serif;text-transform:uppercase;color:#fff;z-index:100}
-      #boot .b{padding:14px;border:5px solid #14101c;border-radius:24px;background:#3a1f4d radial-gradient(circle,#ffe14d 0 4px,#ff7a1a 5px,transparent 7px) 0 0/26px 26px}
-      #boot .w{display:block;padding:6px 22px;border-radius:10px;background:#14101c;color:#ffe14d;font-size:clamp(52px,12vw,96px);line-height:1;-webkit-text-stroke:9px #14101c;paint-order:stroke fill;text-shadow:7px 7px 0 #ff2e88}
-      #boot .l{width:220px;height:20px;padding:3px;border:3px solid #ffe14d;border-radius:6px}
-      #boot .l i{display:block;height:100%;width:30%;background:repeating-linear-gradient(90deg,#ffe14d 0 10px,transparent 10px 13px);animation:bl 1.6s ease-in-out infinite alternate}
+      #boot{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;background:#17130f;color:#f3eadb;font:500 15px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;z-index:100}
+      #boot .w{display:flex;align-items:center;gap:14px;font:700 64px/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:-.045em}
+      #boot svg{width:40px;height:40px}
+      #boot .l{width:160px;height:4px;border-radius:2px;background:rgba(243,234,219,.14);overflow:hidden}
+      #boot .l i{display:block;height:100%;width:30%;background:#f2b53a;animation:bl 1.4s ease-in-out infinite alternate}
+      #boot span{color:#c4b8a6}
       @keyframes bl{to{width:100%}}
       @media (prefers-reduced-motion:reduce){#boot .l i{animation:none;width:60%}}
     </style>
   </head>
   <body>
-    <div id="boot" role="status"><div class="b"><span class="w">Норки!</span></div><div class="l"><i></i></div><span>Готовим студию… · Getting ready…</span></div>
+    <div id="boot" role="status"><div class="w"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 20h20" stroke="#f2b53a" stroke-width="2"/><path d="M6.5 20v-7.5l1.6-3.9L12 7l3.9 1.6 1.6 3.9V20z" fill="#f2b53a"/></svg>Норки</div><div class="l"><i></i></div><span>Загружаем · Loading</span></div>
     <div id="app"></div>
     <script type="module" src="/src/client/main.ts"></script>
   </body>

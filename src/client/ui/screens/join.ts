@@ -1,4 +1,4 @@
-// Contestant card: the join form, also opened by a room link (redesign-game-ui D4.5). It locks
+// Player card: the join form, also opened by a room link (redesign-game-ui D4.5). It locks
 // exactly the colors the room lookup reports as taken (the server decides which count), shows a
 // live preview, the running-round note, and, for a direct link, the art loading progress with its
 // retries and the box fallback, without ever blocking the join.
@@ -8,7 +8,7 @@ import { loadArt, onArtStatus } from "../../art/assets";
 import { onLangChange, t } from "../../i18n";
 import type { LookupResult } from "../../net/api";
 import { clear, colorHex, h } from "../dom";
-import { iconButton, roundButton } from "./common";
+import { roundButton } from "./common";
 
 export interface JoinFormOptions {
   code: string;
@@ -121,19 +121,19 @@ export function joinForm(root: HTMLElement, opts: JoinFormOptions): { setError(m
         { class: "panel sheet join-form", onsubmit: submit },
         h(
           "div",
-          { class: "contestant" },
+          { class: "player-card" },
           h("span", { class: "dot big-dot", style: color >= 0 ? `background:${colorHex(PALETTE[color]!)}` : "" }),
-          h("div", { class: "contestant-text" }, preview, h("span", { class: "muted small", text: `${t("join.title", { code: opts.code })} · ${t("join.players", { n: opts.lookup.playerCount })}` })),
+          h("div", { class: "player-card-text" }, preview, h("span", { class: "muted small", text: `${t("join.title", { code: opts.code })} · ${t("join.players", { n: opts.lookup.playerCount })}` })),
         ),
-        progress >= 0 ? h("div", { class: "led-bar", role: "progressbar", "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": Math.round(progress * 100), "aria-label": t("solo.loading", { p: Math.round(progress * 100) }) }, h("i", { style: `width:${Math.round(progress * 100)}%` })) : null,
+        progress >= 0 ? h("div", { class: "bar", role: "progressbar", "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": Math.round(progress * 100), "aria-label": t("solo.loading", { p: Math.round(progress * 100) }) }, h("i", { style: `width:${Math.round(progress * 100)}%` })) : null,
         artNote ? h("p", { class: "muted small art-note", text: artNote }) : null,
         opts.expired ? h("p", { class: "note", role: "status", text: t("join.expired") }) : null,
-        h("label", { for: "join-name", text: t("join.name") }),
+        h("label", { class: "caption", for: "join-name", text: t("join.name") }),
         input,
-        h("label", { text: t("join.color") }),
+        h("label", { class: "caption", text: t("join.color") }),
         swatches,
         running ? h("p", { class: "note info", text: t("join.running") }) : null,
-        iconButton("play", t("join.submit"), { type: "submit", class: "primary big", disabled: busy || color < 0 }),
+        h("button", { type: "submit", class: "primary big", disabled: busy || color < 0, text: t("join.submit") }),
         error ? h("p", { class: "error", role: "alert", text: error }) : null,
       ),
     );

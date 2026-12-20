@@ -45,20 +45,33 @@ describe("motion inventory (D7)", () => {
       expect(r.durationMs, n).toBeLessThanOrEqual(LIMITS.reducedMs);
       for (const k of r.keyframes) expect(Object.keys(k)).toEqual(["opacity"]);
     }
-    expect(resolve("confetti", true)).toBeNull();
-    expect(resolve("wipe", true)).toBeNull();
-    expect(resolve("jolt", true)).toBeNull();
+    expect(resolve("dim", true)).toBeNull();
+    expect(resolve("hitMark", true)).toBeNull();
+    expect(resolve("nudge", true)).toBeNull();
+  });
+
+  it("interface v3: moves of at most 8 px, scale only for the press, no overshoot, no skew, no rotation", () => {
+    for (const n of names) {
+      const m = MOTION[n];
+      expect(m.easing, n).not.toMatch(/1\.[0-9]/);
+      for (const k of m.keyframes) {
+        const tr = String((k as Keyframe).transform ?? "");
+        expect(tr, n).not.toMatch(/skew|rotate/);
+        for (const px of tr.matchAll(/(-?\d+(?:\.\d+)?)px/g)) expect(Math.abs(Number(px[1])), n).toBeLessThanOrEqual(8);
+        if (/scale/.test(tr)) expect(["tap", "hitMark"], n).toContain(n);
+      }
+    }
   });
 
   it("the setting overrides the system preference", () => {
     setReduceMotion("on");
     const el = document.createElement("div");
-    void play(el, "punch");
+    void play(el, "cardIn");
     expect(calls[0]!.opts.duration).toBeLessThanOrEqual(150);
     expect(calls[0]!.keyframes.every((k) => !("transform" in k))).toBe(true);
     setReduceMotion("off");
-    void play(el, "confetti", { keyframes: [{ transform: "translate(0,0)" }, { transform: "translate(9px,160px)" }] });
-    expect(calls[1]!.keyframes[1]!.transform).toBe("translate(9px,160px)");
+    void play(el, "nudge", { keyframes: [{ transform: "translateX(0)" }, { transform: "translateX(5px)" }] });
+    expect(calls[1]!.keyframes[1]!.transform).toBe("translateX(5px)");
   });
 });
 
