@@ -24,7 +24,7 @@ Phase 3 of 5. Needs `add-map-choice` and `add-halt-s-tier` (support credit for b
 
 ## 4. Validation
 
-- [ ] 4.1 Timeline simulation with adversarial calls, exact phase boundaries and reach-band crossings; the 4 s rule, stop reach from a seeker cell on the static route graph, gate cuts, swept clearance; verify with the four failing fixtures of design D6 and the fixture level passing
+- [ ] 4.1 Timeline simulation with adversarial calls, exact phase boundaries and reach-band crossings; the 4 s rule, stop reach from a seeker cell on the static route graph, the plate and panel within that cell's reach, door blockers within net reach, gate cuts, swept clearance; verify with the four failing fixtures of design D6, the fixture level passing, and two engine tests (a waiting seeker calls the cage and nets the rider; a rider holding the far door is netted after the seeker arrives by the stair)
 - [ ] 4.2 Stamp with mechanism results and the contract version; verify the stamp test and a CI run, and report the time the temporal checks take
 
 ## 5. Bots

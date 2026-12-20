@@ -163,7 +163,11 @@ It writes only its known outputs. Other files in `maps/` are never touched.
   - The stove, the station clock and the café counter are the landmarks.
 - **Camping.** The corridor is entered by three doors (ticket office, hall, kitchen), so the cat
   cannot camp the south lane from one door.
-- **Hider spawns:** the platform middle and the café.
+- **Hider spawns.** There are two spawn zones, the platform and the café, with twelve distinct
+  points: six in each zone, at least 0.8 m apart, at least 0.6 m from any spot and at least 1 m
+  from any mechanism. The engine gives each hider its own point, so up to nine hiders (the
+  10-player stress roster) never share one. The generator asserts this, and `level:check` checks
+  every point stands.
 
 ### D6. The parcel belt
 
@@ -184,31 +188,51 @@ It writes only its known outputs. Other files in `maps/` are never touched.
 - **Physics.**
   - A walker whose feet are supported by the belt's top face at the start of a step gets the
     surface velocity added to its own.
-  - A walker that leaves the belt by a jump or a fall keeps the belt's horizontal velocity until
-    it lands. A jump on the belt therefore lands where the belt would have carried it.
+  - A walker that leaves the belt by a jump or a fall keeps the belt's horizontal velocity (the
+    launch velocity) until it lands. A jump on the belt therefore lands where the belt would have
+    carried it.
   - Walking against the belt is slower; the walkways are the normal-speed way east.
   - Bots get all of this through the shared walker.
-- **Server check: a conservative estimate, not a reconstruction.** The server does not infer steps
-  or jumps from the endpoints of an upload. The rule:
-  - An upload interval gets belt credit (0.8 m/s along -x, times the interval) only if the
-    player is supported by the belt at both its previous and its new accepted position. Supported
-    means the feet are within 0.05 m above the top face and the footprint overlaps it.
-  - Otherwise it gets no credit. Over-crediting is impossible: a player not on the belt at both
-    ends gets nothing, and a player on it at both ends really was carried, including through a
-    jump (inherited velocity).
-  - Boarding or leaving loses at most one interval of credit: 0.8 m/s × 100 ms (the upload
-    interval) = 8 cm. The 0.3 m movement tolerance absorbs it. A packet gap of up to 500 ms (the
-    credit cap) loses at most 0.4 m, which may give a small correction. That is acceptable and
-    tested.
-  - Tests use shared-walker traces for: stepping on, stepping off, a jump on the belt, a jump off
-    it, a curved path across the belt end, a crossing with both endpoints off (no credit), a
-    500 ms packet gap while boarding, and boarding with the tolerance already used up. Each test
-    asserts the correction is zero or bounded as above.
+- **Server check: support and a confirmed launch, not a reconstruction.** The server does not
+  infer steps or jumps from the endpoints of an upload. It keeps, per walker, a belt state of
+  `off`, `on` or `launched { at }`, which it changes only from accepted positions:
+  - **`on`:** the accepted position is supported by the belt. Supported means the feet are within
+    0.05 m above the top face and the footprint overlaps it.
+  - **`launched`:** the previous accepted position was `on` (or `launched`), and the new one is
+    supported by nothing (airborne above the belt's height). This is the server-confirmed launch
+    velocity: 0.8 m/s along -x.
+  - **`off`:** the accepted position is supported by anything other than the belt, the launch has
+    lasted 1,200 ms (longer than any jump or fall from the belt), or the walker was never on the
+    belt.
+
+  Credit for an upload interval, 0.8 m/s along -x times the interval:
+  - **Full credit** if the state at its start was `on` or `launched`. This covers riding, jumping
+    on the belt, jumping off it and the landing interval, which matches the physics because the
+    launch velocity lasts until landing.
+  - **No credit** if the state at its start was `off`, which includes boarding. Boarding loses at
+    most one interval: 0.8 m/s × 100 ms (the upload interval) = 8 cm, within the 0.3 m tolerance.
+  - The landing interval may over-credit by at most the part after touchdown: 8 cm.
+
+  Both bounds hold per transition, not per interval, so the tolerance recovers between them. A
+  packet gap of up to 500 ms (the credit cap) while boarding loses at most 0.4 m and may give a
+  small correction. That is accepted and tested. Tests use shared-walker traces at 30 Hz with
+  100 ms uploads, and each asserts zero correction unless noted:
+  - stepping on and off;
+  - a full-speed westward run with a jump on the belt through landing, followed by a second jump;
+  - the same with the tolerance already used up;
+  - a jump off the belt onto the floor;
+  - a curved path across the belt end;
+  - a crossing with both endpoints off (no credit);
+  - a 500 ms gap while boarding (a bounded correction);
+  - belt speed claimed on the platform (corrected).
 - **Idle riders.**
   - A human on the belt whose uploads stop for more than 250 ms is advanced by the server, like a
     dropped item: west at 0.8 m/s to the belt end. Then it steps down onto the floor beyond the
     end and stops.
-  - The client gets a correction to that position when it resumes.
+  - Each advance moves the walker's accepted position and its time (`prev`, `prevAt`) to the
+    advanced point. The resumed upload is checked from there, with credit only from `prevAt`
+    onward, so no interval is credited twice.
+  - The client gets a correction to the advanced position when it resumes.
   - Snapshots, the net and line of sight use the advanced position.
 - **Items and traps.**
   - Cheese dropped on the belt rides it the same way, and rests on the floor 0.3 m past the west

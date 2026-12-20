@@ -139,8 +139,20 @@ const WALKWAY_MARGIN = 0.15; // steering margin left after the cat body on each 
 const RISKY_CLIMB = 1;
 const spots = [
   ["spawn-seeker", "hall", 13.5, 4.9, "spawn", null, "Seeker spawn inside the platform doors"],
-  ["spawn-hider-plat", "plat", 13.5, 2.6, "hspawn", null, "Hider spawn on the platform"],
-  ["spawn-hider-cafe", "cafe", 20.5, 8, "hspawn", null, "Hider spawn in the café"],
+  // Hider spawns: two spawn zones (platform and café), twelve distinct points (game-map: at least
+  // ten, a distinct point per hider up to nine hiders).
+  ["hsp-plat-1", "plat", 5.5, 1.2, "hspawn"],
+  ["hsp-plat-2", "plat", 7.5, 1.4, "hspawn"],
+  ["hsp-plat-3", "plat", 9.5, 2.2, "hspawn"],
+  ["hsp-plat-4", "plat", 11.5, 1.4, "hspawn"],
+  ["hsp-plat-5", "plat", 15.5, 1.4, "hspawn"],
+  ["hsp-plat-6", "plat", 17.5, 2.2, "hspawn"],
+  ["hsp-cafe-1", "cafe", 19.5, 6.6, "hspawn"],
+  ["hsp-cafe-2", "cafe", 21, 7.4, "hspawn"],
+  ["hsp-cafe-3", "cafe", 22.5, 8.2, "hspawn"],
+  ["hsp-cafe-4", "cafe", 19.5, 9.6, "hspawn"],
+  ["hsp-cafe-5", "cafe", 21, 10.2, "hspawn"],
+  ["hsp-cafe-6", "cafe", 23.4, 7.6, "hspawn"],
   // S: platform
   ["h-plat-bench-w", "plat", 10.5, 3.1, "hide", "obvious", "Under the west bench"],
   ["h-plat-bench-e", "plat", 16.5, 3.1, "hide", "obvious", "Under the east bench"],
@@ -256,6 +268,16 @@ for (let i = 0; i < mechanisms.length; i++) {
   }
 }
 const spawn = spots.find((s) => s[4] === "spawn");
+{
+  // Distinct hider spawns: at least ten, 0.8 m apart, clear of hide spots, cheese and mechanisms.
+  const hs = spots.filter((x) => x[4] === "hspawn");
+  if (hs.length < 10) problems.push(`only ${hs.length} hider spawns (10 or more)`);
+  for (let i = 0; i < hs.length; i++) {
+    for (let j = i + 1; j < hs.length; j++) if (Math.hypot(hs[i][2] - hs[j][2], hs[i][3] - hs[j][3]) < 0.8) problems.push(`hider spawns ${hs[i][0]} and ${hs[j][0]} are closer than 0.8 m`);
+    for (const o of spots.filter((x) => ["hide", "cheese", "hole", "spawn"].includes(x[4]) && x[1] === hs[i][1])) if (Math.hypot(hs[i][2] - o[2], hs[i][3] - o[3]) < 0.6) problems.push(`hider spawn ${hs[i][0]} is within 0.6 m of ${o[0]}`);
+    for (const m of mechanisms) if (m.floor === "ground" && rectGap(m.rect, [hs[i][2], hs[i][3], hs[i][2], hs[i][3]]) < 1) problems.push(`hider spawn ${hs[i][0]} is within 1 m of ${m.id}`);
+  }
+}
 for (const m of mechanisms) if (m.floor === "ground" && rectGap(m.rect, [spawn[2], spawn[3], spawn[2], spawn[3]]) < 3) problems.push(`the seeker spawn is within 3 m of ${m.id}`);
 for (const p of passages) if (p.kind === "stair") for (const e of [p.from, p.to]) if (inRect(BELT.rect, e, 0.3)) problems.push(`${p.id}: a stair end is on the belt`);
 {
@@ -665,6 +687,7 @@ function svgTier(m) {
   line(`Tier ${tier}`, 'font-weight="bold"');
   line(`floor area ${m.area} m² (all floors)`);
   line(`hide spots ${m.hides}: ${m.q.obvious} obvious, ${m.q.clever} clever, ${m.q.risky} risky`);
+  line(`hider spawns: ${spots.filter((x) => x[4] === "hspawn").length} distinct (platform, café)`);
   line("mechanisms:");
   for (let i = 0; i < Math.max(1, m.mechs.length); i += 3) line(`  ${m.mechs.slice(i, i + 3).join(", ") || "none"}`);
   line(`seeker tour ${m.tourS.toFixed(1)} s of ${SEEK[tier]} s: spare ${(m.spare * 100).toFixed(2)}%`);

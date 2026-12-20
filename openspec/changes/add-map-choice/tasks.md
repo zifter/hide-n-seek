@@ -6,7 +6,7 @@ Phase 1 of 5 (`add-map-choice`, `add-halt-s-tier`, `add-mechanism-lift`, `add-ha
 ## 1. Registry and tiers
 
 - [ ] 1.1 Registry fields (`public`, name key, `players`, tier table, `features`, `artPack`, `preview`) for the house (public) and the kitchen pilot (private fixture); verify with unit tests on both tables
-- [ ] 1.2 Per-map L/LG alternation by the map's own `largeRounds`; verify with a test of four large «Random» rounds over two maps (each map plays L once and LG once)
+- [ ] 1.2 Per-map L/LG alternation by the map's own `largeRounds`, and «Random» excluding the last map whenever another is eligible; verify with tests: four large «Random» rounds over two maps alternate the maps and each plays L once and LG once; with one eligible map it repeats
 
 ## 2. Choice and round start
 
@@ -17,8 +17,8 @@ Phase 1 of 5 (`add-map-choice`, `add-halt-s-tier`, `add-mechanism-lift`, `add-ha
 
 ## 3. Per-map readiness
 
-- [ ] 3.1 `level:stamp` / `level:check` with `--level`; the CI level job as a map × tier matrix with per-map cache keys; verify from CI logs that a change to one map runs only its jobs
-- [ ] 3.2 A source manifest generated from the import graph (with `disguise.ts` and each level's module graph); the build writes `STAMP_SOURCE_HASH`; the bot contract requires `stamp.sources` to equal it as well as `contract`, `level` and `physics`; CI fails on a mismatch; verify with tests: unchanged stamps pass, a constants-only change fails on `physics`, a source-only change fails on `sources`
+- [ ] 3.1 `level:stamp` / `level:check` with `--level`; the CI level job as a map × tier matrix keyed by each map's source inputs; verify from CI logs that a change to one map's own files runs only its jobs and a shared change runs all
+- [ ] 3.2 Per-map source manifests generated from the import graph (the shared graph with `disguise.ts`, plus each level's own graph); the build writes `STAMP_SOURCE_HASH[id]`; the bot contract requires `stamp.sources` to equal its map's hash, as well as `contract`, `level` and `physics`; CI fails on a mismatch; verify with tests: unchanged stamps pass, a constants-only change fails on `physics`, a shared source change fails every map, an edit to one map's module fails only that map
 - [ ] 3.3 Golden runs per map (pilot pins kept; house replay-checked); verify `npx vitest run test/engine/golden.test.ts`
 
 ## 4. Art packs and UI

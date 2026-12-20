@@ -188,10 +188,18 @@
      including waits, closing, repeated calls and the wrap of the cycle, is at most 4,000 ms. For
      this lift it is the 3,000 ms trip.
   2. Each stop's landing has a seeker cell in net reach of the whole cage floor, and that cell is
-     on the static seeker route graph (reached by walking from the seeker spawn, not assumed). A
-     seeker waiting there catches a rider who stays aboard at the cage's next arrival. With two
-     stops the cage returns within one trip, its dwell elsewhere (at most 8 s) and the trip back,
-     so a rider cannot ride away from a waiting seeker forever.
+     on the static seeker route graph (reached by walking from the seeker spawn, not assumed).
+     The proof does not assume the cage returns by itself: departure needs a pending call and an
+     unblocked door. It rests on two facts the validator checks:
+     - **A waiting seeker can call the cage.** The landing plate and the landing «Use» panel are
+       within reach of that seeker cell, so the cage arrives within its dwell elsewhere (at most
+       8 s) plus one trip, and the rider is then in net reach through the grille.
+     - **A rider who blocks the door is catchable.** A body in the door line at either stop is
+       inside the cage or on the landing edge, both within net reach of that landing's seeker
+       cell.
+
+     Tests cover each case separately: a seeker calling the cage with a rider aboard, and a rider
+     holding the door at the far stop while the seeker comes by the stair.
   3. With every shaft gate closed, the static graph keeps every route (the static-fallback rule of
      `add-halt-s-tier`). Gates cannot cut a path.
   4. Swept clearance: the cage's swept volume has 0.1 m of clearance from every static box except

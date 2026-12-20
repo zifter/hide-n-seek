@@ -66,8 +66,8 @@ longer eligible, the round SHALL play the default map and the lobby SHALL show w
 
 ### Requirement: Random map
 When «Random» is chosen, the server SHALL pick the map at each round start among the eligible
-maps, preferring a map different from the last round when there are two or more, and SHALL
-announce the map to everyone when the round starts. «Random» SHALL stay chosen for the following
+maps other than the last round's map whenever another eligible map exists, and SHALL announce the
+map to everyone when the round starts. «Random» SHALL stay chosen for the following
 rounds. Each map SHALL alternate its own large-round tiers (L and LG) by its own count of large
 rounds, so «Random» never pins a map to one of them.
 
@@ -93,8 +93,8 @@ Each shipped map SHALL have its own committed level check result, bound to the e
 checking code that the server runs, and bots SHALL run on a map only when that result matches.
 
 #### Scenario: One map changed
-- **WHEN** a change edits only one map's level data
-- **THEN** only that map's checks run again, and the other maps keep their results
+- **WHEN** a change edits only one map's level data or modules
+- **THEN** only that map's checks run again, and the other maps keep valid results that bots accept
 
 #### Scenario: Physics changed without new results
 - **WHEN** a change edits the shared physics and does not refresh the maps' results

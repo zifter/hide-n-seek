@@ -3,11 +3,15 @@
 ## ADDED Requirements
 
 ### Requirement: Movement checks credit belts only for riders
-The server's movement check SHALL allow for a belt's motion only for an upload interval that starts
-and ends with the player's feet on the belt, SHALL never credit a player who was not on it at both
-ends, and SHALL keep the credit lost when boarding or leaving within the movement tolerance at the
-normal upload rate. A player on the belt whose uploads stop SHALL be carried by the server to the
-belt's end.
+The server's movement check SHALL allow for a belt's motion for a player it saw on the belt, and
+for a jump or fall from it until landing, SHALL never credit a player it did not see on the belt,
+and SHALL keep any difference at boarding and landing within the movement tolerance at the normal
+upload rate. A player on the belt whose uploads stop SHALL be carried by the server to the belt's
+end, and SHALL not be credited twice for that time.
+
+#### Scenario: Jumping along the belt
+- **WHEN** a mouse runs west along the belt at full speed, jumps, lands on the belt and jumps again
+- **THEN** the server accepts every upload without a correction
 
 #### Scenario: Riding the belt at full speed
 - **WHEN** a mouse runs west along the belt at walking speed plus the belt speed
@@ -19,7 +23,7 @@ belt's end.
 
 #### Scenario: Stepping onto the belt mid-interval
 - **WHEN** a mouse steps onto the belt halfway through an upload interval at the normal upload rate
-- **THEN** that interval gets no belt credit, the difference stays within the movement tolerance, and there is no correction
+- **THEN** the difference stays within the movement tolerance and there is no correction
 
 #### Scenario: A rider whose uploads stop
 - **WHEN** a mouse on the belt stops sending positions

@@ -67,8 +67,10 @@ The house is public with players 2-10. The kitchen pilot is private (the fixture
   2. Compute the eligible set: public (or dev); player range fits; every connected client supports
      the map's features; the bot contract is ready when bots are entrants.
   3. Resolve `nextLevel`:
-     - **«Random»:** draw from `mapRng` among the eligible maps, sorted by id. If two or more remain
-       after excluding `lastLevel`, draw among those.
+     - **«Random»:** draw from `mapRng` among the eligible maps sorted by id, excluding
+       `lastLevel` whenever at least one other eligible map exists (with exactly two eligible
+       maps, the other one is chosen). `lastLevel` is drawn only when it is the only eligible
+       map.
      - **Direct choice:** use it if it is eligible.
   4. **Fallback:**
      - If the result is not eligible, use the default map when it is eligible, with a notice
@@ -98,25 +100,32 @@ The house is public with players 2-10. The kitchen pilot is private (the fixture
 ### D3. Per-map readiness
 
 - **Stamps and checks.** `level:stamp --level <id>` and `level:check --level <id> --tiers ...`.
-- **CI** runs the `level` job as a matrix of map × tier. Each job's cache key hashes the files of
-  the shared manifest plus that map's own module graph, both resolved from imports, never by
-  filename patterns. A change to one map's own files runs only its jobs; a shared input runs
-  every map.
+- **CI** runs the `level` job as a matrix of map × tier. Each job's cache key is the map's
+  `STAMP_SOURCE_HASH[id]` inputs (the shared files plus that map's own graph, resolved from
+  imports, never by filename patterns) plus the lock file and the Node version. A change to one
+  map's own files runs only its jobs; a shared input runs every map. The key and the stamp use the
+  same per-map inputs, so they cannot disagree.
 - **Binding sources at run time.**
-  - `STAMP_SOURCES` becomes a manifest generated from the import graph of the validator, compiler,
-    physics and walker entry points. It includes every transitive shared module (`disguise.ts`,
-    `los.ts`, `cheese.ts`, constants) and each level's own module graph (the pilot's includes
-    `grandma-house.ts`).
-  - The build writes `STAMP_SOURCE_HASH`, the hash of that manifest's files, into the bundle.
-  - The Worker requires all of the following before bots run on a map:
+  - Source manifests are generated from the import graph, one per map:
+    - the shared part covers the validator, compiler, physics and walker entry points and every
+      transitive shared module (`disguise.ts`, `los.ts`, `cheese.ts`, constants);
+    - each map's part covers that level's own module graph (the pilot's includes
+      `grandma-house.ts`).
+  - The build writes `STAMP_SOURCE_HASH[id]` for each map: the hash of the shared files plus that
+    map's own files, in a fixed order. A map's stamp depends only on what that map's checks used.
+  - The Worker requires all of the following before bots run on map `id`:
     - `stamp.contract` equals the contract version;
     - `stamp.level` equals the bundled level hash;
     - `stamp.physics` equals the constants hash;
-    - `stamp.sources` equals `STAMP_SOURCE_HASH`.
-  - CI fails when a committed stamp's `sources` differs from the built constant, so a stale stamp
-    fails the PR.
-  - Tests: unchanged stamps pass; a constants-only change fails on `physics`; a source-only change
-    fails on `sources`.
+    - `stamp.sources` equals `STAMP_SOURCE_HASH[id]`.
+  - CI fails when a committed stamp's `sources` differs from its map's built constant, so a stale
+    stamp fails the PR.
+  - Tests:
+    - unchanged stamps pass;
+    - a constants-only change fails on `physics`;
+    - a source-only change to a shared module fails every map;
+    - an edit to one map's own module fails only that map, and the other maps' stamps stay
+      valid.
 - **Golden runs** are per map. The pilot's existing pins stay. Each map gets replay checks first
   and pins once stable.
 
