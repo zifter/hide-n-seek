@@ -7,13 +7,13 @@ import { DEEP_LINK_PATH, normalizeRoomCode } from "../shared/roomCode";
 import { Game, type GamePlugin } from "./game/game";
 import { onLangChange, t, type MessageKey } from "./i18n";
 import { createRoom, features, lookupRoom } from "./net/api";
-import { loadArt, onArtStatus } from "./art/assets";
+import { artLoaded, loadArt, onArtStatus } from "./art/assets";
 import { initialLevel } from "./art/quality";
 import { Session } from "./net/session";
 import { GameSocket, type ConnState } from "./net/socket";
 import { loadSettings, saveSettings, type Settings } from "./settings";
 import { clear, h } from "./ui/dom";
-import { rejoinCard, renderConn } from "./ui/panels";
+import { offersMapChoice, rejoinCard, renderConn } from "./ui/panels";
 import { OUTCOME_KEY, renderResults, type ResultsHandlers } from "./ui/screens/results";
 import { confirmLeave, renderPause } from "./ui/screens/pause";
 import { renderLobby } from "./ui/screens/lobby";
@@ -127,6 +127,8 @@ export class App {
 
   /** Bots are offered only when the server has them (BOTS_ENABLED and a matching level stamp). */
   private bots: boolean | null = null;
+  /** The maps bots can play on this server (the solo panel's map control). */
+  private botMaps: string[] = [];
 
   private showStart(error?: string): void {
     // The title is a safe moment: a waiting update reloads now (also when coming back from a room).
@@ -137,6 +139,7 @@ export class App {
         // room the welcome tells the build, at the room's own phase.
         if (this.router.screenName === "title" && !this.current) this.version.server(f.build, true);
         this.bots = f.bots;
+        this.botMaps = f.botMaps ?? [];
         if (f.bots && this.router.screenName === "title") this.route();
       });
     }
@@ -195,22 +198,16 @@ export class App {
     clear(this.root);
     const screen = h("div", { class: "screen-wrap" });
     this.root.append(screen);
-    const art = loadArt();
-    art.catch(() => {});
+    // No art before the room resolves the round's map (add-map-choice D4): the solo round starts at
+    // once, and its intro and hiding phase cover the pack load.
     this.cleanup = soloPanel(screen, {
       back: () => this.route(),
-      progress: (cb) => {
-        let live = true;
-        void loadArt((l, total) => live && cb(total ? l / total : 0)).then(() => live && cb(1), () => {});
-        return () => {
-          live = false;
-        };
-      },
-      start: async ({ role, bots, difficulty }) => {
+      maps: this.botMaps,
+      start: async ({ role, bots, difficulty, map }) => {
         // Dev and playtests: `?level=grandma-house` starts a solo room on another shipped level.
-        const level = import.meta.env.DEV ? new URLSearchParams(location.search).get("level") : null;
-        const r = await createRoom({ role, bots, difficulty }, level);
-        if ("error" in r) return r.error === "bots_unavailable" ? t("solo.unavailable") : r.error === "rate_limited" ? t("error.rateLimited") : r.error === "network" ? t("error.network") : t("error.generic");
+        const dev = import.meta.env.DEV ? new URLSearchParams(location.search).get("level") : null;
+        const r = await createRoom({ role, bots, difficulty }, dev ?? (this.botMaps.length > 1 ? map : null));
+        if ("error" in r) return r.error === "bots_unavailable" ? t("solo.unavailable") : r.error === "client_update" ? t("map.update") : r.error === "rate_limited" ? t("error.rateLimited") : r.error === "network" ? t("error.network") : t("error.generic");
         this.session.setTicket(r.code, r.hostTicket);
         history.pushState(null, "", `/${r.code}`);
         this.cleanup?.();
@@ -250,8 +247,10 @@ export class App {
       this.showStartWithError(l ? t("start.notFound") : t("error.network"));
       return;
     }
-    // A direct link to a room with dressed art: start loading while the player types a name (D10).
-    if (l.level) loadArt().catch(() => {});
+    // A direct link into a running round: its map is resolved, so its art starts loading while the
+    // player types a name (D10). A lobby or results room fetches nothing yet (add-map-choice D4).
+    const running = !!l.level && (l.phase === "hiding" || l.phase === "seeking");
+    if (running) loadArt().catch(() => {});
     let pending: ((err: string | null) => void) | null = null;
     let room: RoomSession | null = null;
     const expired = this.expiredCode === code;
@@ -260,6 +259,7 @@ export class App {
       code,
       lookup: l,
       expired,
+      ...(running ? {} : { art: null }),
       back: () => this.go("/"),
       refresh: () => lookupRoom(code),
       submit: (name, color) =>
@@ -452,6 +452,8 @@ export class RoomSession {
   /** Art loading for the lobby bar and the in-round notice (D4.7, D12); one shared load. */
   private watchArt(room: RoomView): void {
     if (!room.level || this.art !== undefined) return;
+    // Only for a resolved round, or a pack already loaded: the lobby never starts a download (add-map-choice D4).
+    if (room.phase !== "hiding" && room.phase !== "seeking" && !artLoaded()) return;
     this.art = 0;
     const g = this.ensureGame();
     g.artStatus = 0;
@@ -497,8 +499,11 @@ export class RoomSession {
         this.soloChange = false;
         this.renderPanels();
       },
-      start: async ({ role, bots, difficulty }) => {
+      // The maps this room can play next with its bots (add-map-choice D5).
+      maps: (room.maps ?? []).filter((m) => !m.reason).map((m) => m.id),
+      start: async ({ role, bots, difficulty, map }) => {
         const mode = role === "seeker" ? { seekerMode: "me" as const, botsSeek: false } : role === "mouse" ? { seekerMode: "notMe" as const, botsSeek: true } : { seekerMode: "rotate" as const, botsSeek: true };
+        if (offersMapChoice(room) && map !== room.nextLevel) this.socket.send({ v: 2, t: "setLevel", level: map });
         this.socket.send({ v: 2, t: "nextRound", settings: { bots, difficulty, ...mode } });
         close();
         this.soloChange = false;

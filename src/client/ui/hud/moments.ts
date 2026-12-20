@@ -102,7 +102,8 @@ export class Moments {
   }
 
   /** Role reveal at the start of a round (D4.8): at most 1.6 s, never blocks movement. */
-  reveal(role: MomentRole, touch: boolean): void {
+  /** `map`: the round's map, named when the room offers a choice (add-map-choice D5). */
+  reveal(role: MomentRole, touch: boolean, map?: string): void {
     const cat = role === "seeker";
     const controls: [string, IconName, MessageKey][] = cat
       ? [[t("key.lmb"), "net", "touch.net"], ["Q", "trap", "reveal.items"], ["Space", "jump", "touch.jump"]]
@@ -119,6 +120,7 @@ export class Moments {
           { class: "reveal-text" },
           h("h2", { class: "reveal-title", text: t(cat ? "reveal.cat" : "reveal.mouse") }),
           h("p", { text: t(cat ? "reveal.catGoal" : "reveal.mouseGoal") }),
+          map ? h("p", { class: "reveal-map caption", text: t("reveal.map", { map }) }) : null,
           h("div", { class: "reveal-keys" }, ...controls.map(([k, ic, label]) => h("span", {}, touch ? icon(ic) : h("kbd", { class: "key", text: k }), h("span", { text: t(label) })))),
         ),
       ),

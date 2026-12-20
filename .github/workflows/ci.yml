@@ -13,37 +13,42 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # The level validator (redesign-house-level D3) takes minutes, so it runs in its own job. On pull
-  # requests it is skipped when no input changed since a green run (cache keyed by a hash of the
-  # level data, the validator and the shared physics); on main it always runs in full.
+  # The level validator (redesign-house-level D3) takes minutes, so it runs in its own jobs: one per
+  # map and tier (add-map-choice D3). On pull requests a job is skipped when none of its map's inputs
+  # changed since a green run: the cache key is the map's source hash (its manifest from the import
+  # graph: the shared validator, physics and constants plus the map's own modules;
+  # scripts/stamp-sources.mjs), the level-check script, the lockfile and Node. An edit to one map's
+  # files reruns only that map's jobs; a shared change reruns them all. On main every job runs.
   level:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     strategy:
+      fail-fast: false
       matrix:
+        level: [grandma-house, kitchen-pilot]
         # One job per tier: each tier opens different zones, so each is its own rules run. The label
         # names the shard in the cache key (cache keys cannot contain commas).
-        include:
-          - label: s
-            tiers: "S"
-          - label: m
-            tiers: "M"
-          - label: l
-            tiers: "L"
-          - label: lg
-            tiers: "LG"
+        tier:
+          - { label: s, tiers: "S" }
+          - { label: m, tiers: "M" }
+          - { label: l, tiers: "L" }
+          - { label: lg, tiers: "LG" }
+    name: level (${{ matrix.level }}, ${{ matrix.tier.tiers }})
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
           cache: npm
+      - name: Map inputs hash
+        id: inputs
+        run: echo "hash=$(node scripts/stamp-sources.mjs --key ${{ matrix.level }})" >> "$GITHUB_OUTPUT"
       - name: Level inputs cache
         id: level-cache
         uses: actions/cache@v4
         with:
           path: .level-check-ok
-          key: level-check-${{ matrix.label }}-${{ hashFiles('src/shared/**/*.ts', 'scripts/level-check.ts', 'package-lock.json', '.nvmrc') }}
+          key: level-check-${{ matrix.level }}-${{ matrix.tier.label }}-${{ steps.inputs.outputs.hash }}-${{ hashFiles('scripts/level-check.ts', 'scripts/stamp-sources.mjs', 'package-lock.json', '.nvmrc') }}
       - name: Install
         if: steps.level-cache.outputs.cache-hit != 'true' || github.ref == 'refs/heads/main'
         run: npm ci
@@ -51,10 +56,10 @@ jobs:
         if: steps.level-cache.outputs.cache-hit != 'true' || github.ref == 'refs/heads/main'
         env:
           NODE_OPTIONS: --max-old-space-size=6144
-        run: npm run level:check -- --tiers ${{ matrix.tiers }} && echo ok > .level-check-ok
-      - name: Level validator skipped (no level input changed since a green run)
+        run: npm run level:check -- --level ${{ matrix.level }} --tiers ${{ matrix.tier.tiers }} && echo ok > .level-check-ok
+      - name: Level validator skipped (no input of this map changed since a green run)
         if: steps.level-cache.outputs.cache-hit == 'true' && github.ref != 'refs/heads/main'
-        run: echo "level:check skipped; cache key ${{ hashFiles('src/shared/**/*.ts', 'scripts/level-check.ts', 'package-lock.json', '.nvmrc') }}"
+        run: echo "level:check skipped for ${{ matrix.level }}; map inputs ${{ steps.inputs.outputs.hash }}"
 
   check:
     runs-on: ubuntu-latest
@@ -71,6 +76,8 @@ jobs:
         run: npm run config:check
       - name: Typecheck
         run: npm run typecheck
+      - name: Stamp source hashes are current (the Worker binds each map's stamp to them)
+        run: node scripts/stamp-sources.mjs
       - name: Asset sources (locked CC0 packs, verified hashes)
         run: npm run assets:fetch
       - name: Asset license evidence chain

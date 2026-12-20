@@ -8,7 +8,7 @@ import { t, type MessageKey } from "../../i18n";
 import { clear, colorHex, h } from "../dom";
 import { icon } from "../icons";
 import { iconButton } from "./common";
-import { botControls } from "../panels";
+import { botControls, mapRow } from "../panels";
 
 export interface LobbyHandlers {
   start(): void;
@@ -77,6 +77,7 @@ export function renderLobby(root: HTMLElement, room: RoomView, handlers: LobbyHa
         { class: "lobby-players" },
         h("h2", { class: "list-head" }, h("span", { text: t("lobby.players") }), h("span", { class: "muted count", text: `${room.players.length}/${ROOM.maxPlayers}` })),
         list,
+        mapRow(room, handlers.send),
         handlers.send ? botControls(room, handlers.send) : null,
         h(
           "div",

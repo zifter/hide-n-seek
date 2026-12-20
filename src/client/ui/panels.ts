@@ -1,7 +1,8 @@
 // Host bot controls and the connection panels (game-rooms, realtime-sync, add-solo-bots),
 // interface v3 (redesign-game-ui D1, D4.21).
+import { DEFAULT_LEVEL, LEVELS, RANDOM_LEVEL } from "../../shared/level/levels";
 import type { ClientMsg, RoomView } from "../../shared/protocol";
-import { t, type MessageKey } from "../i18n";
+import { hasMessage, t, type MessageKey } from "../i18n";
 import type { ConnState } from "../net/socket";
 import { clear, h } from "./dom";
 import { icon, type IconName } from "./icons";
@@ -116,4 +117,56 @@ export function renderConn(root: HTMLElement, state: ConnState, handlers: ConnHa
 /** Shown while a tab with a stored token returns to its room (redesign-game-ui D4.21). */
 export function rejoinCard(code: string): HTMLElement {
   return h("div", { class: "panel conn-card rejoin", role: "status" }, icon("signal", "i big"), h("h2", { text: t("conn.rejoining") }), h("p", { class: "muted", text: t("join.title", { code }) }));
+}
+
+/** A map's display name (its registry name key; the id when the key is unknown). */
+export function mapName(id: string | undefined): string {
+  if (!id) return "";
+  if (id === RANDOM_LEVEL) return t("map.random");
+  const key = LEVELS[id]?.name;
+  return key && hasMessage(key) ? t(key as MessageKey) : id;
+}
+
+/** Map choice is shown once the room offers more than one map (add-map-choice D5; one public map today). */
+export function offersMapChoice(room: RoomView): boolean {
+  return (room.maps?.length ?? 0) > 1;
+}
+
+/**
+ * The map row (add-map-choice D5): each map's name and player range, plus «Random». The host picks
+ * (a map the players connected now cannot play is disabled with why); others see the choice.
+ */
+export function mapRow(room: RoomView, send: ((msg: ClientMsg) => void) | undefined, next = false): HTMLElement | null {
+  if (!offersMapChoice(room)) return null;
+  const isHost = room.players.find((p) => p.id === room.self.id)?.host ?? false;
+  const chosen = room.nextLevel ?? DEFAULT_LEVEL;
+  const head = h("h3", { class: "caption", text: next ? t("map.next", { map: mapName(chosen) }) : t("map.title") });
+  if (!isHost || !send) return h("div", { class: "panel-section maps", "data-maps": "" }, head, next ? null : h("p", { class: "map-chosen", text: mapName(chosen) }));
+  const option = (id: string, reason?: string) => {
+    const e = LEVELS[id];
+    const on = id === chosen;
+    const range = e ? t("map.players", { min: e.players.min, max: e.players.max }) : "";
+    return h(
+      "button",
+      {
+        type: "button",
+        class: `choice map-choice${on ? " on" : ""}`,
+        "aria-pressed": on ? "true" : "false",
+        "data-map": id,
+        disabled: !!reason && !on,
+        title: reason ? t(`map.reason.${reason}` as MessageKey) : range,
+        onclick: () => !on && send({ v: 2, t: "setLevel", level: id }),
+      },
+      h("span", { class: "map-name", text: mapName(id) }),
+      range ? h("span", { class: "map-range", text: range }) : null,
+    );
+  };
+  const current = room.maps!.find((m) => m.id === chosen);
+  return h(
+    "div",
+    { class: "panel-section maps", "data-maps": "" },
+    head,
+    h("div", { class: "seg map-seg", role: "group", "aria-label": t("map.title") }, ...room.maps!.map((m) => option(m.id, m.reason)), option(RANDOM_LEVEL)),
+    current?.reason ? h("p", { class: "caption map-reason", role: "status", text: t(`map.reason.${current.reason}` as MessageKey) }) : null,
+  );
 }

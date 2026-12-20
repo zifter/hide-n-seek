@@ -7,7 +7,7 @@ import type { Box, GameMap, Vec3 } from "../../shared/map";
 import { DEFAULT_LEVEL, isLevelId, LEVELS, mapFor } from "../../shared/level/levels";
 import type { TierId } from "../../shared/level/types";
 import { overviewShot } from "./overview";
-import { loadArt } from "../art/assets";
+import { artLoaded, loadArt } from "../art/assets";
 import { dressLevel, type AvatarKit, type DressedParts } from "../art/dress";
 import { Fxaa } from "../art/post";
 import { AutoQuality, initialLevel, QUALITY, type QualityLevel } from "../art/quality";
@@ -21,13 +21,13 @@ import { catchCamera, continuousTail, deliveryCamera, poseAt, ReplayBuffer, type
 import { finalReplayMs } from "../ui/hud/moments";
 import { reducedMotion } from "../ui/motion";
 import { SNAP_FLAG, type ClientMsg, type RoomView, type ServerMsg, type SnapPlayer } from "../../shared/protocol";
-import { t, tNotice, type MessageKey } from "../i18n";
+import { hasMessage, t, tNotice, type MessageKey } from "../i18n";
 import { KeyboardInput, prefersTouch } from "../input/keyboard";
 import { consume, newInput, type InputState } from "../input/state";
 import { TouchInput, type TouchRole } from "../input/touch";
 import { moveKey, Uploader } from "../net/upload";
 import type { Settings } from "../settings";
-import { displayName } from "../ui/panels";
+import { displayName, mapName, offersMapChoice } from "../ui/panels";
 import type { PrankAnim } from "../../shared/volatile";
 import { SWEEP_END, MISS_HOLD_MS, RECOVERY_MS } from "./net";
 import { ViewPaws } from "./view-paws";
@@ -211,6 +211,13 @@ export class Game {
     return (this.parts as Partial<DressedParts>).kit ?? null;
   }
 
+  /**
+   * The art may be fetched: the room's map is resolved for the round in play (add-map-choice D4).
+   * Otherwise (the lobby, results) the level is dressed only from a pack already loaded, and drawn as
+   * its collision boxes until then.
+   */
+  private artAllowed = false;
+
   /** Switches to the room's level: gray-box boxes at once, the dressed art when it has loaded. */
   setLevel(requested: string | null, tier?: string): void {
     // A room view without a known level (a room stored before default-grandma-house) shows the default house.
@@ -222,9 +229,17 @@ export class Game {
     this.map = mapFor(levelId ?? undefined, tier);
     this.swapParts(buildScene(this.map));
     this.applyQuality();
+    this.artState = "none";
+    this.dress();
+  }
+
+  /** Dresses the current level with its art pack, when the level has art and fetching it is allowed (or it is loaded). */
+  private dress(): void {
+    const levelId = this.levelId;
     const entry = levelId ? LEVELS[levelId] : undefined;
     // Gray-box levels keep the collision boxes as placeholders (no art pack for their rooms yet).
-    if (!entry?.dressed) return;
+    if (!levelId || !entry?.dressed) return;
+    if (!this.artAllowed && !artLoaded()) return;
     const def = entry.def;
     this.artState = "loading";
     void loadArt()
@@ -460,7 +475,9 @@ export class Game {
       this.celebration = null;
     }
     this.room = room;
+    this.artAllowed = room.phase === "hiding" || room.phase === "seeking";
     if ((room.level ?? DEFAULT_LEVEL) !== this.levelId || (room.tier ?? "S") !== this.levelTier) this.setLevel(room.level ?? null, room.tier);
+    else if (this.artState === "none" && (this.artAllowed || artLoaded())) this.dress();
     const role = room.self.role;
     const touchRole: TouchRole = role;
     // Room updates arrive often (scores, timers, other players). Input is reset only when this
@@ -473,7 +490,7 @@ export class Game {
       this.resetInput();
     }
     // Phase moments, only for transitions seen live (a rejoin mid-round replays nothing).
-    if ((prevPhase === "lobby" || prevPhase === "results") && room.phase === "hiding" && (role === "seeker" || role === "hider")) this.moments.reveal(role, this.touchMode);
+    if ((prevPhase === "lobby" || prevPhase === "results") && room.phase === "hiding" && (role === "seeker" || role === "hider")) this.moments.reveal(role, this.touchMode, offersMapChoice(room) ? mapName(room.level) : undefined);
     if (prevPhase === "hiding" && room.phase === "seeking") {
       if (role === "hider") this.moments.banner("moment.catAwake", "cyan");
       else if (role === "seeker") this.moments.banner("moment.seek", "magenta", true);
@@ -648,7 +665,7 @@ export class Game {
           this.lastDecisive = { kind: "delivery", at: performance.now(), ids: [] };
         }
         if (msg.code === "pickup") this.deps.cue?.("cheese");
-        const text = tNotice(msg.code, msg.params);
+        const text = msg.code === "map_fallback" ? t("notice.map_fallback", { map: mapName(String(msg.params?.level ?? "")) }) : tNotice(msg.code, msg.params);
         if (text) this.addNotice(text);
         break;
       }
@@ -683,6 +700,11 @@ export class Game {
       this.showHint(t("hint.prankCooldown", { s: Math.max(1, Math.ceil((at - this.deps.serverNow()) / 1000)) }));
       return;
     }
+    // Map choice (add-map-choice D2, D5): why a choice or a start was refused.
+    const reason = typeof params?.reason === "string" ? params.reason : "";
+    if (code === "level_refused" && hasMessage(`map.reason.${reason}`)) return this.showHint(t(`map.reason.${reason}` as MessageKey), 3500);
+    if (code === "no_map" && hasMessage(`map.none.${reason}`)) return this.showHint(t(`map.none.${reason}` as MessageKey), 4500);
+    if (code === "client_update") return this.showHint(t("map.update"), 6000);
     const key = map[code];
     if (key) this.showHint(t(key));
   }
