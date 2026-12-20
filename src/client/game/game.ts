@@ -188,8 +188,10 @@ export class Game {
     this.map = mapFor(levelId ?? undefined, tier);
     this.swapParts(buildScene(this.map));
     this.applyQuality();
-    const def = levelId ? LEVELS[levelId]?.def : undefined;
-    if (!def) return;
+    const entry = levelId ? LEVELS[levelId] : undefined;
+    // Gray-box levels keep the collision boxes as placeholders (no art pack for their rooms yet).
+    if (!entry?.dressed) return;
+    const def = entry.def;
     this.artState = "loading";
     void loadArt()
       .then((pack) => {

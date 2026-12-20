@@ -4,11 +4,17 @@ import { HOUSE, type GameMap } from "../map";
 import { compileLevel } from "./compile";
 import { KITCHEN_PILOT } from "./kitchen-pilot";
 import { KITCHEN_PILOT_STAMP } from "./kitchen-pilot.stamp";
+import { GROUND_EAST } from "./ground-east";
+import { GROUND_EAST_STAMP } from "./ground-east.stamp";
 import type { ContractStamp } from "./hash";
 import type { LevelDef, TierId } from "./types";
 
-export const LEVELS: Readonly<Record<string, { def: LevelDef; stamp: ContractStamp }>> = {
-  "kitchen-pilot": { def: KITCHEN_PILOT, stamp: KITCHEN_PILOT_STAMP },
+/** `dressed: false` = gray-box only (the art pipeline does not cover the level yet). */
+export const LEVELS: Readonly<Record<string, { def: LevelDef; stamp: ContractStamp; dressed: boolean }>> = {
+  "kitchen-pilot": { def: KITCHEN_PILOT, stamp: KITCHEN_PILOT_STAMP, dressed: true },
+  // Ground floor east slice (redesign-house-level 4.1): gray-box with placeholder boxes until the
+  // art covers its rooms (needs list in openspec/changes/redesign-house-level/art-needs.md).
+  "ground-east": { def: GROUND_EAST, stamp: GROUND_EAST_STAMP, dressed: false },
 };
 
 export function isLevelId(id: unknown): id is string {

@@ -36,6 +36,8 @@ jobs:
         run: npm run assets:rebuild-check
       - name: Level validator and contract stamp
         run: npm run level:check
+      - name: Level documents (art needs list, room maps) match the level data
+        run: npm run level:docs -- --check
       - name: Art against collision (gaps, false gaps, sightlines)
         run: npm run assets:check-level
       - name: Test

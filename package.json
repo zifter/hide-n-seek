@@ -23,6 +23,8 @@
     "predev": "node scripts/ensure-dev-vars.mjs",
     "level:check": "tsx scripts/level-check.ts",
     "level:stamp": "tsx scripts/level-check.ts --write",
+    "level:docs": "tsx scripts/level-docs.ts",
+    "layout:audit": "tsx scripts/layout-audit.ts",
     "bench:bots": "tsx scripts/bench-bots.ts",
     "assets:fetch": "tsx scripts/assets/fetch.ts",
     "assets:build": "tsx scripts/assets/build.ts",
