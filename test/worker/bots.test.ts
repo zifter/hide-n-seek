@@ -320,4 +320,39 @@ describe("a fresh Room restart keeps valid bots (review of default-grandma-house
     expect(s.players.filter((p) => p.bot)).toHaveLength(8);
     expect(s.players.some((p) => p.id === me)).toBe(true);
   });
+
+  it("a legacy room (no stored level) restarted mid-round adopts the house with bots allowed: the host can add bots", async () => {
+    const res = await exports.default.fetch(`${ORIGIN}/api/rooms`, { method: "POST", headers: { Origin: ORIGIN } });
+    const { code, hostTicket } = (await res.json()) as { code: string; hostTicket: string };
+    const a = await connect(code);
+    a.send({ t: "join", name: "A", color: 0, ticket: hostTicket });
+    const wa = await a.wait("welcome");
+    const b = await connect(code);
+    b.send({ t: "join", name: "B", color: 1 });
+    await b.wait("welcome");
+    a.send({ t: "start" });
+    await a.wait("phase");
+    a.ws.close();
+    b.ws.close();
+    for (let i = 0; i < 100 && (await inRoom(code, (r) => r.engine.state!.players.some((p) => p.connected))); i++) await new Promise((res2) => setTimeout(res2, 10));
+    const st = await inRoom(code, async (r, s) => {
+      const stored = (await s.storage.get<import("../../src/shared/state").RoomState>("state"))!;
+      delete stored.level;
+      delete stored.round!.tier;
+      await s.storage.put("state", stored);
+      await s.storage.delete("ckpt");
+      T += 5_000;
+      const Fresh = r.constructor as new (x: DurableObjectState, e: Env) => Room;
+      const fresh = new Fresh(s, env as unknown as Env);
+      for (let i = 0; i < 200 && !fresh.engine.state; i++) await new Promise((res2) => setTimeout(res2, 5));
+      const tok = fresh.engine.state!.players.find((p) => p.id === wa.you.id)!.tokenHash;
+      expect(fresh.engine.rejoin(T, tok).ok).toBe(true);
+      fresh.engine.drain();
+      T += 3_000;
+      fresh.engine.handle(T, wa.you.id, { v: 2, t: "setBots", count: 2 });
+      const errors = fresh.engine.drain().filter((o) => "to" in o && o.msg.t === "error");
+      return { level: fresh.engine.state!.level, phase: fresh.engine.state!.phase, enabled: fresh.engine.botsEnabled, bots: fresh.engine.state!.players.filter((p) => p.bot).length, errors: errors.length };
+    });
+    expect(st).toEqual({ level: "grandma-house", phase: "results", enabled: true, bots: 2, errors: 0 });
+  });
 });

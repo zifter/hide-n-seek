@@ -93,11 +93,13 @@ export class Room extends DurableObject<Env> {
     }
     // The bot gate for the stored level first: wake may end a round (a cold abort, a deadline
     // crossed while the object slept), and a round end removes every bot while bots are off.
-    await this.gateBots(state.level);
+    // A room stored without a level adopts the default house (at the round end wake may cause, or
+    // just below), so the gate is for the level the room will play.
+    await this.gateBots(state.level ?? DEFAULT_LEVEL);
     this.engine.wake(structuredClone(state), ckpt, live, now);
     // A room stored before default-grandma-house has no level: it adopts the house now (a running
     // round ends as interrupted first), written at the commit below.
-    if (this.engine.adoptDefaultLevel(now)) await this.gateBots();
+    this.engine.adoptDefaultLevel(now);
     if (ckpt && this.engine.state?.round && ckpt.roundId === this.engine.state.round.id) this.lastCkptAt = ckpt.at;
     await this.commit(now);
   }

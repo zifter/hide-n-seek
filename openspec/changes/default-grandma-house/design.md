@@ -41,7 +41,7 @@ the placeholders for the stats overlay.
 ### D4. Bots on the default house
 The bot level is the default house. `checkBotLevel(level)` checks the level the room plays and
 caches per level. The Room itself runs the check for its own level at creation and at every load
-(before it wakes the stored state, since waking may end a round, and a round end removes every bot
+(before it wakes the stored state, for the level it will play: the stored one or the default; waking may end a round, and a round end removes every bot
 while bots are off),
 and allows bots only when `BOTS_ENABLED` is on and the check passes, so a room with friends on a
 level whose stamp does not match keeps its level for humans but never adds or runs bots.
