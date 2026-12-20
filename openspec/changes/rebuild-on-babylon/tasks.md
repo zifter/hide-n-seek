@@ -13,9 +13,9 @@
 
 ## 2. Movement (shared)
 
-- [ ] 2.1 `step()`: capsule against boxes, gravity, jump, step-up, wall sliding, one body height.
+- [x] 2.1 `step()`: capsule against boxes, gravity, jump, step-up, wall sliding, one body height.
   Verify: Vitest cases for walking into a wall, sliding, steps, falling and jumping onto a box.
-- [ ] 2.2 Line of sight and ray against boxes. Verify: Vitest cases through a wall and a doorway.
+- [x] 2.2 Line of sight and ray against boxes. Verify: Vitest cases through a wall and a doorway.
 
 ## 3. The flat and the scene
 
