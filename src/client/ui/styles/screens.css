@@ -99,6 +99,16 @@
 .panel-section.bots { display: flex; flex-direction: column; margin-top: var(--s5); }
 .panel-section.bots .setting { border-top: 1px solid var(--line); flex-wrap: wrap; gap: var(--s2) var(--s3); padding: var(--s1) 0; }
 .panel-section.bots .count { font-variant-numeric: tabular-nums; }
+/* The map row (add-map-choice D5): each map's name over its player range; it wraps on narrow screens. */
+.panel-section.maps { display: flex; flex-direction: column; gap: var(--s2); margin-top: var(--s5); }
+.panel-section.maps .map-seg { display: flex; flex-wrap: wrap; width: 100%; }
+.panel-section.maps .map-choice { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: var(--s1) var(--s2); min-width: 88px; }
+.panel-section.maps .map-name { overflow-wrap: anywhere; text-align: center; }
+.panel-section.maps .map-range { font-size: var(--fs-12, 12px); opacity: 0.75; }
+.panel-section.maps .map-choice:disabled { opacity: 0.45; }
+.panel-section.maps .map-chosen { margin: 0; font-weight: 600; }
+.reveal-map { margin-top: var(--s1); opacity: 0.85; }
+.solo .solo-map .seg { flex-wrap: wrap; }
 .panel-section.bots .stepper .row { gap: var(--s2); }
 .bots-seek { cursor: pointer; }
 @media (max-width: 899px) {
@@ -178,5 +188,6 @@ svg.pip-cheese.on { color: var(--cheese); }
 }
 @media (max-width: 599px) {
   .settings-section .seg, .solo .seg, .panel-section.bots .seg { display: flex; width: 100%; flex-wrap: nowrap; }
+  .solo .solo-map .seg { flex-wrap: wrap; }
   .settings-section .seg button, .solo .seg button, .panel-section.bots .seg button { flex: 1 1 auto; padding: 0 6px; font-size: 14px; min-width: var(--target); }
 }
