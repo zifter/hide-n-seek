@@ -4,10 +4,11 @@
 // light through the window with a static shadow map, a lamp pool, fog.
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { archPanels } from "../../shared/art/arch";
+import { archPanels, stairDrawBoxes } from "../../shared/art/arch";
 import { KITCHEN_DECOR, LIVING_HALL_DECOR } from "../../shared/art/decor";
 import { backSide, fitMatrix, placeItem, type Mat4, type PartBounds } from "../../shared/art/placement";
 import { PROP_SIZE, type PropKind } from "../../shared/constants";
+import { instanceBoxes } from "../../shared/level/compile";
 import type { LevelDef } from "../../shared/level/types";
 import type { GameMap, Vec3 } from "../../shared/map";
 import type { SceneParts } from "../game/scene";
@@ -35,6 +36,8 @@ export interface DressedParts extends SceneParts {
   decor: THREE.Object3D[];
   /** Triangles in the static batch (for the stats overlay). */
   staticTriangles: number;
+  /** Collision boxes drawn as placeholders for furniture the art does not cover yet. */
+  placeholders: number;
 }
 
 const matCache = new Map<string, THREE.Material>();
@@ -339,6 +342,32 @@ export function dressLevel(def: LevelDef, map: GameMap, pack: ArtPack, q: Qualit
     }
   };
   const zoneOf = new Map(def.zones.map((z) => [z.id, z]));
+  // Furniture the art does not cover yet is drawn as its own collision boxes in a painted-wood
+  // placeholder color (default-grandma-house D2): never an invisible collider.
+  const placeholderMat = mk(null, 0xb08d6c);
+  const stairMat = mk(wood, 0xc9a27a);
+  let placeholders = 0;
+  // Stairs: the compiled step boxes (and boxed stairwells), drawn in floor wood.
+  for (const b of stairDrawBoxes(map)) {
+    const size = [b.max[0] - b.min[0], b.max[1] - b.min[1], b.max[2] - b.min[2]];
+    if (size.some((d) => d <= 1e-4)) continue;
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(size[0], size[1], size[2]), stairMat);
+    mesh.position.set((b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2, (b.min[2] + b.max[2]) / 2);
+    addStatic(mesh, null);
+  }
+  for (const inst of def.instances) {
+    const z = zoneOf.get(inst.zone);
+    if (!z || pack.manifest.items[inst.artId]) continue;
+    const fy = def.floors.find((f) => f.id === z.floor)?.y ?? 0;
+    for (const b of instanceBoxes(inst, fy, z.rect)) {
+      const size = [b.max[0] - b.min[0], b.max[1] - b.min[1], b.max[2] - b.min[2]];
+      if (size.some((d) => d <= 1e-4)) continue;
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(size[0], size[1], size[2]), placeholderMat);
+      mesh.position.set((b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2, (b.min[2] + b.max[2]) / 2);
+      addStatic(mesh, null);
+      placeholders++;
+    }
+  }
   for (const inst of def.instances) {
     const item = pack.manifest.items[inst.artId];
     const z = zoneOf.get(inst.zone);
@@ -504,6 +533,7 @@ export function dressLevel(def: LevelDef, map: GameMap, pack: ArtPack, q: Qualit
     sun,
     decor: decorObjs,
     staticTriangles: Math.round(staticTriangles),
+    placeholders,
     dispose() {
       scene.traverse((o) => {
         if (o instanceof THREE.Mesh && o.userData.levelPart) o.geometry.dispose();

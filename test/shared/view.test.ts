@@ -102,3 +102,30 @@ describe("viewFor() per role and phase", () => {
     expect(carrierEntry[9]).toBe(vol.pieces[0]!.id);
   });
 });
+
+describe("view tier for the lobby and results backdrop (default-grandma-house D5)", async () => {
+  const { viewTier } = await import("../../src/shared/view");
+  const { newRoomState } = await import("../../src/shared/state");
+  const room = (n: number, roundCounter = 0) => {
+    const s = newRoomState("ABCD", 0, null);
+    s.level = "grandma-house";
+    s.roundCounter = roundCounter;
+    for (let i = 0; i < n; i++) s.players.push({ id: `p${i}`, connected: true } as never);
+    return s;
+  };
+  it("previews the next round's tier from the connected players", () => {
+    expect(viewTier(room(1))).toBe("S");
+    expect(viewTier(room(5))).toBe("S");
+    expect(viewTier(room(6))).toBe("M");
+    expect(viewTier(room(9, 0))).toBe("L");
+    expect(viewTier(room(9, 1))).toBe("LG");
+  });
+  it("keeps the finished round's tier on the results screen; nothing without a level", () => {
+    const s = room(6);
+    s.phase = "results";
+    s.results = { tier: "M" } as never;
+    expect(viewTier(s)).toBe("M");
+    const plain = newRoomState("ABCD", 0, null);
+    expect(viewTier(plain)).toBeUndefined();
+  });
+});

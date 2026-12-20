@@ -250,17 +250,15 @@ export interface CompileStats {
   ms: number;
 }
 
-/** Compiles the level for a tier. Boxes include the tier's closed gates and closed doors. */
-export function compileLevel(def: LevelDef, tier: TierId): GameMap {
+/**
+ * Holes between floors for a tier: open stairs whose top is a floor, and floor slots and chutes
+ * between two open zones. A hole cuts the floor slabs of the upper floor and the ceiling slabs
+ * below. Shared by the compiler and the renderer's architecture panels, so what you see has the
+ * same holes as what you walk on (default-grandma-house review).
+ */
+export function slabHoles(def: LevelDef, tier: TierId): { floorHoles: Map<string, Rect[]>; ceilingHoles: Map<string, Rect[]>; stairPlans: ({ st: StairDef } & ReturnType<typeof stairState>)[] } {
   const open = openZones(def, tier);
-  const boxes: Box[] = [];
-  const doors: DoorInstance[] = [];
-  const floorY = (id: string) => def.floors.find((f) => f.id === id)?.y ?? 0;
-  const ceiling = (id: string) => def.floors.find((f) => f.id === id)?.ceiling ?? 2.8;
-
   const openIds = new Set(open.map((z) => z.id));
-  // Holes between floors: open stairs whose top is a floor, and floor slots and chutes between
-  // two open zones. A hole cuts the floor slabs of the upper floor and the ceiling slabs below.
   const floorHoles = new Map<string, Rect[]>();
   const ceilingHoles = new Map<string, Rect[]>();
   const hole = (m: Map<string, Rect[]>, floor: string, r: Rect) => (m.get(floor) ?? m.set(floor, []).get(floor)!).push(r);
@@ -289,6 +287,20 @@ export function compileLevel(def: LevelDef, tier: TierId): GameMap {
       hole(ceilingHoles, below!.id, o.rect);
     }
   }
+
+  return { floorHoles, ceilingHoles, stairPlans };
+}
+
+/** Compiles the level for a tier. Boxes include the tier's closed gates and closed doors. */
+export function compileLevel(def: LevelDef, tier: TierId): GameMap {
+  const open = openZones(def, tier);
+  const boxes: Box[] = [];
+  const doors: DoorInstance[] = [];
+  const floorY = (id: string) => def.floors.find((f) => f.id === id)?.y ?? 0;
+  const ceiling = (id: string) => def.floors.find((f) => f.id === id)?.ceiling ?? 2.8;
+
+  const openIds = new Set(open.map((z) => z.id));
+  const { floorHoles, ceilingHoles, stairPlans } = slabHoles(def, tier);
 
   // Floor and ceiling slabs per open zone (a roof floor gets stepped roof bands instead).
   for (const z of open) {

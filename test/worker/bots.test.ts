@@ -1,8 +1,9 @@
 import { env, runInDurableObject } from "cloudflare:test";
 import { exports } from "cloudflare:workers";
 import { afterEach, describe, expect, it } from "vitest";
-import { LEVELS } from "../../src/shared/level/levels";
-import worker, { checkBotLevel, resetBotLevelCheck } from "../../src/worker/index";
+import { DEFAULT_LEVEL, LEVELS } from "../../src/shared/level/levels";
+import worker from "../../src/worker/index";
+import { checkBotLevel, resetBotLevelCheck } from "../../src/worker/bot-level";
 import { clock, type Room } from "../../src/worker/room";
 import type { Env } from "../../src/worker/env";
 import { connect, ORIGIN } from "./helpers";
@@ -37,19 +38,20 @@ describe("solo and dev bot rooms (add-solo-bots 1.3, D12)", () => {
     expect(await res.json()).toEqual({ bots: true });
   });
 
-  it("creates a kitchen room, and the creator's join adds the bots and starts the round with one state write", async () => {
+  it("creates a room on the default house, and the creator's join adds the bots and starts the round with one state write", async () => {
     const { code, c, writesBefore } = await soloRoom("seeker", 4);
     await c.wait("phase");
     const st = await inRoom(code, (r) => ({ level: r.engine.state!.level, phase: r.engine.state!.phase, bots: r.engine.state!.players.filter((p) => p.bot).length, writes: { ...r.writes } }));
-    expect(st).toMatchObject({ level: "kitchen-pilot", phase: "hiding", bots: 4 });
+    expect(st).toMatchObject({ level: "grandma-house", phase: "hiding", bots: 4 });
     expect((st.writes.state ?? 0) - (writesBefore.state ?? 0)).toBe(1);
     const rs = c.last("roomState") ?? (await c.wait("roomState"));
-    expect(rs.room.level).toBe("kitchen-pilot");
+    expect(rs.room.level).toBe("grandma-house");
     expect(rs.room.players.filter((p) => p.bot).map((p) => p.bot)).toEqual(["bot.name.1", "bot.name.2", "bot.name.3", "bot.name.4"]);
   });
 
-  it("starts a solo room on another shipped level when asked (the redesigned house), and on the bot level otherwise", async () => {
-    const res = await createSolo({ solo: { role: "seeker", bots: 3, difficulty: "normal" }, level: "grandma-house" });
+  it("a development Worker starts a room on another shipped level when asked, and on the default house otherwise", async () => {
+    // The test bindings set DEV=1: the dev `?level=` override is honoured (kitchen pilot here).
+    const res = await createSolo({ solo: { role: "seeker", bots: 3, difficulty: "normal" }, level: "kitchen-pilot" });
     expect(res.status).toBe(200);
     const { code, hostTicket } = (await res.json()) as { code: string; hostTicket: string };
     const c = await connect(code);
@@ -57,10 +59,10 @@ describe("solo and dev bot rooms (add-solo-bots 1.3, D12)", () => {
     await c.wait("welcome");
     await c.wait("phase");
     const st = await inRoom(code, (r) => ({ level: r.engine.state!.level, phase: r.engine.state!.phase, spawn: r.engine.map.seekerSpawn.pos }));
-    expect(st).toMatchObject({ level: "grandma-house", phase: "hiding", spawn: [-4.6, 0, 3] });
+    expect(st).toMatchObject({ level: "kitchen-pilot", phase: "hiding", spawn: [-4.9, 0, -1.6] });
     const bad = await createSolo({ solo: { role: "seeker", bots: 1, difficulty: "normal" }, level: "no-such-level" });
     const code2 = ((await bad.json()) as { code: string }).code;
-    expect(await inRoom(code2, (r) => r.engine.state!.level)).toBe("kitchen-pilot");
+    expect(await inRoom(code2, (r) => r.engine.state!.level)).toBe("grandma-house");
     c.ws.close();
   });
 
@@ -73,7 +75,7 @@ describe("solo and dev bot rooms (add-solo-bots 1.3, D12)", () => {
   });
 
   it("a level or physics stamp mismatch disables bots (add-solo-bots 1.2)", async () => {
-    const level = LEVELS["kitchen-pilot"]!;
+    const level = LEVELS[DEFAULT_LEVEL]!;
     const saved = level.stamp;
     try {
       resetBotLevelCheck();
@@ -83,6 +85,19 @@ describe("solo and dev bot rooms (add-solo-bots 1.3, D12)", () => {
       expect(res.status).toBe(503);
       const f = await worker.fetch(new Request(`${ORIGIN}/api/features`), env as unknown as Env);
       expect(await f.json()).toEqual({ bots: false });
+      // A room with friends on the same level: it plays the house, but bots stay off (the Room
+      // checks its own level at creation; review of default-grandma-house).
+      const fr = await exports.default.fetch(`${ORIGIN}/api/rooms`, { method: "POST", headers: { Origin: ORIGIN } });
+      const { code: fcode, hostTicket: fticket } = (await fr.json()) as { code: string; hostTicket: string };
+      const host = await connect(fcode);
+      host.send({ t: "join", name: "Host", color: 0, ticket: fticket });
+      const hw = await host.wait("welcome");
+      expect(hw.room.level).toBe(DEFAULT_LEVEL);
+      expect(hw.room.bots?.available).toBe(false);
+      host.send({ t: "setBots", count: 3 });
+      expect((await host.wait("error")).code).toBe("bots_unavailable");
+      expect(await inRoom(fcode, (r) => ({ enabled: r.engine.botsEnabled, bots: r.engine.state!.players.filter((p) => p.bot).length }))).toEqual({ enabled: false, bots: 0 });
+      host.ws.close();
       resetBotLevelCheck();
       (level as { stamp: typeof saved }).stamp = { ...saved, level: "0".repeat(64) };
       expect((await checkBotLevel()).reason).toBe("level hash differs from the stamp");
@@ -245,5 +260,99 @@ describe("bots in rooms with friends over sockets (add-solo-bots 3.1, 6.1)", () 
     expect(err.code).toBe("bots_unavailable");
     expect(await inRoom(code, (r) => ({ bots: r.engine.state!.players.filter((p) => p.bot).length, view: r.engine.view(r.engine.state!.hostId!, T).bots!.available }))).toEqual({ bots: 0, view: false });
     host.ws.close();
+  });
+});
+
+describe("a fresh Room restart keeps valid bots (review of default-grandma-house at 85c0b89)", () => {
+  /** Restarts the room as a new Durable Object instance on the same storage, after `ms` of downtime. */
+  async function restart(code: string, ms: number, prep?: (st: DurableObjectState) => Promise<void>) {
+    return inRoom(code, async (r, st) => {
+      if (prep) await prep(st);
+      await st.storage.delete("ckpt"); // no usable checkpoint: a cold restart
+      T += ms;
+      const Fresh = r.constructor as new (s: DurableObjectState, e: Env) => Room;
+      const fresh = new Fresh(st, env as unknown as Env);
+      for (let i = 0; i < 200 && !fresh.engine.state; i++) await new Promise((res) => setTimeout(res, 5));
+      await (fresh as unknown as { commit(now: number): Promise<void> }).commit(T);
+      return fresh;
+    });
+  }
+
+  it("host + three bots in hiding, no sockets, no checkpoint: the round ends cold, all bots stay, the next round starts", async () => {
+    const { code, c, me } = await soloRoom("seeker", 3);
+    await c.wait("phase");
+    c.ws.close();
+    for (let i = 0; i < 100 && (await inRoom(code, (r) => r.engine.state!.players.find((p) => !p.bot)!.connected)); i++) await new Promise((res) => setTimeout(res, 10));
+    const after = await restart(code, 5_000).then(() =>
+      inRoom(code, async (_r, st) => {
+        const s = (await st.storage.get<import("../../src/shared/state").RoomState>("state"))!;
+        return { phase: s.phase, outcome: s.results?.outcome, players: s.players.length, bots: s.players.filter((p) => p.bot).length };
+      }),
+    );
+    expect(after).toEqual({ phase: "results", outcome: "cold", players: 4, bots: 3 });
+    // The host comes back and starts the next round with the same bots.
+    const back = await inRoom(code, async (_r, st) => {
+      const Fresh = _r.constructor as new (s: DurableObjectState, e: Env) => Room;
+      const fresh = new Fresh(st, env as unknown as Env);
+      for (let i = 0; i < 200 && !fresh.engine.state; i++) await new Promise((res) => setTimeout(res, 5));
+      const tok = fresh.engine.state!.players.find((p) => p.id === me)!.tokenHash;
+      expect(fresh.engine.rejoin(T, tok).ok).toBe(true);
+      fresh.engine.handle(T, me, { v: 2, t: "nextRound" });
+      return { phase: fresh.engine.state!.phase, bots: fresh.engine.state!.players.filter((p) => p.bot).length, enabled: fresh.engine.botsEnabled };
+    });
+    expect(back).toEqual({ phase: "hiding", bots: 3, enabled: true });
+  });
+
+  it("a reserved bot still leaves at a cold restart, the others stay", async () => {
+    const { code, c, me } = await soloRoom("seeker", 9);
+    await c.wait("phase");
+    const waiter = await connect(code);
+    waiter.send({ t: "join", name: "Waiter", color: 1 });
+    await waiter.wait("welcome");
+    const reserved = await inRoom(code, (r) => r.engine.state!.players.find((p) => p.bot?.reservedBy)!.id);
+    c.ws.close();
+    waiter.ws.close();
+    for (let i = 0; i < 100 && (await inRoom(code, (r) => r.engine.state!.players.some((p) => !p.bot && p.connected))); i++) await new Promise((res) => setTimeout(res, 10));
+    await restart(code, 5_000);
+    const s = await inRoom(code, async (_r, st) => (await st.storage.get<import("../../src/shared/state").RoomState>("state"))!);
+    expect(s.results?.outcome).toBe("cold");
+    expect(s.players.some((p) => p.id === reserved)).toBe(false);
+    expect(s.players.filter((p) => p.bot)).toHaveLength(8);
+    expect(s.players.some((p) => p.id === me)).toBe(true);
+  });
+
+  it("a legacy room (no stored level) restarted mid-round adopts the house with bots allowed: the host can add bots", async () => {
+    const res = await exports.default.fetch(`${ORIGIN}/api/rooms`, { method: "POST", headers: { Origin: ORIGIN } });
+    const { code, hostTicket } = (await res.json()) as { code: string; hostTicket: string };
+    const a = await connect(code);
+    a.send({ t: "join", name: "A", color: 0, ticket: hostTicket });
+    const wa = await a.wait("welcome");
+    const b = await connect(code);
+    b.send({ t: "join", name: "B", color: 1 });
+    await b.wait("welcome");
+    a.send({ t: "start" });
+    await a.wait("phase");
+    a.ws.close();
+    b.ws.close();
+    for (let i = 0; i < 100 && (await inRoom(code, (r) => r.engine.state!.players.some((p) => p.connected))); i++) await new Promise((res2) => setTimeout(res2, 10));
+    const st = await inRoom(code, async (r, s) => {
+      const stored = (await s.storage.get<import("../../src/shared/state").RoomState>("state"))!;
+      delete stored.level;
+      delete stored.round!.tier;
+      await s.storage.put("state", stored);
+      await s.storage.delete("ckpt");
+      T += 5_000;
+      const Fresh = r.constructor as new (x: DurableObjectState, e: Env) => Room;
+      const fresh = new Fresh(s, env as unknown as Env);
+      for (let i = 0; i < 200 && !fresh.engine.state; i++) await new Promise((res2) => setTimeout(res2, 5));
+      const tok = fresh.engine.state!.players.find((p) => p.id === wa.you.id)!.tokenHash;
+      expect(fresh.engine.rejoin(T, tok).ok).toBe(true);
+      fresh.engine.drain();
+      T += 3_000;
+      fresh.engine.handle(T, wa.you.id, { v: 2, t: "setBots", count: 2 });
+      const errors = fresh.engine.drain().filter((o) => "to" in o && o.msg.t === "error");
+      return { level: fresh.engine.state!.level, phase: fresh.engine.state!.phase, enabled: fresh.engine.botsEnabled, bots: fresh.engine.state!.players.filter((p) => p.bot).length, errors: errors.length };
+    });
+    expect(st).toEqual({ level: "grandma-house", phase: "results", enabled: true, bots: 2, errors: 0 });
   });
 });
