@@ -4,9 +4,9 @@
 // while a human is connected; their randomness comes from seeds of the room code, round and bot id.
 import { BOT_LEVEL, BODY, MOVE } from "../../shared/constants";
 import type { Vec3 } from "../../shared/geom";
-import { step, type Body } from "../../shared/physics";
+import { step, stepGhost, type Body } from "../../shared/physics";
 import { hash, type Player, type RoomEngine } from "../engine";
-import { MouseBrain, rng, SeekerBrain, type Brain } from "./brain";
+import { assignSpots, MouseBrain, rng, SeekerBrain, type Brain, type SpotClaims } from "./brain";
 import { lookable, onScreen, Sight, type Seeable } from "./perceive";
 
 interface BotState {
@@ -50,6 +50,10 @@ export class BotDriver {
         st.role = bot.role;
         st.sight.reset();
       }
+      if (bot.role === "ghost") {
+        this.ghost(e, bot, st, steps, now);
+        continue;
+      }
       if (bot.role !== "seeker" && bot.role !== "hider") continue;
       // The engine has the last word on where the bot is.
       if (bot.pos.some((v, i) => Math.abs(v - st.body.pos[i]!) > 1e-6)) st.body = { pos: [...bot.pos] as Vec3, vy: 0, onGround: !bot.air };
@@ -66,21 +70,41 @@ export class BotDriver {
     }
   }
 
+  /** A caught bot drifts up above the furniture toward the middle of the map, out of everyone's way. */
+  private ghost(e: RoomEngine, bot: Player, st: BotState, steps: number, now: number): void {
+    const b = e.map.bounds;
+    const target: Vec3 = [(b.min[0] + b.max[0]) / 2, b.max[1] - 0.2, (b.min[2] + b.max[2]) / 2];
+    let pos: Vec3 = [...bot.pos] as Vec3;
+    for (let i = 0; i < steps; i++) {
+      const d: Vec3 = [target[0] - pos[0], target[1] - pos[1], target[2] - pos[2]];
+      const len = Math.hypot(d[0], d[1], d[2]);
+      if (len < 0.05) break;
+      const v = Math.min(MOVE.ghostSpeed * 0.5, len / MOVE.dt) / len;
+      pos = stepGhost(pos, [d[0] * v, d[1] * v, d[2] * v], MOVE.dt, e.map);
+    }
+    st.body = { pos, vy: 0, onGround: false };
+    if (pos.some((v, i) => Math.abs(v - bot.pos[i]!) > 1e-6)) e.move(bot, pos, bot.yaw, true, now);
+  }
+
   private newRound(e: RoomEngine): void {
     this.round = e.state.round;
     this.bots.clear();
-    const seed = hash(`${e.state.code}:${e.state.round}`);
-    // Each mouse bot gets a different hiding spot (spec bot-players, spread out).
-    const spots = [...e.map.hidingSpots];
-    const r = rng(seed);
-    for (let i = spots.length - 1; i > 0; i--) {
-      const j = Math.floor(r() * (i + 1));
-      [spots[i], spots[j]] = [spots[j]!, spots[i]!];
-    }
+    const owners = new Map<string, string>();
+    const claims: SpotClaims = {
+      claim: (bot, spot) => {
+        for (const [k, v] of owners) if (v === bot) owners.delete(k);
+        owners.set(spot, bot);
+      },
+      takenBy: (spot) => owners.get(spot) ?? null,
+    };
+    // Each mouse bot gets a different hiding spot (spec bot-players, spread out), better ones for
+    // harder bots.
+    const mice = e.bots().filter((b) => b.role === "hider");
+    const spots = assignSpots(e.map, mice.length, e.state.settings.difficulty, rng(hash(`${e.state.code}:${e.state.round}`)));
     let next = 0;
     for (const bot of e.bots()) {
       const random = rng(hash(`${e.state.code}:${e.state.round}:${bot.id}`));
-      const brain: Brain = bot.role === "seeker" ? new SeekerBrain(e.map, random) : new MouseBrain(e.map, spots[next++ % spots.length]!);
+      const brain: Brain = bot.role === "seeker" ? new SeekerBrain(e.map, random) : new MouseBrain(e.map, spots[next++]!, bot.id, claims, random);
       this.bots.set(bot.id, { brain, body: { pos: [...bot.pos] as Vec3, vy: 0, onGround: true }, sight: new Sight(), role: bot.role });
     }
   }

@@ -1,7 +1,8 @@
 // Bot perception (spec bot-players, perception is screen-filtered and anonymous). The seeker bot
 // sees what its first-person camera would show: inside the horizontal field of view, within the
 // difficulty's view range, with a clear line from its eye to some point of the mouse's body, and
-// only after it stayed in view for the reaction time. Milestone 1 simplifications (design D8):
+// only after it stayed in view for the reaction time. It looks level, so a mouse right at its feet is
+// below the frame. Milestone 1 simplifications (design D8):
 // the 6 px size test is replaced by the view range; a mouse bot sees the cat all around (its
 // third-person camera turns freely) within its view range.
 import { BOT_LEVEL, BOT_VIEW_HALF_DEG, BODY } from "../../shared/constants";
@@ -20,20 +21,32 @@ export interface Seeable {
 /** Eye heights above the feet. */
 export const EYE = { cat: 0.88, mouse: 0.3 } as const;
 
-/** Whether `viewer` (of `kind`, facing `yaw`) has `target` on screen now. */
+/** Half the vertical field of view of the cat's camera, degrees (it looks level while searching). */
+export const BOT_VIEW_HALF_V_DEG = 32;
+
+/**
+ * Whether `viewer` (of `kind`, facing `yaw`, looking level) has `target` on screen now: some sample
+ * point of it inside the cat's horizontal and vertical field of view (all around for a mouse),
+ * within the view range, with a clear line from the eye.
+ */
 export function onScreen(kind: "mouse" | "cat", pos: Vec3, yaw: number, target: Seeable, boxes: readonly Box[], difficulty: Difficulty): boolean {
   const range = BOT_LEVEL[difficulty].viewRange;
-  const dx = target.pos[0] - pos[0];
-  const dz = target.pos[2] - pos[2];
-  const d = Math.hypot(dx, dz);
-  if (d > range) return false;
-  if (kind === "cat" && d > 0.3) {
-    const cos = (dx * Math.sin(yaw) + dz * Math.cos(yaw)) / d;
-    if (Math.acos(Math.max(-1, Math.min(1, cos))) > (BOT_VIEW_HALF_DEG * Math.PI) / 180) return false;
-  }
+  if (Math.hypot(target.pos[0] - pos[0], target.pos[2] - pos[2]) > range) return false;
   const eye: Vec3 = [pos[0], pos[1] + EYE[kind], pos[2]];
   const points: Vec3[] = target.kind === "mouse" ? mouseSamples(target.pos, pos) : [[target.pos[0], target.pos[1] + BODY.cat.height * 0.5, target.pos[2]], [target.pos[0], target.pos[1] + BODY.cat.height * 0.9, target.pos[2]]];
-  return points.some((p) => lineOfSight(eye, p, boxes));
+  const halfH = (BOT_VIEW_HALF_DEG * Math.PI) / 180;
+  const halfV = (BOT_VIEW_HALF_V_DEG * Math.PI) / 180;
+  const inView = (p: Vec3) => {
+    if (kind !== "cat") return true;
+    const dx = p[0] - eye[0];
+    const dy = p[1] - eye[1];
+    const dz = p[2] - eye[2];
+    const fwd = dx * Math.sin(yaw) + dz * Math.cos(yaw);
+    if (fwd <= 0.01) return false;
+    const side = dx * Math.cos(yaw) - dz * Math.sin(yaw);
+    return Math.abs(Math.atan2(side, fwd)) <= halfH && Math.abs(Math.atan2(dy, Math.hypot(fwd, side))) <= halfV;
+  };
+  return points.some((p) => inView(p) && lineOfSight(eye, p, boxes));
 }
 
 /**
