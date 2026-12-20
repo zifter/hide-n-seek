@@ -34,10 +34,10 @@
 
 ## 4. Assets (made by Astra 6.3 workers, owner accepts each)
 
-- [ ] 4.1 Asset workbench page (development only): builds an asset from `assets/src/<id>.ts`, shows
+- [x] 4.1 Asset workbench page (development only): builds an asset from `assets/src/<id>.ts`, shows
   it on the fixed stage with the game's lights, renders the reference screenshots and exports the
   GLB with LODs. Verify: a sample asset round-trips to a GLB that loads in the game.
-- [ ] 4.2 `npm run assets:check` with `assets/budgets.json` (the class budgets of design D6), run in
+- [x] 4.2 `npm run assets:check` with `assets/budgets.json` (the class budgets of design D6), run in
   CI. Verify: Vitest cases with a GLB over budget, one without LOD1 and one without screenshots fail.
 - [ ] 4.3 Mouse and cat with the net: skinned GLBs from the character sheets, player colour as a
   material parameter, clips idle, walk, run, jump, net swing, caught. Verify: reference screenshots
