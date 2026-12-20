@@ -1,0 +1,53 @@
+// The Babylon.js stage (rebuild-on-babylon D2): one WebGL2 engine and one scene under the HTML
+// interface. Babylon is imported per module so Vite tree-shakes it.
+import { Engine } from "@babylonjs/core/Engines/engine";
+import { Scene } from "@babylonjs/core/scene";
+import { Color4 } from "@babylonjs/core/Maths/math.color";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { UniversalCamera } from "@babylonjs/core/Cameras/universalCamera";
+import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
+
+export type Quality = "low" | "high";
+
+export interface Stage {
+  engine: Engine;
+  scene: Scene;
+  camera: UniversalCamera;
+  setQuality(q: Quality): void;
+  dispose(): void;
+}
+
+/** Render resolution cap by quality: device pixel ratio 2 on High, 1.5 on Low. */
+export function pixelRatioCap(q: Quality): number {
+  return q === "high" ? 2 : 1.5;
+}
+
+export function createStage(canvas: HTMLCanvasElement, quality: Quality): Stage {
+  const engine = new Engine(canvas, true, { preserveDrawingBuffer: false, stencil: true, disableWebGL2Support: false }, false);
+  const scene = new Scene(engine);
+  scene.clearColor = new Color4(0x17 / 255, 0x13 / 255, 0x0f / 255, 1);
+  scene.skipPointerMovePicking = true;
+  const camera = new UniversalCamera("camera", new Vector3(0, 1.2, -3), scene);
+  camera.inputs.clear();
+  camera.minZ = 0.03;
+  camera.fov = 1.1;
+  camera.setTarget(new Vector3(0, 0.3, 0));
+  const fill = new HemisphericLight("fill", new Vector3(0.2, 1, 0.1), scene);
+  fill.intensity = 0.8;
+
+  const setQuality = (q: Quality) => engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio || 1, pixelRatioCap(q)));
+  setQuality(quality);
+  const onResize = () => engine.resize();
+  window.addEventListener("resize", onResize);
+  engine.runRenderLoop(() => scene.render());
+  return {
+    engine,
+    scene,
+    camera,
+    setQuality,
+    dispose() {
+      window.removeEventListener("resize", onResize);
+      engine.dispose();
+    },
+  };
+}

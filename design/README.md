@@ -4,9 +4,9 @@ Reference material kept from the three.js build for the Babylon.js rebuild
 (`openspec/changes/rebuild-on-babylon`). Nothing here is built or run; files move into `src/` as the
 rebuild reuses them.
 
-- `ui/`: the approved UI v3 (spec `game-ui`). `styles/tokens.css` holds every colour, type, shape and
-  motion value; `fonts/` is Geologica (SIL OFL); `i18n/` the RU and EN tables and glossary; the `.ts`
-  files are the screen, HUD and panel layouts as DOM code. The full UI v3 design is in
+- `ui/`: the parts of the approved UI v3 (spec `game-ui`) not yet moved into `src/client/ui`: the
+  screen, HUD and panel layouts as DOM code. The tokens, CSS, Geologica fonts and RU/EN tables
+  already live in `src/client/ui`. The full UI v3 design is in
   `openspec/changes/archive/2026-12-20-redesign-game-ui/design.md`.
 - `characters/`: the mouse, the ginger cat with the net and the ghost as procedural three.js code
   (proportions, colours, bones, pose tables, clip timings). The character sheets and acting notes

@@ -1,5 +1,5 @@
 // Small building blocks shared by the screens (redesign-game-ui D1, interface v3).
-import { getLang, LANGS, setLang, t } from "../../i18n";
+import { getLang, LANGS, setLang, t } from "../i18n";
 import { h } from "../dom";
 import { icon, type IconName } from "../icons";
 

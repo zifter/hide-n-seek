@@ -16,9 +16,24 @@ deploy workflow is paused.
 ## Repository
 
 ```
+src/client/ Babylon.js scene, input, net and the UI v3 overlay (HTML/CSS)
+src/worker/ Cloudflare Worker and the Room Durable Object
+src/shared/ rules, protocol, constants, maps, movement (used by both sides)
+test/       Vitest: shared and client logic, and the Worker in the Workers pool
 openspec/   specs (the game rules) and changes; conventions in openspec/config.yaml
-design/     kept UI v3 and character designs
-scripts/    hostname config, deploy guard, dev origins, phone tunnel
+design/     kept UI v3 and character designs not yet moved into src/
+scripts/    hostname config, deploy guard, dev origins, phone tunnel, client size
+```
+
+## Development
+
+```
+npm install
+npm run dev        # Vite + the Worker on http://localhost:5173 (creates .dev.vars on first run)
+npm run tunnel     # a temporary https URL for a phone on mobile data (needs cloudflared)
+npm test           # Vitest
+npm run typecheck
+npm run build      # prints the gzipped client size
 ```
 
 The hostname lives once in `game.config.json`; `npm run config` renders it into `wrangler.jsonc`.

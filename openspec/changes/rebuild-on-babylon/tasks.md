@@ -5,10 +5,10 @@
 - [ ] 1.1 Add Vite, TypeScript, Vitest, wrangler and `@babylonjs/core`; `npm run dev` serves an
   empty Babylon scene and the Worker together. Verify: the page shows the scene on desktop and on a
   phone over `npm run tunnel`.
-- [ ] 1.2 Move `design/ui` styles, fonts and i18n tables into `src/client/ui`. Verify: the title
+- [x] 1.2 Move `design/ui` styles, fonts and i18n tables into `src/client/ui`. Verify: the title
   screen renders in the UI v3 look in RU and EN.
-- [ ] 1.3 `npm run build` prints the gzipped client size. Verify: the build log shows it, under 2 MB.
-- [ ] 1.4 CI runs typecheck, `npm test` and `npm run build` again, next to the config and OpenSpec
+- [x] 1.3 `npm run build` prints the gzipped client size. Verify: the build log shows it, under 2 MB.
+- [x] 1.4 CI runs typecheck, `npm test` and `npm run build` again, next to the config and OpenSpec
   checks. Verify: CI green on the PR.
 
 ## 2. Movement (shared)
