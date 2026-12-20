@@ -1,0 +1,54 @@
+// @vitest-environment happy-dom
+import { describe, expect, it } from "vitest";
+import { TouchInput } from "../../src/client/input/touch";
+import { setLang } from "../../src/client/ui/i18n";
+
+function layer() {
+  const root = document.createElement("div");
+  document.body.append(root);
+  const t = new TouchInput(root);
+  Object.defineProperty(t.el, "clientWidth", { value: 800 });
+  t.setRole("hider", true, true);
+  const ev = (type: string, id: number, x: number, y: number, target: Element = t.el) =>
+    target.dispatchEvent(new PointerEvent(type, { pointerId: id, clientX: x, clientY: y, bubbles: true, cancelable: true, pointerType: "mouse" }));
+  return { t, ev };
+}
+
+describe("touch layer", () => {
+  it("a cancelled touch lets go of every finger and pending look", () => {
+    const { t, ev } = layer();
+    ev("pointerdown", 1, 100, 300);
+    ev("pointermove", 1, 100, 240);
+    ev("pointerdown", 2, 600, 200);
+    ev("pointermove", 2, 640, 200);
+    ev("pointercancel", 2, 640, 200);
+    const s = t.read();
+    expect(s.moveZ).toBe(0);
+    expect(s.lookYaw).toBe(0);
+  });
+
+  it("reads nothing while the view is not playable, but pause still works", () => {
+    const { t, ev } = layer();
+    let paused = 0;
+    t.onPause = () => paused++;
+    t.setRole("seeker", true, false);
+    ev("pointerdown", 1, 100, 300);
+    ev("pointermove", 1, 100, 240);
+    expect(t.read().moveZ).toBe(0);
+    const pause = t.el.querySelector<HTMLButtonElement>(".tbtn-pause")!;
+    expect(pause.hidden).toBe(false);
+    expect(t.el.querySelector<HTMLButtonElement>(".tbtn-net")!.hidden).toBe(true);
+    pause.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 }));
+    expect(paused).toBe(1);
+  });
+
+  it("keyboard activation jumps, and labels follow the language", () => {
+    const { t } = layer();
+    t.el.querySelector<HTMLButtonElement>(".tbtn-jump")!.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 }));
+    expect(t.read().jump).toBe(true);
+    setLang("ru", null);
+    expect(t.el.querySelector(".tbtn-jump")!.getAttribute("aria-label")).toBe("Прыжок");
+    setLang("en", null);
+    expect(t.el.querySelector(".tbtn-jump .tlabel")!.textContent).toBe("Jump");
+  });
+});

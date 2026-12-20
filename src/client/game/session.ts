@@ -334,6 +334,7 @@ export class GameSession {
     this.nextSwingAt = 0;
     this.poseKnown = false;
     this.ctx.input.reset();
+    this.ctx.touchControls?.newRound();
     if (role === "seeker" || role === "hider") this.moments.reveal(role);
   }
 
@@ -444,7 +445,11 @@ export class GameSession {
     const room = this.room;
     const now = this.clock.now();
     const map = this.ctx.world.map;
-    this.ctx.touchControls?.setRole(this.myRole(), !!room && this.inRound() && !paused && !(this.myRole() === "seeker" && room.phase === "hiding"));
+    // Touch: pause stays reachable in every round state; the gameplay controls only while the view
+    // is playable (not the cat's blackout, not a phone held upright behind the rotate hint).
+    const portrait = this.ctx.touch && innerHeight > innerWidth;
+    const blackout = this.myRole() === "seeker" && room?.phase === "hiding";
+    this.ctx.touchControls?.setRole(this.myRole(), this.ctx.touch && !!room && this.inRound() && !paused, !blackout && !portrait);
     this.ctx.touchControls?.setNetCooldown(Math.max(0, this.nextSwingAt - now) / NET.missCooldownMs);
     if (!room || !this.inRound()) {
       this.hud.update(hudView({ room: room ?? emptyRoom(), role: "none", secondsLeft: 0, now, nextSwingAt: 0, feed: [], touch: this.ctx.touch, portrait: false }));

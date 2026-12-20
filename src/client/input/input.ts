@@ -49,7 +49,8 @@ export class DesktopInput implements InputSource {
     };
     on(window, "keydown", (e) => {
       if (e.repeat) return;
-      if ((e.target as HTMLElement | null)?.closest?.("input, textarea")) return;
+      // Typing in a field, or Space/Enter on a focused button, is not game input.
+      if ((e.target as HTMLElement | null)?.closest?.("input, textarea, button")) return;
       this.keys.add(e.code);
       if (e.code === "Space") this.jump = true;
       if (e.code === "KeyE") this.action = true;

@@ -5,7 +5,7 @@
 // interruption (pointercancel, blur, a hidden page) lets go of everything.
 import type { Role } from "../../shared/protocol";
 import { h } from "../ui/dom";
-import { t, type MessageKey } from "../ui/i18n";
+import { onLangChange, t, type MessageKey } from "../ui/i18n";
 import { icon, type IconName } from "../ui/icons";
 import { emptyInput, type InputSource, type InputState } from "./input";
 
@@ -54,6 +54,11 @@ export class TouchInput implements InputSource {
   private jump = false;
   private action = false;
   private off: (() => void)[] = [];
+  /** Up and down held from the keyboard on a focused button. */
+  private held = new Set<Act>();
+  /** Gameplay controls take input (not during the cat's blackout or with the phone upright). */
+  private playable = false;
+  private triedFullscreen = false;
   sensitivity = 1;
   invertY = false;
   /** The pause button. */
@@ -77,7 +82,28 @@ export class TouchInput implements InputSource {
     on(this.el, "pointerdown", (e) => this.down(e));
     on(this.el, "pointermove", (e) => this.move(e));
     on(this.el, "pointerup", (e) => this.up(e));
-    on(this.el, "pointercancel", (e) => this.up(e));
+    // A cancelled touch (a system gesture, a call) lets go of everything, not just that finger.
+    on(this.el, "pointercancel", () => this.reset());
+    // Keyboard and assistive activation of the buttons (a click without a pointer, detail 0).
+    on(this.el, "click", (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLButtonElement>(".tbtn");
+      if (!b || e.detail !== 0) return;
+      this.tap(b.dataset.act as Act);
+    });
+    on(this.el, "keydown", (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLButtonElement>(".tbtn");
+      if (!b || (e.key !== "Enter" && e.key !== " ")) return;
+      const act = b.dataset.act as Act;
+      if (act === "up" || act === "down") {
+        e.preventDefault();
+        this.held.add(act);
+      }
+    });
+    on(this.el, "keyup", (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLButtonElement>(".tbtn");
+      if (b) this.held.delete(b.dataset.act as Act);
+    });
+    this.off.push(onLangChange(() => this.relabel()));
     on(this.el, "contextmenu", (e) => e.preventDefault());
     on(window, "blur", () => this.reset());
     const onHidden = () => document.visibilityState === "hidden" && this.reset();
@@ -85,14 +111,48 @@ export class TouchInput implements InputSource {
     this.off.push(() => document.removeEventListener("visibilitychange", onHidden));
   }
 
-  /** Shows the controls for a role ("none" hides them; spectators keep only pause). */
-  setRole(role: Role, visible: boolean): void {
+  /**
+   * Shows the layer (`visible`: a round is on, not paused) with pause always, and the role's
+   * gameplay controls only while `playable`. Becoming unplayable lets go of everything.
+   */
+  setRole(role: Role, visible: boolean, playable = visible): void {
+    if (this.playable && !playable) this.reset();
+    if (role !== this.role) this.reset();
     this.role = role;
+    this.playable = playable;
     this.el.dataset.role = role;
     this.el.hidden = !visible;
-    for (const b of BUTTONS) this.buttons.get(b.act)!.hidden = !b.roles.includes(role);
-    this.base.hidden = !(role === "seeker" || role === "hider" || role === "ghost");
+    for (const b of BUTTONS) this.buttons.get(b.act)!.hidden = b.act === "pause" ? false : !playable || !b.roles.includes(role);
+    this.base.hidden = !playable || !(role === "seeker" || role === "hider" || role === "ghost");
     if (!visible) this.reset();
+  }
+
+  private relabel(): void {
+    for (const b of BUTTONS) {
+      const btn = this.buttons.get(b.act)!;
+      btn.setAttribute("aria-label", t(b.label));
+      btn.querySelector(".tlabel")!.textContent = t(b.label);
+    }
+  }
+
+  private tap(act: Act): void {
+    if (act === "pause") return this.onPause?.();
+    if (!this.playable) return;
+    if (act === "jump") this.jump = true;
+    if (act === "net") this.action = true;
+  }
+
+  /** On a phone, the first touch of a round asks for fullscreen and landscape (spec player-controls). */
+  private goFullscreen(): void {
+    if (this.triedFullscreen) return;
+    this.triedFullscreen = true;
+    const el = document.documentElement as HTMLElement & { requestFullscreen?: () => Promise<void> };
+    if (document.fullscreenElement || typeof el.requestFullscreen !== "function") return;
+    el.requestFullscreen()
+      .then(() => (screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> }).lock?.("landscape"))
+      .catch(() => {
+        // Not allowed or not supported: the rotate hint stays.
+      });
   }
 
   /** Cooldown shown on the net button: 0 ready … 1 just swung. */
@@ -110,23 +170,30 @@ export class TouchInput implements InputSource {
     } catch {
       // A pointer the browser no longer tracks: the finger still counts until it lifts.
     }
+    if (e.pointerType === "touch") this.goFullscreen();
     if (target && !target.hidden) {
       const act = target.dataset.act as Act;
       this.fingers.set(e.pointerId, { kind: "button", act, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY });
       target.classList.add("pressed");
-      if (act === "jump") this.jump = true;
-      if (act === "net") this.action = true;
-      if (act === "pause") this.onPause?.();
+      this.tap(act);
       return;
     }
+    if (!this.playable) return;
     const left = e.clientX < this.el.clientWidth / 2;
     const moving = this.role === "seeker" || this.role === "hider" || this.role === "ghost";
     if (left && moving && ![...this.fingers.values()].some((f) => f.kind === "joy")) {
       this.fingers.set(e.pointerId, { kind: "joy", x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY });
+      // The base is drawn under the thumb but kept inside the safe area and below the HUD; the
+      // neutral point stays where the thumb landed, so clamping never moves the player.
       const r = this.el.getBoundingClientRect();
+      const cs = getComputedStyle(this.el);
+      const safeL = parseFloat(cs.paddingLeft) || 0;
+      const safeB = parseFloat(cs.paddingBottom) || 0;
+      const x = Math.max(safeL + 8, Math.min(r.width / 2 - 120, e.clientX - r.left - 60));
+      const y = Math.max(96, Math.min(r.height - safeB - 128, e.clientY - r.top - 60));
       this.base.classList.add("active");
-      this.base.style.left = `${e.clientX - r.left - 60}px`;
-      this.base.style.top = `${e.clientY - r.top - 60}px`;
+      this.base.style.left = `${x}px`;
+      this.base.style.top = `${y}px`;
       this.base.style.bottom = "auto";
       this.knob.style.transform = "";
       return;
@@ -169,6 +236,13 @@ export class TouchInput implements InputSource {
 
   read(): InputState {
     const s = emptyInput();
+    if (!this.playable) {
+      this.yaw = this.pitch = 0;
+      this.jump = this.action = false;
+      return s;
+    }
+    if (this.held.has("up")) s.up = true;
+    if (this.held.has("down")) s.down = true;
     for (const f of this.fingers.values()) {
       if (f.kind === "joy") {
         const v = joyVector(f.x - f.x0, f.y - f.y0);
@@ -188,8 +262,14 @@ export class TouchInput implements InputSource {
     return s;
   }
 
+  /** A new round: the next touch may ask for fullscreen again. */
+  newRound(): void {
+    this.triedFullscreen = false;
+  }
+
   reset(): void {
     this.fingers.clear();
+    this.held.clear();
     this.yaw = this.pitch = 0;
     this.jump = this.action = false;
     for (const b of this.buttons.values()) b.classList.remove("pressed");
