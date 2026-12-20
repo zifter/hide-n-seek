@@ -12,125 +12,19 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# The game is being rebuilt on Babylon.js (openspec/changes/rebuild-on-babylon). Until the new
+# client and Worker land, CI checks what the repository holds: the rendered hostname config and
+# the OpenSpec specs and changes. The rebuild adds typecheck, tests and build back (its task 1.4).
 jobs:
-  # The level validator (redesign-house-level D3) takes minutes, so it runs in its own jobs: one per
-  # map and tier (add-map-choice D3). On pull requests a job is skipped when none of its map's inputs
-  # changed since a green run: the cache key is the map's source hash (its manifest from the import
-  # graph: the shared validator, physics and constants plus the map's own modules;
-  # scripts/stamp-sources.mjs), the level-check script, the lockfile and Node. An edit to one map's
-  # files reruns only that map's jobs; a shared change reruns them all. On main every job runs.
-  level:
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
-    strategy:
-      fail-fast: false
-      matrix:
-        # The halt's tiers M, L and LG open the same rooms as S until they are built (add-halt-s-tier),
-        # so each halt job is a short run of the same map.
-        level: [grandma-house, kitchen-pilot, halt]
-        # One job per tier: each tier opens different zones, so each is its own rules run. The label
-        # names the shard in the cache key (cache keys cannot contain commas).
-        tier:
-          - { label: s, tiers: "S" }
-          - { label: m, tiers: "M" }
-          - { label: l, tiers: "L" }
-          - { label: lg, tiers: "LG" }
-    name: level (${{ matrix.level }}, ${{ matrix.tier.tiers }})
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - name: Map inputs hash
-        id: inputs
-        run: echo "hash=$(node scripts/stamp-sources.mjs --key ${{ matrix.level }})" >> "$GITHUB_OUTPUT"
-      - name: Level inputs cache
-        id: level-cache
-        uses: actions/cache@v4
-        with:
-          path: .level-check-ok
-          key: level-check-${{ matrix.level }}-${{ matrix.tier.label }}-${{ steps.inputs.outputs.hash }}-${{ hashFiles('scripts/level-check.ts', 'scripts/stamp-sources.mjs', 'package-lock.json', '.nvmrc') }}
-      - name: Install
-        if: steps.level-cache.outputs.cache-hit != 'true' || github.ref == 'refs/heads/main'
-        run: npm ci
-      - name: Level validator and contract stamp
-        if: steps.level-cache.outputs.cache-hit != 'true' || github.ref == 'refs/heads/main'
-        env:
-          NODE_OPTIONS: --max-old-space-size=6144
-        run: npm run level:check -- --level ${{ matrix.level }} --tiers ${{ matrix.tier.tiers }} && echo ok > .level-check-ok
-      - name: Level validator skipped (no input of this map changed since a green run)
-        if: steps.level-cache.outputs.cache-hit == 'true' && github.ref != 'refs/heads/main'
-        run: echo "level:check skipped for ${{ matrix.level }}; map inputs ${{ steps.inputs.outputs.hash }}"
-
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
-          cache: npm
-      - name: Install
-        run: npm ci
       - name: Hostname config is rendered
         run: npm run config:check
-      - name: Typecheck
-        run: npm run typecheck
-      - name: Stamp source hashes are current (the Worker binds each map's stamp to them)
-        run: node scripts/stamp-sources.mjs
-      - name: Asset sources (locked CC0 packs, verified hashes)
-        run: npm run assets:fetch
-      - name: Asset license evidence chain
-        run: npm run assets:check
-      - name: Asset rebuild check (identical to the committed outputs)
-        run: npm run assets:rebuild-check
-      - name: Level documents (art needs list, room maps) match the level data
-        run: npm run level:docs -- --check
-      - name: Art against collision (gaps, false gaps, sightlines)
-        run: npm run assets:check-level
-      - name: Test
-        run: npm test
-      - name: Build
-        run: npm run build
-      - name: Dev-only bot tools absent from the client bundle (add-solo-bots 5.2)
-        run: "! grep -rlE --include='*.js' --include='*.html' 'api/dev/(bots|timings)|data-bot-debug|botDebug' dist/client"
-      - name: Download size budget
-        run: npm run size:check -- --no-build
-      - name: Production bundle has no UI harness and no development hook
-        run: npm run bundle:check
-      - name: Title still matches the current level and art
-        run: npm run ui:still-check
-      - name: Deploy dry run (rendered config, no Cloudflare credentials needed)
-        run: npx wrangler deploy --dry-run --outdir dist/dry-run
-        env:
-          WRANGLER_SEND_METRICS: "false"
       - name: OpenSpec
         run: npx -y @fission-ai/openspec@2 validate --all --strict --no-interactive
-
-  ui:
-    # Browser tests of the interface on the UI harness (redesign-game-ui 1.8): Chromium and WebKit.
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - name: Install
-        run: npm ci
-      - name: Browsers
-        run: npx playwright install --with-deps chromium webkit
-      - name: Production build (the loading-screen spec runs the built HTML and bundle)
-        run: npx vite build
-      - name: UI browser tests
-        run: npm run test:ui
-      - name: Upload the report on failure
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: playwright-report
-          path: playwright-report
-          retention-days: 7
