@@ -23,7 +23,7 @@ export function pixelRatioCap(q: Quality): number {
 }
 
 export function createStage(canvas: HTMLCanvasElement, quality: Quality): Stage {
-  const engine = new Engine(canvas, true, { preserveDrawingBuffer: false, stencil: true, disableWebGL2Support: false }, false);
+  const engine = new Engine(canvas, true, { preserveDrawingBuffer: import.meta.env.DEV, stencil: true, disableWebGL2Support: false }, false);
   const scene = new Scene(engine);
   scene.clearColor = new Color4(0x17 / 255, 0x13 / 255, 0x0f / 255, 1);
   scene.skipPointerMovePicking = true;

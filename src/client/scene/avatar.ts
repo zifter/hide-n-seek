@@ -1,0 +1,177 @@
+// Characters on screen. Until the Astra-made skinned GLBs of the mouse and the cat with the net are
+// accepted (rebuild-on-babylon 4.3), each is a small placeholder built from primitives with the
+// player colour as a material parameter. The game talks to the Avatar interface only, so the GLB
+// characters replace this file without touching the rest.
+import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
+import { Color3 } from "@babylonjs/core/Maths/math.color";
+import { CreateCapsule } from "@babylonjs/core/Meshes/Builders/capsuleBuilder";
+import { CreateCylinder } from "@babylonjs/core/Meshes/Builders/cylinderBuilder";
+import { CreateSphere } from "@babylonjs/core/Meshes/Builders/sphereBuilder";
+import { CreateTorus } from "@babylonjs/core/Meshes/Builders/torusBuilder";
+import type { Mesh } from "@babylonjs/core/Meshes/mesh";
+import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
+import type { Scene } from "@babylonjs/core/scene";
+import { BODY } from "../../shared/constants";
+import type { Vec3 } from "../../shared/geom";
+import type { Lighting } from "./lights";
+
+export type AvatarKind = "mouse" | "cat";
+
+export interface Avatar {
+  readonly kind: AvatarKind;
+  readonly root: TransformNode;
+  /** Feet position and facing; `speed` in m/s drives the walk bob. */
+  setPose(pos: Vec3, yaw: number, speed: number, airborne: boolean): void;
+  /** Plays the net swing (cat only). */
+  swing(): void;
+  setVisible(on: boolean): void;
+  /** Ghost look: see-through and not casting a shadow. */
+  setGhost(on: boolean): void;
+  dispose(): void;
+}
+
+const GINGER = new Color3(0.89, 0.49, 0.17);
+const MOUSE_GREY = new Color3(0.62, 0.6, 0.58);
+const PINK = new Color3(0.93, 0.62, 0.62);
+
+/** A flat material; `c` is a gamma-space colour (or already linear when `linear`). */
+function mat(scene: Scene, name: string, c: Color3, linear = false): StandardMaterial {
+  const m = new StandardMaterial(name, scene);
+  m.diffuseColor = linear ? c : c.toLinearSpace();
+  m.specularColor = new Color3(0.08, 0.08, 0.08);
+  return m;
+}
+
+/** A colour in linear space, as the ACES tone mapping expects. */
+export function hexColor(hex: number): Color3 {
+  return Color3.FromHexString(`#${hex.toString(16).padStart(6, "0")}`).toLinearSpace();
+}
+
+/** A net for the cat: a handle and a hoop with a see-through bag (also used in first person). */
+export function createNet(scene: Scene, name: string): TransformNode {
+  const net = new TransformNode(name, scene);
+  const handle = CreateCylinder(`${name}-handle`, { height: 0.7, diameter: 0.03, tessellation: 8 }, scene);
+  handle.material = mat(scene, `${name}-wood`, new Color3(0.55, 0.38, 0.22));
+  handle.position.y = 0.35;
+  handle.parent = net;
+  const hoop = CreateTorus(`${name}-hoop`, { diameter: 0.34, thickness: 0.025, tessellation: 20 }, scene);
+  hoop.material = mat(scene, `${name}-rim`, new Color3(0.3, 0.3, 0.32));
+  hoop.position.y = 0.86;
+  hoop.rotation.x = Math.PI / 2;
+  hoop.parent = net;
+  const bag = CreateSphere(`${name}-bag`, { diameter: 0.32, segments: 8 }, scene);
+  const bagMat = mat(scene, `${name}-mesh`, new Color3(0.9, 0.9, 0.86));
+  bagMat.alpha = 0.35;
+  bag.material = bagMat;
+  bag.scaling.y = 1.2;
+  bag.position.set(0, 0.86, 0.12);
+  bag.parent = net;
+  return net;
+}
+
+export function createAvatar(scene: Scene, kind: AvatarKind, color: number, lighting: Lighting | null, name: string = kind): Avatar {
+  const root = new TransformNode(name, scene);
+  const body = new TransformNode(`${name}-body`, scene);
+  body.parent = root;
+  const parts: Mesh[] = [];
+  const add = (m: Mesh) => {
+    m.parent = body;
+    parts.push(m);
+    return m;
+  };
+  let net: TransformNode | null = null;
+  const player = hexColor(color);
+
+  if (kind === "mouse") {
+    const h = BODY.mouse.height;
+    const torso = add(CreateCapsule(`${name}-torso`, { radius: 0.13, height: 0.36, tessellation: 12 }, scene));
+    torso.rotation.x = Math.PI / 2;
+    torso.position.set(0, 0.15, -0.02);
+    torso.material = mat(scene, `${name}-fur`, MOUSE_GREY);
+    const vest = add(CreateCapsule(`${name}-vest`, { radius: 0.135, height: 0.2, tessellation: 12 }, scene));
+    vest.rotation.x = Math.PI / 2;
+    vest.position.set(0, 0.16, -0.04);
+    vest.material = mat(scene, `${name}-colour`, player, true);
+    const head = add(CreateSphere(`${name}-head`, { diameter: 0.19, segments: 10 }, scene));
+    head.position.set(0, h - 0.12, 0.15);
+    head.material = torso.material;
+    for (const s of [-1, 1]) {
+      const ear = add(CreateCylinder(`${name}-ear`, { height: 0.015, diameter: 0.11, tessellation: 12 }, scene));
+      ear.rotation.x = Math.PI / 2;
+      ear.position.set(s * 0.07, h - 0.02, 0.12);
+      ear.material = mat(scene, `${name}-ear`, PINK);
+    }
+    const tail = add(CreateCylinder(`${name}-tail`, { height: 0.3, diameterTop: 0.01, diameterBottom: 0.025, tessellation: 6 }, scene));
+    tail.rotation.x = -Math.PI / 2.6;
+    tail.position.set(0, 0.07, -0.3);
+    tail.material = mat(scene, `${name}-tail`, PINK);
+  } else {
+    const torso = add(CreateCapsule(`${name}-torso`, { radius: 0.2, height: 0.7, tessellation: 12 }, scene));
+    torso.position.set(0, 0.45, 0);
+    torso.material = mat(scene, `${name}-fur`, GINGER);
+    const collar = add(CreateTorus(`${name}-collar`, { diameter: 0.3, thickness: 0.05, tessellation: 16 }, scene));
+    collar.position.set(0, 0.74, 0);
+    collar.material = mat(scene, `${name}-colour`, player, true);
+    const head = add(CreateSphere(`${name}-head`, { diameter: 0.3, segments: 12 }, scene));
+    head.position.set(0, 0.86, 0.04);
+    head.material = torso.material;
+    for (const s of [-1, 1]) {
+      const ear = add(CreateCylinder(`${name}-ear`, { height: 0.12, diameterTop: 0, diameterBottom: 0.1, tessellation: 4 }, scene));
+      ear.position.set(s * 0.09, 1.0, 0.02);
+      ear.material = torso.material;
+    }
+    net = createNet(scene, `${name}-net`);
+    net.parent = body;
+    net.position.set(0.24, 0.35, 0.1);
+    net.rotation.x = 0.35;
+    for (const m of net.getChildMeshes()) parts.push(m as Mesh);
+  }
+  for (const m of parts) {
+    m.receiveShadows = true;
+    lighting?.addCaster(m);
+  }
+
+  let swingT = -1;
+  let bob = 0;
+  let last = performance.now();
+  let ghost = false;
+  const avatar: Avatar = {
+    kind,
+    root,
+    setPose(pos, yaw, speed, airborne) {
+      const now = performance.now();
+      const dt = Math.min(0.1, (now - last) / 1000);
+      last = now;
+      root.position.set(pos[0], pos[1], pos[2]);
+      root.rotation.y = yaw;
+      bob += dt * speed * (kind === "mouse" ? 9 : 5);
+      body.position.y = airborne || speed < 0.1 ? 0 : Math.abs(Math.sin(bob)) * (kind === "mouse" ? 0.03 : 0.04);
+      if (net && swingT >= 0) {
+        swingT += dt;
+        const k = Math.min(1, swingT / 0.4);
+        net.rotation.x = 0.35 + Math.sin(k * Math.PI) * 1.6;
+        if (k >= 1) swingT = -1;
+      }
+    },
+    swing() {
+      swingT = 0;
+    },
+    setVisible(on) {
+      root.setEnabled(on);
+    },
+    setGhost(on) {
+      if (on === ghost) return;
+      ghost = on;
+      for (const m of parts) {
+        m.visibility = on ? 0.35 : 1;
+        if (on) lighting?.removeCaster(m);
+        else lighting?.addCaster(m);
+      }
+    },
+    dispose() {
+      for (const m of parts) lighting?.removeCaster(m);
+      root.dispose(false, true);
+    },
+  };
+  return avatar;
+}

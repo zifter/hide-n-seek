@@ -1,0 +1,111 @@
+// Walking along waypoint links with the shared movement (rebuild-on-babylon D8). Bots use the same
+// steering as the map test that checks every link, so a link that passes the test is one a bot can
+// walk.
+import { BODY, MOVE, type BodyDims } from "./constants";
+import type { Collision, Vec3 } from "./geom";
+import { step, type Body, type WalkInput } from "./physics";
+import type { BodyTag, MapDef, Waypoint } from "./maps/types";
+
+export function dimsOf(tag: BodyTag): BodyDims {
+  return tag === "cat" ? BODY.cat : BODY.mouse;
+}
+
+export function speedOf(tag: BodyTag): number {
+  return tag === "cat" ? MOVE.catSpeed : MOVE.mouseSpeed;
+}
+
+/** How close (horizontally, m) a body has to come to a waypoint to have reached it. */
+export const ARRIVE = 0.12;
+
+/** The walking input that moves a body at `speed` straight toward `target` (horizontally). */
+export function steer(body: Body, target: Vec3, speed: number, dt = MOVE.dt): WalkInput {
+  const dx = target[0] - body.pos[0];
+  const dz = target[2] - body.pos[2];
+  const d = Math.hypot(dx, dz);
+  if (d < 1e-6) return { vx: 0, vz: 0, jump: false };
+  const v = Math.min(speed, d / dt);
+  return { vx: (dx / d) * v, vz: (dz / d) * v, jump: false };
+}
+
+/** Whether a body stands at a waypoint: close horizontally, on the ground at its height. */
+export function arrived(body: Body, target: Vec3): boolean {
+  return body.onGround && Math.hypot(target[0] - body.pos[0], target[2] - body.pos[2]) < ARRIVE && Math.abs(body.pos[1] - target[1]) < 0.02;
+}
+
+export interface WalkResult {
+  ok: boolean;
+  body: Body;
+  seconds: number;
+}
+
+/** Walks a body from `from` to `to` as a bot would, jumping at the start if asked. */
+export function walkLink(map: Collision, tag: BodyTag, from: Vec3, to: Vec3, jump: boolean): WalkResult {
+  const dims = dimsOf(tag);
+  const speed = speedOf(tag);
+  let body: Body = { pos: [from[0], from[1], from[2]], vy: 0, onGround: true };
+  const limit = Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]) / speed + 2;
+  let t = 0;
+  for (let i = 0; t < limit; i++, t += MOVE.dt) {
+    const input = steer(body, to, speed);
+    if (i === 0 && jump) input.jump = true;
+    body = step(body, input, MOVE.dt, map, dims);
+    if (arrived(body, to)) return { ok: true, body, seconds: t };
+  }
+  return { ok: false, body, seconds: t };
+}
+
+/** The waypoint graph as adjacency per body tag (jumps and drops one way, walks both ways). */
+export function linksFor(map: MapDef, tag: BodyTag): Map<string, { to: string; jump: boolean }[]> {
+  const out = new Map<string, { to: string; jump: boolean }[]>();
+  for (const w of map.waypoints) out.set(w.id, []);
+  for (const l of map.links) {
+    if (!l.bodies.includes(tag)) continue;
+    out.get(l.a)!.push({ to: l.b, jump: !!l.jump });
+    if (!l.jump && !l.drop) out.get(l.b)!.push({ to: l.a, jump: false });
+  }
+  return out;
+}
+
+/** Shortest path of waypoint ids by straight-line length (Dijkstra; the graph is small). */
+export function findPath(map: MapDef, tag: BodyTag, from: string, to: string): string[] | null {
+  const adj = linksFor(map, tag);
+  const pos = new Map(map.waypoints.map((w) => [w.id, w.pos]));
+  const dist = new Map<string, number>([[from, 0]]);
+  const prev = new Map<string, string>();
+  const open = new Set([from]);
+  while (open.size) {
+    let cur = "";
+    let best = Infinity;
+    for (const id of open) if (dist.get(id)! < best) (best = dist.get(id)!), (cur = id);
+    open.delete(cur);
+    if (cur === to) break;
+    for (const { to: n } of adj.get(cur) ?? []) {
+      const a = pos.get(cur)!;
+      const b = pos.get(n)!;
+      const nd = best + Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+      if (nd < (dist.get(n) ?? Infinity)) {
+        dist.set(n, nd);
+        prev.set(n, cur);
+        open.add(n);
+      }
+    }
+  }
+  if (!dist.has(to)) return null;
+  const path = [to];
+  while (path[0] !== from) path.unshift(prev.get(path[0]!)!);
+  return path;
+}
+
+/** The waypoint nearest to a point at about the same height (within 0.3 m), for a body tag. */
+export function nearestWaypoint(map: MapDef, p: Vec3, tag?: BodyTag): Waypoint | null {
+  const usable = tag ? new Set(map.links.filter((l) => l.bodies.includes(tag)).flatMap((l) => [l.a, l.b])) : null;
+  let best: Waypoint | null = null;
+  let bd = Infinity;
+  for (const w of map.waypoints) {
+    if (usable && !usable.has(w.id)) continue;
+    if (Math.abs(w.pos[1] - p[1]) > 0.3) continue;
+    const d = Math.hypot(w.pos[0] - p[0], w.pos[2] - p[2]);
+    if (d < bd) (bd = d), (best = w);
+  }
+  return best;
+}
