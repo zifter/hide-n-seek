@@ -79,6 +79,8 @@ const PLATFORM_ROWS: Row[] = [
 // umbrella stand.
 const HALL_ROWS: Row[] = [
   ["h-stove", "halt/stove", [13, 7.6, 14, 8.4], [0, 1], "block", { tags: ["landmark"], label: "Iron stove" }],
+  // The stove's flue (owner-approved art change): a thin pipe from the stove top to the ceiling.
+  ["h-flue", "halt/stove-flue", [13.425, 7.925, 13.575, 8.075], [1, 3], "block", { label: "Stove flue" }],
   ["h-stove-shelf", "halt/stove-shelf", [13, 8.4, 14, 8.9], [0, 0.58], "block", { label: "Warming shelf" }],
   ["h-fender", "halt/fender", [13, 8.9, 14, 9.4], [0, 0.29], "block", { tags: ["step"], label: "Stove fender" }],
   ["h-scuttle", "halt/scuttle", [12.3, 8.2, 12.65, 8.55], [0, 0.45], "block", { label: "Coal scuttle" }],
@@ -179,7 +181,7 @@ const PROPS: PropDef[] = [
 const LAMPS: LampDef[] = [
   { id: "lamp-platform-w", zone: "platform", pos: [8, 2.6, 2], artId: "lamp/platform" },
   { id: "lamp-platform-e", zone: "platform", pos: [18, 2.6, 2], artId: "lamp/platform" },
-  { id: "lamp-hall", zone: "hall", pos: [13.5, 2.6, 6.8], artId: "lamp/hall" },
+  { id: "lamp-hall", zone: "hall", pos: [13.5, 2.6, 6.8], artId: "lamp/halt-hall" },
   { id: "lamp-ticket", zone: "ticket", pos: [6, 2.6, 7.5], artId: "lamp/ticket" },
   { id: "lamp-cafe", zone: "cafe", pos: [21, 2.6, 7.5], artId: "lamp/cafe" },
   { id: "lamp-kitchen", zone: "kitchen", pos: [21, 2.6, 14.5], artId: "lamp/kitchen" },
