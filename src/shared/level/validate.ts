@@ -7,7 +7,7 @@
 // Pure; the CI script `npm run level:check` runs everything and writes the contract stamp.
 import { BODY, CHEESE, PROP_KINDS, PROP_SIZE, type BodyDims } from "../constants";
 import { DISGUISED_DIMS, propAabb, boxesOverlap } from "../disguise";
-import { capsuleSamples, propSamples, sweep, type SweepTarget } from "../los";
+import { capsuleSamples, propSamples, segmentBlocked, sweep, type SweepTarget } from "../los";
 import type { Box, GameMap, Vec3 } from "../map";
 import { forward } from "../physics";
 import { cheeseVisible } from "../cheese";
@@ -258,7 +258,9 @@ export const DISGUISE_YAWS = [0, Math.PI / 4, Math.PI / 2, (3 * Math.PI) / 4];
 function reachableSpace(map: GameMap, dims: BodyDims, starts: Vec3[], maxRise: number, gap: number) {
   const space = freeSpace(map, dims, dims.height);
   const cIdx = new CellIndex(space.cells);
-  const adj = adjacency(space, gap);
+  // Moves between heights need a clear path (no reach through a floor slab, a board or a wall).
+  const colliders = map.grid ?? map.boxes;
+  const adj = adjacency(space, gap, (a, b) => segmentBlocked(a, b, colliders));
   const startCells = starts.map((p) => cIdx.at([p[0], p[1], p[2]])?.id).filter((x): x is number => x !== undefined);
   const reach = reachable(space, adj, startCells, maxRise);
   return { space, cIdx, adj, reach, startCells };
@@ -275,38 +277,38 @@ export function levelRules(def: LevelDef, tier: TierId, map: GameMap, limits: Le
   const mouse = reachableSpace(map, BODY.hider, hiderStarts, MOUSE_REACH.rise, MOUSE_REACH.gap);
   const seeker = reachableSpace(map, BODY.seeker, seekerStart, SEEKER_HOP, 0);
 
-  const hiderSamples: HiderSample[] = [];
-  for (const c of mouse.space.cells) if (mouse.reach.has(c.id)) for (const p of c.samples) hiderSamples.push({ pos: p, body: "mouse" });
+  // Hider positions: every free sample of a reachable cell (centre and corners inset 1 mm), each
+  // exactly coincident position once (corners of neighbouring cells are inset on either side of a
+  // split line, often an occlusion edge, so they stay distinct). The bodies are generated per
+  // position while testing (the mouse, then every legal disguise pose), so the samples are never
+  // all held in memory (tier M has about 14 M of them).
+  const positions: Vec3[] = [];
+  {
+    const seen = new Set<string>();
+    for (const c of mouse.space.cells) {
+      if (!mouse.reach.has(c.id)) continue;
+      for (const p of c.samples) {
+        const k = `${p[0]}|${p[1]}|${p[2]}`;
+        if (seen.has(k)) continue;
+        seen.add(k);
+        positions.push(p);
+      }
+    }
+  }
   // Disguised hiders move with the mouse body; the net tests the prop box.
   const propBoxesBlocked = (kind: (typeof PROP_KINDS)[number], p: Vec3, yaw: number) => {
     const b = propAabb(kind, p, yaw);
     const shrunk: Box = { tag: b.tag, min: [b.min[0] + 1e-3, b.min[1] + 1e-3, b.min[2] + 1e-3], max: [b.max[0] - 1e-3, b.max[1] - 1e-3, b.max[2] - 1e-3] };
-    return map.boxes.some((x) => boxesOverlap(x, shrunk));
+    return (map.grid ? map.grid.near(shrunk.min[0], shrunk.min[2], shrunk.max[0], shrunk.max[2]) : map.boxes).some((x) => boxesOverlap(x, shrunk));
   };
-  // Every legal disguise pose: each free sample of the cell (centre and inset corners) at every
-  // swept yaw where the prop box does not overlap a collider.
-  for (const c of mouse.space.cells) {
-    if (!mouse.reach.has(c.id)) continue;
-    for (const kind of PROP_KINDS) {
-      for (const p of c.samples) {
-        for (const yaw of DISGUISE_YAWS) if (!propBoxesBlocked(kind, p, yaw)) hiderSamples.push({ pos: p, body: `prop:${kind}`, yaw });
-      }
-    }
+  // Every legal pose at a position: the mouse, and each disguise at every swept yaw where the prop
+  // box does not overlap a collider.
+  function* hiderSamplesAt(p: Vec3): Generator<HiderSample> {
+    yield { pos: p, body: "mouse" };
+    for (const kind of PROP_KINDS) for (const yaw of DISGUISE_YAWS) if (!propBoxesBlocked(kind, p, yaw)) yield { pos: p, body: `prop:${kind}`, yaw };
   }
+  let hiderSampleCount = 0;
 
-  {
-    // Exactly coincident samples are tested once. Corners of neighbouring cells are inset 1 mm on
-    // either side of a split line (often an occlusion edge), so they are distinct samples.
-    const seen = new Set<string>();
-    const kept = hiderSamples.filter((h) => {
-      const k = `${h.body}|${h.yaw ?? 0}|${h.pos[0]}|${h.pos[1]}|${h.pos[2]}`;
-      if (seen.has(k)) return false;
-      seen.add(k);
-      return true;
-    });
-    hiderSamples.length = 0;
-    for (const k of kept) hiderSamples.push(k);
-  }
   const seekerSamples: { pos: Vec3 }[] = [];
   for (const c of seeker.space.cells) if (seeker.reach.has(c.id)) for (const p of c.samples) seekerSamples.push({ pos: p });
   // Spatial hash of seeker samples (0.5 m).
@@ -319,7 +321,10 @@ export function levelRules(def: LevelDef, tier: TierId, map: GameMap, limits: Le
   let sweepsTested = 0;
   const uncaught: HiderSample[] = [];
   const reach = 2.1;
-  for (const hs of hiderSamples) {
+  for (const hs of (function* () {
+    for (const p of positions) yield* hiderSamplesAt(p);
+  })()) {
+    hiderSampleCount++;
     const isProp = hs.body.startsWith("prop:");
     const h = hs.body === "mouse" ? BODY.hider.height : DISGUISED_DIMS.height;
     const kind = isProp ? (hs.body.slice(5) as (typeof PROP_KINDS)[number]) : null;
@@ -364,7 +369,17 @@ export function levelRules(def: LevelDef, tier: TierId, map: GameMap, limits: Le
     const byBody = new Map<string, number>();
     for (const u of uncaught) byBody.set(label(u), (byBody.get(label(u)) ?? 0) + 1);
     const show = uncaught.slice(0, 5).map((u) => `${label(u)} at (${u.pos.map((v) => v.toFixed(2)).join(", ")})`).join("; ");
-    issues.push({ check: "catchability", tier, message: `${uncaught.length} reachable hider positions cannot be caught by the net (${[...byBody].map(([b, n]) => `${b} ${n}`).join(", ")}): ${show}` });
+    // Per zone: the count of uncaught mouse positions and one example, to find every pocket at once.
+    const byZone = new Map<string, { n: number; at: Vec3 }>();
+    for (const u of uncaught) {
+      if (u.body !== "mouse") continue;
+      const z = zonesAt(def, u.pos)[0]?.id ?? "outside";
+      const e = byZone.get(z);
+      if (e) e.n++;
+      else byZone.set(z, { n: 1, at: u.pos });
+    }
+    const zones = [...byZone].map(([z, e]) => `${z} ${e.n} e.g. (${e.at.map((v) => v.toFixed(2)).join(", ")})`).join("; ");
+    issues.push({ check: "catchability", tier, message: `${uncaught.length} reachable hider positions cannot be caught by the net (${[...byBody].map(([b, n]) => `${b} ${n}`).join(", ")}): ${show}${zones ? `; mouse positions by zone: ${zones}` : ""}` });
   }
 
   // Clearance rule: gaps of 0.21-0.44 m only where every point under them is within 0.6 m of an open edge.
@@ -492,7 +507,7 @@ export function levelRules(def: LevelDef, tier: TierId, map: GameMap, limits: Le
     issues,
     metrics: {
       cells: { mouse: mouse.space.cells.length, seeker: seeker.space.cells.length },
-      hiderSamples: hiderSamples.length,
+      hiderSamples: hiderSampleCount,
       seekerSamples: seekerSamples.length,
       sweepsTested,
       carry,

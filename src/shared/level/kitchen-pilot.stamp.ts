@@ -5,5 +5,5 @@ export const KITCHEN_PILOT_STAMP: ContractStamp = {
   contract: 1,
   level: "b226411d930cef1ee1fc6bd593e55d3d5f12f92426689258333ad4cb48730a47",
   physics: "5bd23a7a2c20d4433a887e17ca12e6b09f960d413be4ab8dd0ee1f6684be7793",
-  sources: "bd111e61d384e51e7d57fcfcc92615aece8b9603edf7ba008ad1a9c7f418947f"
+  sources: "4e267a726b5abc0fe1fa20d44c4684e1d9e82e6863b80474780a80c882415611"
 };

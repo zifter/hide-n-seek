@@ -29,4 +29,15 @@ describe("layout audit (redesign-house-level D16)", () => {
     expect(r.samples).toBeGreaterThan(1);
     expect(r.uncaught).toBe(0);
   });
+
+  it("tests the exact hide position: with no samples around it, the exact spot alone is audited and fails", () => {
+    // Radius 0: no free-space sample is near enough, so only the exact hide position is tested.
+    const r = auditLayout(shelfRoom(0.75), [], [], [], 0).find((x) => x.id === "h1")!;
+    expect(r.samples).toBe(1);
+    expect(r.uncaught).toBe(1);
+    expect(r.example).toEqual([1.25, 1.0, 2]);
+    const ok = auditLayout(shelfRoom(0.5), [], [], [], 0).find((x) => x.id === "h1")!;
+    expect(ok.samples).toBe(1);
+    expect(ok.uncaught).toBe(0);
+  });
 });

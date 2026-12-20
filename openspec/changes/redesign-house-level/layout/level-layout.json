@@ -359,7 +359,7 @@
      ],
      "max": [
       -1,
-      0,
+      -0.06,
       6
      ]
     },
@@ -371,7 +371,7 @@
      ],
      "max": [
       -7.8,
-      0,
+      -0.06,
       9.9
      ]
     }
@@ -407,7 +407,7 @@
      ],
      "max": [
       3,
-      0,
+      -0.06,
       6
      ]
     }
@@ -916,12 +916,12 @@
    "kind": "floorSlot",
    "floor": "ground",
    "rect": [
-    -9.85,
+    -9.9,
     1,
-    -9.43,
-    2.2
+    -9.3,
+    2.4
    ],
-   "note": "0.42 m slot under the bottom pantry shelf, two-way mouse route to the cellar crate stair"
+   "note": "0.6 x 1.4 m slot under the bottom pantry shelf, two-way mouse route to the cellar crate stair"
   },
   {
    "id": "a-cellar-north",
@@ -1401,7 +1401,7 @@
    ],
    "up": "N",
    "from": -2.6,
-   "to": -0.3,
+   "to": -0.15,
    "steps": 9,
    "label": "Crate stair to pantry slot"
   },
@@ -2208,7 +2208,7 @@
    "variant": "a",
    "transform": {
     "pos": [
-     -8.75,
+     -8.55,
      0,
      2
     ],
@@ -2223,9 +2223,9 @@
    "colliders": "auto",
    "shape": "block",
    "rect": [
-    -9.2,
+    -9,
     1.6,
-    -8.3,
+    -8.1,
     2.4
    ],
    "y": [
@@ -2740,6 +2740,39 @@
     1.1
    ],
    "label": ""
+  },
+  {
+   "id": "h-rail-cellar",
+   "zone": "hall",
+   "artId": "hall/banister",
+   "variant": "a",
+   "transform": {
+    "pos": [
+     -2.975,
+     0,
+     4.525
+    ],
+    "yaw": 0,
+    "size": [
+     1.15,
+     1.1,
+     0.05
+    ]
+   },
+   "solid": true,
+   "colliders": "auto",
+   "shape": "block",
+   "rect": [
+    -3.55,
+    4.5,
+    -2.4,
+    4.55
+   ],
+   "y": [
+    0,
+    1.1
+   ],
+   "label": "Stairwell rail"
   },
   {
    "id": "h-papers",
@@ -4362,13 +4395,13 @@
     "pos": [
      -9.05,
      -2.6,
-     0.4
+     0.3
     ],
     "yaw": 0,
     "size": [
      0.7,
      0.35,
-     0.6
+     0.4
     ]
    },
    "solid": true,
@@ -4378,7 +4411,7 @@
     -9.4,
     0.1,
     -8.7,
-    0.7
+    0.5
    ],
    "y": [
     0,
@@ -4454,8 +4487,8 @@
     2.4
    ],
    "levels": [
-    0.45,
-    0.9
+    0.28,
+    0.8
    ],
    "label": "Jam shelves"
   },
@@ -4473,7 +4506,7 @@
     "yaw": 0,
     "size": [
      0.45,
-     1.6,
+     2.3,
      3
     ]
    },
@@ -4488,7 +4521,7 @@
    ],
    "y": [
     0,
-    1.6
+    2.3
    ],
    "label": "Wine rack"
   },
@@ -8182,8 +8215,8 @@
    "kind": "jar",
    "n": 6,
    "pos": [
-    0.7,
-    -2.15,
+    0.95,
+    -2.32,
     -0.72
    ],
    "artId": "prop/jar",
@@ -8733,7 +8766,7 @@
    "pos": [
     -8.3,
     0,
-    1.25
+    1.3
    ],
    "quality": "obvious",
    "tags": [
@@ -8778,7 +8811,7 @@
    "pos": [
     -9.64,
     0,
-    1.6
+    0.6
    ],
    "quality": "clever",
    "tags": [
@@ -8787,7 +8820,7 @@
    ],
    "exposure": 0.3,
    "capacity": 2,
-   "label": "Slot under the shelf (escape hatch)",
+   "label": "Under the shelf by the slot (escape hatch)",
    "counter": "net under the 0.45 m shelf from the floor; chase via the cellar",
    "node": "s:h-pantry-3",
    "cover": [
@@ -8870,7 +8903,7 @@
    "pos": [
     -8.2,
     0,
-    5.75
+    5.72
    ],
    "quality": "clever",
    "tags": [
@@ -9365,8 +9398,8 @@
    "kind": "hide",
    "zone": "cellar-west",
    "pos": [
-    -9.55,
-    -0.6,
+    -9.64,
+    -0.4222,
     1.6
    ],
    "quality": "clever",
@@ -9411,7 +9444,7 @@
    "zone": "cellar-east",
    "pos": [
     0.7,
-    -2.15,
+    -2.32,
     -0.72
    ],
    "quality": "clever",
@@ -10244,7 +10277,7 @@
    "kind": "cheese",
    "zone": "pantry",
    "pos": [
-    -8.75,
+    -8.55,
     0.5,
     2
    ],
@@ -10566,7 +10599,7 @@
    {
     "id": "p_sacks",
     "pos": [
-     -8.75,
+     -8.55,
      0.5,
      2
     ],
@@ -10890,9 +10923,9 @@
    {
     "id": "c_crate_top",
     "pos": [
-     -9.55,
-     -0.3,
-     1.3
+     -9.64,
+     -0.15,
+     1.2
     ],
     "zone": "cellar-west"
    },
@@ -11405,7 +11438,7 @@
     "pos": [
      -8.3,
      0,
-     1.25
+     1.3
     ],
     "zone": "pantry"
    },
@@ -11423,7 +11456,7 @@
     "pos": [
      -9.64,
      0,
-     1.6
+     0.6
     ],
     "zone": "pantry"
    },
@@ -11459,7 +11492,7 @@
     "pos": [
      -8.2,
      0,
-     5.75
+     5.72
     ],
     "zone": "mudroom"
    },
@@ -11655,8 +11688,8 @@
    {
     "id": "s:h-cellar-west-3",
     "pos": [
-     -9.55,
-     -0.6,
+     -9.64,
+     -0.4222,
      1.6
     ],
     "zone": "cellar-west"
@@ -11674,7 +11707,7 @@
     "id": "s:h-cellar-east-1",
     "pos": [
      0.7,
-     -2.15,
+     -2.32,
      -0.72
     ],
     "zone": "cellar-east"

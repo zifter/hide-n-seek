@@ -48,8 +48,8 @@ describe("solo and dev bot rooms (add-solo-bots 1.3, D12)", () => {
     expect(rs.room.players.filter((p) => p.bot).map((p) => p.bot)).toEqual(["bot.name.1", "bot.name.2", "bot.name.3", "bot.name.4"]);
   });
 
-  it("starts a solo room on another shipped level when asked (the ground floor east slice), and on the bot level otherwise", async () => {
-    const res = await createSolo({ solo: { role: "seeker", bots: 3, difficulty: "normal" }, level: "ground-east" });
+  it("starts a solo room on another shipped level when asked (the redesigned house), and on the bot level otherwise", async () => {
+    const res = await createSolo({ solo: { role: "seeker", bots: 3, difficulty: "normal" }, level: "grandma-house" });
     expect(res.status).toBe(200);
     const { code, hostTicket } = (await res.json()) as { code: string; hostTicket: string };
     const c = await connect(code);
@@ -57,7 +57,7 @@ describe("solo and dev bot rooms (add-solo-bots 1.3, D12)", () => {
     await c.wait("welcome");
     await c.wait("phase");
     const st = await inRoom(code, (r) => ({ level: r.engine.state!.level, phase: r.engine.state!.phase, spawn: r.engine.map.seekerSpawn.pos }));
-    expect(st).toMatchObject({ level: "ground-east", phase: "hiding", spawn: [-4.6, 0, 3] });
+    expect(st).toMatchObject({ level: "grandma-house", phase: "hiding", spawn: [-4.6, 0, 3] });
     const bad = await createSolo({ solo: { role: "seeker", bots: 1, difficulty: "normal" }, level: "no-such-level" });
     const code2 = ((await bad.json()) as { code: string }).code;
     expect(await inRoom(code2, (r) => r.engine.state!.level)).toBe("kitchen-pilot");

@@ -144,7 +144,8 @@ export const KITCHEN_NODES: NavNode[] = [
   { id: "k_dP", pos: [-7.6, 0, -1.4], zone: "kitchen" },
   { id: "k_dH", pos: [-4.9, 0, -1.4], zone: "kitchen" },
   { id: "k_dLR", pos: [-1.4, 0, -5.6], zone: "kitchen" },
-  { id: "k_crack", pos: [-1.25, 0, -2.25], zone: "kitchen" },
+  // S fix (as in the pilot): 0.4 m off the wall line, where the seeker body fits.
+  { id: "k_crack", pos: [-1.4, 0, -2.25], zone: "kitchen" },
   { id: "k_table", pos: [-5.5, 0.75, -4.5], zone: "kitchen" },
   { id: "s:h-kitchen-1", pos: [-5.5, 0, -4.5], zone: "kitchen" },
   { id: "s:h-kitchen-2", pos: [-9.55, 0, -6], zone: "kitchen" },
@@ -579,4 +580,287 @@ export const EAST_MOVES: NavMove[] = [
   ...pair("sr_c", "s:h-sunroom-3", "walk", mouse),
   ...pair("sr_c", "s:h-sunroom-4", "jump", mouse, "drop"),
   ...pair("sr_sp10", "sr_c", "walk", both),
+];
+
+// ---- Rest of tier S (redesign-house-level 4.1, second part): pantry, mudroom and the cellar, with
+// the stairs that the compiler builds (task 2.2). Changes against the layout are marked "S fix".
+
+export const PANTRY_ZONE: ZoneDef = {
+  id: "pantry",
+  floor: "ground",
+  tier: "core",
+  name: { en: "Pantry", ru: "Кладовая" },
+  rect: [-10, -1, -6, 2.5],
+  bounds: [{ min: [-10, 0, -1], max: [-6, 3, 2.5] }],
+  neighbours: ["cellar-west", "kitchen", "mudroom"],
+  mood: "dim-cool",
+};
+
+export const MUDROOM_ZONE: ZoneDef = {
+  id: "mudroom",
+  floor: "ground",
+  tier: "core",
+  name: { en: "Mudroom", ru: "Прихожая-постирочная" },
+  rect: [-10, 2.5, -6, 6],
+  bounds: [{ min: [-10, 0, 2.5], max: [-6, 3, 6] }],
+  neighbours: ["bathroom", "garden", "hall", "pantry"],
+  mood: "overcast-utility",
+};
+
+// S fix: the cellar bounds end 6 cm below the ground floor (were 0), so a point on the ground floor
+// is in exactly one zone (the cellar lies under the whole west half of the house).
+export const CELLAR_WEST_ZONE: ZoneDef = {
+  id: "cellar-west",
+  floor: "cellar",
+  tier: "core",
+  name: { en: "Boiler cellar", ru: "Котельная" },
+  rect: [-10, -1, -1, 6],
+  bounds: [
+    { min: [-10, -2.6, -1], max: [-1, -0.06, 6] },
+    { min: [-9, -2.6, 6], max: [-7.8, -0.06, 9.9] },
+  ],
+  neighbours: ["cellar-east", "garden", "hall", "pantry"],
+  mood: "boiler-glow",
+};
+
+export const CELLAR_EAST_ZONE: ZoneDef = {
+  id: "cellar-east",
+  floor: "cellar",
+  tier: "core",
+  name: { en: "Jam cellar", ru: "Погреб с вареньем" },
+  rect: [-1, -1, 3, 6],
+  bounds: [{ min: [-1, -2.6, -1], max: [3, -0.06, 6] }],
+  neighbours: ["cellar-west"],
+  mood: "dim-candle",
+};
+
+const PANTRY_ROWS: InstanceRow[] = [
+  // S fix (no crouch): shelves 0.45/0.95 (were 0.45/0.9/1.35, 0.42 m apart): the jar shelf is 0.47 m
+  // high, the top shelf is open above and reached from the step ladder, and the unit's top (2.2 m)
+  // stays out of reach. The floor slot to the cellar is under the bottom shelf (0.42 m).
+  ["p-shelves-w", "pantry/shelves-w", [-9.9, -0.9, -9.3, 2.4], [0, 2.2], "shelves", { levels: [0.45, 0.95], label: "Jar shelves 0.45/0.95" }],
+  ["p-shelves-e", "pantry/shelves-e", [-6.6, -0.2, -6.1, 1.4], [0, 2.5], "shelves", { levels: [0.45, 0.9], label: "Shelves" }],
+  ["p-safe", "pantry/safe", [-6.9, -0.9, -6.1, -0.3], [0, 2.1], "block", { tags: ["landmark"], label: "Cheese safe" }],
+  // S fix: 0.2 m further from the shelf (was x -9.2..-8.3), so the strip under the shelf beside the slot
+  // is within reach of an open edge (clearance rule).
+  ["p-sacks", "pantry/sacks", [-9, 1.6, -8.1, 2.4], [0, 0.5], "block", { label: "Flour sacks" }],
+  ["p-barrel", "pantry/barrel", [-8.6, 0.4, -8, 1], [0, 0.8], "block", { label: "Pickle barrel" }],
+  // S fix: a 0.5 m step ladder, 0.45 m square: a seeker perch (hops of at most 0.5 m) for the shelves
+  // and a mouse step to the top shelf.
+  ["p-ladder", "pantry/ladder", [-8.95, -0.65, -8.5, -0.2], [0, 0.5], "table", { tags: ["perch", "step"], label: "Step ladder 0.5" }],
+];
+
+const MUDROOM_ROWS: InstanceRow[] = [
+  ["m-washer", "mudroom/washer", [-9.9, 2.6, -9.2, 3.3], [0, 0.85], "block", { tags: ["landmark"], label: "Washer and mangle" }],
+  ["m-tub", "mudroom/tub", [-9.9, 3.4, -9.2, 4.2], [0, 0.45], "block", { tags: ["step", "perch"], label: "Wash tub" }],
+  ["m-heap", "mudroom/heap", [-9.7, 4.9, -8.9, 5.7], [0, 0.3], "block", { tags: ["step"], label: "Laundry heap" }],
+  ["m-bench", "mudroom/bench", [-6.6, 2.7, -6.1, 3.8], [0, 0.45], "table", { label: "Boot bench" }],
+  ["m-coats", "mudroom/coats", [-8.8, 5.6, -7.6, 5.9], [0.5, 1.6], "hang", { label: "Hanging coats" }],
+  ["m-bucket", "mudroom/bucket", [-8.6, 2.7, -8.2, 3.1], [0, 0.4], "block", { label: "Bucket" }],
+  ["m-wellies", "mudroom/wellies", [-8.6, 3.6, -7.8, 4], [0, 0.35], "block", { label: "Wellies" }],
+];
+
+const CELLAR_WEST_ROWS: InstanceRow[] = [
+  ["c-boiler", "cellar/boiler", [-6.5, -0.9, -5.3, 0.3], [0, 1.8], "block", { tags: ["landmark"], label: "Boiler" }],
+  ["c-coal", "cellar/coal", [-9.9, -0.9, -8.7, 0], [0, 0.6], "block", { label: "Coal bin" }],
+  ["c-potatoes", "cellar/potatoes", [-7.7, 4.4, -6.6, 5.6], [0, 0.5], "block", { label: "Potato bins" }],
+  ["c-mangle", "cellar/mangle", [-6.5, 5, -5.7, 5.8], [0, 0.6], "block", { label: "Old mangle" }],
+  // S fix: 0.4 m deep (was 0.6 m), leaving 0.5 m to the crate stair: the corner between the coal bin,
+  // the sacks and the tall end of the crates was a pen a carrier could drop into and never leave.
+  ["c-sacks", "cellar/sacks", [-9.4, 0.1, -8.7, 0.5], [0, 0.35], "block", { tags: ["step"], label: "Coal sacks" }],
+  ["c-pillar", "cellar/pillar", [-4.6, 2.4, -4.4, 2.6], [0, 2.4], "block", { label: "Pillar" }],
+];
+
+const CELLAR_EAST_ROWS: InstanceRow[] = [
+  // S fix (no crouch): shelves 0.28/0.8 (were 0.45/0.9, 0.42 m apart, a slot a jumping mouse cannot
+  // enter): the jar shelf is a step (under 0.3 m) into a 0.49 m space; under it 0.25 m (closed).
+  ["c-jam", "cellar/jam", [-0.6, -0.95, 2, -0.5], [0, 2.4], "shelves", { levels: [0.28, 0.8], tags: ["landmark"], label: "Jam shelves" }],
+  // S fix: to 2.3 m (was 1.6 m): its top was a jump from the bicycle that no seeker position nets;
+  // now there is no room on it under the 2.4 m cellar ceiling.
+  ["c-wine", "cellar/wine", [2.5, 0.5, 2.95, 3.5], [0, 2.3], "block", { label: "Wine rack" }],
+  ["c-bench", "cellar/bench", [-0.6, 5.3, 1.9, 5.9], [0, 0.85], "table", { label: "Workbench" }],
+  ["c-crate", "cellar/crate", [2, 5.3, 2.4, 5.7], [0, 0.4], "block", { tags: ["step", "perch"], label: "Crate" }],
+  ["c-paint", "cellar/paint", [0.2, 5.4, 0.8, 5.8], [0, 0.3], "block", { label: "Paint cans" }],
+  ["c-bike", "cellar/bike", [0.3, 2.6, 2.2, 2.75], [0.1, 0.9], "raised", { label: "Bicycle" }],
+];
+
+const CELLAR_Y = -2.6;
+export const PANTRY_INSTANCES: InstanceDef[] = PANTRY_ROWS.map((r) => instance("pantry", r));
+export const MUDROOM_INSTANCES: InstanceDef[] = MUDROOM_ROWS.map((r) => instance("mudroom", r));
+export const CELLAR_INSTANCES: InstanceDef[] = [...CELLAR_WEST_ROWS.map((r) => instance("cellar-west", r, CELLAR_Y)), ...CELLAR_EAST_ROWS.map((r) => instance("cellar-east", r, CELLAR_Y))];
+/** S fix: a 1.1 m rail across the foot end of the cellar stairwell on the hall floor. */
+export const HALL_STAIR_RAIL: InstanceDef = instance("hall", ["h-rail-cellar", "hall/banister", [-3.55, 4.5, -2.4, 4.55], [0, 1.1], "block", { label: "Stairwell rail" }]);
+
+export const WEST_OPENINGS: OpeningDef[] = [
+  { id: "d-pantry-mudroom", kind: "door", floor: "ground", wall: "z", at: 2.5, span: [-7.8, -6.8] },
+  { id: "d-back", kind: "door", floor: "ground", wall: "z", at: 6, span: [-7.2, -6.2], gate: "garden", note: "cat flap in the door" },
+  // S fix: the slot is the whole floor under the bottom shelf from z 1 to the shelf's end (was
+  // 0.42 x 1.2 m): lips of floor left around the hole under the 0.42 m shelf were standable pockets
+  // deeper than the clearance rule allows.
+  { id: "s-pantry-slot", kind: "floorSlot", floor: "ground", rect: [-9.9, 1, -9.3, 2.4], note: "0.6 x 1.4 m slot under the bottom pantry shelf, two-way mouse route to the cellar crate stair" },
+  { id: "a-cellar-north", kind: "arch", floor: "cellar", wall: "x", at: -1, span: [-0.8, 0.4] },
+  { id: "a-cellar-south", kind: "arch", floor: "cellar", wall: "x", at: -1, span: [2.6, 4] },
+  { id: "d-bulkhead", kind: "door", floor: "cellar", wall: "z", at: 6, span: [-9, -7.8], gate: "garden" },
+  win("w-pantry-w", "x", -10, [0, 1], 1.6, 2.2),
+  win("w-mudroom-w", "x", -10, [4.3, 5.3], 1, 2),
+  { id: "w-cellar-w", kind: "window", floor: "cellar", wall: "x", at: -10, span: [2.5, 3.5], sill: 1.9, top: 2.3, note: "art opening; collision stays solid and glass blocks the net" },
+];
+
+export const WEST_STAIRS: StairDef[] = [
+  // S fix: the top crate is 0.15 m under the pantry floor (was 0.3 m): a flat disguise (slipper,
+  // book) on it was too low for the net from the pantry and too high from the last crate a seeker
+  // can stand on.
+  { id: "st-crates", floor: "cellar", rect: [-9.9, 1, -9.2, 4.6], up: "N", from: -2.6, to: -0.15, steps: 9 },
+  { id: "st-bulkhead", floor: "ground", rect: [-9, 6, -7.8, 9.9], up: "S", from: -2.6, to: 0, steps: 13 },
+];
+
+export const WEST_PROPS: PropDef[] = [
+  // pc-pantry-jar-6: jars on the west shelves, 6 m from the seeker spawn (4 fit outside the circle).
+  prop("pantry-jar-1", "pantry", "jar", "a", [-9.62, 0.45, -0.82]),
+  prop("pantry-jar-2", "pantry", "jar", "b", [-9.62, 0.45, -0.32]),
+  prop("pantry-jar-3", "pantry", "jar", "c", [-9.62, 0.95, -0.82]),
+  prop("pantry-jar-4", "pantry", "jar", "a", [-9.62, 0.95, -0.32]),
+  // pc-cellar-east-jar-17: 6 jam jars on the jam shelves beside the hide spot.
+  prop("cellar-jar-1", "cellar-east", "jar", "a", [0.2, -2.32, -0.72]),
+  prop("cellar-jar-2", "cellar-east", "jar", "b", [1.2, -2.32, -0.72]),
+  prop("cellar-jar-3", "cellar-east", "jar", "c", [1.7, -2.32, -0.72]),
+  prop("cellar-jar-4", "cellar-east", "jar", "b", [0.45, -1.8, -0.72]),
+  prop("cellar-jar-5", "cellar-east", "jar", "a", [0.95, -1.8, -0.72]),
+  prop("cellar-jar-6", "cellar-east", "jar", "c", [1.45, -1.8, -0.72]),
+];
+
+export const WEST_LAMPS = [
+  { id: "lamp-pantry", zone: "pantry", pos: [-8, 2.6, 0.8] as [number, number, number], artId: "lamp/pantry" },
+  { id: "lamp-cellar-w", zone: "cellar-west", pos: [-6, -0.4, 2.5] as [number, number, number], artId: "lamp/cellar-w" },
+  { id: "lamp-cellar-e", zone: "cellar-east", pos: [1, -0.4, 2.5] as [number, number, number], artId: "lamp/cellar-e" },
+];
+
+/** Top of crate k of the crate stair (9 crates from -2.6 to -0.15). */
+const crateTop = (k: number) => Math.round((-2.6 + (2.45 * k) / 9) * 10_000) / 10_000;
+
+export const WEST_SPOTS: SpotDef[] = [
+  hide("h-pantry-1", "pantry", [-8.3, 0, 1.3], "obvious", ["behind"], ["p-sacks", "p-barrel"], "Behind the barrel"),
+  hide("h-pantry-2", "pantry", [-9.62, 0.45, 0.15], "clever", ["prop-cluster"], ["p-shelves-w"], "Bottom shelf among jars"),
+  // S fix: beside the slot, not in it (the slot is a hole down to the crate stair).
+  hide("h-pantry-3", "pantry", [-9.64, 0, 0.6], "clever", ["dark", "under"], ["p-shelves-w", "p-sacks"], "Under the shelf by the slot (escape hatch)"),
+  hide("h-pantry-4", "pantry", [-9.62, 0.95, 0.3], "risky", ["high"], ["p-shelves-w"], "Top shelf"),
+  hide("h-mudroom-1", "mudroom", [-6.35, 0, 3.2], "obvious", ["dark", "under"], ["m-bench"], "Under the boot bench"),
+  hide("h-mudroom-2", "mudroom", [-9.3, 0.3, 5.3], "clever", ["inside"], ["m-heap", "m-coats"], "In the laundry heap"),
+  hide("h-mudroom-3", "mudroom", [-8.2, 0, 5.72], "clever", ["behind"], ["m-coats"], "Behind the hanging coats"),
+  hide("h-mudroom-4", "mudroom", [-9.55, 0.85, 2.95], "risky", ["high"], ["m-washer", "m-tub"], "On the washing machine"),
+  hide("h-cellar-west-1", "cellar-west", [-5.9, -2.6, 0.6], "obvious", ["behind", "dark"], ["c-boiler"], "Behind the boiler"),
+  hide("h-cellar-west-2", "cellar-west", [-7.15, -2.1, 5], "obvious", ["dark", "inside"], ["c-potatoes"], "In the potato bins"),
+  // S fix: on crate 8, under the slot (the cellar ceiling leaves no room beside it).
+  hide("h-cellar-west-3", "cellar-west", [-9.64, crateTop(8), 1.6], "clever", ["dark", "high", "under"], [], "Crate stair under the slot"),
+  hide("h-cellar-west-4", "cellar-west", [-9.3, -2, -0.45], "risky", ["dark"], ["c-coal", "c-sacks"], "On the coal bin"),
+  hide("h-cellar-east-1", "cellar-east", [0.7, -2.32, -0.72], "clever", ["dark", "prop-cluster"], ["c-jam"], "Jam shelves (jar disguise)"),
+  hide("h-cellar-east-2", "cellar-east", [1.2, -2.6, 5.6], "clever", ["dark", "under"], ["c-bench", "c-paint"], "Under the workbench by the paint cans"),
+  hide("h-cellar-east-3", "cellar-east", [1.6, -1.75, 5.6], "risky", ["dark", "high"], ["c-bench", "c-crate"], "On the workbench"),
+  { id: "c-pantry-sacks", kind: "cheese", zone: "pantry", pos: [-8.55, 0.5, 2], node: "p_sacks", label: "on the flour sacks, 0.5 m; the slot to the cellar is 1 m away" },
+  { id: "c-cellar-coal", kind: "cheese", zone: "cellar-west", pos: [-9.6, -2, -0.5], node: "c_coal", label: "top of the coal bin in the far west corner of the boiler cellar" },
+  { id: "hole-cellar", kind: "hole", zone: "cellar-east", pos: [2.6, -2.6, -0.6], node: "holeB", label: "behind the end of the jam shelves" },
+  { id: "spawn-hider-4", kind: "hiderSpawn", zone: "pantry", pos: [-7.6, 0, 0], node: "p_c" },
+  { id: "spawn-hider-5", kind: "hiderSpawn", zone: "mudroom", pos: [-7.6, 0, 4.6], node: "m_c" },
+  { id: "spawn-hider-11", kind: "hiderSpawn", zone: "cellar-west", pos: [-6, -2.6, 3], node: "c_sp11" },
+  { id: "spawn-hider-12", kind: "hiderSpawn", zone: "cellar-east", pos: [1, -2.6, 1.8], node: "c_e" },
+];
+
+export const WEST_NODES: NavNode[] = [
+  node("p_c", "pantry", [-7.5, 0, 0.1]),
+  node("p_m", "pantry", [-7.6, 0, 1.3]),
+  node("p_s", "pantry", [-8.55, 0, 1.3]),
+  node("p_sacks", "pantry", [-8.55, 0.5, 2]),
+  node("p_dM", "pantry", [-7.3, 0, 2.25]),
+  node("p_wf", "pantry", [-9, 0, 0.15]),
+  node("p_ladder", "pantry", [-8.72, 0.5, -0.42]),
+  node("p_shelf", "pantry", [-9.5, 0, 0.1]),
+  node("m_c", "mudroom", [-7.4, 0, 4.6]),
+  node("m_w", "mudroom", [-8.9, 0, 4.3]),
+  node("m_tub", "mudroom", [-9.55, 0.45, 3.8]),
+  node("m_heap", "mudroom", [-9.3, 0.3, 5.3]),
+  node("m_dH", "mudroom", [-6.25, 0, 4.5]),
+  node("m_back", "mudroom", [-6.7, 0, 5.55]),
+  node("h_cellar", "hall", [-2.9, 0, 0.45]),
+  node("c_foot", "cellar-west", [-2.9, -2.6, 5.1]),
+  node("c_se", "cellar-west", [-1.6, -2.6, 5]),
+  node("c_sp11", "cellar-west", [-6, -2.6, 3]),
+  node("c_w", "cellar-west", [-8.2, -2.6, 3.6]),
+  node("c_nw", "cellar-west", [-8.3, -2.6, 1]),
+  node("c_csacks", "cellar-west", [-9.05, -2.25, 0.3]),
+  node("c_coal", "cellar-west", [-9.3, -2, -0.45]),
+  node("c_mid", "cellar-west", [-4.8, -2.6, 0.8]),
+  node("c_n", "cellar-west", [-3.9, -2.6, 0]),
+  node("c_crate_bot", "cellar-west", [-9.55, -2.6, 5]),
+  node("c_crate_top", "cellar-west", [-9.64, crateTop(9), 1.2]),
+  node("c_bulk", "cellar-west", [-8.4, -2.6, 5.55]),
+  node("c_archN", "cellar-west", [-1.25, -2.6, -0.2]),
+  node("c_archS", "cellar-west", [-1.25, -2.6, 3.3]),
+  node("c_sw", "cellar-east", [-0.2, -2.6, 2.3]),
+  node("c_e", "cellar-east", [1, -2.6, 2]),
+  node("c_jam", "cellar-east", [0.7, -2.6, -0.15]),
+  node("holeB", "cellar-east", [2.6, -2.6, -0.2]),
+  node("c_s", "cellar-east", [0.5, -2.6, 4.5]),
+  node("c_crate", "cellar-east", [2.2, -2.2, 5.5]),
+  ...WEST_SPOTS.filter((s) => s.kind === "hide").map((s) => node(s.node!, s.zone, s.pos)),
+];
+
+export const WEST_MOVES: NavMove[] = [
+  // Doors and the stair.
+  ...pair("k_dP", "p_c", "walk", both),
+  ...pair("p_dM", "m_c", "walk", both),
+  ...pair("m_dH", "h_c", "walk", both),
+  ...pair("h_vest", "h_cellar", "walk", both),
+  ...pair("h_cellar", "c_foot", "walk", both),
+  // Pantry.
+  ...pair("p_c", "p_dM", "walk", both),
+  ...pair("p_c", "p_m", "walk", both),
+  ...pair("p_m", "p_s", "walk", both),
+  ...pair("p_s", "p_sacks", "jump", mouse, "drop"),
+  ...pair("p_c", "p_wf", "walk", both),
+  ...pair("p_wf", "p_ladder", "jump", mouse, "drop"),
+  ...pair("p_c", "p_shelf", "walk", mouse),
+  ...pair("p_shelf", "c_crate_top", "walk", mouse),
+  ...pair("p_m", "s:h-pantry-1", "walk", mouse),
+  ...pair("p_wf", "s:h-pantry-2", "jump", mouse, "drop"),
+  ...pair("p_shelf", "s:h-pantry-3", "walk", mouse),
+  ...pair("p_ladder", "s:h-pantry-4", "jump", mouse, "drop"),
+  // Mudroom.
+  ...pair("m_c", "m_dH", "walk", both),
+  ...pair("m_c", "m_back", "walk", both),
+  ...pair("m_c", "m_heap", "walk", both),
+  ...pair("m_c", "m_w", "walk", both),
+  ...pair("m_w", "m_tub", "jump", mouse, "drop"),
+  ...pair("m_dH", "s:h-mudroom-1", "walk", mouse),
+  ...pair("m_heap", "s:h-mudroom-2", "walk", mouse),
+  ...pair("m_c", "s:h-mudroom-3", "walk", mouse),
+  ...pair("m_tub", "s:h-mudroom-4", "jump", mouse, "drop"),
+  // Boiler cellar.
+  ...pair("c_foot", "c_sp11", "walk", both),
+  ...pair("c_foot", "c_se", "walk", both),
+  ...pair("c_se", "c_archS", "walk", both),
+  ...pair("c_sp11", "c_w", "walk", both),
+  ...pair("c_w", "c_nw", "walk", both),
+  ...pair("c_w", "c_bulk", "walk", both),
+  ...pair("c_w", "c_crate_bot", "walk", both),
+  ...pair("c_crate_bot", "c_crate_top", "walk", mouse),
+  ...pair("c_nw", "c_csacks", "jump", mouse, "drop"),
+  ...pair("c_csacks", "c_coal", "jump", mouse, "drop"),
+  ...pair("c_nw", "c_mid", "walk", both),
+  ...pair("c_mid", "c_n", "walk", both),
+  ...pair("c_n", "c_archN", "walk", both),
+  ...pair("c_nw", "s:h-cellar-west-1", "walk", mouse),
+  ...pair("c_bulk", "s:h-cellar-west-2", "jump", mouse, "drop"),
+  ...pair("c_crate_top", "s:h-cellar-west-3", "walk", mouse),
+  ...pair("c_coal", "s:h-cellar-west-4", "walk", mouse),
+  // Jam cellar.
+  ...pair("c_archN", "c_jam", "walk", both),
+  ...pair("c_jam", "holeB", "walk", both),
+  ...pair("c_jam", "c_e", "walk", both),
+  ...pair("c_archS", "c_sw", "walk", both),
+  ...pair("c_sw", "c_e", "walk", both),
+  ...pair("c_archS", "c_s", "walk", both),
+  ...pair("c_s", "c_crate", "jump", mouse, "drop"),
+  ...pair("c_jam", "s:h-cellar-east-1", "walk", mouse),
+  ...pair("c_s", "s:h-cellar-east-2", "walk", mouse),
+  ...pair("c_crate", "s:h-cellar-east-3", "jump", mouse, "drop"),
 ];
