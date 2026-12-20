@@ -83,7 +83,7 @@ input[type="checkbox"]:checked::after { content: ""; width: 12px; height: 7px; b
 
 /* Surfaces: a flat panel and a translucent plate over the scene. */
 .panel { background: var(--ink-800); color: var(--paper); border: 1px solid var(--line); border-radius: var(--r); padding: var(--s5); width: min(560px, 100%); display: flex; flex-direction: column; gap: var(--s4); }
-.plate { background: var(--plate); border: 1px solid var(--line); border-radius: var(--r); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.plate { background: var(--plate); border: 1px solid var(--line); border-radius: var(--r); }
 
 /* Lists: rows separated by lines, never cards. */
 .rows { list-style: none; margin: 0; padding: 0; }
@@ -104,8 +104,8 @@ input[type="checkbox"]:checked::after { content: ""; width: 12px; height: 7px; b
 .screen-wrap { position: absolute; inset: 0; overflow: auto; background: radial-gradient(ellipse at 70% 30%, var(--ink-700) 0%, var(--ink-900) 70%); }
 .room { position: absolute; inset: 0; }
 .game-canvas { position: absolute; inset: 0; display: block; touch-action: none; }
-.panel-layer { position: absolute; inset: 0; overflow: auto; display: flex; align-items: flex-start; justify-content: center; padding: max(var(--s5), var(--safe-t)) max(var(--s4), var(--safe-r)) max(var(--s5), var(--safe-b)) max(var(--s4), var(--safe-l)); background: var(--scrim); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); z-index: 20; }
-.pause-layer { position: absolute; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; background: var(--scrim); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); padding: max(var(--s3), var(--safe-t)) max(var(--s3), var(--safe-r)) max(var(--s3), var(--safe-b)) max(var(--s3), var(--safe-l)); }
+.panel-layer { position: absolute; inset: 0; overflow: auto; display: flex; align-items: flex-start; justify-content: center; padding: max(var(--s5), var(--safe-t)) max(var(--s4), var(--safe-r)) max(var(--s5), var(--safe-b)) max(var(--s4), var(--safe-l)); background: var(--scrim); z-index: 20; }
+.pause-layer { position: absolute; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; background: var(--scrim); padding: max(var(--s3), var(--safe-t)) max(var(--s3), var(--safe-r)) max(var(--s3), var(--safe-b)) max(var(--s3), var(--safe-l)); }
 .setting { display: flex; justify-content: space-between; align-items: center; gap: var(--s3); min-height: 52px; }
 
 /* Connection */

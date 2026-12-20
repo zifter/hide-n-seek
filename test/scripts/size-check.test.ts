@@ -85,7 +85,7 @@ describe("size:check interface limits (redesign-game-ui 1.7)", () => {
   it("the repository budget keeps the interface limits", async () => {
     const { readFileSync } = await import("node:fs");
     const b = JSON.parse(readFileSync(new URL("../../size-budget.json", import.meta.url), "utf8")) as Budget;
-    expect(b.categories).toMatchObject({ ui: 30_720, css: 10_240, html: 3_584, "ui-images": 133_120, fonts: 0 });
+    expect(b.categories).toMatchObject({ ui: 30_720, css: 10_240, html: 3_584, "ui-images": 133_120, fonts: 45_056 });
     expect(b.required).toContain("ui");
   });
 });

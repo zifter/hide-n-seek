@@ -9,37 +9,41 @@ plain round buttons with words on them, no role reveal, no catch moment, no tran
 button the game no longer has (owner decision of 2026-12-19), and debug options mixed into the
 player's pause menu. A first draft of this plan proposed a cozy, cute style; the owner found it
 "made for little kids" and chose, from three directions, «Прайм-тайм»: the game as a mad evening
-TV show for adults playing with friends.
+TV show for adults playing with friends. Built, it read as "bad" and "too AI-generated and
+recognizable"; on 2026-12-20 the owner approved interface v3 instead: a calm, confident game
+interface with no story on top of the game (mockups in `/Users/bob/nooks-media/ui-v3-2026-12-20/`).
 
 ## What Changes
 
-- **One visual language, «Прайм-тайм»**: every round is an episode of the live show «Кто съел
-  сыр?». TV broadcast graphics: "В ЭФИРЕ" bugs, LED timer, scoreboard, bulb marquee logo,
-  starbursts, replay, trophy ceremony. Stage black, magenta, cyan, lemon and orange; white panels
-  with thick outlines, hard shadows and a -6° skew; round arcade buttons; one inline SVG icon set
-  drawn in this repository (MIT); no mascots. No extra font: the heaviest system sans in uppercase.
+- **One visual language, interface v3**: colours from the game's art (stove ink, wallpaper cream,
+  one cheese accent, ginger for the cat, brick for danger), one typeface (Geologica, OFL, Latin
+  and Cyrillic subsets, 41 KB), flat panels and rows with 8 px corners and 1 px lines, a low-poly
+  icon set drawn for this game in this repository (MIT), sentence-case copy. No theme, no mascots,
+  no pills, no skew, no shouty capitals.
 - **Every screen and overlay, redesigned**: boot splash and art loading; the title (a
-  pre-rendered still of the kitchen as a TV set) with «В эфир с друзьями» and «Репетиция в
-  одиночку»; create a room or join by a 4-letter code or a link; the contestant card (name and
+  pre-rendered still of the kitchen from a mouse's height) with «Играть с друзьями» and «Тренировка
+  с ботами»; create a room or join by a 4-letter code or a link; the player card (name and
   color); the lobby (code, copy and share link, players, colors, host, bots); role reveal; hiding
-  for mice and the cat backstage; the HUD for the mouse, the cat, the ghost and late spectators;
-  catch starburst and the caught player's replay; round-end banner; results scoreboard and trophy
-  ceremony; the shop; settings; pause; reconnect, rejoin and error states; the rotate hint.
-- **Touch controls redesigned per role, without crouch**: floating joystick, arcade buttons with
-  charge, cooldown and hold rings. Haptics on by default with a settings toggle.
-- **Animated transitions**: zoom punches, striped wipes, starbursts, confetti and a client-side
-  catch replay; screens at most 240 ms, phase moments at most 1.6 s, a per-frame budget on the
+  for mice and the cat's dark countdown; the HUD for the mouse, the cat, the ghost and late
+  spectators; the catch line and the caught player's replay; the round-end line; results scores
+  and awards; the shop; settings; pause; reconnect, rejoin and error states; the rotate hint.
+- **Touch controls redesigned per role, without crouch**: floating joystick, square buttons with
+  icons (80 px main action, 64 px others) showing charge, cooldown and hold. Haptics on by default
+  with a settings toggle.
+- **Animated transitions**: fades and short moves, a darkening at the round end, the cat's aim
+  mark, and a client-side catch replay; screens at most 240 ms, phase moments at most 1.6 s, a per-frame budget on the
   reference phone, interruptible, and plain crossfades with reduced motion.
-- **Awards**: up to 3 cheeky awards per round computed from the results; three of them need small
+- **Awards**: up to 3 light-hearted awards per round computed from the results; three of them need small
   per-round statistics from the server (a new optional field in the results, task group 5).
 - **Settings**: graphics quality (Auto by default), sound (volume and mute), haptics, look
   sensitivity and invert, language, reduce motion. No crouch option.
 - **UI sound cues** synthesized with Web Audio (no audio files).
 - **Debug overlays behind a flag** (`?debug=1` or development builds).
-- **Russian is the main language**, in the show announcer's voice, with a glossary ("кот"
+- **Russian is the main language**, short and plain, with a glossary ("кот"
   everywhere), plural rules and no gendered forms next to players; English mirrors it.
 - **Budgets, enforced in CI**: the interface in its own script chunk of at most 30 KB Brotli, CSS
-  at most 10 KB, HTML with the boot splash at most 3.5 KB, title stills at most 130 KB, no fonts,
+  at most 10 KB, HTML with the boot splash at most 3.5 KB, title stills at most 130 KB, fonts at
+  most 44 KB,
   against a pinned baseline; HUD work at most 0.5 ms per frame and phase moments at most 1.0 ms per
   frame median on the reference phone; 48 px minimum touch targets; contrast 4.5:1.
 
@@ -58,7 +62,7 @@ TV show for adults playing with friends.
 ## Impact
 
 - `src/client/ui/`: new screen modules, a small screen router with transitions, design tokens and
-  components (button, panel, bug, sheet, ring), the icon sprite and show graphics.
+  components (button, panel, plate, sheet, tile, row), the icon sprite and the font files.
 - `src/client/style.css`: replaced by token-based styles split per component (still one CSS
   bundle).
 - `src/client/game/game.ts`: HUD extracted into `src/client/ui/hud/` components fed by a view

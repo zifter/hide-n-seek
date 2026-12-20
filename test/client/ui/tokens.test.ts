@@ -67,3 +67,9 @@ describe("design tokens (redesign-game-ui D1, D13)", () => {
     }
   });
 });
+
+describe("round cost (redesign-game-ui D5)", () => {
+  it("no backdrop-filter anywhere: plates and tiles use translucent fills", () => {
+    for (const f of ["base.css", "hud.css", "screens.css"]) expect(readFileSync(new URL(`../../../src/client/ui/styles/${f}`, import.meta.url), "utf8"), f).not.toMatch(/backdrop-filter/);
+  });
+});

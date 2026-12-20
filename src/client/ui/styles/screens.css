@@ -69,7 +69,7 @@
 .join-form button.primary { margin-top: var(--s2); }
 
 /* Settings sheet */
-.overlay { position: fixed; inset: 0; z-index: 70; background: var(--scrim); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); overflow: auto; display: flex; align-items: flex-start; justify-content: center; padding: max(var(--s4), var(--safe-t)) max(var(--s3), var(--safe-r)) max(var(--s4), var(--safe-b)) max(var(--s3), var(--safe-l)); }
+.overlay { position: fixed; inset: 0; z-index: 70; background: var(--scrim); overflow: auto; display: flex; align-items: flex-start; justify-content: center; padding: max(var(--s4), var(--safe-t)) max(var(--s3), var(--safe-r)) max(var(--s4), var(--safe-b)) max(var(--s3), var(--safe-l)); }
 .settings { max-width: 600px; margin: auto 0; gap: var(--s4); padding: var(--s6) 36px var(--s5); }
 .sheet-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); }
 .sheet-head h2 { font-size: var(--fs-36); letter-spacing: -0.02em; }

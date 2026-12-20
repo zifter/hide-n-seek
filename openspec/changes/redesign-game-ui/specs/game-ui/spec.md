@@ -2,24 +2,33 @@
 
 ## Purpose
 
-Gives Nooks one loud, cheeky and clear interface in the style of an evening TV game show, on
-phones and desktops, for every screen, round phase and transition.
+Gives Nooks one calm, clear interface that takes its look from the game's own art, with no theme
+on top of the game, on phones and desktops, for every screen, round phase and transition.
 
 ## ADDED Requirements
 
-### Requirement: One show-style visual language
+### Requirement: One visual language from the game's art
 Every screen, overlay and HUD element SHALL use one shared set of design tokens (colors, type,
-shapes, motion) in the style of a live TV game show: broadcast bugs, an LED timer, outlined and
-skewed panels, arcade buttons, starbursts and a trophy ceremony. The interface SHALL ship no web
-fonts and no mascots, and its icons and graphics SHALL be drawn in the repository.
+shapes, motion) taken from the game's own art: warm ink surfaces, cream text, one cheese accent,
+ginger for the cat and brick for danger; flat panels and rows with small corners and thin lines;
+one OFL typeface shipped as Latin and Cyrillic subsets with a system fallback; and one icon set
+drawn in the repository in the low-poly geometry of the models.
 
 #### Scenario: Consistent look
 - **WHEN** a player goes from the title screen through the lobby, a round and the results
-- **THEN** every screen uses the same palette, outlined panels, arcade buttons and icon set
+- **THEN** every screen uses the same palette, typeface, flat panels, rows and icon set
 
 #### Scenario: Player color
 - **WHEN** a player picks the blue color on the join form
-- **THEN** the contestant card shows a blue dot, and the same color marks the player in the lobby, HUD feed and results
+- **THEN** the player card shows a blue dot, and the same color marks the player in the lobby and results
+
+### Requirement: No theme and no generic look
+The interface SHALL NOT frame the game as a show or any other story, and SHALL NOT use pill
+buttons, slanted panels, thick outlines, uppercase headlines, mascots or stock icons.
+
+#### Scenario: Plain words of the game
+- **WHEN** a player reads the title, the lobby, the HUD and the results
+- **THEN** the texts speak of rooms, rounds, players, the cat and the mice in sentence case, with no studio, episode or broadcast words
 
 ### Requirement: Screen flow
 The title screen SHALL offer "Play solo" (when the server has bots) and "Play with friends".
@@ -118,20 +127,20 @@ one-line goal and the main controls for their current input device. The reveal S
 
 #### Scenario: Mouse on a phone
 - **WHEN** a round starts and a phone player is a mouse
-- **THEN** a panel "YOU'RE A MOUSE!" shows the goal and the touch icons for disguise, cheese and jump, and the player can already move
+- **THEN** a plate "You’re a mouse" shows the goal and the touch icons for the mask, cheese and jump, and the player can already move
 
 #### Scenario: Dismiss early
 - **WHEN** a desktop player presses any key while the reveal shows
 - **THEN** the reveal closes at once and the key press is not lost for movement
 
 ### Requirement: Hiding phase screens
-During hiding, mice SHALL see a countdown that marks the last 5 seconds and a banner when the cat
-wakes up. The cat SHALL see a dark backstage screen with the countdown and the seeker shop, and a
-"Seek!" banner with a wipe into the kitchen when seeking starts.
+During hiding, mice SHALL see a countdown and a line when the cat starts looking. The cat SHALL see
+a dark screen with the countdown and the seeker shop, and a "Go" line when the kitchen appears at
+the start of seeking.
 
 #### Scenario: Cat wakes up
 - **WHEN** the hiding countdown reaches zero
-- **THEN** mice see "The cat is awake!" and the cat's backstage screen wipes into the kitchen with "Seek!"
+- **THEN** mice see "The cat is looking" and the cat's dark screen gives way to the kitchen with "Go"
 
 ### Requirement: Mouse HUD
 During seeking a mouse SHALL see the time left, the mice left (caught ones marked), cheese
@@ -188,14 +197,18 @@ Every touch target SHALL be at least 48 by 48 CSS pixels and the main action of 
 
 #### Scenario: Small phone
 - **WHEN** a cat plays on a 640 by 360 pixel phone screen
-- **THEN** the net button is at least 76 pixels wide and no HUD pill covers any button
+- **THEN** the net button is 80 pixels wide and no HUD element covers any button
 
 ### Requirement: Catch and ghost moments
-When the cat catches mice, every player still in play SHALL see a short starburst naming everyone
-caught by that swing and whether it was a catch with cheese, without points, away from the reticle
-and controls, and the mice-left count SHALL drop. The caught player, who has no mouse body from the
+When the cat catches mice, every player still in play SHALL see a short line under the timer naming
+everyone caught by that swing, how many mice are left and whether it was with cheese, without
+points, and the mice pips SHALL drop. The caught player, who has no mouse body from the
 catch on, SHALL see a freeze of at most 0.3 seconds, a replay and then the ghost view; ghost
 controls SHALL be live within 1.6 seconds of the catch, and a tap SHALL make them live at once.
+
+#### Scenario: The cat's catch
+- **WHEN** the cat catches a mouse
+- **THEN** the cat also sees a short aim mark at the center of the screen
 
 #### Scenario: Caught mouse becomes a ghost
 - **WHEN** a mouse is caught and the round goes on
@@ -203,15 +216,15 @@ controls SHALL be live within 1.6 seconds of the catch, and a tap SHALL make the
 
 #### Scenario: Two mice in one swing
 - **WHEN** one swing catches Pugovka and Max, and Max carried cheese
-- **THEN** the starburst names both and says the catch was with cheese, no points are shown, and the mice-left count drops by two
+- **THEN** the line names both and says the catch was with cheese, no points are shown, and two mice pips go hollow
 
 #### Scenario: Catches overlap
-- **WHEN** a second swing catches another mouse while the first starburst is still showing
-- **THEN** the same starburst restarts with the merged names and no extra confetti
+- **WHEN** a second swing catches another mouse while the first line is still showing
+- **THEN** the same line shows the merged names
 
 #### Scenario: Catch with cheese
 - **WHEN** the server marks a catch as one with cheese because the mouse dropped a piece a moment earlier
-- **THEN** the starburst says the mouse was caught with cheese and does not claim that a piece just fell
+- **THEN** the line says the mouse was caught with cheese and does not claim that a piece just fell
 
 ### Requirement: Catch replay from local data
 The catch replay SHALL be built only from what this client rendered for its current seat and round,
@@ -222,11 +235,11 @@ messages, and SHALL be cleared on rejoin, seat change, round start and when the 
 
 #### Scenario: Cat keeps playing
 - **WHEN** the cat catches a mouse and the round goes on
-- **THEN** the cat sees the starburst only, and keeps full control with no replay
+- **THEN** the cat sees the catch line and the aim mark only, and keeps full control with no replay
 
 #### Scenario: Restricted spectator at the round end
 - **WHEN** the last catch ends the round and a late joiner watched it
-- **THEN** the late joiner sees the round-end banner without a replay (owner decision)
+- **THEN** the late joiner sees the round-end line without a replay (owner decision)
 
 #### Scenario: Disguised mouse in a replay
 - **WHEN** the replay shows a mouse that was disguised as a mug at that moment
@@ -243,7 +256,7 @@ data for the deciding catch or delivery.
 
 #### Scenario: Last catch during a freeze
 - **WHEN** the catch that ends the round is the caught player's own catch
-- **THEN** the freeze finishes, a shortened wipe and a shortened replay follow, and the results still open within 1.6 seconds of the round end
+- **THEN** the freeze finishes, a shorter darkening and a shortened replay follow, and the results still open within 1.6 seconds of the round end
 
 #### Scenario: Cheese victory replay
 - **WHEN** the third piece is delivered and this client rendered the courier
@@ -393,7 +406,8 @@ play, and a round that starts first SHALL show a small progress notice.
 
 ### Requirement: Animated transitions
 Screen changes and round phase changes SHALL be animated: screen transitions at most 240 ms and
-phase moments at most 1.6 seconds, using only movement, scaling, fading and clipping. Any
+phase moments at most 1.6 seconds, using only fading and short movements of at most 8 px, with no
+overshoot, skew, rotation, shaking or looping. Any
 transition SHALL be interruptible: a new navigation ends running transitions at once in their
 final state. Transitions SHALL NOT block input except the caught moment.
 
@@ -408,7 +422,7 @@ the haptics setting.
 
 #### Scenario: Reduced motion
 - **WHEN** the device asks for reduced motion and a round ends
-- **THEN** the outcome banner and results appear with short crossfades only
+- **THEN** the outcome line and results appear with short crossfades only
 
 ### Requirement: Debug overlays behind a flag
 The FPS line, the graphics statistics line and their settings SHALL be hidden unless the debug
@@ -426,11 +440,11 @@ saved setting asked for them.
 ### Requirement: Responsive layout
 Menus SHALL work on phones in portrait and landscape, tablets and desktops, with content inside the
 safe areas. Rounds on phones SHALL be played in landscape with a rotate hint in portrait. Long
-names and the longer of the two languages SHALL never overflow buttons, pills or rows.
+names and the longer of the two languages SHALL never overflow buttons, marks or rows.
 
 #### Scenario: Long name
 - **WHEN** a player's name has 16 wide letters
-- **THEN** it is shortened with an ellipsis in HUD pills and lists without moving other elements
+- **THEN** it is shortened with an ellipsis in HUD lines and lists without moving other elements
 
 ### Requirement: Accessible interface
 Text SHALL have a contrast of at least 4.5:1 against its background, including text over the 3D
@@ -452,8 +466,8 @@ first interaction. Every cue SHALL accompany something also shown on screen.
 
 ### Requirement: Interface performance budget
 The interface code SHALL be built into its own script chunk of at most 30 KB compressed, the style
-sheet at most 10 KB, the HTML with the splash at most 3.5 KB and the title stills at most 130 KB,
-with no fonts, enforced by the size check in CI. On the reference phone the HUD SHALL cost at most
+sheet at most 10 KB, the HTML with the splash at most 3.5 KB, the title stills at most 130 KB and
+the font files at most 44 KB, enforced by the size check in CI. On the reference phone the HUD SHALL cost at most
 0.5 ms and a phase moment at most 1.0 ms of interface work per frame median, with at most 16
 animated elements at once during a round.
 
@@ -462,7 +476,7 @@ animated elements at once during a round.
 - **THEN** it fails if the interface chunk, the style sheet, the HTML, the title stills or fonts exceed their limits
 
 #### Scenario: Catch on a phone
-- **WHEN** a catch starburst with confetti plays on the reference phone during a round
+- **WHEN** a catch line with the aim mark plays on the reference phone during a round
 - **THEN** the interface adds at most 1.0 ms per frame median and no frame over 50 ms
 
 #### Scenario: Measuring on a phone

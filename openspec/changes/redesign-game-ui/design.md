@@ -31,9 +31,17 @@ transitions prototype and videos. The three direction studies the owner chose fr
 `/Users/bob/nooks-media/ui-direction-2026-12-19/`. Where text and mockup differ, this text wins.
 
 **Owner decisions (2026-12-19).** The first plan's cozy look read as "made for little kids". The
-owner chose direction B «Прайм-тайм» (a mad evening TV game show) as is, with these fixed choices:
+owner first chose direction B «Прайм-тайм» (a mad evening TV game show) with these fixed choices:
 "кот" everywhere ("ловец" retired), haptics on by default with a settings toggle, the 12 player
-colors unchanged, and a pre-rendered title still in the B style.
+colors unchanged, and a pre-rendered title still.
+
+**Owner decision (2026-12-20): interface v3.** The implemented «Прайм-тайм» look was rejected as
+"bad" and "too AI-generated and recognizable": no story about TV broadcasts, just a good
+interface. The approved replacement is the v3 direction (mockups, icon set and style sheet in
+`/Users/bob/nooks-media/ui-v3-2026-12-20/`, approved as "интерфейс супер"): a calm, confident game
+interface with no theme on top of the game. The fixed choices above stay. Everything in this
+document about the visual layer and the copy follows v3; the logic (router, moments and their
+timings, replay, awards, shop rules, results, server counters, budgets) is unchanged.
 
 Review history: the first version (5ce4f7e) was reviewed by Codex Astra. This version gates tasks
 on PR #10 and `add-solo-bots`, adds host controls on results, human-only color locks and bot
@@ -45,8 +53,8 @@ limits.
 ## Goals / Non-Goals
 
 Goals:
-- One loud, cheeky, adult "evening TV show" style that sits on top of the 3D kitchen and stays
-  legible during a chase.
+- One calm, clear interface for adults that takes its look from the game's own art, stays out of
+  the way of the 3D scene and stays legible during a chase.
 - A player always knows who they are, what to do now, how much time is left, and what just
   happened (catch, cheese, phase change), and the funny moments get a stage (catch, results).
 - Phones first: everything works by thumb, in landscape during rounds and in either orientation in
@@ -60,66 +68,56 @@ Non-goals: see the proposal's "Out of Scope".
 
 ## Decisions
 
-### D1. Visual language: «Прайм-тайм»
+### D1. Visual language: interface v3
 
-Every round is an episode of the live evening show «Кто съел сыр?», broadcast from the kitchen.
-Mice are the contestants, the ginger cat in the nightcap is the reigning champion, and an unseen
-studio audience gasps and cheers. The interface is TV broadcast graphics: an "В ЭФИРЕ" bug, an LED
-timer, a scoreboard, starbursts, a replay, a trophy ceremony. It is loud, slanted and outlined, and
-it is cheeky rather than cute: no mascots, no pastel, no rounded "cushions".
+No theme on top of the game. The interface borrows the house's own colours and the low-poly
+geometry of its models, keeps to the edges of the screen during play and speaks in short plain
+sentences. What it avoids, from the owner's review: pill buttons, gloss and gradients on
+surfaces, emoji and stock icons, show or case-file framing, slanted panels with thick outlines,
+shouty capitals, a default system-UI look with rounded cards, and overdone motion.
 
-Tokens (CSS custom properties in `src/client/ui/tokens.css`, the only place colors live):
+Tokens (CSS custom properties in `src/client/ui/styles/tokens.css`, the only place colours live),
+sampled from the art:
 
-| Token | Value | Use | Contrast |
+| Token | Value | Source | Use |
 |---|---|---|---|
-| `--stage` | `#14101C` | backgrounds, bugs, button edges, outlines | — |
-| `--white` | `#FFFFFF` | panels, light buttons | `--stage` on it 19.0:1 |
-| `--magenta` | `#FF2E88` | primary actions, live, the cat's danger | white text 3.6:1 (large and bold only), `--stage` text 5.2:1 |
-| `--cyan` | `#22D3EE` | mice, secondary actions | `--stage` text 10.6:1 |
-| `--lemon` | `#FFE14D` | cheese, highlights, LED digits, starburst | `--stage` text 14.4:1 |
-| `--orange` | `#FF7A1A` | warnings, last seconds | `--stage` text 7.3:1 |
-| `--ghost` | `#B9C6F2` | ghosts | `--stage` text 11.5:1 |
-| `--scrim` | `rgba(20,16,28,.72)` | dimmed 3D view behind cards | — |
+| `--ink-900` | `#17130F` | stove black, shadow gaps | backgrounds |
+| `--ink-800` | `#211B16` | — | panels |
+| `--ink-700` | `#2D251E` | — | inputs, secondary buttons |
+| `--paper` | `#F3EADB` | wallpaper cream | main text (15.5:1 on ink-900) |
+| `--paper-2` | `#C4B8A6` | — | secondary text (9.5:1) |
+| `--paper-3` | `#8D8273` | — | captions, disabled (4.9:1) |
+| `--cheese` | `#F2B53A` | the cheese | the one accent: primary button, ready action, the goal (ink text on it 10.1:1) |
+| `--ginger` | `#E47C2C` | the cat | the cat's marks, the catch, the last 10 seconds |
+| `--brick` | `#E0603F` | the counters | caught, leave, errors (5.2:1) |
+| `--sage` | `#A3B37A` | the wall panels | done, safe |
 
-- Body text is always `--stage` on a light fill or white on `--stage`, so contrast holds; white on
-  magenta is used only for bold text of 18 px or more (WCAG large text, 3:1).
-- Shapes: panels are white with a 4 px `--stage` outline and an 8 px hard offset shadow, skewed by
-  -6° (content counter-skewed so text stays upright). Bugs (HUD labels) are small skewed plates
-  with a 3 px outline. Buttons are round-ended arcade buttons with a 4 px outline and a 7 px dark
-  "sole" that drops to 2 px when pressed. Nothing is blurred; shadows are hard.
-- Text over the 3D world always sits on a bug or a panel, never on a bare text shadow.
-- Icons: one inline SVG sprite, 24 px grid, 2.6 px `--stage` strokes, shown inside colored circles
-  or bugs: play, friends, gear, pause, close, back, copy, share, crown, bot, wifi-off, cheese, star
-  (coins), clock, mouse, paw, net, trap, popper, mask (disguise), jump, up, down, sparkle (prank),
-  trophy, replay, sound, sound-off, vibrate, globe, quality, motion, check, lock, hole, rotate.
-  Drawn in this repository (MIT).
-- Signature elements: the bulb marquee frame of the logo, the starburst, the "▶ ПОВТОР" bug, the
-  LED digits, the podium.
-- Illustrations: no mascots. Roles are shown as emblems (an icon in a colored circle: mouse in
-  cyan, paw in lemon for the cat, sparkle in ghost blue). The title uses a pre-rendered still of
-  the real kitchen dressed as a TV set (D12).
-- Player colors: the 12 colors of `PALETTE` stay. They appear as a 20 px outlined dot before the
-  name and as the swatches on the join form; never as the only cue (names always shown).
+- One accent per screen; cheese never fills large areas except the primary button. Gradients only
+  as shade under text over the scene. Translucent ink fills (`--glass`, `--plate`, `--scrim`)
+  instead of blur: no `backdrop-filter` anywhere (D5).
+- Shapes: 4 px spacing grid, 8 px corners on buttons, tiles and panels, 4 px on key caps and
+  marks; 1 px lines at 14% paper; no pills, no outlines thicker than 1 px, no skew, no hard offset
+  shadows (one soft shadow on modal sheets only). Lists are rows separated by lines, never cards.
+- Text over the 3D scene gets a soft shadow (0 1 2 px, 55%) and the screen edges a faint
+  darkening; only lines in the middle of the screen (prompt, catch line, reveal) sit on a plate.
+- Icons: one inline SVG sprite drawn for this game in this repository (MIT), 24 px grid, 2 px
+  stroke, straight facets only like the models (round shapes are octagons, the mouse hole is a
+  five-facet arch on a baseline), butt caps, miter joins, at most one solid detail: cheese,
+  cheese-fill, hole, net, mask, spare, jump, take, drop, mouse, bot, cat, host (nightcap), ghost,
+  prank, trap, popper, up, down, coin (an octagon with the hole), eye, pause, settings, back,
+  close, check, copy, share, replay, sound, mute, signal, signal-off, leave, plus, minus, rotate.
+- Wordmark: the hole mark in cheese and «Норки» / "Nooks" in the typeface at 700; nothing else.
+- Roles are shown with the cat and mouse icons and words; players with a 10 px colour dot before
+  the name (the 12 colours of `PALETTE` stay), never colour alone.
 
-#### Typography: no extra font
+#### Typography: one typeface
 
-Decision: ship no font. The display style is the heaviest system sans in uppercase:
-`"Arial Black", "Avenir Next", "Helvetica Neue", "Segoe UI", Roboto, system-ui, sans-serif` at
-weight 900 (Avenir Next Heavy and Helvetica Neue Condensed Black on Apple, Roboto Black on
-Android, Arial Black or Segoe UI Black on Windows; all have Cyrillic). LED digits use the system
-monospace at weight 800 with a glow (`text-shadow`, small areas only). Body text in panels uses
-`system-ui` at 700-800.
-
-Why not Russo One: a Latin + Cyrillic subset is about 20 KB of WOFF2. The `fonts` budget is 0 and
-the CI limits in D14 do not include it; the style is carried by outlines, skew, color and
-uppercase, which survive any heavy system face (checked in the mockups with the macOS and Roboto
-fallbacks). The cost would also add a font swap on the first paint. If the owner later wants the
-same letterforms everywhere, the trigger is a browser screenshot diff between platforms that the
-owner rejects; then a Russo One subset can be added with a 22 KB `fonts` budget, an OFL license
-entry, `font-display: swap` and preload on the title only.
-
-Sizes: 12, 14, 16, 20, 26, 34, 44, 64, 96 px (title wordmark). Uppercase with +0.01em tracking for
-display, normal case for sentences in panels. Numbers use `tabular-nums`.
+Geologica (SIL Open Font License 1.1), one variable face for weights 400-700, Latin and Cyrillic
+subsets as two woff2 files (25 KB + 16 KB), `font-display: swap`, bundled by Vite from
+`src/client/ui/fonts/` with its `OFL.txt`; the fallback is `system-ui` at the same sizes. It is
+worth its 41 KB: calm, wide letterforms with a good Cyrillic and tabular figures for the timer and
+scores, the same on every platform. Scale: wordmark 104 (64-72 on phones), headline 56, h1 36,
+h2 22, body 17, label 15, caption 13; sentence case everywhere; tabular figures for every number.
 
 ### D2. Screen map and router
 
@@ -154,200 +152,193 @@ overlays on any screen: settings, pause (round), connection, error, rotate
   (players | settings or shop). Phones in portrait get a full-height sheet with the primary button
   pinned to the bottom in the thumb zone; in landscape the same sheet scrolls with the primary
   button pinned to the right column.
-- Rounds: landscape on phones (rotate hint in portrait, as today). HUD zones are fixed:
-  top-left (role, mice left), top-center (timer), top-right (cheese, coins, pause), center
-  (reticle, banners), bottom-center (hints and the desktop action bar), bottom-left (joystick
-  zone, touch), bottom-right (action cluster, touch). No HUD element may enter the joystick or
-  action cluster zones; the bottom-center hint is limited to 46% of the width on phones and wraps
-  to two lines rather than reaching the action cluster.
-- Touch targets at least 48x48 px with 8 px spacing; primary actions in rounds 76-88 px.
+- Rounds: landscape on phones (rotate hint in portrait, as today). HUD zones are fixed (v3):
+  top-left (the goal as pips: cheese and mice, then the feed), top-center (timer and the phase
+  line), top-right (coins; the pause button on touch), center (only the catch line and the cat's
+  aim mark), bottom-left (desktop: the action tiles with the prompt above them; touch: the
+  joystick zone), bottom-center (touch: the prompt), bottom-right (touch: the action cluster). No
+  HUD element enters the joystick or action cluster zones.
+- Touch targets at least 48x48 px with 8 px spacing; the main action in rounds 80 px, the others
+  64 px.
+- Menus on desktop: the title is a left column over the game frame; lobby and results are two
+  columns (code and rules | players; scores | awards and shop). Phones in portrait: the wordmark
+  at the top and every action in the thumb zone at the bottom.
 
 ### D4. Screens
 
-Every screen lists its states; strings are in RU/EN dictionaries (D8).
+Every screen lists its states; strings are in RU/EN dictionaries (D8, D19). Interface v3 layouts
+follow the approved mockups; where text and mockup differ, this text wins.
 
-1. **Boot splash** (`index.html`, inline CSS and SVG, within the `html` limit): stage black, the
-   "НОРКИ!" wordmark in a bulb frame (CSS dots, no image) and an LED-style progress bar while the
-   JS loads. Replaced by the title without a flash (the title draws the same wordmark at the same
-   place).
-2. **Title**: the pre-rendered still of the kitchen set (D12) with spotlight beams, the "НОРКИ!"
-   wordmark in a bulb marquee, the bug «Вечернее шоу «Кто съел сыр?»», two arcade buttons «В
-   эфир с друзьями» (magenta, primary) and «Репетиция в одиночку» (cyan; hidden when the server
-   has no bots), a bottom-left bug «● Прямой эфир · сегодня в кухне», and small bugs for language
-   and settings.
-3. **Solo setup** (owned by `add-solo-bots`, drawn here): «Репетиция»: three role panels (Мышь /
-   Кот / По очереди) with emblems, a bots stepper (−/+, 1-9, default 5) showing contestant dots,
-   difficulty (Легко / Нормально / Сложно), «Начать репетицию». While art loads, the button fills
-   like an LED bar with the percentage. Remembered on the device (existing key).
-4. **Play with friends**: «В эфир с друзьями»: «Создать комнату» (primary) and «Войти по коду»:
-   four letter tiles (auto-advance, paste of a full code or link fills all, uppercase, the
-   24-letter alphabet only, a wrong letter shakes its tile and shows «В кодах нет букв O и I»),
-   «Войти». States: creating, not found, rate limited, network error.
-5. **Contestant card** (join form, also reached by a link): the room code, a live contestant
-   card that shows the chosen color dot and name, name field ("Как тебя зовут?", max 16), 12 scarf swatches, "Войти в комнату". Errors
-   inline under the field. Color rules: the form locks exactly the colors the room lookup
-   reports as taken (`takenColors`); which colors count as taken, including the human-only rule of
-   `add-solo-bots`, is the server's decision, so the form needs no bot or owner data. Swatches are
-   6 per row from 420 px of width and 4 per row below, each at least 48 px, so the form fits a
-   360 px phone. States from the room lookup and the join answer:
-   - round running: "Идёт выпуск — посмотришь из зала и сыграешь в следующем";
-   - room full: the "room full" error card (D4.21) from the join answer, whatever the reason;
-   - a join into a room that was full only because of bots needs nothing before the join: the
-     lobby feed shows the bot leaving (D4.6), and mid-round the player is a restricted spectator
-     (D4.23) like any late joiner. The lookup has no bot, owner or reservation fields today
-     (`engine.lookup()` returns phase, player count, taken colors and level), and this change adds
-     none;
-   - direct link: the art starts loading here (house-art "Loading with a fallback"), shown as a
-     thin LED bar under the card with the percentage, "Пробуем ещё раз (1/2)" on a retry
-     and, after the second failed retry, "Мебель не загрузилась — сыграем в коробках" without
-     blocking the join.
-6. **Lobby**: room code as four big letter tiles, "Копировать ссылку" (shows "Скопировано" for
-   2 s) and, where `navigator.share` exists, "Поделиться"; the player list (scarf stripe, name,
-   chips: ты, хозяин (crown), бот, не в сети, лидер, "ждёт раунда" for a reservation); "Начать"
-   with its disabled reason ("Нужно хотя бы 2 игрока") and the hint "Лучше 4 и больше — добавить
-   ботов?". Guests see "Ждём, когда хозяин начнёт" with a «Скоро в эфире» countdown-style bug. Art loading
-   progress shows as a thin LED bar under the code.
-   - **Host room controls** (the same panel in the lobby and on the results screen, D4.17): bot
-     count stepper (within capacity), bot difficulty, who seeks (по очереди / всегда я / не я)
-     with "боты тоже ищут". While reservations exist, "+" is disabled with "Сначала зайдут
-     ждущие игроки". Controls are drawn only for the host; a request the server ignores leaves
+1. **Boot splash** (`index.html`, inline CSS and SVG, within the `html` limit): ink background, the
+   hole mark and «Норки» in the system face at 700, a thin cheese progress line and «Загружаем ·
+   Loading». Replaced by the title without a flash.
+2. **Title**: the pre-rendered still (D12a) behind, shaded from the left on desktop and from the
+   top and bottom on phones; the wordmark, one line about the game («Прятки на 2–10 друзей. Мыши
+   таскают сыр, у кота сачок.»), «Играть с друзьями» (primary) and «Тренировка с ботами»
+   (secondary; hidden when the server has no bots), and at the bottom «Настройки» and the other
+   language as a quiet text button. Phones: wordmark at the top, both buttons in the thumb zone,
+   settings and language at the top right.
+3. **Solo setup** (owned by `add-solo-bots`, drawn here): a sheet «Тренировка с ботами»: a line
+   that bots play by the same rules, role (Мышь / Кот / По очереди) and bot level (Легко /
+   Нормально / Сложно) as segmented controls, a bots slider (1-9, default 5, «5 ботов»), «Начать»;
+   while art loads a thin progress bar under the button. Remembered on the device (existing key).
+   From the results of a solo room the same sheet opens as «Изменить настройки» with «Следующий
+   раунд с этими настройками».
+4. **Play with friends**: a sheet «Играть с друзьями»: «Создать комнату» (primary) and «Код
+   комнаты»: four letter cells (auto-advance, paste of a full code or link fills all, uppercase,
+   the 24-letter alphabet only; a wrong letter nudges its cell and says «В коде 4 латинские буквы,
+   без O и I»), «Войти». States: creating, not found, rate limited, network error.
+5. **Join form** (also reached by a link): a player card with the colour dot, the name preview and
+   «Комната KRQV · Игроков: 3», the name field (max 16), 12 colour swatches, «Войти». Errors inline.
+   Color rules: the form locks exactly the colors the room lookup reports as taken
+   (`takenColors`); which colors count as taken, including the human-only rule of
+   `add-solo-bots`, is the server's decision. Swatches are 6 per row from 420 px of width and 4
+   per row below, each at least 48 px, so the form fits a 360 px phone. States:
+   - round running: «Идёт раунд. Можно посмотреть и сыграть в следующем»;
+   - room full: the "room full" card (D4.21) from the join answer, whatever the reason;
+   - a join into a room that was full only because of bots needs nothing before the join (the
+     lobby feed shows the bot leaving, mid-round the player is a restricted spectator, D4.23);
+     the lookup gains no fields;
+   - direct link: the art starts loading here, shown as a thin bar under the card, «Пробуем ещё
+     раз (1/2)» on a retry and «Дом не загрузился. Играем с коробками» after the second failed
+     retry, without blocking the join.
+6. **Lobby**: left, «Код комнаты» and the code in 96 px letters, «Скопировать ссылку» (shows
+   «Скопировано» for 2 s) and, where `navigator.share` exists, «Поделиться», one line on how
+   friends join, the art progress bar while loading, and three lines of rules with icons (cheese,
+   mask, net). Right, «Игроки 6/10» and the player rows (colour dot, name, quiet marks: ты, лидер,
+   бот, хозяин with the nightcap icon, переподключается, уйдёт после раунда, играет со следующего
+   раунда), the host room controls, and at the bottom the reason line and «Начать раунд» (primary,
+   disabled with «Нужно хотя бы 2 игрока»; with fewer than 4 «Веселее всего вчетвером и больше»
+   and the bot offer). Guests see «Ждём, пока хозяин начнёт».
+   - **Host room controls** (the same panel in the lobby and on the results screen, D4.17): bots
+     −/+ (within capacity), bot level, who seeks (По очереди / Всегда я / Не я) as segmented
+     controls, and the «Боты тоже ищут» check box in take turns and in «Не я» (D9 of
+     `add-solo-bots`: no bot seeks unless allowed). While reservations exist, "+" is disabled with
+     «Сначала зайдут ждущие игроки». Drawn only for the host; a request the server ignores leaves
      the shown value unchanged at the next room state.
-   - **Bot replacement**: the UI infers nothing; it shows the existing leave and join notices
-     (the bot leaving, the human joining) and redraws colors from the next room state.
-   - **Host migration**: when the host changes (grace expired, `advance` host event), the panel
-     and the start/next buttons appear for the new host and disappear for the old one at the
-     next room state, open host menus close, and the feed shows "Теперь хозяин: Саша".
-7. **Loading** (art not ready when a round starts): a small bug «Ставим декорации… 64%»
-   over the fallback boxes; the round is never held back.
-8. **Role reveal** (round start, everyone): a skewed panel zooms in (punch, D7) with the role
-   emblem, «ТЫ — КОТ!» (lemon) or «ТЫ — МЫШЬ!» (cyan), one goal line («Найди и поймай всех мышей.
-   Пояс чемпиона на кону» / «Спрячься, пока кот спит. Потом тащи сыр в норку: три куска — и
-   победа»), and the three controls that matter for the current input (key caps on desktop, icon
-   buttons on touch). Visible 1.6 s, then it shrinks into the role bug at top-left. Any key, click
-   or tap dismisses it early; it never blocks movement (the mouse can run while it is showing; a
-   tap that dismisses it is not also a joystick or look input).
-9. **Hiding, mouse**: the LED timer shows «ПРЯЧЬСЯ! 0:24» in cyan; the last 5 seconds flip with a
-   tick; at 0 a banner «КОТ ПРОСНУЛСЯ!» for 1.2 s. The shop is not shown to mice during hiding
-   (they bought between rounds).
-10. **Hiding, cat («Закулисье»)**: the stage is dark with a single spotlight on the cat's emblem,
-    the bug «Чемпион за кулисами», the big LED countdown, a tip bug («Мышь-тапок чуть-чуть дрожит
-    — присмотрись»). The seeker shop is a panel on the right (desktop) or behind a «Лавка» button
-    (phone). At 3, 2, 1 the digits punch; at 0 a striped wipe (D7) opens the kitchen with the
-    banner «ИЩИ!».
-11. **HUD, mouse (seeking)**: top-left bugs «● В ЭФИРЕ» and «УЧАСТНИК: МЫШЬ» and the feed
-    (at most 3 bugs); top-center the LED timer in a lemon frame (magenta in the last 15 s);
-    top-right bugs: mice left «🐭 4/5» (icon), cheese «1/3» (lemon), coins (star), pause. Desktop
-    action bar at bottom-center: three arcade buttons with key caps: «Q Маскировка» (cyan, charge
-    ring and count badge; while disguised «Назад» with a draining ring), «E Сыр» (lemon, hold
-    ring; «Бросить» while carrying), «Space Прыжок» (white). Carrying cheese adds a cheese badge
-    to the role bug and the hint bug «Неси сыр в норку! Зал не дышит». Caught in a trap: an orange
-    bug «КАПКАН! 3» above the action bar.
-12. **HUD, cat (seeking)**: a lemon ring reticle with a dark outline that fills while the net
-    winds up and turns grey during cooldown; same top bar with the role bug «ЧЕМПИОН: КОТ» and a
-    magenta warning bug at 2/3 cheese («Ещё один сыр — и чемпион теряет пояс!»); item buttons at
-    the bottom (desktop: «1-5 выбрать · Q/ПКМ применить», count badge; touch: item button above
-    the net button, swipe to switch).
-13. **HUD, ghost**: the role bug «ВНЕ ИГРЫ: ПРИЗРАК» in ghost blue, a light blue edge tint, the hint
-    bug «Шали рядом с котом — зал любит хаос», prank button with a cooldown ring, up/down on touch;
-    the top bar stays so ghosts can follow the score.
-14. **Catch moment** (everyone still playing, including the cat): a lemon starburst pops at the
-    upper center for 0.9 s with «В САЧКЕ!» and the names caught by that swing, from the server's
-    `caught` message: one name («ПУГОВКА ВЫБЫВАЕТ»), two («ПУГОВКА И MAX ВЫБЫВАЮТ»), or more («В
-    САЧКЕ СРАЗУ ТРОЕ!»), plus «…С СЫРОМ!» when the message's carrier flag is set. The flag means the
-    mouse carried a piece or had dropped one within the last second (`isCarrierCatch`), so the
-    copy claims only that the mouse was caught with cheese, not that a piece fell just now. A
-    bottom bug shows the audience («ЗАЛ: «ОООО!» · ОСТАЛОСЬ 3»). It shows no points: catch and
-    carrier points are credited only at the round end. The starburst sits in the upper third, away
-    from the reticle and the controls, and never takes input. 10 confetti pieces burst from the
-    starburst (D7). The cat also gets a 40 ms vibration. The mice-left count drops per caught mouse.
-15. **Caught, mouse → ghost («ПОВТОР»)**: from the catch the player has no mouse body (the server
-    made them a ghost), and ghost controls go live at 1.6 s at the latest. Timeline: 0-0.3 s freeze
-    with the «В САЧКЕ!» starburst; 0.3-1.5 s the local catch replay (D17) under the «▶ ПОВТОР»
-    bug: the last 0.6 s before the catch played at 0.5x (1.2 s of wall time) from a broadcast
-    camera; 1.5-1.6 s a wipe opens the ghost view, and ghost controls are live; then a panel «ТЫ
-    ВЫБЫВАЕШЬ — НО НЕ ИЗ ШОУ: летай сквозь стены и шали рядом с котом» shows for 2 s without
-    blocking input. Any tap skips straight to the ghost view with controls live. Reduced motion:
-    no replay and no starburst motion; one 150 ms crossfade to the ghost view at 0.3 s.
+   - **Bot replacement**: the UI infers nothing; it shows the leave and join notices and redraws
+     colors from the next room state.
+   - **Host migration**: when the host changes, the controls and the start/next buttons move to
+     the new host at the next room state, open host menus close, and the feed shows «Теперь
+     хозяин: Саша».
+7. **Loading** (art not ready when a round starts): a small line under the timer «Загружаем дом…
+   64%» over the fallback boxes; the round is never held back.
+8. **Role reveal** (round start, everyone): a plate with the cat or mouse icon, «Ты кот» / «Ты
+   мышь», one goal line («Поймай всех мышей, пока не вышло время» / «Спрячься за 30 секунд, потом
+   неси сыр в норку. Три куска — победа») and the three controls that matter for the current
+   input (key caps on desktop, icons on touch). Visible 1.6 s; any key, click or tap dismisses it;
+   it never blocks movement.
+9. **Hiding, mouse**: the timer counts down with «Прячься» under it; at 0 the line «Кот ищет»
+   under the timer for 1.2 s. The shop is not shown to mice during hiding.
+10. **Hiding, cat**: the screen stays dark: «Мыши прячутся», the large countdown and «Ты кот.
+    Смотреть можно, когда закончится отсчёт». The seeker shop is a panel on the right (desktop) or
+    at the bottom (phone). At 0 the kitchen appears with «Ищи» under the timer.
+11. **HUD, mouse (seeking)**: top left «Сыр» with three wedge pips (filled when delivered) and
+    «Мыши» with one dot per mouse (hollow when caught), then the feed (at most 3 lines, 4 s each);
+    top center the timer (ginger in the last 10 s) with «Кот ищет» under it; top right the coins.
+    Desktop: tiles at the bottom left, 64 px, key cap in the corner, label under: «Q Маска» (charge
+    count, recharge shade; «Снять» while disguised), «E Сыр» (hold fill; «Бросить» while carrying),
+    «Space Прыжок»; the ready main action has a cheese edge. The prompt plate sits above the tiles
+    with its key as a key cap («Q Стать: тапок», «Держи E», «Неси сыр в норку»). Caught in a trap:
+    «Капкан 3» in the prompt.
+12. **HUD, cat (seeking)**: the same top row with mice first (the goal), «Поиск» under the timer;
+    tiles «ЛКМ Сачок» (recharge shade with seconds), the item slots «1»/«2» with counts and «Q
+    поставить капкан» under them, «Space Прыжок».
+13. **HUD, ghost**: «Призрак» under the timer, the prompt «Ты призрак. Роняй вещи рядом с котом»,
+    tiles for prank (recharge shade), up and down; the top row stays so ghosts follow the score.
+14. **Catch moment** (everyone still playing, including the cat): a plate under the timer for 2 s
+    with the net icon and the names caught by that swing, from the server's `caught` message:
+    «Пуговка в сачке», «Пуговка и Max в сачке», «В сачке сразу 3», and under it «Осталось 3 мыши»
+    and «вместе с сыром» when the message's carrier flag is set (the flag means the mouse carried
+    a piece or had dropped one within the last second, `isCarrierCatch`, so the copy claims only
+    that the mouse was caught with cheese). The cat also sees the aim mark flash at the center
+    (an octagon in cheese, 120 ms in, 240 ms hold). No points are shown: catch and carrier points
+    are credited only at the round end. The mouse dot goes hollow. The cat gets a 40 ms
+    vibration.
+15. **Caught, mouse → ghost**: from the catch the player has no mouse body (the server made them a
+    ghost), and ghost controls go live at 1.6 s at the latest. Timeline: 0-0.3 s the scene darkens
+    under «Ты в сачке» with the net icon in brick; 0.3-1.5 s the local catch replay (D17) with a
+    «Повтор» chip: the last 0.6 s before the catch at 0.5x (1.2 s of wall time) from a broadcast
+    camera; at 1.6 s the ghost view with controls live, and a plate «Дальше — призраком: летай
+    сквозь стены и роняй вещи рядом с котом. Выдать мышей не получится» for 2 s without blocking
+    input. Any tap skips straight to the ghost view. Reduced motion: no replay; one 150 ms
+    crossfade to the ghost view at 0.3 s.
     **Terminal results win**: if the same server update (or one arriving before the ghost view
     opens) ends the round, the ghost entry is cancelled: the freeze may finish, the replay and the
-    ghost panel are skipped, and the round-end banner and results follow at once. Any phase
-    moment still running when results arrive is finished in its final state and removed.
-16. **Round end**: the world freezes, a striped wipe brings in a banner with the outcome, and the
-    results open 1.6 s after the round end at the latest (any tap opens them at once). Budget:
-    when the round end interrupts a caught player's freeze, the freeze finishes first (at most
-    300 ms) and the wipe is shortened to 120 ms; otherwise the wipe takes 240 ms. The rest of the
-    1.6 s is the banner hold, and an optional replay is fitted inside it (below).
-    Outcomes (shared `Outcome`): `seeker` «ЧЕМПИОН СОХРАНЯЕТ ПОЯС!», `hiders` «МЫШИ ПОБЕДИЛИ!»,
-    `cheese` «СЫРНАЯ ПОБЕДА!», `none` «ВСЕ УЧАСТНИКИ СБЕЖАЛИ. ПОБЕДИТЕЛЯ НЕТ», `abandoned`
-    «ЧЕМПИОН ПОКИДАЕТ СЦЕНУ. ПОБЕДИТЕЛЯ НЕТ», `cold` «ТЕХНИЧЕСКИЙ ПЕРЕРЫВ: РАУНД ПРЕРВАН» (no
-    points and no coins). If the last catch or the last delivery ended the round and this client
-    has replay data for it (D17), the banner sits over «▶ ФИНАЛЬНЫЙ МОМЕНТ», played at 0.5x and
-    sized to the time left: `replay = min(680, (1600 - freezeLeft - wipe) / 2)` ms of buffer, where
-    `freezeLeft` is the part of the caught freeze still running (0-300 ms) and the wipe is 120 ms
-    when `freezeLeft > 0`, else 240 ms. So 680 ms after a plain end (1360 ms of wall time), 590 ms
-    when a full freeze must finish (1600 - 300 - 120 = 1180 ms), and never more than 680 ms when
-    only part of the freeze remains (for example 50 ms left: (1600 - 50 - 120) / 2 = 715, capped at
-    680). If less than 400 ms of continuous data fits, no replay.
-    Otherwise the banner just holds.
-    Restricted spectators always get the banner without a replay (owner decision).
-17. **Results («Табло» and «Церемония»)**: the outcome title in the wordmark style with
-    confetti; on the left the scoreboard panel «ТАБЛО · РАУНД 3»: my row first and highlighted
-    (lemon) with my round total only («+10»), then all players sorted by round points with color
-    dot, role icon, status («НЕ ПОЙМАЛИ», «В САЧКЕ НА 1:12», «ВНЕ ИГРЫ С 1:40»), cheese count,
-    «+points» counting up from 0 over 600 ms (instant with reduced motion) and the total; the
-    leader's crown. There is no per-rule breakdown: `ResultEntry.points` is an aggregate, so the
-    UI never invents one. On the right the trophy ceremony (D18): up to 3 award cards, each with a
-    trophy in a colored circle, the award title in quotes and the reason («Саша · 2 куска до
-    норки»), shown one after another (300 ms apart). Coins: the bug «★ +2 за участие» only for
-    players who earned them by the room-economy rule (the seeker and every hider who did not
-    forfeit, ghosts included; never restricted spectators, never after `cold`), amount from
-    `results.coins`. Abandoned: the cat's row says «ВНЕ СЦЕНЫ» with +0. Restricted spectators
-    are listed under «В ЗАЛЕ» without points or coins.
-    Buttons: host «Следующий выпуск!» (magenta, primary), «В лобби» and the host room controls
-    (D4.6) in a collapsible «Боты и кто ищет» panel; guests «Ждём ведущего… то есть хозяина»;
-    solo: «Ещё выпуск!» and «Изменить настройки». On phones the scoreboard, the ceremony and the
-    shop are three tabs («Табло», «Награды», «Лавка») with the primary button pinned to the bottom;
-    on desktop the scoreboard is the left column and the right column shows the ceremony, then the
-    shop (a «Лавка» bug switches the right column to the shop at once).
-18. **Shop (between rounds and the cat's nap)**: header "Лавка" with my coins; a line saying who I
-    shop for ("Ты ищешь в следующем раунде" / "Для мышек"); item cards: icon, name, one-line
-    effect, price in coins (leader price marked "цена лидера"), owned "1/2", a "Купить" button
-    with disabled reasons as text ("Не хватает монет", "Лимит", "Лимит кота за раунд"); the cat's
-    round cap as a small meter. Reserved items appear as stickers under the header.
-19. **Settings** (from the title gear and from pause): sections Графика (Авто, Низкая, Средняя,
-    Высокая — segmented, Auto default), Звук (volume slider, mute switch), Управление (mouse or
-    touch sensitivity slider with value, invert vertical look), Язык (Русский / English),
-    Вибрация (switch, on by default; hidden where the browser has no Vibration API), Доступность
-    (reduce motion: Как в системе / Вкл / Выкл). With the debug flag only: a "Для
-    разработчика" section with Show FPS and Show graphics stats. Changes apply at once and are
+    ghost panel are skipped, and the round-end line and results follow at once. Any phase moment
+    still running when results arrive is finished in its final state and removed.
+16. **Round end**: the world freezes, the scene darkens and the outcome line appears in the
+    middle; the results open 1.6 s after the round end at the latest (any tap opens them at once).
+    Budget: when the round end interrupts a caught player's freeze, the freeze finishes first (at
+    most 300 ms) and the darkening takes 120 ms; otherwise 240 ms. The rest of the 1.6 s is the
+    hold, and an optional replay is fitted inside it.
+    Outcomes (shared `Outcome`): `seeker` «Кот всех нашёл», `hiders` «Мыши продержались», `cheese`
+    «Мыши унесли сыр», `none` «Все вышли. Победителя нет», `abandoned` «Кот вышел. Победителя
+    нет», `cold` «Раунд прерван» (no points and no coins). If the last catch or the last delivery
+    ended the round and this client has replay data for it (D17), the final moment plays under the
+    line at 0.5x, sized to the time left: `replay = min(680, (1600 - freezeLeft - dim) / 2)` ms of
+    buffer, where `freezeLeft` is the part of the caught freeze still running (0-300 ms) and the
+    darkening is 120 ms when `freezeLeft > 0`, else 240 ms. So 680 ms after a plain end, 590 ms
+    when a full freeze must finish, and never more than 680 ms. If less than 400 ms of continuous
+    data fits, no replay. Restricted spectators always get the line without a replay (owner
+    decision).
+17. **Results**: «Раунд 3», the outcome in one line (56 px), the cheese pips and «3 из 3 в норке».
+    Left, the scores as rows: my row first (cheese edge) with my round total only («+10»), then all
+    players sorted by round points with colour dot, name (bot icon, «лидер» mark), status with an
+    icon («не поймали», «в сачке на 1:12», «вне игры с 1:40», «кот»), cheese count, round points
+    and total. Numbers appear at once (no count-up). There is no per-rule breakdown:
+    `ResultEntry.points` is an aggregate. Right, the awards (D18): up to 3 rows, each with an icon
+    from the set (cheese, hole, net, mask, cat, ghost), the title and the reason («Саша · 2 куска
+    до норки»); then the shop. Coins: «+2 монеты за игру» at the bottom left only for players who
+    earned them by the room-economy rule (the seeker and every hider who did not forfeit, ghosts
+    included; never restricted spectators, never after `cold`), amount from `results.coins`.
+    Abandoned: the cat's row says «вне игры». Restricted spectators are listed under «Зрители»
+    without points or coins.
+    Buttons at the bottom right: host «Следующий раунд» (primary), «В лобби» and, in solo rooms,
+    «Изменить настройки»; the host room controls (D4.6) under the shop in rooms that are not solo;
+    guests «Ждём хозяина». On phones the scores, awards and shop are three tabs («Очки»,
+    «Награды», «Лавка») with the buttons pinned to the bottom.
+18. **Shop (between rounds and the cat's hiding phase)**: «Лавка» with the coins (coin icon), who
+    the player shops for («В следующем раунде ты кот» / «ты мышь»), item rows: icon, name, count
+    «1/2», «цена лидера» where it applies, a one-line effect, and a price button with the coin
+    icon. A disabled row replaces the effect line with the reason («Не хватает монет», «Лимит»,
+    «Лимит кота за раунд»); the cat's round cap as a thin bar. Reserved items appear as marks.
+19. **Settings** (from the title and from pause): one sheet «Настройки», captions over rows:
+    Графика (Авто, Низкая, Средняя, Высокая — segmented, Auto default), Звук (volume slider, «Без
+    звука» check box), Вибрация (check box, on by default; hidden where the browser has no
+    Vibration API), Управление (mouse or touch sensitivity with value, invert vertical look), Язык
+    (Русский / English), Меньше движения (Как в системе / Вкл / Выкл). With the debug flag only:
+    «Для разработчика» with Show FPS and Show graphics stats. Changes apply at once and are
     remembered.
-20. **Pause** (Esc or the pause button; the round keeps running): a card with "Пауза — раунд идёт"
-    and the live timer, "Продолжить" (primary), "Настройки", "Как играть" (the controls card of
-    the role), "Выйти из комнаты" (asks "Точно выйти? Раунд продолжится без тебя").
+20. **Pause** (Esc or the pause button; the round keeps running): a sheet «Пауза» with the live
+    time, «Раунд идёт дальше. Кот ждать не будет», «Продолжить» (primary, with the Esc key cap on
+    desktop), «Настройки», «Правила» (the controls of the role), and «Покинуть комнату» in brick
+    (asks «Покинуть комнату? Раунд продолжится без тебя» with «Покинуть» and «Остаться»).
     **Phase changes while paused**: on any role or phase change (hiding → seeking, caught →
     ghost, round end) all held input is cleared (keys, joystick, held buttons, take hold) as for
     touch interruptions, so nothing is stuck on resume. Pause stays open across hiding → seeking
-    and caught → ghost with the "Как играть" card switched to the new role; a round end closes
-    pause and shows the results.
-21. **Reconnect and errors**: reconnecting is a top-center toast "Переподключаемся…" with a
-    "no signal" bars icon, gameplay stays visible. Blocking states are a centered panel with a role emblem and one
-    clear action: another tab ("Игра открыта в другой вкладке" → "Играть здесь"), new version
-    ("Игра обновилась" → "Перезагрузить"), room closed ("Комната закрылась" → "На главную"),
-    connection lost ("Связь потерялась" → "Попробовать снова" and "На главную"), room not found,
-    room full, rate limited, bots unavailable, color just taken (inline on the join form).
+    and caught → ghost with the rules switched to the new role; a round end closes pause and shows
+    the results.
+21. **Reconnect and errors**: reconnecting is a small top-center plate «Переподключаемся…» with the
+    signal icon; gameplay stays visible. Blocking states are one sheet each with an icon and one
+    clear action: another tab («Игра открыта в другой вкладке» → «Играть здесь»), new version
+    («Вышла новая версия. Перезагрузи страницу» → «Перезагрузить»), room closed («Комната
+    закрылась» → «На главный экран»), connection lost («Связь потеряна» → «Попробовать снова» and
+    «На главный экран»), room not found, room full, rate limited, bots unavailable, color just
+    taken (inline on the join form).
     **Rejoin**: a tab that still holds a token for the room (page reload) skips the join form and
-    shows a short "Возвращаемся в комнату…" card until the welcome, then lands on the current
+    shows a short «Возвращаемся в комнату…» card until the welcome, then lands on the current
     phase without replaying the role reveal for a round already in progress. If the token has
-    expired (slot gone), the join form opens with "Твоё место освободилось — зайди снова" and the
+    expired (slot gone), the join form opens with «Твоё место освободилось — зайди снова» and the
     last name and color filled in.
-22. **Rotate** (phone in portrait during a round): stage-black panel with a rotating phone icon,
-    «Поверни телефон: шоу идёт в широком формате».
+22. **Rotate** (phone in portrait during a round): ink screen with the rotate icon, «Поверни телефон
+    горизонтально».
 23. **Restricted spectator** (late joiner during a round): only what the restricted view carries
-    (realtime-sync "Restricted spectator view"): the timer, the seeker's role chip, the delivery
-    count and the scoreboard. No mice-left heads with colors, no feed lines about carriers or
-    pickups, no hints about hiders. A card "Ты в игре со следующего раунда" stays at the bottom;
-    the role reveal is not shown. The HUD view model is built from the restricted room view
-    and never reads fields the server does not send.
+    (realtime-sync "Restricted spectator view"): the timer, the delivery count and the scoreboard.
+    No mice pips, no feed lines about carriers or pickups, no hints about hiders. A plate «Ты
+    смотришь. Сыграешь в следующем раунде» stays at the bottom; the role reveal is not shown. The
+    HUD view model is built from the restricted room view and never reads fields the server does
+    not send.
 
 ### D5. HUD implementation
 
@@ -358,28 +349,32 @@ Every screen lists its states; strings are in RU/EN dictionaries (D8).
   update a single CSS custom property on one element.
 - Numbers that change every frame (rings) are rounded to 1% steps, timers to whole seconds, so
   DOM writes stay at a few per second.
-- Rings are SVG circles with `stroke-dashoffset` (small paint areas, no layout).
-- Notices (joins, catches, cheese) become a short feed at the top-left under the role chip: at most
+- Recharge and hold state is one CSS custom property per tile (`--ring`, `--progress`) driving a
+  shade or fill height (small paint areas, no layout).
+- Notices (joins, catches, cheese) become a short feed at the top-left under the pips: at most
   3 visible, 4 s each, with `aria-live="polite"`.
-- No `backdrop-filter` during rounds (costly on phones); menus may use it on desktop only.
+- No `backdrop-filter` at all (costly on phones): plates, tiles and scrims are translucent ink
+  fills (a unit test checks the style sheets).
 
 ### D6. Touch controls (no crouch)
 
 - Joystick: floating; it appears where the left thumb lands inside the left 40% of the screen
-  (below the top bar) and returns to a resting position bottom-left. Base 120 px with a 4 px white
-  outline on a dark translucent fill, knob 52 px lemon with a dark outline.
+  (below the top bar) and returns to a resting position bottom-left inside the safe area. Base
+  120 px, a faint paper ring on a light ink fill; knob 52 px, translucent paper.
 - Right side drag turns the camera (unchanged).
-- Action cluster, bottom-right, an arc around the primary button, all arcade buttons with an icon
-  and a short uppercase label (10-12 px) inside:
-  - Mouse: primary «Маска» 92 px cyan (charge ring, count badge, turns into «Назад»), «Сыр» 68 px
-    lemon (hold ring; «Бросить» while carrying), «Прыжок» 68 px white.
-  - Cat: primary «Сачок» 92 px magenta (wind-up and cooldown ring), «Прыжок» 68 px, item button
-    68 px lemon above the net (count badge, swipe to switch, never uses on swipe).
-  - Ghost: primary «Шалость» 84 px ghost blue (cooldown ring), «Вверх» and «Вниз» 68 px stacked.
-- Pause: 48 px bug-shaped button at top-right inside the safe area.
-- Disabled buttons stay in place (no layout jump) at 45% opacity with the reason shown as the
-  hint bug on tap.
-- Pressed state: the button drops onto its sole (translateY 5 px) and brightens.
+- Action cluster, bottom-right inside the safe area: rounded squares (10 px corners) with an icon
+  from the set and a short label under it (10 px, sentence case); the main action 80 px, the
+  others 64 px:
+  - Mouse: «Прыжок» 80 px in the corner, «Маска» 64 px to its left (turns into «Снять» with the
+    mouse icon), «Сыр» 64 px above (hold fill from the bottom; «Бросить» with the drop icon).
+  - Cat: «Сачок» 80 px (recharge shade), «Прыжок» 64 px to its left, the item button 64 px above
+    (count in the label, the trap or popper icon, swipe to switch, never uses on swipe).
+  - Ghost: «Шалость» 80 px (recharge shade), «Вверх» above and «Вниз» to its left, 64 px.
+- Pause: 48 px square at the top-right inside the safe area; the coins move left of it.
+- Disabled buttons stay in place (no layout jump), icon and label in `--paper-3`, the reason shown
+  in the prompt on tap. Active (disguised, carrying): the tile fills with cheese.
+- Pressed state: scale 0.95 and a lighter fill.
+- The prompt sits at the bottom center between the thumbs.
 
 #### Haptics
 
@@ -393,87 +388,65 @@ shown.
 
 ### D7. Motion system
 
-- Tokens: `--dur-1: 100ms` (taps, toggles), `--dur-2: 180ms` (screens in), `--dur-3: 240ms`
-  (wipes, panels), banners hold up to 1.2 s; easing `--ease-out: cubic-bezier(.2,.8,.2,1)`,
-  `--ease-punch: cubic-bezier(.34,1.7,.6,1)` (zoom punches and starbursts only),
-  `--ease-in: cubic-bezier(.5,0,1,1)` for exits.
-- Only `transform` and `opacity` are animated. The Web Animations API runs them, so every animation
-  can be `finish()`ed or `cancel()`ed.
-- The show's moves:
-  - Zoom punch: 1.15x → 1 with overshoot, 240 ms (reveal panel, LED digits at 3-2-1, outcome
-    title).
-  - Striped wipe: a skewed panel of 4 colored stripes (magenta, lemon, cyan, stage) sweeps across
-    in 240 ms; the new screen is revealed behind it. Used between menu screens, at «ИЩИ!» and at
-    the round end. One layer, transform only.
-  - Starburst: one SVG polygon, scale 0.4 → 1 with a 6° turn in 200 ms, hold, fade out 150 ms.
-  - Confetti: at most 10 DOM pieces for a catch and 24 for results (D7 slots), each a small rotated
-    rectangle animated with one WAAPI keyframe set (fall and spin), 900 ms, removed at the end.
-    No canvas, no physics.
-  - LED flip: digits change with a 100 ms vertical squash.
-  - Replay: the 3D replay (D17) with the «▶ ПОВТОР» bug and two thin scan lines (CSS).
-- Screen transitions: the striped wipe or a 180 ms fade and rise; at most 240 ms. A new navigation
-  finishes all running transitions at once and starts from the final state, so double taps never
-  stack.
-- Phase moments (reveal, «КОТ ПРОСНУЛСЯ!», «ИЩИ!», catch, caught → ghost, round end) are timed
-  overlays that never take input away from a player who controls a body. The caught player has no
-  body from the catch on; their freeze is at most 0.3 s and ghost controls are live within 1.6 s
+- Tokens: `--dur-press: 90ms` (press), `--dur-small: 160ms` (small things in), `--dur-panel: 220ms`
+  (panels, screens); exits take about 0.7 of the entry; `--ease-out: cubic-bezier(.2,.7,.2,1)` in,
+  `--ease-in: cubic-bezier(.4,0,1,1)` out. No overshoot.
+- Only `transform` and `opacity` are animated, with the Web Animations API, so every animation can
+  be `finish()`ed or `cancel()`ed. Moves are at most 8 px; scale only for a press (0.97) and the
+  cat's aim mark (0.8 → 1); no skew, no rotation, no loops in the HUD (a unit test checks the
+  inventory).
+- The moves (inventory in `src/client/ui/motion.ts`): `screenIn` (opacity and 8 px rise, 220 ms),
+  `screenOut` (150 ms), `plateIn` (catch line and prompt, 160 ms), `cardIn` (reveal, caught,
+  ghost, round-end line, 220 ms), `bannerIn` (the line under the timer, 160 ms plus 1.04 s hold),
+  `revealIn` (220 ms plus 1.38 s hold), `dim` / `dimShort` (round-end darkening, 240 / 120 ms),
+  `hitMark` (the aim mark, 120 ms plus 240 ms hold), `nudge` (a refused code letter, 90 ms),
+  `tap`.
+- Screen transitions: a 220 ms fade and rise; at most 240 ms. A new navigation finishes all
+  running transitions at once and starts from the final state, so double taps never stack.
+- Phase moments (reveal, «Кот ищет», «Ищи», catch, caught → ghost, round end) are timed overlays
+  that never take input away from a player who controls a body. The caught player has no body
+  from the catch on; their freeze is at most 0.3 s and ghost controls are live within 1.6 s
   (D4.15). The round end opens the results within 1.6 s (D4.16).
-- Animation slots (a fixed pool; a request beyond its slot reuses or skips, never queues):
-
-  | Context | Slots | Use |
-  |---|---|---|
-  | Round, HUD | 3 | LED flip, one ring pulse, one feed bug entering |
-  | Round, moment | 13 | starburst 1, crowd bug 1, confetti 10, banner or wipe 1 |
-  | Results | 36 | title 1, rows 5 (staggered), award cards 3, confetti 24, jolt 1, buttons 2 |
-  | Title and menus | 20 | wordmark punch 1, bulb chase 1 (one background animation), screen wipe 1, buttons 2, confetti 15 on «В эфир» |
-
-  Overlapping catches share the moment slots: a new `caught` message while a starburst is up
-  restarts the same starburst with the merged names («В САЧКЕ СРАЗУ ТРОЕ!»), keeps its confetti
-  running and adds none. A phase moment that starts during another one finishes the older one in
-  its final state first. The HUD slots are never taken by moments, so the timer keeps flipping.
+- Animation slots (a fixed pool; a request beyond its slot is skipped, never queued): round HUD 3,
+  round moment 13, results 36, title and menus 20. Overlapping catches update the same catch line
+  with the merged names («В сачке сразу 3»). A phase moment that starts during another one
+  finishes the older one in its final state first. The HUD slots are never taken by moments.
 - Per-frame budget on the reference phone (Galaxy A52 class): during a phase moment the
-  interface's own work (animation setup, style changes, confetti) stays under 1.0 ms per frame
-  median, its 95th percentile under 2.0 ms, and it never adds a frame over 50 ms; at most 16
-  animated elements at once during a round (3 + 13 slots). Measured per moment, not as a rolling
-  average: the probe tags every frame with the moment that is running and reports, per moment
-  kind, the sample count, median, p95 and maximum interface time and the maximum whole-frame time
-  (D14), plus the same for frames without a moment.
-- No camera shake during play for anyone still in control; a 2-frame screen jolt only on the
-  results title.
+  interface's own work stays under 1.0 ms per frame median, its 95th percentile under 2.0 ms, and
+  it never adds a frame over 50 ms; at most 16 animated elements at once during a round. Measured
+  per moment, not as a rolling average: the probe tags every frame with the moment that is running
+  and reports, per moment kind, the sample count, median, p95 and maximum interface time and the
+  maximum whole-frame time (D14), plus the same for frames without a moment.
+- No camera shake, no screen jolt, no confetti, no count-ups: numbers change at once.
 - Reduced motion: when `prefers-reduced-motion: reduce` or the setting says so, every movement
-  becomes a 120-150 ms crossfade; punches, wipes, starburst motion, confetti, LED flips, count-ups,
-  the jolt and the replay are off (the starburst appears without motion; the replay is skipped).
-- The inventory of all transitions with durations, element counts and reduced-motion variants is
-  kept in `src/client/ui/motion.ts` so tests can assert the limits (D13).
+  becomes a 110-150 ms opacity crossfade and the darkening, aim mark, nudge and replay are off.
 
 ### D8. Russian first
 
-- Russian strings are written first, in the voice of an over-the-top show announcer: short,
-  cheeky, uppercase for headlines, informal "ты"; English mirrors the meaning and the joke, not
-  the words. Jokes tease the situation, never a player: no insults, no "loser" pile-ons, no crude
-  or sexual humour, no swearing, no blood or alcohol; safe to stream.
-- Glossary (fixed in `src/client/i18n/glossary.md`): кот (the seeker, everywhere; "ловец" is
-  retired; in show lines also «чемпион»), мышь / мыши (hiders; "участник" in show lines),
-  призрак (ghost), норка (mouse hole), сыр, маскировка (disguise), сачок (net), лавка (shop),
-  монеты (coins), очки (points), хозяин комнаты (host; "ведущий" only in jokes), раунд (in show
-  lines «выпуск»), в эфире (live), выбывает (is out), повтор (replay), награды (awards).
-- Plurals: `tp(key, n)` uses `Intl.PluralRules` with per-language forms (`one`, `few`, `many`,
-  `other` in Russian; `one`, `other` in English): "1 мышка, 2 мышки, 5 мышек".
+- Russian strings are written first, plain and short: a verb and its object («Создать комнату»,
+  «Стать: тапок», «Начать раунд»), sentence case, informal «ты», no exclamation marks in the HUD.
+  Game words, not a metaphor: комната, раунд, игроки, кот, мыши. Light humour only where there
+  is a pause (award names, the pause sheet: «Кот ждать не будет»), at most one line per screen.
+  English says the same in its own words, as briefly. Jokes tease the situation, never a player;
+  safe to stream.
+- Glossary: кот (the seeker, everywhere; "ловец" is retired), мышь / мыши (hiders), призрак
+  (ghost), норка (mouse hole), сыр, маска (disguise), сачок (net), лавка (shop), монеты (coins),
+  очки (points), хозяин комнаты (host), раунд, комната, повтор (replay), награды (awards).
+- Plurals: `{plural:n|…}` uses `Intl.PluralRules` with per-language forms (`one`, `few`, `many`,
+  `other` in Russian; `one`, `other` in English): «1 мышь, 2 мыши, 5 мышей».
 - Gendered forms: the Russian past tense depends on gender, which the game does not know. Rule: no
   gendered verb or adjective next to a player, including "you". Use nouns, the present tense or
-  impersonal plural instead: "Пуговка в сачке!" (not "Попалась"), "В сачке!" (not "Поймана!"),
-  "Сыр в норке: Пуговка", "Пуговка уходит", results "не поймали" / "поймали на 1:12" / "вне игры
-  с 1:12". A unit test scans the Russian dictionary for past-tense forms next to `{name}`.
+  impersonal plural instead: «Пуговка в сачке», «Ты в сачке», «Сыр в норке: Пуговка», «Пуговка
+  выходит», results «не поймали» / «в сачке на 1:12» / «вне игры с 1:12». A unit test scans the
+  Russian dictionary.
 - Text fit: each screen is checked with the longest string in each language and with a 16-letter
-  name made of wide letters ("ЩЩЩЩЩЩЩЩЩЩЩЩЩЩЩЩ"). Buttons allow two lines on phones; pills and
-  chips never wrap and truncate names with an ellipsis.
+  name made of wide letters. Names truncate with an ellipsis; marks and chips never wrap.
 
 ### D9. Sound cues
 
-- `src/client/ui/sound.ts` synthesizes about 12 short cues with Web Audio oscillators, noise and
-  envelopes (no files): tap, toggle, countdown tick, "go" stinger, buzzer (catch), "оооо" crowd
-  (filtered noise swell), cheese delivered (ding), replay whoosh, applause burst (results),
-  fanfare (win), sad trombone (lose). Each under 700 ms.
+- `src/client/ui/feedback.ts` synthesizes about 12 short cues with Web Audio oscillators, noise
+  and envelopes (no files): tap, toggle, countdown tick, start, catch, caught, cheese delivered,
+  replay, results, win, lose. Each under 700 ms. Interface v3 keeps the cues and their rules.
 - The audio context starts on the first user gesture (autoplay rules). Master volume (default 70%)
   and mute are settings. Sounds never carry information that is not also shown.
 
@@ -505,24 +478,26 @@ are ignored on load (unit tested). Debug toggles live in a separate per-tab debu
 
 ### D12a. Title still
 
-- The title background is a pre-rendered still of the dressed kitchen lit as a TV set (owner
-  decision): no live 3D on the title, so phones do not render while idle.
-- Produced by `scripts/ui/title-still.ts`: it opens the production build of the game in headless
-  Chrome (Playwright, as in `scripts/ui-shots.ts`), loads the kitchen with a fixed camera and the
-  High quality preset, hides the HUD, captures 1600x900 and 800x450 frames and encodes them to
-  WebP (quality 80). Expected size about 90 KB and 30 KB. Files go to `public/ui/` with a
-  provenance entry (generated in this repository from the level's CC0 art and the level hash).
-- The title paints at once with CSS (stage black, spotlight gradients, the wordmark) and fades the
-  still in when it has loaded; phones get the 800x450 file through `srcset`. A CI check compares
+- The title background is a pre-rendered still of the dressed kitchen (owner decision): no live 3D
+  on the title, so phones do not render while idle. Interface v3: the house from a mouse's eye
+  height, with the cat and its net on the right third (the menu column covers the left).
+- Produced by `scripts/ui/title-still.ts`: it opens a dev server of the game in headless Chrome
+  (Playwright), starts a solo round as a mouse, follows the bot cat with the dev-only photo camera
+  from eight directions three times, keeps the frame with the most of the cat's ginger in the right
+  half (a table leg in front loses), hides the HUD and the name sprites, and writes 1600x900 and
+  800x450 WebP files (quality 80, about 48 KB and 21 KB) to `public/ui/` with a provenance entry
+  (generated in this repository from the level's CC0 art and the level hash).
+- The title paints at once (ink, the shade, the wordmark) and fades the still in when it has
+  loaded; phones get the 800x450 file through `srcset`, cropped around the cat. A CI check compares
   the level hash in the provenance entry with the current level stamp and fails when the still is
-  stale. `size:check` counts the files in a new `ui-images` category limited to 130 KB.
+  stale. `size:check` counts the files in the `ui-images` category limited to 130 KB.
 
 ### D13. Accessibility
 
 - Contrast: text 4.5:1 or more (checked by a unit test over the token pairs actually used), large
   numbers 3:1 or more.
-- Keyboard: all menus work with Tab, Enter, Esc; visible focus ring (3 px cheese outline with
-  cocoa inner line). Esc closes overlays.
+- Keyboard: all menus work with Tab, Enter, Esc; visible focus ring (2 px paper outline, 3 px
+  offset). Esc closes overlays.
 - Never color alone: roles have icons and words, players have names, disabled buttons have a
   reason.
 - `aria-live` for notices and countdown milestones (not every second); dialogs use
@@ -543,7 +518,8 @@ Dedicated CI limits (enforced by `npm run size:check`, which CI already runs):
   added to the total. (A separate `ui` chunk was tried first; the bundler's chunk groups pulled the
   interface's imports, including three.js, into it, so the source-map measure replaced it.)
 - `css` drops from 20,000 to 10,240 bytes and `html` from 20,000 to 3,584 bytes (boot splash).
-- `fonts` stays 0. The overall `js` category (450,000) stays for the rest of the game.
+- `fonts` is 45,056 bytes (interface v3: the two Geologica woff2 subsets, 41 KB). The overall `js`
+  category (450,000) stays for the rest of the game.
 - A unit test for `size-check.ts` builds a bundle with a source map and checks the attribution,
   the limit and that a build with no interface code fails.
 
@@ -552,7 +528,7 @@ Dedicated CI limits (enforced by `npm run size:check`, which CI already runs):
 | Interface code (Brotli, from source maps) | ≤ 30 KB | 0 before; 8.6 KB after group 2 | `size:check` derived category `ui` (CI) |
 | CSS (Brotli) | ≤ 10 KB | 2.2 KB | `size:check` category `css` lowered (CI) |
 | HTML with boot splash (Brotli) | ≤ 3.5 KB | 0.2 KB | `size:check` category `html` lowered (CI) |
-| Fonts | 0 bytes | 0 | category `fonts` (CI) |
+| Fonts | ≤ 44 KB | 40.4 KB (v3) | category `fonts` (CI) |
 | Title stills (WebP) | ≤ 130 KB | none | `size:check` category `ui-images` (CI) |
 | Interface work during a phase moment (reference phone) | ≤ 1.0 ms median and ≤ 2.0 ms p95 per frame over moment-tagged frames only, no frame over 50 ms added (maximum reported) | none | `__nooksDebug.hudStats()` on phones; browser test with 4x CPU throttling (CI) |
 | Animated elements at once | ≤ 16 in a round (3 HUD + 13 moment), ≤ 36 on results, ≤ 20 on the title | none | motion inventory test and browser test counting `document.getAnimations()` (CI) |
@@ -561,7 +537,7 @@ Dedicated CI limits (enforced by `npm run size:check`, which CI already runs):
 | DOM writes per second in a round (no input) | ≤ 30 | not measured | unit test with a fake clock over a simulated round view (CI) |
 | Screen transition | ≤ 240 ms | none | unit test over the motion inventory (CI) |
 | Phase moments | ≤ 1.6 s each; caught freeze ≤ 0.3 s, ghost controls ≤ 1.6 s; results ≤ 1.6 s after the round end | none | unit test over the motion inventory (CI) |
-| Touch targets | ≥ 48 px, primary ≥ 76 px | 48-92 px | browser test on real layout (CI, D15) |
+| Touch targets | ≥ 48 px, main action 80 px | 48-80 px | browser test on real layout (CI, D15) |
 | Text contrast | ≥ 4.5:1 | ~12:1 (light on dark) | token contrast test (CI) |
 
 `window.__nooks` stays development-only (`main.ts`). For measurements on phones with production
@@ -647,7 +623,7 @@ Dependencies (checked before each group starts, recorded in its PR):
   may ship first behind the absence of the fields.
 
 Implemented in four PRs after approval, each green in CI and reviewable alone:
-1. Tokens, components, icon sprite and show graphics (bulbs, starburst, wipe), router with transitions, settings and debug flag,
+1. Tokens, components, icon sprite, router with transitions, settings and debug flag,
    UI chunk and size limits, i18n plural helper and glossary, the UI harness and browser test job.
 2. Menus: boot, title, solo, friends, join, lobby, settings, errors, rejoin.
 3. Round: HUD components for all roles and restricted spectators, touch controls without crouch,
@@ -656,6 +632,10 @@ Implemented in four PRs after approval, each green in CI and reviewable alone:
    screenshot set in both languages, playtest numbers.
 5. Server statistics for the three new awards (D18): engine counters, `ResultEntry.stats`, DO
    tests. Independent of groups 1-4; the awards that use them light up when both are merged.
+6. Interface v3 re-skin (owner decision of 2026-12-20): tokens, font, icon set, components,
+   screens, HUD, touch controls, moments, copy, the boot splash and the title still are replaced;
+   the logic of groups 1-5 stays. Merges main (PR #13 characters, #14 levels, #15 solo bots)
+   first and keeps the solo panel, the host bot controls and the bots-seek toggle in «Не я».
 
 ### D17. Catch replay (client-side, no new server data)
 
@@ -713,13 +693,13 @@ restricted spectators, never for a forfeit (it may be a lost connection). Bots c
 
 | Award (RU / EN) | Tone | Rule | Data |
 |---|---|---|---|
-| «Сырный магнат» / "Cheese Tycoon" | praise | most deliveries, at least 1 | existing (`cheese`) |
+| «Сырный магнат» / "Cheese baron" | praise | most deliveries, at least 1 | existing (`cheese`) |
 | «Неуловимые» / "Untouchables" | praise | mice not caught, outcome `hiders` or `cheese` | existing (`status`) |
-| «Пояс остаётся у чемпиона» / "Belt Stays Home" | praise | the cat, outcome `seeker` | existing |
-| «Первый в сачке» / "First in the Net" | tease | earliest catch time | existing (`at`) |
-| «Кот-пенсионер» / "Retired Cat" | tease | the cat, no catches, actual seeking time at least 60 s | new: `elapsedMs`; suppressed without it |
-| «Самый бесполезный призрак» / "Most Useless Ghost" | tease | a ghost for at least 45,000 ms with 0 pranks | new: `ghostMs`, `pranks`; suppressed without them or when partial |
-| «Мастер тапка» / "Slipper Master" | praise | longest measured time disguised, at least 20,000 ms | new: `disguisedMs`; suppressed when partial |
+| «Чистая работа» / "Clean sweep" | praise | the cat, outcome `seeker` | existing |
+| «Первый в сачке» / "First in the net" | tease | earliest catch time | existing (`at`) |
+| «Сонный кот» / "Sleepy cat" | tease | the cat, no catches, actual seeking time at least 60 s | new: `elapsedMs`; suppressed without it |
+| «Самый тихий призрак» / "Quietest ghost" | tease | a ghost for at least 45,000 ms with 0 pranks | new: `ghostMs`, `pranks`; suppressed without them or when partial |
+| «Мастер маскировки» / "Master of disguise" | praise | longest measured time disguised, at least 20,000 ms | new: `disguisedMs`; suppressed when partial |
 | «Сачок-мазила» / "Butterfingers" | tease | the cat with at least 5 swings and under 30% hits | new: `swings`, `hits`; suppressed when partial |
 
 Time-based awards use only measured times in milliseconds, never the scheduled seeking length and
@@ -768,33 +748,32 @@ writes and no new messages):
 
 ### D19. Copy deck (RU first, EN mirror)
 
-Key strings; the full dictionaries follow the same voice. No gendered word next to a player name
-or addressed to the player.
+Key strings (interface v3); the full dictionaries follow the same voice: short, plain, sentence
+case, no exclamation marks. No gendered word next to a player name or addressed to the player.
 
 | Where | RU | EN |
 |---|---|---|
-| Title buttons | В эфир с друзьями · Репетиция в одиночку | Go live with friends · Rehearse solo |
-| Title bug | Вечернее шоу «Кто съел сыр?» | Tonight's show: "Who Ate the Cheese?" |
-| Lobby guest | Ждём, когда хозяин начнёт выпуск | Waiting for the host to start the show |
-| Reveal | ТЫ — КОТ! Пояс чемпиона на кону · ТЫ — МЫШЬ! Три куска сыра — и победа | YOU'RE THE CAT! The champion's belt is on the line · YOU'RE A MOUSE! Three cheeses and you win |
-| Hiding | ПРЯЧЬСЯ! · КОТ ПРОСНУЛСЯ! · Чемпион за кулисами · ИЩИ! | HIDE! · THE CAT IS AWAKE! · The champion is backstage · SEEK! |
-| Hints | Держи E! Зал замер! · Неси сыр в норку! Зал не дышит · Мышь-тапок чуть-чуть дрожит — присмотрись | Hold E! The crowd gasps! · Get the cheese home! Nobody's breathing · A slipper that shivers is no slipper |
-| Cat warning | Ещё один сыр — и чемпион теряет пояс! | One more cheese and the champ loses the belt! |
-| Catch | В САЧКЕ! ПУГОВКА ВЫБЫВАЕТ · В САЧКЕ СРАЗУ ТРОЕ! · …С СЫРОМ! · ЗАЛ: «ОООО!» | IN THE NET! BUTTON IS OUT · THREE IN ONE SWING! · …WITH THE CHEESE!  · CROWD: "OOOOH!" |
-| Caught | ▶ ПОВТОР · Ты выбываешь — но не из шоу | ▶ REPLAY · You're out, but not off the show |
-| Ghost | ВНЕ ИГРЫ: ПРИЗРАК · Шали рядом с котом — зал любит хаос | OUT: GHOST · Prank near the cat, the crowd loves chaos |
-| Outcomes | ЧЕМПИОН СОХРАНЯЕТ ПОЯС! · МЫШИ ПОБЕДИЛИ! · СЫРНАЯ ПОБЕДА! · ВСЕ УЧАСТНИКИ СБЕЖАЛИ · ЧЕМПИОН ПОКИДАЕТ СЦЕНУ · ТЕХНИЧЕСКИЙ ПЕРЕРЫВ | THE CHAMP KEEPS THE BELT! · THE MICE WIN! · CHEESE VICTORY! · ALL CONTESTANTS FLED · THE CHAMP LEFT THE STAGE · TECHNICAL BREAK |
-| Results | ТАБЛО · НАГРАДЫ · Следующий выпуск! · В лобби · ★ +2 за участие | SCOREBOARD · AWARDS · Next episode! · Lobby · ★ +2 for playing |
-| Statuses | НЕ ПОЙМАЛИ · В САЧКЕ НА 1:12 · ВНЕ ИГРЫ С 1:40 · В ЗАЛЕ | NOT CAUGHT · NETTED AT 1:12 · OUT SINCE 1:40 · IN THE AUDIENCE |
-| Errors | Связь пропала — техническая пауза · Шоу открыто в другой вкладке · Студия закрылась · Студия переполнена | Signal lost: technical pause · The show is open in another tab · The studio has closed · The studio is full |
+| Title | Прятки на 2–10 друзей. Мыши таскают сыр, у кота сачок. · Играть с друзьями · Тренировка с ботами | Hide-and-seek for 2–10 friends. Mice steal cheese, the cat has a net. · Play with friends · Practice with bots |
+| Friends | Создать комнату · Код комнаты · Войти · В коде 4 латинские буквы, без O и I | Create a room · Room code · Join · A code is 4 letters, no O or I |
+| Lobby | Код комнаты · Скопировать ссылку · Поделиться · Игроки · Начать раунд · Ждём, пока хозяин начнёт · Веселее всего вчетвером и больше | Room code · Copy link · Share · Players · Start round · Waiting for the host to start · Four or more is more fun |
+| Reveal | Ты кот. Поймай всех мышей, пока не вышло время · Ты мышь. Спрячься за 30 секунд, потом неси сыр в норку. Три куска — победа | You’re the cat. Catch every mouse before time runs out · You’re a mouse. Hide for 30 seconds, then carry cheese to the hole. Three pieces wins |
+| Under the timer | Прячься · Мыши прячутся · Кот ищет · Поиск · Призрак · Ищи | Hide · Mice are hiding · The cat is looking · Seeking · Ghost · Go |
+| Prompts | Q Стать: тапок · Держи E · E Положить сыр · Неси сыр в норку · Капкан 3 | Q Become a slipper · Hold E · E Drop the cheese · Take the cheese to the hole · Trapped 3 |
+| Catch | Пуговка в сачке · В сачке сразу 3 · Осталось 3 мыши · вместе с сыром | Pugovka is in the net · 3 mice in one swing · 3 mice left · with the cheese |
+| Caught | Ты в сачке · Повтор · Дальше — призраком | You’re in the net · Replay · Now you’re a ghost |
+| Outcomes | Кот всех нашёл · Мыши продержались · Мыши унесли сыр · Все вышли. Победителя нет · Кот вышел. Победителя нет · Раунд прерван | The cat caught everyone · The mice made it · The mice got the cheese · Everyone left. No winner · The cat left. No winner · The round was interrupted |
+| Results | Раунд 3 · Очки · Награды · Лавка · Следующий раунд · В лобби · +2 монеты за игру | Round 3 · Scores · Awards · Shop · Next round · To lobby · +2 coins for playing |
+| Statuses | не поймали · в сачке на 1:12 · вне игры с 1:40 · Зрители | never caught · caught at 1:12 · left at 1:40 · Watching |
+| Pause | Пауза · Раунд идёт дальше. Кот ждать не будет · Продолжить · Правила · Покинуть комнату | Paused · The round keeps going. The cat won’t wait · Resume · Rules · Leave room |
+| Errors | Переподключаемся… · Игра открыта в другой вкладке · Комната закрылась · В комнате нет мест · Связь потеряна | Reconnecting… · The game is open in another tab · The room has closed · The room is full · Connection lost |
 
 ## Risks / Trade-offs
 
-- **Heavy system fonts differ per platform.** Arial Black, Avenir Next Heavy and Roboto Black look
-  different; the show style relies on outlines, skew and color, not on one typeface (D1 has the
-  trigger for adding Russo One).
-- **Loud style fatigue and clutter.** Moments are short and rare, the HUD during play stays calm
-  (bugs and numbers only), and the loud graphics are reserved for catches, round ends and results.
+- **A web font costs 41 KB and a swap.** Accepted for one typeface on every platform (D1); it is
+  loaded with `font-display: swap`, so text shows at once in the system face.
+- **A quiet interface can get lost over a busy scene.** Text over the scene has a soft shadow and
+  the screen edges a faint shade; lines in the middle sit on plates; pips and the timer are large
+  and tabular.
 - **Phone frame time during moments.** Bounded by element counts and the per-frame budget (D7) and
   measured with CPU throttling in CI and on the reference phones.
 - **Frame cost of DOM HUD on phones.** Kept low by diffing and composite-only motion; measured in
@@ -809,9 +788,11 @@ or addressed to the player.
 
 ## Open Questions
 
-None. Decisions recorded on 2026-12-19 (owner, delegated to the coordinator):
-- The five questions of the first plan: no extra font (D1), the 12 player colors unchanged,
-  "кот" everywhere, haptics on by default with a toggle, a pre-rendered title still.
+None. Decisions recorded on 2026-12-19 and 2026-12-20 (owner, delegated to the coordinator):
+- The five questions of the first plan: the 12 player colors unchanged, "кот" everywhere,
+  haptics on by default with a toggle, a pre-rendered title still; the font question was reopened
+  by interface v3 (one OFL typeface, D1).
+- Interface v3 replaces «Прайм-тайм» (D1, D4, D19), approved on 2026-12-20.
 - The three awards that need server counters (D18) stay, as task group 5, on the condition already
   in the plan: no extra storage writes and no new messages.
 - Restricted spectators see the round-end banner without a replay (D17).

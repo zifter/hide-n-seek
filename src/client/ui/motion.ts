@@ -105,7 +105,7 @@ const running = new Set<Animation>();
 export function play(el: Element, name: MotionName, opts: { delayMs?: number; reduced?: boolean; keyframes?: Keyframe[] } = {}): Promise<void> {
   const r = resolve(name, opts.reduced);
   if (!r || typeof (el as HTMLElement).animate !== "function") return Promise.resolve();
-  // Per-element variants (confetti directions) keep the inventory's timing; reduced motion ignores them.
+  // Per-element variants keep the inventory's timing; reduced motion ignores them.
   const frames = opts.keyframes && !(opts.reduced ?? reducedMotion()) ? opts.keyframes : r.keyframes;
   const a = (el as HTMLElement).animate(frames, { duration: r.durationMs, easing: r.easing, delay: opts.delayMs ?? 0, fill: "both" });
   running.add(a);

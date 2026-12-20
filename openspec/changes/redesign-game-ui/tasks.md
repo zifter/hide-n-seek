@@ -88,8 +88,9 @@ Gates (design D16), checked before the task starts and recorded in its PR:
 - [x] 2.3 "Play with friends": create, four-box code entry with paste of codes and links, errors;
   verify unit tests for paste, alphabet rejection, not found, rate limited, network error
   - Done: `src/client/ui/screens/friends.ts` (`codeFromText`, four tiles, paste, alphabet shake); tests in `screens-menu.test.ts` and `test/ui/menus.spec.ts`.
-- [ ] 2.4 (G2) Solo setup with role, take turns, bot count and difficulty, art progress on the start
+- [x] 2.4 (G2) Solo setup with role, take turns, bot count and difficulty, art progress on the start
   button; verify unit tests for remembered settings and the progress label
+  - Done after merging main (PR #15): `soloPanel` in `src/client/ui/start.ts` drawn as a v3 sheet (segmented role and bot level, bots slider, progress bar, «Изменить настройки» from solo results); `test/client/solo.test.ts`.
 - [x] 2.5 Join form: name, scarf swatches (6 per row from 420 px, 4 below, at least 48 px), live
   preview, running-round note, direct-link art progress, retries and box fallback, the lookup's
   `takenColors` locked and nothing else, the "room full" card for any full rejection (no G2 data
@@ -97,11 +98,11 @@ Gates (design D16), checked before the task starts and recorded in its PR:
   error state, and a
   browser test at 360x640 that the swatches fit without horizontal scroll
   - Done: `src/client/ui/screens/join.ts`, `onArtStatus` in `art/assets.ts`, `App.seatExpired()`; `test/client/ui/join.test.ts`, swatches at 360x640 in `foundations.spec.ts`.
-- [ ] 2.6 Lobby: code tiles, copy and share, player list with markers, start reason, art bar, host
+- [x] 2.6 Lobby: code tiles, copy and share, player list with markers, start reason, art bar, host
   migration; (G2) host room controls; bot replacement shown through the existing leave and join notices; verify unit tests for host and
   guest, alone, 3 players, offline, bot and reservation markers, and host migration (controls move,
   open host menus close, feed line)
-  - Partly done (non-G2): `src/client/ui/screens/lobby.ts` (LED code, copy and share, markers, start reason, art bar), host-migration notice in `app.ts`; `test/client/ui/lobby.test.ts`. Host room controls wait for G2.
+  - Done: `src/client/ui/screens/lobby.ts` (large code, copy and share, quiet marks including «уйдёт после раунда» and «играет со следующего раунда», start reason, art bar, rules lines), host-migration notice in `app.ts`, host room controls (`botControls` in `ui/panels.ts`, with «Боты тоже ищут» in take turns and «Не я»); `test/client/ui/lobby.test.ts`, `test/client/bot-controls.test.ts`.
 - [x] 2.7 Settings sheet and error cards; rejoin card and expired-seat join form; verify unit tests
   for each error state's message and action, a direct rejoin with a stored token that skips the
   join form and the reveal, and an expired token that returns to the join form with the notice and
@@ -118,11 +119,12 @@ Gates (design D16), checked before the task starts and recorded in its PR:
   tests from room fixtures, a restricted-view fixture that renders no hider data, no reveal and the
   "next round" card, and a DOM-write count of at most 30 per second over a simulated quiet round
   - Done: `src/client/ui/hud/{view,hud}.ts` replace the text HUD in `game.ts`; `test/client/ui/hud.test.ts` (each role, spectator without hider data, under 30 DOM writes per second over a quiet round).
-- [ ] 3.2 (G1) Touch controls per role without crouch (floating joystick, icon buttons with rings
+- [x] 3.2 (G1) Touch controls per role without crouch (floating joystick, icon buttons with rings
   and labels, item swipe, sizes, safe areas); verify unit tests that no role has a crouch control,
   the existing stuck-input tests, and browser tests at 640x360 and 844x390 with a simulated 47 px
   notch: targets at least 48 px (primary at least 76), all inside the safe rectangle, no HUD zone
   intersecting a control
+  - Done after PR #10: `src/client/input/touch.ts` buttons carry an icon and a label (no crouch in any role), sizes and safe-area placement in `hud.css` (80 px main action, 64 px others); the harness HUD with `touch=1` and the landscape notch browser test.
 - [x] 3.3 Role reveal (dismissable, non-blocking) and hiding screens; verify tests that input passes
   through during the reveal and the countdown milestones fire once
   - Done: `src/client/ui/hud/moments.ts` (reveal, «КОТ ПРОСНУЛСЯ!», «ИЩИ!» with wipe), triggered only by live transitions in `Game.setRoom`; `test/client/ui/moments.test.ts`.
@@ -197,9 +199,10 @@ Gates (design D16), checked before the task starts and recorded in its PR:
   screen in both languages at 360x640, 390x844, 844x390 and 1440x900; verify the set is attached to
   the PR from outside the repository
   - Done: `npm run ui:shots` (`scripts/ui-shots.ts`), 136 shots in `/Users/bob/nooks-media/ui-designer-2026-12-19/impl/shots/`.
-- [ ] 4.4 Final budget check: `npm run size:check` within the `ui`, `css`, `html` and `fonts` limits
+- [x] 4.4 Final budget check: `npm run size:check` within the `ui`, `css`, `html` and `fonts` limits
   with deltas against `size-baseline.json`; `npm run typecheck`, `npm test`, `npm run test:ui`,
   `npm run build` and OpenSpec validation green; verify the numbers in the PR
+  - Done with interface v3 (6.8): within every limit (fonts 40.4 KB of 44 KB), all checks green locally and in CI.
 - [ ] 4.5 Playtest on the reference phones in Russian and English (one full round per role);
   verify the checklist in `docs/playtest.md` is filled in and the owner signs off before archiving
 
@@ -234,3 +237,36 @@ new messages (verified in 5.2).
   Useless Ghost" (44,999 ms no award, 45,000 ms award), and that "Retired Cat" and "Most Useless
   Ghost" are never computed from `seekingMs` or from the seconds field `at`
   - Done: `awardsFor()` uses them when present and not partial; tests in `awards.test.ts` and `stats.test.ts`.
+
+## 6. Interface v3 re-skin (owner decision of 2026-12-20)
+
+The «Прайм-тайм» look was rejected; the approved v3 direction (mockups, icons and style sheet in
+`/Users/bob/nooks-media/ui-v3-2026-12-20/`) replaces the visual layer and the copy. The logic of
+groups 1-5 stays.
+
+- [x] 6.1 Merge main (PR #13 characters, #14 levels, #15 solo bots) into this change: bot controls,
+  leaving and waiting marks and «Изменить настройки» move into the new lobby and results screens,
+  protocol v2 sends, the replay hides the view paws, the engine keeps both the award counters and
+  `afterRound`; verify the golden pins (final state now carries the counters, intent traces
+  unchanged) on Node 22 and 26 and the bots-seek toggle in «Не я» (`bot-controls.test.ts`)
+- [x] 6.2 Tokens from the game's art, Geologica (OFL, Latin and Cyrillic woff2 subsets, `swap`),
+  the low-poly icon sprite, base components (buttons, segmented controls, check boxes, marks,
+  rows, panels, plates, bars), no `backdrop-filter`; verify the token contrast pairs, the single
+  font face, no skew or pills, and no backdrop filter (`tokens.test.ts`), and the font requests in
+  the browser test
+- [x] 6.3 Screens: title (left column over the still; thumb zone on phones), friends, join, solo,
+  lobby (two columns, rules lines), results (scores as rows, awards with set icons, shop rows with
+  reasons), settings (one sheet), pause, connection cards; verify the screen unit tests and the
+  browser tests in both languages
+- [x] 6.4 HUD (pips, feed, timer and phase line, coins, key tiles bottom left, the prompt plate with
+  a key cap), touch buttons with icons, moments as plates (catch line with the aim mark, «Ты в
+  сачке», round-end line over a darkened scene), motion presets of fades and 8 px moves; verify
+  `hud.test.ts`, `moments.test.ts`, `motion.test.ts` and `rounds.spec.ts`
+- [x] 6.5 Copy in both languages: plain words of the game (комната, раунд, игроки, кот, мыши),
+  sentence case, no exclamation marks in the HUD; verify the copy, i18n and gendered-form tests
+- [x] 6.6 Boot splash and title still (from a mouse's height, the cat on the right third); verify
+  `ui:still-check` and the `html` and `ui-images` limits
+- [x] 6.7 Before and after screenshots (harness and the real game, Russian and English, desktop and
+  phone) outside the repository for the review
+- [ ] 6.8 Review by Astra and the owner; CI green on the PR head
+
