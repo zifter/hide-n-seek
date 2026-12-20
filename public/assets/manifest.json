@@ -4,10 +4,10 @@
   "id": "kitchen-pilot",
   "hash": "dcddd53a965d21db92726167b178ea3e42cb1f6df189a44fecca6eb93f3c2b86"
  },
- "catalogHash": "a1bc70819eedd7e81105c03d304384770c73fb294cb8e4bd8f2023d8f5594fe9",
+ "catalogHash": "d4c42bfb19d58dba160c824fcfbdfa78f56c8e2a9d1bb22693d53885d4d45015",
  "glb": {
-  "file": "kitchen.a4377baaa3.glb",
-  "bytes": 800652
+  "file": "kitchen.3b7c8dcd1f.glb",
+  "bytes": 817532
  },
  "ao": {
   "file": "kitchen-ao.958d8c4d94.bin",
@@ -1071,6 +1071,26 @@
    "primitives": [
     196,
     144
+   ]
+  },
+  "gen:halt_lamp_hall": {
+   "bounds": {
+    "min": [
+     -0.41512923292668114,
+     0.049998671563764745,
+     -0.41999998688697815
+    ],
+    "max": [
+     0.41512923292668114,
+     0.8699775579651694,
+     0.41999998688697815
+    ]
+   },
+   "triangles": 904,
+   "vertices": 1683,
+   "primitives": [
+    1107,
+    576
    ]
   },
   "gen:halt_lamp_platform": {
@@ -3816,11 +3836,22 @@
      ]
     }
    }
+  },
+  "lamp/halt-hall": {
+   "layout": "fit",
+   "mount": "ceiling",
+   "variants": {
+    "a": {
+     "parts": [
+      "gen:halt_lamp_hall"
+     ]
+    }
+   }
   }
  },
  "totals": {
-  "triangles": 45081,
-  "geometryBytes": 1446806,
+  "triangles": 45985,
+  "geometryBytes": 1479158,
   "textureGpuBytes": 699050
  }
 }

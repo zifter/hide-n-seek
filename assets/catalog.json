@@ -1222,6 +1222,17 @@
           ]
         }
       }
+    },
+    "lamp/halt-hall": {
+      "layout": "fit",
+      "mount": "ceiling",
+      "variants": {
+        "a": {
+          "parts": [
+            "gen:halt_lamp_hall"
+          ]
+        }
+      }
     }
   }
 }

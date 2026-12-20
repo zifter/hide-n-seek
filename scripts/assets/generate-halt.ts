@@ -525,6 +525,35 @@ function lampCorridor(): GenMesh[] {
   return [b.m, bulb(0.16, 0.07)];
 }
 
+/**
+ * Waiting hall: a brass station gasolier (owner decision, add-halt-art): a ceiling rose and rod,
+ * a brass ring with four arms and four frosted tulip shades, the bulbs lit. About 0.8 m across.
+ */
+function lampHallStation(): GenMesh[] {
+  const b = new Builder();
+  b.lathe(0, 0, [[0.08, 0.84], [0.06, 0.86], [0.0, 0.87]], 10, PAL.brass, { capBottom: true });
+  b.cylinder(0, 0, 0.36, 0.84, 0.012, 0.012, 6, PAL.brass, 1, false);
+  b.lathe(0, 0, [[0.03, 0.3], [0.06, 0.34], [0.04, 0.38]], 10, PAL.brass);
+  const glow = new Builder();
+  for (let k = 0; k < 4; k++) {
+    const a = (k / 4) * Math.PI * 2;
+    const x = Math.sin(a) * 0.32;
+    const z = Math.cos(a) * 0.32;
+    b.rod([Math.sin(a) * 0.05, 0.34, Math.cos(a) * 0.05], [x, 0.3, z], 0.01, 0.01, 5, PAL.brass);
+    b.rod([x, 0.3, z], [x, 0.22, z], 0.012, 0.012, 5, PAL.brass);
+    // Frosted tulip shade, open at the bottom, around the bulb.
+    b.lathe(x, z, [[0.03, 0.22], [0.07, 0.18], [0.09, 0.1], [0.1, 0.06]], 10, 0xf1ead6, { capTop: true, capBottom: false });
+    glow.ball([x, 0.1, z], [0.045, 0.05, 0.045], 0xfff1c4, 8, 5);
+  }
+  // A brass ring joining the arms.
+  for (let k = 0; k < 12; k++) {
+    const a0 = (k / 12) * Math.PI * 2;
+    const a1 = ((k + 1) / 12) * Math.PI * 2;
+    b.rod([Math.sin(a0) * 0.2, 0.32, Math.cos(a0) * 0.2], [Math.sin(a1) * 0.2, 0.32, Math.cos(a1) * 0.2], 0.008, 0.008, 4, PAL.brass, false);
+  }
+  return [b.m, { ...glow.m, emissive: true }];
+}
+
 // ---- Soft decor (on walls and on surfaces, below the step height) ------------------------------
 
 /** Timetable board (on the wall above the shelf): a framed enamel board with lines. 1.4 x 0.8 x 0.04. */
@@ -608,6 +637,7 @@ export const HALT_GENERATED: Record<string, () => GenMesh[]> = {
   "gen:halt_lamp_ticket": lampTicket,
   "gen:halt_lamp_cafe": lampCafe,
   "gen:halt_lamp_corridor": lampCorridor,
+  "gen:halt_lamp_hall": lampHallStation,
   "gen:halt_timetable_board": timetableBoard,
   "gen:halt_enamel_sign": enamelSign,
   "gen:halt_clock": stationClock,
