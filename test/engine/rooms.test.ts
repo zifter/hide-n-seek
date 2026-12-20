@@ -244,7 +244,7 @@ describe("rounds (spec round-lifecycle)", () => {
     h.budget = 1;
     drain(e);
     e.message(seeker.id, { t: "swing", yaw: Math.PI / 2 }, t + 500);
-    expect(sent(e, "c1")).toContainEqual({ t: "swing", id: seeker.id, yaw: Math.PI / 2 });
+    expect(sent(e, "c1")).toContainEqual(expect.objectContaining({ t: "swing", id: seeker.id, yaw: Math.PI / 2 }));
     e.message(h.id, { t: "move", pos: [7.2, 0, 8], yaw: 0, air: false }, t + 550);
     e.message(h.id, { t: "move", pos: [7.7, 0, 8], yaw: 0, air: false }, t + 640);
     expect(h.pos[0]).toBe(7.7);

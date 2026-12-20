@@ -14,7 +14,7 @@ import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Scene } from "@babylonjs/core/scene";
 import { BODY } from "../../shared/constants";
 import type { Vec3 } from "../../shared/geom";
-import { CATCH_CLIP_MS, instantiateCharacter, loadCharacter, locomotion, type CharacterInstance } from "./characters";
+import { instantiateCharacter, loadCharacter, locomotion, type CharacterInstance } from "./characters";
 import type { Lighting } from "./lights";
 
 export type AvatarKind = "mouse" | "cat";
@@ -24,8 +24,8 @@ export interface Avatar {
   readonly root: TransformNode;
   /** Feet position and facing; `speed` in m/s drives the walk bob. */
   setPose(pos: Vec3, yaw: number, speed: number, airborne: boolean): void;
-  /** Plays the net swing (cat only). */
-  swing(): void;
+  /** Plays the net swing (cat only), `offsetMs` after its start. */
+  swing(offsetMs?: number): void;
   /** Plays the caught reaction (mouse only). */
   caught(): void;
   setVisible(on: boolean): void;
@@ -147,7 +147,8 @@ export function createAvatar(scene: Scene, kind: AvatarKind, color: number, ligh
   let visible = true;
   /** The accepted GLB character once loaded (the placeholder until then). */
   let model: CharacterInstance | null = null;
-  let actionUntil = 0;
+  /** A swing that started before the GLB arrived (performance time of its start). */
+  let pendingSwingAt: number | null = null;
   let lastSpeed = 0;
   let lastAir = false;
   const setCasting = (meshes: readonly AbstractMesh[], on: boolean) => {
@@ -176,6 +177,12 @@ export function createAvatar(scene: Scene, kind: AvatarKind, color: number, ligh
       parts.length = 0;
       net = null;
       model.play(locomotion(lastSpeed, lastAir, kind));
+      // A swing in progress carries over to the model at the right point of the clip.
+      if (pendingSwingAt !== null && kind === "cat") {
+        const offset = performance.now() - pendingSwingAt;
+        if (offset < model.durationMs("catch")) model.action("catch", offset);
+      }
+      pendingSwingAt = null;
       root.setEnabled(visible);
     });
   }
@@ -191,10 +198,8 @@ export function createAvatar(scene: Scene, kind: AvatarKind, color: number, ligh
       root.position.set(pos[0], pos[1], pos[2]);
       root.rotation.y = yaw;
       if (model) {
-        if (now >= actionUntil) {
-          const clip = locomotion(speed, airborne, kind);
-          model.play(clip, clip === "walk" || clip === "run" ? Math.max(0.6, Math.min(1.6, speed / (clip === "run" ? 3 : 1.6))) : 1);
-        }
+        const clip = locomotion(speed, airborne, kind);
+        model.play(clip, clip === "walk" || clip === "run" ? Math.max(0.6, Math.min(1.6, speed / (clip === "run" ? 3 : 1.6))) : 1);
         return;
       }
       bob += dt * speed * (kind === "mouse" ? 9 : 5);
@@ -206,18 +211,14 @@ export function createAvatar(scene: Scene, kind: AvatarKind, color: number, ligh
         if (k >= 1) swingT = -1;
       }
     },
-    swing() {
-      swingT = 0;
-      if (model && kind === "cat") {
-        model.play("catch");
-        actionUntil = performance.now() + CATCH_CLIP_MS;
-      }
+    swing(offsetMs = 0) {
+      swingT = offsetMs / 1000;
+      if (kind !== "cat") return;
+      if (model) model.action("catch", offsetMs);
+      else pendingSwingAt = performance.now() - offsetMs;
     },
     caught() {
-      if (model && kind === "mouse") {
-        model.play("caught");
-        actionUntil = performance.now() + 1600;
-      }
+      if (model && kind === "mouse") model.action("caught");
     },
     setVisible(on) {
       visible = on;

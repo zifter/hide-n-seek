@@ -699,7 +699,7 @@ export class RoomEngine {
     p.yaw = yaw;
     p.swing = { at: now + NET.windUpMs };
     p.nextSwingAt = now + NET.missCooldownMs;
-    this.out.push({ to: "all", msg: { t: "swing", id: p.id, yaw } });
+    this.out.push({ to: "all", msg: { t: "swing", id: p.id, yaw, at: now } });
   }
 
   private resolveSwing(p: Player, at: number): void {

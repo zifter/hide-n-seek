@@ -165,14 +165,21 @@ export class GameSession {
         for (const s of m.states) this.remote(s.id)?.track.push(m.now, s.pos, s.yaw, s.air);
         return;
       }
-      case "swing":
-        if (m.id !== this.me) this.remotes.get(m.id)?.avatar.swing();
+      case "swing": {
+        if (m.id === this.me) return;
+        // The remote cat is drawn INTERP_DELAY_MS in the past: play the swing on that clock.
+        const offset = this.clock.now() - INTERP_DELAY_MS - m.at;
+        const id = m.id;
+        if (offset >= 0) this.remotes.get(id)?.avatar.swing(offset);
+        else window.setTimeout(() => this.remotes.get(id)?.avatar.swing(0), -offset);
         return;
+      }
       case "catch": {
         const names = m.ids.map((id) => (id === this.me ? t("lobby.you") : displayName(this.room?.players.find((p) => p.id === id))));
         if (m.by === this.me) this.nextSwingAt = this.clock.now() + NET.swingMs;
-        // A caught mouse leaves the living players' view at once.
+        // A caught mouse leaves the living players' view at once; ghosts see it react.
         if (this.myRole() !== "ghost") for (const id of m.ids) this.dropRemote(id);
+        else for (const id of m.ids) this.remotes.get(id)?.avatar.caught();
         if (m.ids.includes(this.me)) this.say(t("notice.caughtYou"));
         // A restricted spectator gets the count only (spec realtime-sync), no names.
         const spectator = this.myRole() === "spectator" || this.myRole() === "none";
