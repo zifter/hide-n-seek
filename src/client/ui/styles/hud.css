@@ -175,3 +175,5 @@
 /* Ghosts see names above every player, through walls (spec ghost-spectators). */
 .name-labels { position: absolute; inset: 0; pointer-events: none; z-index: 9; overflow: hidden; }
 .name-label { position: absolute; left: 0; top: 0; padding: 2px 8px; border-radius: var(--r-sm); background: var(--plate); color: var(--paper); font: 600 var(--fs-13) / 1.3 var(--font); white-space: nowrap; will-change: transform; }
+/* The safe-area insets, read by the floating joystick to stay clear of the edges. */
+.touch { padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }

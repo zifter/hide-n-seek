@@ -5,6 +5,7 @@ import type { ClientMsg, JoinError, RoomView, SoloSettings } from "../shared/pro
 import { DEEP_LINK_PATH, normalizeRoomCode } from "../shared/roomCode";
 import { GameSession } from "./game/session";
 import type { InputSource } from "./input/input";
+import type { TouchInput } from "./input/touch";
 import { createRoom, lookupRoom, type LookupResult } from "./net/api";
 import { storedToken } from "./net/socket";
 import type { Stage } from "./scene/stage";
@@ -29,6 +30,8 @@ export interface AppDeps {
   settings: Settings;
   botsAvailable: boolean;
   touch: boolean;
+  /** Builds the touch layer inside the session root (phones and tablets). */
+  makeTouch?: (root: HTMLElement) => TouchInput;
   /** Resumes the slow look around behind the menus; returns its stop. */
   backdrop(): () => void;
   /** Called when the input sensitivity changes. */
@@ -57,10 +60,18 @@ function apiError(e: string): string {
 export class App {
   session: GameSession | null = null;
   private stopBackdrop: (() => void) | null = null;
-  private sessionRoot = h("div", { class: "session" });
+  private sessionRoot = h("div", { class: "session room" });
+  readonly touchControls: TouchInput | null;
+  /** Touch mode: a phone or tablet, or any device as soon as a finger touches the screen. */
+  touchMode: boolean;
 
   constructor(private readonly d: AppDeps) {
     d.root.append(this.sessionRoot);
+    this.touchControls = d.makeTouch?.(this.sessionRoot) ?? null;
+    this.touchMode = d.touch;
+    window.addEventListener("pointerdown", (e) => {
+      if (e.pointerType === "touch") this.touchMode = true;
+    }, { capture: true });
     // Browser Back (also Android's): close the top overlay, go back a menu, or ask before leaving a
     // round. Every menu step and the room push a history entry, so Back never leaves the site.
     window.addEventListener("popstate", () => this.onBack());
@@ -252,6 +263,7 @@ export class App {
     this.d.router.clear();
     this.push(`/${code}`);
     this.leaveSession();
+    const app = this;
     this.session = new GameSession(
       {
         stage: this.d.stage,
@@ -259,7 +271,10 @@ export class App {
         root: this.sessionRoot,
         input: this.d.input,
         botsAvailable: this.d.botsAvailable,
-        touch: this.d.touch,
+        get touch() {
+          return app.touchMode;
+        },
+        touchControls: this.touchControls,
         leave: () => {
           history.replaceState(null, "", "/");
           this.title();

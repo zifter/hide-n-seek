@@ -13,8 +13,9 @@ export interface Settings {
   reduceMotion: ReduceMotion;
 }
 
-/** Phones and tablets start on Low (spec game-rendering, phone default). */
+/** Phones and tablets: coarse pointer, or `?touch=1` to try the touch controls on a desktop. */
 export function isTouchDevice(): boolean {
+  if (typeof location !== "undefined" && new URLSearchParams(location.search).get("touch") === "1") return true;
   return typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches;
 }
 

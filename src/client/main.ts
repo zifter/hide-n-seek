@@ -7,7 +7,8 @@ import { FLAT } from "../shared/maps/flat";
 import { App } from "./app";
 import { startWalkabout } from "./game/walkabout";
 import type { LocalRole } from "./game/local-player";
-import { DesktopInput } from "./input/input";
+import { DesktopInput, MergedInput, type InputSource } from "./input/input";
+import { TouchInput } from "./input/touch";
 import { createStage } from "./scene/stage";
 import { backdropCamera, createWorld } from "./scene/world";
 import { isTouchDevice, loadSettings } from "./settings";
@@ -42,7 +43,13 @@ let app: App | null = null;
 if (debug.enabled && (walk === "mouse" || walk === "cat" || walk === "ghost")) {
   startWalkabout(stage, world, walk as LocalRole);
 } else {
-  const input = new DesktopInput(canvas, settings.mouseSensitivity, settings.invertY);
+  const desktop = new DesktopInput(canvas, settings.mouseSensitivity, settings.invertY);
+  const touch = isTouchDevice();
+  let touchInput: TouchInput | null = null;
+  // The touch layer is built by the app inside its session root; input reads both.
+  // The touch layer always exists (a tablet may switch to fingers mid-game); it stays hidden until
+  // the device is in touch mode.
+  const input: InputSource = new MergedInput([desktop, { read: () => touchInput!.read(), reset: () => touchInput?.reset(), dispose: () => touchInput?.dispose() }]);
   app = new App({
     stage,
     world,
@@ -51,11 +58,21 @@ if (debug.enabled && (walk === "mouse" || walk === "cat" || walk === "ghost")) {
     input,
     settings,
     botsAvailable: features.bots === true,
-    touch: isTouchDevice(),
+    touch,
+    makeTouch: (root) => {
+      touchInput = new TouchInput(root);
+      touchInput.sensitivity = settings.touchSensitivity;
+      touchInput.invertY = settings.invertY;
+      return touchInput;
+    },
     backdrop: () => backdropCamera(stage),
     onSettings: (s) => {
-      input.sensitivity = s.mouseSensitivity;
-      input.invertY = s.invertY;
+      desktop.sensitivity = s.mouseSensitivity;
+      desktop.invertY = s.invertY;
+      if (touchInput) {
+        touchInput.sensitivity = s.touchSensitivity;
+        touchInput.invertY = s.invertY;
+      }
     },
   });
   await app.route();

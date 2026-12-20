@@ -158,3 +158,4 @@ button.price { min-height: var(--target); padding: 0 var(--s3); font-size: var(-
 #app > :not(.session) { pointer-events: auto; }
 /* Screens built by a host element (join form, solo panel) fill the screen like the others. */
 .screen-host { position: absolute; inset: 0; }
+.session > .touch { pointer-events: auto; }

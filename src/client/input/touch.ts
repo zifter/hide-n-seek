@@ -1,0 +1,297 @@
+// Touch controls (rebuild-on-babylon D4, spec game-ui touch controls per role): an HTML layer in the
+// UI v3 style with Pointer Events and touch-action: none. A floating joystick where the left thumb
+// lands, drag to look with the right thumb, and the role's buttons under the right thumb: the net
+// and jump for the cat, jump for a mouse, up and down for a ghost, and pause for everyone. Every
+// interruption (pointercancel, blur, a hidden page) lets go of everything.
+import type { Role } from "../../shared/protocol";
+import { h } from "../ui/dom";
+import { onLangChange, t, type MessageKey } from "../ui/i18n";
+import { icon, type IconName } from "../ui/icons";
+import { emptyInput, type InputSource, type InputState } from "./input";
+
+type Act = "pause" | "jump" | "net" | "up" | "down";
+
+const BUTTONS: { act: Act; icon: IconName; label: MessageKey; roles: Role[] }[] = [
+  { act: "pause", icon: "pause", label: "touch.pause", roles: ["seeker", "hider", "ghost", "spectator", "none"] },
+  { act: "net", icon: "net", label: "touch.net", roles: ["seeker"] },
+  { act: "jump", icon: "jump", label: "touch.jump", roles: ["seeker", "hider"] },
+  { act: "up", icon: "up", label: "touch.up", roles: ["ghost"] },
+  { act: "down", icon: "down", label: "touch.down", roles: ["ghost"] },
+];
+
+/** How long a click-only (assistive) up or down activation holds, ms. */
+const CLICK_HOLD_MS = 300;
+
+/** Joystick travel radius, px. */
+export const JOY_RADIUS = 52;
+/** Look speed at sensitivity 1, radians per px of finger travel. */
+export const LOOK_RAD_PER_PX = 0.006;
+
+interface Finger {
+  kind: "joy" | "look" | "button";
+  act?: Act;
+  x0: number;
+  y0: number;
+  x: number;
+  y: number;
+}
+
+/** The joystick vector (x right, z forward) for a finger offset, clamped to the unit circle. */
+export function joyVector(dx: number, dy: number, radius = JOY_RADIUS): { x: number; z: number } {
+  const len = Math.hypot(dx, dy);
+  const k = len > radius ? radius / len : 1;
+  // A small dead zone so a resting thumb does not creep.
+  if (len < radius * 0.12) return { x: 0, z: 0 };
+  return { x: (dx * k) / radius, z: (-dy * k) / radius };
+}
+
+export class TouchInput implements InputSource {
+  readonly el: HTMLElement;
+  private fingers = new Map<number, Finger>();
+  private base: HTMLElement;
+  private knob: HTMLElement;
+  private buttons = new Map<Act, HTMLButtonElement>();
+  private role: Role = "none";
+  private yaw = 0;
+  private pitch = 0;
+  private jump = false;
+  private action = false;
+  private off: (() => void)[] = [];
+  /** Up and down held from the keyboard on a focused button, by key. */
+  private held = new Map<string, Act>();
+  /** A click-only up/down activation: held for a short time. */
+  private clickHold: { act: Act; until: number } | null = null;
+  /** Gameplay controls take input (not during the cat's blackout or with the phone upright). */
+  private playable = false;
+  private triedFullscreen = false;
+  sensitivity = 1;
+  invertY = false;
+  /** The pause button. */
+  onPause: (() => void) | null = null;
+
+  constructor(root: HTMLElement) {
+    this.knob = h("div", { class: "joy-knob" });
+    this.base = h("div", { class: "joy-base" }, this.knob);
+    this.el = h("div", { class: "touch", hidden: true, "data-role": "none" }, this.base);
+    for (const b of BUTTONS) {
+      const btn = h("button", { type: "button", class: `tbtn tbtn-${b.act}`, "data-act": b.act, "aria-label": t(b.label) }) as HTMLButtonElement;
+      btn.append(icon(b.icon), h("span", { class: "tlabel", text: t(b.label) }));
+      this.buttons.set(b.act, btn);
+      this.el.append(btn);
+    }
+    root.append(this.el);
+    const on = <K extends keyof HTMLElementEventMap>(target: EventTarget, type: K, f: (e: HTMLElementEventMap[K]) => void) => {
+      target.addEventListener(type, f as EventListener, { passive: false });
+      this.off.push(() => target.removeEventListener(type, f as EventListener));
+    };
+    on(this.el, "pointerdown", (e) => this.down(e));
+    on(this.el, "pointermove", (e) => this.move(e));
+    on(this.el, "pointerup", (e) => {
+      // Fullscreen needs a user activation; a trusted pointerup of a touch is one.
+      if (e.pointerType === "touch" && e.isTrusted) this.goFullscreen();
+      this.up(e);
+    });
+    // A cancelled touch (a system gesture, a call) lets go of everything, not just that finger.
+    on(this.el, "pointercancel", () => this.reset());
+    // Keyboard and assistive activation of the buttons (a click without a pointer, detail 0).
+    on(this.el, "click", (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLButtonElement>(".tbtn");
+      if (!b || e.detail !== 0) return;
+      const act = b.dataset.act as Act;
+      // A click-only up/down (assistive tech) is a short bounded hold.
+      if (act === "up" || act === "down") this.clickHold = { act, until: performance.now() + CLICK_HOLD_MS };
+      else this.tap(act);
+    });
+    on(this.el, "keydown", (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLButtonElement>(".tbtn");
+      if (!b || (e.key !== "Enter" && e.key !== " ")) return;
+      const act = b.dataset.act as Act;
+      if (act === "up" || act === "down") {
+        e.preventDefault();
+        this.held.set(e.key, act);
+      }
+    });
+    // A hold ends with its own key, wherever the focus went, and when focus leaves the layer.
+    on(window, "keyup", (e) => this.held.delete(e.key));
+    on(this.el, "focusout", () => this.held.clear());
+    this.off.push(onLangChange(() => this.relabel()));
+    on(this.el, "contextmenu", (e) => e.preventDefault());
+    on(window, "blur", () => this.reset());
+    const onHidden = () => document.visibilityState === "hidden" && this.reset();
+    document.addEventListener("visibilitychange", onHidden);
+    this.off.push(() => document.removeEventListener("visibilitychange", onHidden));
+  }
+
+  /**
+   * Shows the layer (`visible`: a round is on, not paused) with pause always, and the role's
+   * gameplay controls only while `playable`. Becoming unplayable lets go of everything.
+   */
+  setRole(role: Role, visible: boolean, playable = visible): void {
+    if (this.playable && !playable) this.reset();
+    if (role !== this.role) this.reset();
+    this.role = role;
+    this.playable = playable;
+    this.el.dataset.role = role;
+    this.el.hidden = !visible;
+    for (const b of BUTTONS) this.buttons.get(b.act)!.hidden = b.act === "pause" ? false : !playable || !b.roles.includes(role);
+    this.base.hidden = !playable || !(role === "seeker" || role === "hider" || role === "ghost");
+    if (!visible) this.reset();
+  }
+
+  private relabel(): void {
+    for (const b of BUTTONS) {
+      const btn = this.buttons.get(b.act)!;
+      btn.setAttribute("aria-label", t(b.label));
+      btn.querySelector(".tlabel")!.textContent = t(b.label);
+    }
+  }
+
+  private tap(act: Act): void {
+    if (act === "pause") return this.onPause?.();
+    if (!this.playable) return;
+    if (act === "jump") this.jump = true;
+    if (act === "net") this.action = true;
+  }
+
+  /** On a phone, the first touch of a round asks for fullscreen and landscape (spec player-controls). */
+  private goFullscreen(): void {
+    if (this.triedFullscreen) return;
+    const el = document.documentElement as HTMLElement & { requestFullscreen?: () => Promise<void> };
+    const lock = () => (screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> } | undefined)?.lock?.("landscape");
+    const full = document.fullscreenElement ? Promise.resolve() : typeof el.requestFullscreen === "function" ? el.requestFullscreen() : Promise.reject(new Error("no fullscreen"));
+    full
+      .then(lock)
+      .then(() => (this.triedFullscreen = true))
+      .catch(() => {
+        // Refused or unsupported: the rotate hint stays, and the next tap of the round tries again.
+      });
+  }
+
+  /** Cooldown shown on the net button: 0 ready … 1 just swung. */
+  setNetCooldown(f: number): void {
+    const b = this.buttons.get("net")!;
+    b.style.setProperty("--progress", String(1 - Math.max(0, Math.min(1, f))));
+    b.classList.toggle("disabled", f > 0);
+  }
+
+  private down(e: PointerEvent): void {
+    e.preventDefault();
+    const target = (e.target as HTMLElement).closest<HTMLButtonElement>(".tbtn");
+    try {
+      this.el.setPointerCapture(e.pointerId);
+    } catch {
+      // A pointer the browser no longer tracks: the finger still counts until it lifts.
+    }
+    if (target && !target.hidden) {
+      const act = target.dataset.act as Act;
+      this.fingers.set(e.pointerId, { kind: "button", act, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY });
+      target.classList.add("pressed");
+      this.tap(act);
+      return;
+    }
+    if (!this.playable) return;
+    const left = e.clientX < this.el.clientWidth / 2;
+    const moving = this.role === "seeker" || this.role === "hider" || this.role === "ghost";
+    if (left && moving && ![...this.fingers.values()].some((f) => f.kind === "joy")) {
+      this.fingers.set(e.pointerId, { kind: "joy", x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY });
+      // The base is drawn under the thumb but kept inside the safe area and below the HUD; the
+      // neutral point stays where the thumb landed, so clamping never moves the player.
+      const r = this.el.getBoundingClientRect();
+      const cs = getComputedStyle(this.el);
+      const safeL = parseFloat(cs.paddingLeft) || 0;
+      const safeB = parseFloat(cs.paddingBottom) || 0;
+      const x = Math.max(safeL + 8, Math.min(r.width / 2 - 120, e.clientX - r.left - 60));
+      const y = Math.max(96, Math.min(r.height - safeB - 128, e.clientY - r.top - 60));
+      this.base.classList.add("active");
+      this.base.style.left = `${x}px`;
+      this.base.style.top = `${y}px`;
+      this.base.style.bottom = "auto";
+      this.knob.style.transform = "";
+      return;
+    }
+    this.fingers.set(e.pointerId, { kind: "look", x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY });
+  }
+
+  private move(e: PointerEvent): void {
+    const f = this.fingers.get(e.pointerId);
+    if (!f) return;
+    e.preventDefault();
+    if (f.kind === "look") {
+      const k = LOOK_RAD_PER_PX * this.sensitivity;
+      this.yaw += (e.clientX - f.x) * k;
+      this.pitch += (e.clientY - f.y) * k * (this.invertY ? -1 : 1);
+    }
+    f.x = e.clientX;
+    f.y = e.clientY;
+    if (f.kind === "joy") {
+      const v = joyVector(f.x - f.x0, f.y - f.y0);
+      this.knob.style.transform = `translate(${(v.x * JOY_RADIUS).toFixed(1)}px, ${(-v.z * JOY_RADIUS).toFixed(1)}px)`;
+    }
+  }
+
+  private up(e: PointerEvent): void {
+    const f = this.fingers.get(e.pointerId);
+    if (!f) return;
+    this.fingers.delete(e.pointerId);
+    if (f.kind === "button" && f.act) this.buttons.get(f.act)?.classList.remove("pressed");
+    if (f.kind === "joy") this.releaseJoy();
+  }
+
+  private releaseJoy(): void {
+    this.base.classList.remove("active");
+    this.base.style.left = "";
+    this.base.style.top = "";
+    this.base.style.bottom = "";
+    this.knob.style.transform = "";
+  }
+
+  read(): InputState {
+    const s = emptyInput();
+    if (!this.playable) {
+      this.yaw = this.pitch = 0;
+      this.jump = this.action = false;
+      return s;
+    }
+    const held = new Set(this.held.values());
+    if (this.clickHold && performance.now() < this.clickHold.until) held.add(this.clickHold.act);
+    if (held.has("up")) s.up = true;
+    if (held.has("down")) s.down = true;
+    for (const f of this.fingers.values()) {
+      if (f.kind === "joy") {
+        const v = joyVector(f.x - f.x0, f.y - f.y0);
+        s.moveX = v.x;
+        s.moveZ = v.z;
+      } else if (f.kind === "button") {
+        if (f.act === "up") s.up = true;
+        if (f.act === "down") s.down = true;
+      }
+    }
+    s.lookYaw = this.yaw;
+    s.lookPitch = this.pitch;
+    s.jump = this.jump;
+    s.action = this.action;
+    this.yaw = this.pitch = 0;
+    this.jump = this.action = false;
+    return s;
+  }
+
+  /** A new round: the next touch may ask for fullscreen again. */
+  newRound(): void {
+    this.triedFullscreen = false;
+  }
+
+  reset(): void {
+    this.fingers.clear();
+    this.held.clear();
+    this.clickHold = null;
+    this.yaw = this.pitch = 0;
+    this.jump = this.action = false;
+    for (const b of this.buttons.values()) b.classList.remove("pressed");
+    this.releaseJoy();
+  }
+
+  dispose(): void {
+    for (const f of this.off) f();
+    this.el.remove();
+  }
+}
