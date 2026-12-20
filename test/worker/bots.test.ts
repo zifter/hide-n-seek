@@ -262,3 +262,62 @@ describe("bots in rooms with friends over sockets (add-solo-bots 3.1, 6.1)", () 
     host.ws.close();
   });
 });
+
+describe("a fresh Room restart keeps valid bots (review of default-grandma-house at 85c0b89)", () => {
+  /** Restarts the room as a new Durable Object instance on the same storage, after `ms` of downtime. */
+  async function restart(code: string, ms: number, prep?: (st: DurableObjectState) => Promise<void>) {
+    return inRoom(code, async (r, st) => {
+      if (prep) await prep(st);
+      await st.storage.delete("ckpt"); // no usable checkpoint: a cold restart
+      T += ms;
+      const Fresh = r.constructor as new (s: DurableObjectState, e: Env) => Room;
+      const fresh = new Fresh(st, env as unknown as Env);
+      for (let i = 0; i < 200 && !fresh.engine.state; i++) await new Promise((res) => setTimeout(res, 5));
+      await (fresh as unknown as { commit(now: number): Promise<void> }).commit(T);
+      return fresh;
+    });
+  }
+
+  it("host + three bots in hiding, no sockets, no checkpoint: the round ends cold, all bots stay, the next round starts", async () => {
+    const { code, c, me } = await soloRoom("seeker", 3);
+    await c.wait("phase");
+    c.ws.close();
+    for (let i = 0; i < 100 && (await inRoom(code, (r) => r.engine.state!.players.find((p) => !p.bot)!.connected)); i++) await new Promise((res) => setTimeout(res, 10));
+    const after = await restart(code, 5_000).then(() =>
+      inRoom(code, async (_r, st) => {
+        const s = (await st.storage.get<import("../../src/shared/state").RoomState>("state"))!;
+        return { phase: s.phase, outcome: s.results?.outcome, players: s.players.length, bots: s.players.filter((p) => p.bot).length };
+      }),
+    );
+    expect(after).toEqual({ phase: "results", outcome: "cold", players: 4, bots: 3 });
+    // The host comes back and starts the next round with the same bots.
+    const back = await inRoom(code, async (_r, st) => {
+      const Fresh = _r.constructor as new (s: DurableObjectState, e: Env) => Room;
+      const fresh = new Fresh(st, env as unknown as Env);
+      for (let i = 0; i < 200 && !fresh.engine.state; i++) await new Promise((res) => setTimeout(res, 5));
+      const tok = fresh.engine.state!.players.find((p) => p.id === me)!.tokenHash;
+      expect(fresh.engine.rejoin(T, tok).ok).toBe(true);
+      fresh.engine.handle(T, me, { v: 2, t: "nextRound" });
+      return { phase: fresh.engine.state!.phase, bots: fresh.engine.state!.players.filter((p) => p.bot).length, enabled: fresh.engine.botsEnabled };
+    });
+    expect(back).toEqual({ phase: "hiding", bots: 3, enabled: true });
+  });
+
+  it("a reserved bot still leaves at a cold restart, the others stay", async () => {
+    const { code, c, me } = await soloRoom("seeker", 9);
+    await c.wait("phase");
+    const waiter = await connect(code);
+    waiter.send({ t: "join", name: "Waiter", color: 1 });
+    await waiter.wait("welcome");
+    const reserved = await inRoom(code, (r) => r.engine.state!.players.find((p) => p.bot?.reservedBy)!.id);
+    c.ws.close();
+    waiter.ws.close();
+    for (let i = 0; i < 100 && (await inRoom(code, (r) => r.engine.state!.players.some((p) => !p.bot && p.connected))); i++) await new Promise((res) => setTimeout(res, 10));
+    await restart(code, 5_000);
+    const s = await inRoom(code, async (_r, st) => (await st.storage.get<import("../../src/shared/state").RoomState>("state"))!);
+    expect(s.results?.outcome).toBe("cold");
+    expect(s.players.some((p) => p.id === reserved)).toBe(false);
+    expect(s.players.filter((p) => p.bot)).toHaveLength(8);
+    expect(s.players.some((p) => p.id === me)).toBe(true);
+  });
+});

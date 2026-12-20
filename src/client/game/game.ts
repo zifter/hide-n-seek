@@ -842,13 +842,16 @@ export class Game {
       this.myAvatar.animateFlaw(serverNow);
     }
 
-    if (this.photo || role === "spectator" || mode !== "none" || this.isPlaying()) this.endOverview();
+    // The cutaway only for the lobby and results backdrop, never under the round's final playback
+    // (its clipping would hide an upper-floor replay).
+    const overview = !this.photo && !this.playback && role !== "spectator" && mode === "none" && !this.isPlaying();
+    if (!overview) this.endOverview();
     if (this.photo) {
       // Dev-only fixed camera for style screenshots (window.__nooks; never set in production).
       this.camera.position.set(...this.photo.pos);
       this.camera.lookAt(...this.photo.target);
     } else if (role === "spectator") this.spectatorCamera();
-    else if (mode === "none" && !this.isPlaying()) this.overviewCamera(now);
+    else if (overview) this.overviewCamera(now);
     else placeCamera(this.camera, role === "hider" ? "third" : role === "ghost" ? "free" : "first", pos, this.me.yaw, this.me.pitch, role === "seeker", this.map.boxes);
 
     const prankMs = role === "ghost" ? now - this.prankAt : -1;
@@ -995,15 +998,16 @@ export class Game {
     const shot = overviewShot(def, (this.levelTier as TierId) ?? "S", now, this.camera.fov, this.camera.aspect);
     this.camera.position.set(...shot.pos);
     this.camera.lookAt(...shot.target);
-    this.overviewClip.constant = shot.cutY;
-    this.renderer.clippingPlanes = [this.overviewClip];
-    // The shot is 10-20 m out: the room fog would grey it out, so it is set aside while it runs.
+    // The shot is 10-20 m out: the room fog would grey it out, so it is set aside while it runs
+    // (a new scene, after a re-dress, sets its own aside; the clipping is set after that).
     const scene = this.parts.scene;
     if (this.overviewFog?.scene !== scene) {
       this.endOverview();
       this.overviewFog = { scene, fog: scene.fog };
       scene.fog = null;
     }
+    this.overviewClip.constant = shot.cutY;
+    this.renderer.clippingPlanes = [this.overviewClip];
   }
 
   /** Leaves the establishing view: no clipping, the room fog back. */

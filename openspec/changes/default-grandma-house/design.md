@@ -40,14 +40,19 @@ the placeholders for the stats overlay.
 
 ### D4. Bots on the default house
 The bot level is the default house. `checkBotLevel(level)` checks the level the room plays and
-caches per level. The Room itself runs the check for its own level at creation and at every load,
+caches per level. The Room itself runs the check for its own level at creation and at every load
+(before it wakes the stored state, since waking may end a round, and a round end removes every bot
+while bots are off),
 and allows bots only when `BOTS_ENABLED` is on and the check passes, so a room with friends on a
 level whose stamp does not match keeps its level for humans but never adds or runs bots.
 
 ### D5. Lobby establishing view
 The lobby and results screens show a dollhouse cutaway of the room's level: the camera circles high
 above one open floor at a time, everything above that floor's ceiling is clipped away, and tiers
-with more than one storey take turns between their floors. The old view stood in the middle of the
+with more than one storey take turns between their floors. The room view carries the tier to draw outside a round
+too: in the lobby the tier the next round would get with the players connected now, on the results
+screen the finished round's tier (kept in the results). The cutaway never runs under the round's
+final playback. The old view stood in the middle of the
 level's bounds at eye height, which on the house is inside a wall.
 
 ## Risks / Trade-offs

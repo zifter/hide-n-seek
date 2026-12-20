@@ -47,13 +47,35 @@ describe("production rooms play grandma's house (default-grandma-house)", () => 
     for (const p of ps) p.c.ws.close();
   });
 
-  it("six players get tier M", async () => {
+  it("six players: the lobby previews tier M, the round plays M, and the results keep M (lobby backdrop D5)", async () => {
     const { code, hostTicket } = await prodRoom();
     const ps = await players(code, hostTicket, 6);
+    const waitFor = async (pred: () => boolean) => {
+      for (let i = 0; i < 300 && !pred(); i++) await new Promise((r) => setTimeout(r, 5));
+    };
+    await waitFor(() => ps[2]!.c.last("roomState")?.room.players.length === 6);
+    expect(ps[2]!.c.last("roomState")!.room).toMatchObject({ phase: "lobby", level: "grandma-house", tier: "M" });
     ps[0]!.c.send({ t: "start" });
-    for (let i = 0; i < 200 && ps[2]!.c.last("roomState")?.room.phase !== "hiding"; i++) await new Promise((r) => setTimeout(r, 5));
-    const rs = ps[2]!.c.last("roomState")!;
-    expect(rs.room).toMatchObject({ level: "grandma-house", tier: "M" });
+    await waitFor(() => ps[2]!.c.last("roomState")?.room.phase === "hiding");
+    expect(ps[2]!.c.last("roomState")!.room).toMatchObject({ level: "grandma-house", tier: "M" });
+    // End the round at its deadlines (the clock is the test's), then look at the results view.
+    const stub = env.ROOMS.get(env.ROOMS.idFromName(code));
+    await runInDurableObject(stub, async (r: Room) => {
+      for (let i = 0; i < 3 && (r.engine.state!.phase === "hiding" || r.engine.state!.phase === "seeking"); i++) {
+        r.engine.alarm(r.engine.state!.phaseEndsAt!);
+        await r.commit(r.engine.state!.results?.endedAt ?? r.engine.state!.phaseEndsAt ?? 0);
+      }
+    });
+    await waitFor(() => ps[2]!.c.last("roomState")?.room.phase === "results");
+    expect(ps[2]!.c.last("roomState")!.room).toMatchObject({ phase: "results", tier: "M" });
+    for (const p of ps) p.c.ws.close();
+  });
+
+  it("three players preview tier S in the lobby", async () => {
+    const { code, hostTicket } = await prodRoom();
+    const ps = await players(code, hostTicket, 3);
+    for (let i = 0; i < 300 && ps[0]!.c.last("roomState")?.room.players.length !== 3; i++) await new Promise((r) => setTimeout(r, 5));
+    expect(ps[0]!.c.last("roomState")!.room.tier).toBe("S");
     for (const p of ps) p.c.ws.close();
   });
 

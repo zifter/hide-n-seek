@@ -91,11 +91,13 @@ export class Room extends DurableObject<Env> {
       const a = ws.deserializeAttachment() as Attachment | null;
       if (a?.playerId) live.set(a.playerId, { epoch: a.epoch, ...(a.pos ? { pos: a.pos, at: a.at ?? 0, yaw: a.yaw ?? 0, posture: a.posture ?? 0 } : {}) });
     }
+    // The bot gate for the stored level first: wake may end a round (a cold abort, a deadline
+    // crossed while the object slept), and a round end removes every bot while bots are off.
+    await this.gateBots(state.level);
     this.engine.wake(structuredClone(state), ckpt, live, now);
     // A room stored before default-grandma-house has no level: it adopts the house now (a running
     // round ends as interrupted first), written at the commit below.
-    this.engine.adoptDefaultLevel(now);
-    await this.gateBots();
+    if (this.engine.adoptDefaultLevel(now)) await this.gateBots();
     if (ckpt && this.engine.state?.round && ckpt.roundId === this.engine.state.round.id) this.lastCkptAt = ckpt.at;
     await this.commit(now);
   }
@@ -105,8 +107,7 @@ export class Room extends DurableObject<Env> {
    * contract (stamp and structural checks), checked at creation and at every load (D4; review of
    * default-grandma-house: friend rooms got a valid level id without the check).
    */
-  private async gateBots(): Promise<void> {
-    const level = this.engine.state?.level;
+  private async gateBots(level: string | undefined = this.engine.state?.level): Promise<void> {
     this.engine.botsEnabled = this.env.BOTS_ENABLED === "1" && !!level && (await checkBotLevel(level)).ok;
   }
 
