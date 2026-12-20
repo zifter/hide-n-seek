@@ -31,6 +31,11 @@ export interface JoinRequest {
 }
 
 export const BACKOFF_MS = [500, 1000, 2000, 4000, 8000];
+
+/** The join message, with the page's build (build-version-refresh); the first join and its retries alike. */
+export function joinMessage(join: JoinRequest, ticket: string | null): string {
+  return JSON.stringify({ v: PROTOCOL_VERSION, t: "join", ...join, ...(ticket ? { ticket } : {}), build: BUILD } satisfies ClientMsg);
+}
 const OPEN = 1;
 
 export class GameSocket {
@@ -72,8 +77,7 @@ export class GameSocket {
     this.pendingJoin = join;
     this.stopped = false;
     if (this.ws && this.ws.readyState === OPEN && !this.session.token(this.code)) {
-      const ticket = this.session.ticket(this.code);
-      this.ws.send(JSON.stringify({ v: PROTOCOL_VERSION, t: "join", ...join, ...(ticket ? { ticket } : {}) } satisfies ClientMsg));
+      this.ws.send(joinMessage(join, this.session.ticket(this.code)));
     } else if (!this.ws) {
       this.open();
     }
@@ -108,10 +112,7 @@ export class GameSocket {
       const token = this.session.token(this.code);
       // The page's build goes with every join and rejoin (build-version-refresh).
       if (token) ws.send(JSON.stringify({ v: PROTOCOL_VERSION, t: "rejoin", token, build: BUILD } satisfies ClientMsg));
-      else if (this.pendingJoin) {
-        const ticket = this.session.ticket(this.code);
-        ws.send(JSON.stringify({ v: PROTOCOL_VERSION, t: "join", ...this.pendingJoin, ...(ticket ? { ticket } : {}), build: BUILD } satisfies ClientMsg));
-      }
+      else if (this.pendingJoin) ws.send(joinMessage(this.pendingJoin, this.session.ticket(this.code)));
     };
     ws.onmessage = (ev) => {
       if (this.ws !== ws || typeof ev.data !== "string") return;

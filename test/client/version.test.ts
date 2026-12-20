@@ -1,19 +1,30 @@
 // build-version-refresh: a returning player gets the new build, never mid-round, never in a loop.
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { isSafePhase, VersionWatch } from "../../src/client/net/version";
+import { guardedSessionStore, isSafePhase, VersionWatch, type GuardedStore } from "../../src/client/net/version";
 import { isOtherBuild } from "../../src/shared/build";
 
-function watch(build = "aaaaaaa") {
+/** A fake guarded store: `persistent` false or `failWrites` makes every write fail. */
+function store(opts: { persistent?: boolean; failWrites?: boolean } = {}) {
   const m = new Map<string, string>();
+  const g: GuardedStore = {
+    persistent: opts.persistent ?? true,
+    getItem: (k) => m.get(k) ?? null,
+    setItem: (k, v) => void g.set(k, v),
+    removeItem: (k) => void m.delete(k),
+    set: (k, v) => {
+      if (!g.persistent || opts.failWrites) return false;
+      m.set(k, v);
+      return true;
+    },
+  };
+  return { g, m };
+}
+
+function watch(build = "aaaaaaa", s = store()) {
   const log: string[] = [];
-  const w = new VersionWatch({
-    build,
-    reload: () => log.push("reload"),
-    prompt: (b) => log.push(b ? `prompt:${b}` : "prompt:off"),
-    store: { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v) },
-  });
-  return { w, log, m };
+  const w = new VersionWatch({ build, reload: () => log.push("reload"), prompt: (b) => log.push(b ? `prompt:${b}` : "prompt:off"), store: s.g });
+  return { w, log, m: s.m };
 }
 
 describe("version watch (build-version-refresh)", () => {
@@ -24,17 +35,45 @@ describe("version watch (build-version-refresh)", () => {
     expect(w.pending).toBeNull();
   });
 
-  it("another build on the title, in the lobby or on results: reloads once", () => {
-    const { w, log } = watch();
+  it("another build on the title, in the lobby or on results: reloads once, remembering the attempt", () => {
+    const { w, log, m } = watch();
     w.server("bbbbbbb", true);
     expect(log).toEqual(["reload"]);
+    expect(JSON.parse(m.get("nooks:reloadAttempts")!)).toEqual(["bbbbbbb"]);
   });
 
   it("after a reload that still got the old page (stale copy), it asks instead of looping", () => {
     const { w, log, m } = watch();
-    m.set("nooks:reloadedFor", "bbbbbbb"); // this tab reloaded for bbbbbbb already
+    m.set("nooks:reloadAttempts", JSON.stringify(["bbbbbbb"]));
     w.server("bbbbbbb", true);
     expect(log).toEqual(["prompt:bbbbbbb"]);
+  });
+
+  it("a stale page never auto-reloads B, C, B in turn: one attempt per build, at most two until a match", () => {
+    const s = store();
+    const a = watch("aaaaaaa", s);
+    a.w.server("bbbbbbb", true); // reload 1 (still aaaaaaa: stale)
+    const b = watch("aaaaaaa", s);
+    b.w.server("ccccccc", true); // reload 2
+    const c = watch("aaaaaaa", s);
+    c.w.server("bbbbbbb", true); // B again: asks
+    const d = watch("aaaaaaa", s);
+    d.w.server("ddddddd", true); // a new build but the cap is reached: asks
+    expect([a.log, b.log, c.log, d.log]).toEqual([["reload"], ["reload"], ["prompt:bbbbbbb"], ["prompt:ddddddd"]]);
+    // The page finally runs the server's build: the series ends, and a later deploy reloads again.
+    const e = watch("ddddddd", s);
+    e.w.server("ddddddd", true);
+    expect(JSON.parse(s.m.get("nooks:reloadAttempts")!)).toEqual([]);
+    e.w.server("eeeeeee", true);
+    expect(e.log.at(-1)).toBe("reload");
+  });
+
+  it("storage that cannot persist (denied, full, failing later): it asks, never reloads", () => {
+    for (const s of [store({ persistent: false }), store({ failWrites: true })]) {
+      const { w, log } = watch("aaaaaaa", s);
+      w.server("bbbbbbb", true);
+      expect(log).toEqual(["prompt:bbbbbbb"]);
+    }
   });
 
   it("mid-round it never reloads: it prompts, and reloads when the round is over", () => {
@@ -47,12 +86,11 @@ describe("version watch (build-version-refresh)", () => {
     expect(log.at(-1)).toBe("reload");
   });
 
-  it("the prompt's button reloads now and remembers the build", () => {
-    const { w, log, m } = watch();
+  it("the prompt's button reloads now", () => {
+    const { w, log } = watch();
     w.server("bbbbbbb", false);
     w.reloadNow();
     expect(log.at(-1)).toBe("reload");
-    expect(m.get("nooks:reloadedFor")).toBe("bbbbbbb");
   });
 
   it("dev builds never count as different; phases", () => {
@@ -65,6 +103,48 @@ describe("version watch (build-version-refresh)", () => {
     expect(log).toEqual(["prompt:off"]);
     expect(["lobby", "results", null, undefined].every(isSafePhase)).toBe(true);
     expect(["hiding", "seeking"].some(isSafePhase)).toBe(false);
+  });
+});
+
+describe("guarded session storage (build-version-refresh)", () => {
+  const fake = (o: { throwSet?: boolean; throwGet?: boolean } = {}) => {
+    const m = new Map<string, string>();
+    return {
+      getItem: (k: string) => {
+        if (o.throwGet) throw new Error("denied");
+        return m.get(k) ?? null;
+      },
+      setItem: (k: string, v: string) => {
+        if (o.throwSet) throw new DOMException("full", "QuotaExceededError");
+        m.set(k, v);
+      },
+      removeItem: (k: string) => void m.delete(k),
+      m,
+    };
+  };
+  it("a working storage persists", () => {
+    const st = fake();
+    const g = guardedSessionStore(() => st as unknown as Storage);
+    expect(g.persistent).toBe(true);
+    expect(g.set("k", "v")).toBe(true);
+    expect(st.m.get("k")).toBe("v");
+  });
+  it("writes rejected (QuotaExceededError) or the getter denied: not persistent, nothing throws, memory works", () => {
+    for (const make of [() => fake({ throwSet: true }) as unknown as Storage, () => fake({ throwGet: true }) as unknown as Storage, (): Storage => { throw new Error("SecurityError"); }]) {
+      const g = guardedSessionStore(make);
+      expect(g.persistent).toBe(false);
+      expect(g.set("k", "v")).toBe(false);
+      expect(g.getItem("k")).toBe("v");
+    }
+  });
+  it("a write that fails later turns persistence off", () => {
+    const st = fake();
+    const g = guardedSessionStore(() => st as unknown as Storage);
+    (st as unknown as { setItem: () => void }).setItem = () => {
+      throw new DOMException("full", "QuotaExceededError");
+    };
+    expect(g.set("k", "v")).toBe(false);
+    expect(g.persistent).toBe(false);
   });
 });
 

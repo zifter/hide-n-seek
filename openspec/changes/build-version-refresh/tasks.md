@@ -6,9 +6,9 @@
 
 ## 2. Reload
 
-- [x] 2.1 `VersionWatch`: reload once at a safe moment, prompt mid-round and reload when safe, loop guard, `dev` never differs; verify unit tests
-- [x] 2.2 Rejoin after a reload in the lobby and mid-round keeps the player and seat; verify DO tests over real sockets
-- [x] 2.3 Build label outside rounds; the prompt in both languages; verify the i18n key test and a manual check
+- [x] 2.1 `VersionWatch`: reload once at a safe moment, prompt mid-round and reload when safe, loop guard (one attempt per build, at most two until a match, prompt when storage cannot persist), `dev` never differs; verify unit tests and App tests (a delayed title answer after entering a room, the title as a safe moment, writes rejected, the storage getter denied)
+- [x] 2.2 Rejoin after a reload in the lobby and mid-round keeps the player and seat; verify DO tests over real sockets (mid-round: the seed equals the position the server last accepted, same role and round)
+- [x] 2.3 Build label outside rounds; the prompt in both languages, placed under the timer; join retries carry the build too; verify the i18n key test, a socket test of the retry payload, and screenshots at 844x390 and 1280x720 in both languages
 
 ## 3. Caching
 

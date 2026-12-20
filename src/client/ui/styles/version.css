@@ -9,10 +9,13 @@
   pointer-events: none;
   user-select: none;
 }
+/* Under the round timer and its phase line (hud.css .hud-tc), clear of the corner HUD and the
+   touch controls at the bottom corners. */
 .version-prompt {
   position: fixed;
   left: 50%;
-  top: max(10px, env(safe-area-inset-top));
+  top: calc(max(14px, env(safe-area-inset-top)) + 72px);
+  max-width: min(46vw, 420px);
   transform: translateX(-50%);
   z-index: 60;
   display: flex;
@@ -23,9 +26,17 @@
   background: rgba(20, 18, 16, 0.92);
   color: #f6eee0;
   font-size: 14px;
+  line-height: 1.25;
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
 }
 .version-prompt[hidden],
 .build-label[hidden] {
   display: none;
+}
+@media (max-height: 500px) {
+  .version-prompt {
+    top: calc(max(6px, env(safe-area-inset-top)) + 52px);
+    padding: 5px 6px 5px 10px;
+    font-size: 12px;
+  }
 }

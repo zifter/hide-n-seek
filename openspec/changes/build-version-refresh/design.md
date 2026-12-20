@@ -16,10 +16,25 @@ way, and the client decides.
 
 ### D3. When to reload
 Safe moments are the title, the lobby and results. There a reload interrupts nothing, and the
-token in sessionStorage brings the player straight back to the same seat. During hiding and seeking
-the client never reloads: it shows a prompt, and reloads when the phase turns safe. A tab reloads
-at most once per server build (sessionStorage `nooks:reloadedFor`): if the reloaded page is still
-the old build (a stale edge or proxy copy), it prompts instead of looping.
+token in sessionStorage brings the player straight back to the same seat. The title counts as a
+safe moment whenever it is shown, also when the player comes back to it from a room. During hiding
+and seeking the client never reloads: it shows a prompt, and reloads when the phase turns safe.
+
+The title's `/api/features` answer counts only while the title is still shown and no room is open:
+a late answer must never reload a page that has entered a round, and a room's welcome is the
+authority inside a room.
+
+Loop guard: before an automatic reload the tab records the build it reloads for
+(`nooks:reloadAttempts`, a list). Each build gets one automatic attempt, and at most two attempts
+happen until the page runs the server's build (a confirmed match clears the list). The record must
+be written and read back first; when it cannot persist (sessionStorage denied, full, or failing
+later), the page prompts instead of reloading. The same guarded storage adapter holds the room
+token for Session, so a page that could not keep its seat never reloads on its own.
+
+### D3a. Where the prompt sits
+Under the round timer and its phase line, centred, at most 46% of the width: clear of the timer, the
+top corners (stats, coins, pause) and the bottom-corner touch controls, on desktop and phones, in
+both languages.
 
 ### D4. Caching
 `/` and `/index.html` stay `no-cache`. `/assets/*` stays immutable for the hashed build output.

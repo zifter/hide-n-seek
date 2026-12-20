@@ -171,3 +171,16 @@ describe("clock and upload throttle", () => {
     expect(sent).toBeLessThanOrEqual(10);
   });
 });
+
+describe("join retry carries the build (build-version-refresh)", () => {
+  it("a retried join on the still-open socket (after color_taken) sends the same payload with the build", () => {
+    const { gs, sockets, session } = setup();
+    session.setTicket("ABCD", "tkt");
+    gs.start({ name: "Masha", color: 2 });
+    sockets[0]!.open();
+    sockets[0]!.recv({ v: 2, t: "error", code: "color_taken" } as ServerMsg);
+    gs.retryJoin({ name: "Masha", color: 4 });
+    expect(sockets).toHaveLength(1);
+    expect(sockets[0]!.sent.at(-1)).toEqual({ v: 2, t: "join", name: "Masha", color: 4, ticket: "tkt", build: "dev" });
+  });
+});
