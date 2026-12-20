@@ -3,19 +3,43 @@ import { compileLevel, zonesAt } from "../../../src/shared/level/compile";
 import { EAST_PROPS, WEST_PROPS } from "../../../src/shared/level/grandma-house";
 import { GRANDMA_HOUSE } from "../../../src/shared/level/house";
 import { LEVELS } from "../../../src/shared/level/levels";
+import { runMove } from "../../../src/shared/level/walk";
 import { TIER_IDS } from "../../../src/shared/level/types";
 import { FULL_LEVEL_LIMITS, physicsChecks, structuralChecks } from "../../../src/shared/level/validate";
 
 const def = GRANDMA_HOUSE;
-const ROOMS = ["kitchen", "pantry", "mudroom", "hall", "living", "dining", "sunroom", "cellar-west", "cellar-east"];
+const S_ROOMS = ["kitchen", "pantry", "mudroom", "hall", "living", "dining", "sunroom", "cellar-west", "cellar-east"];
+const M_ROOMS = ["landing", "bedroom", "spare"];
+const ROOMS = [...S_ROOMS, ...M_ROOMS];
 
-describe("the house, tier S (redesign-house-level 4.1)", () => {
+describe("the house, tiers S and M (redesign-house-level 4.1, 4.2)", () => {
   it("passes the structural checks with the full-level limits", () => {
     expect(structuralChecks(def, FULL_LEVEL_LIMITS)).toEqual([]);
   });
 
-  it("passes the physics checks: every node stands, every move is walked by every allowed body, spots fit", () => {
+  it("passes the physics checks in tiers S and M: every node stands, every move is walked by every allowed body, spots fit", () => {
     expect(physicsChecks(def, "S", compileLevel(def, "S"))).toEqual([]);
+    expect(physicsChecks(def, "M", compileLevel(def, "M"))).toEqual([]);
+  });
+
+  it("opens the main stair in tier M and keeps it boxed in behind its gate in tier S", () => {
+    const m = compileLevel(def, "M");
+    const s = compileLevel(def, "S");
+    for (const body of ["mouse", "seeker"] as const) {
+      expect(runMove(m, body, [-1.7, 0, 5.55], [-1.7, 3, 0.2], { move: "walk" }).ok, `${body} up`).toBe(true);
+      expect(runMove(m, body, [-1.7, 3, 0.2], [-1.7, 0, 5.55], { move: "walk" }).ok, `${body} down`).toBe(true);
+      expect(runMove(s, body, [-1.7, 0, 5.55], [-1.7, 3, 0.2], { move: "walk" }).ok, `${body} in S`).toBe(false);
+    }
+    expect(m.doors.find((d) => d.id === "d-stair-door")!.closed).toBe(false);
+    expect(s.doors.find((d) => d.id === "d-stair-door")!.closed).toBe(true);
+  });
+
+  it("drops a mouse down the chimney chase from the bedroom to the living room, one way, and keeps the seeker out", () => {
+    const m = compileLevel(def, "M");
+    const r = runMove(m, "mouse", [3.62, 3, -6.05], [3.62, 0, -6.55], { move: "drop" });
+    expect(r.ok).toBe(true);
+    expect(runMove(m, "mouse", [3.62, 0, -6.55], [3.62, 3, -6.05], { move: "jump" }).ok).toBe(false);
+    expect(runMove(m, "seeker", [3.62, 3, -6.05], [3.62, 0, -6.55], { move: "walk" }).ok).toBe(false);
   });
 
   it("has every tier S zone of the design, each with a landmark and at least 3 hide spots, and no crouch moves", () => {
@@ -24,7 +48,8 @@ describe("the house, tier S (redesign-house-level 4.1)", () => {
       expect(def.instances.some((i) => i.zone === z && i.tags?.includes("landmark")), z).toBe(true);
       expect(def.spots.filter((s) => s.kind === "hide" && s.zone === z).length, z).toBeGreaterThanOrEqual(3);
     }
-    expect(def.spots.filter((s) => s.kind === "hide").length).toBe(39);
+    expect(def.spots.filter((s) => s.kind === "hide" && S_ROOMS.includes(s.zone)).length).toBe(39);
+    expect(def.spots.filter((s) => s.kind === "hide").length).toBe(49);
     expect(new Set(def.nav.moves.map((m) => m.move))).toEqual(new Set(["walk", "jump", "drop"]));
   });
 
@@ -49,11 +74,15 @@ describe("the house, tier S (redesign-house-level 4.1)", () => {
     }
   });
 
-  it("compiles the same house in every tier until the upper floor and the garden are built", () => {
-    const maps = TIER_IDS.map((t) => compileLevel(def, t));
-    for (const m of maps) expect(m.boxes).toEqual(maps[0]!.boxes);
-    expect(maps[0]!.doors.filter((d) => d.closed).map((d) => d.id).sort()).toEqual(["d-back", "d-bulkhead", "d-front", "d-stair-door", "d-sunroom-garden"]);
-    expect(maps[0]!.level).toEqual({ id: "grandma-house", tier: "S" });
+  it("compiles tier S without the upper floor, and tiers L and LG as tier M until their rooms are built", () => {
+    const [s, m, l, lg] = TIER_IDS.map((t) => compileLevel(def, t));
+    expect(s!.doors.filter((d) => d.closed).map((d) => d.id).sort()).toEqual(["d-back", "d-bulkhead", "d-front", "d-stair-door", "d-sunroom-garden"]);
+    expect(s!.areas.some((a) => a.name === "landing")).toBe(false);
+    expect(m!.doors.filter((d) => d.closed).map((d) => d.id).sort()).toEqual(["d-back", "d-bulkhead", "d-front", "d-landing-bathroom", "d-landing-sewing", "d-sewing-bedroom", "d-sunroom-garden", "h-attic-hatch"]);
+    expect(l!.boxes).toEqual(m!.boxes);
+    expect(lg!.boxes).toEqual(m!.boxes);
+    expect(m!.cheeseSpots.length).toBe(6);
+    expect(m!.level).toEqual({ id: "grandma-house", tier: "M" });
   });
 
   it("is a shipped gray-box level", () => {

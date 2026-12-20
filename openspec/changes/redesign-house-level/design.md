@@ -489,6 +489,37 @@ full wall thickness, and the long `level:check` stays in CI, cached.
   hash of its inputs (every `src/shared` source, `scripts/level-check.ts`, the lock file and the
   Node version) matches a green run in the cache; on main it always runs in full.
 
+### D18. The upper floor, tier M
+
+The landing, bedroom and spare room (task 4.2) are in the `grandma-house` level; the bathroom,
+sewing room, attic, garden and shed follow in task 4.3, so tiers L and LG compile to tier M until
+then (their gates stay closed: a gate opens only when a zone of its class is built and open).
+
+- **The main stair opens in tier M**: steps from the hall to the landing, with the stair-foot gate
+  open and the hall ceiling and landing floor cut over it. In tier S it stays a block behind the
+  closed gate. The landing has a rail along the stairwell and across its south end; the hall route
+  to the stair foot runs along the south wall (`h_sw`).
+- **The chimney chase** is a 0.44 x 0.5 m gap in the bedroom floor by the chest of drawers: a mouse
+  drops into the living room beside the hearth (one way), the seeker does not fit. The nav move is
+  walked with the shared physics in CI, and a test checks the landing point and that the climb
+  back fails.
+- **Ceilings fill up to the floor above.** The ground ceiling was a 5 cm slab with a 10 cm cavity
+  under the upper floor; where no upper room is built (over the kitchen in tier M) its top was an
+  open roof. The validator found mice up there, reached under the bottom of a closed door. Ceiling
+  slabs now reach the next floor's level.
+- **Validator**: the clear-path test between heights uses three slightly offset lines, so a path
+  along the seam where a closed door panel meets the wall does not slip through; hider poses are
+  generated per position (the tier M sample set did not fit in memory).
+- **Ground floor zone bounds** end at 2.94 m (were 3), so a point on the upper floor is in one zone.
+- **Data fixes** ("M fix"): waypoints around the stairwell rail and the attic stair wall, the
+  bedroom route round the bed bench, a 0.45 m vanity stool, hat boxes of 0.29 m (0.3 m failed the
+  step-up by rounding), dollhouse floors at 0.3/0.8 (0.37 m rooms cannot be entered without
+  crouching), the pram by the east wall with a footstool beside it as the seeker's perch for its top, the toy box in front of the dollhouse as the seeker's perch for
+  its upper room (a flat disguise at its back was hidden by the floor board from the floor), the
+  fern hide under the stand, the chimney node beside the gap.
+- **CI**: the `level` job runs as two parallel shards, tier S and tiers M/L/LG
+  (`level:check --tiers`), each cached by the input hash (tier M alone takes 10 minutes locally).
+
 ## Risks / Trade-offs
 
 - [Bigger house makes the seeker too weak at 9-10 players] → alternating attic and garden

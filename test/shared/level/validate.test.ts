@@ -129,6 +129,24 @@ describe("validator core (redesign-house-level 1.4, add-solo-bots 1.2)", () => {
     expect(adjacency(fs, 0.8, test).out[0]!.some((e) => e.to === 1)).toBe(false);
   });
 
+  it("does not let the generous reach slip through the seam where two boxes meet (the closed-door finding)", () => {
+    // A wall made of two boxes meeting at x = 1 (a closed door panel and the wall beside it), and a
+    // drop from a 0.6 m top on one side to the floor on the other: the line between the nearest
+    // points runs exactly in the seam plane.
+    const fs: FreeSpace = {
+      dims: { radius: 0.16, height: 0.36 },
+      cells: [
+        { id: 0, y: 0.6, x0: 0.9, z0: 0, x1: 1.1, z1: 0.8, samples: [[1, 0.6, 0.4]] },
+        { id: 1, y: 0, x0: 0.9, z0: 1.2, x1: 1.1, z1: 2, samples: [[1, 0, 1.6]] },
+      ],
+    };
+    const wall = [
+      { tag: "door" as const, min: [0, 0, 0.9] as Vec3, max: [1, 2, 1.1] as Vec3 },
+      { tag: "wall" as const, min: [1, 0, 0.9] as Vec3, max: [2, 2, 1.1] as Vec3 },
+    ];
+    expect(adjacency(fs, 0.8, (p, q) => segmentBlocked(p, q, wall)).out[0]!.some((e) => e.to === 1)).toBe(false);
+  });
+
   it("walks a carrier step between close cells (the hearth finding: a 0.1 m platform is no trap)", () => {
     // Two neighbouring cells as on the living-room hearth edge: the top of a 0.1 m slab and the
     // floor beside it, centres 8 cm apart. The scripted walk arrives within 0.2 m / 0.15 m, so a

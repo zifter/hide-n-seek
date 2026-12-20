@@ -107,6 +107,15 @@ describe("full compiler (redesign-house-level 2.2)", () => {
     expect(out.map((c) => [((c.x0 + c.x1) / 2).toFixed(2), c.y, ((c.z0 + c.z1) / 2).toFixed(2)])).toEqual([]);
   });
 
+  it("fills the ceiling up to the floor above: no cavity between floors and no open roof ledge (tier M)", () => {
+    const m = compileLevel(GRANDMA_HOUSE, "M");
+    const fs = freeSpace(m, BODY.hider, BODY.hider.height);
+    // Between the ground ceiling (2.8 m) and the upper floor (3.0 m), and between the cellar ceiling
+    // (-0.2 m) and the ground floor, nothing is free standing room.
+    expect(fs.cells.filter((c) => (c.y > 2.81 && c.y < 2.99) || (c.y > -0.19 && c.y < -0.01 && !(c.x0 >= -9.91 && c.x1 <= -9.29))).map((c) => [c.x0, c.y, c.z0])).toEqual([]);
+    expect(m.boxes.some((b) => b.tag === "ceiling" && b.min[1] === 2.8 && b.max[1] === 3)).toBe(true);
+  });
+
   it("makes a gate solid only in the tiers that close it, on a zone wall and off the walls", () => {
     for (const def of [gatedLevel(), gatedLevel({ wall: "x", at: 6, kind: "gate" })]) {
       for (const t of TIER_IDS) {

@@ -59,6 +59,8 @@ export class Game {
   /** The room's map (compiled level or the MVP house). */
   map: GameMap = HOUSE;
   levelId: string | null = null;
+  /** Tier the current map was compiled for (the round's tier; tier S before a round). */
+  levelTier = "S";
   quality: QualityLevel;
   private auto: AutoQuality;
   private fxaa: Fxaa | null = null;
@@ -171,8 +173,10 @@ export class Game {
 
   /** Switches to the room's level: gray-box boxes at once, the dressed art when it has loaded. */
   setLevel(levelId: string | null, tier?: string): void {
-    if (levelId === this.levelId) return;
+    // The map depends on the round's tier too (redesign-house-level 5.2): tier M opens the upper floor.
+    if (levelId === this.levelId && (tier ?? "S") === this.levelTier) return;
     this.levelId = levelId;
+    this.levelTier = tier ?? "S";
     this.map = mapFor(levelId ?? undefined, tier);
     this.swapParts(buildScene(this.map));
     this.applyQuality();
@@ -295,7 +299,7 @@ export class Game {
     const prevRole = this.role;
     const prevPhase = this.room?.phase;
     this.room = room;
-    if ((room.level ?? null) !== this.levelId) this.setLevel(room.level ?? null, room.tier);
+    if ((room.level ?? null) !== this.levelId || (room.level && (room.tier ?? "S") !== this.levelTier)) this.setLevel(room.level ?? null, room.tier);
     const role = room.self.role;
     const touchRole: TouchRole = role;
     // Room updates arrive often (scores, timers, other players). Input is reset only when this

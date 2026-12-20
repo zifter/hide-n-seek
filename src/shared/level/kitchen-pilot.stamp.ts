@@ -3,7 +3,7 @@ import type { ContractStamp } from "./hash";
 
 export const KITCHEN_PILOT_STAMP: ContractStamp = {
   contract: 1,
-  level: "b226411d930cef1ee1fc6bd593e55d3d5f12f92426689258333ad4cb48730a47",
+  level: "dcddd53a965d21db92726167b178ea3e42cb1f6df189a44fecca6eb93f3c2b86",
   physics: "5bd23a7a2c20d4433a887e17ca12e6b09f960d413be4ab8dd0ee1f6684be7793",
-  sources: "7884ce4ba1af015b4c3d4b67664592c740128f7b37ef4f933e597f015ebba48c"
+  sources: "cf13cc1997c7da59acb5665f0e8686e0ca2523214196a9506f79394cec06426d"
 };
