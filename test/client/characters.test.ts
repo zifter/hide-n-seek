@@ -43,14 +43,14 @@ describe("GLB characters", () => {
     const scene = new Scene(new NullEngine());
     const c = (await loadCharacter(scene, "cat", new Uint8Array(readFileSync("public/assets/character/cat.glb"))))!;
     const a = instantiateCharacter(c, "a", new Color3(1, 1, 1));
-    const g = a.clips.get("catch")!;
     a.play("run");
+    const g = () => scene.animationGroups.find((x) => x.name.endsWith("-upper"))!;
     a.action("catch");
-    g.goToFrame(g.from + 12);
+    g().goToFrame(g().from + 12);
     a.action("catch");
-    expect(g.animatables[0]!.fromFrame).toBeLessThan(g.from + 1);
+    expect(g().animatables[0]!.fromFrame).toBeLessThan(g().from + 1);
     a.action("catch", 300);
-    expect(g.animatables[0]!.fromFrame).toBeCloseTo(g.from + 0.3 * g.targetedAnimations[0]!.animation.framePerSecond, 0);
+    expect(g().animatables[0]!.fromFrame).toBeCloseTo(g().from + 0.3 * g().targetedAnimations[0]!.animation.framePerSecond, 0);
     // Rest pose: run moves the legs; a clip that does not key a node puts it back.
     const run = a.clips.get("run")!;
     const leg = [...run.targetedAnimations].map((t) => t.target as { name: string; rotationQuaternion: { toString(): string } | null }).find((t) => t.name === "leg-1")!;
@@ -69,5 +69,63 @@ describe("GLB characters", () => {
     expect(locomotion(3, true, "cat")).toBe("jump");
     expect(CATCH_WINDUP_END_MS).toBe(NET.windUpMs);
     expect(CATCH_SWEEP_END_MS).toBe(NET.windUpMs + NET.swingMs);
+  });
+});
+
+describe("GLB characters, re-review of PR #40", () => {
+  async function cat() {
+    const scene = new Scene(new NullEngine());
+    const c = (await loadCharacter(scene, "cat", new Uint8Array(readFileSync("public/assets/character/cat.glb"))))!;
+    return { scene, a: instantiateCharacter(c, "a", new Color3(1, 1, 1)) };
+  }
+  const paused = (scene: Scene) => scene.animatables.filter((x) => !x.animationStarted || (x as unknown as { _paused?: boolean })._paused).length;
+
+  it("after a swing ends, only the gait plays again, whole", async () => {
+    const { scene, a } = await cat();
+    a.play("run");
+    a.action("catch");
+    a.play("idle");
+    a.clips.get("catch")!; // the upper copy ends:
+    const upper = scene.animationGroups.find((g) => g.name.endsWith("-upper"))!;
+    upper.goToFrame(upper.to);
+    upper.onAnimationGroupEndObservable.notifyObservers(upper);
+    a.play("run");
+    expect(a.playingNames.every((n) => /run$/.test(n))).toBe(true);
+    // Every animatable left belongs to the whole run clip: nothing paused or stale.
+    const runTargets = new Set(a.clips.get("run")!.targetedAnimations.map((t) => t.target));
+    expect(scene.animatables.every((x) => runTargets.has(x.target))).toBe(true);
+    expect(scene.animatables.length).toBe(runTargets.size);
+    void paused;
+  });
+
+  it("jump, catch and run cycles never pile up animatables", async () => {
+    const { scene, a } = await cat();
+    const counts: number[] = [];
+    for (let i = 0; i < 4; i++) {
+      a.play("jump");
+      a.action("catch");
+      const upper = scene.animationGroups.find((g) => g.name.endsWith("-upper"))!;
+      upper.onAnimationGroupEndObservable.notifyObservers(upper);
+      a.play("run");
+      counts.push(scene.animatables.length);
+    }
+    expect(new Set(counts).size).toBe(1);
+  });
+
+  it("a property the playing clips do not key goes back to rest when the clips change", async () => {
+    const { a } = await cat();
+    const idle = a.clips.get("idle")!;
+    const run = a.clips.get("run")!;
+    const runKeys = new Set(run.targetedAnimations.map((t) => `${(t.target as { uniqueId: number }).uniqueId}:${t.animation.targetProperty}`));
+    const only = idle.targetedAnimations.find((t) => !runKeys.has(`${(t.target as { uniqueId: number }).uniqueId}:${t.animation.targetProperty}`));
+    if (!only) return;
+    const target = only.target as Record<string, { clone(): unknown; equals?(o: unknown): boolean } | number>;
+    const prop = only.animation.targetProperty;
+    const rest = (target[prop] as { clone(): unknown }).clone?.() ?? target[prop];
+    a.play("idle");
+    idle.goToFrame(idle.from + (idle.to - idle.from) / 2);
+    a.play("run");
+    const now = target[prop] as { equals?(o: unknown): boolean };
+    expect(now.equals ? now.equals(rest) : now === rest).toBe(true);
   });
 });

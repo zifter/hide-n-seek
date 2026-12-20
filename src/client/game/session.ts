@@ -10,6 +10,7 @@ import type { TouchInput } from "../input/touch";
 import { ServerClock } from "../net/clock";
 import { RoomSocket, type ConnState, type JoinInfo } from "../net/socket";
 import { createAvatar, type Avatar } from "../scene/avatar";
+import { CATCH_CLIP_MS } from "../scene/characters";
 import { placeCamera } from "../scene/camera";
 import { createFirstPersonNet, type FirstPersonNet } from "../scene/fp-net";
 import type { Stage } from "../scene/stage";
@@ -23,7 +24,7 @@ import { displayName, renderConn } from "../ui/panels";
 import { renderLobby } from "../ui/screens/lobby";
 import { renderPause } from "../ui/screens/pause";
 import { renderResults } from "../ui/screens/results";
-import { INTERP_DELAY_MS, Track } from "./interp";
+import { INTERP_DELAY_MS, swingDue, Track } from "./interp";
 import { LocalPlayer, type LocalRole } from "./local-player";
 
 export interface SessionContext {
@@ -55,6 +56,8 @@ interface Remote {
   track: Track;
   kind: "mouse" | "cat";
   label: HTMLElement | null;
+  /** A swing's server start time, waiting for the delayed render clock to reach it. */
+  pendingSwing: number | null;
 }
 
 const FEED_MS = 4000;
@@ -166,12 +169,9 @@ export class GameSession {
         return;
       }
       case "swing": {
-        if (m.id === this.me) return;
-        // The remote cat is drawn INTERP_DELAY_MS in the past: play the swing on that clock.
-        const offset = this.clock.now() - INTERP_DELAY_MS - m.at;
-        const id = m.id;
-        if (offset >= 0) this.remotes.get(id)?.avatar.swing(offset);
-        else window.setTimeout(() => this.remotes.get(id)?.avatar.swing(0), -offset);
+        // Played on the next render whose delayed clock has reached the swing's start (below).
+        const r = this.remotes.get(m.id);
+        if (m.id !== this.me && r) r.pendingSwing = m.at;
         return;
       }
       case "catch": {
@@ -386,7 +386,7 @@ export class GameSession {
       r = undefined;
     }
     if (!r) {
-      r = { avatar: createAvatar(this.ctx.stage.scene, kind, paletteOf(p.color), this.ctx.world.lighting, `p-${id}`), track: new Track(), kind, label: null };
+      r = { avatar: createAvatar(this.ctx.stage.scene, kind, paletteOf(p.color), this.ctx.world.lighting, `p-${id}`), track: new Track(), kind, label: null, pendingSwing: null };
       r.avatar.setGhost(p.role === "ghost");
       this.remotes.set(id, r);
     }
@@ -492,8 +492,16 @@ export class GameSession {
       if (pose) placeCamera(stage.camera, "mouse", [pose.pos[0], pose.pos[1] + 0.6, pose.pos[2]], pose.yaw, 0.35, map.boxes);
     }
     const ghostView = this.myRole() === "ghost";
+    const shown = now - INTERP_DELAY_MS;
     for (const [id, r] of this.remotes) {
-      const pose = r.track.at(now - INTERP_DELAY_MS);
+      if (r.pendingSwing !== null) {
+        // The remote cat is drawn on the delayed clock: the swing starts that far in, or is skipped
+        // if it is already over.
+        const due = swingDue(r.pendingSwing, shown, CATCH_CLIP_MS);
+        if (typeof due === "number") r.avatar.swing(due);
+        if (due !== null) r.pendingSwing = null;
+      }
+      const pose = r.track.at(shown);
       const visible = !!pose && !r.track.stale(now);
       r.avatar.setVisible(visible);
       if (pose && visible) r.avatar.setPose(pose.pos, pose.yaw, pose.speed, pose.air);

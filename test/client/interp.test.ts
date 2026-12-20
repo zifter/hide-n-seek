@@ -28,3 +28,13 @@ describe("remote interpolation", () => {
     expect(Math.abs(yaw)).toBeGreaterThan(3.0);
   });
 });
+
+describe("remote swings on the delayed clock", async () => {
+  const { swingDue } = await import("../../src/client/game/interp");
+  it("waits, starts mid-clip after a stall, and skips a swing that is over", () => {
+    expect(swingDue(1000, 900, 830)).toBeNull();
+    expect(swingDue(1000, 1000, 830)).toBe(0);
+    expect(swingDue(1000, 1300, 830)).toBe(300);
+    expect(swingDue(1000, 1900, 830)).toBe("skip");
+  });
+});

@@ -2,9 +2,7 @@
 // skinned, with their clips and two LODs. One container per kind is loaded once; each avatar is an
 // instance with its own skeleton, animations and a clone of the `player` material tinted with the
 // player's colour. See assets/README.md, "Runtime integration".
-import type { AnimationGroup } from "@babylonjs/core/Animations/animationGroup";
-import { AnimationGroupMask, AnimationGroupMaskMode } from "@babylonjs/core/Animations/animationGroupMask";
-import type { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { AnimationGroup } from "@babylonjs/core/Animations/animationGroup";
 import type { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { AssetContainer, InstantiatedEntries } from "@babylonjs/core/assetContainer";
 import type { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
@@ -78,12 +76,32 @@ export interface CharacterInstance {
   action(clip: "catch" | "caught", offsetMs?: number): void;
   /** Length of a clip, ms. */
   durationMs(clip: Clip): number;
+  /** Names of the animation groups playing now. */
+  readonly playingNames: string[];
   dispose(): void;
 }
 
-type Rest = { node: TransformNode; position: Vector3; rotation: Quaternion | null; scaling: Vector3 };
+/** One animated property of one node, with its rest value from the model. */
+interface Channel {
+  target: Record<string, unknown>;
+  prop: string;
+  rest: unknown;
+}
 
-/** A new instance of a loaded character, tinted with `color` (linear). */
+const copyValue = (v: unknown): unknown => (v && typeof v === "object" && "clone" in v ? (v as { clone(): unknown }).clone() : v);
+
+function setValue(target: Record<string, unknown>, prop: string, value: unknown): void {
+  const cur = target[prop];
+  if (cur && typeof cur === "object" && "copyFrom" in cur && value) (cur as { copyFrom(v: unknown): void }).copyFrom(value);
+  else target[prop] = copyValue(value);
+}
+
+/**
+ * A new instance of a loaded character, tinted with `color` (linear). Clips are played as whole
+ * groups, except during the cat's catch: then the gait runs as a lower-body copy and the catch as an
+ * upper-body copy, so nothing is masked or left paused. Whenever the set of playing groups changes,
+ * every animated property that none of them keys goes back to its rest value.
+ */
 export function instantiateCharacter(container: AssetContainer, name: string, color: Color3): CharacterInstance {
   const entries = container.instantiateModelsToScene((n) => n, true);
   const meshes = entries.rootNodes.flatMap((r) => [r as AbstractMesh, ...r.getChildMeshes(false)]).filter((m) => "getTotalVertices" in m);
@@ -94,96 +112,105 @@ export function instantiateCharacter(container: AssetContainer, name: string, co
   wireLods(meshes, CHARACTER_LOD_DISTANCE);
   for (const r of entries.rootNodes) r.name = `${name}-${r.name}`;
   for (const g of entries.animationGroups) g.stop();
+  const scene = (entries.rootNodes[0] as TransformNode).getScene();
   const clips = new Map(entries.animationGroups.map((g) => [g.name.replace(/^Clone of /, "").replace(/^.*[_.]/, ""), g]));
-  // Rest transforms of every animated node, to put back what the next clip does not key.
-  const rest = new Map<TransformNode, Rest>();
-  const targetsOf = new Map<AnimationGroup, Set<TransformNode>>();
-  for (const g of entries.animationGroups) {
-    const set = new Set<TransformNode>();
+  // Rest values of every animated property, and which properties each group keys.
+  const channels = new Map<string, Channel>();
+  const keyOf = (t: object, prop: string) => `${(t as { uniqueId?: number }).uniqueId ?? 0}:${prop}`;
+  const keys = new Map<AnimationGroup, Set<string>>();
+  const record = (g: AnimationGroup) => {
+    const set = new Set<string>();
     for (const ta of g.targetedAnimations) {
-      const n = ta.target as TransformNode;
-      if (!n || !("position" in n)) continue;
-      set.add(n);
-      if (!rest.has(n)) rest.set(n, { node: n, position: n.position.clone(), rotation: n.rotationQuaternion?.clone() ?? null, scaling: n.scaling.clone() });
+      const t = ta.target as Record<string, unknown>;
+      const prop = ta.animation.targetProperty;
+      const k = keyOf(t, prop);
+      set.add(k);
+      if (!channels.has(k)) channels.set(k, { target: t, prop, rest: copyValue(t[prop]) });
     }
-    targetsOf.set(g, set);
+    keys.set(g, set);
+  };
+  const filtered = (g: AnimationGroup, keep: (nodeName: string) => boolean, suffix: string) => {
+    const f = new AnimationGroup(`${g.name}-${suffix}`, scene);
+    for (const ta of g.targetedAnimations) if (keep((ta.target as { name?: string }).name ?? "")) f.addTargetedAnimation(ta.animation, ta.target);
+    f.normalize(g.from, g.to);
+    return f;
+  };
+  for (const g of entries.animationGroups) record(g);
+  const lower = new Map<string, AnimationGroup>();
+  for (const c of ["idle", "walk", "run", "jump"]) {
+    const g = clips.get(c);
+    if (g) lower.set(c, filtered(g, (n) => LOWER_BODY.test(n), "lower"));
   }
-  const restore = (except: AnimationGroup | null, only?: Set<TransformNode>) => {
-    const keep = except ? targetsOf.get(except)! : new Set<TransformNode>();
-    for (const r of rest.values()) {
-      if (keep.has(r.node) || (only && !only.has(r.node))) continue;
-      r.node.position.copyFrom(r.position);
-      if (r.rotation) (r.node.rotationQuaternion ??= r.rotation.clone()).copyFrom(r.rotation);
-      r.node.scaling.copyFrom(r.scaling);
-    }
-  };
-  const lowerNames = [...rest.keys()].map((n) => n.name).filter((n) => LOWER_BODY.test(n));
+  const catchUpper = clips.get("catch") ? filtered(clips.get("catch")!, (n) => !LOWER_BODY.test(n), "upper") : null;
+  for (const g of [...lower.values(), ...(catchUpper ? [catchUpper] : [])]) record(g);
+  const own = [...lower.values(), ...(catchUpper ? [catchUpper] : [])];
+
   const fps = (g: AnimationGroup) => g.targetedAnimations[0]?.animation.framePerSecond ?? 30;
-  let base: AnimationGroup | null = null;
-  let baseName = "";
-  let act: AnimationGroup | null = null;
-  const endAction = () => {
-    if (!act) return;
-    const done = act;
-    act = null;
-    done.stop();
-    done.mask = null;
-    if (base) {
-      base.mask = null;
-      base.start(true, base.speedRatio, base.from, base.to, false);
-    }
-    restore(base, targetsOf.get(done));
+  let gait: Clip = "idle";
+  let speed = 1;
+  let action: "catch" | "caught" | null = null;
+  let playing = new Set<AnimationGroup>();
+
+  /** The groups that should play now: the gait, or the gait's legs and the catch's upper body, or caught. */
+  const wanted = (): { gait: AnimationGroup | null; act: AnimationGroup | null } => {
+    if (action === "caught") return { gait: null, act: clips.get("caught") ?? null };
+    if (action === "catch") return { gait: lower.get(gait) ?? null, act: catchUpper };
+    return { gait: clips.get(gait) ?? null, act: null };
   };
+  const apply = (restartAct: boolean, offsetMs = 0) => {
+    const w = wanted();
+    const next = new Set([w.gait, w.act].filter((g): g is AnimationGroup => !!g));
+    for (const g of playing) if (!next.has(g)) g.stop();
+    if (w.gait && !playing.has(w.gait)) w.gait.start(gait !== "jump", speed, w.gait.from, w.gait.to, false);
+    if (w.act && (restartAct || !playing.has(w.act))) {
+      w.act.stop();
+      w.act.onAnimationGroupEndObservable.clear();
+      const from = Math.min(w.act.to, w.act.from + (offsetMs / 1000) * fps(w.act));
+      w.act.start(false, 1, from, w.act.to, false);
+      const act = w.act;
+      w.act.onAnimationGroupEndObservable.addOnce(() => {
+        if (wanted().act !== act) return;
+        action = null;
+        apply(false);
+      });
+    }
+    playing = next;
+    // Properties no playing group keys go back to rest (not left where the last clip put them).
+    const live = new Set<string>();
+    for (const g of next) for (const k of keys.get(g) ?? []) live.add(k);
+    for (const [k, c] of channels) if (!live.has(k)) setValue(c.target, c.prop, c.rest);
+  };
+
   return {
     entries,
     meshes,
     clips,
     play(clip, speedRatio = 1) {
-      const g = clips.get(clip);
-      if (!g) return;
-      if (baseName === clip) {
-        g.speedRatio = speedRatio;
+      speed = speedRatio;
+      if (clip === gait && playing.size) {
+        for (const g of playing) if (g !== wanted().act) g.speedRatio = speedRatio;
         return;
       }
-      base?.stop();
-      // Nodes the new clip does not key go back to rest (not left where the last clip put them).
-      restore(g, act ? new Set([...rest.keys()].filter((n) => !targetsOf.get(act!)!.has(n))) : undefined);
-      base = g;
-      baseName = clip;
-      if (act && act.mask) g.mask = new AnimationGroupMask(lowerNames, AnimationGroupMaskMode.Include);
-      if (!act || act.mask) g.start(clip !== "jump", speedRatio, g.from, g.to, false);
+      gait = clip;
+      apply(false);
     },
     action(clip, offsetMs = 0) {
-      const g = clips.get(clip);
-      if (!g) return;
-      if (act) {
-        act.onAnimationGroupEndObservable.clear();
-        act.stop();
-      }
-      act = g;
-      const upperOnly = clip === "catch";
-      if (upperOnly) {
-        g.mask = new AnimationGroupMask(lowerNames, AnimationGroupMaskMode.Exclude);
-        if (base) {
-          base.mask = new AnimationGroupMask(lowerNames, AnimationGroupMaskMode.Include);
-          base.start(baseName !== "jump", base.speedRatio, base.from, base.to, false);
-        }
-      } else {
-        g.mask = null;
-        base?.stop();
-      }
-      const from = Math.min(g.to, g.from + (offsetMs / 1000) * fps(g));
-      g.start(false, 1, from, g.to, false);
-      g.onAnimationGroupEndObservable.addOnce(() => act === g && endAction());
+      if (!clips.get(clip)) return;
+      action = clip;
+      apply(true, offsetMs);
     },
     durationMs(clip) {
       const g = clips.get(clip);
       return g ? ((g.to - g.from) / fps(g)) * 1000 : 0;
     },
+    /** Groups playing now (tests). */
+    get playingNames() {
+      return [...playing].map((g) => g.name);
+    },
     dispose() {
-      for (const g of entries.animationGroups) g.dispose();
+      for (const g of [...entries.animationGroups, ...own]) g.dispose();
       for (const sk of entries.skeletons) sk.dispose();
       for (const r of entries.rootNodes) r.dispose(false, true);
     },
-  };
+  } as CharacterInstance;
 }
