@@ -72,3 +72,14 @@ describe("bounded inputs (regression: unbounded yaw froze peers)", () => {
     expect(s.msg.yaw).toBeCloseTo(7 - 2 * Math.PI);
   });
 });
+
+describe("build ids on join and rejoin (build-version-refresh)", () => {
+  const p = (o: object) => parseClientMsg(JSON.stringify(o));
+  it("keeps a build string, drops a malformed one", () => {
+    expect(p({ v: 2, t: "join", name: "A", color: 1, build: "abc1234" })).toEqual({ ok: true, msg: { v: 2, t: "join", name: "A", color: 1, build: "abc1234" } });
+    expect(p({ v: 2, t: "rejoin", token: "tok", build: "abc1234" })).toEqual({ ok: true, msg: { v: 2, t: "rejoin", token: "tok", build: "abc1234" } });
+    expect(p({ v: 2, t: "join", name: "A", color: 1 })).toEqual({ ok: true, msg: { v: 2, t: "join", name: "A", color: 1 } });
+    expect(p({ v: 2, t: "join", name: "A", color: 1, build: 7 })).toEqual({ ok: false, error: "malformed" });
+    expect(p({ v: 2, t: "rejoin", token: "tok", build: "x".repeat(41) })).toEqual({ ok: false, error: "malformed" });
+  });
+});

@@ -6,6 +6,8 @@
 <rect x="72.0" y="72.0" width="480.0" height="420.0" fill="#fff6e0"/>
 <rect x="252.0" y="492.0" width="300.0" height="420.0" fill="#eeeeee"/>
 <text x="402.0" y="528.0" font-size="12" fill="#999" text-anchor="middle">Spare room</text>
+<rect x="-288.0" y="72.0" width="360.0" height="420.0" fill="#eeeeee"/>
+<text x="36.0" y="282.0" font-size="12" fill="#999" text-anchor="middle">Sewing room</text>
 <rect x="252.0" y="402.0" width="36.0" height="72.0" fill="#e9dfc9" stroke="#5c4a2e" stroke-width="0.5"/>
 <rect x="168.0" y="111.0" width="24.0" height="21.0" fill="#e9dfc9" stroke="#5c4a2e" stroke-width="0.5"/>
 <rect x="204.0" y="219.0" width="4.2" height="4.2" fill="#d9c7a0" stroke="#5c4a2e" stroke-width="0.5"/>
@@ -98,6 +100,7 @@
 <line x1="342.0" y1="312.0" x2="348.0" y2="234.0" stroke="#0c8599" stroke-width="1.5" opacity="0.8" stroke-dasharray="4 3"/>
 <line x1="270.0" y1="384.0" x2="270.0" y2="462.0" stroke="#0c8599" stroke-width="1.5" opacity="0.8" stroke-dasharray="4 3"/>
 <line x1="183.0" y1="93.0" x2="264.0" y2="102.0" stroke="#7048e8" stroke-width="1.5" opacity="0.8" stroke-dasharray="4 3"/>
+<line x1="57.0" y1="390.0" x2="342.0" y2="312.0" stroke="#2b8a3e" stroke-width="1.5" opacity="0.8"/>
 <circle cx="342.0" cy="312.0" r="2.5" fill="#2b8a3e"/>
 <circle cx="168.0" cy="252.0" r="2.5" fill="#2b8a3e"/>
 <circle cx="183.0" cy="150.0" r="2.5" fill="#2b8a3e"/>
@@ -115,7 +118,7 @@
 <circle cx="378.0" cy="234.0" r="3.5" fill="#ae3ec9" stroke="#fff" stroke-width="0.8"><title>bedroom-slipper-1 (slipper a) at 3</title></circle>
 <circle cx="348.0" cy="264.0" r="3.5" fill="#ae3ec9" stroke="#fff" stroke-width="0.8"><title>bedroom-slipper-2 (slipper b) at 3</title></circle>
 <circle cx="378.0" cy="264.0" r="3.5" fill="#ae3ec9" stroke="#fff" stroke-width="0.8"><title>bedroom-slipper-3 (slipper c) at 3</title></circle>
-<circle cx="339.0" cy="102.0" r="3.5" fill="#ae3ec9" stroke="#fff" stroke-width="0.8"><title>bedroom-book-1 (book a) at 3.6</title></circle>
+<circle cx="240.0" cy="229.5" r="3.5" fill="#ae3ec9" stroke="#fff" stroke-width="0.8"><title>bedroom-book-1 (book a) at 3.45</title></circle>
 <circle cx="300.0" cy="180.0" r="3.5" fill="#ae3ec9" stroke="#fff" stroke-width="0.8"><title>bedroom-book-2 (book b) at 3.75</title></circle>
 <circle cx="93.0" cy="180.0" r="3.5" fill="#ae3ec9" stroke="#fff" stroke-width="0.8"><title>bedroom-mug-1 (mug b) at 3.75</title></circle>
 <text x="345.0" y="97.0" font-size="14" text-anchor="middle" fill="#e8590c">✦</text>

@@ -8,3 +8,12 @@
   Cache-Control: no-cache
 /index.html
   Cache-Control: no-cache
+
+# The art manifest keeps its name across deploys (it points at the hashed art files), so it must
+# never be cached as immutable (build-version-refresh).
+/assets/manifest.json
+  ! Cache-Control
+  Cache-Control: no-cache
+/assets/provenance.json
+  ! Cache-Control
+  Cache-Control: no-cache

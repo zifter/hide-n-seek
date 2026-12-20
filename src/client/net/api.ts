@@ -38,11 +38,11 @@ export async function lookupRoom(code: string): Promise<LookupResult | null> {
 }
 
 /** Server features (bots behind BOTS_ENABLED and a matching level stamp). */
-export async function features(): Promise<{ bots: boolean }> {
+export async function features(): Promise<{ bots: boolean; build?: string }> {
   try {
-    const res = await fetch("/api/features");
+    const res = await fetch("/api/features", { cache: "no-store" });
     if (!res.ok) return { bots: false };
-    return (await res.json()) as { bots: boolean };
+    return (await res.json()) as { bots: boolean; build?: string };
   } catch {
     return { bots: false };
   }

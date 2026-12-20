@@ -35,7 +35,7 @@ async function soloRoom(role: "seeker" | "mouse", bots: number) {
 describe("solo and dev bot rooms (add-solo-bots 1.3, D12)", () => {
   it("reports bots as available when the flag is on and the level stamp matches", async () => {
     const res = await exports.default.fetch(`${ORIGIN}/api/features`);
-    expect(await res.json()).toEqual({ bots: true });
+    expect(await res.json()).toEqual({ bots: true, build: "dev" });
   });
 
   it("creates a room on the default house, and the creator's join adds the bots and starts the round with one state write", async () => {
@@ -84,7 +84,7 @@ describe("solo and dev bot rooms (add-solo-bots 1.3, D12)", () => {
       const res = await worker.fetch(new Request(`${ORIGIN}/api/rooms`, { method: "POST", headers: { Origin: ORIGIN, "Content-Type": "application/json" }, body: JSON.stringify({ solo: { role: "mouse", bots: 3 } }) }), env as unknown as Env);
       expect(res.status).toBe(503);
       const f = await worker.fetch(new Request(`${ORIGIN}/api/features`), env as unknown as Env);
-      expect(await f.json()).toEqual({ bots: false });
+      expect(await f.json()).toEqual({ bots: false, build: "dev" });
       // A room with friends on the same level: it plays the house, but bots stay off (the Room
       // checks its own level at creation; review of default-grandma-house).
       const fr = await exports.default.fetch(`${ORIGIN}/api/rooms`, { method: "POST", headers: { Origin: ORIGIN } });

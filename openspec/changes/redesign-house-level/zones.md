@@ -180,7 +180,8 @@ L (attic round: bathroom, sewing room, attic) and LG (garden round: garden and s
 
 ### Bathroom (x -10..-6, z -1..6) — attic rounds (L)
 - **Landmarks**: claw-foot tub; laundry chute hatch.
-- **Clutter**: tub 0.6, bath-salt shelves 0.45/0.9, WC 0.45, pedestal sink 0.85, towel rail,
+- **Clutter**: tub 0.5 (a step and the seeker's perch), bath-salt shelves 0.3/0.9 (open toward the
+  WC, which is the step and perch for the upper shelf), WC 0.45, pedestal sink 0.85, towel rail,
   hamper 0.6, scale, bath stool 0.45. Soft: rubber duck, toothbrush mug, soap, bath mat,
   shaving brush.
 - **Hiding**: O behind the WC. C bath-salt shelf (jar disguise); C under the sink. R on the
@@ -192,7 +193,7 @@ L (attic round: bathroom, sewing room, attic) and LG (garden round: garden and s
 ### Sewing room (x -10..-4, z -8..-1) — attic rounds (L)
 - **Landmarks**: treadle sewing machine; dress form with a half-made dress.
 - **Clutter**: machine table 0.75, chair 0.45, dress form 1.5, ironing board 0.85, basket
-  0.45, yarn baskets 0.3, bookcase 0.4/0.8, armchair 0.45, fabric pile 0.35, pattern trunk
+  0.45, yarn baskets 0.29, bookcase 0.3/0.8, armchair 0.45, fabric pile 0.35, pattern trunk
   0.5. Soft: thread spools, pin cushion, button tins, measuring tape across the floor.
 - **Hiding**: O under the treadle. C yarn baskets; C fabric pile by the pipe gap. R on the
   ironing board.
@@ -236,10 +237,10 @@ L (attic round: bathroom, sewing room, attic) and LG (garden round: garden and s
   reaches them from the 1.0 m line, so no clutter may stand between that line and the eaves
   (the Christmas boxes, the book crate and the broken chairs moved to keep it clear, and the low
   pocket behind the attic-stair rail is boxed in).
-- **Clutter**: trunks 0.5, suitcase tower 0.3/0.6/0.9 (0.4 m per level), old wardrobe 1.5, dress form, rolled
+- **Clutter**: trunks 0.5, suitcase tower 0.29/0.58/0.87 (0.4 m per level), old wardrobe 1.5, dress form, rolled
   carpets 0.35, Christmas boxes 0.6 and crate of books 0.3 (both moved 1 m north, off the eave line), rocking horse 0.6, water tank 1.5 (out of reach),
   chimney, leaning mattress 1.2, gramophone 0.6, broken chairs 0.9 (moved 0.9 m south of the north eave line), birdcage 0.6,
-  boxed eave 0.75 behind the attic-stair rail. Soft:
+  boxed eave 0.75 behind the attic-stair rail, a knee board 0.5 along the south eave beyond z 5.5. Soft:
   lampshades, picture frames, a sewing dummy head, hat boxes, a moth-eaten fur coat.
 - **Hiding**: O behind the trunks. C under the eaves (the open east strip, z 5.4); C book crate (book disguise). R top of
   the suitcase tower.
@@ -255,12 +256,12 @@ L (attic round: bathroom, sewing room, attic) and LG (garden round: garden and s
 
 ### Garden (x -14..14, z 6..20)
 - **Landmarks**: apple tree; washing line with sheets; vegetable beds; the shed.
-- **Clutter**: porch deck 0.2 with rocker and cactus pots, rain barrel 1.2, cellar bulkhead,
+- **Clutter**: porch deck 0.2 with rocker and cactus pots, rain barrel 1.2 (clear of the bulkhead), cellar bulkhead (cheek walls 0.6 m, entered at its top end),
   woodpile 1.2 (four log blocks, two 0.42 m tunnels under 0.75 m roofs, 2.0 and 2.4 m long, so the net from a standing
   seeker's chest sees along them),
   cabbage/carrot/strawberry beds 0.4, sheets
   0.4-1.8, birdbath 0.8 with a flowerpot 0.4, wheelbarrow (0.45 clearance), compost 1.2, cold
-  frame 0.5, bench 0.45, gnome line-up 0.35, hedges 1.2, picket fence at the bounds. Soft:
+  frame 0.5, bench 0.45, gnome line-up 0.35, hedges 1.8, picket fence at the bounds. Soft:
   fallen apples, garden hose, watering can, snail shells, stepping stones, clothes pegs.
 - **Hiding**: O behind the rain barrel; O among the cabbages; O under the wheelbarrow. C
   woodpile tunnels (open both ends, the net reaches the middle from either end); C cactus pots on the porch; C behind the sheets. R
@@ -272,8 +273,8 @@ L (attic round: bathroom, sewing room, attic) and LG (garden round: garden and s
 
 ### Shed (x 6..11, z 13..18)
 - **Landmarks**: potting bench under a cobwebbed window; seed shelves.
-- **Clutter**: potting bench 0.9 with a bucket 0.45, seed shelves 0.45/0.9/1.35 (top 2.5),
-  flowerpot stack 0.3/0.6/0.9 (0.4 m per level, rising toward the shelves), mower 0.5, compost sacks 0.5. Soft: rakes and hoes on the wall,
+- **Clutter**: potting bench 0.9 with a bucket 0.45, seed shelves 0.3/0.8/1.3 (top 2.5),
+  flowerpot stack 0.29/0.58/0.87 (0.4 m per level, rising toward the shelves), mower 0.5, compost sacks 0.5. Soft: rakes and hoes on the wall,
   twine, seed packets, a lantern.
 - **Hiding**: O behind the mower. C seed jars on the shelf; C at the back gap. R on the potting
   bench.

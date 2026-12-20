@@ -34,7 +34,12 @@ objects are decorative: they do not block movement or the net.
 #### Scenario: Prop spacing
 - **WHEN** the level data is validated
 - **THEN** every disguise prop stands at least 0.5 m from other decor and at least 6 m from the
-  seeker spawn
+  seeker spawn, and every lamp stands at least 0.5 m from every prop and other lamp
+
+#### Scenario: Props rest on a surface
+- **WHEN** the level data is validated for a tier
+- **THEN** each prop's whole footprint lies on the top face of one surface at the prop's base
+  height, and the prop clips no furniture, wall or shelf panel
 
 #### Scenario: Kitchen props
 - **WHEN** a hider looks around the kitchen
