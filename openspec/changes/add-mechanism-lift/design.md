@@ -192,8 +192,10 @@
      The proof does not assume the cage returns by itself: departure needs a pending call and an
      unblocked door. It rests on two facts the validator checks:
      - **A waiting seeker can call the cage.** The landing plate and the landing «Use» panel are
-       within reach of that seeker cell, so the cage arrives within its dwell elsewhere (at most
-       8 s) plus one trip, and the rider is then in net reach through the grille.
+       within reach of that seeker cell. The cage then arrives within its remaining dwell
+       elsewhere (at most 8,000 ms), plus door closing (1,000 ms), plus the trip (at most
+       3,000 ms), plus door opening (500 ms): 12.5 s at most. The rider is then in net reach
+       through the grille, and the grille keeps the rider in reach while the doors move.
      - **A rider who blocks the door is catchable.** A body in the door line at either stop is
        inside the cage or on the landing edge, both within net reach of that landing's seeker
        cell.

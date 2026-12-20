@@ -269,9 +269,11 @@ for (let i = 0; i < mechanisms.length; i++) {
 }
 const spawn = spots.find((s) => s[4] === "spawn");
 {
-  // Distinct hider spawns: at least ten, 0.8 m apart, clear of hide spots, cheese and mechanisms.
+  // Distinct hider spawns: exactly twelve (six per spawn zone), 0.8 m apart, clear of hide spots,
+  // cheese and mechanisms.
   const hs = spots.filter((x) => x[4] === "hspawn");
-  if (hs.length < 10) problems.push(`only ${hs.length} hider spawns (10 or more)`);
+  if (hs.length !== 12) problems.push(`${hs.length} hider spawns (exactly 12 are planned)`);
+  for (const zone of ["plat", "cafe"]) if (hs.filter((x) => x[1] === zone).length !== 6) problems.push(`hider spawns in ${zone}: ${hs.filter((x) => x[1] === zone).length} (6 planned)`);
   for (let i = 0; i < hs.length; i++) {
     for (let j = i + 1; j < hs.length; j++) if (Math.hypot(hs[i][2] - hs[j][2], hs[i][3] - hs[j][3]) < 0.8) problems.push(`hider spawns ${hs[i][0]} and ${hs[j][0]} are closer than 0.8 m`);
     for (const o of spots.filter((x) => ["hide", "cheese", "hole", "spawn"].includes(x[4]) && x[1] === hs[i][1])) if (Math.hypot(hs[i][2] - o[2], hs[i][3] - o[3]) < 0.6) problems.push(`hider spawn ${hs[i][0]} is within 0.6 m of ${o[0]}`);
