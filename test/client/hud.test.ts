@@ -35,6 +35,7 @@ describe("HUD view", () => {
     expect(v.mice).toBeNull();
     expect(v.spectatorCard).toBe(true);
     expect(v.phase).toBe("Watching");
+    expect(v.center).toBe("A 0 · B 0 · Pugovka 0");
   });
 
   it("hides between rounds and asks phones to turn sideways", () => {

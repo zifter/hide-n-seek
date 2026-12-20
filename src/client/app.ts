@@ -66,10 +66,17 @@ export class App {
     window.addEventListener("popstate", () => this.onBack());
   }
 
+  /** A history step the app made itself (closing an overlay from its button), not the user's Back. */
+  private ownPop = false;
+
   private onBack(): void {
+    if (this.ownPop) {
+      this.ownPop = false;
+      return;
+    }
     if (this.d.router.overlayNames.length) {
+      // Every overlay pushed its own entry, which Back just used.
       this.d.router.close();
-      this.keepEntry();
       return;
     }
     if (this.session) {
@@ -80,9 +87,22 @@ export class App {
     if (!this.d.router.back()) this.title();
   }
 
-  /** Puts back the history entry Back just used, so the page stays where it is. */
+  /** Puts back the entry Back just used: the room's own path while in a room. */
   private keepEntry(): void {
-    history.pushState({ nooks: 1 }, "", location.pathname);
+    history.pushState({ nooks: 1 }, "", this.session ? `/${this.session.code}` : location.pathname);
+  }
+
+  /** Opens an overlay with its own history entry, so Back closes it. */
+  private openOverlay(name: string, factory: Parameters<Router["open"]>[1]): void {
+    this.push();
+    this.d.router.open(name, factory);
+  }
+
+  /** Closes an overlay from inside (its button): its history entry goes too. */
+  private closeOverlay(name: string): void {
+    if (!this.d.router.close(name)) return;
+    this.ownPop = true;
+    history.back();
   }
 
   private push(path = location.pathname): void {
@@ -211,16 +231,16 @@ export class App {
   private changeSolo(_room: RoomView, send: (m: ClientMsg) => void): void {
     if (this.d.router.overlayNames.includes("solo-change")) return;
     let stop: (() => void) | null = null;
-    this.d.router.open("solo-change", () => {
+    this.openOverlay("solo-change", () => {
       const el = h("div", { class: "overlay" });
       stop = soloPanel(el, {
         change: true,
         start: async (s) => {
           send({ t: "soloNext", solo: s });
-          this.d.router.close("solo-change");
+          this.closeOverlay("solo-change");
           return null;
         },
-        back: () => this.d.router.close("solo-change"),
+        back: () => this.closeOverlay("solo-change"),
       });
       return { el, leave: () => stop?.() };
     });
@@ -246,7 +266,7 @@ export class App {
         },
         joinFailed: (err, taken) => this.joinRefused(code, join, err, taken),
         changeSolo: (room, send) => this.changeSolo(room, send),
-        closeResultsOverlays: () => this.d.router.close("solo-change"),
+        closeResultsOverlays: () => this.closeOverlay("solo-change"),
         overlayOpen: () => this.d.router.overlayNames.length > 0,
         openSettings: () => this.openSettings(),
       },
@@ -261,7 +281,7 @@ export class App {
   }
 
   openSettings(): void {
-    this.d.router.open("settings", () =>
+    this.openOverlay("settings", () =>
       settingsSheet(this.d.settings, {
         change: (s) => {
           Object.assign(this.d.settings, s);
@@ -270,7 +290,7 @@ export class App {
           this.d.world.setQuality(s.quality);
           this.d.onSettings?.(s);
         },
-        close: () => this.d.router.close("settings"),
+        close: () => this.closeOverlay("settings"),
       }),
     );
   }

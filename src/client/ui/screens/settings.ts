@@ -65,7 +65,10 @@ export function settingsSheet(initial: Settings, handlers: SettingsHandlers, opt
     el.append(panel);
   };
   const onKey = (e: KeyboardEvent) => {
-    if (e.key === "Escape") handlers.close();
+    // The top sheet takes Escape; it does not reach the game's pause toggle.
+    if (e.key !== "Escape") return;
+    e.stopPropagation();
+    handlers.close();
   };
   render();
   let off: (() => void) | null = null;

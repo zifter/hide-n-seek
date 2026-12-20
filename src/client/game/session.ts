@@ -107,7 +107,7 @@ export class GameSession {
     this.releasePointer();
     this.stopPause?.();
     this.stopResults?.();
-    this.moments.clear();
+    this.moments.dispose();
     this.clearWorld();
     this.ctx.input.reset();
     for (const el of [this.screen, this.labels, this.hud.el, this.moments.el, this.conn, this.pauseRoot]) el.remove();
@@ -168,7 +168,10 @@ export class GameSession {
         // A caught mouse leaves the living players' view at once.
         if (this.myRole() !== "ghost") for (const id of m.ids) this.dropRemote(id);
         if (m.ids.includes(this.me)) this.say(t("notice.caughtYou"));
-        this.moments.caught(names, m.left);
+        // A restricted spectator gets the count only (spec realtime-sync), no names.
+        const spectator = this.myRole() === "spectator" || this.myRole() === "none";
+        if (spectator) this.say(t("catch.left", { n: m.left }));
+        else this.moments.caught(names, m.left);
         return;
       }
       case "correct":
@@ -184,7 +187,7 @@ export class GameSession {
         return;
       }
       case "error":
-        if (!this.me && (m.code === "full" || m.code === "color_taken" || m.code === "bad_name" || m.code === "bad_color" || m.code === "expired")) {
+        if (this.socket.state !== "open" && (m.code === "full" || m.code === "color_taken" || m.code === "bad_name" || m.code === "bad_color" || m.code === "expired")) {
           this.ctx.joinFailed(m.code, m.taken);
           return;
         }
@@ -209,6 +212,11 @@ export class GameSession {
   }
 
   private onConn(s: ConnState): void {
+    if (s === "reconnecting" || s === "connecting") {
+      // A new connection: wait for its own server pose before predicting again.
+      this.poseKnown = false;
+      this.pendingPose = null;
+    }
     if (s !== "open" && s !== "connecting" && s !== "reconnecting") this.releasePointer();
     renderConn(this.conn, s, {
       playHere: () => this.socket.takeOver(),
@@ -224,24 +232,37 @@ export class GameSession {
     const wasInRound = prevPhase === "hiding" || prevPhase === "seeking";
     this.room = room;
     const role = this.myRole();
+    const roleChanged = role !== this.lastRole;
     const phase = room.phase;
     if (phase === "hiding" || phase === "seeking") {
       if (!wasInRound) this.enterRound(role);
       if (role !== this.lastRole) this.setLocalRole(role);
-      if (prevPhase === "hiding" && phase === "seeking") this.moments.seek(role === "seeker" ? "seeker" : role === "hider" ? "hider" : "other");
+      if (prevPhase === "hiding" && phase === "seeking") {
+        this.moments.seek(role === "seeker" ? "seeker" : role === "hider" ? "hider" : "other");
+        // Held controls do not carry over into seeking (spec game-ui).
+        this.ctx.input.reset();
+      }
       if (this.local) this.local.frozen = role === "seeker" && phase === "hiding";
       this.leaveResults();
       this.screen.hidden = true;
     } else {
       if (wasInRound) {
         this.clearWorld();
-        this.moments.clear();
         this.ctx.input.reset();
         this.releasePointer();
       }
       if (phase !== "results") this.leaveResults();
       this.closePause();
-      this.screen.hidden = false;
+      if (wasInRound && phase === "results" && room.results) {
+        // The round-end line over the scene for a moment, then the results (at most 1.6 s).
+        this.moments.roundEnd(room.results.outcome);
+        this.screen.hidden = true;
+        window.setTimeout(() => {
+          if (this.room?.phase !== "results") return;
+          this.moments.clear();
+          this.screen.hidden = false;
+        }, 1200);
+      } else this.screen.hidden = false;
       this.renderScreen();
     }
     // Remote avatars follow the roles: ghosts only for ghosts, nobody out of the round.
@@ -251,7 +272,6 @@ export class GameSession {
       if (!p || p.role === "none" || p.role === "spectator" || (p.role === "ghost" && !iAmGhost)) this.dropRemote(id);
       else this.remotes.get(id)!.avatar.setGhost(p.role === "ghost");
     }
-    const roleChanged = role !== this.lastRole;
     this.lastPhase = phase;
     this.lastRole = role;
     if (!this.pauseRoot.hidden && roleChanged) this.refreshPause();

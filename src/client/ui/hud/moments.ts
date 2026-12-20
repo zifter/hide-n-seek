@@ -12,6 +12,26 @@ export const MOMENT_MS = { reveal: 1600, banner: 1200, catchLine: 2000 } as cons
 export class Moments {
   readonly el = h("div", { class: "moments" });
   private timers: number[] = [];
+  /** Any key or tap dismisses the reveal; the input still goes to the game (not consumed). */
+  private dismiss = () => this.el.querySelector('[data-moment="reveal"]')?.remove();
+
+  constructor() {
+    window.addEventListener("keydown", this.dismiss, { passive: true });
+    window.addEventListener("pointerdown", this.dismiss, { passive: true });
+  }
+
+  dispose(): void {
+    this.clear();
+    window.removeEventListener("keydown", this.dismiss);
+    window.removeEventListener("pointerdown", this.dismiss);
+  }
+
+  /** The round-end line over the darkened scene. */
+  roundEnd(outcome: "seeker" | "hiders" | "aborted" | "empty" | "cold"): void {
+    this.clear();
+    const key = ({ seeker: "results.seeker", hiders: "results.hiders", aborted: "results.abandoned", empty: "results.none", cold: "results.cold" } as const)[outcome];
+    this.show(h("div", { class: "moment round-end", "data-moment": "round-end" }, h("div", { class: "shade" }), h("div", { class: "round-end-text", text: t(key) })), 1200, "bannerIn");
+  }
 
   private show(node: HTMLElement, ms: number, kind: "revealIn" | "bannerIn" | "plateIn"): void {
     this.el.append(node);

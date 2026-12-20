@@ -81,7 +81,8 @@ export function hudView(i: HudInput): HudView {
     backstage: role === "seeker" && room.phase === "hiding" ? { seconds: i.secondsLeft } : null,
     spectatorCard: role === "spectator",
     rotate: i.touch && i.portrait,
-    center: "",
+    // A late joiner gets the scoreboard (spec game-ui, restricted spectator).
+    center: inRound && spectator ? [...room.players].sort((a, b) => b.score - a.score).map((p) => `${p.bot && p.botName ? t(`bot.name.${p.botName}` as MessageKey) : p.name} ${p.score}`).join(" · ") : "",
     loading: "",
     fps: "",
     stats: "",
