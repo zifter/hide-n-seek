@@ -1,6 +1,6 @@
 // Pause (redesign-game-ui D4.20, interface v3): the round keeps running. Live timer, resume, settings, the
 // controls of the current role, and leaving with a confirmation.
-import { t, type MessageKey } from "../../i18n";
+import { t, type MessageKey } from "../i18n";
 import { clear, h } from "../dom";
 import { icon, type IconName } from "../icons";
 import { iconButton } from "./common";
@@ -20,9 +20,9 @@ export interface PauseHandlers {
 }
 
 const CONTROLS: Record<"seeker" | "hider" | "ghost", [string, IconName, MessageKey][]> = {
-  seeker: [["WASD", "jump", "rules.move"], ["key.lmb", "net", "touch.net"], ["Q", "trap", "reveal.items"], ["Space", "jump", "touch.jump"]],
-  hider: [["WASD", "jump", "rules.move"], ["Q", "mask", "touch.transform"], ["E", "cheese", "touch.cheese"], ["Space", "jump", "touch.jump"]],
-  ghost: [["WASD", "ghost", "rules.fly"], ["key.lmb", "prank", "touch.prank"], ["Space", "up", "touch.up"], ["Shift", "down", "touch.down"]],
+  seeker: [["WASD", "jump", "rules.move"], ["key.lmb", "net", "touch.net"], ["Space", "jump", "touch.jump"]],
+  hider: [["WASD", "jump", "rules.move"], ["Space", "jump", "touch.jump"]],
+  ghost: [["WASD", "ghost", "rules.fly"], ["Space", "up", "touch.up"], ["Shift", "down", "touch.down"]],
 };
 
 export function renderPause(root: HTMLElement, handlers: PauseHandlers): () => void {

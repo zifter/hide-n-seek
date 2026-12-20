@@ -101,7 +101,7 @@ export const FLAT: MapDef = {
     { id: "kitchen", min: [8, 0, 0], max: [W, H, 6] },
     { id: "hall", min: [0, 0, 6], max: [W, H, D] },
   ],
-  catSpawn: { pos: [7, 0, 8], yaw: Math.PI },
+  catSpawn: { pos: [7, 0, 8], yaw: -Math.PI / 2 },
   mouseSpawns: [
     [1.5, 0, 1.5],
     [5.5, 0, 1.5],

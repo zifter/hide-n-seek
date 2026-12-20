@@ -53,6 +53,15 @@ describe("rooms (spec game-rooms)", () => {
     expect(e.player(id)!.conn).toBe("c2");
   });
 
+  it("an unknown token is refused as expired without taking a seat", () => {
+    const e = newRoom();
+    join(e, "c1", "A", 1);
+    drain(e);
+    expect(join(e, "c2", "B", 2, T0, { token: "gone" })).toBeUndefined();
+    expect(sent(e, "c2")).toContainEqual({ t: "error", code: "expired" });
+    expect(e.players).toHaveLength(1);
+  });
+
   it("a stale connection's close does not start a grace period", () => {
     const e = newRoom();
     const id = join(e, "c1", "A", 1)!;

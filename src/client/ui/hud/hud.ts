@@ -3,7 +3,7 @@
 // quiet round costs a few writes per second. Rings change one CSS custom property on one element.
 // Layout: the round's goal top left (cheese and mice as pips, then the event feed), the timer and
 // the phase top centre, coins top right, the action tiles bottom left; the centre stays clear.
-import { t } from "../../i18n";
+import { t } from "../i18n";
 import { h } from "../dom";
 import { icon } from "../icons";
 import type { HudAction, HudView } from "./view";

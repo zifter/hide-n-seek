@@ -331,6 +331,12 @@ export class RoomEngine {
       this.sendRoom(now);
       return { ok: true, playerId: back.id };
     }
+    if (msg.token) {
+      // An unknown token: the seat was released (its grace ran out). Say so instead of seating a
+      // new player silently; the client clears the token and offers the form again.
+      this.out.push({ to: [conn], msg: { t: "error", code: "expired" } });
+      return { ok: false };
+    }
     const name = sanitizeName(msg.name);
     if (!name) return reject("bad_name");
     if (!isValidColor(msg.color)) return reject("bad_color");

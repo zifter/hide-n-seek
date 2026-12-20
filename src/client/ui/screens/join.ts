@@ -1,11 +1,9 @@
 // Player card: the join form, also opened by a room link (redesign-game-ui D4.5). It locks
-// exactly the colors the room lookup reports as taken (the server decides which count), shows a
-// live preview, the running-round note, and, for a direct link, the art loading progress with its
-// retries and the box fallback, without ever blocking the join.
+// exactly the colours the room lookup reports as taken (the server decides which count), and shows a
+// live preview and the running-round note.
 import { PALETTE, ROOM } from "../../../shared/constants";
 import { sanitizeName } from "../../../shared/identity";
-import { loadArt, onArtStatus } from "../../art/assets";
-import { onLangChange, t } from "../../i18n";
+import { onLangChange, t } from "../i18n";
 import type { LookupResult } from "../../net/api";
 import { clear, colorHex, h } from "../dom";
 import { roundButton } from "./common";
@@ -19,11 +17,6 @@ export interface JoinFormOptions {
   refresh(): Promise<LookupResult | null>;
   /** The seat of a stored token expired: say so and prefill the last name and color. */
   expired?: boolean;
-  /**
-   * Art loading progress for a direct link (defaults to the shared art load when the room has a
-   * level); null = no art loads from this form (the room's next map is not resolved yet).
-   */
-  art?: null | ((onProgress: (f: number) => void, onStatus: (s: { type: "retry"; attempt: number } | { type: "failed" }) => void) => () => void);
 }
 
 const NAME_KEY = "nooks:name";
@@ -45,19 +38,6 @@ function store(key: string, value: string): void {
   }
 }
 
-const defaultArt: NonNullable<JoinFormOptions["art"]> = (onProgress, onStatus) => {
-  let live = true;
-  const off = onArtStatus((s) => live && onStatus(s));
-  loadArt((l, total) => live && onProgress(total ? l / total : 0)).then(
-    () => live && onProgress(1),
-    () => {},
-  );
-  return () => {
-    live = false;
-    off();
-  };
-};
-
 export function joinForm(root: HTMLElement, opts: JoinFormOptions): { setError(msg: string, taken?: number[]): void; destroy(): void } {
   let name = stored(NAME_KEY);
   let taken = new Set(opts.lookup.takenColors);
@@ -65,8 +45,6 @@ export function joinForm(root: HTMLElement, opts: JoinFormOptions): { setError(m
   let color = Number.isInteger(last) && last >= 0 && last < PALETTE.length && !taken.has(last) ? last : PALETTE.findIndex((_, i) => !taken.has(i));
   let error = "";
   let busy = false;
-  let progress = -1;
-  let artNote = "";
   const el = h("div", { class: "screen-wrap join-screen" });
   root.append(el);
 
@@ -128,8 +106,6 @@ export function joinForm(root: HTMLElement, opts: JoinFormOptions): { setError(m
           h("span", { class: "dot big-dot", style: color >= 0 ? `background:${colorHex(PALETTE[color]!)}` : "" }),
           h("div", { class: "player-card-text" }, preview, h("span", { class: "muted small", text: `${t("join.title", { code: opts.code })} · ${t("join.players", { n: opts.lookup.playerCount })}` })),
         ),
-        progress >= 0 ? h("div", { class: "bar", role: "progressbar", "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": Math.round(progress * 100), "aria-label": t("solo.loading", { p: Math.round(progress * 100) }) }, h("i", { style: `width:${Math.round(progress * 100)}%` })) : null,
-        artNote ? h("p", { class: "muted small art-note", text: artNote }) : null,
         opts.expired ? h("p", { class: "note", role: "status", text: t("join.expired") }) : null,
         h("label", { class: "caption", for: "join-name", text: t("join.name") }),
         input,
@@ -143,21 +119,6 @@ export function joinForm(root: HTMLElement, opts: JoinFormOptions): { setError(m
     if (!name) input.focus({ preventScroll: true });
   };
 
-  const stopArt = opts.art !== null && (opts.lookup.level || opts.art)
-    ? (opts.art ?? defaultArt)(
-        (f) => {
-          const before = Math.round(progress * 20);
-          progress = f;
-          if (f >= 1) artNote = "";
-          if (Math.round(f * 20) !== before) render();
-        },
-        (s) => {
-          artNote = s.type === "retry" ? t("art.retry", { n: s.attempt }) : t("art.failed");
-          render();
-        },
-      )
-    : null;
-  if (stopArt && progress < 0) progress = 0;
   render();
   const off = onLangChange(render);
   return {
@@ -172,7 +133,6 @@ export function joinForm(root: HTMLElement, opts: JoinFormOptions): { setError(m
     },
     destroy() {
       off();
-      stopArt?.();
       el.remove();
     },
   };
