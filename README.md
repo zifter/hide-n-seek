@@ -8,10 +8,11 @@ by a short code or link, or play solo against bots. Desktop and phones; Russian 
 
 ## Status
 
-The game is being rebuilt on Babylon.js. The plan is
-[`openspec/changes/rebuild-on-babylon`](openspec/changes/rebuild-on-babylon/proposal.md). Until the
-new build is approved, nooks.zifter.dev serves the previous three.js build (in git history), and the
-deploy workflow is paused.
+The game is rebuilt on Babylon.js
+([`openspec/changes/rebuild-on-babylon`](openspec/changes/rebuild-on-babylon/proposal.md)). Milestone 1
+is playable: the flat, the cat with the net and the mice, solo with bots and a friends room, on
+desktops and phones. Production deploys are manual (Actions → Deploy, owner approval in the
+`production` environment).
 
 ## Repository
 
