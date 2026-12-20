@@ -222,7 +222,7 @@ A rough check, not a measurement. On a Galaxy A52-class Android or an iPhone 11:
    `http://<LAN-IP>:5173/?level=halt&tier=S&debug=1`. Open this link again for every run: starting
    a game replaces the address, and without the link a new game is not the halt.
 3. Turn on Pause → Developer → **Show FPS**, then start Practice with bots → Mouse, 9 bots → Start.
-   The top of the screen shows the halt and 10 players.
+   You should start on a station platform or in a café, not in the house.
 4. Play one full round. Look at the FPS counter now and then, and notice any stutter.
 5. Note the phone model, the lowest FPS you saw, and any stutter (when and where).
 
