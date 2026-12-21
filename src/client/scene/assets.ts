@@ -28,6 +28,19 @@ export async function loadManifest(url = "/assets/manifest.json"): Promise<Manif
   }
 }
 
+/** Downloads one asset file; null if it failed (the placeholder stays). */
+export async function fetchAsset(file: string): Promise<Uint8Array | null> {
+  try {
+    const res = await fetch(`/assets/${file}`);
+    if (res.ok) return new Uint8Array(await res.arrayBuffer());
+    console.warn(`asset ${file}: HTTP ${res.status}`);
+    return null;
+  } catch (e) {
+    console.warn(`asset ${file} failed to download`, e);
+    return null;
+  }
+}
+
 /**
  * Pairs LOD0 and LOD1 meshes by name and wires the LOD level, so LOD1 takes over beyond `distance`.
  * The suffix is on the node name (`seat_LOD0`, `seat_LOD1`); a node with several primitives loads
@@ -59,12 +72,12 @@ export function wireLods(meshes: readonly AbstractMesh[], distance: number): num
 /**
  * Loads one GLB into the scene; returns its meshes (the first is the importer's root, which carries
  * the glTF handedness conversion and must keep its transform), or null if it failed and the
- * placeholder stays.
+ * placeholder stays. Tests pass the file's bytes instead of fetching it.
  */
-export async function loadAsset(scene: Scene, entry: AssetEntry): Promise<AbstractMesh[] | null> {
+export async function loadAsset(scene: Scene, entry: AssetEntry, bytes?: Uint8Array): Promise<AbstractMesh[] | null> {
   try {
     const { ImportMeshAsync } = await import("./gltf");
-    const result = await ImportMeshAsync(`/assets/${entry.file}`, scene);
+    const result = await ImportMeshAsync(bytes ?? `/assets/${entry.file}`, scene, { pluginExtension: ".glb" });
     wireLods(result.meshes, entry.lodDistance ?? 6);
     return result.meshes.length ? result.meshes : null;
   } catch (e) {

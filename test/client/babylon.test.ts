@@ -20,13 +20,13 @@ function importedAsset(scene: Scene, partZ: number): { root: Mesh; part: Mesh } 
 describe("GLB placement", () => {
   const scene = new Scene(new NullEngine());
 
-  it("keeps an off-centre part on its side at yaw 0", () => {
+  it("keeps the Z reflection and drops the half turn, as the kit expects: a part at glTF +z lands at -z", () => {
     const { root, part } = importedAsset(scene, 0.3);
     const slot = attachToSlot(scene, { slot: "a", pos: [5, 0, 5], yaw: 0 }, root);
     slot.computeWorldMatrix(true);
     root.computeWorldMatrix(true);
     const p = part.computeWorldMatrix(true).getTranslation();
-    expect(p.z).toBeCloseTo(5.3, 6);
+    expect(p.z).toBeCloseTo(4.7, 6);
     expect(p.x).toBeCloseTo(5, 6);
   });
 
@@ -36,7 +36,7 @@ describe("GLB placement", () => {
     slot.computeWorldMatrix(true);
     root.computeWorldMatrix(true);
     const p = part.computeWorldMatrix(true).getTranslation();
-    expect(p.x).toBeCloseTo(5.3, 6);
+    expect(p.x).toBeCloseTo(4.7, 6);
     expect(p.z).toBeCloseTo(5, 6);
   });
 });

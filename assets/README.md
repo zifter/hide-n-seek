@@ -25,7 +25,7 @@ placeholder. A GLB never changes collision.
 1. The GLB goes to `public/assets/<asset id>.glb`, for example `public/assets/flat/sofa.glb`.
 2. Add it to `public/assets/manifest.json`:
    ```json
-   { "assets": { "flat/sofa": { "file": "flat/sofa.glb", "lodDistance": 6 } } }
+   { "assets": { "flat/sofa": { "file": "furniture/sofa.glb", "lodDistance": 6 } } }
    ```
    The client then loads it in place of the placeholder for every slot that uses the id.
 3. Turn on the collision boxes in development (`npm run dev`, press **B** or use the **Boxes** button)
@@ -37,9 +37,13 @@ placeholder. A GLB never changes collision.
 - Metres. +Y is up. The asset faces **+Z** at yaw 0 (Babylon `rotation.y`). For a sofa, chair or
   armchair, that is the side you sit on; for a cabinet, fridge or stove, the doors.
 - The origin is the **bottom centre** of the collision boxes, so the size table below is centred on
-  it. The placement puts that origin at the bottom of the boxes: the shelf origin is at the board's
-  underside (1.30 m), the floor's at −0.10 m. For example, the sofa spans x −1.2…1.2, y 0…0.9, z −0.5…0.5, with its back at
-  −z.
+  it, except the floor and the wall shelf, whose origins are at floor level (the floor slab spans
+  y −0.10…0, the shelf board 1.30…1.35 m). For example, the sofa spans x −1.2…1.2, y 0…0.9,
+  z −0.5…0.5, with its back at −z.
+- The game attaches a GLB the way the Квартира kit is modelled (`assets/APARTMENT.md`): the glTF
+  importer's root keeps its Z reflection and drops its half turn, and the placement's position and
+  yaw go on a parent node. `test/client/flat-kit.test.ts` loads every placed GLB that way and checks
+  it against its boxes.
 - LODs are named nodes: `<part>_LOD0` and `<part>_LOD1`, with the suffix on the node name. The
   loader wires them with `addLODLevel`, and `lodDistance` in the manifest sets the switch distance.
   A node with several primitives loads as `<part>_LOD0_primitive0`, `_primitive1` and so on, and

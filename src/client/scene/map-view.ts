@@ -11,7 +11,7 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Scene } from "@babylonjs/core/scene";
 import type { MapBox, MapDef, Placement } from "../../shared/maps/types";
-import { loadAsset, type Manifest } from "./assets";
+import { fetchAsset, loadAsset, type Manifest } from "./assets";
 import type { Lighting } from "./lights";
 
 export interface MapView {
@@ -58,14 +58,16 @@ function freeze(mesh: AbstractMesh): void {
 }
 
 /**
- * Puts an imported asset at its placement: the slot transform goes on a new parent, and the
- * importer's root keeps its own transform (the glTF right- to left-handed conversion), so the asset
- * is neither mirrored nor turned around.
+ * Puts an imported asset at its placement, in the frame the Квартира kit is made in (assets/APARTMENT.md):
+ * the importer's root keeps its Z reflection (glTF right-handed to Babylon left-handed) but drops its
+ * half turn, and the slot's position and yaw go on a new parent.
  */
 export function attachToSlot(scene: Scene, p: Pick<Placement, "slot" | "pos" | "yaw">, root: AbstractMesh): TransformNode {
   const slot = new TransformNode(`slot-${p.slot}`, scene);
   slot.position.set(p.pos[0], p.pos[1], p.pos[2]);
   slot.rotation.y = p.yaw;
+  root.rotationQuaternion = null;
+  root.rotation.setAll(0);
   root.parent = slot;
   return slot;
 }
@@ -78,6 +80,9 @@ export function createMapView(scene: Scene, map: MapDef, lighting: Lighting, man
   const bySlot = new Map<string, MapBox[]>();
   for (const b of map.boxes) if (b.slot) bySlot.set(b.slot, [...(bySlot.get(b.slot) ?? []), b]);
 
+  // One download per file: two slots with the same asset (the kitchen chairs) share it.
+  const files = new Map<string, Promise<Uint8Array | null>>();
+
   for (const p of map.placements) {
     const placeholder = mergedBoxes(scene, `ph-${p.slot}`, bySlot.get(p.slot) ?? []);
     if (placeholder) {
@@ -89,7 +94,8 @@ export function createMapView(scene: Scene, map: MapDef, lighting: Lighting, man
     }
     const entry = manifest.assets[p.asset];
     if (!entry) continue;
-    void loadAsset(scene, entry).then((loaded) => {
+    if (!files.has(entry.file)) files.set(entry.file, fetchAsset(entry.file));
+    void files.get(entry.file)!.then((bytes) => (bytes && !disposed ? loadAsset(scene, entry, bytes) : null)).then((loaded) => {
       if (!loaded) return;
       if (disposed) {
         // The view went away while the GLB was loading: drop it with its resources.

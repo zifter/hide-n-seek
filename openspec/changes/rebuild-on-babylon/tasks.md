@@ -39,13 +39,14 @@
   GLB with LODs. Verify: a sample asset round-trips to a GLB that loads in the game.
 - [x] 4.2 `npm run assets:check` with `assets/budgets.json` (the class budgets of design D6), run in
   CI. Verify: Vitest cases with a GLB over budget, one without LOD1 and one without screenshots fail.
-- [ ] 4.3 Mouse and cat with the net: skinned GLBs from the character sheets, player colour as a
+- [x] 4.3 Mouse and cat with the net: skinned GLBs from the character sheets, player colour as a
   material parameter, clips idle, walk, run, jump, net swing, caught. Verify: reference screenshots
   accepted by the owner; budget check green; the net swing timing matches the server catch window.
-- [ ] 4.4 The flat's room kit (walls, floors, doors, windows for kitchen, living room, hall). Verify:
+- [x] 4.4 The flat's room kit (walls, floors, doors, windows for kitchen, living room, hall). Verify:
   screenshots accepted; budget check green.
-- [ ] 4.5 The flat's furniture and props (about 15 large, 20 small, including the disguise objects
+- [x] 4.5 The flat's furniture and props (about 15 large, 20 small, including the disguise objects
   for milestone 2). Verify: screenshots accepted; budget check green; collision toggle matches.
+  Placed in the game by the change `place-flat-kit`.
 
 ## 5. Room server and game loop
 
