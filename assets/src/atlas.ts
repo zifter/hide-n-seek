@@ -115,6 +115,10 @@ export function atlas(cat: boolean) {
         offset,
       );
     }
+  return encodeMaps(ctx, maps);
+}
+export function encodeMaps(ctx: CanvasRenderingContext2D, maps: ImageData[]) {
+  const c = ctx.canvas;
   return maps.map((m, i) => {
     ctx.putImageData(m, 0, 0);
     const bytes = Uint8Array.from(
