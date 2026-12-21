@@ -31,8 +31,12 @@ describe("the flat: data", () => {
     expect(bodyBlocked(map.boxes, c, BODY.cat)).toBe(false);
   });
 
-  it("every placement's origin is the bottom of its boxes", () => {
+  it("every placement's origin is the bottom of its boxes (the floor and the wall shelf at floor level, as the kit has them)", () => {
     for (const p of map.placements) {
+      if (p.slot === "floor" || p.slot === "shelf") {
+        expect(p.pos[1], p.slot).toBe(0);
+        continue;
+      }
       const ys = map.boxes.filter((b) => b.slot === p.slot).map((b) => b.min[1]);
       if (ys.length) expect(Math.min(...ys), p.slot).toBeCloseTo(p.pos[1], 6);
     }

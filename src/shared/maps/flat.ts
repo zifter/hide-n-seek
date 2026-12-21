@@ -20,7 +20,7 @@ const m = new MapBuilder();
 // ---- Room kit: floor and walls ---------------------------------------------------------------
 // Walls stand outside the 0..14 x 0..10 interior (outer) or straddle the room borders (inner).
 m.box("floor", -T, -0.1, -T, W + T, 0, D + T, "floor");
-m.placements.push({ slot: "floor", asset: "flat/floor", class: "roomkit", pos: [W / 2, -0.1, D / 2], yaw: 0, color: 0xb09878, castsShadow: false });
+m.placements.push({ slot: "floor", asset: "flat/floor", class: "roomkit", pos: [W / 2, 0, D / 2], yaw: 0, color: 0xb09878, castsShadow: false });
 m.placements.push({ slot: "walls", asset: "flat/walls", class: "roomkit", pos: [W / 2, 0, D / 2], yaw: 0, color: 0xe9dcc3, castsShadow: false });
 const wall = (x0: number, z0: number, x1: number, z1: number, y0 = 0, y1 = H) => m.box("wall", x0, y0, z0, x1, y1, z1, "walls");
 wall(-T, -T, W + T, 0); // south
@@ -48,7 +48,7 @@ const sofa: LocalBox[] = [
 ];
 m.piece("sofa", "flat/sofa", "large", [3.2, 0, 0.5], 0, 0x5f7a8c, sofa);
 // Wall shelf east of the sofa, reached by a jump from the sofa back.
-m.piece("shelf", "flat/wall-shelf", "large", [5.0, 1.3, 0.15], 0, 0x8a6a48, [[-0.5, 0, -0.15, 0.5, 0.05, 0.15]]);
+m.piece("shelf", "flat/wall-shelf", "large", [5.0, 0, 0.15], 0, 0x8a6a48, [[-0.5, 1.3, -0.15, 0.5, 1.35, 0.15]]);
 // Coffee table: a mouse fits under it (0.40 m), the cat does not.
 m.piece("coffee-table", "flat/coffee-table", "large", [3.2, 0, 1.9], 0, 0x7b5a3c, tableBoxes(1.2, 0.6, 0.45, 0.05, 0.05));
 // Armchair west of the doorway to the kitchen, facing west.

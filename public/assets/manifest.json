@@ -1,3 +1,98 @@
 {
-  "assets": {}
+  "assets": {
+    "flat/floor": {
+      "file": "room/floor.glb"
+    },
+    "flat/walls": {
+      "file": "room/walls.glb"
+    },
+    "flat/sofa": {
+      "file": "furniture/sofa.glb",
+      "lodDistance": 6
+    },
+    "flat/wall-shelf": {
+      "file": "furniture/wall-shelf.glb",
+      "lodDistance": 6
+    },
+    "flat/coffee-table": {
+      "file": "furniture/coffee-table.glb",
+      "lodDistance": 6
+    },
+    "flat/armchair": {
+      "file": "furniture/armchair.glb",
+      "lodDistance": 6
+    },
+    "flat/tv-stand": {
+      "file": "furniture/tv-stand.glb",
+      "lodDistance": 6
+    },
+    "flat/tv": {
+      "file": "furniture/tv.glb",
+      "lodDistance": 6
+    },
+    "flat/bookcase": {
+      "file": "furniture/bookcase.glb",
+      "lodDistance": 6
+    },
+    "flat/plant": {
+      "file": "prop/plant.glb",
+      "lodDistance": 4
+    },
+    "flat/counter": {
+      "file": "furniture/counter.glb",
+      "lodDistance": 6
+    },
+    "flat/stove": {
+      "file": "furniture/stove.glb",
+      "lodDistance": 6
+    },
+    "flat/counter-short": {
+      "file": "furniture/counter-short.glb",
+      "lodDistance": 6
+    },
+    "flat/wall-cabinets": {
+      "file": "furniture/wall-cabinets.glb",
+      "lodDistance": 6
+    },
+    "flat/fridge": {
+      "file": "furniture/fridge.glb",
+      "lodDistance": 6
+    },
+    "flat/stool": {
+      "file": "furniture/stool.glb",
+      "lodDistance": 6
+    },
+    "flat/kitchen-table": {
+      "file": "furniture/kitchen-table.glb",
+      "lodDistance": 6
+    },
+    "flat/chair": {
+      "file": "furniture/chair.glb",
+      "lodDistance": 6
+    },
+    "flat/bin": {
+      "file": "prop/bin.glb",
+      "lodDistance": 4
+    },
+    "flat/shoe-rack": {
+      "file": "furniture/shoe-rack.glb",
+      "lodDistance": 6
+    },
+    "flat/wardrobe": {
+      "file": "furniture/wardrobe.glb",
+      "lodDistance": 6
+    },
+    "flat/bench": {
+      "file": "furniture/bench.glb",
+      "lodDistance": 6
+    },
+    "flat/coat-stand": {
+      "file": "furniture/coat-stand.glb",
+      "lodDistance": 6
+    },
+    "flat/washer": {
+      "file": "furniture/washer.glb",
+      "lodDistance": 6
+    }
+  }
 }
