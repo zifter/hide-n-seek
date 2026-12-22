@@ -1020,7 +1020,11 @@ export class RoomEngine {
       if (p.bot || p.left) continue;
       if (p.conn && !liveConns.has(p.conn)) {
         p.conn = null;
-        p.graceUntil = p.graceUntil ?? now + ROOM.graceMs;
+        if (p.graceUntil === null) {
+          // It drops now, with the restart: the empty room's expiry counts from here.
+          p.graceUntil = now + ROOM.graceMs;
+          s.lastDisconnectAt = now;
+        }
         e.dirty = true;
       }
       p.lastMoveAt = now;

@@ -3,17 +3,20 @@
 // never take input (the player keeps control) and each lasts at most 2 s; the results screen
 // replaces whatever is showing.
 import { t } from "../i18n";
+import { controlItems } from "../controls";
 import { h } from "../dom";
 import { icon } from "../icons";
 import { play } from "../motion";
 
-export const MOMENT_MS = { reveal: 1600, banner: 1200, catchLine: 2000, hitMark: 360 } as const;
+export const MOMENT_MS = { reveal: 1600, firstReveal: 5000, banner: 1200, catchLine: 2000, hitMark: 360 } as const;
 
 export class Moments {
   readonly el = h("div", { class: "moments" });
   private timers: number[] = [];
+  /** Until then a key or a tap does not dismiss the reveal (a newcomer's first steps). */
+  private keepUntil = 0;
   /** Any key or tap dismisses the reveal; the input still goes to the game (not consumed). */
-  private dismiss = () => this.el.querySelector('[data-moment="reveal"]')?.remove();
+  private dismiss = () => void (performance.now() >= this.keepUntil && this.el.querySelector('[data-moment="reveal"]')?.remove());
 
   constructor() {
     window.addEventListener("keydown", this.dismiss, { passive: true });
@@ -39,16 +42,17 @@ export class Moments {
     this.timers.push(window.setTimeout(() => node.remove(), ms));
   }
 
-  /** The role reveal under the timer. */
-  reveal(role: "seeker" | "hider"): void {
+  /** The role reveal under the timer: who you are, the goal and this device's controls. */
+  reveal(role: "seeker" | "hider", opts: { touch: boolean; newcomer: boolean }): void {
     this.clear();
+    this.keepUntil = opts.newcomer ? performance.now() + MOMENT_MS.reveal : 0;
     const card = h(
       "div",
       { class: "plate reveal-card" },
       icon(role === "seeker" ? "cat" : "mouse", `i big${role === "seeker" ? " cat" : ""}`),
-      h("div", { class: "reveal-text" }, h("span", { class: "reveal-title", text: t(role === "seeker" ? "reveal.cat" : "reveal.mouse") }), h("p", { text: t(role === "seeker" ? "reveal.catGoal" : "reveal.mouseGoal") })),
+      h("div", { class: "reveal-text" }, h("span", { class: "reveal-title", text: t(role === "seeker" ? "reveal.cat" : "reveal.mouse") }), h("p", { text: t(role === "seeker" ? "reveal.catGoal" : "reveal.mouseGoal") }), h("div", { class: "reveal-keys" }, ...controlItems(role, opts.touch, "span"))),
     );
-    this.show(h("div", { class: "moment reveal", "data-moment": "reveal" }, card), MOMENT_MS.reveal, "revealIn");
+    this.show(h("div", { class: `moment reveal ${role}`, "data-moment": "reveal" }, card), opts.newcomer ? MOMENT_MS.firstReveal : MOMENT_MS.reveal, "revealIn");
   }
 
   /** Seeking starts: the cat is told to go, the mice that the cat is looking. */
@@ -58,9 +62,9 @@ export class Moments {
     this.show(h("div", { class: "moment banner", "data-moment": "banner" }, h("div", { class: "plate banner-text", text })), MOMENT_MS.banner, "bannerIn");
   }
 
-  /** A catch: who went into the net and how many are left. */
-  caught(names: string[], left: number): void {
-    const title = names.length === 1 ? t("catch.one", { name: names[0]! }) : names.length === 2 ? t("catch.two", { a: names[0]!, b: names[1]! }) : t("catch.many", { n: names.length });
+  /** A catch: who went into the net and how many are left. The caught player reads "you". */
+  caught(names: string[], left: number, me = false): void {
+    const title = me ? t("notice.caughtYou") : names.length === 1 ? t("catch.one", { name: names[0]! }) : names.length === 2 ? t("catch.two", { a: names[0]!, b: names[1]! }) : t("catch.many", { n: names.length });
     const line = h("div", { class: "plate catch-line" }, icon("net"), h("div", {}, h("div", { class: "catch-title", text: title }), h("div", { class: "caption", text: t("catch.left", { n: left }) })));
     this.show(h("div", { class: "moment-catch", "data-moment": "catch" }, line), MOMENT_MS.catchLine, "plateIn");
   }

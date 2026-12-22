@@ -24,7 +24,8 @@ import { hudView } from "../ui/hud/view";
 import { t, tNotice } from "../ui/i18n";
 import { displayName, renderConn } from "../ui/panels";
 import { renderLobby } from "../ui/screens/lobby";
-import { renderPause } from "../ui/screens/pause";
+import { firstReveal, startRound } from "../ui/newcomer";
+import { renderPause, type PauseView } from "../ui/screens/pause";
 import { renderResults } from "../ui/screens/results";
 import { INTERP_DELAY_MS, swingDue, Track } from "./interp";
 import { LocalPlayer, type LocalRole } from "./local-player";
@@ -93,7 +94,9 @@ export class GameSession {
   private screen = h("div", { class: "panel-layer" });
   private conn = h("div", { class: "conn", hidden: true });
   private pauseRoot = h("div", { class: "pause-layer", hidden: true });
-  private stopPause: (() => void) | null = null;
+  private pause: PauseView | null = null;
+  /** One of the first rounds on this device: more help on the screen. */
+  private newcomer = false;
   private stopResults: (() => void) | null = null;
   private feed: { text: string; until: number }[] = [];
   private lastSent = { at: 0, pos: [0, 0, 0] as Vec3, yaw: 0 };
@@ -151,7 +154,8 @@ export class GameSession {
     window.removeEventListener("keydown", this.onKey);
     document.removeEventListener("pointerlockchange", this.onLockChange);
     this.releasePointer();
-    this.stopPause?.();
+    this.pause?.close();
+    if (this.ctx.touchControls) this.ctx.touchControls.onPause = null;
     this.stopResults?.();
     this.moments.dispose();
     this.clearWorld();
@@ -200,6 +204,8 @@ export class GameSession {
         for (const s of m.states) this.remote(s.id)?.track.reset(m.now, s.pos, s.yaw);
         return;
       case "room":
+        // Before the welcome this client does not know which player it is: the welcome brings the room.
+        if (!this.me) return;
         this.clock.sample(m.now);
         this.applyRoom(m.room);
         return;
@@ -224,11 +230,9 @@ export class GameSession {
         // A caught mouse leaves the living players' view at once; ghosts see it react.
         if (this.myRole() !== "ghost") for (const id of m.ids) this.dropRemote(id);
         else for (const id of m.ids) this.remotes.get(id)?.avatar.caught();
-        if (m.ids.includes(this.me)) this.say(t("notice.caughtYou"));
-        // A restricted spectator gets the count only (spec realtime-sync), no names.
+        // A restricted spectator gets no notice of a catch at all (spec game-ui).
         const spectator = this.myRole() === "spectator" || this.myRole() === "none";
-        if (spectator) this.say(t("catch.left", { n: m.left }));
-        else this.moments.caught(names, m.left);
+        if (!spectator) this.moments.caught(names, m.left, m.ids.includes(this.me));
         return;
       }
       case "correct":
@@ -406,7 +410,11 @@ export class GameSession {
     this.poseKnown = false;
     this.ctx.input.reset();
     this.ctx.touchControls?.newRound();
-    if (role === "seeker" || role === "hider") this.moments.reveal(role);
+    if (role !== "seeker" && role !== "hider") return;
+    const first = firstReveal(this.code, this.room!.round);
+    if (first) this.newcomer = startRound();
+    // A reload during a round comes back to the round, without the reveal.
+    if (first && this.room!.phase === "hiding") this.moments.reveal(role, { touch: this.ctx.touch, newcomer: this.newcomer });
   }
 
   /** The local body for my role in this round. */
@@ -489,8 +497,8 @@ export class GameSession {
   }
 
   private refreshPause(): void {
-    this.stopPause?.();
-    this.stopPause = renderPause(this.pauseRoot, {
+    if (this.pause) return this.pause.refresh();
+    this.pause = renderPause(this.pauseRoot, {
       resume: () => this.resume(),
       settings: () => this.ctx.openSettings(),
       leave: () => this.ctx.leave(),
@@ -507,8 +515,8 @@ export class GameSession {
   }
 
   private closePause(): void {
-    this.stopPause?.();
-    this.stopPause = null;
+    this.pause?.close();
+    this.pause = null;
     this.pauseRoot.hidden = true;
     this.pauseRoot.replaceChildren();
     this.ctx.input.reset();
@@ -606,6 +614,7 @@ export class GameSession {
         touch: this.ctx.touch,
         portrait: this.ctx.touch && innerHeight > innerWidth,
         mouseLook: this.ctx.mouseLook(),
+        newcomer: this.newcomer,
       }),
     );
   }

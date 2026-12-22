@@ -54,6 +54,14 @@
 .solo .setting { flex-wrap: wrap; border-top: 1px solid var(--line); }
 .solo .setting input[type="range"] { flex: 1 1 140px; min-width: 0; }
 
+/* A phone on its side: the whole solo sheet with its Start button fits without scrolling. */
+@media (max-height: 500px) {
+  .solo.sheet { margin-top: max(var(--s3), var(--safe-t)); margin-bottom: var(--s3); padding: var(--s3) var(--s4); gap: 0; max-width: 560px; }
+  .solo.sheet h2 { font-size: var(--fs-22); padding-bottom: var(--s2); }
+  .solo.sheet > .muted { display: none; }
+  .solo.sheet > button { margin-top: var(--s3); }
+}
+
 /* Join form */
 .join-form { gap: var(--s3); }
 .join-form .caption { margin-top: var(--s2); }
@@ -129,6 +137,14 @@
 .rules { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .rules li { display: flex; align-items: center; gap: var(--s3); min-height: 44px; border-top: 1px solid var(--line); }
 .rules .key { min-width: 48px; }
+/* A phone on its side: a pause sheet that fits, its rules in two columns. */
+@media (max-height: 500px) {
+  .panel.pause { max-width: 560px; max-height: 100%; overflow: auto; padding: var(--s4) var(--s5); gap: var(--s3); }
+  .pause .sheet-head h2 { font-size: var(--fs-22); }
+  .pause h3 { display: none; }
+  .pause .rules { display: grid; grid-template-columns: 1fr 1fr; column-gap: var(--s4); }
+  .pause .rules li { min-height: 36px; font-size: var(--fs-15); }
+}
 
 /* Results: the outcome, scores as rows, awards and the shop; phones get tabs. */
 .results-screen { width: 100%; max-width: 1200px; display: flex; flex-direction: column; gap: var(--s5); padding: var(--s6) 0 112px; }
