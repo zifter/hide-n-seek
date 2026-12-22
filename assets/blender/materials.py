@@ -265,7 +265,40 @@ def leather():
     save("leather", col, 0.00012 * crease + 0.00008 * fold, 0.60 - 0.12 * crease + 0.08 * (1 - worn), 0, (0.26, 0.26), (66, 62, 50))
 
 
-MAKERS = dict(wool=wool, linen=linen, canvas=canvas, oak=oak, walnut=walnut, paint=paint, brass=brass, copper=copper,
+def brick():
+    """Hand-made bricks in running bond: 4 to a course, 12 courses, mortar joints 11 mm wide."""
+    h, w, W, H = 1024, 1024, 1.0, 0.96
+    rows, cols, joint = 12, 4, 0.0055
+    y, x = np.mgrid[0:h, 0:w].astype(float)
+    x, y = (x + 0.5) / w * W + 0.0022 * noise(h, w, 26, 26, 481), (y + 0.5) / h * H + 0.0018 * noise(h, w, 26, 34, 482)
+    bh, bw = H / rows, W / cols
+    j = np.floor(y / bh).astype(int)
+    u = x / bw + 0.5 * (j % 2)
+    i = np.floor(u).astype(int) % cols
+    j = j % rows
+    # Distance to the joint, with rounded corners.
+    dx, dy = bw / 2 - abs(u % 1 - 0.5) * bw - joint, bh / 2 - abs(y / bh % 1 - 0.5) * bh - joint
+    r = 0.007
+    d = r - np.hypot(np.clip(r - dx, 0, None), np.clip(r - dy, 0, None)) + np.clip(np.minimum(dx, dy) - r, 0, None)
+    grit = noise(h, w, 1.4, 1.4, 483) + 0.6 * noise(h, w, 4, 4, 484)
+    d = d + 0.0009 * noise(h, w, 5, 5, 485)
+    face = smooth(d, 0.0, 0.0045)
+    rng = np.random.default_rng(486)
+    tone, hue = rng.normal(size=(rows, cols))[j, i], rng.random((rows, cols))[j, i]
+    pit = smooth(noise(h, w, 3, 4, 487) + 0.25 * grit, 1.8, 2.8)
+    soot = smooth(noise(h, w, 45, 60, 488), 0.2, 2.6)
+    col = srgb(0xB4694C) * np.ones((h, w, 1))
+    col = col + (srgb(0x8E4738) - col) * (0.75 * smooth(hue, 0.45, 0.9))[..., None]
+    col = col + (srgb(0xC98A66) - col) * (0.7 * smooth(hue, 0.35, 0.05))[..., None]
+    col = col * (1 + 0.05 * tone + 0.035 * grit + 0.05 * noise(h, w, 14, 22, 489) - 0.3 * pit)[..., None]
+    mortar = srgb(0xC4B59E) * (0.90 + 0.05 * grit)[..., None]
+    col = mortar + (col - mortar) * face[..., None]
+    col = col * (1 - 0.16 * soot)[..., None]
+    height = 0.0050 * face + 0.0010 * tone * face + 0.00014 * grit - 0.0011 * pit * face
+    save("brick", col, height, 0.88 + 0.03 * grit, 0, (W, H), (62, 58, 45))
+
+
+MAKERS = dict(brick=brick, wool=wool, linen=linen, canvas=canvas, oak=oak, walnut=walnut, paint=paint, brass=brass, copper=copper,
               iron=iron, enamel=enamel, stone=stone, leather=leather)
 
 if __name__ == "__main__":

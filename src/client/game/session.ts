@@ -41,6 +41,8 @@ import { RoundSounds } from "./sounds";
 export interface SessionContext {
   stage: Stage;
   world: World;
+  /** Loads a map in the background; resolves when a round on it can begin. */
+  loadMap(id: string): Promise<void>;
   /** The overlay root for this session's screens. */
   root: HTMLElement;
   input: InputSource;
@@ -134,6 +136,8 @@ export class GameSession {
   private lastPhase = "";
   private lastRole: Role = "none";
   private lastRound = 0;
+  /** The next round's map as last asked for, and whether it is here. */
+  private map = { id: "", loaded: false };
   private wasBlocked = false;
   /** What this seat drew lately, for the replay of its own catch. */
   private readonly shots = new ShotRecorder();
@@ -263,6 +267,8 @@ export class GameSession {
         this.lastCatch = false;
         if (this.moment) this.clearWorld();
         this.applyRoom(m.room);
+        // The server does not know what this connection has, also after a short drop.
+        if (this.map.loaded) this.send({ t: "ready", map: this.map.id });
         if (start && !this.poseKnown) {
           this.pendingPose = start;
           this.mask = mask;
@@ -386,7 +392,19 @@ export class GameSession {
 
   // ---- Room state ----------------------------------------------------------------------------
 
+  /** Loads the next round's map early and tells the server, which starts the round when everybody has it. */
+  private prepareMap(id: string): void {
+    if (this.map.id === id) return;
+    const map = { id, loaded: false };
+    this.map = map;
+    void this.ctx.loadMap(id).then(() => {
+      map.loaded = true;
+      if (this.map === map) this.send({ t: "ready", map: id });
+    });
+  }
+
   private applyRoom(room: RoomView): void {
+    this.prepareMap(room.nextMap);
     const prevPhase = this.lastPhase;
     let wasInRound = prevPhase === "hiding" || prevPhase === "seeking";
     if (wasInRound && room.round !== this.lastRound) {
@@ -1005,5 +1023,5 @@ function paletteOf(color: number): number {
 }
 
 function emptyRoom(): RoomView {
-  return { code: "", phase: "lobby", round: 0, deadline: null, seekingMs: 0, players: [], settings: { bots: 0, difficulty: "normal", botsSeek: false, seekerMode: "turns", solo: false }, results: null };
+  return { code: "", phase: "lobby", round: 0, deadline: null, seekingMs: 0, players: [], settings: { bots: 0, difficulty: "normal", botsSeek: false, seekerMode: "turns", solo: false }, results: null, map: "", nextMap: "", starting: false };
 }
