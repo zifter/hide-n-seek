@@ -1,0 +1,26 @@
+# Tasks
+
+## 1. Light (first PR)
+
+- [x] 1.1 Room HDRI as fill and reflections, with source and licence recorded. Verify: the scene looks
+  the same whether the HDRI or the GLBs arrive first; with the HDRI blocked the room is still lit.
+- [x] 1.2 Key light and window sun with fixed shadow frusta. Verify: unit tests for the frustum and the
+  window openings; sun patches on the floor in both rooms.
+- [x] 1.3 Neutral tone mapping, grading, physically based code materials, anisotropic filtering. Verify:
+  before and after screenshots from the same four camera spots.
+- [x] 1.4 Switching Low and High during play. Verify: no WebGL errors, same brightness on both.
+
+## 2. Ambient occlusion and quality levels (second PR)
+
+- [ ] 2.1 Ambient occlusion with capped strength. Verify: screenshots; mean brightness under the tables
+  differs little between levels.
+- [ ] 2.2 Auto, Low, Medium and High, Auto by default, stepping down when frames are slow. Verify: unit
+  tests of the step rule; the setting in RU and EN.
+- [ ] 2.3 Frame time before and after on a desktop and in an emulated phone. Verify: numbers in the PR,
+  stating that emulation is not a real phone.
+
+## 3. Baked light and air (third PR)
+
+- [ ] 3.1 Optional lightmap per asset on the second UV set. Verify: unit test with a manifest entry with
+  and without a lightmap.
+- [ ] 3.2 Dust in the window light. Verify: screenshots; off with reduced motion and on Low.

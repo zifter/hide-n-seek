@@ -2,8 +2,9 @@
 // setting (rebuild-on-babylon 3.2, 3.3).
 import type { MapDef } from "../../shared/maps/types";
 import { loadManifest } from "./assets";
-import { createLighting, type Lighting } from "./lights";
+import { createLighting, loadEnvironment, type Lighting } from "./lights";
 import { createMapView, type MapView } from "./map-view";
+import { createTextureFiltering } from "./materials";
 import type { Quality, Stage } from "./stage";
 
 export interface World {
@@ -15,8 +16,9 @@ export interface World {
 }
 
 export async function createWorld(stage: Stage, map: MapDef, quality: Quality): Promise<World> {
-  const manifest = await loadManifest();
-  const lighting = createLighting(stage.scene, map.bounds, quality);
+  const [manifest, environment] = await Promise.all([loadManifest(), loadEnvironment(stage.scene)]);
+  const lighting = createLighting(stage.scene, map, quality, environment);
+  const filtering = createTextureFiltering(stage.scene, quality);
   const view = createMapView(stage.scene, map, lighting, manifest);
   return {
     map,
@@ -25,9 +27,11 @@ export async function createWorld(stage: Stage, map: MapDef, quality: Quality): 
     setQuality(q) {
       stage.setQuality(q);
       lighting.setQuality(q);
+      filtering.setQuality(q);
     },
     dispose() {
       view.dispose();
+      filtering.dispose();
       lighting.dispose();
     },
   };

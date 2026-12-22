@@ -1,9 +1,15 @@
+import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
+import { DirectionalLight } from "@babylonjs/core/Lights/directionalLight";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
+import { Scene } from "@babylonjs/core/scene";
 import { describe, expect, it } from "vitest";
 import { box } from "../../src/shared/geom";
 import { FLAT } from "../../src/shared/maps/flat";
+import { firstHitFraction } from "../../src/shared/los";
 import { wireLods } from "../../src/client/scene/assets";
 import { MOUSE_CAM, thirdPersonEye, viewDir } from "../../src/client/scene/camera";
-import { shadowMapSize } from "../../src/client/scene/lights";
+import { fitToBounds, shadowMapSize, sunBlockers } from "../../src/client/scene/lights";
 import { pixelRatioCap } from "../../src/client/scene/stage";
 
 describe("third-person camera", () => {
@@ -70,5 +76,51 @@ describe("quality", () => {
     expect(shadowMapSize("low")).toBe(1024);
     expect(pixelRatioCap("high")).toBe(2);
     expect(pixelRatioCap("low")).toBe(1.5);
+  });
+});
+
+describe("window sun", () => {
+  const blockers = sunBlockers(FLAT);
+  /** Whether the straight line from outside at `a` to `b` is free of what stops the sun. */
+  const lit = (a: [number, number, number], b: [number, number, number]) => firstHitFraction(a, b, blockers) >= 1;
+
+  it("passes through every pane and is stopped by the glazing bars, the wall and the roof", () => {
+    expect(FLAT.windows).toHaveLength(12);
+    for (const w of FLAT.windows) {
+      const x = (w.min[0] + w.max[0]) / 2;
+      const y = (w.min[1] + w.max[1]) / 2;
+      expect(lit([x, y, -1], [x, y, 0.5]), `${x} ${y}`).toBe(true);
+    }
+    expect(lit([3.15 + 0.444, 1.3, -1], [3.15 + 0.444, 1.3, 0.5])).toBe(false);
+    expect(lit([6, 1.3, -1], [6, 1.3, 0.5])).toBe(false);
+    expect(lit([3, 5, 3], [3, 1, 3])).toBe(false);
+  });
+
+  it("only changes the outer wall that has the windows", () => {
+    const walls = FLAT.boxes.filter((b) => b.kind === "wall");
+    for (const w of walls.slice(1)) expect(blockers).toContain(w);
+  });
+});
+
+describe("shadow frustum", () => {
+  it("covers the whole map and does not move with the casters", () => {
+    const scene = new Scene(new NullEngine());
+    const light = new DirectionalLight("l", new Vector3(-0.35, -1, 0.45).normalize(), scene);
+    light.position = new Vector3(11, 12, -1);
+    fitToBounds(light, FLAT.bounds);
+    const mesh = CreateBox("m", { size: 1 }, scene);
+    const view = light.getViewMatrix()!;
+    const proj = () => light.getProjectionMatrix(view, [mesh])!.asArray().slice();
+    const before = proj();
+    mesh.position.set(5, 0, 5);
+    mesh.computeWorldMatrix(true);
+    expect(proj()).toEqual(before);
+    const m = view.multiply(light.getProjectionMatrix(view, [mesh])!);
+    for (const x of [0, 14])
+      for (const y of [0, 2.6])
+        for (const z of [0, 10]) {
+          const p = Vector3.TransformCoordinates(new Vector3(x, y, z), m);
+          for (const v of [p.x, p.y, p.z]) expect(Math.abs(v)).toBeLessThanOrEqual(1);
+        }
   });
 });

@@ -32,6 +32,7 @@ export function createStage(canvas: HTMLCanvasElement, quality: Quality): Stage 
   const camera = new UniversalCamera("camera", new Vector3(0, 1.2, -3), scene);
   camera.inputs.clear();
   camera.minZ = 0.03;
+  camera.maxZ = 60;
   camera.fov = 1.1;
   camera.setTarget(new Vector3(0, 0.3, 0));
 

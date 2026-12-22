@@ -31,6 +31,10 @@ describe("Квартира kit", () => {
     expect(bytes).toBeLessThan(6 * 1024 * 1024);
   });
 
+  it("keeps the room environment small", () => {
+    expect(statSync("public/assets/env/room.env").size).toBeLessThan(40 * 1024);
+  });
+
   for (const p of FLAT.placements)
     it(`${p.slot}: ${p.asset} lies on its boxes`, async () => {
       const scene = new Scene(new NullEngine());

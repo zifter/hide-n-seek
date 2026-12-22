@@ -1,25 +1,41 @@
-// Lights and shadows (rebuild-on-babylon D6, spec game-rendering): one directional key light with a
-// PCF shadow generator (2048 on High, 1024 on Low), one hemispheric fill, ACES tone mapping. No
-// painted or blob shadows.
+// Lights and shadows (improve-rendering D1-D3, spec game-rendering): image-based fill from a small
+// prefiltered room HDRI, a warm key light with soft shadows for everything that stands in the flat,
+// and low sun that enters only through the windows. Shadow frusta are fixed to the map, so shadow
+// edges do not crawl when somebody moves. Levels, exposure and grading are the same on every
+// quality level: only shadow resolution and softness change.
+import { ColorCurves } from "@babylonjs/core/Materials/colorCurves";
 import { DirectionalLight } from "@babylonjs/core/Lights/directionalLight";
 import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
 import { ShadowGenerator } from "@babylonjs/core/Lights/Shadows/shadowGenerator";
 import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
 import { ImageProcessingConfiguration } from "@babylonjs/core/Materials/imageProcessingConfiguration";
+import { CubeTexture } from "@babylonjs/core/Materials/Textures/cubeTexture";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
-import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { Matrix, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
+import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import type { Scene } from "@babylonjs/core/scene";
-import type { Bounds } from "../../shared/geom";
+import type { Bounds, Box } from "../../shared/geom";
+import type { MapDef } from "../../shared/maps/types";
+import { mergedBoxes } from "./boxes";
+import { matte, refreezeMaterials } from "./materials";
 import type { Quality } from "./stage";
 
+/** The room HDRI (Poly Haven "Lebombo", CC0; see public/assets/env/LICENSE.md). */
+export const ENVIRONMENT_URL = "/assets/env/room.env";
+/** Meshes on this layer are in shadow maps only: the game camera's mask does not include it. */
+export const SHADOW_ONLY_LAYER = 0x10000000;
+
+/** Shadow map side for the sun, whose window edges are crisp. */
 export function shadowMapSize(q: Quality): number {
   return q === "high" ? 2048 : 1024;
 }
+/** The key light's map is small on every level: its wide filter over 1.5 cm texels is what makes it soft. */
+export const KEY_SHADOW_MAP = 1024;
 
 export interface Lighting {
   key: DirectionalLight;
-  fill: HemisphericLight;
+  sun: DirectionalLight;
   shadows: ShadowGenerator;
   addCaster(mesh: AbstractMesh): void;
   removeCaster(mesh: AbstractMesh): void;
@@ -27,64 +43,206 @@ export interface Lighting {
   dispose(): void;
 }
 
-export function createLighting(scene: Scene, bounds: Bounds, quality: Quality): Lighting {
-  const ip = scene.imageProcessingConfiguration;
-  ip.toneMappingEnabled = true;
-  ip.toneMappingType = ImageProcessingConfiguration.TONEMAPPING_ACES;
-  ip.exposure = 1.0;
+/** Fixes a directional light's shadow frustum to the map, independent of what moves in it. */
+export function fitToBounds(light: DirectionalLight, b: Bounds): void {
+  const view = Matrix.LookAtLH(light.position, light.position.add(light.direction), Vector3.Up());
+  const lo = new Vector3(Infinity, Infinity, Infinity);
+  const hi = new Vector3(-Infinity, -Infinity, -Infinity);
+  for (const x of [b.min[0], b.max[0]])
+    for (const y of [b.min[1], b.max[1]])
+      for (const z of [b.min[2], b.max[2]]) {
+        const p = Vector3.TransformCoordinates(new Vector3(x, y, z), view);
+        lo.minimizeInPlace(p);
+        hi.maximizeInPlace(p);
+      }
+  light.autoUpdateExtends = false;
+  light.autoCalcShadowZBounds = false;
+  light.shadowOrthoScale = 0.01;
+  light.orthoLeft = lo.x;
+  light.orthoRight = hi.x;
+  light.orthoBottom = lo.y;
+  light.orthoTop = hi.y;
+  light.shadowMinZ = lo.z - 0.5;
+  light.shadowMaxZ = hi.z + 0.5;
+}
 
-  const cx = (bounds.min[0] + bounds.max[0]) / 2;
-  const cz = (bounds.min[2] + bounds.max[2]) / 2;
-  // Low afternoon sun through the windows of the south side.
+/** What stops the sun: the map's walls with the window openings cut out, and a roof. */
+export function sunBlockers(map: MapDef): Box[] {
+  const out: Box[] = [];
+  for (const wall of map.boxes) {
+    if (wall.kind !== "wall") continue;
+    let rest: Box[] = [wall];
+    for (const w of map.windows) rest = rest.flatMap((r) => cut(r, w));
+    out.push(...rest);
+  }
+  const { min, max } = map.bounds;
+  out.push({ min: [min[0] - 0.1, max[1], min[2] - 0.1], max: [max[0] + 0.1, max[1] + 0.1, max[2] + 0.1] });
+  return out;
+}
+
+/** `b` without the part inside `hole`, for a hole that goes all the way through it in z. */
+function cut(b: Box, hole: Box): Box[] {
+  const x0 = Math.max(b.min[0], hole.min[0]);
+  const x1 = Math.min(b.max[0], hole.max[0]);
+  const y0 = Math.max(b.min[1], hole.min[1]);
+  const y1 = Math.min(b.max[1], hole.max[1]);
+  if (x0 >= x1 || y0 >= y1 || b.min[2] < hole.min[2] || b.max[2] > hole.max[2]) return [b];
+  const part = (ax: number, ay: number, bx: number, by: number): Box => ({ min: [ax, ay, b.min[2]], max: [bx, by, b.max[2]] });
+  return [part(b.min[0], b.min[1], x0, b.max[1]), part(x1, b.min[1], b.max[0], b.max[1]), part(x0, b.min[1], x1, y0), part(x0, y1, x1, b.max[1])].filter(
+    (p) => p.max[0] - p.min[0] > 1e-4 && p.max[1] - p.min[1] > 1e-4,
+  );
+}
+
+function grade(ip: ImageProcessingConfiguration): void {
+  ip.toneMappingEnabled = true;
+  ip.toneMappingType = ImageProcessingConfiguration.TONEMAPPING_KHR_PBR_NEUTRAL;
+  ip.exposure = 1.0;
+  ip.contrast = 1.12;
+  const c = new ColorCurves();
+  c.globalSaturation = -6;
+  c.shadowsHue = 260;
+  c.shadowsDensity = 18;
+  c.highlightsHue = 35;
+  c.highlightsDensity = 22;
+  ip.colorCurves = c;
+  ip.colorCurvesEnabled = true;
+}
+
+/**
+ * Loads the room HDRI, or null if it fails or takes too long. It is loaded before anything is drawn:
+ * the static materials are frozen, so they must be compiled with their final lights.
+ */
+export async function loadEnvironment(scene: Scene, timeoutMs = 5000): Promise<CubeTexture | null> {
+  let env: CubeTexture | null = null;
+  let url = "";
+  try {
+    const signal = AbortSignal.timeout(timeoutMs);
+    const res = await fetch(ENVIRONMENT_URL, { signal });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    url = URL.createObjectURL(await res.blob());
+    await new Promise<void>((resolve, reject) => {
+      signal.addEventListener("abort", () => reject(new Error("timed out")));
+      env = new CubeTexture(url, scene, {
+        prefiltered: true,
+        createPolynomials: true,
+        forcedExtension: ".env",
+        onLoad: () => resolve(),
+        onError: (message) => reject(new Error(message || "not readable")),
+      });
+      env.gammaSpace = false;
+      // The HDRI's bright side faces the walls that the key light does not reach.
+      env.rotationY = Math.PI / 2;
+    });
+    return env;
+  } catch (e) {
+    console.warn("room environment not loaded", e);
+    (env as CubeTexture | null)?.dispose();
+    return null;
+  } finally {
+    if (url) URL.revokeObjectURL(url);
+  }
+}
+
+/** A plain fill of about the same brightness for when there is no HDRI. */
+function fallbackFill(scene: Scene): HemisphericLight {
+  const fill = new HemisphericLight("fill", new Vector3(0.1, 1, -0.2), scene);
+  fill.intensity = 1.1;
+  fill.diffuse = new Color3(1, 0.95, 0.88);
+  fill.groundColor = new Color3(0.62, 0.52, 0.42);
+  fill.specular = Color3.Black();
+  return fill;
+}
+
+export function createLighting(scene: Scene, map: MapDef, quality: Quality, environment: CubeTexture | null): Lighting {
+  grade(scene.imageProcessingConfiguration);
+  const { min, max } = map.bounds;
+  const cx = (min[0] + max[0]) / 2;
+  const cz = (min[2] + max[2]) / 2;
+
+  // The room's soft light, from the window side; it reaches every room, so nobody hides in the dark.
   const key = new DirectionalLight("key", new Vector3(-0.35, -1, 0.45).normalize(), scene);
   key.position = new Vector3(cx + 4, 12, cz - 6);
-  key.intensity = 1.3;
+  key.intensity = 1.6;
   key.diffuse = new Color3(1, 0.93, 0.82);
-  key.autoCalcShadowZBounds = true;
+  fitToBounds(key, map.bounds);
 
-  const fill = new HemisphericLight("fill", new Vector3(0.1, 1, -0.2), scene);
-  fill.intensity = 0.8;
-  fill.diffuse = new Color3(0.86, 0.9, 1);
-  fill.groundColor = new Color3(0.42, 0.33, 0.26);
+  // Low afternoon sun, let in by the windows only.
+  const sun = new DirectionalLight("sun", new Vector3(-0.42, -0.62, 0.8).normalize(), scene);
+  sun.position = new Vector3(cx + 6, 9, cz - 12);
+  sun.intensity = 6;
+  sun.diffuse = new Color3(1, 0.74, 0.45);
+  fitToBounds(sun, { min: [min[0] - 0.1, min[1], min[2] - 0.1], max: [max[0] + 0.1, max[1] + 0.1, max[2] + 0.1] });
+  const blocker = mergedBoxes(scene, "sun-blocker", sunBlockers(map)) as Mesh;
+  blocker.layerMask = SHADOW_ONLY_LAYER;
+  blocker.material = matte(scene, "sun-blocker", Color3.Black());
+  blocker.isPickable = false;
+  blocker.freezeWorldMatrix();
+
+  const fill = environment ? null : fallbackFill(scene);
+  if (environment) {
+    scene.environmentTexture = environment;
+    scene.environmentIntensity = 1.0;
+  }
 
   const casters = new Set<AbstractMesh>();
-  let shadows = make(quality);
+  let level = quality;
+  let shadows = makeKeyShadows(level);
+  let sunShadows = makeSunShadows(level);
 
-  function make(q: Quality): ShadowGenerator {
-    const g = new ShadowGenerator(shadowMapSize(q), key);
+  function makeShadows(light: DirectionalLight, size: number, filter: number): ShadowGenerator {
+    const g = new ShadowGenerator(size, light);
     g.usePercentageCloserFiltering = true;
-    g.filteringQuality = q === "high" ? ShadowGenerator.QUALITY_HIGH : ShadowGenerator.QUALITY_MEDIUM;
+    g.filteringQuality = filter;
     g.bias = 0.002;
-    g.normalBias = 0.02;
-    g.darkness = 0.25;
+    g.normalBias = 0.01;
     for (const m of casters) g.addShadowCaster(m, true);
     return g;
   }
+  function makeKeyShadows(q: Quality): ShadowGenerator {
+    return makeShadows(key, KEY_SHADOW_MAP, q === "high" ? ShadowGenerator.QUALITY_HIGH : ShadowGenerator.QUALITY_MEDIUM);
+  }
+  function makeSunShadows(q: Quality): ShadowGenerator {
+    const g = makeShadows(sun, shadowMapSize(q), q === "high" ? ShadowGenerator.QUALITY_MEDIUM : ShadowGenerator.QUALITY_LOW);
+    g.addShadowCaster(blocker);
+    return g;
+  }
 
-  const api: Lighting = {
+  return {
     key,
-    fill,
+    sun,
     get shadows() {
       return shadows;
     },
     addCaster(mesh) {
       casters.add(mesh);
       shadows.addShadowCaster(mesh, true);
+      sunShadows.addShadowCaster(mesh, true);
     },
     removeCaster(mesh) {
       casters.delete(mesh);
       shadows.removeShadowCaster(mesh, true);
+      sunShadows.removeShadowCaster(mesh, true);
     },
     setQuality(q) {
-      if (shadows.getShadowMap()?.getSize().width === shadowMapSize(q)) return;
+      if (q === level) return;
+      level = q;
       shadows.dispose();
-      shadows = make(q);
+      sunShadows.dispose();
+      shadows = makeKeyShadows(q);
+      sunShadows = makeSunShadows(q);
+      refreezeMaterials(scene);
     },
     dispose() {
       shadows.dispose();
+      sunShadows.dispose();
+      blocker.dispose(false, true);
+      if (environment) {
+        scene.environmentTexture = null;
+        environment.dispose();
+      }
       key.dispose();
-      fill.dispose();
+      sun.dispose();
+      fill?.dispose();
     },
   };
-  return api;
 }
