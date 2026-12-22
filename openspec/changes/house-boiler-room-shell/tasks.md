@@ -1,0 +1,4 @@
+- [x] 1.1 Shell kit: faces from the boxes, painting, second UV set, bake.
+- [x] 1.2 Shells of the boiler room: floor, walls with ceiling, chute, stairs to the pantry.
+- [x] 1.3 Test the shells against the collision boxes and with rays from inside the room.
+- [x] 2.1 Look at the room in the game from the mouse and the cat camera.

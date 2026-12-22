@@ -9,6 +9,7 @@ import { createAmbientShade } from "../../src/client/scene/ambient-shade";
 import { mergedBoxes } from "../../src/client/scene/boxes";
 import type { Manifest } from "../../src/client/scene/assets";
 import { ENVIRONMENT_URL } from "../../src/client/scene/downloads";
+import { applyLightmap, loadLightmap } from "../../src/client/scene/lightmap";
 import { createLighting, readEnvironment } from "../../src/client/scene/lights";
 import { attachToSlot } from "../../src/client/scene/map-view";
 import { matte } from "../../src/client/scene/materials";
@@ -47,7 +48,7 @@ const lighting = createLighting(
   await readEnvironment(scene, await (await fetch(ENVIRONMENT_URL)).blob()),
 );
 lighting.sun.setEnabled(false);
-map.boxes.forEach((b, i) => {
+const stand = map.boxes.map((b, i) => {
   const m = mergedBoxes(scene, "room" + i, [b])!;
   m.material = matte(
     scene,
@@ -55,6 +56,7 @@ map.boxes.forEach((b, i) => {
     Color3.FromHexString(i ? "#d9cbb0" : "#b98d5c").toLinearSpace(),
   );
   m.receiveShadows = true;
+  return m;
 });
 
 const manifest = (await (
@@ -63,6 +65,7 @@ const manifest = (await (
 const shared = new SharedMaterials(scene, manifest.materials);
 
 let meshes: AbstractMesh[] = [];
+let isRoom = false;
 let lo = Vector3.Zero(),
   hi = Vector3.Zero();
 async function show(file: string): Promise<void> {
@@ -74,7 +77,17 @@ async function show(file: string): Promise<void> {
   await shared.prepare(bytes);
   meshes = (await ImportMeshAsync(bytes, scene, { pluginExtension: ".glb" }))
     .meshes;
-  shared.apply(meshes);
+  // A room shell brings its own light and stands alone: without its near walls it looks like a doll's house.
+  const room = (isRoom = file.startsWith("room/"));
+  stand.forEach((m) => m.setEnabled(!room));
+  shared.apply(meshes, room);
+  if (room) {
+    const light = await loadLightmap(
+      scene,
+      file.replace(".glb", "-light.webp"),
+    );
+    if (light) applyLightmap(meshes, light);
+  }
   // The front looks at the key light, which shines towards +z.
   attachToSlot(scene, { slot: file, pos: [0, 0, 0], yaw: Math.PI }, meshes[0]!);
   for (const m of meshes) {
@@ -102,7 +115,16 @@ async function pose(view: string): Promise<string> {
     back: "180,14,2.5",
     lod1: "35,18,2.5",
   };
-  const [yaw, pitch, away, x, y, z] = (named[view] ?? view)
+  // A shell without its near walls is seen from above; its details from inside.
+  const rooms: Record<string, string> = {
+    front: "0,42,1.7",
+    "three-quarter": "38,34,1.6",
+    "close-up": "-60,16,0.6",
+  };
+  const [yaw, pitch, away, x, y, z] = (
+    (isRoom && rooms[view]) ||
+    (named[view] ?? view)
+  )
     .split(",")
     .map(Number) as number[];
   const low = view === "lod1";

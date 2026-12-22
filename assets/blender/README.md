@@ -61,3 +61,20 @@ blender -b --factory-startup --python-exit-code 1 -P assets/blender/cellar.py --
 ```
 
 `cellar.py` holds one function per piece, to the boxes in [HOUSE.md](../HOUSE.md). `house_kit.py` is what they are modelled with: grids, turned and swept shapes, boards and bars with worn edges, in metres with z up. Each function runs twice, for LOD0 and LOD1; `m.pick(high, low)` chooses. `npm test` measures every vertex against the collision boxes.
+
+### Room shells
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P assets/blender/boiler_room.py -- [walls-boiler ...]
+npm --prefix assets run house -- room/walls-boiler room/floor-boiler
+```
+
+`shell.py` turns the collision boxes of a shell piece (`walls-*`, `floor-*`, stairs, chutes, railings) into its visible faces and bakes its light; its header explains the frame. A room script such as `boiler_room.py` only dresses the faces:
+
+- `piece.of("wall", "reveal", "head", "sill", "floor", "ceiling")` lists them. A wall knows its `doors()` and `holes()`; `box`, `name` (`"+x"` faces east) and `at` tell which one it is.
+- `paint(rect, material, tint, h)` covers a rectangle; `None` is the whole face. Later paint lies on top. `h` lifts or sinks it: collision allows 1 cm out of a box, and as much into it as the box is thick. `frame()` surrounds an opening, `rim()` follows the edge of a ceiling, `tiles()` lays stones or boards.
+- `piece.extra` is a `kit.Mesh` for anything that is not part of a face. It gets the same lightmap.
+- `piece.wear(points, normals)` darkens the colour, for damp and soot.
+- `Room(mood, lights)` sets the light. `mood` scales the ambient light of the whole room and `lights` add glow, for a fire or a lamp. Furniture and neighbouring rooms cast shade as their collision boxes. The bake never goes below 0.35, so no corner hides a mouse.
+
+A shell has one level of detail. List it in `manifest.json` with its `lightmap`.
