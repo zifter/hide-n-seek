@@ -120,9 +120,10 @@ def planting_table(low, d=2.4):
             flat(m, "oak", -z + 0.05, z - 0.05, 0, 0.37, 0, 0, SOIL)
         with m.at((0, 0.42, s * (z - 0.029)), yaw=0 if s > 0 else PI):
             flat(m, "oak", -x + 0.05, x - 0.05, 0, 0.37, 0, 0, SOIL)
-    a, b = np.linspace(-0.315, 0.315, 3 if low else 7), np.linspace(-z + 0.035, z - 0.035, 5 if low else 25)
+    # The soil meets the boards below their top edge on all sides, or one looks under it.
+    a, b = np.linspace(-0.324, 0.324, 3 if low else 7), np.linspace(0.026 - z, z - 0.026, 5 if low else 25)
     A, B = np.meshgrid(a, b)
-    Y = 0.79 + 0.035 * (1 - (A / 0.315) ** 2) * (1 if low else 1 + 0.15 * r.normal(size=A.shape))
+    Y = 0.772 + 0.053 * (1 - (A / 0.324) ** 2) * (1 - (np.abs(B) / (z - 0.026)) ** 16) * (1 if low else 1 + 0.12 * r.normal(size=A.shape))
     m.grid("oak", np.stack([A, Y, B], -1), (0, 1, 0), None, SOIL)
     # Beds across the trough: lettuces, ferns, and yellow and white flowers.
     kinds = ["lettuce", "flower", "fern"]
