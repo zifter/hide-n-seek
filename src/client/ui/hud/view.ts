@@ -1,6 +1,6 @@
 // What the HUD shows, computed from the room and the local player each frame (redesign-game-ui D5,
-// interface v3). There is no cheese or coins yet, so those parts stay hidden.
-import { DISGUISE, NET, type PropKind } from "../../../shared/constants";
+// interface v3). There are no coins yet, so that part stays hidden.
+import { CHEESE, DISGUISE, NET, type PropKind } from "../../../shared/constants";
 import type { MaskError, Role, RoomView } from "../../../shared/protocol";
 import type { MouseLook } from "../../input/input";
 import { t, type MessageKey } from "../i18n";
@@ -28,10 +28,12 @@ export interface HudView {
   /** The phase line tells a newcomer what to do: it is drawn to be read. */
   guide: boolean;
   cheese: number | null;
+  /** One more piece and the mice win: the cat is warned. */
+  cheeseWarn: boolean;
   mice: { left: number; total: number } | null;
   coins: string | null;
   hint: string;
-  /** What the disguise control does now, or why it does nothing. */
+  /** What the cheese or the disguise control does now, or why it does nothing. */
   prompt: { text: string; tone: "accent" | "plain" | "off"; touch: boolean } | null;
   actions: HudAction[];
   backstage: { seconds: number } | null;
@@ -59,6 +61,30 @@ export interface HudInput {
   newcomer?: boolean;
   /** My disguise (a mouse in play). */
   mask?: MaskHud | null;
+  /** The replay of the own catch plays: there is nothing to press. */
+  replay?: boolean;
+  /** Pieces delivered; null while there is no cheese. */
+  cheese?: number | null;
+  /** My hands (a mouse in play during seeking). */
+  hands?: HandsHud | null;
+}
+
+export interface HandsHud {
+  carrying: boolean;
+  /** A piece is in reach. */
+  near: boolean;
+  /** How far my take is, 0..1; null when I am not taking anything. */
+  progress: number | null;
+  /** A take just failed: say so for a moment. */
+  failed: boolean;
+}
+
+/** What the cheese control does now, or null when it has nothing to say. */
+function cheesePrompt(c: HandsHud, disguised: boolean): { text: string; tone: "accent" | "plain" | "off" } | null {
+  if (c.carrying) return { text: t("hint.carry"), tone: "accent" };
+  if (c.progress !== null) return { text: t("hint.taking"), tone: "accent" };
+  if (c.failed) return { text: t("hint.takeFailed"), tone: "off" };
+  return c.near && !disguised ? { text: t("hint.take"), tone: "accent" } : null;
 }
 
 export interface MaskHud {
@@ -91,10 +117,10 @@ export function maskGauge(m: MaskHud, now: number): { ready: boolean; left: numb
 /** The last seconds of a disguise are said out loud. */
 const MASK_ENDS_S = 10;
 
-function maskPrompt(m: MaskHud, now: number): { text: string; tone: "accent" | "plain" | "off" } | null {
+function maskPrompt(m: MaskHud, now: number, touch: boolean): { text: string; tone: "accent" | "plain" | "off" } | null {
   if (m.error) return { text: t(`hint.${m.error}`), tone: "off" };
   const g = maskGauge(m, now);
-  if (m.disguised) return g.left <= MASK_ENDS_S ? { text: t("hint.maskEnds", { s: g.left }), tone: "accent" } : { text: t("hint.unmask"), tone: "plain" };
+  if (m.disguised) return g.left <= MASK_ENDS_S ? { text: t("hint.maskEnds", { s: g.left }), tone: "accent" } : { text: t(touch ? "hint.unmask" : "hint.unmaskTurn"), tone: "plain" };
   if (m.charges < 1) return null;
   if (m.next === "nothingNear" || m.next === "noRoom") return { text: t(`hint.${m.next}`), tone: "off" };
   return { text: t(m.first ? "hint.maskTip" : "hint.transform", { prop: t(`prop.${m.next}`) }), tone: "accent" };
@@ -110,30 +136,38 @@ export function hudView(i: HudInput): HudView {
   const spectator = role === "spectator" || role === "none";
   const phaseKey: MessageKey =
     spectator ? "hud.role.spectator" : role === "ghost" ? "hud.phase.ghost" : room.phase === "hiding" ? (role === "seeker" ? "hud.phase.hide.seeker" : "hud.phase.hide.hider") : role === "seeker" ? "hud.phase.seek.seeker" : "hud.phase.seek.hider";
+  const cheese = inRound ? (i.cheese ?? null) : null;
+  const cheeseWarn = role === "seeker" && cheese === CHEESE.pieces - 1;
   const firstKey: MessageKey | null = !i.newcomer ? null : role === "hider" ? (room.phase === "hiding" ? "hud.first.hide" : "hud.first.still") : role === "seeker" && room.phase === "seeking" ? "hud.first.seek" : null;
   const actions: HudAction[] = [];
   if (role === "seeker" && room.phase === "seeking" && !i.touch) {
     const cd = Math.max(0, i.nextSwingAt - i.now);
     actions.push({ id: "net", key: t("key.lmb"), icon: "net", label: cd > 0 ? t("hud.netCooldown", { s: (cd / 1000).toFixed(1) }) : t("hud.net"), tone: "accent", ring: Math.min(1, cd / NET.missCooldownMs), disabled: cd > 0, active: false });
   }
-  const mask = role === "hider" && inRound ? (i.mask ?? null) : null;
+  const mask = role === "hider" && inRound && !i.replay ? (i.mask ?? null) : null;
   if (mask && !i.touch) {
     const g = maskGauge(mask, i.now);
     actions.push({ id: "mask", key: "Q", icon: mask.disguised ? "mouse" : "mask", label: t(mask.disguised ? "touch.back" : "touch.transform"), tone: "accent", ring: g.ring, disabled: !g.ready, active: mask.disguised, ...(g.left > 0 ? { badge: String(g.left) } : {}) });
   }
-  const prompt = mask && !(i.touch && i.portrait) ? maskPrompt(mask, i.now) : null;
+  const hands = role === "hider" && room.phase === "seeking" && !i.replay ? (i.hands ?? null) : null;
+  if (hands && !i.touch)
+    actions.push({ id: "cheese", key: "E", icon: hands.carrying ? "cheese-fill" : "cheese", label: t(hands.carrying ? "touch.drop" : "touch.cheese"), tone: "accent", ring: hands.progress === null ? 0 : 1 - hands.progress, disabled: !hands.carrying && !hands.near, active: hands.carrying || hands.progress !== null });
+  // A refused disguise says why first; then the cheese, which is only sometimes in reach.
+  const said = (mask?.error ? maskPrompt(mask, i.now, i.touch) : null) ?? (hands ? cheesePrompt(hands, mask?.disguised ?? false) : null) ?? (mask ? maskPrompt(mask, i.now, i.touch) : null);
+  const prompt = i.touch && i.portrait ? null : said;
   const keys = role === "seeker" ? t("hint.keysSeeker") : role === "ghost" ? t("hint.keysGhost") : role === "hider" ? t("hint.keysHider") : "";
   // Until the game view holds the mouse, the hint starts with how to look around.
   const look = i.mouseLook === "locked" ? "" : `${t(i.mouseLook === "drag" ? "hint.lookDrag" : "hint.lookClick")} · `;
-  const hint = i.touch || !keys ? "" : look + keys;
+  const hint = i.touch || !keys || i.replay ? "" : look + keys;
   return {
     visible: inRound,
     role,
     feed: i.feed,
     timer: { text: clock(i.secondsLeft), tone: i.secondsLeft <= (room.phase === "seeking" ? 10 : 5) ? "warn" : "plain" },
-    phase: t(firstKey ?? phaseKey),
-    guide: firstKey !== null,
-    cheese: null,
+    phase: t(cheeseWarn ? "hud.cheeseWarn" : (firstKey ?? phaseKey)),
+    guide: firstKey !== null || cheeseWarn,
+    cheese,
+    cheeseWarn,
     // A late joiner watches the cat and the timer only (spec realtime-sync, restricted spectator).
     mice: inRound && !spectator ? { left, total: hiders.length } : null,
     coins: null,
