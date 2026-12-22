@@ -125,12 +125,13 @@ test("shared materials are known, untextured, opaque and equal in both levels", 
       d.accessors[color].type = "VEC4";
     }),
   ).toThrow(/VEC4/);
-  expect(() =>
-    run((d) => {
-      delete d.asset; // makes room in the file
-      d.materials[0].occlusionTexture = { index: 0 };
-    }),
-  ).toThrow(/textures/);
+  for (const slot of ["normal", "occlusion", "emissive"])
+    expect(() =>
+      run((d) => {
+        delete d.asset; // makes room in the file
+        d.materials[0][slot + "Texture"] = { index: 0 };
+      }),
+    ).toThrow(/textures/);
   expect(() =>
     run((d) => {
       d.materials[0].pbrMetallicRoughness.metallicFactor = 1;

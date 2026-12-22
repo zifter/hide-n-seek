@@ -162,7 +162,8 @@ export function check(bytes, kind, id, hasReference = existsSync, shared = {}) {
           !pbr.baseColorTexture &&
             !mat.normalTexture &&
             !pbr.metallicRoughnessTexture &&
-            !mat.occlusionTexture,
+            !mat.occlusionTexture &&
+            !mat.emissiveTexture,
           key + " textures",
         );
         // The plain colours show when a texture does not load, and equal ones let files share a copy.

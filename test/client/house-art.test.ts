@@ -9,8 +9,12 @@ import { attachToSlot } from "../../src/client/scene/map-view";
 import { houseWith } from "../../src/shared/maps/house";
 
 const manifest = JSON.parse(readFileSync("public/assets/manifest.json", "utf8")) as Manifest;
-/** Soft parts that may leave the boxes by this much (m), where assets/HOUSE.md allows it. */
-const SOFT: Record<string, number> = { "house/garland-beam": 0.1, "house/planting-table": 0.16, "house/planting-table-short": 0.16 };
+/** Soft parts that may leave the boxes by `by` metres, where assets/HOUSE.md allows it: those between these heights over the model's foot. */
+const SOFT: Record<string, { by: number; from: number; to: number }> = {
+  "house/garland-beam": { by: 0.1, from: -1, to: 0.01 },
+  "house/planting-table": { by: 0.16, from: 0.81, to: 2 },
+  "house/planting-table-short": { by: 0.16, from: 0.81, to: 2 },
+};
 const TOL = 0.011;
 
 describe("house art", () => {
@@ -23,7 +27,8 @@ describe("house art", () => {
         const meshes = (await loadAsset(scene, entry, new Uint8Array(readFileSync(`public/assets/${entry.file}`))))!;
         attachToSlot(scene, p, meshes[0]!).computeWorldMatrix(true);
         const boxes = map.boxes.filter((b) => b.slot === p.slot);
-        const tol = TOL + (SOFT[p.asset] ?? 0);
+        const soft = SOFT[p.asset];
+        const tol = TOL + (soft?.by ?? 0);
         for (const level of ["_LOD0", "_LOD1"]) {
           const lo = [Infinity, Infinity, Infinity];
           const hi = [-Infinity, -Infinity, -Infinity];
@@ -34,7 +39,9 @@ describe("house art", () => {
             for (let i = 0; i < v.length; i += 3) {
               const q = Vector3.TransformCoordinates(new Vector3(v[i], v[i + 1], v[i + 2]), w).asArray();
               q.forEach((c, k) => ((lo[k] = Math.min(lo[k]!, c)), (hi[k] = Math.max(hi[k]!, c))));
-              if (!boxes.some((b) => q.every((c, k) => c >= b.min[k]! - tol && c <= b.max[k]! + tol))) expect.fail(`${m.name} vertex ${q} is outside its boxes`);
+              const y = q[1]! - p.pos[1];
+              const own = soft && y >= soft.from && y <= soft.to ? tol : TOL;
+              if (!boxes.some((b) => q.every((c, k) => c >= b.min[k]! - own && c <= b.max[k]! + own))) expect.fail(`${m.name} vertex ${q} is outside its boxes`);
             }
           }
           for (let k = 0; k < 3; k++) {
