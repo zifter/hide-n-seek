@@ -268,6 +268,22 @@
       "file": "room/rail-garden.glb",
       "lightmap": "room/rail-garden-light.webp"
     },
+    "house/floor-pantry": {
+      "file": "room/floor-pantry.glb",
+      "lightmap": "room/floor-pantry-light.webp"
+    },
+    "house/walls-pantry": {
+      "file": "room/walls-pantry.glb",
+      "lightmap": "room/walls-pantry-light.webp"
+    },
+    "house/chute-pantry": {
+      "file": "room/chute-pantry.glb",
+      "lightmap": "room/chute-pantry-light.webp"
+    },
+    "house/rail-pantry": {
+      "file": "room/rail-pantry.glb",
+      "lightmap": "room/rail-pantry-light.webp"
+    },
     "house/floor-boiler": {
       "file": "room/floor-boiler.glb",
       "lightmap": "room/floor-boiler-light.webp"
