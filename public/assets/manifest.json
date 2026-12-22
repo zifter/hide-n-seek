@@ -207,6 +207,34 @@
     "house/clock-tower": {
       "file": "furniture/clock-tower.glb",
       "lodDistance": 8
+    },
+    "house/lemon-tree": {
+      "file": "furniture/lemon-tree.glb",
+      "lodDistance": 8
+    },
+    "house/planting-table": {
+      "file": "furniture/planting-table.glb",
+      "lodDistance": 6
+    },
+    "house/planting-table-short": {
+      "file": "furniture/planting-table-short.glb",
+      "lodDistance": 6
+    },
+    "house/plant-steps": {
+      "file": "furniture/plant-steps.glb",
+      "lodDistance": 6
+    },
+    "house/potting-table": {
+      "file": "furniture/potting-table.glb",
+      "lodDistance": 6
+    },
+    "house/rain-barrel": {
+      "file": "furniture/rain-barrel.glb",
+      "lodDistance": 6
+    },
+    "house/pot-stack": {
+      "file": "furniture/pot-stack.glb",
+      "lodDistance": 6
     }
   },
   "materials": {

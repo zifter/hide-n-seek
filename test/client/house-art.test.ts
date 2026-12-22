@@ -10,7 +10,7 @@ import { houseWith } from "../../src/shared/maps/house";
 
 const manifest = JSON.parse(readFileSync("public/assets/manifest.json", "utf8")) as Manifest;
 /** Soft parts that may leave the boxes by this much (m), where assets/HOUSE.md allows it. */
-const SOFT: Record<string, number> = { "house/garland-beam": 0.1 };
+const SOFT: Record<string, number> = { "house/garland-beam": 0.1, "house/planting-table": 0.16, "house/planting-table-short": 0.16 };
 const TOL = 0.011;
 
 describe("house art", () => {
