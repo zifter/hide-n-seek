@@ -423,6 +423,54 @@
     "house/stairs-cellar": {
       "file": "room/stairs-cellar.glb",
       "lightmap": "room/stairs-cellar-light.webp"
+    },
+    "house/floor-attic": {
+      "file": "room/floor-attic.glb",
+      "lightmap": "room/floor-attic-light.webp"
+    },
+    "house/walls-attic": {
+      "file": "room/walls-attic.glb",
+      "lightmap": "room/walls-attic-light.webp"
+    },
+    "house/rail-attic-e": {
+      "file": "room/rail-attic-e.glb",
+      "lightmap": "room/rail-attic-e-light.webp"
+    },
+    "house/rail-attic-w": {
+      "file": "room/rail-attic-w.glb",
+      "lightmap": "room/rail-attic-w-light.webp"
+    },
+    "house/chimney-attic": {
+      "file": "room/chimney-attic.glb",
+      "lightmap": "room/chimney-attic-light.webp"
+    },
+    "house/model-plane": {
+      "file": "furniture/model-plane.glb",
+      "lodDistance": 8
+    },
+    "house/chimney": {
+      "file": "furniture/chimney.glb",
+      "lodDistance": 8
+    },
+    "house/trunk": {
+      "file": "furniture/trunk.glb",
+      "lodDistance": 6
+    },
+    "house/suitcases": {
+      "file": "furniture/suitcases.glb",
+      "lodDistance": 6
+    },
+    "house/rolled-carpets": {
+      "file": "furniture/rolled-carpets.glb",
+      "lodDistance": 6
+    },
+    "house/crate-stack": {
+      "file": "furniture/crate-stack.glb",
+      "lodDistance": 6
+    },
+    "house/tailor-dummy": {
+      "file": "furniture/tailor-dummy.glb",
+      "lodDistance": 6
     }
   },
   "materials": {

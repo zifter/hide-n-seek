@@ -61,7 +61,8 @@ def walls(room):
     for s in p.of("wall"):
         s.paint(None, "brick", (0.58, 0.56, 0.60), cell=0.9)
         # An oak rail under the joists.
-        s.paint((s.box[0] - 1, 2.46, s.box[2] + 1, 3), "oak", OAK_DARK, 0.009, cell=2)
+        # Beside the stairs it ends flush, or a gap would show from above.
+        s.paint((s.box[0] - 1, 2.46, s.box[2] + 1, s.box[3] + (s.box[3] < 2.7)), "oak", OAK_DARK, 0.009, cell=2)
         for o in s.doors():
             s.frame(o, 0.11, "oak", OAK)
         for o in s.holes():

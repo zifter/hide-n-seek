@@ -60,7 +60,7 @@ npm --prefix assets run house -- furniture/armchair --out /tmp/x --view 30,20,2 
 blender -b --factory-startup --python-exit-code 1 -P assets/blender/cellar.py -- [boiler coal-bin ...]
 ```
 
-`cellar.py` holds one function per piece, to the boxes in [HOUSE.md](../HOUSE.md). `house_kit.py` is what they are modelled with: grids, turned and swept shapes, boards and bars with worn edges, in metres with z up. Each function runs twice, for LOD0 and LOD1; `m.pick(high, low)` chooses. `npm test` measures every vertex against the collision boxes.
+`cellar.py` and `attic_furniture.py` hold one function per piece, to the boxes in [HOUSE.md](../HOUSE.md). `house_kit.py` is what they are modelled with: grids, turned and swept shapes, boards and bars with worn edges, in metres with z up. Each function runs twice, for LOD0 and LOD1; `m.pick(high, low)` chooses. `npm test` measures every vertex against the collision boxes.
 
 ### Room shells
 
@@ -75,6 +75,7 @@ npm --prefix assets run house -- room/walls-boiler room/floor-boiler
 - `paint(rect, material, tint, h)` covers a rectangle; `None` is the whole face. Later paint lies on top. `h` lifts or sinks it: collision allows 1 cm out of a box, and as much into it as the box is thick. `frame()` surrounds an opening, `rim()` follows the edge of a ceiling, `tiles()` lays stones or boards.
 - `piece.extra` is a `kit.Mesh` for anything that is not part of a face. It gets the same lightmap.
 - `piece.wear(points, normals)` darkens the colour, for damp and soot.
-- `Room(mood, lights)` sets the light. `mood` scales the ambient light of the whole room and `lights` add glow, for a fire or a lamp. Furniture and neighbouring rooms cast shade as their collision boxes. The bake never goes below 0.35, so no corner hides a mouse.
+- `Slope(x0, x1, low, high)` is the underside of a roof and is painted like any face; append it to `piece.surfaces` in place of the boxes it hides (`attic.py`).
+- `Room(mood, lights)` sets the light. A light with `sun` and `through` falls through windows and leaves patches of sun. `mood` scales the ambient light of the whole room and `lights` add glow, for a fire or a lamp. Furniture and neighbouring rooms cast shade as their collision boxes. The bake never goes below 0.35, so no corner hides a mouse.
 
 A shell has one level of detail. List it in `manifest.json` with its `lightmap`.
