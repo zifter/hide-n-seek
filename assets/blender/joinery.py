@@ -205,3 +205,40 @@ def pull(m, key, x, y, z, w=0.09, tint=None, depth=0.011):
     t = np.linspace(0, math.pi, 4 if m.low else 9)
     path = np.stack([x - np.cos(t) * w / 2, y - np.sin(t) ** 0.7 * w * 0.24, np.full(len(t), z + depth * 0.6)], -1)
     m.tube(key, path, 0.0035, 6, (0, 0, 1), tint)
+
+
+def pillow(m, key, centre, half, tint=None, power=0.42, n=(14, 9), sag=0.0, seed=1, ripple=0.0):
+    """A closed stuffed sack: a rounded block, flatter with a smaller `power`."""
+    if m.low:
+        n = (8, 5)
+    a, b = np.linspace(0, TAU, n[0] * 2 + 1), np.linspace(-math.pi / 2, math.pi / 2, n[1] + 1)
+    A, B = np.meshgrid(a, b)
+    s = lambda v, p: np.sign(v) * np.abs(v) ** p
+    X, Y, Z = s(np.cos(B), power) * s(np.cos(A), power), s(np.sin(B), power * 1.3), s(np.cos(B), power) * s(np.sin(A), power)
+    r = np.random.default_rng(seed)
+    if ripple and not m.low:
+        w = ripple * np.sin(A * 9 + r.uniform(0, TAU)) * np.cos(B * 3) * np.cos(B)
+        X, Z = X * (1 - np.abs(w)), Z * (1 - np.abs(w))
+    P = np.stack([X * half[0], Y * half[1], Z * half[2]], -1)
+    P[:, -1] = P[:, 0]
+    out = P / np.square(half)
+    run = lambda q: np.r_[0, np.cumsum(np.linalg.norm(np.diff(q, axis=0), axis=1))]
+    mid = len(b) // 2
+    uv = np.stack(np.meshgrid(run((P[mid] + P[mid - 1 + len(b) % 2]) / 2), run(P[:, 0])), -1)
+    m.grid(key, P + np.asarray(centre), out, uv, tint)
+
+
+def leaves(m, key, at, along, size, tint, normal=None, fold=0.25, width=0.42, face=None):
+    """One leaf: base point, direction, length. Seen from both sides, or only from `face`."""
+    d = unit(along)
+    side = np.cross(d, face if face is not None else [0, 1.0, 0] if abs(d[1]) < 0.95 else [1.0, 0, 0])
+    side = unit(side)
+    up = np.cross(side, d)
+    w = size * width / 2
+    p = np.array([[0, 0, 0], d * size * 0.45 + side * w + up * w * fold, d * size, d * size * 0.45 - side * w + up * w * fold]) + at
+    n = up if normal is None else normal
+    uv = np.array([[0, 0], [size * 0.45, w], [size, 0], [size * 0.45, -w]])
+    f = [(0, 1, 2), (0, 2, 3)]
+    m.add(key, p, f, uv, up, tint, n)
+    if face is None:
+        m.add(key, p, f, uv, -up, tint, n if normal is not None else -n)

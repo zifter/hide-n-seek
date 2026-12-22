@@ -101,6 +101,13 @@ function checkFaces(doc, bin, mesh) {
   }
 }
 
+const averages = JSON.parse(
+  readFileSync(
+    new URL("../assets/blender/materials.json", import.meta.url),
+    "utf8",
+  ),
+);
+
 export function check(bytes, kind, id, hasReference = existsSync, shared = {}) {
   const budget = budgets[kind];
   assert(budget, "Unknown asset class");
@@ -151,7 +158,20 @@ export function check(bytes, kind, id, hasReference = existsSync, shared = {}) {
       if (key) {
         // A shared material: the loader finds its textures by this name.
         assert(shared[key], "Unknown shared material " + key);
-        assert(!pbr.baseColorTexture && !mat.normalTexture, key + " textures");
+        assert(
+          !pbr.baseColorTexture &&
+            !mat.normalTexture &&
+            !pbr.metallicRoughnessTexture &&
+            !mat.occlusionTexture,
+          key + " textures",
+        );
+        // The plain colours show when a texture does not load, and equal ones let files share a copy.
+        const { color, metallic, roughness } = averages[key];
+        assert.deepEqual(
+          [pbr.baseColorFactor, pbr.metallicFactor, pbr.roughnessFactor],
+          [[...color, 1], metallic, roughness],
+          key + " factors differ from assets/blender/materials.json",
+        );
         assert.equal(doc.accessors[attrs.COLOR_0]?.count, vertices);
         // With four components the importer treats the mesh as transparent.
         assert.equal(doc.accessors[attrs.COLOR_0].type, "VEC3");
@@ -309,6 +329,7 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   }
   const shared = manifest.materials ?? {};
   for (const [key, maps] of Object.entries(shared)) {
+    assert(maps.base, "Shared material without a base map: " + key);
     for (const [slot, file] of Object.entries(maps)) {
       const data = readFileSync(join(root, file));
       const size = webpSize(data);
