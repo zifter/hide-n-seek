@@ -457,6 +457,9 @@ class Cushion:
         F = blur(self.top, sm) if sm else self.top
         # The model has no normal map, so the folds are deepened to read at a mouse's distance.
         F = F + (F - blur(self.top, 45)) * [0, 0, self.folds]
+        # Deeper, not higher: the crown stays inside the collision box.
+        rise = F[..., 2] - self.depth
+        F[..., 2] = self.depth + np.where(rise > 0, rise * min(1, self.crown / rise.max()), rise)
         ia = np.interp(a, self.a, np.arange(len(self.a)))
         ib = np.interp(b, self.b, np.arange(len(self.b)))
         i, j = np.minimum(ia.astype(int), len(self.a) - 2), np.minimum(ib.astype(int), len(self.b) - 2)

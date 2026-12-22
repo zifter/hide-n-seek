@@ -163,6 +163,14 @@
     "flat/slipper": {
       "file": "prop/slipper.glb",
       "lodDistance": 4
+    },
+    "house/door-locked": {
+      "file": "furniture/door-locked.glb",
+      "lodDistance": 6
+    },
+    "house/gate-locked": {
+      "file": "furniture/gate-locked.glb",
+      "lodDistance": 6
     }
   },
   "materials": {

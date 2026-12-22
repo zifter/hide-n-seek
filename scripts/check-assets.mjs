@@ -313,8 +313,9 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
       const data = readFileSync(join(root, file));
       const size = webpSize(data);
       assert(
-        size.every((v) => v <= budgets.material.texture && Math.log2(v) % 1 === 0) &&
-          data.length <= budgets.material.size,
+        size.every(
+          (v) => v <= budgets.material.texture && Math.log2(v) % 1 === 0,
+        ) && data.length <= budgets.material.size,
         `${key} ${slot}: ${size.join("x")}, ${data.length} bytes`,
       );
     }

@@ -1,0 +1,6 @@
+- [x] 1.1 Generate the shared materials and list them in the manifest.
+- [x] 1.2 Write the modelling kit and the reference image tool.
+- [x] 1.3 Extend the asset check.
+- [x] 2.1 Rebuild the armchair on the shared materials within its collision boxes.
+- [x] 2.2 Build the locked door and the locked gate.
+- [ ] 3.1 Check the models in the game with the material loader, from the mouse and the cat camera.
