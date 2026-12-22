@@ -299,8 +299,12 @@ def _occlusion(P, N, F, reach, ground, darkest, rays=48):
     return 1 - (1 - darkest) * np.clip(out[inv.ravel()] * 1.35, 0, 1)
 
 
-def export(name, parts, reach=0.28, ground=True, darkest=0.32, out=None):
-    """Write public/assets/<name>.glb. parts: {"seat": function(low) -> Mesh, or (lod0, lod1)}."""
+def export(name, parts, reach=0.28, ground=True, darkest=0.32, out=None, glow=None):
+    """Write public/assets/<name>.glb. parts: {"seat": function(low) -> Mesh, or (lod0, lod1)}.
+
+    glow: {key: {"image": WebP bytes, "strength": 2.0}}, light sources of the model's own. Name them in
+    MATERIALS first, with a tile size and a colour.
+    """
     path = out or os.path.join(ASSETS, name + ".glb")
     blob, views, acc, meshes, keys = bytearray(), [], [], [], []
 
@@ -364,16 +368,33 @@ def export(name, parts, reach=0.28, ground=True, darkest=0.32, out=None):
             meshes.append({"name": f"{part}_LOD{i}", "primitives": prims})
         report.append(f"LOD{i} {sum(m.triangles() for m in level.values())} triangles, "
                       f"box {P.min(0).round(3).tolist()} {P.max(0).round(3).tolist()}")
+    materials, images, extensions = [], [], ["KHR_mesh_quantization"]
+    for k in keys:
+        look = {"baseColorFactor": [*MATERIALS[k]["color"], 1], "metallicFactor": MATERIALS[k]["metallic"],
+                "roughnessFactor": MATERIALS[k]["roughness"]}
+        if k in (glow or {}):
+            while len(blob) % 4:
+                blob.append(0)
+            views.append({"buffer": 0, "byteOffset": len(blob), "byteLength": len(glow[k]["image"])})
+            blob.extend(glow[k]["image"])
+            images.append({"mimeType": "image/webp", "bufferView": len(views) - 1})
+            materials.append({"name": k, "pbrMetallicRoughness": look, "emissiveFactor": [1, 1, 1],
+                              "emissiveTexture": {"index": len(images) - 1},
+                              "extensions": {"KHR_materials_emissive_strength": {"emissiveStrength": glow[k]["strength"]}}})
+        else:
+            materials.append({"name": "nooks/" + k, "pbrMetallicRoughness": look})
+    own = {}
+    if images:
+        extensions += ["EXT_texture_webp", "KHR_materials_emissive_strength"]
+        own = {"images": images, "textures": [{"extensions": {"EXT_texture_webp": {"source": i}}} for i in range(len(images))]}
     while len(blob) % 4:
         blob.append(0)
     doc = {
         "asset": {"version": "2.0", "generator": "Nooks assets/blender/kit.py"},
-        "extensionsUsed": ["KHR_mesh_quantization"], "extensionsRequired": ["KHR_mesh_quantization"],
+        "extensionsUsed": extensions, "extensionsRequired": [e for e in extensions if e != "KHR_materials_emissive_strength"],
         "scene": 0, "scenes": [{"nodes": list(range(len(meshes)))}],
         "nodes": [{"name": m["name"], "mesh": i} for i, m in enumerate(meshes)], "meshes": meshes,
-        "materials": [{"name": "nooks/" + k, "pbrMetallicRoughness": {
-            "baseColorFactor": [*MATERIALS[k]["color"], 1], "metallicFactor": MATERIALS[k]["metallic"],
-            "roughnessFactor": MATERIALS[k]["roughness"]}} for k in keys],
+        "materials": materials, **own,
         "accessors": acc, "bufferViews": views, "buffers": [{"byteLength": len(blob)}],
     }
     js = json.dumps(doc, separators=(",", ":")).encode()

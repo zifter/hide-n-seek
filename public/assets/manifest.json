@@ -171,6 +171,62 @@
     "house/gate-locked": {
       "file": "furniture/gate-locked.glb",
       "lodDistance": 6
+    },
+    "house/boiler": {
+      "file": "furniture/boiler.glb",
+      "lodDistance": 6
+    },
+    "house/coal-bin": {
+      "file": "furniture/coal-bin.glb",
+      "lodDistance": 6
+    },
+    "house/crate": {
+      "file": "prop/crate.glb",
+      "lodDistance": 4
+    },
+    "house/pipe": {
+      "file": "furniture/pipe.glb",
+      "lodDistance": 6
+    },
+    "house/laundry-heap": {
+      "file": "prop/laundry-heap.glb",
+      "lodDistance": 4
+    },
+    "house/sheet": {
+      "file": "furniture/sheet.glb",
+      "lodDistance": 6
+    },
+    "house/sheet-short": {
+      "file": "furniture/sheet-short.glb",
+      "lodDistance": 6
+    },
+    "house/workbench": {
+      "file": "furniture/workbench.glb",
+      "lodDistance": 6
+    },
+    "house/wood-pile": {
+      "file": "furniture/wood-pile.glb",
+      "lodDistance": 6
+    },
+    "house/jam-shelves": {
+      "file": "furniture/jam-shelves.glb",
+      "lodDistance": 6
+    },
+    "house/giant-cask": {
+      "file": "furniture/giant-cask.glb",
+      "lodDistance": 6
+    },
+    "house/barrel": {
+      "file": "furniture/barrel.glb",
+      "lodDistance": 6
+    },
+    "house/wine-rack": {
+      "file": "furniture/wine-rack.glb",
+      "lodDistance": 6
+    },
+    "house/root-bin": {
+      "file": "furniture/root-bin.glb",
+      "lodDistance": 6
     }
   },
   "materials": {
@@ -178,6 +234,11 @@
       "base": "material/brass-base.webp",
       "normal": "material/brass-normal.webp",
       "orm": "material/brass-orm.webp"
+    },
+    "brick": {
+      "base": "material/brick-base.webp",
+      "normal": "material/brick-normal.webp",
+      "orm": "material/brick-orm.webp"
     },
     "canvas": {
       "base": "material/canvas-base.webp",

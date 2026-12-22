@@ -115,7 +115,7 @@ export function catViewPoint(map: MapDef, at: Vec3): string | null {
   const target: Vec3 = [at[0], at[1] + BODY.mouse.height / 2, at[2]];
   const near = map.waypoints
     .filter((w) => links.get(w.id)!.length > 0)
-    .map((w) => ({ w, d: Math.hypot(w.pos[0] - at[0], w.pos[2] - at[2]) }))
+    .map((w) => ({ w, d: apart(w.pos, at) }))
     .sort((a, b) => a.d - b.d);
   const clear = near.slice(0, 8).filter(({ w }) => lineOfSight([w.pos[0], w.pos[1] + CAT_EYE, w.pos[2]], target, map.boxes));
   return (clear.find(({ d }) => d >= BOT_TUNING.lookFrom) ?? clear[0] ?? near[0])?.w.id ?? null;
@@ -426,7 +426,9 @@ export class SeekerBrain implements Brain {
   }
 
   private remember(id: string, memory: number): void {
-    this.checked = [...this.checked.filter((x) => x !== id), id].slice(-Math.max(1, memory));
+    // The levels are tuned on the flat; on a map with more spots it keeps the same share of them.
+    const kept = Math.max(memory, Math.round((memory / TUNED_SPOTS) * this.map.hidingSpots.length));
+    this.checked = [...this.checked.filter((x) => x !== id), id].slice(-Math.max(1, kept));
   }
 
   private pickSpot(from: Vec3, now: number): HidingSpot | null {
@@ -435,13 +437,13 @@ export class SeekerBrain implements Brain {
     const around = this.focus && now < this.focus.until ? this.focus.pos : from;
     const room = this.roomOf(around);
     // Nearest first, the same room before the others, with some randomness so two rounds differ.
-    const scored = pool.map((s) => ({ s, d: (Math.hypot(s.pos[0] - around[0], s.pos[2] - around[2]) + (s.room === room ? 0 : 5)) * (0.6 + this.random() * 0.8) }));
+    const scored = pool.map((s) => ({ s, d: (apart(s.pos, around) + (s.room === room ? 0 : 5)) * (0.6 + this.random() * 0.8) }));
     scored.sort((a, b) => a.d - b.d);
     return scored[0]?.s ?? null;
   }
 
   private roomOf(p: Vec3): string | null {
-    return this.map.rooms.find((r) => p[0] >= r.min[0] && p[0] <= r.max[0] && p[2] >= r.min[2] && p[2] <= r.max[2])?.id ?? null;
+    return this.map.rooms.find((r) => p[0] >= r.min[0] && p[0] <= r.max[0] && p[2] >= r.min[2] && p[2] <= r.max[2] && p[1] >= r.min[1] - 0.2 && p[1] < r.max[1])?.id ?? null;
   }
 }
 
@@ -535,7 +537,7 @@ export class MouseBrain implements Brain {
   /** Somebody is already in its spot: it goes to the nearest one that is free. */
   private goElsewhere(p: Percept, body: Body): void {
     const free = this.map.hidingSpots.filter((s) => !p.taken?.includes(s.id) && !this.claims.takenBy(s.id));
-    const s = nearest(free, body.pos);
+    const s = free.sort((a, b) => apart(a.pos, body.pos) - apart(b.pos, body.pos))[0];
     if (!s) return;
     this.spot = s;
     this.claims.claim(this.id, s.id);
@@ -597,7 +599,7 @@ export class MouseBrain implements Brain {
       if (s.id === this.spot.id) continue;
       const owner = this.claims.takenBy(s.id);
       if ((owner && owner !== this.id) || p.taken?.includes(s.id)) continue;
-      if (Math.hypot(s.pos[0] - cat[0], s.pos[2] - cat[2]) < flee) continue;
+      if (apart(s.pos, cat) < flee) continue;
       const way = routes.dist.get(s.near);
       if (way === undefined) continue;
       const view = spotView(this.map, s);
@@ -622,7 +624,7 @@ export class MouseBrain implements Brain {
 export function assignSpots(map: MapDef, count: number, difficulty: keyof typeof BOT_LEVEL, random: () => number): HidingSpot[] {
   const weight = difficulty === "hard" ? 1 : difficulty === "normal" ? 0.5 : 0;
   const cat = map.catSpawn.pos;
-  const far = (s: HidingSpot) => Math.min(1, Math.hypot(s.pos[0] - cat[0], s.pos[2] - cat[2]) / 7);
+  const far = (s: HidingSpot) => Math.min(1, apart(s.pos, cat) / 7);
   const scored = map.hidingSpots.map((s) => ({ s, k: ((s.kind === "behind" ? 0 : 0.6) + far(s)) * weight * 0.7 + random() }));
   scored.sort((a, b) => b.k - a.k);
   return Array.from({ length: count }, (_, i) => scored[i % scored.length]!.s);
@@ -632,6 +634,24 @@ export function assignSpots(map: MapDef, count: number, difficulty: keyof typeof
 
 function nearest<T extends { pos: Vec3 }>(xs: T[], from: Vec3): T | undefined {
   return xs.sort((a, b) => dist2(a.pos, from) - dist2(b.pos, from))[0];
+}
+
+/** Hiding spots of the flat, the map the bot levels are tuned on. */
+const TUNED_SPOTS = 11;
+
+/**
+ * Farther up or down than this is another storey: the way there leads over the stairs. More than a
+ * mouse gets above the floor within one (a jump from the flat's shelf ends at 2.05 m).
+ */
+const STOREY_GAP = 2.4;
+
+/**
+ * How far two places are for choosing between them: over the floor within a storey, and much farther
+ * from storey to storey, where a place right above is a long way round.
+ */
+export function apart(a: Vec3, b: Vec3): number {
+  const dy = Math.abs(a[1] - b[1]);
+  return flat(a, b) + (dy > STOREY_GAP ? dy * 4 : 0);
 }
 
 /** Distance over the floor. */

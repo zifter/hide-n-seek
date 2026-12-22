@@ -62,6 +62,8 @@ export const ROUND = {
   hidingMs: 30_000,
   /** Results stay this long before the next round starts by itself in a room with bots (owner rule). */
   resultsWithBotsMs: 6_000,
+  /** A round waits at most this long for players who are still loading its map. */
+  loadWaitMs: 10_000,
   snapshotIntervalMs: 100,
   /** Positions are written to storage this often during a round (cold restart recovery). */
   checkpointMs: 5_000,

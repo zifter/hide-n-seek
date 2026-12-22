@@ -565,3 +565,25 @@ describe("coming back into another round", () => {
     expect(sessionStorage.getItem("nooks:revealed")).toBe("ABCD:2");
   });
 });
+
+describe("the map of the next round", () => {
+  it("is loaded as soon as it is named, and the server hears when it is here, again after a reconnect", async () => {
+    const e = newRoom();
+    join(e, "c1", "Me", 1, T0, { ticket: "ticket" });
+    let done = () => {};
+    const loadMap = vi.fn(() => new Promise<void>((r) => (done = r)));
+    h = startSession({ loadMap });
+    const ready = () => h!.socket.sent.filter((m) => m.t === "ready");
+    h.deliver(e, "c1");
+    expect(loadMap.mock.calls).toEqual([["flat"]]);
+    expect(ready()).toEqual([]);
+    done();
+    await Promise.resolve();
+    expect(ready()).toEqual([{ t: "ready", map: "flat" }]);
+    // The connection drops and comes back.
+    join(e, "c1", "Me", 1, T0 + 10, { token: e.state.players[0]!.token });
+    h.deliver(e, "c1");
+    expect(loadMap).toHaveBeenCalledTimes(1);
+    expect(ready()).toHaveLength(2);
+  });
+});
