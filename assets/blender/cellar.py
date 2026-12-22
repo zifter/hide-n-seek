@@ -446,6 +446,7 @@ def cloth(m, mat, X, Y, Z, tint, out=UP, U=None, V=None):
 def laundry(m):
     """Three sheets dropped down the chute: soft, low and safe to land on."""
     CREAM, TEAL, ROSE = (0.98, 0.93, 0.84), (0.20, 0.50, 0.47), (0.80, 0.30, 0.22)
+    sheets = []
     for k, (cx, cy, wx, wy, rot, tint, lift, seed) in enumerate(((-0.04, -0.02, 0.50, 0.43, 0.06, CREAM, 0.0, 3), (0.20, 0.13, 0.31, 0.30, 0.5, TEAL, 0.022, 5), (-0.22, -0.14, 0.27, 0.27, -0.35, ROSE, 0.024, 8))):
         n = m.pick((17, 11, 11)[k], (7, 4, 4)[k])
         u, v = np.meshgrid(np.linspace(-1, 1, n + 1), np.linspace(-1, 1, n + 1), indexing="ij")
@@ -460,12 +461,15 @@ def laundry(m):
         folds = 0.5 + 0.28 * np.sin(5.5 * x0 / wx + 1.7 * np.sin(2.6 * y0 / wy + seed) + seed) + 0.22 * np.sin(7.0 * y0 / wy - 2.0 * x0 / wx + 2 * seed)
         z = (0.022 + 0.058 * folds) * dome + lift * smooth(dome) + 0.001
         z = np.minimum(z, 0.104)
-        x, y = np.clip(x, -0.55, 0.55), np.clip(y, -0.5, 0.5)
         shade = 0.72 + 0.28 * folds
         t = np.asarray(tint)[None, None] * shade[..., None]
         if k == 0:
             t = np.where(((abs(v) > 0.72) & (abs(v) < 0.86))[..., None], t * [0.45, 0.62, 0.72], t)
-        cloth(m, "linen", x, y, z, t, U=x0, V=y0)
+        sheets.append((x, y, z, t, x0, y0))
+    # Spread to the edges of the soft landing.
+    X, Y = (np.concatenate([s[i].ravel() for s in sheets]) for i in (0, 1))
+    for x, y, z, t, x0, y0 in sheets:
+        cloth(m, "linen", np.interp(x, (X.min(), X.max()), (-0.55, 0.55)), np.interp(y, (Y.min(), Y.max()), (-0.5, 0.5)), z, t, U=x0, V=y0)
 
 
 def sheet(m, half, tints, seed):
