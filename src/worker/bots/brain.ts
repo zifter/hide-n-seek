@@ -1,7 +1,7 @@
 // Bot brains (spec bot-players, rebuild-on-babylon D8). They decide from the anonymous percept only:
 // this module must not import the room engine, the room or the perception code (a test checks).
 // Movement follows the map's waypoint links with the same steering the map test walks.
-import { BODY, BOT_LEVEL, BOT_TUNING, MOVE, NET } from "../../shared/constants";
+import { BODY, BOT_LEVEL, BOT_TUNING, BOT_VIEW_HALF_DEG, MOVE, NET } from "../../shared/constants";
 import { yawTo, type Box, type Vec3 } from "../../shared/geom";
 import type { BodyTag, HidingSpot, MapDef } from "../../shared/maps/types";
 import { lineOfSight } from "../../shared/los";
@@ -22,6 +22,8 @@ export function rng(seed: number): () => number {
 }
 
 const STILL: Omit<Intent, "yaw"> = { vx: 0, vz: 0, jump: false, swing: false };
+
+const BOT_VIEW_HALF = (BOT_VIEW_HALF_DEG * Math.PI) / 180;
 
 /** Without progress for this long, a bot gives up on its path. */
 const STUCK_MS = 1500;
@@ -184,6 +186,10 @@ export class SeekerBrain implements Brain {
   private checked: string[] = [];
   /** Standing and looking around: from when until when, and what it looks at first. */
   private look: { from: number; until: number; at: Vec3 } | null = null;
+  /** Walking on from a look: it still turns its head far to both sides until then. */
+  private glanceUntil = 0;
+  /** Where it stood for its last look. */
+  private lookedFrom: Vec3 | null = null;
   private lastSeen: { pos: Vec3; at: number } | null = null;
   /** Where the search goes on after a mouse was lost. */
   private focus: { pos: Vec3; until: number } | null = null;
@@ -387,12 +393,13 @@ export class SeekerBrain implements Brain {
     }
     if (this.look) {
       if (now < this.look.until) {
-        // At the spot first, then a sweep to both sides of it.
+        // Only a short stop, facing the spot: it looks around as it walks on.
         const at = yawTo(body.pos[0], body.pos[2], this.look.at[0], this.look.at[2]);
-        const k = (now - this.look.from) / (this.look.until - this.look.from);
-        const sweep = k < 0.4 ? 0 : Math.sin(((k - 0.4) / 0.6) * Math.PI * 2) * 1.2;
-        return { ...STILL, yaw: turnToward(yaw, at + sweep, 0.16) };
+        return { ...STILL, yaw: turnToward(yaw, at, 0.16) };
       }
+      this.settleAround(body.pos, this.look.at, lvl.memory);
+      this.glanceUntil = now + BOT_TUNING.glanceMs;
+      this.lookedFrom = [...body.pos] as Vec3;
       this.look = null;
     }
     if (this.path?.done) {
@@ -401,7 +408,7 @@ export class SeekerBrain implements Brain {
       this.path = null;
       this.goal = null;
       if (at) {
-        this.look = { from: now, until: now + lvl.lookMs * (0.8 + this.random() * 0.4), at };
+        this.look = { from: now, until: now + lvl.lookMs * (0.9 + this.random() * 0.2), at };
         return { ...STILL, yaw };
       }
     }
@@ -421,8 +428,16 @@ export class SeekerBrain implements Brain {
     const input = this.path.next(body, now, MOVE.catSpeed * (running ? lvl.chaseSpeed : lvl.searchSpeed));
     const moving = Math.hypot(input.vx, input.vz) > 0.1;
     // Its head goes from side to side as it walks.
-    const glance = running ? 0 : Math.sin(now / 520 + this.sway) * 0.5;
+    const glance = running ? 0 : now < this.glanceUntil ? Math.sin(((this.glanceUntil - now) / BOT_TUNING.glanceMs) * Math.PI * 2) * 1.2 : Math.sin(now / 520 + this.sway) * 0.5;
     return { ...input, yaw: moving ? turnToward(yaw, Math.atan2(input.vx, input.vz) + glance, 0.2) : yaw, swing: false };
+  }
+
+  /** Spots right beside the one it looked at, and in view with it, are looked at too. */
+  private settleAround(from: Vec3, at: Vec3, memory: number): void {
+    const facing = yawTo(from[0], from[2], at[0], at[2]);
+    const eye: Vec3 = [from[0], from[1] + CAT_EYE, from[2]];
+    for (const s of this.map.hidingSpots)
+      if (flat(s.pos, from) < BOT_TUNING.sameLook && Math.abs(angleDiff(yawTo(from[0], from[2], s.pos[0], s.pos[2]), facing)) < BOT_VIEW_HALF && !this.checked.includes(s.id) && lineOfSight(eye, [s.pos[0], s.pos[1] + 0.2, s.pos[2]], this.map.boxes)) this.remember(s.id, memory);
   }
 
   private remember(id: string, memory: number): void {
@@ -433,7 +448,14 @@ export class SeekerBrain implements Brain {
 
   private pickSpot(from: Vec3, now: number): HidingSpot | null {
     const open = this.map.hidingSpots.filter((s) => !this.checked.includes(s.id));
-    const pool = open.length ? open : this.map.hidingSpots;
+    // Not one it would look at from the place it has just stood at: that one keeps for later.
+    const stood = this.lookedFrom && apart(this.lookedFrom, from) < BOT_TUNING.stallRadius;
+    const away = open.filter((s) => {
+      if (!stood) return true;
+      const view = this.map.waypoints.find((w) => w.id === spotView(this.map, s));
+      return !view || apart(view.pos, from) > BOT_TUNING.stallRadius;
+    });
+    const pool = away.length ? away : open.length ? open : this.map.hidingSpots;
     const around = this.focus && now < this.focus.until ? this.focus.pos : from;
     const room = this.roomOf(around);
     // Nearest first, the same room before the others, with some randomness so two rounds differ.
