@@ -11,20 +11,31 @@ import { shareAmbientWithLightmap } from "./ambient-shade";
 /** Files store half of the multiplier, so a bake can also brighten up to twice. */
 export const LIGHTMAP_RANGE = 2;
 
-/** Loads a lightmap; null if it fails (the asset is then drawn without it). */
+/** A lightmap slower than this is given up, so that a stalled download cannot hold back its asset. */
+const TIMEOUT_MS = 10_000;
+
+/** Loads a lightmap; null if it fails or stalls (the asset is then drawn without it). */
 export function loadLightmap(scene: Scene, file: string): Promise<Texture | null> {
+  // WebGL1 cannot decode sRGB with mipmaps: the bake would come out too bright.
+  if (scene.getEngine().version < 2) return Promise.resolve(null);
   return new Promise((resolve) => {
+    const giveUp = (reason?: string) => {
+      clearTimeout(timer);
+      console.warn(`lightmap ${file} failed to load`, reason);
+      texture.dispose();
+      resolve(null);
+    };
+    const timer = setTimeout(() => giveUp("timeout"), TIMEOUT_MS);
     const texture: Texture = new Texture(`/assets/${file}`, scene, {
       invertY: false,
       samplingMode: Texture.TRILINEAR_SAMPLINGMODE,
       // Stored sRGB-encoded against banding; the GPU decodes it before filtering.
       useSRGBBuffer: true,
-      onLoad: () => resolve(texture),
-      onError: (message) => {
-        console.warn(`lightmap ${file} failed to load`, message);
-        texture.dispose();
-        resolve(null);
+      onLoad: () => {
+        clearTimeout(timer);
+        resolve(texture);
       },
+      onError: giveUp,
     });
     texture.coordinatesIndex = 1;
     texture.level = LIGHTMAP_RANGE;

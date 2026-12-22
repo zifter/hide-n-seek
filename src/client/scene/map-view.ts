@@ -77,8 +77,10 @@ export function createMapView(scene: Scene, map: MapDef, lighting: Lighting, man
     if (!entry) continue;
     if (!files.has(entry.file)) files.set(entry.file, fetchAsset(entry.file));
     pending++;
-    const model = files.get(entry.file)!.then((bytes) => (bytes && !disposed ? loadAsset(scene, entry, bytes) : null));
-    void Promise.all([model, entry.lightmap ? loadLightmap(scene, entry.lightmap) : null]).then(([loaded, lightmap]) => {
+    void Promise.all([files.get(entry.file)!, entry.lightmap ? loadLightmap(scene, entry.lightmap) : null]).then(async ([bytes, lightmap]) => {
+      // Imported only now that the lightmap is in: an imported model is drawn at once, so waiting
+      // after it would show it away from its slot.
+      const loaded = bytes && !disposed ? await loadAsset(scene, entry, bytes) : null;
       if (disposed || !loaded) {
         // The view went away while it was loading, or the GLB failed: drop what did load.
         loaded?.[0]!.dispose(false, true);
