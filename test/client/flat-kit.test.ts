@@ -32,6 +32,7 @@ describe("Квартира kit", () => {
   });
 
   it("keeps the room environment small", () => {
+    expect(statSync("public/assets/env/room-still.webp").size).toBeLessThan(60 * 1024);
     expect(statSync("public/assets/env/room.env").size).toBeLessThan(40 * 1024);
   });
 

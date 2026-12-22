@@ -21,6 +21,11 @@ export interface World {
 }
 
 export async function createWorld(stage: Stage, map: MapDef, quality: Quality): Promise<World> {
+  // First of all, so that it does not queue behind the models. If it fails, Babylon asks again itself.
+  const code = import("./scene-code").then(
+    () => {},
+    (e: unknown) => console.warn("scene code not loaded ahead", e),
+  );
   const downloads = Promise.all([loadManifest(), loadEnvironment(stage.scene)]);
   // Computed while the downloads run, and before any material is made.
   const removeShade = createAmbientShade(stage.scene, map);
@@ -33,7 +38,7 @@ export async function createWorld(stage: Stage, map: MapDef, quality: Quality): 
   let calm = false;
   const updateDust = () => dust.setOn(level !== "low" && !calm);
   updateDust();
-  const view = createMapView(stage.scene, map, lighting, manifest);
+  const view = createMapView(stage.scene, map, lighting, manifest, code);
   return {
     map,
     lighting,
@@ -59,11 +64,12 @@ export async function createWorld(stage: Stage, map: MapDef, quality: Quality): 
   };
 }
 
-/** A slow look around the living room behind the menus. */
-export function backdropCamera(stage: Stage): () => void {
+/** A slow look around the living room behind the menus; it waits at its first moment while `still`. */
+export function backdropCamera(stage: Stage, still: () => boolean = () => false): () => void {
   const cam = stage.camera;
-  const start = performance.now();
+  let start = performance.now();
   const obs = stage.scene.onBeforeRenderObservable.add(() => {
+    if (still()) start = performance.now();
     const t = (performance.now() - start) / 1000;
     const yaw = -2.2 + Math.sin(t * 0.05) * 0.5;
     cam.position.set(6.5, 1.1, 4.6);
