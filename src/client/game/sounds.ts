@@ -50,7 +50,7 @@ export class RoundSounds {
 
   constructor(
     private readonly cue: (name: Cue, at?: CueAt) => void,
-    private readonly boxes: readonly Box[],
+    public boxes: readonly Box[],
     private readonly random: () => number = Math.random,
   ) {}
 

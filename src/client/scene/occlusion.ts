@@ -66,6 +66,32 @@ function distance(x: number, y: number, z: number, { min, max }: Box): number {
 }
 
 export function occlusionGrid(boxes: readonly Box[], bounds: Bounds, cell = OCCLUSION_CELL): OcclusionGrid {
+  const steps = occlusionSteps(boxes, bounds, cell);
+  for (;;) {
+    const s = steps.next();
+    if (s.done) return s.value;
+  }
+}
+
+/** How long the grid may hold up a frame, ms. */
+const SLICE_MS = 5;
+
+/** The same between frames, for a browser that cannot do it in a worker. */
+export async function occlusionGridSlowly(boxes: readonly Box[], bounds: Bounds, stop: () => boolean = () => false): Promise<OcclusionGrid | null> {
+  const steps = occlusionSteps(boxes, bounds, OCCLUSION_CELL);
+  while (!stop()) {
+    const until = performance.now() + SLICE_MS;
+    do {
+      const s = steps.next();
+      if (s.done) return s.value;
+    } while (performance.now() < until);
+    await new Promise((resolve) => setTimeout(resolve, SLICE_MS));
+  }
+  return null;
+}
+
+/** Pauses after every row. */
+function* occlusionSteps(boxes: readonly Box[], bounds: Bounds, cell: number): Generator<undefined, OcclusionGrid> {
   // The ceiling shades the tops of the walls. The x size is a multiple of 4, as the GPU upload wants.
   const { min, max } = bounds;
   const all: Box[] = [...boxes, { min: [min[0], max[1], min[2]], max: [max[0], max[1] + 0.1, max[2]] }];
@@ -79,7 +105,8 @@ export function occlusionGrid(boxes: readonly Box[], bounds: Bounds, cell = OCCL
   const at = (x: number, y: number, z: number) => x + nx * (y + ny * z);
   const near = new Map<number, Box[]>();
   for (let z = 0; z < nz; z++)
-    for (let y = 0; y < ny; y++)
+    for (let y = 0; y < ny; y++) {
+      yield;
       for (let x = 0; x < nx; x++) {
         // Boxes near a block of 5 cells are found once for the whole block.
         const block = Math.floor(x / 5) + 100 * (Math.floor(y / 5) + 100 * Math.floor(z / 5));
@@ -94,9 +121,11 @@ export function occlusionGrid(boxes: readonly Box[], bounds: Bounds, cell = OCCL
         // Inside something there is no air: filled from the neighbours below.
         raw[at(x, y, z)] = list.some((b) => distance(px, py, pz, b) === 0) ? -1 : Math.min(1, openness(px, py, pz, list) / open);
       }
+    }
   const values = new Uint8Array(raw.length);
   for (let z = 0; z < nz; z++)
-    for (let y = 0; y < ny; y++)
+    for (let y = 0; y < ny; y++) {
+      yield;
       for (let x = 0; x < nx; x++) {
         let v = raw[at(x, y, z)]!;
         if (v < 0) {
@@ -114,5 +143,6 @@ export function occlusionGrid(boxes: readonly Box[], bounds: Bounds, cell = OCCL
         }
         values[at(x, y, z)] = Math.round(v * 255);
       }
+    }
   return { size, min: [...min] as Vec3, cell, values };
 }
