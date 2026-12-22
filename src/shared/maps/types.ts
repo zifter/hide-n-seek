@@ -30,7 +30,22 @@ export interface Placement {
   castsShadow: boolean;
 }
 
-export type RoomId = "kitchen" | "living" | "hall";
+export type RoomId =
+  | "kitchen"
+  | "living"
+  | "hall"
+  // The house (nooks-house-level): the flat's rooms and the areas around them.
+  | "garden"
+  | "pantry"
+  | "stairs"
+  | "boiler"
+  | "vault"
+  | "landing"
+  | "bedroom"
+  | "nursery"
+  | "bathroom"
+  | "library"
+  | "attic";
 
 export interface MapRoom {
   id: RoomId;
@@ -86,4 +101,6 @@ export interface MapDef extends Collision {
   mouseHoles: Spot[];
   waypoints: Waypoint[];
   links: WaypointLink[];
+  /** Search time by players in the round, where the map needs its own. */
+  seekingMs?: (players: number) => number;
 }

@@ -4,7 +4,7 @@
 // the object sleeps and an alarm wakes it for the next deadline.
 import { DurableObject } from "cloudflare:workers";
 import { MESSAGE_RATE_LIMIT, PROTOCOL_VERSION, ROUND } from "../shared/constants";
-import { FLAT } from "../shared/maps/flat";
+import { MAP } from "../shared/maps/active";
 import { CLOSE, parseClientMsg, type ServerMsg, type SoloSettings } from "../shared/protocol";
 import { BotDriver } from "./bots/driver";
 import { RoomEngine, type EngineOptions } from "./engine";
@@ -42,7 +42,7 @@ export class Room extends DurableObject<Env> {
       const json = await ctx.storage.get<string>(STATE_KEY);
       if (!json) return;
       const live = new Set(ctx.getWebSockets().map((ws) => (ws.deserializeAttachment() as Attachment | null)?.conn ?? ""));
-      this.engine = RoomEngine.restore(json, FLAT, Date.now(), live, this.opts());
+      this.engine = RoomEngine.restore(json, MAP, Date.now(), live, this.opts());
       await this.flush(Date.now());
     });
   }
@@ -56,7 +56,7 @@ export class Room extends DurableObject<Env> {
   /** Creates the room if the code is free. Returns false if a live room already has it. */
   async create(code: string, ticket: string, solo: SoloSettings | null): Promise<boolean> {
     if (this.engine && !this.engine.expired) return false;
-    this.engine = RoomEngine.create(code, ticket, Date.now(), FLAT, solo, this.opts());
+    this.engine = RoomEngine.create(code, ticket, Date.now(), MAP, solo, this.opts());
     this.engine.dirty = true;
     await this.flush(Date.now());
     return true;
