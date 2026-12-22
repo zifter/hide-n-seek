@@ -27,7 +27,8 @@ export function createFirstPersonNet(scene: Scene, camera: Camera): FirstPersonN
   net.scaling.setAll(0.8);
   for (const m of net.getChildMeshes()) {
     m.renderingGroupId = VIEW_MODEL_GROUP;
-    m.receiveShadows = false;
+    // In the shade behind a wall the net gets no sun either.
+    m.receiveShadows = true;
   }
   let t = -1;
   const total = (NET.windUpMs + NET.swingMs) / 1000;

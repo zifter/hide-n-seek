@@ -114,12 +114,11 @@ function grade(ip: ImageProcessingConfiguration): void {
  */
 export async function loadEnvironment(scene: Scene, timeoutMs = 5000): Promise<CubeTexture | null> {
   let env: CubeTexture | null = null;
-  let url = "";
   try {
     const signal = AbortSignal.timeout(timeoutMs);
     const res = await fetch(ENVIRONMENT_URL, { signal });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    url = URL.createObjectURL(await res.blob());
+    const url = URL.createObjectURL(await res.blob());
     await new Promise<void>((resolve, reject) => {
       signal.addEventListener("abort", () => reject(new Error("timed out")));
       env = new CubeTexture(url, scene, {
@@ -129,6 +128,8 @@ export async function loadEnvironment(scene: Scene, timeoutMs = 5000): Promise<C
         onLoad: () => resolve(),
         onError: (message) => reject(new Error(message || "not readable")),
       });
+      // Kept as long as the texture: Babylon reads it again when a lost WebGL context comes back.
+      env.onDisposeObservable.addOnce(() => URL.revokeObjectURL(url));
       env.gammaSpace = false;
       // The HDRI's bright side faces the walls that the key light does not reach.
       env.rotationY = Math.PI / 2;
@@ -138,8 +139,6 @@ export async function loadEnvironment(scene: Scene, timeoutMs = 5000): Promise<C
     console.warn("room environment not loaded", e);
     (env as CubeTexture | null)?.dispose();
     return null;
-  } finally {
-    if (url) URL.revokeObjectURL(url);
   }
 }
 
