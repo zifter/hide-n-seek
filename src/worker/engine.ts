@@ -875,7 +875,7 @@ export class RoomEngine {
     s.round++;
     s.phase = "hiding";
     s.deadline = now + ROUND.hidingMs;
-    s.seekingMs = seekingMsFor(participants.length);
+    s.seekingMs = (this.map.seekingMs ?? seekingMsFor)(participants.length);
     s.seekingStartedAt = null;
     s.results = null;
     s.checkpointAt = now;
