@@ -284,6 +284,7 @@ export const en = {
   "catch.title": "In the net",
   "catch.one": "{name} is in the net",
   "catch.two": "{a} and {b} are in the net",
+  "catch.youAnd": "You and {name} are in the net",
   "catch.many": "{n} mice in one swing",
   "catch.withCheese": "with the cheese",
   "catch.replay": "Replay",

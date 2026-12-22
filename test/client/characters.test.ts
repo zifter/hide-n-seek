@@ -98,6 +98,30 @@ describe("GLB characters, re-review of PR #40", () => {
     void paused;
   });
 
+  it("a second swing keeps the legs' gait and its own upper body, through a gait change to its end", async () => {
+    const { scene, a } = await cat();
+    const upper = () => scene.animationGroups.find((g) => g.name.endsWith("-upper"))!;
+    const full = a.clips.get("run")!;
+    // Counted at the source: the whole run clip must not start again under the second swing.
+    let restarts = 0;
+    a.play("run");
+    full.onAnimationGroupPlayObservable.add(() => restarts++);
+    a.action("catch");
+    const swinging = [...a.playingNames].sort();
+    const count = scene.animatables.length;
+    a.action("catch");
+    expect(restarts).toBe(0);
+    expect(full.isPlaying).toBe(false);
+    expect([...a.playingNames].sort()).toEqual(swinging);
+    expect(scene.animatables.length).toBe(count);
+    a.play("walk");
+    expect(a.playingNames.some((n) => n.endsWith("-upper"))).toBe(true);
+    expect(a.clips.get("walk")!.isPlaying).toBeFalsy();
+    upper().onAnimationGroupEndObservable.notifyObservers(upper());
+    expect(a.playingNames.every((n) => /walk$/.test(n))).toBe(true);
+    expect(upper().isPlaying).toBe(false);
+  });
+
   it("jump, catch and run cycles never pile up animatables", async () => {
     const { scene, a } = await cat();
     const counts: number[] = [];

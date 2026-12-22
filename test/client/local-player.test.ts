@@ -128,3 +128,54 @@ describe("the server accepts what the player feels", () => {
       }
     });
 });
+
+describe("late uploads", () => {
+  /** Seeded lateness of each message, ms; messages keep their order. */
+  const late = (seed: number, most: number) => {
+    let x = seed * 7919;
+    return () => ((x = (x * 48271) % 2147483647) / 2147483647) ** 2 * most;
+  };
+  const match = () => {
+    const e = newRoom();
+    const a = join(e, "c1", "A", 1, T0, { ticket: "ticket" })!;
+    join(e, "c2", "B", 2);
+    e.message(a, { t: "start" }, T0);
+    e.advance(T0 + ROUND.hidingMs);
+    const me = e.hidersInPlay()[0]!;
+    e.out = [];
+    return { e, me, start: T0 + ROUND.hidingMs };
+  };
+
+  it("up to 200 ms late, jumps on the run are not corrected", () => {
+    for (let seed = 1; seed <= 25; seed++) {
+      const { e, me, start } = match();
+      const p = new LocalPlayer("mouse", me.pos, 0);
+      const wait = late(seed, 200);
+      let last = start + seed * 4;
+      let arrival = start;
+      for (let i = 1; i < 60 * 6; i++) {
+        const now = start + (i * 1000) / 60;
+        p.update(1 / 60, { ...emptyInput(), moveZ: 1, lookYaw: 0.03, jump: i % 50 === 20 || (i > 200 && i % 5 === 0) }, FLAT);
+        if (now - last < MOVE.uploadIntervalMs && p.landed === null) continue;
+        last = now;
+        arrival = Math.max(arrival, now + 20 + wait());
+        e.message(me.id, { t: "move", pos: [...p.body.pos], yaw: p.yaw, air: !p.body.onGround }, arrival);
+        expect(sent(e, me.conn!).filter((m) => m.t === "correct"), `seed ${seed} at ${(now - start) / 1000} s`).toEqual([]);
+      }
+    }
+  });
+
+  it("nobody hangs in the air: at the top of a jump the server soon says no", () => {
+    const { e, me, start } = match();
+    const [x, y, z] = me.pos;
+    const v = MOVE.jumpSpeed;
+    let refused: number | null = null;
+    for (let t = 0.1; t < 1.4 && refused === null; t += 0.1) {
+      const h = t < v / MOVE.gravity ? v * t - (MOVE.gravity * t * t) / 2 : (v * v) / (2 * MOVE.gravity);
+      e.message(me.id, { t: "move", pos: [x, y + h, z], yaw: 0, air: true }, start + 1000 + t * 1000);
+      if (sent(e, me.conn!).some((m) => m.t === "correct")) refused = t;
+    }
+    expect(refused).not.toBeNull();
+    expect(refused!).toBeLessThan(0.75);
+  });
+});

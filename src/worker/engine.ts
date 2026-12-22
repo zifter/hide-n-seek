@@ -160,8 +160,14 @@ export function takeoffTime(lastMoveAt: number, now: number, y: number, groundY:
  */
 const MAX_FLIGHT_MS = 1500;
 
-/** How long a jump may still rise, s (it peaks at jumpSpeed / gravity = 0.31 s), with slack. */
-const AIR_RISE_S = 0.4;
+/** How late an upload may come and still be judged by the moment it was sent, s. */
+const LATE_S = 0.25;
+
+/** The highest a body can be above the ground it left, `t` s after the takeoff: a jump's own curve. */
+export function jumpHeight(t: number): number {
+  const top = Math.max(t, MOVE.jumpSpeed / MOVE.gravity);
+  return MOVE.jumpSpeed * top - (MOVE.gravity * top * top) / 2;
+}
 
 export class RoomEngine {
   out: Out[] = [];
@@ -646,7 +652,7 @@ export class RoomEngine {
         rise <= (p.mask && !p.mask.flying && !air ? MOVE.stepUp + 1e-3 : MOVE.maxRise) &&
         (!p.mask || p.mask.flying || !air || fall >= -1e-3) &&
         fall <= MOVE.maxFallSpeed * Math.max(elapsed, 0.05) + MOVE.tolerance &&
-        this.airborneOk(p, pos, air, elapsed, now) &&
+        this.airborneOk(p, pos, air, now) &&
         this.sweptClear(from, pos, dims, solid) &&
         (air || this.standing(pos, dims, solid));
     }
@@ -671,21 +677,18 @@ export class RoomEngine {
   }
 
   /**
-   * Airborne moves follow a jump: rising only in the first part of the flight (a jump peaks after
-   * 0.31 s), and after that every update has to come down at least as gravity would from rest
-   * (half of it, for slack), so nobody hovers.
+   * Airborne moves follow a jump: at every moment a body is no higher above the ground it left than a
+   * jump would have it, so nobody hovers. The height counts, not the fall since the last upload: one
+   * that came late, or two at once, tell the truth too.
    */
-  private airborneOk(p: Player, pos: Vec3, air: boolean, elapsed: number, now: number): boolean {
+  private airborneOk(p: Player, pos: Vec3, air: boolean, now: number): boolean {
     if (!air) return true;
-    // The first airborne sample: the takeoff was at most two upload intervals ago (standing still
-    // sends nothing, so the last accepted move may be much older).
     // A body the server landed must report the ground before it may fly again.
     if (p.landedByServer) return false;
+    // The first airborne sample: the takeoff was at most two upload intervals ago (standing still
+    // sends nothing, so the last accepted move may be much older).
     const airStart = p.air ? p.groundAt : takeoffTime(p.lastMoveAt, now, pos[1], p.groundY);
-    const t = (now - airStart) / 1000;
-    const dy = pos[1] - p.pos[1];
-    if (t <= AIR_RISE_S) return true;
-    return dy <= -0.25 * MOVE.gravity * elapsed * elapsed + 1e-3;
+    return pos[1] - p.groundY <= jumpHeight((now - airStart) / 1000 - LATE_S) + 0.02;
   }
 
   /**

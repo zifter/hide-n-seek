@@ -90,14 +90,14 @@ export class CameraRig {
   update(camera: UniversalCamera, mode: CameraMode, b: Followed, boxes: readonly Box[], dt: number, still = false): void {
     if (mode === "ghost") {
       this.reset();
-      put(camera, b.feet, b.yaw, b.pitch);
+      placeCamera(camera, b.feet, b.yaw, b.pitch);
       return;
     }
     this.lag = (this.lag - (b.stepped ?? 0)) * Math.exp(-dt / 0.06);
     if (still) this.dip = this.dipSpeed = 0;
     else this.bounce(b.landed ?? 0, dt);
     if (mode === "cat") {
-      put(camera, [b.feet[0], b.feet[1] + CAT_EYE + this.lag - this.dip, b.feet[2]], b.yaw, b.pitch);
+      placeCamera(camera, [b.feet[0], b.feet[1] + CAT_EYE + this.lag - this.dip, b.feet[2]], b.yaw, b.pitch);
       return;
     }
     // The pivot stays inside the mouse's body, which is always in free space.
@@ -112,7 +112,7 @@ export class CameraRig {
     this.distance = Math.min(eased, line);
     this.showsBody = this.distance > (this.showsBody ? BODY_SHOWN.hideAt : BODY_SHOWN.showAt);
     const d = viewDir(b.yaw, b.pitch);
-    put(camera, [pivot[0] - d[0] * this.distance, pivot[1] - d[1] * this.distance, pivot[2] - d[2] * this.distance], b.yaw, b.pitch);
+    placeCamera(camera, [pivot[0] - d[0] * this.distance, pivot[1] - d[1] * this.distance, pivot[2] - d[2] * this.distance], b.yaw, b.pitch);
   }
 
   /** A landing pushes the eye down a little; a damped spring brings it back. */
@@ -126,7 +126,8 @@ export class CameraRig {
   }
 }
 
-function put(camera: UniversalCamera, eye: Vec3, yaw: number, pitch: number): void {
+/** Puts the camera somewhere at once. */
+export function placeCamera(camera: UniversalCamera, eye: Vec3, yaw: number, pitch: number): void {
   camera.position.set(eye[0], eye[1], eye[2]);
   camera.rotation.set(pitch, yaw, 0);
 }

@@ -29,11 +29,11 @@ export class Moments {
     window.removeEventListener("pointerdown", this.dismiss);
   }
 
-  /** The round-end line over the darkened scene. */
-  roundEnd(outcome: "seeker" | "hiders" | "aborted" | "empty" | "cold"): void {
+  /** The round-end line over the darkened scene; above a replay it leaves the middle free and dark comes last. */
+  roundEnd(outcome: "seeker" | "hiders" | "aborted" | "empty" | "cold", replay = false): void {
     this.clear();
     const key = ({ seeker: "results.seeker", hiders: "results.hiders", aborted: "results.abandoned", empty: "results.none", cold: "results.cold" } as const)[outcome];
-    this.show(h("div", { class: "moment round-end", "data-moment": "round-end" }, h("div", { class: "shade" }), h("div", { class: "round-end-text", text: t(key) })), 1200, "bannerIn");
+    this.show(h("div", { class: `moment round-end${replay ? " over-replay" : ""}`, "data-moment": "round-end" }, h("div", { class: "shade" }), h("div", { class: "round-end-text", text: t(key) })), 1200, "bannerIn");
   }
 
   private show(node: HTMLElement, ms: number, kind: "revealIn" | "bannerIn" | "plateIn" | "hitMark"): void {
@@ -62,9 +62,12 @@ export class Moments {
     this.show(h("div", { class: "moment banner", "data-moment": "banner" }, h("div", { class: "plate banner-text", text })), MOMENT_MS.banner, "bannerIn");
   }
 
-  /** A catch: who went into the net and how many are left. The caught player reads "you". */
-  caught(names: string[], left: number, me = false): void {
-    const title = me ? t("notice.caughtYou") : names.length === 1 ? t("catch.one", { name: names[0]! }) : names.length === 2 ? t("catch.two", { a: names[0]!, b: names[1]! }) : t("catch.many", { n: names.length });
+  /**
+   * A catch: who went into the net and how many are left. The caught player reads "you", and the
+   * name of the `other` one if two went in together.
+   */
+  caught(names: string[], left: number, me = false, other: string | null = null): void {
+    const title = me ? (names.length === 2 && other ? t("catch.youAnd", { name: other }) : t("notice.caughtYou")) : names.length === 1 ? t("catch.one", { name: names[0]! }) : names.length === 2 ? t("catch.two", { a: names[0]!, b: names[1]! }) : t("catch.many", { n: names.length });
     const line = h("div", { class: "plate catch-line" }, icon("net"), h("div", {}, h("div", { class: "catch-title", text: title }), h("div", { class: "caption", text: t("catch.left", { n: left }) })));
     this.show(h("div", { class: "moment-catch", "data-moment": "catch" }, line), MOMENT_MS.catchLine, "plateIn");
   }

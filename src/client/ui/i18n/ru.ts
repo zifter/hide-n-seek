@@ -285,6 +285,7 @@ export const ru: Record<MessageKey, string> = {
   "catch.title": "В сачке",
   "catch.one": "{name} в сачке",
   "catch.two": "{a} и {b} в сачке",
+  "catch.youAnd": "Ты и {name} в сачке",
   "catch.many": "В сачке сразу {n}",
   "catch.withCheese": "вместе с сыром",
   "catch.replay": "Повтор",
