@@ -6,6 +6,7 @@ import { Scene } from "@babylonjs/core/scene";
 import { describe, expect, it } from "vitest";
 import { box } from "../../src/shared/geom";
 import { FLAT } from "../../src/shared/maps/flat";
+import { wholeHouse } from "../../src/shared/maps/house";
 import { firstHitFraction } from "../../src/shared/los";
 import { wireLods } from "../../src/client/scene/assets";
 import { CameraRig, CAT_EYE, LIFT, MOUSE_CAM, thirdPersonEye, viewDir } from "../../src/client/scene/camera";
@@ -104,27 +105,47 @@ describe("the camera over time (OpenSpec movement-feel)", () => {
       return rig.showsBody;
     };
     expect([at(0.55), at(0.45), at(0.55), at(0.65)]).toEqual([true, false, false, true]);
+    // A disguise is smaller and stays in view longer.
+    const object = (d: number) => (at(d), rig.showsObject);
+    expect([object(0.45), object(0.2), object(0.27), object(0.35)]).toEqual([true, false, false, true]);
   });
 
-  it("rises over the mouse when there is no room behind, and comes back down (OpenSpec camera-over-the-mouse)", () => {
+  it("rises over the mouse as it backs against a wall, and comes back down (OpenSpec camera-over-the-mouse)", () => {
     const { at, cam } = camera();
     const rig = new CameraRig();
     const wall = [box(-5, 0, -0.3, 5, 3, -0.17)];
-    const f = { feet: [0, 0, 0] as [number, number, number], yaw: 0, pitch: 0.2 };
-    const run = (boxes: ReturnType<typeof box>[], s: number) => {
-      for (let i = 0; i < s / dt; i++) {
-        const y = at.pos[1]!;
-        rig.update(cam, "mouse", f, boxes, dt);
-        if (i) expect(Math.abs(at.pos[1]! - y), "no jump of the view").toBeLessThan(0.08);
-        expect(boxes.some((b) => at.pos.every((v, k) => v > b.min[k]! && v < b.max[k]!))).toBe(false);
+    let z = 2;
+    // Walks to `to`, then stands there for a second.
+    const walk = (to: number) => {
+      for (let i = 0; i < 120; i++) {
+        const was = rig.distance === null ? null : [...at.pos];
+        z += Math.max(-3.4 * dt, Math.min(3.4 * dt, to - z));
+        rig.update(cam, "mouse", { feet: [0, 0, z], yaw: 0, pitch: 0.2 }, wall, dt);
+        if (was) expect(Math.hypot(...at.pos.map((v, k) => v - was[k]!)), `z ${z}`).toBeLessThan(0.12);
+        expect(at.pos[2]).toBeGreaterThan(-0.17);
       }
       return at.pos[1]!;
     };
-    const open = run([], 0.5);
-    const up = run(wall, 1.2);
-    expect(up).toBeGreaterThan(MOUSE_CAM.pivot + LIFT.height - 0.02);
+    const open = walk(2);
+    expect(walk(0)).toBeGreaterThan(MOUSE_CAM.pivot + LIFT.height - 0.02);
     expect(rig.showsBody).toBe(true);
-    expect(run([], 2)).toBeCloseTo(open, 2);
+    expect(walk(2)).toBeCloseTo(open, 2);
+  });
+
+  it("stays low and does not jump when a mouse backs under a table", () => {
+    for (const map of [FLAT, wholeHouse()]) {
+      const { at, cam } = camera();
+      const rig = new CameraRig();
+      const p = new LocalPlayer("mouse", [3.2, 0, 2.4], 0);
+      let was: number[] | null = null;
+      for (let i = 0; i < 90; i++) {
+        p.update(dt, { ...emptyInput(), moveZ: -1 }, map);
+        rig.update(cam, "mouse", { feet: p.drawPos(), yaw: p.yaw, pitch: p.pitch, stepped: p.stepped, landed: p.landed }, map.boxes, dt);
+        if (was) expect(Math.hypot(...at.pos.map((v, k) => v - was![k]!)), `frame ${i}`).toBeLessThan(0.15);
+        was = [...at.pos];
+      }
+      expect(p.body.pos[2]).toBeLessThan(2.1);
+    }
   });
 
   it("looks over a mug right behind the mouse, and does not rise when looking up from the floor", () => {

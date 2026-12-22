@@ -3,7 +3,7 @@
 ### Requirement: The hider's view with no room behind
 When there is little room behind a hider, their camera SHALL rise over them as far as the headroom allows
 and SHALL come back down when there is room again, without a jump of the view, without entering a wall or
-furniture and without changing the view direction. A hider's own disguise SHALL NOT be drawn when it would
+furniture and without changing the view direction. Cover a hider can walk under SHALL NOT raise the camera. A hider's own disguise SHALL NOT be drawn when it would
 fill the view; the change of a disguise SHALL still play its effect.
 
 #### Scenario: Back to the wall
@@ -17,3 +17,7 @@ fill the view; the change of a disguise SHALL still play its effect.
 #### Scenario: A chair leg passes
 - **WHEN** a mouse runs past a chair and a leg is behind it for a moment
 - **THEN** the camera rises only a little and comes back down
+
+#### Scenario: Backing under a table
+- **WHEN** a mouse walks backwards under a coffee table
+- **THEN** the camera stays low and follows without a jump
