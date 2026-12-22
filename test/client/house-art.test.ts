@@ -10,9 +10,11 @@ import { houseOf, wholeHouse } from "../../src/shared/maps/house";
 import { HOUSE_VARIANTS } from "../../src/shared/maps/house-variants";
 
 const manifest = JSON.parse(readFileSync("public/assets/manifest.json", "utf8")) as Manifest;
-/** Soft parts that may leave the boxes by `by` metres, where assets/HOUSE.md allows it: those between these heights over the model's foot. */
-const SOFT: Record<string, { by: number; from: number; to: number }> = {
+/** Soft parts that may leave the boxes by `by` metres, where assets/HOUSE.md allows it: those between these heights over the model's foot. `post`: only up and down, and only at the ends of a box. */
+const SOFT: Record<string, { by: number; from: number; to: number; post?: true }> = {
   "house/garland-beam": { by: 0.1, from: -1, to: 0.01 },
+  // The posts at the ends of the railing, down to the gallery.
+  "house/rail-stairs": { by: 0.42, from: -1, to: 3.3, post: true },
   "house/pantry-shelves": { by: 0.26, from: 1.9, to: 3 },
   "house/planting-table": { by: 0.16, from: 0.81, to: 2 },
   "house/planting-table-short": { by: 0.16, from: 0.81, to: 2 },
@@ -34,10 +36,14 @@ describe("house art", () => {
         const boxes = map.boxes.filter((b) => b.slot === p.slot);
         const soft = SOFT[p.asset];
         const tol = TOL + (soft?.by ?? 0);
+        const within = (c: number, k: number, min: number, max: number, own: number) => {
+          if (!soft?.post || own === TOL) return c >= min - own && c <= max + own;
+          return k === 1 ? c >= min - own && c <= max + own : c >= min - TOL && c <= max + TOL && Math.min(c - min, max - c) < 0.06;
+        };
         // A room shell has one level and shows only the faces inside its room, so it may end a wall or a floor short of the boxes.
         const shell = p.class === "roomkit" && entry.file.startsWith("room/");
         for (const level of shell ? ["_LOD0"] : ["_LOD0", "_LOD1"]) {
-          const short = shell ? 0.4 : tol;
+          const short = Math.max(shell ? 0.4 : 0, tol);
           const lo = [Infinity, Infinity, Infinity];
           const hi = [-Infinity, -Infinity, -Infinity];
           for (const m of meshes) {
@@ -49,7 +55,7 @@ describe("house art", () => {
               q.forEach((c, k) => ((lo[k] = Math.min(lo[k]!, c)), (hi[k] = Math.max(hi[k]!, c))));
               const y = q[1]! - p.pos[1];
               const own = soft && y >= soft.from && y <= soft.to ? tol : TOL;
-              if (!boxes.some((b) => q.every((c, k) => c >= b.min[k]! - own && c <= b.max[k]! + own))) expect.fail(`${m.name} vertex ${q} is outside its boxes`);
+              if (!boxes.some((b) => q.every((c, k) => within(c, k, b.min[k]!, b.max[k]!, own)))) expect.fail(`${m.name} vertex ${q} is outside its boxes`);
             }
           }
           for (let k = 0; k < 3; k++) {

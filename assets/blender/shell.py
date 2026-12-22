@@ -145,6 +145,16 @@ def rows(rect, height, width, bond=0.5, jitter=0.0, seed=0, along="u"):
     return out if along == "u" else [(r[1], r[0], r[3], r[2]) for r in out]
 
 
+def gaps(a, b, taken):
+    """What is left of a..b between the taken stretches."""
+    out = []
+    for p, q in sorted(taken) + [(b, b)]:
+        if p - a > 0.12:
+            out.append((a, min(p, b)))
+        a = max(a, q)
+    return out
+
+
 # ---- colour
 
 def factor(key, tint):
@@ -176,6 +186,30 @@ class Surface:
     def doors(self):
         """Doorways, those of the upper storey of a two-storey room too."""
         return [o for o in self.openings if min(abs(o[1]), abs(o[1] - STOREY)) < 0.02 and 1.8 < o[3] - o[1] < 2.4]
+
+    def ways(self):
+        """The doorways of both storeys as whole rectangles, also where the wall is cut in pieces beside them."""
+        left = list(self.openings)
+        k = 0
+        while k < len(left):
+            for j in range(len(left)):
+                a, b = left[k], left[j]
+                for u, v, w, h in ((0, 1, 2, 3), (1, 0, 3, 2)):
+                    if j != k and abs(a[w] - b[u]) < EPS and abs(a[v] - b[v]) < EPS and abs(a[h] - b[h]) < EPS:
+                        left[k] = (min(a[0], b[0]), min(a[1], b[1]), max(a[2], b[2]), max(a[3], b[3]))
+                        del left[j]
+                        k = -1
+                        break
+                else:
+                    continue
+                break
+            k += 1
+        out = []
+        for a, b, c, d in left:
+            foot = STOREY if d > STOREY + 1 and b > 2 else 0.0
+            if 1.8 < d - foot < 2.4 and b < foot + 0.02:
+                out.append((a, foot, c, d))
+        return out
 
     def holes(self):
         return [o for o in self.openings if o[1] < EPS and o[3] < 0.5]
@@ -292,7 +326,8 @@ class Surface:
             I = np.stack([sel[:, 0], sel[:, 0] + 1, sel[:, 0] + 1, sel[:, 0]], 1).ravel()
             J = np.stack([sel[:, 1], sel[:, 1], sel[:, 1] + 1, sel[:, 1] + 1], 1).ravel()
             N = corner[sel[:, 0], sel[:, 1]].reshape(-1, 3)
-            self._emit(parts, r["key"], r["tint"], u[I, J], v[I, J], H[I, J], N, r["grain"], r["shift"], wear)
+            soft = isinstance(r["h"], (int, float)) and 0 < abs(r["h"]) <= r["bevel"]
+            self._emit(parts, r["key"], r["tint"], u[I, J], v[I, J], H[I, J], N, r["grain"], r["shift"], wear, soft=soft)
 
     def _tiles(self, parts, f, wear):
         rng = np.random.default_rng(f["seed"])
@@ -325,14 +360,16 @@ class Surface:
             u, v = np.array([a[0], a[2], a[2], a[0]]), np.array([a[1], a[1], a[3], a[3]])
             self._emit(parts, f["key"], f["joint"] or (0.25, 0.25, 0.25), u, v, np.full(4, -f["depth"] - 0.004), np.tile(self.normal, (4, 1)), "u", (0, 0), wear, dark=True)
 
-    def _emit(self, parts, key, tint, u, v, h, N, grain, shift, wear, F=None, dark=False):
+    def _emit(self, parts, key, tint, u, v, h, N, grain, shift, wear, F=None, dark=False, soft=False):
         P = self.point(u, v, h)
         F = np.arange(len(u)).reshape(-1, 4) if F is None else np.array(F)
         # Two triangles each, facing out.
         a = P[F]
         flip = (np.cross(a[:, 2] - a[:, 0], a[:, 3] - a[:, 1]) @ self.normal) < 0
         F[flip] = F[flip][:, ::-1]
-        # The height goes into the texture coordinate, so the side of a beam is not smeared.
+        # The height goes into the texture coordinate, so the side of a beam is not smeared. On a soft
+        # slope it would only bend the grain.
+        h = np.zeros_like(h) if soft else h
         uv = np.stack([u, v + h], -1) if grain == "u" else np.stack([v, u + h], -1)
         col = np.clip(factor(key, tint) * wear(P, N), 0, 1)
         parts.append(dict(key=key, P=P, N=N, uv=uv + np.asarray(shift), col=np.broadcast_to(col, P.shape),
@@ -346,6 +383,35 @@ class Surface:
         a, b = (u - us[i]) / (us[i + 1] - us[i]), (v - vs[j]) / (vs[j + 1] - vs[j])
         h = (1 - a) * ((1 - b) * H[i, j] + b * H[i, j + 1]) + a * ((1 - b) * H[i + 1, j] + b * H[i + 1, j + 1])
         return self.point(u, v, h), inside([(r[0] - 1e-3, r[1] - 1e-3, r[2] + 1e-3, r[3] + 1e-3) for r in self.mask], u, v)
+
+
+def prism(m, key, poly, h0, h1, tint, axis=2, at=0.0, sign=1, along=None, skip=()):
+    """A flat piece on a wall: a convex outline (u, v), its back at h0 and its face at h1 in front of `at`. skip: edges that join another piece."""
+    q = np.asarray(poly, float)
+    u_axis, v_axis = {0: (2, 1), 2: (0, 1)}[axis]
+    out = np.zeros(3)
+    out[axis] = sign
+
+    def p(uv, h):
+        P = np.zeros((len(uv), 3))
+        P[:, u_axis], P[:, v_axis], P[:, axis] = uv[:, 0], uv[:, 1], at + sign * h
+        return P
+
+    way = unit(np.asarray(along if along is not None else (1, 0), float))
+    tex = lambda uv: np.stack([uv @ way, uv @ np.array([-way[1], way[0]])], -1)
+    n = len(q)
+    m.add(key, p(q, h1), [(0, i, i + 1) for i in range(1, n - 1)], tex(q), out, tint, out, shift=False)
+    if h1 - h0 < 1e-6:
+        return
+    mid = q.mean(0)
+    for i in set(range(n)) - set(skip):
+        e = q[[i, (i + 1) % n]]
+        d = np.zeros(3)
+        side = np.array([e[1, 1] - e[0, 1], e[0, 0] - e[1, 0]])
+        side = side * (1 if side @ (e.mean(0) - mid) > 0 else -1)
+        d[u_axis], d[v_axis] = unit(side)
+        t = tex(e)
+        m.add(key, np.concatenate([p(e, h0), p(e, h1)]), [(0, 1, 3, 2)], np.concatenate([t, t + [0, h1 - h0]]), d, tint, d, shift=False)
 
 
 class Slope(Surface):
@@ -394,9 +460,10 @@ class Piece:
     def __init__(self, house, asset, room=None, hide=()):
         self.asset, self.name = asset, asset.split("/")[1]
         self.house, self.room = house, room
-        self.place = next(p for p in house["placements"] if p["asset"] == asset)
+        # The closed ways stand only in some variants.
+        self.place = next(p for p in house["placements"] + house["shut"]["placements"] if p["asset"] == asset)
         self.pos = np.array(self.place["pos"], float)
-        self.boxes = self._local([b for b in house["boxes"] if b.get("slot") == self.place["slot"]])
+        self.boxes = self._local([b for b in house["boxes"] + house["shut"]["boxes"] if b.get("slot") == self.place["slot"]])
         self.extra = kit.Mesh()
         self.is_room = self.name.startswith(("walls-", "floor-"))
         self.surfaces = self._surfaces(hide)
@@ -406,6 +473,17 @@ class Piece:
 
     def of(self, *kinds):
         return [s for s in self.surfaces if s.kind in kinds]
+
+    def split(self, s, heights, key, tint):
+        """Cut a wall into bands, so that the lines of one do not run on through the next. key: what lies behind the joints."""
+        v = [s.box[1], *[h for h in heights if s.box[1] + 0.01 < h < s.box[3] - 0.01], s.box[3]]
+        bands = [Surface(s.axis, s.sign, s.at, clip(s.mask, [(-99, lo, 99, hi)]), s.kind) for lo, hi in zip(v, v[1:])]
+        k = next(i for i, q in enumerate(self.surfaces) if q is s)
+        self.surfaces[k:k + 1] = bands
+        for h in v[1:-1]:
+            for r in clip(s.mask, [(-99, h - 0.03, 99, h + 0.03)]):
+                prism(self.extra, key, [(r[0], r[1]), (r[2], r[1]), (r[2], r[3]), (r[0], r[3])], 0, 0, tint, s.axis, s.at - s.sign * 0.03, s.sign)
+        return bands
 
     def _surfaces(self, hide):
         slots = {"walls": self.place["slot"].replace("floor-", "walls-", 1), "floor": self.place["slot"].replace("walls-", "floor-", 1)}
