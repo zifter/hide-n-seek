@@ -320,17 +320,17 @@ def export(name, parts, reach=0.28, ground=True, darkest=0.32, out=None, glow=No
                     **({"normalized": True} if norm else {}), **extra})
         return len(acc) - 1
 
-    levels = [{}, {}]
-    for part, model in parts.items():
-        for i, m in enumerate((model(False), model(True)) if callable(model) else model):
-            levels[i][part] = m
+    made = {part: (model(False), model(True)) if callable(model) else model for part, model in parts.items()}
+    levels = [{part: m[i] for part, m in made.items()} for i in range(len(next(iter(made.values()))))]
     report = []
     for i, level in enumerate(levels):
         # All parts shade each other.
         flat = [(part, key, piece) for part, m in level.items() for key, pieces in m.parts.items() for piece in pieces]
         base = np.cumsum([0] + [len(p[2][0]) for p in flat])
         P, N = np.concatenate([p[2][0] for p in flat]), np.concatenate([p[2][1] for p in flat])
-        light = _occlusion(P, N, np.concatenate([p[2][4] + b for p, b in zip(flat, base)]), reach, ground, darkest)
+        # A room shell (shell.py) has a second UV set for its lightmap, which holds the occlusion.
+        baked = all(hasattr(m, "uv1") for m in level.values())
+        light = np.ones(len(P)) if baked else _occlusion(P, N, np.concatenate([p[2][4] + b for p, b in zip(flat, base)]), reach, ground, darkest)
         for part, m in level.items():
             order = list(levels[0][part].parts)
             assert sorted(m.parts) == sorted(order), f"{part}: both LODs must use the same materials"
@@ -347,6 +347,9 @@ def export(name, parts, reach=0.28, ground=True, darkest=0.32, out=None, glow=No
                 flipz = np.array([1, 1, -1])
                 pos, nor, tri = pos * flipz, nor * flipz, tri[:, ::-1]
                 stream = np.hstack([np.round(pos * 1e6), np.round(nor * 4000), np.round(uv * 1e5), np.round(col * 255)]).astype(np.int64)
+                if baked:
+                    uv1 = np.round(np.concatenate(m.uv1[key]) * 65535).astype("<u2")
+                    stream = np.hstack([stream, uv1])
                 _, first, inv = np.unique(stream[tri.ravel()], axis=0, return_index=True, return_inverse=True)
                 # Keep the modelling order: it is kind to the vertex cache.
                 rank = np.empty(len(first), int)
@@ -364,6 +367,7 @@ def export(name, parts, reach=0.28, ground=True, darkest=0.32, out=None, glow=No
                     "TEXCOORD_0": accessor(uv[use].astype("<f4"), 5126, "VEC2", 34962),
                     # Three components: with four the importer takes the mesh for a transparent one.
                     "COLOR_0": accessor(rgba, 5121, "VEC3", 34962, True, 4),
+                    **({"TEXCOORD_1": accessor(uv1[use], 5123, "VEC2", 34962, True, 4)} if baked else {}),
                 }, "indices": accessor(idx.astype("<u2"), 5123, "SCALAR", 34963), "material": keys.index(key), "mode": 4})
             meshes.append({"name": f"{part}_LOD{i}", "primitives": prims})
         report.append(f"LOD{i} {sum(m.triangles() for m in level.values())} triangles, "

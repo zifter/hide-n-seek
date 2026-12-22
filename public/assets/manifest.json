@@ -228,6 +228,22 @@
       "file": "furniture/root-bin.glb",
       "lodDistance": 6
     },
+    "house/floor-boiler": {
+      "file": "room/floor-boiler.glb",
+      "lightmap": "room/floor-boiler-light.webp"
+    },
+    "house/walls-boiler": {
+      "file": "room/walls-boiler.glb",
+      "lightmap": "room/walls-boiler-light.webp"
+    },
+    "house/chute-boiler": {
+      "file": "room/chute-boiler.glb",
+      "lightmap": "room/chute-boiler-light.webp"
+    },
+    "house/stairs-pantry": {
+      "file": "room/stairs-pantry.glb",
+      "lightmap": "room/stairs-pantry-light.webp"
+    },
     "house/settle": {
       "file": "furniture/settle.glb",
       "lodDistance": 6
