@@ -15,7 +15,7 @@ import { ServerClock } from "../net/clock";
 import { RoomSocket, type ConnState, type JoinInfo } from "../net/socket";
 import { createAvatar, hexColor, type Avatar } from "../scene/avatar";
 import { CATCH_CLIP_MS } from "../scene/characters";
-import { CameraRig } from "../scene/camera";
+import { CameraRig, placeCamera } from "../scene/camera";
 import { DisguiseView } from "../scene/disguise";
 import { createEffects, type Effects } from "../scene/effects";
 import { createFirstPersonNet, type FirstPersonNet } from "../scene/fp-net";
@@ -30,9 +30,10 @@ import { hudView, maskGauge, type MaskHud } from "../ui/hud/view";
 import { t, tNotice } from "../ui/i18n";
 import { displayName, renderConn } from "../ui/panels";
 import { renderLobby } from "../ui/screens/lobby";
-import { firstReveal, startRound } from "../ui/newcomer";
+import { firstReveal, helped, startRound } from "../ui/newcomer";
 import { renderPause, type PauseView } from "../ui/screens/pause";
 import { renderResults } from "../ui/screens/results";
+import { CATCH_MOMENT, CATCH_MOMENT_MS, replayView, shotAt, ShotRecorder, type Shot } from "./catch-moment";
 import { INTERP_DELAY_MS, swingDue, Track } from "./interp";
 import { LocalPlayer, type LocalRole } from "./local-player";
 import { RoundSounds } from "./sounds";
@@ -89,6 +90,8 @@ const MASK_ERROR_MS = 1600;
 const MASK_LOOK_MS = 150;
 /** Set once this device has used the disguise: the prompt then gets short. */
 const MASK_USED_KEY = "nooks:mask-used";
+/** A tap opens the results only this long after the round's end: a last swing or jump does not. */
+const SKIP_AFTER_MS = 400;
 
 export class GameSession {
   readonly socket: RoomSocket;
@@ -130,7 +133,27 @@ export class GameSession {
   private copied = false;
   private lastPhase = "";
   private lastRole: Role = "none";
+  private lastRound = 0;
   private wasBlocked = false;
+  /** What this seat drew lately, for the replay of its own catch. */
+  private readonly shots = new ShotRecorder();
+  /** The caught player's moment while it plays: the freeze and the replay before the ghost view. */
+  private moment: { at: number; shots: Shot[]; view: { eye: Vec3; yaw: number; pitch: number } | null; swung: boolean; landed: boolean } | null = null;
+  /** My own catch ended the round. */
+  private lastCatch = false;
+  /** The results wait this long behind the round-end line. */
+  private resultsTimer = 0;
+  /** Over a replay that line waits for the end of the freeze. */
+  private lineTimer = 0;
+  private roundEndAt = 0;
+  /** A tap goes on: from the replay to the ghost view, from the round-end line to the results. */
+  private onSkip = (e: Event) => {
+    if (e instanceof KeyboardEvent && (e.repeat || (e.code !== "Space" && e.code !== "Enter"))) return;
+    const now = performance.now();
+    if (this.resultsTimer) {
+      if (now - this.roundEndAt > SKIP_AFTER_MS) this.openResults();
+    } else if (this.moment && now - this.moment.at > CATCH_MOMENT.freeze) this.endMoment();
+  };
   private obs: unknown;
   private onKey = (e: KeyboardEvent) => {
     // Only the top layer takes Escape: an open settings sheet closes itself. An Escape that the
@@ -169,6 +192,8 @@ export class GameSession {
     this.socket = new RoomSocket(code, join, (m) => this.onMessage(m), (s) => this.onConn(s));
     this.obs = ctx.stage.scene.onBeforeRenderObservable.add(() => this.frame());
     window.addEventListener("keydown", this.onKey);
+    window.addEventListener("keydown", this.onSkip);
+    window.addEventListener("pointerdown", this.onSkip);
     document.addEventListener("pointerlockchange", this.onLockChange);
     if (ctx.touchControls) ctx.touchControls.onPause = () => this.inRound() && this.togglePause();
   }
@@ -177,6 +202,10 @@ export class GameSession {
     this.socket.close();
     this.ctx.stage.scene.onBeforeRenderObservable.remove(this.obs as never);
     window.removeEventListener("keydown", this.onKey);
+    window.removeEventListener("keydown", this.onSkip);
+    window.removeEventListener("pointerdown", this.onSkip);
+    window.clearTimeout(this.resultsTimer);
+    window.clearTimeout(this.lineTimer);
     document.removeEventListener("pointerlockchange", this.onLockChange);
     this.releasePointer();
     this.pause?.close();
@@ -224,11 +253,15 @@ export class GameSession {
     switch (m.t) {
       case "welcome": {
         this.me = m.you;
+        this.shots.clear();
         this.clock.sample(m.now);
         // A solo start sends the start position and the mask before the welcome: entering the round must
         // not drop them.
         const start = this.pendingPose;
         const mask = this.mask;
+        // A seat that comes back is where the server says, not in the replay it left.
+        this.lastCatch = false;
+        if (this.moment) this.clearWorld();
         this.applyRoom(m.room);
         if (start && !this.poseKnown) {
           this.pendingPose = start;
@@ -268,7 +301,12 @@ export class GameSession {
         else for (const id of m.ids) this.remotes.get(id)?.avatar.caught();
         // A restricted spectator gets no notice of a catch at all (spec game-ui).
         const spectator = this.myRole() === "spectator" || this.myRole() === "none";
-        if (!spectator) this.moments.caught(names, m.left, m.ids.includes(this.me));
+        const other = m.ids.find((id) => id !== this.me);
+        if (!spectator) this.moments.caught(names, m.left, m.ids.includes(this.me), other ? displayName(this.room?.players.find((p) => p.id === other)) : null);
+        if (m.ids.includes(this.me)) {
+          this.lastCatch = m.left === 0;
+          this.startMoment();
+        }
         return;
       }
       case "correct":
@@ -350,9 +388,20 @@ export class GameSession {
 
   private applyRoom(room: RoomView): void {
     const prevPhase = this.lastPhase;
-    const wasInRound = prevPhase === "hiding" || prevPhase === "seeking";
+    let wasInRound = prevPhase === "hiding" || prevPhase === "seeking";
+    if (wasInRound && room.round !== this.lastRound) {
+      // This seat was taken over elsewhere meanwhile: it comes back into another round.
+      this.closePause();
+      wasInRound = false;
+    }
+    this.lastRound = room.round;
+    // The round is over with my catch: its results are on the way, there is no ghost view before them.
+    if (this.lastCatch && phaseInRound(room) && wasInRound) return;
+    this.lastCatch = false;
     this.room = room;
     const role = this.myRole();
+    // The ghost view waits for the caught player's replay (a final catch has none).
+    if (this.moment && role === "ghost" && phaseInRound(room)) return;
     const roleChanged = role !== this.lastRole;
     const phase = room.phase;
     if (phase === "hiding" || phase === "seeking") {
@@ -368,8 +417,18 @@ export class GameSession {
       this.leaveResults();
       this.screen.hidden = true;
     } else {
-      if (wasInRound) {
-        this.clearWorld();
+      // The host may leave the results while the last catch still plays under the round-end line.
+      const early = this.resultsTimer !== 0 && phase !== "results";
+      if (early) this.moments.clear();
+      if (wasInRound || early) {
+        // The replay of the own catch plays on under the round-end line; so does the cat's net.
+        if (phase !== "results") this.clearWorld();
+        else if (!this.moment) {
+          const net = this.fpNet;
+          this.fpNet = null;
+          this.clearWorld();
+          this.fpNet = net;
+        }
         // The puff of the catch that ended the round plays on under the round-end line.
         if (phase !== "results") this.effects.clear();
         this.ctx.input.reset();
@@ -379,21 +438,21 @@ export class GameSession {
       this.closePause();
       if (wasInRound && phase === "results" && room.results) {
         // The round-end line over the scene for a moment, then the results (at most 1.6 s).
-        this.moments.roundEnd(room.results.outcome);
+        const outcome = room.results.outcome;
+        if (this.moment) this.lineTimer = window.setTimeout(() => this.moments.roundEnd(outcome, true), CATCH_MOMENT.freeze);
+        else this.moments.roundEnd(outcome);
         const end = endCue(room, this.me);
         if (end) this.ctx.cue(end);
         this.screen.hidden = true;
-        window.setTimeout(() => {
-          if (this.room?.phase !== "results") return;
-          this.moments.clear();
-          this.screen.hidden = false;
-        }, 1200);
-      } else this.screen.hidden = false;
+        this.roundEndAt = performance.now();
+        window.clearTimeout(this.resultsTimer);
+        this.resultsTimer = window.setTimeout(() => this.openResults(), this.moment ? CATCH_MOMENT_MS : 1200);
+      } else if (!this.resultsTimer) this.screen.hidden = false;
       this.renderScreen();
     }
     // Remote avatars follow the roles: ghosts only for ghosts, nobody out of the round.
     const iAmGhost = role === "ghost";
-    for (const id of [...this.remotes.keys()]) {
+    if (!this.moment) for (const id of [...this.remotes.keys()]) {
       const p = room.players.find((x) => x.id === id);
       if (!p || p.role === "none" || p.role === "spectator" || (p.role === "ghost" && !iAmGhost)) this.dropRemote(id);
       else this.remotes.get(id)!.avatar.setGhost(p.role === "ghost");
@@ -403,8 +462,93 @@ export class GameSession {
     if (!this.pauseRoot.hidden && roleChanged) this.refreshPause();
   }
 
+  /** The round-end line goes and the results show. */
+  private openResults(): void {
+    window.clearTimeout(this.resultsTimer);
+    window.clearTimeout(this.lineTimer);
+    this.resultsTimer = 0;
+    if (this.room?.phase !== "results") return;
+    this.clearWorld();
+    this.moments.clear();
+    this.screen.hidden = false;
+  }
+
+  // ---- The own catch ---------------------------------------------------------------------------
+
+  /** Freezes the picture of the catch; the replay follows (not with reduced motion, nor in pause). */
+  private startMoment(): void {
+    const shots = this.shots.take();
+    if (!this.myAvatar || shots.length < 2 || reducedMotion() || !this.pauseRoot.hidden) return;
+    this.moment = { at: performance.now(), shots, view: null, swung: false, landed: false };
+    this.ctx.stage.scene.animationsEnabled = false;
+  }
+
+  private endMoment(): void {
+    const m = this.moment;
+    this.moment = null;
+    this.ctx.stage.scene.animationsEnabled = true;
+    this.ctx.input.reset();
+    if (this.room) this.applyRoom(this.room);
+    // After the whole replay the ghost starts where the replay was seen from, not inside the cat. A
+    // ghost that skipped it has not had the time to get there by the server's count.
+    if (m?.view && m.landed && this.local?.role === "ghost") {
+      this.local.teleport(m.view.eye, m.view.yaw);
+      this.local.pitch = m.view.pitch;
+    }
+  }
+
+  private playMoment(m: NonNullable<GameSession["moment"]>): void {
+    const t = performance.now() - m.at;
+    if (t < CATCH_MOMENT.freeze) {
+      // Whoever this seat may see only now (other ghosts) does not pop up in the frozen picture.
+      const last = m.shots[m.shots.length - 1]!;
+      for (const [id, r] of this.remotes) r.avatar.setVisible(last.others.some((o) => o.id === id));
+      return;
+    }
+    if (t >= CATCH_MOMENT_MS) {
+      // After the last catch the final picture stays until the results open.
+      if (this.inRound()) this.endMoment();
+      return;
+    }
+    const into = t - CATCH_MOMENT.freeze;
+    const shot = shotAt(m.shots, into);
+    const last = m.shots[m.shots.length - 1]!;
+    const cat = [...this.remotes].find(([, r]) => r.kind === "cat");
+    if (!m.view) {
+      this.ctx.stage.scene.animationsEnabled = true;
+      this.effects.clear();
+      const v = (m.view = replayView(last.me.pos, last.others.find((o) => o.id === cat?.[0])?.pos ?? null, this.ctx.world.map.boxes));
+      placeCamera(this.ctx.stage.camera, v.eye, v.yaw, v.pitch);
+    }
+    const over = into >= CATCH_MOMENT.replay;
+    this.myAvatar?.setVisible(true);
+    this.myAvatar?.setPose(shot.me.pos, shot.me.yaw, over ? 0 : shot.me.speed, shot.me.air);
+    // Whoever was an object then is one here.
+    if (shot.me.look) this.myDisguise?.show(shot.me.look, { pos: shot.me.pos, now: shot.now, visible: true, outline: 0 });
+    for (const [id, r] of this.remotes) {
+      const o = shot.others.find((x) => x.id === id);
+      r.avatar.setVisible(!!o);
+      if (o) r.avatar.setPose(o.pos, o.yaw, over ? 0 : o.speed, o.air);
+      if (o?.look) r.disguise?.show(o.look, { pos: o.pos, now: shot.now, visible: true, outline: OUTLINE });
+      else r.disguise?.show({ prop: null, on: false, k: 1 }, { pos: [0, 0, 0], now: shot.now, visible: false, outline: OUTLINE });
+    }
+    // The net comes down as the replay reaches the catch.
+    if (!m.swung && into >= CATCH_MOMENT.replay - NET.windUpMs) {
+      m.swung = true;
+      cat?.[1].avatar.swing(0);
+    }
+    if (!m.landed && over) {
+      m.landed = true;
+      this.myAvatar?.caught();
+      this.effects.poof(last.me.pos, hexColor(paletteOf(this.myView()?.color ?? 0)));
+    }
+  }
+
   /** Leaving the results screen: its timer and its overlays go. */
   private leaveResults(): void {
+    window.clearTimeout(this.resultsTimer);
+    window.clearTimeout(this.lineTimer);
+    this.resultsTimer = 0;
     this.stopResults?.();
     this.stopResults = null;
     this.ctx.closeResultsOverlays();
@@ -461,7 +605,7 @@ export class GameSession {
     void this.ctx.world.props.preload();
     if (role !== "seeker" && role !== "hider") return;
     const first = firstReveal(this.code, this.room!.round);
-    if (first) this.newcomer = startRound();
+    this.newcomer = first ? startRound(this.code, this.room!.round) : helped(this.code, this.room!.round);
     // A reload during a round comes back to the round, without the reveal.
     if (first && this.room!.phase === "hiding") this.moments.reveal(role, { touch: this.ctx.touch, newcomer: this.newcomer });
   }
@@ -549,6 +693,9 @@ export class GameSession {
     this.poseKnown = false;
     this.pendingPose = null;
     this.lastRole = "none";
+    this.shots.clear();
+    if (this.moment) this.ctx.stage.scene.animationsEnabled = true;
+    this.moment = null;
     this.sounds.reset();
   }
 
@@ -598,6 +745,15 @@ export class GameSession {
     // Gameplay input (keyboard and touch alike) waits while the view is not playable: paused, the
     // cat's blackout, or a phone held upright behind the rotate hint. Entering that state lets go of
     // everything; Pause itself stays reachable.
+    if (this.moment) {
+      this.ctx.input.read();
+      this.effects.update(dt);
+      this.ctx.touchControls?.setRole("none", false);
+      this.playMoment(this.moment);
+      // Still a mouse on screen: the ghost's panel comes with the ghost view.
+      if (this.moment && room && this.inRound()) this.drawHud(room, "hider", this.clock.now());
+      return;
+    }
     const portraitNow = this.ctx.touch && innerHeight > innerWidth;
     const blocked = paused || portraitNow || (this.myRole() === "seeker" && room?.phase === "hiding");
     if (blocked && !this.wasBlocked) this.ctx.input.reset();
@@ -614,6 +770,7 @@ export class GameSession {
     this.ctx.touchControls?.setNetCooldown(Math.max(0, this.nextSwingAt - now) / NET.missCooldownMs);
     this.effects.update(dt);
     if (!room || !this.inRound()) {
+      this.fpNet?.update(dt);
       this.hud.update(hudView({ room: room ?? emptyRoom(), role: "none", secondsLeft: 0, now, nextSwingAt: 0, feed: [], touch: this.ctx.touch, portrait: false, mouseLook: "locked" }));
       return;
     }
@@ -680,8 +837,13 @@ export class GameSession {
       const friend = hiderView && visible && !!pose?.prop && lineOfSight([eye.x, eye.y, eye.z], [pose.pos[0], pose.pos[1] + 0.3, pose.pos[2]], map.boxes);
       this.placeLabel(id, r, pose && visible && (ghostView || friend) ? pose.pos : null);
     }
+    if (local && this.poseKnown && this.myRole() === "hider" && room.phase === "seeking") this.shoot(local, shown, now);
+    this.sounds.countdown(room.phase, this.myRole(), room.deadline ? this.clock.secondsTo(room.deadline) : 0);
+    this.drawHud(room, this.myRole(), now);
+  }
+
+  private drawHud(room: RoomView, role: Role, now: number): void {
     const secondsLeft = room.deadline ? this.clock.secondsTo(room.deadline) : 0;
-    this.sounds.countdown(room.phase, this.myRole(), secondsLeft);
     const tnow = performance.now();
     const mask = this.maskHud(now, tnow);
     if (mask) {
@@ -692,7 +854,7 @@ export class GameSession {
     this.hud.update(
       hudView({
         room,
-        role: this.myRole(),
+        role,
         secondsLeft,
         now,
         nextSwingAt: this.nextSwingAt,
@@ -782,6 +944,16 @@ export class GameSession {
     r.label.style.transform = `translate(${(p.x * scale).toFixed(1)}px, ${(p.y * scale).toFixed(1)}px) translate(-50%, -100%)`;
   }
 
+  /** Remembers this frame as it was drawn. */
+  private shoot(local: LocalPlayer, shown: number, now: number): void {
+    const others: Shot["others"] = [];
+    for (const [id, r] of this.remotes) {
+      const p = r.track.at(shown);
+      if (p && !r.track.stale(now)) others.push({ id, pos: [...p.pos] as Vec3, yaw: p.yaw, speed: p.speed, air: p.air, look: r.disguise?.look ?? null });
+    }
+    this.shots.add({ t: performance.now(), now, me: { pos: local.drawPos(), yaw: local.yaw, speed: local.speed, air: !local.body.onGround, look: this.myDisguise?.look ?? null }, others });
+  }
+
   /** Sends my movement state when it changed, at most 10 times a second (spec realtime-sync). */
   private upload(local: LocalPlayer, now: number): void {
     const role = this.myRole();
@@ -794,6 +966,10 @@ export class GameSession {
     this.lastSent = { at: now, pos: [pos[0], pos[1], pos[2]], yaw: local.yaw };
     this.send({ t: "move", pos: [pos[0], pos[1], pos[2]], yaw: local.yaw, air: !local.body.onGround });
   }
+}
+
+function phaseInRound(room: RoomView): boolean {
+  return room.phase === "hiding" || room.phase === "seeking";
 }
 
 /** The sound of the round's end for this player: won, lost, or nothing for a watcher or a cut round. */

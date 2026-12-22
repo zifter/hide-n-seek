@@ -156,7 +156,12 @@
 .ghost-card h2 { font-size: var(--fs-22); margin-bottom: var(--s1); }
 .ghost-card p { color: var(--paper-2); font-size: var(--fs-15); }
 .moment.round-end { overflow: hidden; }
-.moment.round-end .shade { position: absolute; inset: 0; background: var(--scrim); }
+/* The scene stays bright for a moment: the catch that ended the round is still to be seen. */
+.moment.round-end .shade { position: absolute; inset: 0; background: var(--scrim); animation: round-end-shade 320ms ease-out 450ms both; }
+.moment.round-end.over-replay { align-items: flex-start; padding-top: max(18vh, 96px); }
+.moment.round-end.over-replay .shade { animation-delay: 1050ms; animation-duration: 150ms; }
+.moment.round-end.over-replay .round-end-text { text-shadow: 0 2px 18px rgb(0 0 0 / 0.55); }
+@keyframes round-end-shade { from { opacity: 0; } }
 .round-end-text { position: relative; font: 600 clamp(36px, 6vw, 64px) / 1.05 var(--font); letter-spacing: -0.03em; text-align: center; padding: 0 var(--s5); }
 @media (max-height: 500px) {
   .catch-line, .banner-text { top: max(64px, calc(var(--safe-t) + 56px)); margin-top: max(64px, calc(var(--safe-t) + 56px)); }

@@ -169,8 +169,9 @@ export function instantiateCharacter(container: AssetContainer, name: string, co
     for (const g of playing) if (!next.has(g)) g.stop();
     if (w.gait && !playing.has(w.gait)) w.gait.start(gait !== "jump", speed, w.gait.from, w.gait.to, false);
     if (w.act && (restartAct || !playing.has(w.act))) {
-      w.act.stop();
+      // The old swing's end must not be heard: it would put the full gait back over the new swing.
       w.act.onAnimationGroupEndObservable.clear();
+      w.act.stop();
       const from = Math.min(w.act.to, w.act.from + (offsetMs / 1000) * fps(w.act));
       w.act.start(false, 1, from, w.act.to, false);
       const act = w.act;

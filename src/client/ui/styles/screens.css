@@ -59,8 +59,10 @@
   .solo.sheet { margin-top: max(var(--s3), var(--safe-t)); margin-bottom: var(--s3); padding: var(--s3) var(--s4); gap: 0; max-width: 560px; }
   .solo.sheet h2 { font-size: var(--fs-22); padding-bottom: var(--s2); }
   .solo.sheet > .muted { display: none; }
-  .solo.sheet > button { margin-top: var(--s3); }
+  .solo.sheet > button { margin-top: var(--s3); position: sticky; bottom: var(--s2); }
 }
+/* There the back arrow lies over the sheet's corner. */
+@media (max-height: 500px) and (max-width: 680px) { .solo.sheet h2 { padding-left: 36px; } }
 
 /* Join form */
 .join-form { gap: var(--s3); }
