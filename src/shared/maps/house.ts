@@ -111,16 +111,23 @@ interface Wall {
   open?: Opening[];
   out?: boolean;
   top?: number;
+  /** Where the wall starts, if not on the floor. */
+  base?: number;
 }
 const w = (axis: "x" | "z", at: number, from: number, to: number, y: number, low: RoomId | null, high: RoomId | null, open: Opening[] = [], more: Partial<Wall> = {}): Wall => ({ axis, at, from, to, y, low, high, open, ...more });
 const OUT = { out: true };
 const TALL_OUT = { out: true, top: TWO };
+// Beside a stair well no slab covers the storey's edge: the outer walls meet halfway up it, as the slabs do.
+const HALF = SLAB / 2;
+const UP = (y: number) => ({ top: y + H + HALF });
+const DOWN = (y: number) => ({ base: y - HALF });
+const ROOF = { out: true, top: A + 2.5 };
 const WALLS: Wall[] = [
   // Ground floor.
   w("z", 0, 0, 8, G, null, "living", [], OUT),
   w("z", 0, 8, 14, G, null, "kitchen", [], OUT),
   w("z", 0, 14, 18, G, null, "pantry", [], OUT),
-  w("x", 18, 0, 10, G, "pantry", null, [], OUT),
+  w("x", 18, 0, 10, G, "pantry", null, [], { ...OUT, ...DOWN(G) }),
   w("z", 10, 14, 18, G, "pantry", null, [], OUT),
   w("z", 10, 0, 5, G, "hall", null, [], OUT),
   w("x", 0, 0, 6, G, "garden", "living", [door(0.5, 1.5), hole(4.45)]),
@@ -134,33 +141,33 @@ const WALLS: Wall[] = [
   // The tall rooms' outer walls.
   w("x", 5, 10, 15, G, null, "stairs", [], { top: TWO }),
   w("x", 14, 10, 15, G, "stairs", null, [], { top: TWO }),
-  w("z", 15, 5, 14, G, "stairs", null, [], TALL_OUT),
+  w("z", 15, 5, 14, G, "stairs", null, [], { ...TALL_OUT, ...DOWN(G) }),
   w("x", -4.5, 0, 10, G, null, "garden", [], TALL_OUT),
   w("z", 0, -4.5, 0, G, null, "garden", [], TALL_OUT),
   w("z", 10, -4.5, 0, G, "garden", null, [], TALL_OUT),
   // Cellar.
   w("z", 0, 10, 18, C, null, "boiler", [], OUT),
-  w("x", 18, 0, 9, C, "boiler", null, [], OUT),
+  w("x", 18, 0, 9, C, "boiler", null, [], { ...OUT, ...UP(C) }),
   w("x", 10, 0, 7, C, null, "boiler"),
   w("z", 7, 10, 13.57, C, "boiler", "vault", [door(10.3, 11.3), hole(13.05)]),
   w("z", 7, 13.57, 17, C, "boiler", null),
-  w("x", 17, 7, 9, C, null, "boiler", [], OUT),
-  w("z", 9, 17, 18, C, "boiler", null, [], OUT),
+  w("x", 17, 7, 9, C, null, "boiler", [], { ...OUT, ...UP(C) }),
+  w("z", 9, 17, 18, C, "boiler", null, [], { ...OUT, ...UP(C) }),
   w("x", 10, 7, 10, C, null, "vault"),
   w("x", 13, 7, 10, C, null, "vault", [{ a: 8.1, b: 8.9, hi: 0.42 }]),
   w("x", 13.52, 7, 10, C, null, "vault"),
   w("z", 10, 5, 14, C, null, "vault", [door(11.6, 12.6), hole(13.05)]),
   w("x", 5, 10, 15, C, null, "vault"),
   w("x", 14, 10, 15, C, "vault", null),
-  w("z", 15, 5, 14, C, "vault", null, [], OUT),
+  w("z", 15, 5, 14, C, "vault", null, [], { ...OUT, ...UP(C) }),
   // Upper floor.
   w("z", 0, 0, 7, U, null, "bedroom", [], OUT),
   w("z", 0, 7, 13, U, null, "nursery", [], OUT),
   w("z", 0, 13, 18, U, null, "bathroom", [], OUT),
   w("x", 18, 0, 6, U, "bathroom", null, [], OUT),
   w("x", 18, 6, 10, U, "landing", null, [], OUT),
-  w("z", 10, 14, 18, U, "landing", null, [], OUT),
-  w("z", 10, 0, 5, U, "library", null, [], OUT),
+  w("z", 10, 14, 18, U, "landing", null, [], { ...OUT, ...UP(U) }),
+  w("z", 10, 0, 5, U, "library", null, [], { ...OUT, ...UP(U) }),
   w("x", 0, 0, 6, U, "garden", "bedroom"),
   w("x", 0, 6, 10, U, "garden", "library", [door(8.9, 9.9)]),
   w("z", 6, 0, 7, U, "bedroom", "library", [door(1.6, 2.6), hole(4.6)]),
@@ -172,10 +179,10 @@ const WALLS: Wall[] = [
   w("z", 10, 5, 7, U, "library", "stairs"),
   w("z", 10, 7, 14, U, "landing", "stairs", [door(7.6, 9.6), door(10.1, 11.1)]),
   // Attic.
-  w("z", 3, 0, 18, A, null, "attic", [], { out: true, top: A + 2.5 }),
-  w("z", 10, 0, 18, A, "attic", null, [], { out: true, top: A + 2.5 }),
-  w("x", 0, 3, 10, A, null, "attic", [], { out: true, top: A + 2.5 }),
-  w("x", 18, 3, 10, A, "attic", null, [], { out: true, top: A + 2.5 }),
+  w("z", 3, 0, 18, A, null, "attic", [], ROOF),
+  w("z", 10, 0, 18, A, "attic", null, [], { ...ROOF, ...DOWN(A) }),
+  w("x", 0, 3, 10, A, null, "attic", [], ROOF),
+  w("x", 18, 3, 10, A, "attic", null, [], ROOF),
 ];
 
 /** Wells of the flights that join two rooms, and the drop shafts: holes in the floor above and the ceiling below. */
@@ -257,18 +264,19 @@ function build(open: ReadonlySet<RoomId>): HouseBuilder {
     m.rooms.set(slot, rooms);
     m.piece(slot, `house/${kind}-locked`, kind === "hole" ? "small" : "large", pos, axis === "x" ? 1 : 0, 0x7a3b32, HOUSE[`${kind}Locked`], "wall");
   };
-  for (const { axis, at, from, to, y, low, high, open: ways = [], out, top } of WALLS) {
+  for (const { axis, at, from, to, y, low, high, open: ways = [], out, top, base = y } of WALLS) {
     const sides = [low, high];
     for (const [i, room] of sides.entries()) {
       if (!room || !on(room)) continue;
       const other = sides[1 - i];
       const y1 = top ?? (TALL.includes(room) && y === G ? U : y + H);
       if (other) m.wall(axis, at + (i ? T / 2 : -T / 2), from, to, y, y1, ways, `walls-${room}`, T);
-      else m.wall(axis, out ? at + (i ? -T : T) : at, from, to, y, y1, ways, `walls-${room}`);
+      else m.wall(axis, out ? at + (i ? -T : T) : at, from, to, base, y1, ways, `walls-${room}`);
     }
     if (low && high && on(low) !== on(high)) for (const o of ways) lock([low, high], axis, at, o.a, o.b, y, o.hi);
   }
   if (on("vault")) m.box("wall", 13.05, C + 0.42, 7.05, 13.47, C + H, 9.95, "walls-vault"); // over the drain
+  if (on("library")) m.box("wall", 5, U + H, 9.95, 6.4, U + H + HALF, 10, "walls-library"); // beside the attic stairs
   // The attic flights climb between walls; without the attic a locked door shuts each foot.
   for (const [room, x0, x1, foot] of [["landing", 12.4, 17.4, 12.45], ["library", 1.4, 6.4, 6.35]] as [RoomId, number, number, number][]) {
     if (!on(room)) continue;
@@ -366,7 +374,7 @@ function build(open: ReadonlySet<RoomId>): HouseBuilder {
   m.shell("stairs-attic-w", "house/stairs-attic-w", 0x8a6a48);
   if (atticE) m.flight("+x", 12.4, [8.9, 10], U, 0.15, "stairs-attic-e", { base: U });
   if (atticW) m.flight("-x", 6.4, [8.9, 10], U, 0.15, "stairs-attic-w", { base: U });
-  // Railings: the cat stays behind them, a mouse slips under and jumps.
+  // Railings, higher than a jump from the floor: a mouse slips under and drops, the cat takes the stairs.
   const rail = (room: RoomId, x0: number, z0: number, x1: number, z1: number, y: number) => {
     m.shell(`rail-${room}`, `house/rail-${room}`, 0x5a3a2a);
     m.box("wall", x0, y + 0.42, z0, x1, y + 0.95, z1, `rail-${room}`);
@@ -874,8 +882,7 @@ export function houseOf(v: Pick<HouseVariant, "id" | "rooms" | "cat" | "holes">)
       const boxes = m.boxes.filter((b) => b.slot === p.slot);
       return boxes.length ? [{ ...p, ...(p.class === "roomkit" ? { pos: shellFrame(p.slot, boxes) } : {}), rooms: roomsOf(p, m.rooms) }] : [];
     }),
-    // The dust in the sunlight needs a window (scene/dust.ts): cellar and attic get one of a shut room.
-    windows: (here(WINDOWS).length ? here(WINDOWS) : WINDOWS.slice(-1)).flatMap(({ x, y }) => panes(x, y)),
+    windows: here(WINDOWS).flatMap(({ x, y }) => panes(x, y)),
     rooms,
     catSpawn: CAT_STARTS[v.cat],
     mouseSpawns: here(MOUSE_SPAWNS).map((x) => x.pos),

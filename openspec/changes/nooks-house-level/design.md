@@ -2,9 +2,11 @@
 
 ## D1. Numbers the layout is built on
 
-Mouse 0.36 m high, radius 0.16 m, jump 0.70 m; cat 1.0 m high, radius 0.25 m, no jump; net reach 1.8 m,
-up to 1.0 m above the cat's feet. So furniture for climbing rises at most 0.46 m a step, mouse holes are
-0.42 m square, and nothing a mouse can stand on is more than 1.0 m above every place the cat can stand near it.
+Mouse 0.36 m high, radius 0.16 m, jump 0.70 m; cat 1.0 m high, radius 0.25 m, the same jump; net reach 1.8 m,
+up to 1.0 m above the cat's feet. So furniture for climbing rises at most 0.60 m a step, mouse holes are 0.42 m
+square, and every place a mouse can stand on is in the net's reach from some place the cat walks or jumps to. The
+shelf above the sofa needs that jump: bots do not jump, so there a bot cat has to wait. From every place a cat can
+jump to it also gets back, in all variants.
 A storey is 2.88 m: 24 steps of 0.12 m, the step both bodies walk up, with a 0.5 m landing every fifth step so
 that bots have waypoints on the stairs.
 
@@ -65,9 +67,9 @@ pieces keep their slots from round to round and the client loads only what is ne
 
 `test/shared/house.test.ts` runs on every variant: every link walks with the shared movement, every waypoint can be
 reached and left, every room has at least two ways out for a mouse, at least four cheese places are 10-40 m from a hole for
-a carrier, a disguise object stands within 3 m of every spot, a bot cat sees into every spot and its net gets there, and
-there are at most 200 waypoints (what the bots' route search looks through). `scripts/house/check.ts` floods every place a
-mouse can stand and finds none out of the net's reach.
+a carrier, a disguise object stands within 3 m of every spot, a bot cat sees into every spot and its net gets there (but
+for the shelf above the sofa), and there are at most 200 waypoints (what the bots' route search looks through). `scripts/house/check.ts` floods every place a
+mouse can stand and finds none out of the net's reach of a cat that walks and jumps.
 
 ## D5. The switch
 
