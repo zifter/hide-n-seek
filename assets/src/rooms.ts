@@ -82,7 +82,9 @@ export function room(m: Kit, id: string) {
     }
     return;
   }
-  for (const b of layout.boxes.filter((b) => b.slot === "walls")) {
+  const walls = layout.boxes.filter((b) => b.slot === "walls");
+  const lintels = walls.filter((b) => b.min[1] > 0);
+  for (const b of walls) {
     const [x0, y0, z0] = b.min,
       [x1, y1, z1] = b.max;
     const x = (x0 + x1) / 2,
@@ -91,16 +93,29 @@ export function room(m: Kit, id: string) {
       d = z1 - z0,
       along = w > d;
     // Hide panel end caps within the solid jambs. Keep the 1 m clear span.
-    const inner = x === 8 || z === 6;
-    const run = inner && y0 === 0 ? 0.076 : 0;
+    const axis = along ? 0 : 2;
+    const inset = (end: number) =>
+      y0 === 0 &&
+      lintels.some(
+        (l) =>
+          l.min[2 - axis] === b.min[2 - axis] &&
+          l.max[2 - axis] === b.max[2 - axis] &&
+          (l.min[axis] === end || l.max[axis] === end),
+      )
+        ? 0.038
+        : 0;
+    const start = inset(b.min[axis]),
+      end = inset(b.max[axis]);
+    const run = start + end,
+      shift = (start - end) / 2;
+    const cx = along ? x + shift : x,
+      cz = along ? z : z + shift;
     if (run) {
-      // Only shorten the portion hidden by the jamb. Above the door, close
-      // both ends all the way to the lintel or perpendicular wall.
       box(
         plaster,
-        x,
+        cx,
         1.05,
-        z,
+        cz,
         w - (along ? run : 0),
         2.1,
         d - (along ? 0 : run),
@@ -121,7 +136,15 @@ export function room(m: Kit, id: string) {
     ]) {
       if (y < y0) continue;
       const cut = y < 2.1 ? run : 0;
-      box(t, x, y, z, w + (along ? -cut : r), h, d + (along ? r : -cut));
+      box(
+        t,
+        cut ? cx : x,
+        y,
+        cut ? cz : z,
+        w + (along ? -cut : r),
+        h,
+        d + (along ? r : -cut),
+      );
     }
     if (y0 === 0) {
       const n = Math.floor(Math.max(w, d) / 0.58);
