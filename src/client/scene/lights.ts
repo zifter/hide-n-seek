@@ -17,6 +17,7 @@ import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import type { Scene } from "@babylonjs/core/scene";
 import type { Bounds, Box } from "../../shared/geom";
 import type { MapDef } from "../../shared/maps/types";
+import { fetchPatiently } from "./assets";
 import { mergedBoxes } from "./boxes";
 import { matte, refreezeMaterials } from "./materials";
 import type { Quality } from "./quality";
@@ -116,9 +117,8 @@ export async function loadEnvironment(scene: Scene, timeoutMs = 5000): Promise<C
   let env: CubeTexture | null = null;
   try {
     const signal = AbortSignal.timeout(timeoutMs);
-    const res = await fetch(ENVIRONMENT_URL, { signal });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const url = URL.createObjectURL(await res.blob());
+    const file = await fetchPatiently(ENVIRONMENT_URL, (res) => res.blob(), { signal });
+    const url = URL.createObjectURL(file);
     await new Promise<void>((resolve, reject) => {
       signal.addEventListener("abort", () => reject(new Error("timed out")));
       env = new CubeTexture(url, scene, {

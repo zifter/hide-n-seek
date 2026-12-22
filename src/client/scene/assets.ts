@@ -19,11 +19,31 @@ export interface Manifest {
   assets: Record<string, AssetEntry>;
 }
 
+/** Waits before asking again for a file that failed: a deploy may still be rolling it out. */
+const RETRY_MS = [1000, 2000, 4000, 8000];
+
+/** Downloads and reads a file, again after any error; throws after the last try or on abort. */
+export async function fetchPatiently<T>(url: string, read: (res: Response) => Promise<T>, init: RequestInit = {}, waits: readonly number[] = RETRY_MS): Promise<T> {
+  for (let i = 0; ; i++) {
+    let error: unknown;
+    try {
+      const res = await fetch(url, init);
+      if (res.ok) return await read(res);
+      error = new Error(`HTTP ${res.status}`);
+    } catch (e) {
+      error = e;
+    }
+    if (i >= waits.length || init.signal?.aborted) throw error;
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, waits[i]);
+      init.signal?.addEventListener("abort", () => resolve(), { once: true });
+    });
+  }
+}
+
 export async function loadManifest(url = "/assets/manifest.json"): Promise<Manifest> {
   try {
-    const res = await fetch(url, { cache: "no-cache" });
-    if (!res.ok) return { assets: {} };
-    const m = (await res.json()) as Partial<Manifest>;
+    const m = await fetchPatiently(url, (res) => res.json() as Promise<Partial<Manifest>>, { cache: "no-cache" });
     return { assets: m.assets && typeof m.assets === "object" ? m.assets : {} };
   } catch {
     return { assets: {} };
@@ -31,12 +51,9 @@ export async function loadManifest(url = "/assets/manifest.json"): Promise<Manif
 }
 
 /** Downloads one asset file; null if it failed (the placeholder stays). */
-export async function fetchAsset(file: string, priority: RequestPriority = "auto"): Promise<Uint8Array | null> {
+export async function fetchAsset(file: string, priority: RequestPriority = "auto", signal?: AbortSignal): Promise<Uint8Array | null> {
   try {
-    const res = await fetch(`/assets/${file}`, { priority });
-    if (res.ok) return new Uint8Array(await res.arrayBuffer());
-    console.warn(`asset ${file}: HTTP ${res.status}`);
-    return null;
+    return await fetchPatiently(`/assets/${file}`, async (res) => new Uint8Array(await res.arrayBuffer()), { priority, ...(signal ? { signal } : {}) });
   } catch (e) {
     console.warn(`asset ${file} failed to download`, e);
     return null;
