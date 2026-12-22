@@ -3,12 +3,13 @@
 // side, and muffled when something solid is in between. Steps carry only a short way, so they tell
 // what is close and never where someone hides: a mouse that sits still makes no sound.
 import { wrapAngle, type Box, type Vec3 } from "../../shared/geom";
+import { HOP_SOUND } from "../../shared/constants";
 import { lineOfSight } from "../../shared/los";
 import type { Phase, Role } from "../../shared/protocol";
 import type { Cue, CueAt } from "../ui/feedback";
 
 /** How far a sound carries, m. */
-const RANGE = { stepMouse: 4, stepCat: 8, jump: 5, land: 6, swing: 10, squeak: 12, catch: 12, poof: 10, mask: 5 } as const;
+const RANGE = { stepMouse: 4, stepCat: 8, jump: HOP_SOUND.jump, land: HOP_SOUND.land, thud: HOP_SOUND.land, swing: 10, squeak: 12, catch: 12, poof: 10, mask: 5 } as const;
 export type WorldCue = keyof typeof RANGE;
 /** Loudness left when something solid is between the sound and the ear. */
 const MUFFLED = 0.4;
@@ -50,7 +51,7 @@ export class RoundSounds {
 
   constructor(
     private readonly cue: (name: Cue, at?: CueAt) => void,
-    private readonly boxes: readonly Box[],
+    public boxes: readonly Box[],
     private readonly random: () => number = Math.random,
   ) {}
 
@@ -61,8 +62,11 @@ export class RoundSounds {
     if (h) this.cue(name, { gain: h.gain * gain, pan: h.pan, pitch: 0.92 + this.random() * 0.16 });
   }
 
-  /** Follows a body drawn at `pos` this frame and plays its steps, take-offs and landings. */
-  body(id: string, kind: "mouse" | "cat", pos: Vec3, speed: number, air: boolean, own = false): void {
+  /**
+   * Follows a body drawn at `pos` this frame and plays its steps, take-offs and landings. A disguised
+   * mouse is an object: it slides without a sound and lands with a knock.
+   */
+  body(id: string, kind: "mouse" | "cat" | "object", pos: Vec3, speed: number, air: boolean, own = false): void {
     const w = this.walkers.get(id);
     if (!w) {
       this.walkers.set(id, { pos: [pos[0], pos[1], pos[2]], travelled: 0, air });
@@ -75,11 +79,11 @@ export class RoundSounds {
     if (air !== w.air) {
       w.air = air;
       w.travelled = 0;
-      this.at(air ? "jump" : "land", pos, gain * (kind === "cat" ? 1.2 : 0.7));
+      this.at(air ? "jump" : kind === "object" ? "thud" : "land", pos, gain * (kind === "cat" ? 1.2 : 0.7));
       return;
     }
     // A jump in position (a spawn, a correction) is not walking.
-    if (air || speed < STEP_MIN_SPEED || moved > 0.6) return;
+    if (air || kind === "object" || speed < STEP_MIN_SPEED || moved > 0.6) return;
     w.travelled += moved;
     if (w.travelled < STRIDE[kind]) return;
     w.travelled %= STRIDE[kind];

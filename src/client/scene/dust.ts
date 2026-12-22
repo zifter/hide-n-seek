@@ -74,7 +74,8 @@ export function createDust(scene: Scene, map: MapDef, sun: Vec3): Dust {
   };
   return {
     setOn(on) {
-      if (on === !!system) return;
+      // Dust hangs in window light only: a cellar has none.
+      if (!map.windows.length || on === !!system) return;
       if (on) system = start();
       else {
         system?.dispose(true);

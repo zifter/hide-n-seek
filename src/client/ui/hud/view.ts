@@ -91,10 +91,10 @@ export function maskGauge(m: MaskHud, now: number): { ready: boolean; left: numb
 /** The last seconds of a disguise are said out loud. */
 const MASK_ENDS_S = 10;
 
-function maskPrompt(m: MaskHud, now: number): { text: string; tone: "accent" | "plain" | "off" } | null {
+function maskPrompt(m: MaskHud, now: number, touch: boolean): { text: string; tone: "accent" | "plain" | "off" } | null {
   if (m.error) return { text: t(`hint.${m.error}`), tone: "off" };
   const g = maskGauge(m, now);
-  if (m.disguised) return g.left <= MASK_ENDS_S ? { text: t("hint.maskEnds", { s: g.left }), tone: "accent" } : { text: t("hint.unmask"), tone: "plain" };
+  if (m.disguised) return g.left <= MASK_ENDS_S ? { text: t("hint.maskEnds", { s: g.left }), tone: "accent" } : { text: t(touch ? "hint.unmask" : "hint.unmaskTurn"), tone: "plain" };
   if (m.charges < 1) return null;
   if (m.next === "nothingNear" || m.next === "noRoom") return { text: t(`hint.${m.next}`), tone: "off" };
   return { text: t(m.first ? "hint.maskTip" : "hint.transform", { prop: t(`prop.${m.next}`) }), tone: "accent" };
@@ -121,7 +121,7 @@ export function hudView(i: HudInput): HudView {
     const g = maskGauge(mask, i.now);
     actions.push({ id: "mask", key: "Q", icon: mask.disguised ? "mouse" : "mask", label: t(mask.disguised ? "touch.back" : "touch.transform"), tone: "accent", ring: g.ring, disabled: !g.ready, active: mask.disguised, ...(g.left > 0 ? { badge: String(g.left) } : {}) });
   }
-  const prompt = mask && !(i.touch && i.portrait) ? maskPrompt(mask, i.now) : null;
+  const prompt = mask && !(i.touch && i.portrait) ? maskPrompt(mask, i.now, i.touch) : null;
   const keys = role === "seeker" ? t("hint.keysSeeker") : role === "ghost" ? t("hint.keysGhost") : role === "hider" ? t("hint.keysHider") : "";
   // Until the game view holds the mouse, the hint starts with how to look around.
   const look = i.mouseLook === "locked" ? "" : `${t(i.mouseLook === "drag" ? "hint.lookDrag" : "hint.lookClick")} · `;

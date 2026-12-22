@@ -76,7 +76,9 @@ describe("HUD view", () => {
     it("drains while disguised, offers the way back, and warns before it ends", () => {
       const v = view({ charges: 0, disguised: true, since: 0, nextAt: 60_000 }, { now: 22_500 });
       expect(v.actions[0]).toMatchObject({ icon: "mouse", active: true, disabled: false, ring: 0.5, badge: "23" });
-      expect(v.prompt!.text).toBe("Q Be a mouse again");
+      expect(v.prompt!.text).toBe("Q Be a mouse again · Z, C or the wheel turn the object");
+      // On touch the two buttons say it.
+      expect(view({ charges: 0, disguised: true, since: 0 }, { now: 1000, touch: true }).prompt!.text).toBe("Q Be a mouse again");
       expect(view({ charges: 0, disguised: true, since: 0 }, { now: 40_000 }).prompt!.text).toBe("The mask comes off in 5");
     });
     it("has no tile on touch (the button is there), and nothing for the cat", () => {
