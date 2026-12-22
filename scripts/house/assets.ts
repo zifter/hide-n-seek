@@ -7,9 +7,9 @@ import { houseOf, wholeHouse } from "../../src/shared/maps/house";
 import { HOUSE_VARIANTS } from "../../src/shared/maps/house-variants";
 import type { RoomId } from "../../src/shared/maps/types";
 
-const SHELLS_FROZEN = "2026-12-22";
+const SHELLS_FROZEN = "2026-12-23";
 /** Areas whose furniture no longer changes, with the day they were frozen. */
-const FROZEN: Partial<Record<RoomId, string>> = { hall: "2026-12-22", stairs: "2026-12-22", garden: "2026-12-22", pantry: "2026-12-22", boiler: "2026-12-22", vault: "2026-12-22" };
+const FROZEN: Partial<Record<RoomId, string>> = { hall: "2026-12-22", stairs: "2026-12-22", garden: "2026-12-22", pantry: "2026-12-22", boiler: "2026-12-22", vault: "2026-12-22", landing: "2026-12-23", bedroom: "2026-12-23", nursery: "2026-12-23", bathroom: "2026-12-23", library: "2026-12-23", attic: "2026-12-23" };
 const ORDER: RoomId[] = ["living", "kitchen", "hall", "stairs", "garden", "pantry", "boiler", "vault", "landing", "bedroom", "nursery", "bathroom", "library", "attic"];
 const TITLE: Partial<Record<RoomId, string>> = { living: "Living room", kitchen: "Kitchen", hall: "Hall and locked doors", stairs: "Stair hall", garden: "Winter garden (conservatory)", pantry: "Pantry", boiler: "Boiler room", vault: "Vault (cellar)", landing: "Landing", bedroom: "Bedroom", nursery: "Nursery", bathroom: "Bathroom", library: "Library", attic: "Attic" };
 const LOOK: Partial<Record<RoomId, string>> = {
@@ -101,7 +101,7 @@ const SHELL_ROOM: Record<string, RoomId> = { "stairs-main": "stairs", "cellar-sh
 const SHELL_NOTE: [RegExp, string][] = [
   [/^floor-(stairs|garden)/, "The floor of the room and its gallery or balcony above, with the holes for stairs."],
   [/^floor-/, "The floor of the room, with its holes for stairs and shafts."],
-  [/^walls-/, "The room's side of every wall (0.05 m, outer walls 0.10 m) with all its doorways and mouse holes open, and its ceiling. Windows are cut into the south wall as in the flat."],
+  [/^walls-/, "The room's side of every wall (0.05 m, outer walls 0.10 m) with all its doorways and mouse holes open, and its ceiling. A room with windows lists its panes below; they are made as in the flat."],
   [/^rail-attic/, "A solid parapet around the stairs: nobody gets under or through."],
   [/^rail-/, "Mice slip under it: free up to 0.42 m."],
   [/^stairs-(main|cellar|pantry|garden|attic-[ew])$/, "Every step 0.12 m, flat and full width: bodies walk on the boxes."],
@@ -189,6 +189,11 @@ for (const room of ORDER) {
     rows.push(`| \`${p.asset}\` | ${size(bs).map(n).join(" x ")} | (${p.pos.map(n).join(", ")}) | ${SHELL_NOTE.find(([re]) => re.test(p.slot))?.[1] ?? ""} |`);
     kit.push(p.asset, ...bs.map((b) => `  x ${n(b[0]!)}..${n(b[3]!)}  y ${n(b[1]!)}..${n(b[4]!)}  z ${n(b[2]!)}..${n(b[5]!)}`));
   }
+  // Glass panes in the south wall, from the origin of the shell: the sun comes in only here.
+  const area = map.rooms.find((r) => r.id === room)!;
+  const shell = shells.get(`walls-${room}`)!.p.pos;
+  const glass = map.windows.filter((w) => area.min[2] === 0 && w.min[0] >= area.min[0] && w.max[0] <= area.max[0] && w.min[1] >= area.min[1] && w.max[1] <= area.max[1]).map((w) => `  x ${n(w.min[0] - shell[0])}..${n(w.max[0] - shell[0])}  y ${n(w.min[1] - shell[1])}..${n(w.max[1] - shell[1])}`);
+  if (glass.length) kit.push(`window panes in the south wall (glass; the collision box of the wall goes on behind them)`, ...glass);
   const reused = [...new Set(list.filter((p) => manifest[p.asset]).map((p) => `\`${p.asset}\``))];
   const props = [...new Set(map.placements.filter((p) => PROPS.test(p.asset) && roomOf(p.pos) === room).map((p) => p.asset.split("/")[1]))];
   out.push("", `Reused: ${[...reused, `props (${props.join(", ")})`].join(", ")}.`, "", ...(shapes.length ? ["<details><summary>Collision boxes in the piece's own frame</summary>", "", "```", ...shapes, "```", "", "</details>", ""] : []));
