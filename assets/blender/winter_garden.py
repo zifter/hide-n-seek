@@ -23,14 +23,13 @@ GREENS = (0x4F7F35, 0x5E8F3C, 0x3F6E30, 0x6F9C44)
 def lemon_tree(low):
     m = kit.Mesh(low)
     r = np.random.default_rng(11)
-    # A square planter with posts, panels and ball tops.
-    h, w = 0.4, 0.565
+    # A square planter with posts and panels; mice stand on its soil.
+    h, w = 0.452, 0.565
     for k in range(4):
         with m.at(yaw=k * PI / 2):
             with m.at((0, 0.03, w)):
                 panelled(m, "paint", 2 * w, h - 0.03, [(-0.46, -0.03, 0.05, h - 0.09), (0.03, 0.46, 0.05, h - 0.09)], CREAM, SAGE_FIELD, 0.014)
-            m.box("paint", (w, 0.21, w), (0.066, 0.42, 0.066), 0.006, 1, SAGE)
-            m.lathe("paint", (w, 0.42, w), [(0, 0.014), (0.006, 0.014), (0.012, 0.022), (0.024, 0.026), (0.036, 0.018), (0.042, 0)], 12, 1, SAGE)
+            m.box("paint", (w, 0.229, w), (0.066, 0.458, 0.066), 0.006, 1, SAGE)
     mould(m, "paint", -w, w, -w, w, [(0.0, h - 0.035), (0.016, h - 0.028), (0.016, h - 0.006), (0.01, h)], SAGE)
     with m.at((0, h, 0), pitch=-PI / 2):
         for k in range(4):  # the rim around the soil
@@ -39,7 +38,7 @@ def lemon_tree(low):
                 m.add("paint", e, [(0, 1, 2, 3)], e[:, :2], (0, 0, 1), SAGE, (0, 0, 1))
     g = np.linspace(-1, 1, 3 if low else 9)
     X, Z = np.meshgrid(g, g)
-    m.grid("oak", np.stack([X * 0.52, h - 0.012 + 0.045 * (1 - X**2) * (1 - Z**2) + (0 if low else 0.006) * r.normal(size=X.shape), Z * 0.52], -1),
+    m.grid("oak", np.stack([X * 0.52, h - 0.004 + 0.012 * (1 - X**2) * (1 - Z**2) + (0 if low else 0.0015) * r.normal(size=X.shape), Z * 0.52], -1),
            (0, 1, 0), None, SOIL)
     # Trunk: two stems twisted into one.
     t = np.linspace(0, 1, 6 if low else 20)
@@ -120,9 +119,10 @@ def planting_table(low, d=2.4):
             flat(m, "oak", -z + 0.05, z - 0.05, 0, 0.37, 0, 0, SOIL)
         with m.at((0, 0.42, s * (z - 0.029)), yaw=0 if s > 0 else PI):
             flat(m, "oak", -x + 0.05, x - 0.05, 0, 0.37, 0, 0, SOIL)
-    a, b = np.linspace(-0.315, 0.315, 3 if low else 7), np.linspace(-z + 0.035, z - 0.035, 5 if low else 25)
+    # The soil meets the boards below their top edge on all sides, or one looks under it.
+    a, b = np.linspace(-0.324, 0.324, 3 if low else 7), np.linspace(0.026 - z, z - 0.026, 5 if low else 25)
     A, B = np.meshgrid(a, b)
-    Y = 0.79 + 0.035 * (1 - (A / 0.315) ** 2) * (1 if low else 1 + 0.15 * r.normal(size=A.shape))
+    Y = 0.772 + 0.053 * (1 - (A / 0.324) ** 2) * (1 - (np.abs(B) / (z - 0.026)) ** 16) * (1 if low else 1 + 0.12 * r.normal(size=A.shape))
     m.grid("oak", np.stack([A, Y, B], -1), (0, 1, 0), None, SOIL)
     # Beds across the trough: lettuces, ferns, and yellow and white flowers.
     kinds = ["lettuce", "flower", "fern"]
@@ -168,8 +168,9 @@ def plant_steps(low):
         with m.at((0, y - 0.3, z1 - 0.012)):
             panelled(m, "paint", 1.56, h, [(-0.72 + i * 0.365, -0.72 + i * 0.365 + 0.345, 0.04, h - 0.035) for i in range(4)], SAGE, SAGE_FIELD, 0.01)
         for s in (-1, 1):
-            with m.at((s * 0.78, 0, (z0 + z1) / 2 - 0.006), yaw=s * PI / 2):
-                w = z1 - z0 - 0.012
+            back = max(z0 - 0.012, -0.417)  # each side panel ends where the next begins
+            w = z1 - 0.012 - back
+            with m.at((s * 0.78, 0, back + w / 2), yaw=s * PI / 2):
                 panelled(m, "paint", w, y - 0.035, [(-w / 2 + 0.05, w / 2 - 0.05, 0.06, y - 0.09)], SAGE, SAGE_FIELD, 0.01)
     with m.at((0, 0, -0.417), yaw=PI):
         flat(m, "paint", -0.78, 0.78, 0, 0.865, 0, 0, SAGE)
@@ -211,14 +212,14 @@ def rain_barrel(low):
     sides = 28
     m.lathe("oak", (0, 0, 0), [(0.02, rad(0) - 0.006), (0.4, 0.306), (0.82, rad(1) - 0.006)], sides, 1, 0x2A1E15)
     # Rim, inner wall and the water.
-    m.lathe("oak", (0, 0, 0), [(h, rad(1)), (h + 0.0003, rad(1) - 0.03), (h - 0.05, rad(1) - 0.03)], sides, 1, 0xA98557)
-    m.lathe("enamel", (0, 0, 0), [(h - 0.04, rad(1) - 0.029), (h - 0.04, 0.1), (h - 0.04, 0)], sides, 1, 0x2F6E78)
+    m.lathe("oak", (0, 0, 0), [(h, rad(1)), (h + 0.0003, rad(1) - 0.03), (h - 0.02, rad(1) - 0.03)], sides, 1, 0xA98557)
+    m.lathe("enamel", (0, 0, 0), [(h - 0.004, rad(1) - 0.029), (h - 0.004, 0.1), (h - 0.004, 0)], sides, 1, 0x2F6E78)
     for t in (0.07, 0.29, 0.71, 0.93):
         y, r = t * h, rad(t)
         m.lathe("iron", (0, 0, 0), [(y - 0.019, r - 0.002), (y - 0.018, r + 0.0035), (y + 0.018, r + 0.0035), (y + 0.019, r - 0.002)], sides, 1)
     # Lily pads: the barrel is a small pond.
     for x, z, r, ph in ((0.08, 0.06, 0.07, 0.4), (-0.10, -0.03, 0.055, 2.0), (0.02, -0.13, 0.045, 4.0)):
-        m.lathe("enamel", (x, h - 0.0385, z), [(0, r), (0.0015, r * 0.7), (0.0015, 0)], 12, 1, 0x5C8F45, 80, ph, TAU - 0.5)
+        m.lathe("enamel", (x, h - 0.0025, z), [(0, r), (0.0015, r * 0.7), (0.0015, 0)], 12, 1, 0x5C8F45, 80, ph, TAU - 0.5)
     return m
 
 
@@ -233,9 +234,9 @@ def pot_stack(low):
     """Clay pots: a large one upside down, others stacked around and on it."""
     m = kit.Mesh(low)
     pot(m, 0, 0, 0, 0.207, 0.27, CLAY, True)
-    for i, (r, dy) in enumerate(((0.135, 0), (0.132, 0.026), (0.129, 0.052))):
-        pot(m, 0.03, 0.27 + dy * 0.0 + i * 0.024, -0.01, r, 0.142, (0xC47350, 0xB3623F, 0xC97C58)[i])
-    pot(m, -0.02, 0, 0.0, 0.10, 0.1, CLAY)
+    for i, r in enumerate((0.176, 0.173, 0.170)):
+        pot(m, 0.012, 0.27 + i * 0.024, -0.006, r, 0.142, (0xC47350, 0xB3623F, 0xC97C58)[i])
+    m.lathe("stone", (0.012, 0, -0.006), [(0.4555, 0.148), (0.457, 0.07), (0.457, 0)], 24, 1, 0x4A3426)  # full of soil: mice stand on it
     for s, (x, z) in enumerate(((0.177, 0.177), (-0.177, 0.177), (0.177, -0.177), (-0.177, -0.177))):
         pot(m, x, 0, z, 0.043, 0.07, (0xC97C58, 0xB3623F, 0xC06B48, 0xCB805E)[s], s % 2 == 1)
     return m

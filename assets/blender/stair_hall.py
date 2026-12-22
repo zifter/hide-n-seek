@@ -26,7 +26,7 @@ def settle(low, w=1.4):
     for sx in (-1, 1):
         for sz in (-1, 1):
             leg(m, "walnut", sx * (x - 0.03), sz * (z - 0.03), 0.42, 0.06, RED, "brass")
-    slab(m, "walnut", -x, x, -z, z, 0.415, 0.447, RED, 0.006)
+    slab(m, "walnut", -x, x, -z, z, 0.42, 0.447, RED, 0.006)
     n = 3 if w > 1 else 2
     marks = [(-1 + (2 * i + 1) / n, 0.0) for i in range(n)]
     cushion(m, "wool", -x + 0.012, x - 0.012, -z + 0.012, z - 0.012, 0.447, 0.529, CLOTH, 0.024, 0.04,
@@ -39,7 +39,7 @@ def piano_bench(low):
     for sx in (-1, 1):
         for sz in (-1, 1):
             leg(m, "walnut", sx * 0.375, sz * 0.175, 0.42, 0.05, RED, "brass")
-    slab(m, "walnut", -0.4, 0.4, -0.2, 0.2, 0.413, 0.443, RED, 0.006)
+    slab(m, "walnut", -0.4, 0.4, -0.2, 0.2, 0.42, 0.443, RED, 0.006)
     cushion(m, "wool", -0.385, 0.385, -0.185, 0.185, 0.443, 0.479, CLOTH, 0.02, 0.03, (16, 10), ("wool", CREAM), 0.004,
             [(-0.5, 0), (0, 0), (0.5, 0)], 0.009, ("wool", CREAM), 0.002)
     return m
@@ -78,7 +78,7 @@ def sideboard(low):
 def chest(low):
     """A blanket chest: three fields, straps, a lock, and a flat lid."""
     m = kit.Mesh(low)
-    x, z, y0, y1 = 0.485, 0.265, 0.07, 0.4
+    x, z, y0, y1 = 0.485, 0.265, 0.07, 0.407
     for s in (-1, 1):
         with m.at((0, y0, s * z), yaw=0 if s > 0 else PI):
             f = [(-0.435 + i * 0.3, -0.165 + i * 0.3, 0.045, y1 - y0 - 0.04) for i in range(3)]
@@ -169,6 +169,8 @@ def piano(low):
         flat(m, "walnut", -x, x, 0, top, 0, 0, DEEP)
     with m.at((0, 0, f)):
         panelled(m, "walnut", 2 * x, 0.556, [(-0.62, 0.62, 0.09, 0.5)], RED, RED_PANEL, 0.012)
+    with m.at((0, 0, f)):  # behind the keys
+        flat(m, "walnut", -x, x, 0.64, 0.695, 0, 0, DEEP)
     with m.at((0, 0.695, f)):
         panelled(m, "walnut", 2 * x, top - 0.695, [(-0.63, -0.27, 0.12, 0.36), (-0.22, 0.22, 0.12, 0.36), (0.27, 0.63, 0.12, 0.36)], RED,
                  RED_PANEL, 0.012)
@@ -186,7 +188,7 @@ def piano(low):
     for s in (-1, 1):
         m.box("walnut", (s * 0.647, 0.6755, 0.155), (0.1, 0.053, 0.286), 0.008, 2, RED, "-y-z")
         with m.at((s * 0.65, 0, 0.26)):
-            leg(m, "walnut", 0, 0, 0.55, 0.078, RED, "brass")
+            leg(m, "walnut", 0, 0, 0.558, 0.078, RED, "brass")
     m.box("walnut", (0, 0.661, 0.277), (1.194, 0.026, 0.026), 0.004, 0, DEEP, "-y-x+x")
     n = 34
     w = 1.194 / n
@@ -335,7 +337,7 @@ def clock_tower(low):
         y = 0.48 * (i + 1)
         s = 1 if i % 2 == 0 else -1
         x0, x1 = (0.05, I) if s > 0 else (-I, -0.05)
-        slab(m, "oak", x0, x1, -D + T, D - 0.002, y - 0.04, y, light, 0.006, True, "+z-x" if s > 0 else "+z+x")
+        slab(m, "oak", x0, x1, -D + T, D - 0.002, y - 0.04, y, light, 0.006, True, ("+z-x" if s > 0 else "+z+x") + ("+x" if i == 0 else ""))  # the first shows in the mouse door
         m.box("wool", ((x0 + x1) / 2, y + 0.0015, 0.025), (0.3, 0.005, 0.86), 0.002, 2, CLOTH, "-y")
     # Crown and base.
     slab(m, "oak", -W, W, -D, D, top + 0.05, 4.45, RED, 0.03, False)

@@ -47,7 +47,7 @@ def pantry_shelves(low):
     for x, z, r, h, tint, lid in ((-1.02, 0.02, 0.085, 0.24, CREAM, 0xB98A55), (-0.80, -0.05, 0.075, 0.2, 0x6E9A9A, 0xB98A55), (-0.61, 0.05, 0.07, 0.17, CREAM, RED),
                                   (0.36, 0.0, 0.09, 0.26, 0xC96A3F, 0xB98A55), (0.58, 0.06, 0.065, 0.17, CREAM, TEAL), (0.75, -0.04, 0.08, 0.22, 0xE8C15A, 0xB98A55)):
         jar(m, x, top, z, r, h, tint, lid)
-    m.lathe("canvas", (-0.13, top, 0), [(0, 0), (0, 0.15), (0.05, 0.175), (0.13, 0.19), (0.145, 0.197), (0.16, 0.19), (0.15, 0.175), (0.09, 0.165)], 26, 1, 0xBD8C52)
+    m.lathe("canvas", (-0.13, top, 0), [(0, 0), (0, 0.15), (0.05, 0.175), (0.13, 0.19), (0.145, 0.197), (0.16, 0.19), (0.15, 0.175), (0.09, 0.165), (0.09, 0)], 26, 1, 0xBD8C52)
     r = np.random.default_rng(3)
     for i in range(2 if low else 11):  # onions
         a, q = i * 2.4, 0.115 * math.sqrt(i / 11)
@@ -70,7 +70,7 @@ def cheese_safe(low):
                 xx = s * (0.012 + hx)
                 m.lathe("brass", (xx, hy, -0.012), [(0, r + 0.010), (0.006, r + 0.008), (0.008, r + 0.002), (0.002, r)], 18, 2)
                 m.lathe("paint", (xx, hy, -0.0105), [(0.001, r + 0.001), (0.001, 0)], 18, 2, 0x4A2E12)
-            m.box("brass", (s * 0.034, 0.40, 0.001), (0.018, 0.13, 0.012), 0.004, 1)
+            m.box("brass", (s * 0.034, 0.40, -0.003), (0.018, 0.13, 0.02), 0.004, 1)
             for y in (0.14, 0.65):
                 m.box("brass", (s * 0.452, y, 0.002), (0.016, 0.07, 0.008), 0.003, 1, None, "-z")
     for s in (-1, 1):
@@ -140,8 +140,9 @@ def step_stool(low):
         with m.at((0, y - 0.4, z1 - 0.01)):
             panelled(m, "paint", 0.47, 0.364, [(-0.18, 0.18, 0.05, 0.315)], CREAM, YELLOW_FIELD, 0.01)
         for s in (-1, 1):
-            w = z1 - z0 - 0.012
-            with m.at((s * 0.235, 0, (z0 + z1) / 2 - 0.004), yaw=s * PI / 2):
+            back = max(z0 - 0.01, -0.248)  # each side panel ends where the next begins
+            w = z1 - 0.01 - back
+            with m.at((s * 0.235, 0, back + w / 2), yaw=s * PI / 2):
                 panelled(m, "paint", w, y - 0.036, [(-w / 2 + 0.045, w / 2 - 0.045, 0.06, y - 0.09)], CREAM, YELLOW_FIELD, 0.01)
     with m.at((0, 0, -0.248), yaw=PI):
         flat(m, "paint", -0.235, 0.235, 0, 0.764, 0, 0, CREAM)
