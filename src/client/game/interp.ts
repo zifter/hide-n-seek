@@ -63,7 +63,9 @@ export class Track {
         const k = (t - a.t) / (b.t - a.t || 1);
         const pos: Vec3 = [a.pos[0] + (b.pos[0] - a.pos[0]) * k, a.pos[1] + (b.pos[1] - a.pos[1]) * k, a.pos[2] + (b.pos[2] - a.pos[2]) * k];
         const speed = Math.hypot(b.pos[0] - a.pos[0], b.pos[2] - a.pos[2]) / ((b.t - a.t) / 1000 || 1);
-        return { pos, yaw: a.yaw + wrapAngle(b.yaw - a.yaw) * k, air: b.air, prop: k < 1 ? a.prop : b.prop, speed };
+        let prop = k < 1 ? a.prop : b.prop;
+        if (a.prop && b.prop && a.prop.seed === b.prop.seed && a.prop.turn !== b.prop.turn) prop = { ...a.prop, turn: a.prop.turn + wrapAngle(b.prop.turn - a.prop.turn) * k };
+        return { pos, yaw: a.yaw + wrapAngle(b.yaw - a.yaw) * k, air: b.air, prop, speed };
       }
     }
     const last = s[s.length - 1]!;

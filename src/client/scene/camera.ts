@@ -17,6 +17,14 @@ export const MOUSE_CAM = { distance: 1.3, pivot: 0.3, margin: 0.12 } as const;
 const ROOM = 0.14;
 /** Nearer than the first the mouse would fill the view and is not drawn; farther than the second it is again. */
 const BODY_SHOWN = { hideAt: 0.5, showAt: 0.58 } as const;
+/** The same for the object a mouse is disguised as: smaller, so only when the camera is all but inside it. */
+const OBJECT_SHOWN = { hideAt: 0.25, showAt: 0.3 } as const;
+/**
+ * With less room than `from` behind the mouse the camera starts to rise over it, and with `full` or
+ * less it is `height` higher, m: it looks over the mouse and over small things beside it instead of
+ * being pressed against them. Beside low cover it rises `slope` m for each m to the edge. Half a metre behind, the mouse is still in the picture. It takes about `time` s, so a chair leg passing by hardly moves it.
+ */
+export const LIFT = { from: 0.8, full: 0.25, height: 0.6, time: 0.18, slope: 1.5 } as const;
 /** First-person eye height of the cat above its feet. */
 export const CAT_EYE = 0.88;
 
@@ -56,6 +64,33 @@ export function roomBehind(pivot: Vec3, yaw: number, pitch: number, boxes: reado
   return free;
 }
 
+/** How far the camera should rise over the mouse for the room it has behind, m. */
+export function liftFor(room: number): number {
+  const k = Math.max(0, Math.min(1, (LIFT.from - room) / (LIFT.from - LIFT.full)));
+  return LIFT.height * k * k * (3 - 2 * k);
+}
+
+/** The boxes the camera of a mouse can meet, from any side of it. */
+function around(p: Vec3, boxes: readonly Box[]): Box[] {
+  const r = MOUSE_CAM.distance + LIFT.height + ROOM;
+  return boxes.filter((b) => p.every((v, i) => b.min[i]! < v + r && b.max[i]! > v - r));
+}
+
+/**
+ * How far the pivot can go up, at most `LIFT.height`, m. Beside low cover (a table) it is less the
+ * nearer the edge is, so that walking under it lowers the camera bit by bit and not at the edge.
+ */
+export function headroom(pivot: Vec3, boxes: readonly Box[]): number {
+  let free: number = LIFT.height;
+  for (const b of boxes) {
+    const over = b.min[1] - pivot[1];
+    if (over < 0 || over > LIFT.height + MOUSE_CAM.margin) continue;
+    const beside = Math.hypot(Math.max(0, b.min[0] - pivot[0], pivot[0] - b.max[0]), Math.max(0, b.min[2] - pivot[2], pivot[2] - b.max[2]));
+    free = Math.min(free, Math.max(0, over - MOUSE_CAM.margin) + Math.max(0, beside - ROOM) * LIFT.slope);
+  }
+  return free;
+}
+
 /** What the camera needs to know about the body it follows. */
 export interface Followed {
   feet: Vec3;
@@ -69,25 +104,29 @@ export interface Followed {
 
 /**
  * The camera of one player over time. The view turns with the input at once; only the distance behind
- * a mouse, the height on ledges and the dip of a landing take time. It never lags into a wall.
+ * a mouse, the rise over it, the height on ledges and the dip of a landing take time. It never lags into a wall.
  */
 export class CameraRig {
   /** The distance behind a mouse now; null before the first frame. */
   distance: number | null = null;
   /** Whether the mouse the camera follows is drawn. */
   showsBody = true;
+  /** Whether its disguise is drawn. */
+  showsObject = true;
+  /** How far the camera has risen over the mouse because there is no room behind, m. */
+  private lift: number | null = null;
   private lag = 0;
   private dip = 0;
   private dipSpeed = 0;
 
   /** Forgets the past (a new round, a correction from the server). */
   reset(): void {
-    this.distance = null;
-    this.showsBody = true;
+    this.distance = this.lift = null;
+    this.showsBody = this.showsObject = true;
     this.lag = this.dip = this.dipSpeed = 0;
   }
 
-  update(camera: UniversalCamera, mode: CameraMode, b: Followed, boxes: readonly Box[], dt: number, still = false): void {
+  update(camera: UniversalCamera, mode: CameraMode, b: Followed, map: readonly Box[], dt: number, still = false): void {
     if (mode === "ghost") {
       this.reset();
       placeCamera(camera, b.feet, b.yaw, b.pitch);
@@ -102,7 +141,14 @@ export class CameraRig {
     }
     // The pivot stays inside the mouse's body, which is always in free space.
     const height = Math.max(0.12, Math.min(BODY.mouse.height - 0.02, MOUSE_CAM.pivot + this.lag - this.dip * 0.6));
-    const pivot: Vec3 = [b.feet[0], b.feet[1] + height, b.feet[2]];
+    const body: Vec3 = [b.feet[0], b.feet[1] + height, b.feet[2]];
+    const boxes = around(body, map);
+    // Only what stands behind the mouse raises the camera: not a table it can walk under, nor the
+    // floor when it looks up.
+    const rise = liftFor(roomBehind(body, b.yaw, Math.max(0, b.pitch), boxes.filter((x) => x.min[1] < body[1])));
+    const lifted = rise + ((this.lift ?? rise) - rise) * Math.exp(-dt / LIFT.time);
+    this.lift = Math.min(lifted, headroom(body, boxes));
+    const pivot: Vec3 = [body[0], body[1] + this.lift, body[2]];
     const eye = thirdPersonEye(pivot, b.yaw, b.pitch, boxes);
     const line = Math.hypot(eye[0] - pivot[0], eye[1] - pivot[1], eye[2] - pivot[2]);
     const want = Math.min(line, roomBehind(pivot, b.yaw, b.pitch, boxes));
@@ -110,8 +156,10 @@ export class CameraRig {
     // Quickly in, slowly out: passing a chair leg does not make the view pump.
     const eased = want + (was - want) * Math.exp(-dt / (want < was ? 0.05 : 0.22));
     this.distance = Math.min(eased, line);
-    this.showsBody = this.distance > (this.showsBody ? BODY_SHOWN.hideAt : BODY_SHOWN.showAt);
     const d = viewDir(b.yaw, b.pitch);
+    const away = Math.hypot(d[0] * this.distance, this.lift - d[1] * this.distance, d[2] * this.distance);
+    this.showsBody = away > (this.showsBody ? BODY_SHOWN.hideAt : BODY_SHOWN.showAt);
+    this.showsObject = away > (this.showsObject ? OBJECT_SHOWN.hideAt : OBJECT_SHOWN.showAt);
     placeCamera(camera, [pivot[0] - d[0] * this.distance, pivot[1] - d[1] * this.distance, pivot[2] - d[2] * this.distance], b.yaw, b.pitch);
   }
 

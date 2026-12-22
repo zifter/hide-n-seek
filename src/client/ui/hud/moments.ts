@@ -2,6 +2,7 @@
 // round start, «Кот ищет» / «Ищи» when seeking starts, and the catch line under the timer. They
 // never take input (the player keeps control) and each lasts at most 2 s; the results screen
 // replaces whatever is showing.
+import type { Outcome } from "../../../shared/protocol";
 import { t } from "../i18n";
 import { controlItems } from "../controls";
 import { h } from "../dom";
@@ -30,9 +31,9 @@ export class Moments {
   }
 
   /** The round-end line over the darkened scene; above a replay it leaves the middle free and dark comes last. */
-  roundEnd(outcome: "seeker" | "hiders" | "aborted" | "empty" | "cold", replay = false): void {
+  roundEnd(outcome: Outcome, replay = false): void {
     this.clear();
-    const key = ({ seeker: "results.seeker", hiders: "results.hiders", aborted: "results.abandoned", empty: "results.none", cold: "results.cold" } as const)[outcome];
+    const key = ({ seeker: "results.seeker", hiders: "results.hiders", cheese: "results.cheese", aborted: "results.abandoned", empty: "results.none", cold: "results.cold" } as const)[outcome];
     this.show(h("div", { class: `moment round-end${replay ? " over-replay" : ""}`, "data-moment": "round-end" }, h("div", { class: "shade" }), h("div", { class: "round-end-text", text: t(key) })), 1200, "bannerIn");
   }
 
@@ -66,8 +67,9 @@ export class Moments {
    * A catch: who went into the net and how many are left. The caught player reads "you", and the
    * name of the `other` one if two went in together.
    */
-  caught(names: string[], left: number, me = false, other: string | null = null): void {
-    const title = me ? (names.length === 2 && other ? t("catch.youAnd", { name: other }) : t("notice.caughtYou")) : names.length === 1 ? t("catch.one", { name: names[0]! }) : names.length === 2 ? t("catch.two", { a: names[0]!, b: names[1]! }) : t("catch.many", { n: names.length });
+  caught(names: string[], left: number, me = false, other: string | null = null, cheese = false): void {
+    const who = me ? (names.length === 2 && other ? t("catch.youAnd", { name: other }) : t("notice.caughtYou")) : names.length === 1 ? t("catch.one", { name: names[0]! }) : names.length === 2 ? t("catch.two", { a: names[0]!, b: names[1]! }) : t("catch.many", { n: names.length });
+    const title = cheese ? `${who} ${t("catch.withCheese")}` : who;
     const line = h("div", { class: "plate catch-line" }, icon("net"), h("div", {}, h("div", { class: "catch-title", text: title }), h("div", { class: "caption", text: t("catch.left", { n: left }) })));
     this.show(h("div", { class: "moment-catch", "data-moment": "catch" }, line), MOMENT_MS.catchLine, "plateIn");
   }

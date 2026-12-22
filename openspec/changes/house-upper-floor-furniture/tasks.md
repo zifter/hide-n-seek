@@ -1,0 +1,2 @@
+- [x] 1.1 Build the models inside their collision boxes and budgets.
+- [x] 1.2 Check them in the game from the mouse and the cat camera.

@@ -19,6 +19,8 @@ function claims(): SpotClaims {
       owners.set(spot, bot);
     },
     takenBy: (spot) => owners.get(spot) ?? null,
+    run: () => true,
+    home: () => undefined,
   };
 }
 

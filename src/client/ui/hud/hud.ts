@@ -124,6 +124,7 @@ export class Hud {
     this.attr(this.phase, "data-guide", String(v.guide));
     this.show(this.cheese, v.cheese !== null);
     if (v.cheese !== null) {
+      this.attr(this.cheese, "data-tone", v.cheeseWarn ? "warn" : "plain");
       this.attr(this.cheese, "aria-label", `${t("hud.cheeseLabel")}: ${v.cheese}/3`);
       this.cheesePips.forEach((pip, i) => {
         const on = i < v.cheese!;

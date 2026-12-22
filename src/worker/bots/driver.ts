@@ -2,14 +2,16 @@
 // percept, asks its brain for an intent, moves its body with the shared `step()` at the fixed rate,
 // and hands the result to the engine through the same checks as a human's messages. Bots act only
 // while a human is connected; their randomness comes from seeds of the room code, round and bot id.
-import { BOT_LEVEL, BOT_SEARCHES_PER_TICK, BODY, DISGUISE, MOVE } from "../../shared/constants";
+import { isFree } from "../../shared/cheese";
+import { BOT_LEVEL, BOT_SEARCHES_PER_TICK, BOT_TUNING, BODY, CHEESE, DISGUISE, HOP_SOUND, MOVE } from "../../shared/constants";
 import { propBox, propSources, tailTip, wobbleAt } from "../../shared/disguise";
 import type { Vec3 } from "../../shared/geom";
 import { lineOfSight } from "../../shared/los";
 import { step, stepGhost, type Body } from "../../shared/physics";
 import { hash, type Player, type RoomEngine } from "../engine";
 import { assignSpots, MouseBrain, rng, SeekerBrain, type Brain, type SpotClaims, type Work } from "./brain";
-import { EYE, lookable, noticeTimes, objectOnScreen, pointsOnScreen, Sight, tailInView, type Seeable, type SeeableObject } from "./perceive";
+import { EYE, lookable, noticeTimes, objectOnScreen, pointOnScreen, pointsOnScreen, Sight, tailInView, type Seeable, type SeeableObject } from "./perceive";
+import type { CheesePercept } from "./types";
 
 interface BotState {
   brain: Brain;
@@ -27,6 +29,11 @@ export class BotDriver {
   private acc = 0;
   /** Where each player was and when it last moved: a still mouse is harder to notice. */
   private seenAt = new Map<string, { pos: Vec3; movedAt: number }>();
+  /** Which disguised mice were in the air, to hear them take off and land. */
+  private inAir = new Map<string, boolean>();
+  /** The crumbs lying about, as the clients draw them, and where each carrier dropped its last one. */
+  private crumbs: { pos: Vec3; at: number }[] = [];
+  private crumbAt = new Map<string, Vec3>();
   private searchesLeft = 0;
   /** The route searches the room's bots share in a tick; a bot that gets none keeps its plan. */
   private readonly work: Work = {
@@ -57,17 +64,19 @@ export class BotDriver {
     const others: Seeable[] = e.players
       .filter((p) => !p.left && (p.role === "seeker" || p.role === "hider"))
       .filter((p) => !p.mask)
-      .map((p) => ({ id: p.id, kind: p.role === "seeker" ? "cat" : "mouse", pos: p.pos, yaw: p.yaw }));
+      .map((p) => ({ id: p.id, kind: p.role === "seeker" ? "cat" : "mouse", pos: p.pos, yaw: p.yaw, ...(e.carriedBy(p) ? { cheese: true } : {}) }));
     for (const o of others) {
       const was = this.seenAt.get(o.id);
       const moved = !was || Math.hypot(o.pos[0] - was.pos[0], o.pos[1] - was.pos[1], o.pos[2] - was.pos[2]) > 0.02;
       this.seenAt.set(o.id, { pos: [...o.pos] as Vec3, movedAt: moved ? now : was.movedAt });
     }
+    this.dropCrumbs(e, now);
     this.searchesLeft = BOT_SEARCHES_PER_TICK;
     const lvl = BOT_LEVEL[s.settings.difficulty];
     // A disguised mouse hides what is behind it, as a real object does.
-    const solid = [...e.map.boxes, ...e.hidersInPlay().flatMap((h) => (h.mask ? [{ ...propBox(e.map, { slot: h.mask.slot, pos: h.pos })!, slot: `mouse:${h.id}` }] : []))];
+    const solid = [...e.map.boxes, ...e.hidersInPlay().flatMap((h) => (h.mask ? [{ ...propBox(e.map, { slot: h.mask.slot, pos: h.pos, turn: h.mask.turn })!, slot: `mouse:${h.id}` }] : []))];
     const objects = s.phase === "seeking" && e.bots().some((b) => b.role === "seeker") ? this.objectsIn(e, now) : [];
+    const hops = this.hops(e);
     const miceLeft = e.hidersInPlay().length;
     for (const bot of e.bots()) {
       const st = this.bots.get(bot.id);
@@ -101,19 +110,76 @@ export class BotDriver {
         bot.role === "seeker"
           ? st.objects.objects(now, objects.filter((o) => objectOnScreen(bot.pos, bot.yaw, o, cover, s.settings.difficulty)), lvl.reactionMs, (o) => tailInView(bot.pos, bot.yaw, o, cover))
           : [];
-      const mask = { on: !!bot.mask, ready: bot.role === "hider" && !bot.mask && bot.charges > 0 && now >= bot.changeUntil && typeof e.maskFor(bot) === "string" };
-      const intent = st.brain.think({ taken, phase: s.phase, now, self: { pos: bot.pos, yaw: bot.yaw, onGround: st.body.onGround }, seen, objects: things, mask, miceLeft, difficulty: s.settings.difficulty }, st.body, this.work);
-      if (intent.mask !== undefined && intent.mask !== !!bot.mask) e.setMask(bot, intent.mask, now);
-      // An object slides slowly and does not jump, for bots too.
-      const slow = bot.mask ? DISGUISE.speedFactor : 1;
+      const knocks = bot.role === "seeker" && s.phase === "seeking" ? hops.filter((h) => this.hears(e, bot, h)).map((h) => h.pos) : [];
+      const carrying = !!e.carriedBy(bot);
+      const cheese = this.cheeseOf(e, bot, carrying, cover);
+      const mask = { on: !!bot.mask, ready: bot.role === "hider" && !bot.mask && !carrying && bot.charges > 0 && now >= bot.changeUntil && typeof e.maskFor(bot) === "string" };
+      const intent = st.brain.think({ taken, phase: s.phase, now, self: { pos: bot.pos, yaw: bot.yaw, onGround: st.body.onGround }, seen, objects: things, knocks, mask, cheese, miceLeft, difficulty: s.settings.difficulty }, st.body, this.work);
+      if (intent.mask !== undefined && intent.mask !== !!bot.mask) e.setMask(bot, intent.mask, now, intent.turn);
+      // Holding the cheese control, or letting go of it.
+      if (intent.take && !carrying) {
+        if (bot.take?.piece !== intent.take) e.startTake(bot, intent.take, now);
+      } else bot.take = null;
+      if (intent.drop) e.drop(bot, now);
+      // An object slides slowly, a mouse with cheese is slower, and neither jumps, for bots too
+      // (an object could, but a bot does not: it would give it away).
+      const loaded = !!e.carriedBy(bot);
+      const slow = bot.mask ? DISGUISE.speedFactor : loaded ? Math.min(1, MOVE.carrierSpeed / Math.max(1e-6, Math.hypot(intent.vx, intent.vz))) : 1;
       const walls = e.collisionFor(bot);
       const dims = bot.role === "seeker" ? BODY.cat : BODY.mouse;
       let body = st.body;
-      for (let i = 0; i < steps; i++) body = step(body, { vx: intent.vx * slow, vz: intent.vz * slow, jump: i === 0 && intent.jump && !bot.mask }, MOVE.dt, walls, dims);
+      for (let i = 0; i < steps; i++) body = step(body, { vx: intent.vx * slow, vz: intent.vz * slow, jump: i === 0 && intent.jump && !bot.mask && !loaded }, MOVE.dt, walls, dims);
       st.body = body;
       e.move(bot, body.pos, intent.yaw, !body.onGround, now);
       if (intent.swing) e.startSwing(bot, intent.yaw, now);
     }
+  }
+
+  /** The take-offs and landings of disguised mice since the last tick. */
+  private hops(e: RoomEngine): { pos: Vec3; range: number }[] {
+    const out: { pos: Vec3; range: number }[] = [];
+    for (const h of e.hidersInPlay()) {
+      const was = this.inAir.get(h.id);
+      if (!h.mask) this.inAir.delete(h.id);
+      else this.inAir.set(h.id, h.air);
+      if (h.mask && was !== undefined && was !== h.air) out.push({ pos: [...h.pos] as Vec3, range: h.air ? HOP_SOUND.jump : HOP_SOUND.land });
+    }
+    return out;
+  }
+
+  /** Whether the cat hears a sound: as far as a person would, and less through something solid. */
+  private hears(e: RoomEngine, cat: Player, { pos, range }: { pos: Vec3; range: number }): boolean {
+    const ear: Vec3 = [cat.pos[0], cat.pos[1] + EYE.cat, cat.pos[2]];
+    const d = Math.hypot(pos[0] - ear[0], pos[1] - ear[1], pos[2] - ear[2]);
+    return d < range * BOT_TUNING.muffled || (d < range && lineOfSight(ear, [pos[0], pos[1] + 0.2, pos[2]], e.map.boxes));
+  }
+
+  /** Crumbs fall behind every carrier by the rule the clients draw them with (scene/cheese.ts). */
+  private dropCrumbs(e: RoomEngine, now: number): void {
+    this.crumbs = this.crumbs.filter((c) => now - c.at < CHEESE.crumbMs);
+    const walking = new Set<string>();
+    for (const c of e.state.cheese) {
+      const p = c.carrier ? e.player(c.carrier) : undefined;
+      if (!p) continue;
+      walking.add(p.id);
+      const last = this.crumbAt.get(p.id);
+      if (p.air || (last && Math.hypot(p.pos[0] - last[0], p.pos[2] - last[2]) < CHEESE.crumbStep)) continue;
+      this.crumbAt.set(p.id, [...p.pos] as Vec3);
+      this.crumbs.push({ pos: [...p.pos] as Vec3, at: now });
+    }
+    for (const id of this.crumbAt.keys()) if (!walking.has(id)) this.crumbAt.delete(id);
+  }
+
+  /** What this bot knows of the cheese: a mouse its marks and hands, the cat only what is on its screen. */
+  private cheeseOf(e: RoomEngine, bot: Player, carrying: boolean, cover: Parameters<typeof pointOnScreen>[4]): CheesePercept {
+    const all = e.state.cheese;
+    const delivered = all.filter((c) => c.state === "delivered").length;
+    if (bot.role !== "seeker") return { delivered, carrying, pieces: all.filter(isFree).map((c) => ({ id: c.id, pos: c.pos })), spots: [], crumbs: [] };
+    if (!all.length) return { delivered, carrying, pieces: [], spots: [], crumbs: [] };
+    const range = BOT_LEVEL[e.state.settings.difficulty].viewRange;
+    const spots = e.map.cheeseSpots.filter((s) => pointOnScreen(bot.pos, bot.yaw, [s.pos[0], s.pos[1] + 0.1, s.pos[2]], range, cover)).map((s) => ({ id: s.id, full: all.some((c) => c.spot === s.id && c.state === "home") }));
+    const crumbs = this.crumbs.filter((c) => pointOnScreen(bot.pos, bot.yaw, [c.pos[0], c.pos[1] + 0.02, c.pos[2]], BOT_TUNING.crumbSight, cover)).map((c) => c.pos);
+    return { delivered, carrying, pieces: [], spots, crumbs: crumbs.sort((a, b) => a[0] - b[0] || a[2] - b[2]) };
   }
 
   /** The hiding spots where this mouse bot can see a person's mouse. */
@@ -130,11 +196,12 @@ export class BotDriver {
    */
   private objectsIn(e: RoomEngine, now: number): SeeableObject[] {
     const out: SeeableObject[] = [];
-    for (const [slot, src] of propSources(e.map)) out.push({ id: `map:${slot}`, own: slot, pos: src.placement.pos, box: propBox(e.map, { slot, pos: src.placement.pos })!, wobble: null, tail: null });
+    for (const [slot, src] of propSources(e.map)) out.push({ id: `map:${slot}`, own: slot, pos: src.placement.pos, yaw: src.placement.yaw, box: propBox(e.map, { slot, pos: src.placement.pos, turn: 0 })!, wobble: null, tail: null });
     for (const h of e.hidersInPlay()) {
       if (!h.mask) continue;
-      const { slot, seed, tail } = h.mask;
-      out.push({ id: `mouse:${h.id}`, own: `mouse:${h.id}`, pos: h.pos, box: propBox(e.map, { slot, pos: h.pos })!, wobble: wobbleAt(seed, now)?.id ?? null, tail: tailTip(e.map, slot, h.pos, tail) });
+      const { slot, seed, tail, turn } = h.mask;
+      const body = { slot, pos: h.pos, turn };
+      out.push({ id: `mouse:${h.id}`, own: `mouse:${h.id}`, pos: h.pos, yaw: propSources(e.map).get(slot)!.placement.yaw + turn, box: propBox(e.map, body)!, wobble: wobbleAt(seed, now)?.id ?? null, tail: tailTip(e.map, body, tail) });
     }
     return out;
   }
@@ -159,6 +226,11 @@ export class BotDriver {
     this.round = e.state.round;
     this.bots.clear();
     this.seenAt.clear();
+    this.inAir.clear();
+    this.crumbs = [];
+    this.crumbAt.clear();
+    let runner: string | null = null;
+    let homeAt = -Infinity;
     const owners = new Map<string, string>();
     const claims: SpotClaims = {
       claim: (bot, spot) => {
@@ -166,6 +238,22 @@ export class BotDriver {
         owners.set(spot, bot);
       },
       takenBy: (spot) => owners.get(spot) ?? null,
+      run: (bot, now, rest) => {
+        // Whoever was caught on its way leaves the way free, after the same rest.
+        if (runner && runner !== bot) {
+          if (e.player(runner)?.role === "hider") return false;
+          runner = null;
+          homeAt = now;
+        }
+        if (runner !== bot && now - homeAt < rest) return false;
+        runner = bot;
+        return true;
+      },
+      home: (bot, now) => {
+        if (runner !== bot) return;
+        runner = null;
+        homeAt = now;
+      },
     };
     // Each mouse bot gets a different hiding spot (spec bot-players, spread out), better ones for
     // harder bots.

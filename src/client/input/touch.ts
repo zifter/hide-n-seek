@@ -1,27 +1,33 @@
 // Touch controls (rebuild-on-babylon D4, spec game-ui touch controls per role): an HTML layer in the
 // UI v3 style with Pointer Events and touch-action: none. A floating joystick where the left thumb
 // lands, drag to look with the right thumb, and the role's buttons under the right thumb: the net
-// and jump for the cat, the disguise and jump for a mouse, up and down for a ghost, and pause for everyone. Every
+// and jump for the cat, the disguise, the cheese and jump for a mouse, up and down for a ghost, and pause for everyone. Every
 // interruption (pointercancel, blur, a hidden page) lets go of everything.
+import { CHEESE, DISGUISE } from "../../shared/constants";
 import type { Role } from "../../shared/protocol";
 import { h } from "../ui/dom";
 import { onLangChange, t, type MessageKey } from "../ui/i18n";
 import { icon, type IconName } from "../ui/icons";
-import { emptyInput, type InputSource, type InputState } from "./input";
+import { emptyInput, TURN_HOLD_MS, type InputSource, type InputState } from "./input";
 
-type Act = "pause" | "jump" | "net" | "transform" | "up" | "down";
+type Act = "pause" | "jump" | "net" | "transform" | "turnLeft" | "turnRight" | "cheese" | "up" | "down";
+/** Shown only while I am an object. */
+const TURNS: ReadonlySet<Act> = new Set(["turnLeft", "turnRight"]);
 
 const BUTTONS: { act: Act; icon: IconName; label: MessageKey; roles: Role[] }[] = [
   { act: "pause", icon: "pause", label: "touch.pause", roles: ["seeker", "hider", "ghost", "spectator", "none"] },
   { act: "net", icon: "net", label: "touch.net", roles: ["seeker"] },
   { act: "transform", icon: "mask", label: "touch.transform", roles: ["hider"] },
+  { act: "turnLeft", icon: "turnLeft", label: "touch.turnLeft", roles: ["hider"] },
+  { act: "turnRight", icon: "turnRight", label: "touch.turnRight", roles: ["hider"] },
+  { act: "cheese", icon: "cheese", label: "touch.cheese", roles: ["hider"] },
   { act: "jump", icon: "jump", label: "touch.jump", roles: ["seeker", "hider"] },
   { act: "up", icon: "up", label: "touch.up", roles: ["ghost"] },
   { act: "down", icon: "down", label: "touch.down", roles: ["ghost"] },
 ];
 
-/** How long a click-only (assistive) up or down activation holds, ms. */
-const CLICK_HOLD_MS = 300;
+/** Buttons that act while they are held, and how long a click-only (assistive) activation holds them, ms. */
+const HOLD_MS: Partial<Record<Act, number>> = { up: 300, down: 300, turnLeft: 300, turnRight: 300, cheese: CHEESE.holdMs + 300 };
 
 /** Joystick travel radius, px. */
 export const JOY_RADIUS = 52;
@@ -29,7 +35,8 @@ export const JOY_RADIUS = 52;
 export const LOOK_RAD_PER_PX = 0.006;
 
 interface Finger {
-  kind: "joy" | "look" | "button";
+  /** `wait`: put down before the controls work. */
+  kind: "joy" | "look" | "button" | "wait";
   act?: Act;
   x0: number;
   y0: number;
@@ -58,12 +65,17 @@ export class TouchInput implements InputSource {
   private jump = false;
   private action = false;
   private mask = false;
+  private take = false;
+  /** What presses of the turn buttons asked for, rad, and when the last one began, ms. */
+  private turnBy = 0;
+  private turnAt = 0;
   private disguised = false;
   private maskSeconds = 0;
+  private carrying = false;
   private off: (() => void)[] = [];
-  /** Up and down held from the keyboard on a focused button, by key. */
+  /** Up, down and cheese held from the keyboard on a focused button, by key. */
   private held = new Map<string, Act>();
-  /** A click-only up/down activation: held for a short time. */
+  /** A click-only activation of a held button: held for a short time. */
   private clickHold: { act: Act; until: number } | null = null;
   /** Gameplay controls take input (not during the cat's blackout or with the phone upright). */
   private playable = false;
@@ -102,16 +114,18 @@ export class TouchInput implements InputSource {
       const b = (e.target as HTMLElement).closest<HTMLButtonElement>(".tbtn");
       if (!b || e.detail !== 0) return;
       const act = b.dataset.act as Act;
-      // A click-only up/down (assistive tech) is a short bounded hold.
-      if (act === "up" || act === "down") this.clickHold = { act, until: performance.now() + CLICK_HOLD_MS };
-      else this.tap(act);
+      // A click-only activation (assistive tech) is a bounded hold.
+      const hold = HOLD_MS[act];
+      if (hold) this.clickHold = { act, until: performance.now() + hold };
+      this.tap(act);
     });
     on(this.el, "keydown", (e) => {
       const b = (e.target as HTMLElement).closest<HTMLButtonElement>(".tbtn");
       if (!b || (e.key !== "Enter" && e.key !== " ")) return;
       const act = b.dataset.act as Act;
-      if (act === "up" || act === "down") {
+      if (HOLD_MS[act]) {
         e.preventDefault();
+        if (!e.repeat) this.tap(act);
         this.held.set(e.key, act);
       }
     });
@@ -131,21 +145,24 @@ export class TouchInput implements InputSource {
    * gameplay controls only while `playable`. Becoming unplayable lets go of everything.
    */
   setRole(role: Role, visible: boolean, playable = visible): void {
+    const ready = playable && !this.playable;
     if (this.playable && !playable) this.reset();
     if (role !== this.role) this.reset();
     this.role = role;
     this.playable = playable;
     this.el.dataset.role = role;
     this.el.hidden = !visible;
-    for (const b of BUTTONS) this.buttons.get(b.act)!.hidden = b.act === "pause" ? false : !playable || !b.roles.includes(role);
+    for (const b of BUTTONS) this.buttons.get(b.act)!.hidden = b.act === "pause" ? false : !playable || !b.roles.includes(role) || (TURNS.has(b.act) && !this.disguised);
     this.base.hidden = !playable || !(role === "seeker" || role === "hider" || role === "ghost");
     if (!visible) this.reset();
+    // Thumbs that were put down before the controls came work from now on (the cat before "Go").
+    if (ready) for (const [id, f] of this.fingers) if (f.kind === "wait") this.assign(id, f);
   }
 
   private relabel(): void {
     for (const b of BUTTONS) {
       const btn = this.buttons.get(b.act)!;
-      const label = t(b.act === "transform" && this.disguised ? "touch.back" : b.label);
+      const label = t(b.act === "transform" && this.disguised ? "touch.back" : b.act === "cheese" && this.carrying ? "touch.drop" : b.label);
       btn.setAttribute("aria-label", label);
       btn.querySelector(".tlabel")!.textContent = b.act === "transform" && this.maskSeconds > 0 ? `${label} ${this.maskSeconds}` : label;
     }
@@ -157,6 +174,11 @@ export class TouchInput implements InputSource {
     if (act === "jump") this.jump = true;
     if (act === "net") this.action = true;
     if (act === "transform") this.mask = true;
+    if (act === "cheese") this.take = true;
+    if (TURNS.has(act)) {
+      this.turnBy += act === "turnRight" ? DISGUISE.turnNotch : -DISGUISE.turnNotch;
+      this.turnAt = performance.now();
+    }
   }
 
   /** On a phone, the first touch of a round asks for fullscreen and landscape (spec player-controls). */
@@ -196,6 +218,18 @@ export class TouchInput implements InputSource {
     this.relabel();
   }
 
+  /** The cheese button: how far a take is (0..1), `ready` when it does something, or put down what I carry. */
+  setCheese(carrying: boolean, progress: number, ready: boolean): void {
+    const b = this.buttons.get("cheese")!;
+    b.style.setProperty("--progress", progress.toFixed(2));
+    b.classList.toggle("disabled", !ready);
+    b.classList.toggle("active", carrying);
+    if (carrying === this.carrying) return;
+    this.carrying = carrying;
+    b.querySelector("use")!.setAttribute("href", `#i-${carrying ? "cheese-fill" : "cheese"}`);
+    this.relabel();
+  }
+
   private down(e: PointerEvent): void {
     e.preventDefault();
     const target = (e.target as HTMLElement).closest<HTMLButtonElement>(".tbtn");
@@ -211,27 +245,38 @@ export class TouchInput implements InputSource {
       this.tap(act);
       return;
     }
-    if (!this.playable) return;
-    const left = e.clientX < this.el.clientWidth / 2;
+    const f: Finger = { kind: "wait", x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY };
+    this.fingers.set(e.pointerId, f);
+    if (this.playable) this.assign(e.pointerId, f);
+  }
+
+  /** What a finger on the open screen does, by where it was put down: the stick or the view. */
+  private assign(id: number, f: Finger): void {
+    const left = f.x0 < this.el.clientWidth / 2;
     const moving = this.role === "seeker" || this.role === "hider" || this.role === "ghost";
-    if (left && moving && ![...this.fingers.values()].some((f) => f.kind === "joy")) {
-      this.fingers.set(e.pointerId, { kind: "joy", x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY });
+    if (left && moving && ![...this.fingers.values()].some((o) => o.kind === "joy")) {
+      this.fingers.set(id, { ...f, kind: "joy" });
       // The base is drawn under the thumb but kept inside the safe area and below the HUD; the
       // neutral point stays where the thumb landed, so clamping never moves the player.
       const r = this.el.getBoundingClientRect();
       const cs = getComputedStyle(this.el);
       const safeL = parseFloat(cs.paddingLeft) || 0;
       const safeB = parseFloat(cs.paddingBottom) || 0;
-      const x = Math.max(safeL + 8, Math.min(r.width / 2 - 120, e.clientX - r.left - 60));
-      const y = Math.max(96, Math.min(r.height - safeB - 128, e.clientY - r.top - 60));
+      const x = Math.max(safeL + 8, Math.min(r.width / 2 - 120, f.x0 - r.left - 60));
+      const y = Math.max(96, Math.min(r.height - safeB - 128, f.y0 - r.top - 60));
       this.base.classList.add("active");
       this.base.style.left = `${x}px`;
       this.base.style.top = `${y}px`;
       this.base.style.bottom = "auto";
-      this.knob.style.transform = "";
+      this.drawKnob(f);
       return;
     }
-    this.fingers.set(e.pointerId, { kind: "look", x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY });
+    this.fingers.set(id, { ...f, kind: "look" });
+  }
+
+  private drawKnob(f: Finger): void {
+    const v = joyVector(f.x - f.x0, f.y - f.y0);
+    this.knob.style.transform = `translate(${(v.x * JOY_RADIUS).toFixed(1)}px, ${(-v.z * JOY_RADIUS).toFixed(1)}px)`;
   }
 
   private move(e: PointerEvent): void {
@@ -245,10 +290,7 @@ export class TouchInput implements InputSource {
     }
     f.x = e.clientX;
     f.y = e.clientY;
-    if (f.kind === "joy") {
-      const v = joyVector(f.x - f.x0, f.y - f.y0);
-      this.knob.style.transform = `translate(${(v.x * JOY_RADIUS).toFixed(1)}px, ${(-v.z * JOY_RADIUS).toFixed(1)}px)`;
-    }
+    if (f.kind === "joy") this.drawKnob(f);
   }
 
   private up(e: PointerEvent): void {
@@ -271,30 +313,32 @@ export class TouchInput implements InputSource {
     const s = emptyInput();
     if (!this.playable) {
       this.yaw = this.pitch = 0;
-      this.jump = this.action = this.mask = false;
+      this.jump = this.action = this.mask = this.take = false;
+      this.turnBy = 0;
       return s;
     }
     const held = new Set(this.held.values());
     if (this.clickHold && performance.now() < this.clickHold.until) held.add(this.clickHold.act);
-    if (held.has("up")) s.up = true;
-    if (held.has("down")) s.down = true;
     for (const f of this.fingers.values()) {
       if (f.kind === "joy") {
         const v = joyVector(f.x - f.x0, f.y - f.y0);
         s.moveX = v.x;
         s.moveZ = v.z;
-      } else if (f.kind === "button") {
-        if (f.act === "up") s.up = true;
-        if (f.act === "down") s.down = true;
-      }
+      } else if (f.act) held.add(f.act);
     }
+    s.up = held.has("up");
+    s.down = held.has("down");
+    s.take = this.take || held.has("cheese");
+    s.turnBy = this.turnBy;
+    if (performance.now() - this.turnAt >= TURN_HOLD_MS) s.turn = (held.has("turnRight") ? 1 : 0) - (held.has("turnLeft") ? 1 : 0);
     s.lookYaw = this.yaw;
     s.lookPitch = this.pitch;
     s.jump = this.jump;
     s.action = this.action;
     s.mask = this.mask;
     this.yaw = this.pitch = 0;
-    this.jump = this.action = this.mask = false;
+    this.jump = this.action = this.mask = this.take = false;
+    this.turnBy = 0;
     return s;
   }
 
@@ -303,12 +347,18 @@ export class TouchInput implements InputSource {
     this.triedFullscreen = false;
   }
 
+  dropPresses(): void {
+    this.jump = this.action = this.mask = this.take = false;
+    this.turnBy = 0;
+  }
+
   reset(): void {
     this.fingers.clear();
     this.held.clear();
     this.clickHold = null;
     this.yaw = this.pitch = 0;
-    this.jump = this.action = this.mask = false;
+    this.jump = this.action = this.mask = this.take = false;
+    this.turnBy = 0;
     for (const b of this.buttons.values()) b.classList.remove("pressed");
     this.releaseJoy();
   }
