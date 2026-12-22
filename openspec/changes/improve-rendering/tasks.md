@@ -29,3 +29,15 @@
 
 - [x] 4.1 Scene code before the models, a still picture of the room that fades into the live one. Verify:
   timed page loads at 5 and 20 Mbit/s before and after; a round started during loading.
+
+## 5. Menu before the room (fifth PR)
+
+- [x] 5.1 Interface and game as separate parts, the game in one file; practice waits for the room. Verify:
+  page loads with the delays of an empty Cloudflare cache, before and after; starting, leaving and
+  failing while the room loads.
+
+## 6. Shared materials (sixth PR)
+
+- [x] 6.1 Materials listed in the manifest, one copy for all models that name them. Verify: unit tests for
+  sharing, a missing key or file, a lightmap, disposal and disguises; the artist's test stool in the game in
+  Chromium and WebKit.

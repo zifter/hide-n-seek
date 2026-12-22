@@ -80,3 +80,32 @@ models; the floor and walls have a higher priority than furniture and props. Unt
 compiled, a still picture of the same view (at most 60 KB) covers the canvas, then fades. The look
 around the room starts from the picture's view, so nothing jumps. A round that begins earlier removes the
 picture at once. The picture must be made again when the living room changes (scripts/bake-poster.md).
+
+## D10. The menu does not wait for the room
+
+After a deploy the first visitor reads every file from Cloudflare's store, not its edge cache: 0.27 to
+1.5 s for the first byte of each file, measured on prod. The menu waited for 44 script files, then the
+scene's small files one after another, then `/api/features`. Now it waits for the page, two script files
+and the style sheet.
+
+- The interface (`shell`) has no Babylon.js in it. `game/game.ts` is one dynamic import with the engine,
+  the shaders, the scene and the session; the menus start it and go on.
+- Babylon's own `import()` of the code that every visit needs is answered from that file by a build step
+  (`scripts/scene-code-inline.ts`, list in `scene/scene-code.ts`), so nothing loads in a chain.
+- The manifest and the room HDRI download beside the game file, not after it.
+- A practice round is created only when the room is complete, because its clock starts with the room; the
+  button shows the progress. A room with friends needs only the game file: people meet in the lobby
+  while the models arrive.
+- The practice button is there before the server has answered about bots, and goes if it says no.
+- The models stay separate files. Their number does not hold up the menu, and packing them would make a
+  change to one model a new download of all of them.
+
+## D11. Shared materials
+
+The manifest may list `materials` beside `assets`: a key with a `base` picture and, optionally, `normal` and
+`orm`. A GLB asks for one with a material called `nooks/<key>` that has only factors. The keys are read from
+the file before its import, because an imported model is drawn at once; the textures load once, with the
+first model that needs them, and then every model uses the same material, also after another model goes. Paint
+colours and baked occlusion come from vertex colours, so one material serves many colours. A model with a
+lightmap gets its own material over the same textures. When the key is unknown or one of its files does not
+come, the model keeps the flat material from its GLB.
