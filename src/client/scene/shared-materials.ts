@@ -70,6 +70,8 @@ export class SharedMaterials {
   apply(meshes: readonly AbstractMesh[], copy = false): void {
     const swaps = new Map<PBRMaterial, PBRMaterial>();
     for (const m of meshes) {
+      // An instance has no material of its own: it reads its source mesh's.
+      if (m.isAnInstance) continue;
       const flat = m.material;
       if (!(flat instanceof PBRMaterial) || !flat.name.startsWith(PREFIX)) continue;
       const key = flat.name.slice(PREFIX.length);
@@ -77,8 +79,10 @@ export class SharedMaterials {
       if (!pictures) continue;
       let to = swaps.get(flat);
       if (!to) {
-        to = copy ? this.make(flat, key, pictures) : (this.made.get(key) ?? this.make(flat, key, pictures));
-        if (!copy) this.made.set(key, to);
+        // Without an ORM texture the file's own factors stay, so each pair of them is a material of its own.
+        const variant = pictures.orm ? key : `${key} ${flat.metallic} ${flat.roughness}`;
+        to = (copy ? undefined : this.made.get(variant)) ?? this.make(flat, key, pictures);
+        if (!copy) this.made.set(variant, to);
         swaps.set(flat, to);
       }
       m.material = to;
@@ -117,7 +121,7 @@ export class SharedMaterials {
   disposeModel(root: TransformNode): void {
     const own = new Set<PBRMaterial>();
     for (const m of root.getChildMeshes(false)) {
-      if (!(m.material instanceof PBRMaterial) || !m.material.name.startsWith(PREFIX)) continue;
+      if (m.isAnInstance || !(m.material instanceof PBRMaterial) || !m.material.name.startsWith(PREFIX)) continue;
       const pictures = this.pictures.get(m.material.name.slice(PREFIX.length));
       if (!pictures) continue;
       if (![...this.made.values()].includes(m.material)) own.add(m.material);

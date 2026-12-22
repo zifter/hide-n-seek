@@ -8,18 +8,21 @@ import { LoadAssetContainerAsync } from "../../src/client/scene/gltf";
 import { applyLightmap } from "../../src/client/scene/lightmap";
 import { materialKeys, SharedMaterials } from "../../src/client/scene/shared-materials";
 
-/** One triangle per material name, all under one node pair, with a second UV set. */
+/** One triangle per material name with a second UV set, on `nodes` nodes that share the mesh. */
 function glb(...names: string[]): Uint8Array {
+  return file(names);
+}
+function file(names: string[], { nodes = 1, roughness = 0.6 } = {}): Uint8Array {
   const floats = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]);
   const view = (byteOffset: number, byteLength: number) => ({ buffer: 0, byteOffset, byteLength });
   const accessor = (bufferView: number, type: string) => ({ bufferView, componentType: 5126, count: 3, type, ...(bufferView ? {} : { min: [0, 0, 0], max: [1, 1, 0] }) });
   const doc = {
     asset: { version: "2.0" },
     scene: 0,
-    scenes: [{ nodes: [0] }],
-    nodes: [{ name: "stool", mesh: 0 }],
+    scenes: [{ nodes: Array.from({ length: nodes }, (_, i) => i) }],
+    nodes: Array.from({ length: nodes }, (_, i) => ({ name: `stool${i}`, mesh: 0 })),
     meshes: [{ name: "stool", primitives: names.map((_, material) => ({ attributes: { POSITION: 0, NORMAL: 1, TEXCOORD_0: 2, TEXCOORD_1: 2 }, material })) }],
-    materials: names.map((name) => ({ name, pbrMetallicRoughness: { baseColorFactor: [0.5, 0.4, 0.3, 1], metallicFactor: 0, roughnessFactor: 0.6 } })),
+    materials: names.map((name) => ({ name, pbrMetallicRoughness: { baseColorFactor: [0.5, 0.4, 0.3, 1], metallicFactor: 0, roughnessFactor: roughness } })),
     buffers: [{ byteLength: 96 }],
     bufferViews: [view(0, 36), view(36, 36), view(72, 24)],
     accessors: [accessor(0, "VEC3"), accessor(1, "VEC3"), accessor(2, "VEC2")],
@@ -96,6 +99,26 @@ describe("shared materials", () => {
     const [paint] = materials(await load(glb("nooks/paint")));
     expect(paint!.albedoTexture).toBeTruthy();
     expect([paint!.metallic, paint!.roughness]).toEqual([0, 0.6]);
+  });
+
+  it("does not let the first file decide the factors of the others", async () => {
+    const [shiny] = materials(await load(file(["nooks/paint"], { roughness: 0.2 })));
+    const [matte] = materials(await load(file(["nooks/paint"], { roughness: 0.9 })));
+    const [again] = materials(await load(file(["nooks/paint"], { roughness: 0.2 })));
+    expect([shiny!.roughness, matte!.roughness]).toEqual([0.2, 0.9]);
+    expect(again).toBe(shiny);
+    expect(matte!.albedoTexture).toBe(shiny!.albedoTexture);
+  });
+
+  it("keeps the shared material when a file draws one mesh twice", async () => {
+    const twice = await load(file(["nooks/oak"], { nodes: 2 }));
+    expect(twice.filter((m) => m.isAnInstance)).toHaveLength(1);
+    const [oak, sameOak] = materials(twice);
+    expect(sameOak).toBe(oak);
+    expect(oak!.albedoTexture).toBeTruthy();
+    expect(scene.materials).toContain(oak);
+    shared.disposeModel(twice[0]!);
+    expect(scene.materials).toContain(oak);
   });
 
   it("leaves the flat material when the key or a file is missing", async () => {
