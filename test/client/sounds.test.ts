@@ -54,6 +54,14 @@ describe("round sounds", () => {
     s.body("m", "mouse", [3, 0, 1], 3, false);
     expect(count("stepMouse")).toBe(0);
   });
+  it("an object slides without a sound and lands with a knock", () => {
+    const { s, played } = make();
+    for (let i = 0; i <= 60; i++) s.body("m", "object", [0, 0, i * 0.02], 1.2, false);
+    expect(played).toHaveLength(0);
+    s.body("m", "object", [0, 0.3, 1.2], 2, true);
+    s.body("m", "object", [0, 0, 1.3], 2, false);
+    expect(played.map((p) => p.name)).toEqual(["jump", "thud"]);
+  });
   it("ticks once a second in the last 5 s of hiding and the last 10 s of seeking", () => {
     const { s, count, played } = make();
     for (let t = 30; t >= 0; t--) for (let f = 0; f < 3; f++) s.countdown("hiding", "hider", t);
@@ -111,5 +119,22 @@ describe("the catch puff", () => {
     expect(scene.meshes.length).toBe(built);
     fx.dispose();
     expect(scene.meshes).toHaveLength(0);
+  });
+
+  it("opens around a caught mouse and leaves it to see, but covers a change of shape", () => {
+    const scene = new Scene(new NullEngine());
+    const fx = createEffects(scene);
+    for (const cover of [false, true]) {
+      fx.poof([0, 0, 0], Color3.Red(), cover);
+      let nearest = 9;
+      for (let ms = 0; ms < POOF_MS - 20; ms += 20) {
+        for (const m of scene.meshes) if (m.isEnabled() && m.material!.name === "fx-dust" && m.scaling.x > 0.01) nearest = Math.min(nearest, Math.hypot(m.position.x, m.position.z) - m.scaling.x);
+        fx.update(0.02);
+      }
+      fx.clear();
+      if (cover) expect(nearest).toBeLessThan(0.02);
+      else expect(nearest).toBeGreaterThan(0.08);
+    }
+    fx.dispose();
   });
 });

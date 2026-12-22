@@ -1,6 +1,8 @@
 // Player input in one shape for every device (spec player-controls): a move vector relative to the
 // view, look deltas, and the action buttons. Desktop: WASD or arrows, the mouse with pointer lock,
-// Space, E or the left button, Q for the disguise. Touch controls write into the same state (rebuild-on-babylon 7.1).
+// Space, E or the left button, Q for the disguise, the wheel or Z and C to turn it. Touch controls write into the same state (rebuild-on-babylon 7.1).
+
+import { DISGUISE } from "../../shared/constants";
 
 export interface InputState {
   /** Strafe (right +) and forward (+) in -1..1. */
@@ -14,18 +16,23 @@ export interface InputState {
   action: boolean;
   /** Turn into the object nearby, or back (a mouse). */
   mask: boolean;
+  /** Turning the object I look like: held (right +), -1..1, and by the wheel since the last frame, radians. */
+  turn: number;
+  turnBy: number;
   /** Held (ghost flight). */
   up: boolean;
   down: boolean;
 }
 
-export const emptyInput = (): InputState => ({ moveX: 0, moveZ: 0, lookYaw: 0, lookPitch: 0, jump: false, action: false, mask: false, up: false, down: false });
+export const emptyInput = (): InputState => ({ moveX: 0, moveZ: 0, lookYaw: 0, lookPitch: 0, jump: false, action: false, mask: false, turn: 0, turnBy: 0, up: false, down: false });
 
 export interface InputSource {
   /** Returns the state for this frame and clears the one-shot parts. */
   read(): InputState;
   /** Forgets held keys and pending presses (phase or role changes, pause). */
   reset(): void;
+  /** Forgets clicks and presses that have not acted yet, one still held down too; held movement and looking go on. */
+  dropPresses(): void;
   dispose(): void;
 }
 
@@ -58,6 +65,12 @@ const CLICK_SLOP_PX = 5;
 /** Radians per pixel of mouse movement at sensitivity 1. */
 export const MOUSE_RAD_PER_PX = 0.0024;
 
+/** Wheel movement in notches of a common mouse; a trackpad gives small parts of one, a fast spin at most three. */
+export function wheelNotches(e: Pick<WheelEvent, "deltaX" | "deltaY" | "deltaMode">): number {
+  const d = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+  return Math.max(-3, Math.min(3, d / (e.deltaMode === 1 ? 3 : e.deltaMode === 2 ? 1 : 100)));
+}
+
 export class DesktopInput implements InputSource {
   private keys = new Set<string>();
   private yaw = 0;
@@ -65,6 +78,7 @@ export class DesktopInput implements InputSource {
   private jump = false;
   private action = false;
   private mask = false;
+  private turnBy = 0;
   private refused = false;
   private lockedAt = -Infinity;
   /** The mouse button held on the game view without a lock: moving it turns the view. */
@@ -76,8 +90,8 @@ export class DesktopInput implements InputSource {
     public sensitivity = 1,
     public invertY = false,
   ) {
-    const on = <K extends keyof WindowEventMap>(t: EventTarget, type: K, f: (e: WindowEventMap[K]) => void) => {
-      t.addEventListener(type, f as EventListener);
+    const on = <K extends keyof WindowEventMap>(t: EventTarget, type: K, f: (e: WindowEventMap[K]) => void, options?: AddEventListenerOptions) => {
+      t.addEventListener(type, f as EventListener, options);
       this.off.push(() => t.removeEventListener(type, f as EventListener));
     };
     on(window, "keydown", (e) => {
@@ -107,6 +121,17 @@ export class DesktopInput implements InputSource {
       }
       if (e.button === 0) this.action = true;
     });
+    on(
+      canvas,
+      "wheel",
+      (e) => {
+        // Pinch and Ctrl zoom the page as anywhere else.
+        if (e.ctrlKey) return;
+        e.preventDefault();
+        this.turnBy += wheelNotches(e) * DISGUISE.turnNotch;
+      },
+      { passive: false },
+    );
     on(window, "mousemove", (e) => {
       if (document.pointerLockElement !== canvas) return;
       // The lock may arrive while the button is down: that press is still a drag, not a click.
@@ -164,16 +189,22 @@ export class DesktopInput implements InputSource {
     const x = (k("KeyD") || k("ArrowRight") ? 1 : 0) - (k("KeyA") || k("ArrowLeft") ? 1 : 0);
     const z = (k("KeyW") || k("ArrowUp") ? 1 : 0) - (k("KeyS") || k("ArrowDown") ? 1 : 0);
     const len = Math.hypot(x, z) || 1;
-    const s: InputState = { moveX: x / len, moveZ: z / len, lookYaw: this.yaw, lookPitch: this.pitch, jump: this.jump, action: this.action, mask: this.mask, up: k("Space"), down: k("ShiftLeft") || k("ShiftRight") };
-    this.yaw = this.pitch = 0;
+    const s: InputState = { moveX: x / len, moveZ: z / len, lookYaw: this.yaw, lookPitch: this.pitch, jump: this.jump, action: this.action, mask: this.mask, turn: (k("KeyC") ? 1 : 0) - (k("KeyZ") ? 1 : 0), turnBy: this.turnBy, up: k("Space"), down: k("ShiftLeft") || k("ShiftRight") };
+    this.yaw = this.pitch = this.turnBy = 0;
     this.jump = this.action = this.mask = false;
     return s;
+  }
+
+  dropPresses(): void {
+    this.jump = this.action = this.mask = false;
+    // A button that is down now goes on turning the view, but its release is no click.
+    if (this.drag) this.drag.travel = Infinity;
   }
 
   reset(): void {
     this.keys.clear();
     this.drag = null;
-    this.yaw = this.pitch = 0;
+    this.yaw = this.pitch = this.turnBy = 0;
     this.jump = this.action = this.mask = false;
   }
 
@@ -197,12 +228,17 @@ export class MergedInput implements InputSource {
       out.jump ||= s.jump;
       out.action ||= s.action;
       out.mask ||= s.mask;
+      out.turn = Math.max(-1, Math.min(1, out.turn + s.turn));
+      out.turnBy += s.turnBy;
       out.up ||= s.up;
       out.down ||= s.down;
     }
     const len = Math.hypot(out.moveX, out.moveZ);
     if (len > 1) (out.moveX /= len), (out.moveZ /= len);
     return out;
+  }
+  dropPresses(): void {
+    for (const s of this.sources) s.dropPresses();
   }
   reset(): void {
     for (const s of this.sources) s.reset();

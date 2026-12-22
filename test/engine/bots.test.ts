@@ -1,13 +1,13 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
-import { BOT_LEVEL, ROOM, ROUND } from "../../src/shared/constants";
+import { BODY, BOT_LEVEL, MOVE, ROOM, ROUND } from "../../src/shared/constants";
 import type { Vec3 } from "../../src/shared/geom";
 import { FLAT } from "../../src/shared/maps/flat";
 import { BotDriver } from "../../src/worker/bots/driver";
 import { MouseBrain, rng, SeekerBrain } from "../../src/worker/bots/brain";
 import { objectOnScreen, onScreen, Sight, tailInView } from "../../src/worker/bots/perceive";
 import type { Percept } from "../../src/worker/bots/types";
-import type { Body } from "../../src/shared/physics";
+import { step, type Body } from "../../src/shared/physics";
 import type { RoomEngine } from "../../src/worker/engine";
 import { join, newRoom, T0 } from "./helpers";
 
@@ -121,7 +121,7 @@ describe("bots in a room", () => {
 
 describe("bots and disguises (spec bot-players)", () => {
   const box = (p: Vec3) => ({ min: [p[0] - 0.06, p[1], p[2] - 0.06] as Vec3, max: [p[0] + 0.06, p[1] + 0.13, p[2] + 0.06] as Vec3 });
-  const thing = (id: string, pos: Vec3, wobble: number | null = null, tail: Vec3 | null = null) => ({ id, pos, box: box(pos), wobble, tail });
+  const thing = (id: string, pos: Vec3, wobble: number | null = null, tail: Vec3 | null = null) => ({ id, pos, yaw: 0, box: box(pos), wobble, tail });
   const body = (pos: Vec3): Body => ({ pos: [...pos] as Vec3, vy: 0, onGround: true });
 
   it("a disguised mouse is observed exactly like a real object", () => {
@@ -146,7 +146,7 @@ describe("bots and disguises (spec bot-players)", () => {
     expect(objects.some(isMine)).toBe(true);
     expect(objects.some((o) => !isMine(o))).toBe(true);
     // The same fields as the real ones, and nothing that names a player.
-    for (const o of objects) expect(Object.keys(o).sort()).toEqual(["box", "pos", "tail", "track", "wobble"]);
+    for (const o of objects) expect(Object.keys(o).sort()).toEqual(["box", "pos", "tail", "track", "wobble", "yaw"]);
     expect(JSON.stringify(seen)).not.toContain(`"${me.id}"`);
   });
 
@@ -160,7 +160,7 @@ describe("bots and disguises (spec bot-players)", () => {
     const [front, back] = e.hidersInPlay();
     cat.pos = [8.5, 0, 3];
     cat.yaw = Math.PI;
-    const jar = (z: number, tail: number) => ({ slot: "floor-jar", seed: 1, tail, since: now, flying: false, z });
+    const jar = (z: number, tail: number) => ({ slot: "floor-jar", seed: 1, tail, turn: 0, since: now, z });
     back!.pos = [8.5, 0, 1];
     back!.mask = jar(1, 0);
     const look = (hidden: boolean) => {
@@ -197,14 +197,14 @@ describe("bots and disguises (spec bot-players)", () => {
   });
 
   /** The cat 1.2 m from an object that behaves as told; how many of 200 seeds swing at it. */
-  function swings(clue: (k: number) => Partial<{ wobble: number; tail: boolean; pos: Vec3 }>, ms: number): number {
+  function swings(clue: (k: number) => Partial<{ wobble: number; tail: boolean; pos: Vec3; yaw: number }>, ms: number): number {
     let n = 0;
     for (let seed = 1; seed <= 200; seed++) {
       const brain = new SeekerBrain(FLAT, rng(seed * 7919));
       const cat = body([5, 0, 8]);
       for (let k = 0; k * 50 < ms; k++) {
         const pos: Vec3 = clue(k).pos ?? [6.2, 0, 8];
-        const i = brain.think({ phase: "seeking", now: T0 + k * 50, self: { pos: cat.pos, yaw: Math.PI / 2, onGround: true }, seen: [], objects: [{ box: box(pos), track: 1, wobble: null, tail: false, ...clue(k), pos }], mask: { on: false, ready: false }, miceLeft: 1, difficulty: "normal" }, cat);
+        const i = brain.think({ phase: "seeking", now: T0 + k * 50, self: { pos: cat.pos, yaw: Math.PI / 2, onGround: true }, seen: [], objects: [{ yaw: 0, box: box(pos), track: 1, wobble: null, tail: false, ...clue(k), pos }], mask: { on: false, ready: false }, miceLeft: 1, difficulty: "normal" }, cat);
         if (i.swing) {
           n++;
           break;
@@ -228,6 +228,9 @@ describe("bots and disguises (spec bot-players)", () => {
     expect(tail).toBeGreaterThan(40);
     expect(tail).toBeLessThan(130);
     expect(swings((k) => ({ pos: [6.2, 0, k < 10 ? 8 : 8.1] }), 2000)).toBe(200);
+    // So is one that turns on the spot; facing any way it likes is no clue.
+    expect(swings((k) => ({ yaw: 2 + Math.max(0, k - 10) * 0.1 }), 2000)).toBe(200);
+    expect(swings(() => ({ yaw: 2 }), 5000)).toBe(0);
   });
   it("swings once at an object that is only an object, then leaves it", () => {
     const brain = new SeekerBrain(FLAT, rng(5));
@@ -235,9 +238,80 @@ describe("bots and disguises (spec bot-players)", () => {
     let n = 0;
     for (let k = 0; k < 200; k++) {
       const pos: Vec3 = [6.2, 0, k < 10 ? 8 : 8.1];
-      if (brain.think({ phase: "seeking", now: T0 + k * 50, self: { pos: cat.pos, yaw: Math.PI / 2, onGround: true }, seen: [], objects: [{ pos, box: box(pos), track: 1, wobble: null, tail: false }], mask: { on: false, ready: false }, miceLeft: 1, difficulty: "normal" }, cat).swing) n++;
+      if (brain.think({ phase: "seeking", now: T0 + k * 50, self: { pos: cat.pos, yaw: Math.PI / 2, onGround: true }, seen: [], objects: [{ pos, yaw: 0, box: box(pos), track: 1, wobble: null, tail: false }], mask: { on: false, ready: false }, miceLeft: 1, difficulty: "normal" }, cat).swing) n++;
     }
     expect(n).toBe(1);
+  });
+
+  it("an object that hops on after the swing is no object: the cat swings again", () => {
+    const brain = new SeekerBrain(FLAT, rng(5));
+    const cat = body([5, 0, 8]);
+    let n = 0;
+    for (let k = 0; k < 200; k++) {
+      // A hop every two seconds.
+      const pos: Vec3 = [6.2, k % 40 < 12 ? 0.3 : 0, 8];
+      if (brain.think({ phase: "seeking", now: T0 + k * 50, self: { pos: cat.pos, yaw: Math.PI / 2, onGround: true }, seen: [], objects: [{ pos, yaw: 0, box: box(pos), track: 1, wobble: null, tail: false }], mask: { on: false, ready: false }, miceLeft: 1, difficulty: "normal" }, cat).swing) n++;
+    }
+    expect(n).toBeGreaterThan(1);
+  });
+
+  /** A round with a person's disguised mouse at `at`; it hops once and the cat's percepts are kept. */
+  function knocks(at: Vec3, catAt: Vec3, disguised = true): Percept[] {
+    const e = newRoom({ role: "mouse", bots: 1, difficulty: "normal" });
+    const me = e.player(join(e, "c1", "Me", 1, T0, { ticket: "ticket" })!)!;
+    const start = T0 + ROUND.hidingMs;
+    e.advance(start);
+    const cat = e.seeker()!;
+    cat.pos = [...catAt];
+    me.pos = [...at];
+    me.groundY = at[1];
+    if (disguised) e.setMask(me, true, start);
+    expect(!!me.mask).toBe(disguised);
+    const seen: Percept[] = [];
+    const spy = vi.spyOn(SeekerBrain.prototype, "think").mockImplementation((p) => (seen.push(p), { vx: 0, vz: 0, jump: false, yaw: 0, swing: false }));
+    const d = new BotDriver();
+    for (let now = start; now < start + 1500; now += 50) {
+      me.air = now >= start + 500 && now < start + 1100;
+      d.tick(e, now);
+    }
+    spy.mockRestore();
+    return seen;
+  }
+
+  it("hears a disguised mouse take off and land from near, by the place only; not from afar", () => {
+    const near = knocks([3.4, 0, 2.6], [3.4, 0, 5]).flatMap((p) => p.knocks ?? []);
+    expect(near).toEqual([[3.4, 0, 2.6], [3.4, 0, 2.6]]);
+    expect(knocks([3.4, 0, 2.6], [12, 0, 8]).flatMap((p) => p.knocks ?? [])).toEqual([]);
+    // A plain mouse is no hopping object.
+    expect(knocks([3.4, 0, 2.6], [3.4, 0, 5], false).flatMap((p) => p.knocks ?? [])).toEqual([]);
+  });
+
+  it("goes to look where it heard a hop, and swings at the object that stands there", () => {
+    const at: Vec3 = [5.2, 0, 8];
+    let came = 0;
+    let swung = 0;
+    let without = 0;
+    for (let seed = 1; seed <= 20; seed++)
+      for (const loud of [true, false]) {
+        const brain = new SeekerBrain(FLAT, rng(seed * 7919));
+        let b = body([8.5, 0, 8]);
+        let yaw = Math.PI / 2;
+        let near = false;
+        let swing = false;
+        for (let k = 0; k < 160 && !swing; k++) {
+          const view = objectOnScreen(b.pos, yaw, thing("x", at), FLAT.boxes, "normal");
+          const i = brain.think({ phase: "seeking", now: T0 + k * 50, self: { pos: b.pos, yaw, onGround: true }, seen: [], objects: view ? [{ pos: at, yaw: 0, box: box(at), track: 1, wobble: null, tail: false }] : [], knocks: loud && k === 5 ? [at] : [], mask: { on: false, ready: false }, miceLeft: 1, difficulty: "normal" }, b);
+          yaw = i.yaw;
+          swing = i.swing;
+          for (let n = 0; n < 3; n++) b = step(b, { vx: i.vx, vz: i.vz, jump: false }, MOVE.dt, FLAT, BODY.cat);
+          near ||= Math.hypot(b.pos[0] - at[0], b.pos[2] - at[2]) < 2;
+        }
+        if (loud) (came += near ? 1 : 0), (swung += swing ? 1 : 0);
+        else without += swing ? 1 : 0;
+      }
+    expect(came).toBe(20);
+    expect(swung).toBeGreaterThan(17);
+    expect(without).toBe(0);
   });
 
   it("mouse bots use the disguise while seeking, hold still in it, and break no rule", () => {

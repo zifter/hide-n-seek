@@ -324,6 +324,90 @@
       "file": "furniture/step-stool.glb",
       "lodDistance": 6
     },
+    "house/linen-cupboard": {
+      "file": "furniture/linen-cupboard.glb",
+      "lodDistance": 6
+    },
+    "house/four-poster": {
+      "file": "furniture/four-poster.glb",
+      "lodDistance": 8
+    },
+    "house/nightstand": {
+      "file": "furniture/nightstand.glb",
+      "lodDistance": 6
+    },
+    "house/bed-chest": {
+      "file": "furniture/bed-chest.glb",
+      "lodDistance": 6
+    },
+    "house/screen": {
+      "file": "furniture/screen.glb",
+      "lodDistance": 6
+    },
+    "house/vanity": {
+      "file": "furniture/vanity.glb",
+      "lodDistance": 6
+    },
+    "house/pouf": {
+      "file": "furniture/pouf.glb",
+      "lodDistance": 6
+    },
+    "house/dollhouse": {
+      "file": "furniture/dollhouse.glb",
+      "lodDistance": 8
+    },
+    "house/block-castle": {
+      "file": "furniture/block-castle.glb",
+      "lodDistance": 6
+    },
+    "house/play-table": {
+      "file": "furniture/play-table.glb",
+      "lodDistance": 6
+    },
+    "house/toy-box": {
+      "file": "furniture/toy-box.glb",
+      "lodDistance": 6
+    },
+    "house/cot": {
+      "file": "furniture/cot.glb",
+      "lodDistance": 6
+    },
+    "house/bath": {
+      "file": "furniture/bath.glb",
+      "lodDistance": 6
+    },
+    "house/step-low": {
+      "file": "furniture/step-low.glb",
+      "lodDistance": 6
+    },
+    "house/washstand": {
+      "file": "furniture/washstand.glb",
+      "lodDistance": 6
+    },
+    "house/hamper": {
+      "file": "furniture/hamper.glb",
+      "lodDistance": 6
+    },
+    "house/towel-rack": {
+      "file": "furniture/towel-rack.glb",
+      "lodDistance": 6
+    },
+    "house/wc": {
+      "file": "furniture/wc.glb",
+      "lodDistance": 6
+    },
+    "house/globe": {
+      "file": "furniture/globe.glb",
+      "lodDistance": 6
+    },
+    "house/desk": {
+      "file": "furniture/desk.glb",
+      "lodDistance": 6
+    },
+    "house/book-steps": {
+      "file": "furniture/book-steps.glb",
+      "lodDistance": 6
+    },
     "house/floor-vault": {
       "file": "room/floor-vault.glb",
       "lightmap": "room/floor-vault-light.webp"

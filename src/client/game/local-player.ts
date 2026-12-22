@@ -27,8 +27,10 @@ export class LocalPlayer {
   pitch = 0.25;
   /** Movement frozen (the cat during hiding). */
   frozen = false;
-  /** A mouse looking like an object: slow, and it does not jump (spec hider-disguise). */
+  /** A mouse looking like an object: slow on the ground, a little faster in a jump (spec hider-disguise). */
   disguised = false;
+  /** Height of the ground it last stood on. */
+  private ground = 0;
   private acc = 0;
   /** A pressed jump waits this long for the ground, s; at least until the next fixed step. */
   private jumpWait = 0;
@@ -50,6 +52,7 @@ export class LocalPlayer {
   ) {
     this.body = { pos: [...spawn] as Vec3, vy: 0, onGround: true };
     this.prev = [...spawn] as Vec3;
+    this.ground = spawn[1];
     this.yaw = yaw;
     if (role === "cat") this.pitch = 0.1;
   }
@@ -58,11 +61,17 @@ export class LocalPlayer {
   teleport(pos: Vec3, yaw?: number): void {
     this.body = { pos: [...pos] as Vec3, vy: 0, onGround: this.role !== "ghost" };
     this.prev = [...pos] as Vec3;
+    this.ground = pos[1];
     if (yaw !== undefined) this.yaw = yaw;
     this.acc = 0;
     this.vel = [0, 0];
     this.jumpWait = 0;
     this.ledges = { before: 0, last: 0, drawn: 0 };
+  }
+
+  /** Forgets a jump that was pressed and has not begun. */
+  dropJump(): void {
+    this.jumpWait = 0;
   }
 
   setRole(role: LocalRole): void {
@@ -103,18 +112,20 @@ export class LocalPlayer {
       this.speed = Math.hypot(dirX, dirZ) * s;
       return;
     }
-    const speed = this.frozen ? 0 : this.role === "cat" ? MOVE.catSpeed : MOVE.mouseSpeed * (this.disguised ? DISGUISE.speedFactor : 1);
     const dims = this.role === "cat" ? BODY.cat : BODY.mouse;
     const was = this.body;
+    // A jump right after landing waits for the next update: the server has to hear of the ground first.
+    const jump = this.jumpWait > 0 && was.onGround && !this.frozen && this.landed === null;
+    if (was.onGround) this.ground = was.pos[1];
+    const slow = !this.disguised ? 1 : Math.abs(was.pos[1] - this.ground) < DISGUISE.airFrom ? DISGUISE.speedFactor : DISGUISE.airFactor;
+    const speed = this.frozen ? 0 : this.role === "cat" ? MOVE.catSpeed : MOVE.mouseSpeed * slow;
     const vx = dirX * speed;
     const vz = dirZ * speed;
     this.accelerate(vx, vz, !was.onGround ? ACCEL.air : vx || vz ? ACCEL.start : ACCEL.stop);
     // Never over the limit of the moment: a disguise or the blackout slows the body at once.
     const v = Math.hypot(this.vel[0], this.vel[1]);
     if (v > speed) this.vel = [(this.vel[0] * speed) / v, (this.vel[1] * speed) / v];
-    // A jump right after landing waits for the next update: the server has to hear of the ground first.
-    const jump = this.jumpWait > 0 && was.onGround && !this.frozen && !this.disguised && this.landed === null;
-    if (jump || this.frozen || this.disguised) this.jumpWait = 0;
+    if (jump || this.frozen) this.jumpWait = 0;
     this.body = step(was, { vx: this.vel[0], vz: this.vel[1], jump }, MOVE.dt, map, dims);
     this.ledges.before += this.ledges.last;
     this.ledges.last = this.body.onGround && was.onGround ? this.body.pos[1] - was.pos[1] : 0;

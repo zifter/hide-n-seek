@@ -58,7 +58,7 @@ export function startSession(over: Partial<SessionContext> = {}): Harness {
     loadMap: () => Promise.resolve(true),
     showMap: () => true,
     root,
-    input: { read: () => emptyInput(), reset: () => undefined, dispose: () => undefined } as unknown as SessionContext["input"],
+    input: { read: () => emptyInput(), dropPresses: () => undefined, reset: () => undefined, dispose: () => undefined } as unknown as SessionContext["input"],
     mouseLook: () => "locked",
     lockMouse: () => undefined,
     cue: (name) => void cues.push(name),

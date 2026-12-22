@@ -4,7 +4,7 @@ import type { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { Scene } from "@babylonjs/core/scene";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Avatar } from "../../src/client/scene/avatar";
-import { createPropModels, DisguiseView, type PropModels } from "../../src/client/scene/disguise";
+import { createPropModels, DisguiseView, Hop, type PropModels } from "../../src/client/scene/disguise";
 import type { Manifest } from "../../src/client/scene/assets";
 import { DISGUISE, PROP_KINDS } from "../../src/shared/constants";
 import { propSources } from "../../src/shared/disguise";
@@ -23,10 +23,10 @@ describe("disguise models", () => {
     const kinds = new Map([...propSources(FLAT)].map(([slot, s]) => [s.kind, slot]));
     expect([...kinds.keys()].sort()).toEqual([...PROP_KINDS].sort());
     // Warm up what is made once (the tail's material).
-    models.create({ slot: "floor-mug", seed: 1, tail: 0 }).dispose();
+    models.create({ slot: "floor-mug", seed: 1, tail: 0, turn: 0 }).dispose();
     const before = [scene.meshes.length, scene.materials.length, scene.textures.length, scene.transformNodes.length];
     for (const slot of kinds.values()) {
-      const m = models.create({ slot, seed: 1, tail: 0 });
+      const m = models.create({ slot, seed: 1, tail: 0, turn: 0 });
       expect(scene.meshes.some((x) => x.name === "disguise-box"), slot).toBe(false);
       const fresh = scene.materials.slice(before[1]) as PBRMaterial[];
       expect(fresh.length, slot).toBeGreaterThan(0);
@@ -46,8 +46,8 @@ describe("an object seen before its model is here", () => {
     const models = createPropModels(scene, FLAT, manifest);
     const loading = models.preload();
     const boxes = () => scene.meshes.filter((x) => x.name === "disguise-box").length;
-    const m = models.create({ slot: "floor-mug", seed: 1, tail: 0 });
-    const gone = models.create({ slot: "floor-mug", seed: 2, tail: 0 });
+    const m = models.create({ slot: "floor-mug", seed: 1, tail: 0, turn: 0 });
+    const gone = models.create({ slot: "floor-mug", seed: 2, tail: 0, turn: 0 });
     gone.dispose();
     expect(boxes()).toBe(1);
     go();
@@ -59,17 +59,44 @@ describe("an object seen before its model is here", () => {
   });
 });
 
+describe("the life in a hop", () => {
+  it("leans back going up and forward coming down, squashes on landing, and is at rest before and after", () => {
+    const hop = new Hop();
+    const poses: { t: number; air: boolean; stretch: number; lean: number }[] = [];
+    for (let i = 0; i <= 90; i++) {
+      const t = i / 60;
+      const f = t - 0.2;
+      const y = f > 0 ? Math.max(0, 4.6 * f - 7.5 * f * f) : 0;
+      const { stretch, lean } = hop.update([t * 2, y, 0], y > 0, t);
+      poses.push({ t, air: y > 0, stretch, lean });
+    }
+    const flight = poses.filter((p) => p.air);
+    expect(Math.min(...flight.map((p) => p.lean))).toBeLessThan(-0.05);
+    expect(Math.max(...flight.map((p) => p.lean))).toBeGreaterThan(0.05);
+    expect(Math.max(...flight.map((p) => p.stretch))).toBeGreaterThan(1.04);
+    expect(Math.min(...poses.filter((p) => !p.air).map((p) => p.stretch))).toBeLessThan(0.92);
+    for (const p of [poses[5]!, poses.at(-1)!]) {
+      expect(p.stretch).toBeCloseTo(1, 3);
+      expect(p.lean).toBeCloseTo(0, 2);
+    }
+    // Going up a ledge or being put elsewhere is no hop.
+    const still = new Hop();
+    still.update([0, 0, 0], false, 0);
+    expect(still.update([0, 0.12, 0], false, 0.016).stretch).toBe(1);
+  });
+});
+
 describe("the change of shape", () => {
   function setup(clips: boolean) {
     let t = 0;
     const log: string[] = [];
     const shape = { size: 1, opacity: 1 };
     const model = { size: 1, alive: false };
-    const models = { create: () => ((model.alive = true), { setPose() {}, setVisible() {}, setSize: (k: number) => void (model.size = k), dispose: () => void (model.alive = false) }) } as unknown as PropModels;
+    const models = { create: () => ((model.alive = true), { setPose() {}, setHop() {}, setVisible() {}, setSize: (k: number) => void (model.size = k), dispose: () => void (model.alive = false) }) } as unknown as PropModels;
     const avatar = { setShape: (size: number, opacity: number) => Object.assign(shape, { size, opacity }), change: (on: boolean) => clips && (log.push(on ? "transform" : "revert"), true) } as unknown as Avatar;
     const v = new DisguiseView(models, avatar, (_p, on) => log.push(on ? "on" : "off"), () => t);
     const pos: Vec3 = [0, 0, 0];
-    const step = (at: number, on: boolean, outline = 0, visible = true) => ((t = at), v.update({ prop: on ? { slot: "floor-mug", seed: 1, tail: 0 } : null, pos, now: at, visible, outline }));
+    const step = (at: number, on: boolean, outline = 0, visible = true) => ((t = at), v.update({ prop: on ? { slot: "floor-mug", seed: 1, tail: 0, turn: 0 } : null, pos, air: false, now: at, visible, outline }));
     return { step, log, shape, model };
   }
 

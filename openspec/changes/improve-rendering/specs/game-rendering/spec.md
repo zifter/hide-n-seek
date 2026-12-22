@@ -110,3 +110,15 @@ in its own plain colours.
 
 - **WHEN** a texture of a shared material cannot be downloaded
 - **THEN** the models that name it appear in their plain colours and the rest of the room is unchanged
+
+### Requirement: Draw calls in the house
+The game SHALL draw only the rooms that can be seen from the camera, and SHALL NOT leave out anything that can
+be seen. A view of the house on Low SHALL stay within 150 draw calls with furniture, without characters.
+
+#### Scenario: Boiler room
+- **WHEN** a player stands in the boiler room of the largest cellar variant and looks around
+- **THEN** the closed rooms above are not drawn and the view needs at most 150 draw calls
+
+#### Scenario: Through a doorway
+- **WHEN** a player walks up to a doorway
+- **THEN** the next room is there from the first moment any of it can be seen

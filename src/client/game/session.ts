@@ -4,7 +4,7 @@
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Matrix, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { BODY, MOVE, NET, PALETTE } from "../../shared/constants";
-import { disguisedCollision, nearestSource, type PropBody } from "../../shared/disguise";
+import { disguisedCollision, nearestSource, turnToward, type PropBody } from "../../shared/disguise";
 import type { Collision, Vec3 } from "../../shared/geom";
 import { lineOfSight } from "../../shared/los";
 import { bodyBlocked } from "../../shared/physics";
@@ -37,6 +37,7 @@ import { CATCH_MOMENT, CATCH_MOMENT_MS, replayView, shotAt, ShotRecorder, type S
 import { INTERP_DELAY_MS, swingDue, Track } from "./interp";
 import { LocalPlayer, type LocalRole } from "./local-player";
 import { RoundSounds } from "./sounds";
+import { Turner } from "./turner";
 
 export interface SessionContext {
   stage: Stage;
@@ -111,6 +112,8 @@ export class GameSession {
   /** My disguise and charges, from the server (a mouse in play). */
   private mask: MaskState | null = null;
   /** A change asked for and not answered yet, by server time; the object it should give. */
+  /** The angle of the object I look like. */
+  private readonly turner = new Turner();
   private maskAsked: { at: number; slot: string | null } | null = null;
   private maskNext: { at: number; next: MaskHud["next"] } | null = null;
   private maskError: { code: MaskError; until: number } | null = null;
@@ -131,7 +134,7 @@ export class GameSession {
   private newcomer = false;
   private stopResults: (() => void) | null = null;
   private feed: { text: string; until: number }[] = [];
-  private lastSent = { at: 0, pos: [0, 0, 0] as Vec3, yaw: 0 };
+  private lastSent = { at: 0, pos: [0, 0, 0] as Vec3, yaw: 0, turn: 0 };
   private forceUpload = false;
   private nextSwingAt = 0;
   private copied = false;
@@ -318,10 +321,13 @@ export class GameSession {
         return;
       }
       case "correct":
+        if (m.turn !== undefined) this.turner.set(m.turn);
         this.pendingPose = { pos: m.pos, ...(m.yaw !== undefined ? { yaw: m.yaw } : {}) };
         this.applyPose();
         return;
       case "mask":
+        // A new object starts as the server says; after that the angle is mine to turn.
+        if (m.mask.prop && m.mask.prop.seed !== this.mask?.prop?.seed) this.turner.set(m.mask.prop.turn);
         this.mask = m.mask;
         this.maskAsked = null;
         this.maskNext = null;
@@ -368,7 +374,7 @@ export class GameSession {
     if (!this.local || !this.pendingPose) return;
     this.local.teleport(this.pendingPose.pos, this.pendingPose.yaw);
     this.rig.reset();
-    this.lastSent = { at: 0, pos: [...this.pendingPose.pos] as Vec3, yaw: this.pendingPose.yaw ?? this.local.yaw };
+    this.lastSent = { at: 0, pos: [...this.pendingPose.pos] as Vec3, yaw: this.pendingPose.yaw ?? this.local.yaw, turn: this.turner.turn };
     this.pendingPose = null;
     this.poseKnown = true;
   }
@@ -445,8 +451,10 @@ export class GameSession {
       if (prevPhase === "hiding" && phase === "seeking") {
         this.moments.seek(role === "seeker" ? "seeker" : role === "hider" ? "hider" : "other");
         this.ctx.cue("go");
-        // Held controls do not carry over into seeking (spec game-ui).
-        this.ctx.input.reset();
+        // Held movement goes on: a mouse on the run does not stop, a cat ready to go goes. A click
+        // or a jump pressed before is dropped (spec game-ui).
+        this.ctx.input.dropPresses();
+        this.local?.dropJump();
       }
       if (this.local) this.local.frozen = role === "seeker" && phase === "hiding";
       this.leaveResults();
@@ -686,7 +694,7 @@ export class GameSession {
 
   private disguiseOf(avatar: Avatar): DisguiseView {
     return new DisguiseView(this.ctx.world.props, avatar, (pos) => {
-      this.effects.poof(pos, MASK_SPARKS);
+      this.effects.poof(pos, MASK_SPARKS, true);
       this.sounds.at("mask", pos);
     });
   }
@@ -786,7 +794,8 @@ export class GameSession {
       this.ctx.touchControls?.setRole("none", false);
       this.playMoment(this.moment);
       // Still a mouse on screen: the ghost's panel comes with the ghost view.
-      if (this.moment && room && this.inRound()) this.drawHud(room, "hider", this.clock.now());
+      if (this.moment && room && this.inRound() && !this.lastCatch) this.drawHud(room, "hider", this.clock.now(), true);
+      else if (this.moment) this.hideHud();
       return;
     }
     const portraitNow = this.ctx.touch && innerHeight > innerWidth;
@@ -806,7 +815,7 @@ export class GameSession {
     this.effects.update(dt);
     if (!room || !this.inRound()) {
       this.fpNet?.update(dt);
-      this.hud.update(hudView({ room: room ?? emptyRoom(), role: "none", secondsLeft: 0, now, nextSwingAt: 0, feed: [], touch: this.ctx.touch, portrait: false, mouseLook: "locked" }));
+      this.hideHud();
       return;
     }
     const local = this.local;
@@ -817,7 +826,12 @@ export class GameSession {
       // as it accepts, and on the way back until it has let go.
       const slot = role === "hider" ? (this.mask?.prop?.slot ?? this.maskAsked?.slot ?? null) : null;
       local.disguised = slot !== null;
-      local.update(dt, input, slot === null ? map : this.disguisedMap(slot));
+      const prop = this.mask?.prop ?? null;
+      if (prop && slot) {
+        const me = { slot, pos: local.body.pos, turn: this.turner.turn };
+        this.turner.update(dt, input.turn, input.turnBy, (to) => turnToward(map, me, to, this.others()));
+      }
+      local.update(dt, input, slot === null ? map : this.disguisedMap(slot, prop ? this.turner.turn : 0));
       if (input.action && role === "seeker" && room.phase === "seeking" && now >= this.nextSwingAt) {
         this.send({ t: "swing", yaw: local.yaw });
         this.fpNet?.swing();
@@ -831,9 +845,9 @@ export class GameSession {
       this.myAvatar?.setVisible(this.rig.showsBody);
       // The server has to see every landing: the next jump may start before the next regular upload.
       if (local.landed !== null) this.forceUpload = true;
-      this.myDisguise?.update({ prop: this.mask?.prop ?? null, pos: p, now, visible: true, outline: 0 });
+      this.myDisguise?.update({ prop: prop && { ...prop, turn: this.turner.turn }, pos: p, air: !local.body.onGround, now, visible: true, outline: 0 });
       this.listen();
-      if (local.role !== "ghost") this.sounds.body(this.me, local.role, p, local.disguised ? 0 : local.speed, !local.body.onGround, true);
+      if (local.role !== "ghost") this.sounds.body(this.me, local.disguised ? "object" : local.role, p, local.speed, !local.body.onGround, true);
       this.upload(local, now);
     } else if (!local) {
       // Watching: follow the cat from above its shoulder.
@@ -864,10 +878,9 @@ export class GameSession {
       if (pose && visible) {
         r.avatar.setPose(pose.pos, pose.yaw, pose.speed, pose.air);
         // Ghosts float: only bodies in play have feet.
-        // An object slides without a sound.
-        if (room.players.find((p) => p.id === id)?.role !== "ghost") this.sounds.body(id, r.kind, pose.pos, pose.prop ? 0 : pose.speed, pose.air);
+        if (room.players.find((p) => p.id === id)?.role !== "ghost") this.sounds.body(id, pose.prop ? "object" : r.kind, pose.pos, pose.speed, pose.air);
       } else this.sounds.forget(id);
-      r.disguise?.update({ prop: pose?.prop ?? null, pos: pose?.pos ?? [0, 0, 0], now, visible, outline: ghostView || hiderView ? OUTLINE : 0 });
+      r.disguise?.update({ prop: pose?.prop ?? null, pos: pose?.pos ?? [0, 0, 0], air: pose?.air ?? false, now, visible, outline: ghostView || hiderView ? OUTLINE : 0 });
       // Mice know a disguised friend by name, but not through walls.
       const friend = hiderView && visible && !!pose?.prop && lineOfSight([eye.x, eye.y, eye.z], [pose.pos[0], pose.pos[1] + 0.3, pose.pos[2]], map.boxes);
       this.placeLabel(id, r, pose && visible && (ghostView || friend) ? pose.pos : null);
@@ -877,7 +890,11 @@ export class GameSession {
     this.drawHud(room, this.myRole(), now);
   }
 
-  private drawHud(room: RoomView, role: Role, now: number): void {
+  private hideHud(): void {
+    this.hud.update(hudView({ room: emptyRoom(), role: "none", secondsLeft: 0, now: this.clock.now(), nextSwingAt: 0, feed: [], touch: this.ctx.touch, portrait: false, mouseLook: "locked" }));
+  }
+
+  private drawHud(room: RoomView, role: Role, now: number, replay = false): void {
     const secondsLeft = room.deadline ? this.clock.secondsTo(room.deadline) : 0;
     const tnow = performance.now();
     const mask = this.maskHud(now, tnow);
@@ -897,8 +914,9 @@ export class GameSession {
         touch: this.ctx.touch,
         portrait: this.ctx.touch && innerHeight > innerWidth,
         mouseLook: this.ctx.mouseLook(),
-        newcomer: this.newcomer,
+        newcomer: this.newcomer && !replay,
         mask,
+        replay,
       }),
     );
   }
@@ -926,13 +944,13 @@ export class GameSession {
     const out: PropBody[] = [];
     for (const r of this.remotes.values()) {
       const s = r.track.latest();
-      if (s?.prop) out.push({ slot: s.prop.slot, pos: s.pos });
+      if (s?.prop) out.push({ slot: s.prop.slot, pos: s.pos, turn: s.prop.turn });
     }
     return out;
   }
 
-  private disguisedMap(slot: string): Collision {
-    return disguisedCollision(this.ctx.world.map, slot, this.others());
+  private disguisedMap(slot: string, turn = 0): Collision {
+    return disguisedCollision(this.ctx.world.map, { slot, turn }, this.others());
   }
 
   /** What a disguise at `pos` would give. */
@@ -995,11 +1013,12 @@ export class GameSession {
     if (role !== "seeker" && role !== "hider" && role !== "ghost") return;
     const pos = local.body.pos;
     const last = this.lastSent;
-    const moved = Math.hypot(pos[0] - last.pos[0], pos[1] - last.pos[1], pos[2] - last.pos[2]) > 1e-3 || Math.abs(local.yaw - last.yaw) > 0.01;
+    const turn = this.mask?.prop ? this.turner.turn : null;
+    const moved = Math.hypot(pos[0] - last.pos[0], pos[1] - last.pos[1], pos[2] - last.pos[2]) > 1e-3 || Math.abs(local.yaw - last.yaw) > 0.01 || (turn !== null && Math.abs(turn - last.turn) > 1e-3);
     if (!this.forceUpload && (!moved || now - last.at < MOVE.uploadIntervalMs)) return;
     this.forceUpload = false;
-    this.lastSent = { at: now, pos: [pos[0], pos[1], pos[2]], yaw: local.yaw };
-    this.send({ t: "move", pos: [pos[0], pos[1], pos[2]], yaw: local.yaw, air: !local.body.onGround });
+    this.lastSent = { at: now, pos: [pos[0], pos[1], pos[2]], yaw: local.yaw, turn: turn ?? 0 };
+    this.send({ t: "move", pos: [pos[0], pos[1], pos[2]], yaw: local.yaw, air: !local.body.onGround, ...(turn === null ? {} : { turn }) });
   }
 }
 

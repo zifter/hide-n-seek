@@ -42,6 +42,46 @@ describe("touch layer", () => {
     expect(paused).toBe(1);
   });
 
+  it("a thumb put down before the controls come steers from then on", () => {
+    const { t, ev } = layer();
+    t.setRole("seeker", true, false);
+    ev("pointerdown", 1, 100, 300);
+    ev("pointermove", 1, 100, 240);
+    ev("pointerdown", 2, 600, 200);
+    ev("pointermove", 2, 640, 200);
+    expect(t.read()).toMatchObject({ moveZ: 0, lookYaw: 0 });
+    t.setRole("seeker", true, true);
+    expect(t.read()).toMatchObject({ moveZ: 1, lookYaw: 0 });
+    expect(t.el.querySelector<HTMLElement>(".joy-knob")!.style.transform).toContain("-52");
+    ev("pointermove", 2, 650, 200);
+    expect(t.read().lookYaw).toBeGreaterThan(0);
+    ev("pointerup", 1, 100, 240);
+    expect(t.read().moveZ).toBe(0);
+  });
+
+  it("two turn buttons show only while I am an object, and turn while they are held", () => {
+    const { t, ev } = layer();
+    const [left, right] = ["Left", "Right"].map((s) => t.el.querySelector<HTMLButtonElement>(`.tbtn-turn${s}`)!) as [HTMLButtonElement, HTMLButtonElement];
+    expect([left.hidden, right.hidden]).toEqual([true, true]);
+    t.setMask(true, 1, true, 45);
+    t.setRole("hider", true, true);
+    expect([left.hidden, right.hidden]).toEqual([false, false]);
+    ev("pointerdown", 1, 700, 300, right);
+    expect([t.read().turn, t.read().turn]).toEqual([1, 1]);
+    // The other thumb still walks, and the view does not move.
+    ev("pointerdown", 2, 100, 300);
+    ev("pointermove", 2, 100, 240);
+    const s = t.read();
+    expect([s.turn, s.moveZ > 0, s.lookYaw]).toEqual([1, true, 0]);
+    ev("pointerup", 1, 700, 300, right);
+    expect(t.read().turn).toBe(0);
+    ev("pointerdown", 3, 650, 300, left);
+    expect(t.read().turn).toBe(-1);
+    t.setMask(false, 1, true, 0);
+    t.setRole("hider", true, true);
+    expect(left.hidden).toBe(true);
+  });
+
   it("keyboard activation jumps, and labels follow the language", () => {
     const { t } = layer();
     t.el.querySelector<HTMLButtonElement>(".tbtn-jump")!.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 }));

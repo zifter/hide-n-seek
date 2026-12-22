@@ -46,6 +46,11 @@ export async function createWorld(stage: Stage, map: MapDef, quality: Quality, f
   const shared = new SharedMaterials(stage.scene, manifest.materials);
   const view = createMapView(stage.scene, map, lighting, manifest, shared);
   const props = createPropModels(stage.scene, map, manifest, shared);
+  // After the frame's camera is placed and before anything is drawn.
+  const looking = stage.scene.onBeforeActiveMeshesEvaluationObservable.add(() => {
+    const { x, y, z } = stage.camera.position;
+    view.look([x, y, z], stage.scene.getTransformMatrix().m);
+  });
   let shown = map;
   let disposed = false;
   /** The shade of the map on screen and of the next one; the grid itself once it is ready. */
@@ -102,6 +107,7 @@ export async function createWorld(stage: Stage, map: MapDef, quality: Quality, f
     },
     dispose() {
       disposed = true;
+      stage.scene.onBeforeActiveMeshesEvaluationObservable.remove(looking);
       props.dispose();
       view.dispose();
       dust.dispose();
