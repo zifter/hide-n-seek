@@ -632,7 +632,7 @@ export class MouseBrain implements Brain {
     const cat = p.phase === "seeking" ? p.seen.find((o) => o.kind === "cat") : undefined;
     if (p.phase === "seeking" && (cat || this.calmFrom === null)) this.calmFrom = p.now;
     if (cat) this.catAt = { pos: cat.pos, at: p.now };
-    const scared = !!cat && (this.threatened(p, body, cat.pos, cat.yaw) || this.caughtOut(p, body, cat.pos, cat.yaw));
+    const scared = !!cat && !this.nearlyHome(p, body, cat.pos) && (this.threatened(p, body, cat.pos, cat.yaw) || this.caughtOut(p, body, cat.pos, cat.yaw));
     if (scared && p.now - this.fledAt > RETHINK_MS) this.flee(p, body, cat!.pos, work);
     // It needs its paws to run.
     if (p.cheese?.carrying && this.fleeing) return { ...STILL, yaw, drop: true };
@@ -678,9 +678,12 @@ export class MouseBrain implements Brain {
     if (!this.errand && !p.cheese?.carrying) return false;
     const d = flat(cat, body.pos);
     if (d > BOT_LEVEL[p.difficulty].fleeDistance + BOT_TUNING.errandCare) return false;
-    if (d > BOT_TUNING.tooClose && Math.abs(angleDiff(catYaw, yawTo(cat[0], cat[2], body.pos[0], body.pos[2]))) > 1) return false;
-    // Nearly there with a piece: it makes a run for the hole.
-    return !(p.cheese?.carrying && this.map.mouseHoles.some((h) => flat(h.pos, body.pos) < d * 0.5));
+    return d <= BOT_TUNING.tooClose || Math.abs(angleDiff(catYaw, yawTo(cat[0], cat[2], body.pos[0], body.pos[2]))) <= 1;
+  }
+
+  /** Nearly there with a piece: whatever the cat does, it makes a run for the hole. */
+  private nearlyHome(p: Percept, body: Body, cat: Vec3): boolean {
+    return !!p.cheese?.carrying && this.map.mouseHoles.some((h) => apart(h.pos, body.pos) < flat(cat, body.pos) * 0.5);
   }
 
   /** The cheese run: what to do now, or null to stay with hiding. */

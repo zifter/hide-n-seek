@@ -554,6 +554,8 @@ export class RoomEngine {
     p.graceUntil = now + ROOM.graceMs;
     this.drop(p, now);
     if (!p.bot) this.state.lastDisconnectAt = now;
+    // With nobody here the bots stand still, and so do their paws.
+    if (!this.connectedHumans().length) for (const b of this.bots()) b.take = null;
     this.dirty = true;
     this.sendRoom(now);
     this.startIfLoaded(now);

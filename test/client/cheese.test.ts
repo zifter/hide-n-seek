@@ -238,6 +238,35 @@ describe("cheese in a session", () => {
     expect(me.pos).toEqual(local.body.pos);
   });
 
+  it.each(["welcome", "resync"] as const)("a take does not outlive the connection (%s)", (kind) => {
+    const { e, me, press, run } = heist();
+    press.take = true;
+    run(500);
+    expect(me.take).not.toBeNull();
+    me.take = null;
+    // The key stays down: it is a new take, from the start.
+    h!.receive(kind === "resync" ? { t: "resync" } : { t: "welcome", you: me.id, token: "t", now: Date.now(), room: e.view(), states: e.statesFor(me) });
+    h!.receive({ t: "cheese", cheese: e.cheeseFor(me) });
+    vi.advanceTimersByTime(16);
+    h!.frame();
+    expect(h!.socket.sent).toContainEqual({ t: "take", piece: "c1" });
+    for (let i = 0; i < 50; i++) {
+      vi.advanceTimersByTime(16);
+      h!.frame();
+      expect(h!.session["local"]!.carrying).toBe(false);
+    }
+  });
+
+  it("a disguised mouse beside a piece still sees where it is", () => {
+    const { run } = heist();
+    run(50);
+    expect(marks("cheese")).toHaveLength(2);
+    h!.receive({ t: "mask", mask: { charges: 0, nextAt: null, prop: { slot: "floor-jar", seed: 5, tail: 0, turn: 0 }, since: Date.now() } });
+    vi.advanceTimersByTime(16);
+    h!.frame();
+    expect(marks("cheese")).toHaveLength(3);
+  });
+
   it("everyone hears of a delivery, only the mice of a take, and the cat is warned before the last piece", () => {
     const { e, friend, run } = heist("seeker");
     const take = (i: number) => Object.assign(e.state.cheese[i]!, { state: "carried", carrier: friend.id });

@@ -6,7 +6,7 @@ import type { Vec3 } from "../../src/shared/geom";
 import { lineOfSight } from "../../src/shared/los";
 import { FLAT } from "../../src/shared/maps/flat";
 import type { Body } from "../../src/shared/physics";
-import { angleDiff, rng, SeekerBrain } from "../../src/worker/bots/brain";
+import { angleDiff, MouseBrain, rng, SeekerBrain } from "../../src/worker/bots/brain";
 import { BotDriver } from "../../src/worker/bots/driver";
 import type { CheesePercept, Percept } from "../../src/worker/bots/types";
 import type { RoomEngine } from "../../src/worker/engine";
@@ -61,6 +61,31 @@ describe("mouse bots and the cheese", () => {
       if (first) expect(first - SEEK).toBeGreaterThan(BOT_LEVEL.hard.cheeseCalmMs);
     }
     expect(delivered).toBeGreaterThan(0);
+  });
+
+  it("nearly at a hole it runs for it, with the cat right there; farther off it lets go", () => {
+    const drops = (x: number, catX: number) => {
+      const spot = FLAT.hidingSpots[0]!;
+      const b = new MouseBrain(FLAT, spot, "m1", { claim: () => undefined, takenBy: () => null, run: () => true, home: () => undefined }, rng(2));
+      const body: Body = { pos: [x, 0, 8.4], vy: 0, onGround: true };
+      const cat = { kind: "cat" as const, pos: [catX, 0, 8.4] as Vec3, yaw: -Math.PI / 2, track: 1 };
+      return [0, 50, 100, 150, 200].some((now) => b.think(percept(now, body, Math.PI / 2, { carrying: true }, [cat]), body).drop);
+    };
+    expect(drops(0.7, 2.1)).toBe(false);
+    expect(drops(3, 4.4)).toBe(true);
+  });
+
+  it("do not finish a take while nobody is connected", () => {
+    const { e } = round("hard", "CHSE");
+    e.advance(SEEK);
+    const bot = e.hidersInPlay()[0]!;
+    const at = e.state.cheese[0]!.pos;
+    Object.assign(bot, { pos: [at[0], at[1], at[2] + 0.3] as Vec3, air: false });
+    e.startTake(bot, e.state.cheese[0]!.id, SEEK + 100);
+    expect(bot.take).not.toBeNull();
+    e.disconnect("c1", SEEK + 600);
+    e.advance(SEEK + 1300);
+    expect(e.state.cheese[0]!.state).toBe("home");
   });
 
   it("one at a time goes for cheese, with a rest in between", () => {

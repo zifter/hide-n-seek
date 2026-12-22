@@ -270,6 +270,7 @@ export class GameSession {
     switch (m.t) {
       case "welcome": {
         this.me = m.you;
+        this.hands.forget();
         this.shots.clear();
         this.clock.sample(m.now);
         // A solo start sends the start position and the mask before the welcome: entering the round must
@@ -353,6 +354,7 @@ export class GameSession {
         if (this.hands.refused(this.clock.now())) this.takeFailedUntil = performance.now() + MASK_ERROR_MS;
         return;
       case "resync":
+        this.hands.forget();
         this.forceUpload = true;
         return;
       case "notice": {
@@ -954,7 +956,7 @@ export class GameSession {
       this.ctx.touchControls?.setMask(mask.disguised, 1 - g.ring, g.ready, g.left);
     }
     const hands = this.handsHud(now, tnow);
-    if (hands) this.ctx.touchControls?.setCheese(hands.carrying, hands.progress ?? 0, hands.carrying || hands.near);
+    this.ctx.touchControls?.setCheese(hands?.carrying ?? false, hands?.progress ?? 0, !!hands && (hands.carrying || hands.near));
     this.feed = this.feed.filter((f) => f.until > tnow);
     this.hud.update(
       hudView({
@@ -1059,10 +1061,9 @@ export class GameSession {
     const at = local.body.pos;
     const far = (p: Vec3) => Math.hypot(p[0] - at[0], p[1] - at[1], p[2] - at[2]);
     if (this.hands.carrying(this.me)) return this.ctx.world.map.mouseHoles.map((o) => ({ id: o.id, kind: "hole", at: [o.pos[0], o.pos[1] + 0.35, o.pos[2]], distance: far(o.pos), keep: true }));
-    // One in reach has the prompt instead. The nearest one shows which way to go also out of view.
+    // The one my paws reach has the prompt instead. The nearest one shows which way to go also out of view.
     const free = view.pieces.filter((p) => p.by === undefined).sort((a, b) => far(a.pos) - far(b.pos));
-    if (free[0] && far(free[0].pos) <= CHEESE.range) free.shift();
-    return free.map((p, i) => ({ id: p.id, kind: "cheese", at: [p.pos[0], p.pos[1] + 0.3, p.pos[2]], distance: far(p.pos), keep: i === 0 }));
+    return free.filter((p) => p.id !== this.hands.near?.id).map((p, i) => ({ id: p.id, kind: "cheese", at: [p.pos[0], p.pos[1] + 0.3, p.pos[2]], distance: far(p.pos), keep: i === 0 }));
   }
 
   private handsHud(now: number, tnow: number): HandsHud | null {

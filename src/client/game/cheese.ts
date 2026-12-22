@@ -45,6 +45,12 @@ export class CheeseHands {
     if (t && (this.carrying(me) || !view?.pieces.some((p) => p.id === t.piece && p.by === undefined))) this.taking = null;
   }
 
+  /** A new connection or a restarted room: the server knows of no take any more. */
+  forget(): void {
+    this.taking = null;
+    this.dropAsked = -Infinity;
+  }
+
   /** The server refused or cancelled my take. True when the player was still trying. */
   refused(now: number): boolean {
     const trying = this.taking !== null;

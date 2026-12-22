@@ -176,7 +176,8 @@ export function clearWalk(map: MapDef, tag: BodyTag, from: Vec3, to: Vec3): bool
   if (d < 1e-3) return true;
   const ux = (to[0] - from[0]) / d;
   const uz = (to[2] - from[2]) / d;
-  const half = dims.radius * 0.95;
+  // A body that leans on a wall is a hair inside it.
+  const half = dims.radius - 1e-3;
   const mx = (from[0] + to[0]) / 2;
   const mz = (from[2] + to[2]) / 2;
   // The corridor and a box are both rectangles from above: they overlap unless one of their four axes parts them.

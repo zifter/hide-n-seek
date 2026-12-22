@@ -228,6 +228,8 @@ describe("the bot cat as an opponent", () => {
     expect(reachableWaypoint(FLAT, [7.5, 0, 2.2], "cat")!.id).toMatch(/^L-/);
     // Behind a chair, which is narrower than the cat: once it walked against it for the rest of the round.
     expect(clearWalk(FLAT, "cat", [9.6, 0, 2.98], [9.6, 0, 1.8])).toBe(false);
+    // Past the end of a wall that the body would brush.
+    expect(clearWalk(FLAT, "cat", [3.76, 0, 5.65], [3.76, 0, 6.35])).toBe(false);
     expect(reachableWaypoint(FLAT, [9.6, 0, 2.98], "cat")!.id).toBe("K-w");
   });
 
