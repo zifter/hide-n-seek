@@ -115,6 +115,8 @@ export const DISGUISE = {
   speedFactor: 0.4,
   /** Speed in the air, as a part of the mouse's: enough to steer a hop onto a chair or a shelf. */
   airFactor: 0.7,
+  /** That speed counts from this high above (or below) the ground it left, m: a hop under a low shelf has none. */
+  airFrom: 0.1,
   /** How fast an object turns on the spot, rad/s: half a turn in a second and a half. */
   turnSpeed: 2.1,
   /** A turn by one notch of the mouse wheel, rad (15°). */

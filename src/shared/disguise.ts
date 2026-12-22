@@ -135,29 +135,29 @@ const TURN_STEP = 0.1;
 /**
  * How far an object gets that turns the short way to `to` where it is: the last angle at which it is
  * not in another object and no deeper in the furniture than at the start (its body is a mouse's, so it
- * can stand closer than its own size).
+ * can stand closer than its own size). `slack` (m) is for the server, which knows the place only roughly.
  */
-export function turnToward(map: MapDef, body: PropBody, to: number, others: readonly PropBody[]): number {
+export function turnToward(map: MapDef, body: PropBody, to: number, others: readonly PropBody[], slack = 0): number {
   const d = wrapAngle(to - body.turn);
   const n = Math.ceil(Math.abs(d) / TURN_STEP);
   const was = propBox(map, body);
   if (!n || !was) return body.turn;
   const near = map.boxes.filter((b) => b.kind !== "prop" && Math.max(b.min[0] - body.pos[0], body.pos[0] - b.max[0], b.min[2] - body.pos[2], body.pos[2] - b.max[2]) < 1);
-  const free = near.map((b) => Math.max(0, depth(was, b)) + 1e-6);
+  const free = near.map((b) => Math.max(0, depth(was, b)) + slack + 1e-6);
   let last = body.turn;
   for (let i = 1; i <= n; i++) {
     const turn = i === n ? to : body.turn + (d * i) / n;
     const is = propBox(map, { ...body, turn })!;
     if (near.some((b, k) => depth(is, b) > free[k]!)) break;
-    if (bodyBlocked(disguisedCollision(map, { slot: body.slot, turn }, others).boxes, body.pos, BODY.mouse)) break;
+    if (bodyBlocked(disguisedCollision(map, { slot: body.slot, turn }, others).boxes, body.pos, { ...BODY.mouse, radius: BODY.mouse.radius - slack })) break;
     last = turn;
   }
   return last;
 }
 
 /** Whether an object may turn all the way to `to` where it is. */
-export function turnFits(map: MapDef, body: PropBody, to: number, others: readonly PropBody[]): boolean {
-  return Math.abs(wrapAngle(turnToward(map, body, to, others) - to)) < 1e-9;
+export function turnFits(map: MapDef, body: PropBody, to: number, others: readonly PropBody[], slack = 0): boolean {
+  return Math.abs(wrapAngle(turnToward(map, body, to, others, slack) - to)) < 1e-9;
 }
 
 /** How deep two boxes are in each other over the floor, m; 0 or less when they are apart. */

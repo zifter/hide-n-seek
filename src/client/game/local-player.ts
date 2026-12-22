@@ -29,6 +29,8 @@ export class LocalPlayer {
   frozen = false;
   /** A mouse looking like an object: slow on the ground, a little faster in a jump (spec hider-disguise). */
   disguised = false;
+  /** Height of the ground it last stood on. */
+  private ground = 0;
   private acc = 0;
   /** A pressed jump waits this long for the ground, s; at least until the next fixed step. */
   private jumpWait = 0;
@@ -50,6 +52,7 @@ export class LocalPlayer {
   ) {
     this.body = { pos: [...spawn] as Vec3, vy: 0, onGround: true };
     this.prev = [...spawn] as Vec3;
+    this.ground = spawn[1];
     this.yaw = yaw;
     if (role === "cat") this.pitch = 0.1;
   }
@@ -58,6 +61,7 @@ export class LocalPlayer {
   teleport(pos: Vec3, yaw?: number): void {
     this.body = { pos: [...pos] as Vec3, vy: 0, onGround: this.role !== "ghost" };
     this.prev = [...pos] as Vec3;
+    this.ground = pos[1];
     if (yaw !== undefined) this.yaw = yaw;
     this.acc = 0;
     this.vel = [0, 0];
@@ -107,7 +111,8 @@ export class LocalPlayer {
     const was = this.body;
     // A jump right after landing waits for the next update: the server has to hear of the ground first.
     const jump = this.jumpWait > 0 && was.onGround && !this.frozen && this.landed === null;
-    const slow = !this.disguised ? 1 : was.onGround && !jump ? DISGUISE.speedFactor : DISGUISE.airFactor;
+    if (was.onGround) this.ground = was.pos[1];
+    const slow = !this.disguised ? 1 : Math.abs(was.pos[1] - this.ground) < DISGUISE.airFrom ? DISGUISE.speedFactor : DISGUISE.airFactor;
     const speed = this.frozen ? 0 : this.role === "cat" ? MOVE.catSpeed : MOVE.mouseSpeed * slow;
     const vx = dirX * speed;
     const vz = dirZ * speed;

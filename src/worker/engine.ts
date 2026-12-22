@@ -150,6 +150,8 @@ function dropMask(p: Player): void {
   p.changeUntil = 0;
 }
 
+/** How much an object that turns where it stands may touch what is beside it, m. */
+const TURN_SLACK = 0.005;
 /** A body this far from the ground it left is really in the air, m: the first moment of a jump is farther. */
 const OFF_GROUND = 0.02;
 /** Spacing of the swept-body samples between two uploaded positions, m. */
@@ -715,7 +717,7 @@ export class RoomEngine {
    */
   private hadRoomToTurn(p: Player, pos: Vec3, turn: number): boolean {
     if (p.pos.some((v, i) => Math.abs(v - pos[i]!) > 1e-3)) return true;
-    return turnFits(this.map, { slot: p.mask!.slot, pos, turn: p.mask!.turn }, turn, this.otherMasks(p));
+    return turnFits(this.map, { slot: p.mask!.slot, pos, turn: p.mask!.turn }, turn, this.otherMasks(p), TURN_SLACK);
   }
 
   /**
