@@ -30,7 +30,7 @@ def make():
         # The bulb itself, lit from all round.
         dict(at=[b + np.array(d) * 0.35 for d in ((1, -0.4, 0), (-1, -0.4, 0), (0, -0.4, 1), (0, -0.4, -1))], color=AMBER * 1.6),
     ]
-    return shell.Room("pantry", mood=(0.84, 0.72, 0.60), lights=lights)
+    return shell.Room("pantry", mood=(0.75, 0.73, 0.69), lights=lights)
 
 
 def wear(P, N):
@@ -98,20 +98,20 @@ def walls(room):
     return p
 
 
-def shaft(m, y0, y1):
+def shaft(m, y0, y1, hole=(-1.95, -4.95, -1.51, -4.51), key="oak", tint=HONEY[1]):
     """The laundry falls through floor and ceiling: the lining of the slab between y0 and y1, seen from inside."""
-    x0, x1, z0, z1 = -1.95, -1.51, -4.95, -4.51
+    x0, z0, x1, z1 = hole
     side = lambda a, b: [(a, y0), (b, y0), (b, y1), (a, y1)]
     for axis, at, sign, q in ((0, x0, 1, side(z0, z1)), (0, x1, -1, side(z0, z1)), (2, z0, 1, side(x0, x1)), (2, z1, -1, side(x0, x1))):
-        prism(m, "oak", q, 0, 0, HONEY[1], axis, at, sign, (0, 1))
+        prism(m, key, q, 0, 0, tint, axis, at, sign, (0, 1))
 
 
-def lamp(m):
-    """One bulb under a small enamel shade, out of reach."""
-    x, y, z = BULB
+def lamp(m, at=BULB, shade=0x3F7358):
+    """One bulb under a small enamel shade, out of reach, on a ceiling at 2.6 m."""
+    x, y, z = at
     m.lathe("brass", (x, 2.6, z), [(-0.03, 0.0), (-0.028, 0.035), (-0.006, 0.05), (0, 0.05)], 14, 1)
     m.lathe("iron", (x, y + 0.13, z), [(0, 0.005), (0.275, 0.005)], 6, 1)
-    m.lathe("enamel", (x, y, z), [(0.0, 0.17), (0.004, 0.172), (0.05, 0.12), (0.09, 0.05), (0.13, 0.03), (0.135, 0.0)], 22, 1, 0x3F7358, 60)
+    m.lathe("enamel", (x, y, z), [(0.0, 0.17), (0.004, 0.172), (0.05, 0.12), (0.09, 0.05), (0.13, 0.03), (0.135, 0.0)], 22, 1, shade, 60)
     # Its inside, seen from below.
     a = np.linspace(0, 2 * math.pi, 23)
     P = np.stack([np.stack([x + np.cos(a) * r, np.full(23, y + h), z + np.sin(a) * r], -1) for r, h in ((0.17, 0.0), (0.118, 0.046), (0.012, 0.082))])

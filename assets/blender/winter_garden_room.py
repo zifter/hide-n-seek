@@ -38,7 +38,7 @@ def make():
         dict(at=[at(x, y, 4.0) for x in (-1.2, 1.2) for y in (1.6, 4.4)], color=DAY * 3.0, normal=(0, 0, 1)),
         dict(at=[at(x, 4.75, z) for x in (-1.1, 1.1) for z in (-3.7, -1.2, 1.2, 3.7)], color=DAY * 7.0, normal=(0, 1, 0)),
     ]
-    return shell.Room("garden", mood=(0.98, 1.07, 1.0), lights=lights)
+    return shell.Room("garden", mood=(1.0, 1.03, 1.01), lights=lights)
 
 
 def wear(P, N):
