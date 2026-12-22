@@ -8,7 +8,7 @@ surface stays within 1 cm of them, and no part of the model reaches into a space
 - **Budget:** large pieces up to 700 KB, small ones up to 200 KB; aim for 200 KB and 40 KB. An area should stay below 1.5 MB with its shell.
 - **Mouse size:** 0.36 m high, 0.32 m wide. It needs 0.42 m of free height and jumps 0.70 m.
 - **See it in the game:** `DEV_MAP=house:all npm run dev` (or a variant from `src/shared/maps/house-variants.ts`, for example `house:cellar`), then `/?walk=mouse`; the Boxes button shows the collision.
-- **Frozen** areas do not change without a message to their artist. Room shells (floors, walls, stairs, railings) are frozen for all areas since 2026-12-23.
+- **Frozen** areas do not change without a message to their artist. Room shells (floors, walls, stairs, railings) are frozen for all areas since 2026-12-23. Changed after that, on 2026-12-23: outer walls beside the stair wells reach 0.14 m further, to close a gap between the storeys (walls of the stair hall, pantry, boiler room, vault, landing, library and attic).
 - **Shells:** a round opens some rooms and locks the rest, so every room has its own shell, the same in every round. What changes between rounds are separate pieces: locked doors, boards on mouse holes, lids on floor holes. Its origin is in the Origin column: the middle of the room at floor height for floors, walls, railings, chimneys, chutes and attic-shut, the bottom centre for stairs and cellar-shut.
 
 ## Lids
@@ -272,7 +272,7 @@ house/settle (gallery-sofa)
 | Asset | Size x, y, z (m) | Origin | Notes |
 | --- | --- | --- | --- |
 | `house/floor-stairs` | 9 x 3.02 x 5 | (9.5, 0, 12.5) | The floor of the room and its gallery or balcony above, with the holes for stairs. |
-| `house/walls-stairs` | 9.1 x 5.62 x 5.1 | (9.5, 0, 12.5) | The room's side of every wall (0.05 m, outer walls 0.10 m) with all its doorways and mouse holes open, and its ceiling. A room with windows lists its panes below; they are made as in the flat. |
+| `house/walls-stairs` | 9.1 x 5.76 x 5.1 | (9.5, 0, 12.5) | The room's side of every wall (0.05 m, outer walls 0.10 m) with all its doorways and mouse holes open, and its ceiling. A room with windows lists its panes below; they are made as in the flat. |
 | `house/stairs-main` | 6 x 2.88 x 1.4 | (9.5, 0, 14.3) | Every step 0.12 m, flat and full width: bodies walk on the boxes. |
 | `house/rail-stairs` | 7.55 x 0.53 x 2.15 | (9.5, 0, 12.5) | Mice slip under it: free up to 0.42 m. |
 | `house/cellar-shut` | 0.1 x 2.64 x 1.35 | (12.45, 0, 14.33) | Stands there instead of the stairs when the storey behind them is not part of the round. A locked door goes into its doorway. |
@@ -295,7 +295,7 @@ house/walls-stairs
   x 4.4..4.5  y 0..2.88  z -2.5..-2.45
   x -4.55..-4.45  y 0..5.48  z -2.5..2.5
   x 4.45..4.55  y 0..5.48  z -2.5..2.5
-  x -4.5..4.5  y 0..5.48  z 2.5..2.6
+  x -4.5..4.5  y -0.14..5.48  z 2.5..2.6
   x -4.5..-2.5  y 2.88..5.48  z -2.5..-2.45
   x -2.5..-1.9  y 2.88..5.48  z -2.5..-2.45
   x -1.9..0.1  y 4.98..5.48  z -2.5..-2.45
@@ -541,7 +541,7 @@ house/step-stool (ladder)
 | Asset | Size x, y, z (m) | Origin | Notes |
 | --- | --- | --- | --- |
 | `house/floor-pantry` | 4 x 0.14 x 10 | (16, 0, 5) | The floor of the room, with its holes for stairs and shafts. |
-| `house/walls-pantry` | 4.1 x 2.74 x 10.2 | (16, 0, 5) | The room's side of every wall (0.05 m, outer walls 0.10 m) with all its doorways and mouse holes open, and its ceiling. A room with windows lists its panes below; they are made as in the flat. |
+| `house/walls-pantry` | 4.1 x 2.88 x 10.2 | (16, 0, 5) | The room's side of every wall (0.05 m, outer walls 0.10 m) with all its doorways and mouse holes open, and its ceiling. A room with windows lists its panes below; they are made as in the flat. |
 | `house/chute-pantry` | 0.49 x 2.6 x 0.54 | (16, 0, 5) | The laundry chute. |
 | `house/rail-pantry` | 1.05 x 0.53 x 5.95 | (16, 0, 5) | Mice slip under it: free up to 0.42 m. |
 
@@ -561,7 +561,7 @@ house/walls-pantry
   x -1.95..-1.51  y 2.6..2.74  z -5..-4.95
   x -1.95..-1.51  y 2.6..2.74  z -4.51..5
   x -2..2  y 0..2.6  z -5.1..-5
-  x 2..2.1  y 0..2.6  z -5..5
+  x 2..2.1  y -0.14..2.6  z -5..5
   x -2..2  y 0..2.6  z 5..5.1
   x -2..-1.95  y 0..2.6  z -5..-0.6
   x -2..-1.95  y 2.1..2.6  z -0.6..0.4
@@ -671,7 +671,7 @@ house/walls-boiler
   x 0.05..0.49  y 2.6..2.74  z -4.01..2.5
   x 3..4  y 2.6..2.74  z -4.5..-1.5
   x -4..4  y 0..2.6  z -4.6..-4.5
-  x 4..4.1  y 0..2.6  z -4.5..4.5
+  x 4..4.1  y 0..2.74  z -4.5..4.5
   x -4.05..-3.95  y 0..2.6  z -4.5..2.5
   x -4..-3.7  y 0..2.6  z 2.45..2.5
   x -3.7..-2.7  y 2.1..2.6  z 2.45..2.5
@@ -679,8 +679,8 @@ house/walls-boiler
   x -0.95..-0.53  y 0.42..2.6  z 2.45..2.5
   x -0.53..-0.43  y 0..2.6  z 2.45..2.5
   x -0.43..3  y 0..2.6  z 2.45..2.55
-  x 2.9..3  y 0..2.6  z 2.5..4.5
-  x 3..4  y 0..2.6  z 4.5..4.6
+  x 2.9..3  y 0..2.74  z 2.5..4.5
+  x 3..4  y 0..2.74  z 4.5..4.6
 house/chute-boiler
   x 0.49..0.54  y 1..2.6  z -4.5..-3.96
   x 0..0.05  y 1..2.6  z -4.5..-3.96
@@ -793,7 +793,7 @@ house/walls-vault
   x 3.97..4.5  y 0..2.6  z -1.05..-0.95
   x -4.55..-4.45  y 0..2.6  z -1..4
   x 4.45..4.55  y 0..2.6  z -1..4
-  x -4.5..4.5  y 0..2.6  z 4..4.1
+  x -4.5..4.5  y 0..2.74  z 4..4.1
   x 3.55..3.97  y 0.42..2.6  z -3.95..-1.05
 house/stairs-cellar
   x -3..-2.8  y 0..0.12  z -0.7..0.7
@@ -865,7 +865,7 @@ house/walls-landing
   x 4.9..5.5  y 2.6..2.74  z -2..2
   x -0.1..4.9  y 2.6..2.74  z -2..0.9
   x 5.5..5.6  y 0..2.6  z -2..2
-  x 1.5..5.5  y 0..2.6  z 2..2.1
+  x 1.5..5.5  y 0..2.74  z 2..2.1
   x -5.5..-3.1  y 0..2.6  z -2..-1.95
   x -3.1..-2.1  y 2.1..2.6  z -2..-1.95
   x -2.1..0.5  y 0..2.6  z -2..-1.95
@@ -1237,7 +1237,7 @@ house/walls-library
   x -3.5..-2.1  y 2.6..2.74  z -2..2
   x 2.9..3.5  y 2.6..2.74  z -2..2
   x -2.1..2.9  y 2.6..2.74  z -2..0.9
-  x -3.5..1.5  y 0..2.6  z 2..2.1
+  x -3.5..1.5  y 0..2.74  z 2..2.1
   x -3.5..-3.45  y 0..2.6  z -2..0.9
   x -3.5..-3.45  y 2.1..2.6  z 0.9..1.9
   x -3.5..-3.45  y 0..2.6  z 1.9..2
@@ -1250,6 +1250,7 @@ house/walls-library
   x 3.45..3.5  y 2.1..2.6  z -0.6..0.4
   x 3.45..3.5  y 0..2.6  z 0.4..2
   x 1.5..3.5  y 0..2.6  z 1.95..2
+  x 1.5..2.9  y 2.6..2.74  z 1.95..2
   x -2.1..2.9  y 0..2.6  z 0.8..0.9
 house/stairs-attic-w
   x 2.35..2.5  y 0..0.12  z -0.55..0.55
@@ -1336,7 +1337,7 @@ house/tailor-dummy (dummy)
 | Asset | Size x, y, z (m) | Origin | Notes |
 | --- | --- | --- | --- |
 | `house/floor-attic` | 18 x 0.14 x 7 | (9, 5.76, 6.5) | The floor of the room, with its holes for stairs and shafts. |
-| `house/walls-attic` | 18.2 x 2.64 x 7.2 | (9, 5.76, 6.5) | The room's side of every wall (0.05 m, outer walls 0.10 m) with all its doorways and mouse holes open, and its ceiling. A room with windows lists its panes below; they are made as in the flat. |
+| `house/walls-attic` | 18.2 x 2.78 x 7.2 | (9, 5.76, 6.5) | The room's side of every wall (0.05 m, outer walls 0.10 m) with all its doorways and mouse holes open, and its ceiling. A room with windows lists its panes below; they are made as in the flat. |
 | `house/rail-attic-e` | 5.05 x 1.23 x 1.15 | (9, 5.76, 6.5) | A solid parapet around the stairs: nobody gets under or through. |
 | `house/rail-attic-w` | 5.05 x 0.9 x 1.15 | (9, 5.76, 6.5) | A solid parapet around the stairs: nobody gets under or through. |
 | `house/chimney-attic` | 0.49 x 1 x 0.55 | (9, 5.76, 6.5) | The chimney breast; its mouth at the foot is 0.42 m high. |
@@ -1356,7 +1357,7 @@ house/floor-attic
 house/walls-attic
   x -9..9  y 2.5..2.64  z -3.5..3.5
   x -9..9  y 0..2.5  z -3.6..-3.5
-  x -9..9  y 0..2.5  z 3.5..3.6
+  x -9..9  y -0.14..2.5  z 3.5..3.6
   x -9.1..-9  y 0..2.5  z -3.5..3.5
   x 9..9.1  y 0..2.5  z -3.5..3.5
   x -9..9  y 0.44..2.5  z -3.5..-2.6

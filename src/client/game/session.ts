@@ -451,8 +451,10 @@ export class GameSession {
       if (prevPhase === "hiding" && phase === "seeking") {
         this.moments.seek(role === "seeker" ? "seeker" : role === "hider" ? "hider" : "other");
         this.ctx.cue("go");
-        // Held controls do not carry over into seeking (spec game-ui).
-        this.ctx.input.reset();
+        // Held movement goes on: a mouse on the run does not stop, a cat ready to go goes. A click
+        // or a jump pressed before is dropped (spec game-ui).
+        this.ctx.input.dropPresses();
+        this.local?.dropJump();
       }
       if (this.local) this.local.frozen = role === "seeker" && phase === "hiding";
       this.leaveResults();
@@ -692,7 +694,7 @@ export class GameSession {
 
   private disguiseOf(avatar: Avatar): DisguiseView {
     return new DisguiseView(this.ctx.world.props, avatar, (pos) => {
-      this.effects.poof(pos, MASK_SPARKS);
+      this.effects.poof(pos, MASK_SPARKS, true);
       this.sounds.at("mask", pos);
     });
   }
@@ -792,7 +794,8 @@ export class GameSession {
       this.ctx.touchControls?.setRole("none", false);
       this.playMoment(this.moment);
       // Still a mouse on screen: the ghost's panel comes with the ghost view.
-      if (this.moment && room && this.inRound()) this.drawHud(room, "hider", this.clock.now());
+      if (this.moment && room && this.inRound() && !this.lastCatch) this.drawHud(room, "hider", this.clock.now(), true);
+      else if (this.moment) this.hideHud();
       return;
     }
     const portraitNow = this.ctx.touch && innerHeight > innerWidth;
@@ -812,7 +815,7 @@ export class GameSession {
     this.effects.update(dt);
     if (!room || !this.inRound()) {
       this.fpNet?.update(dt);
-      this.hud.update(hudView({ room: room ?? emptyRoom(), role: "none", secondsLeft: 0, now, nextSwingAt: 0, feed: [], touch: this.ctx.touch, portrait: false, mouseLook: "locked" }));
+      this.hideHud();
       return;
     }
     const local = this.local;
@@ -887,7 +890,11 @@ export class GameSession {
     this.drawHud(room, this.myRole(), now);
   }
 
-  private drawHud(room: RoomView, role: Role, now: number): void {
+  private hideHud(): void {
+    this.hud.update(hudView({ room: emptyRoom(), role: "none", secondsLeft: 0, now: this.clock.now(), nextSwingAt: 0, feed: [], touch: this.ctx.touch, portrait: false, mouseLook: "locked" }));
+  }
+
+  private drawHud(room: RoomView, role: Role, now: number, replay = false): void {
     const secondsLeft = room.deadline ? this.clock.secondsTo(room.deadline) : 0;
     const tnow = performance.now();
     const mask = this.maskHud(now, tnow);
@@ -907,8 +914,9 @@ export class GameSession {
         touch: this.ctx.touch,
         portrait: this.ctx.touch && innerHeight > innerWidth,
         mouseLook: this.ctx.mouseLook(),
-        newcomer: this.newcomer,
+        newcomer: this.newcomer && !replay,
         mask,
+        replay,
       }),
     );
   }
