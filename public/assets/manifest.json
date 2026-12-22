@@ -164,5 +164,67 @@
       "file": "prop/slipper.glb",
       "lodDistance": 4
     }
+  },
+  "materials": {
+    "brass": {
+      "base": "material/brass-base.webp",
+      "normal": "material/brass-normal.webp",
+      "orm": "material/brass-orm.webp"
+    },
+    "canvas": {
+      "base": "material/canvas-base.webp",
+      "normal": "material/canvas-normal.webp",
+      "orm": "material/canvas-orm.webp"
+    },
+    "copper": {
+      "base": "material/copper-base.webp",
+      "normal": "material/copper-normal.webp",
+      "orm": "material/copper-orm.webp"
+    },
+    "enamel": {
+      "base": "material/enamel-base.webp",
+      "normal": "material/enamel-normal.webp",
+      "orm": "material/enamel-orm.webp"
+    },
+    "iron": {
+      "base": "material/iron-base.webp",
+      "normal": "material/iron-normal.webp",
+      "orm": "material/iron-orm.webp"
+    },
+    "leather": {
+      "base": "material/leather-base.webp",
+      "normal": "material/leather-normal.webp",
+      "orm": "material/leather-orm.webp"
+    },
+    "linen": {
+      "base": "material/linen-base.webp",
+      "normal": "material/linen-normal.webp",
+      "orm": "material/linen-orm.webp"
+    },
+    "oak": {
+      "base": "material/oak-base.webp",
+      "normal": "material/oak-normal.webp",
+      "orm": "material/oak-orm.webp"
+    },
+    "paint": {
+      "base": "material/paint-base.webp",
+      "normal": "material/paint-normal.webp",
+      "orm": "material/paint-orm.webp"
+    },
+    "stone": {
+      "base": "material/stone-base.webp",
+      "normal": "material/stone-normal.webp",
+      "orm": "material/stone-orm.webp"
+    },
+    "walnut": {
+      "base": "material/walnut-base.webp",
+      "normal": "material/walnut-normal.webp",
+      "orm": "material/walnut-orm.webp"
+    },
+    "wool": {
+      "base": "material/wool-base.webp",
+      "normal": "material/wool-normal.webp",
+      "orm": "material/wool-orm.webp"
+    }
   }
 }

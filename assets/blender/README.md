@@ -37,3 +37,18 @@ npm --prefix assets run apartment
 With no IDs the script builds every static asset except the separately sculpted armchair. Pass individual IDs after `--` to iterate. Rebuild floor and walls together after any placement change. The profile tables in `assets/src` describe sizes and parts. Blender builds both detail levels, adds finishing details from `furnish.py`, and bakes occlusion into vertex colours. Furniture uses 256² maps and props use 128². Each GLB embeds the common procedural palette at its own resolution so standalone loads need no additional requests.
 
 The sofa uses custom rounded grids. The same profile drives the welts and button depressions. The upper faces have a separate crown and the normals follow its slope. The trim, opaque mirror, single-sided flush ceiling lights and paired harbour prints live in the walls mesh. They use the room lighting without adding dynamic lights or reflection probes.
+## House furniture and the shared materials
+
+House models hold no textures. A primitive names a shared material (`nooks/oak`) and the loader binds the maps that `manifest.json` lists under `materials`. All sources are generated here; there is no third-party input.
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P assets/blender/materials.py -- [key ...]
+npm --prefix assets run house -- furniture/armchair            # the reference images in design/assets
+npm --prefix assets run house -- furniture/armchair --out /tmp/x --view 30,20,2   # any other view
+```
+
+- `materials.py` makes the maps and `materials.json` (tile size and average look). A new material is a function that calls `save()` with periodic arrays. Add it to `manifest.json` as well. Wool, linen, paint and enamel are near white and take their colour from the tint.
+- `kit.py` is the modelling and export module; its header explains the frame, the units and the tint. Every surface says which way is out, because the game culls back faces.
+- Each material in a model is a draw call: use two, at most three.
+- Texture scale: cloth about 4000 px/m, the rest about 1000 px/m. `u` runs along the wood grain.
+- Vertex colour is tint times baked occlusion, with three components. With four the importer draws the mesh as transparent.

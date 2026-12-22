@@ -101,7 +101,7 @@ function checkFaces(doc, bin, mesh) {
   }
 }
 
-export function check(bytes, kind, id, hasReference = existsSync) {
+export function check(bytes, kind, id, hasReference = existsSync, shared = {}) {
   const budget = budgets[kind];
   assert(budget, "Unknown asset class");
   assert(
@@ -115,10 +115,17 @@ export function check(bytes, kind, id, hasReference = existsSync) {
   const bin = bytes.subarray(end + 8);
   const character = kind === "character";
   const counts = budget.triangles.map(() => 0);
+  const parts = {};
   for (const mesh of doc.meshes) {
     if (kind === "furniture" || kind === "prop") checkFaces(doc, bin, mesh);
     const level = Number(mesh.name.match(/_LOD(\d+)$/)?.[1]);
     assert(level < counts.length, "Unexpected LOD " + mesh.name);
+    // The loader pairs the primitives of both levels by their order.
+    const names = mesh.primitives
+      .map((p) => doc.materials[p.material].name)
+      .join();
+    const part = mesh.name.replace(/_LOD\d+$/, "");
+    assert.equal(names, (parts[part] ??= names), part + " materials by LOD");
     for (const p of mesh.primitives) {
       assert.equal(p.mode ?? 4, 4);
       const attrs = p.attributes;
@@ -140,6 +147,16 @@ export function check(bytes, kind, id, hasReference = existsSync) {
       counts[level] += indices / 3;
       const mat = doc.materials[p.material],
         pbr = mat.pbrMetallicRoughness;
+      const key = mat.name?.match(/^nooks\/(.+)$/)?.[1];
+      if (key) {
+        // A shared material: the loader finds its textures by this name.
+        assert(shared[key], "Unknown shared material " + key);
+        assert(!pbr.baseColorTexture && !mat.normalTexture, key + " textures");
+        assert.equal(doc.accessors[attrs.COLOR_0]?.count, vertices);
+        // With four components the importer treats the mesh as transparent.
+        assert.equal(doc.accessors[attrs.COLOR_0].type, "VEC3");
+        continue;
+      }
       const sources = [
         pbr.baseColorTexture,
         mat.normalTexture,
@@ -161,8 +178,9 @@ export function check(bytes, kind, id, hasReference = existsSync) {
       `LOD${i}: ${value} triangles, expected 1–${budget.triangles[i]}`,
     ),
   );
-  assert(doc.images.length <= 3, "Too many maps");
-  for (const image of doc.images) {
+  const images = doc.images ?? [];
+  assert(images.length <= 3, "Too many maps");
+  for (const image of images) {
     assert.equal(image.mimeType, "image/webp");
     const { byteOffset = 0, byteLength } = doc.bufferViews[image.bufferView];
     const size = webpSize(bin.subarray(byteOffset, byteOffset + byteLength));
@@ -289,6 +307,18 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
         join(root, entry.lightmap),
       );
   }
+  const shared = manifest.materials ?? {};
+  for (const [key, maps] of Object.entries(shared)) {
+    for (const [slot, file] of Object.entries(maps)) {
+      const data = readFileSync(join(root, file));
+      const size = webpSize(data);
+      assert(
+        size.every((v) => v <= budgets.material.texture && Math.log2(v) % 1 === 0) &&
+          data.length <= budgets.material.size,
+        `${key} ${slot}: ${size.join("x")}, ${data.length} bytes`,
+      );
+    }
+  }
   const files = readdirSync(root, { recursive: true }).filter((f) =>
     f.endsWith(".glb"),
   );
@@ -301,6 +331,8 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
           readFileSync(join(root, file)),
           dirname(file),
           basename(file, ".glb"),
+          existsSync,
+          shared,
         ),
       );
     } catch (e) {
