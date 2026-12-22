@@ -76,6 +76,8 @@ export interface MapDef extends Collision {
   bounds: Bounds;
   boxes: MapBox[];
   placements: Placement[];
+  /** Glass openings drawn on the outer walls, through the wall: sunlight enters here (client only). */
+  windows: Box[];
   rooms: MapRoom[];
   catSpawn: { pos: Vec3; yaw: number };
   mouseSpawns: Vec3[];

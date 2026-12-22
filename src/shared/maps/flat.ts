@@ -7,6 +7,7 @@
 // placeholder until the asset's GLB is accepted (design D6). Assets face +z in their own frame
 // (assets/README.md); `quarter` turns them to face into the room.
 import { MapBuilder, tableBoxes, type LocalBox } from "./build";
+import type { Vec3 } from "../geom";
 import type { MapDef } from "./types";
 
 const W = 14; // x
@@ -96,6 +97,12 @@ export const FLAT: MapDef = {
   bounds: { min: [0, 0, 0], max: [W, H, D] },
   boxes: m.boxes,
   placements: m.placements,
+  // The two south windows of the room kit, between their curtains, as panes around the glazing bars.
+  windows: [3.15, 10.92].flatMap((x) =>
+    [[-0.98, -0.47], [-0.42, 0.42], [0.47, 0.98]].flatMap(([a, b]) =>
+      [[0.98, 1.725], [1.767, 2.29]].map(([y0, y1]) => ({ min: [x + a!, y0!, -T - 0.01] as Vec3, max: [x + b!, y1!, 0.01] as Vec3 })),
+    ),
+  ),
   rooms: [
     { id: "living", min: [0, 0, 0], max: [8, H, 6] },
     { id: "kitchen", min: [8, 0, 0], max: [W, H, 6] },

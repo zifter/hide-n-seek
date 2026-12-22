@@ -2,7 +2,7 @@
 // (rebuild-on-babylon 4.3, loaded by characters.ts), with a small placeholder built from primitives
 // while they load or if they fail. The player colour tints each. The game talks to the Avatar
 // interface only.
-import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
+import type { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { CreateCapsule } from "@babylonjs/core/Meshes/Builders/capsuleBuilder";
 import { CreateCylinder } from "@babylonjs/core/Meshes/Builders/cylinderBuilder";
@@ -16,6 +16,7 @@ import { BODY } from "../../shared/constants";
 import type { Vec3 } from "../../shared/geom";
 import { instantiateCharacter, loadCharacter, locomotion, type CharacterInstance } from "./characters";
 import type { Lighting } from "./lights";
+import { matte } from "./materials";
 
 export type AvatarKind = "mouse" | "cat";
 
@@ -39,14 +40,11 @@ const MOUSE_GREY = new Color3(0.62, 0.6, 0.58);
 const PINK = new Color3(0.93, 0.62, 0.62);
 
 /** A flat material; `c` is a gamma-space colour (or already linear when `linear`). */
-function mat(scene: Scene, name: string, c: Color3, linear = false): StandardMaterial {
-  const m = new StandardMaterial(name, scene);
-  m.diffuseColor = linear ? c : c.toLinearSpace();
-  m.specularColor = new Color3(0.08, 0.08, 0.08);
-  return m;
+function mat(scene: Scene, name: string, c: Color3, linear = false): PBRMaterial {
+  return matte(scene, name, linear ? c : c.toLinearSpace(), 0.7);
 }
 
-/** A colour in linear space, as the ACES tone mapping expects. */
+/** A colour in linear space, as the materials expect. */
 export function hexColor(hex: number): Color3 {
   return Color3.FromHexString(`#${hex.toString(16).padStart(6, "0")}`).toLinearSpace();
 }

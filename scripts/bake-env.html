@@ -1,0 +1,26 @@
+<!doctype html>
+<!-- Development tool: turns a Poly Haven HDRI into the small prefiltered room.env the game loads.
+     Run `npm run dev`, open /scripts/bake-env.html, choose the .hdr file, save the download as
+     public/assets/env/room.env. Source and licence: public/assets/env/LICENSE.md. -->
+<input id="file" type="file" accept=".hdr" /><canvas id="c" width="64" height="64"></canvas>
+<script type="module">
+  import { FreeCamera } from "@babylonjs/core/Cameras/freeCamera";
+  import { Engine } from "@babylonjs/core/Engines/engine";
+  import { HDRCubeTexture } from "@babylonjs/core/Materials/Textures/hdrCubeTexture";
+  import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+  import { CreateEnvTextureAsync } from "@babylonjs/core/Misc/environmentTextureTools";
+  import { Scene } from "@babylonjs/core/scene";
+  const scene = new Scene(new Engine(document.getElementById("c")));
+  new FreeCamera("c", Vector3.Zero(), scene);
+  document.getElementById("file").onchange = async (e) => {
+    const url = URL.createObjectURL(e.target.files[0]);
+    const hdr = await new Promise((ok, fail) => {
+      const t = new HDRCubeTexture(url, scene, 64, false, true, false, true, () => ok(t), fail, true);
+    });
+    const env = await CreateEnvTextureAsync(hdr, { imageType: "image/webp", imageQuality: 0.8 });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([env]));
+    a.download = "room.env";
+    a.click();
+  };
+</script>
