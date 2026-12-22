@@ -66,13 +66,13 @@ def coords(m):
     result=np.zeros_like(uv)
     for (group,q,_,transform,wall),(x,y,w,h) in zip(patches,rectangles):
         result[group]=([x+.5,y+.5]+q*[w-1,h-1])/1024
-        m.charts.append((x,y,w,h,transform,wall))
+        m.charts.append((x,y,w,h,transform,wall,group[0] in m.window_vertices))
     return result.tolist()
 
 
 def atlas(m,fields):
     result=np.ones((1024,1024,3))
-    for x,y,w,h,transform,wall in m.charts:
+    for x,y,w,h,transform,wall,window in m.charts:
         v,u=np.mgrid[:h,:w]
         p=np.stack([u/(w-1),v/(h-1),np.ones_like(u)],-1)@transform
         if m.name=='floor':
@@ -90,6 +90,9 @@ def atlas(m,fields):
         f=(sx-i)[:,:,None]
         g=(sy-j)[:,:,None]
         data=(1-g)*((1-f)*field[j,i]+f*field[j,i+1])+g*((1-f)*field[j+1,i]+f*field[j+1,i+1])
+        # A painted exterior sees the sky, not a deep recess in the plaster.
+        # Leave headroom for WebP rounding before dilating the chart.
+        if window:data=np.maximum(data,1.08)
         result[y-8:y+h+8,x-8:x+w+8]=np.pad(data,((8,8),(8,8),(0,0)),mode='edge')
     return result
 

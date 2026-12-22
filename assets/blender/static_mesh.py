@@ -158,8 +158,14 @@ class Model:
         self.faces=[]
         self.normals=[]
         self.tiles=[]
+        self.window_vertices=set()
+        self.by_window=False
+
+    def windowLight(self,on):
+        self.by_window=on
 
     def vertex(self,t,p,normal,u,v):
+        if self.by_window:self.window_vertices.add(len(self.p))
         self.p.append(tuple(p))
         self.normals.append(tuple(normal))
         self.uv.append(((t%4+.048+.904*u)/4,(t//4+.048+.904*v)/4))
@@ -250,6 +256,7 @@ class Model:
         # Discard unused duplicate vertices at the ends of closed lathe profiles.
         used=sorted({i for face in self.faces for i in face})
         index={v:i for i,v in enumerate(used)}
+        self.window_vertices={index[i] for i in self.window_vertices if i in index}
         self.faces=[tuple(index[i] for i in f) for f in self.faces]
         self.p,self.uv,self.tiles,self.normals=([data[i] for i in used] for data in (self.p,self.uv,self.tiles,self.normals))
         mesh=bpy.data.meshes.new(self.name)

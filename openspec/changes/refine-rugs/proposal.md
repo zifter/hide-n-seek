@@ -15,3 +15,5 @@ Repack the floor atlas to give the shared rug artwork most of its 1024 pixels. D
 ## Impact
 
 Floor GLB, Blender source and references. No new request, material or collision.
+
+The same pass restores ambient brightness on the window views and curtains and refreshes the start picture from the resulting game scene.
