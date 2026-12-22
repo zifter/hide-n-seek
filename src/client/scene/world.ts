@@ -1,23 +1,29 @@
 // The drawn world of one map: lights and shadows, the map's art or placeholders, and the quality
 // setting (rebuild-on-babylon 3.2, 3.3).
 import type { MapDef } from "../../shared/maps/types";
-import { createAmbientShade } from "./ambient-shade";
+import { createAmbientShade, shadeGrid } from "./ambient-shade";
 import { createPropModels, type PropModels } from "./disguise";
 import type { RoomFiles } from "./downloads";
 import { createDust } from "./dust";
 import { createLighting, readEnvironment, type Lighting } from "./lights";
 import { createMapView, type MapView } from "./map-view";
-import { createTextureFiltering } from "./materials";
+import { createTextureFiltering, refreezeMaterials } from "./materials";
+import type { OcclusionGrid } from "./occlusion";
 import type { Quality } from "./quality";
 import { SharedMaterials } from "./shared-materials";
 import type { Stage } from "./stage";
 
 export interface World {
-  map: MapDef;
+  /** The map on screen. */
+  readonly map: MapDef;
   lighting: Lighting;
   view: MapView;
   /** The objects a mouse can turn into. */
   props: PropModels;
+  /** Gets the next map ready out of sight; resolves when it can be shown as it should look. */
+  load(map: MapDef): Promise<void>;
+  /** Draws another map from now on, also one that is not all loaded yet. */
+  show(map: MapDef): void;
   setQuality(q: Quality, scale?: number): void;
   /** No moving decoration, for players who reduce motion. */
   setCalm(on: boolean): void;
@@ -27,12 +33,12 @@ export interface World {
 export async function createWorld(stage: Stage, map: MapDef, quality: Quality, files: RoomFiles): Promise<World> {
   const downloads = Promise.all([files.manifest, files.environment.then((file) => readEnvironment(stage.scene, file))]);
   // Computed while the downloads run, and before any material is made.
-  const removeShade = createAmbientShade(stage.scene, map);
+  const shade = createAmbientShade(stage.scene, map);
   const [manifest, environment] = await downloads;
   const lighting = createLighting(stage.scene, map, quality, environment);
   const filtering = createTextureFiltering(stage.scene, quality);
   const { x, y, z } = lighting.sun.direction;
-  const dust = createDust(stage.scene, map, [x, y, z]);
+  let dust = createDust(stage.scene, map, [x, y, z]);
   let level = quality;
   let calm = false;
   const updateDust = () => dust.setOn(level !== "low" && !calm);
@@ -40,8 +46,36 @@ export async function createWorld(stage: Stage, map: MapDef, quality: Quality, f
   const shared = new SharedMaterials(stage.scene, manifest.materials);
   const view = createMapView(stage.scene, map, lighting, manifest, shared);
   const props = createPropModels(stage.scene, map, manifest, shared);
+  let shown = map;
+  const grids = new Map<MapDef, Promise<OcclusionGrid>>();
+  const gridOf = (m: MapDef) => {
+    const grid = grids.get(m) ?? shadeGrid(m);
+    grids.set(m, grid);
+    return grid;
+  };
   return {
-    map,
+    get map() {
+      return shown;
+    },
+    async load(m) {
+      await Promise.all([view.load(m), m === shown ? null : gridOf(m)]);
+    },
+    show(m) {
+      if (m === shown) return;
+      shown = m;
+      view.show(m);
+      props.setMap(m);
+      lighting.setMap(m);
+      dust.dispose();
+      dust = createDust(stage.scene, m, [x, y, z]);
+      updateDust();
+      refreezeMaterials(stage.scene);
+      void gridOf(m).then((grid) => {
+        if (shown !== m) return;
+        shade.setGrid(grid);
+        refreezeMaterials(stage.scene);
+      });
+    },
     lighting,
     view,
     props,
@@ -62,7 +96,7 @@ export async function createWorld(stage: Stage, map: MapDef, quality: Quality, f
       dust.dispose();
       filtering.dispose();
       lighting.dispose();
-      removeShade();
+      shade.dispose();
     },
   };
 }

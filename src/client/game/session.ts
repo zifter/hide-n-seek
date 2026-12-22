@@ -41,8 +41,10 @@ import { RoundSounds } from "./sounds";
 export interface SessionContext {
   stage: Stage;
   world: World;
-  /** Loads a map in the background; resolves when a round on it can begin. */
-  loadMap(id: string): Promise<void>;
+  /** Loads a map in the background; resolves when a round on it can begin, false if this version has no such map. */
+  loadMap(id: string): Promise<boolean>;
+  /** Draws that map from now on; false if this version has no such map. */
+  showMap(id: string): boolean;
   /** The overlay root for this session's screens. */
   root: HTMLElement;
   input: InputSource;
@@ -397,10 +399,16 @@ export class GameSession {
     if (this.map.id === id) return;
     const map = { id, loaded: false };
     this.map = map;
-    void this.ctx.loadMap(id).then(() => {
-      map.loaded = true;
-      if (this.map === map) this.send({ t: "ready", map: id });
+    void this.ctx.loadMap(id).then((known) => {
+      map.loaded = known;
+      if (known && this.map === map) this.send({ t: "ready", map: id });
     });
+  }
+
+  private showMap(id: string): void {
+    // A newer server plays a map this page does not know: only a reload helps.
+    if (!this.ctx.showMap(id)) return this.onConn("reload");
+    this.sounds.boxes = this.ctx.world.map.boxes;
   }
 
   private applyRoom(room: RoomView): void {
@@ -423,7 +431,10 @@ export class GameSession {
     const roleChanged = role !== this.lastRole;
     const phase = room.phase;
     if (phase === "hiding" || phase === "seeking") {
-      if (!wasInRound) this.enterRound(role);
+      if (!wasInRound) {
+        this.showMap(room.map);
+        this.enterRound(role);
+      }
       if (role !== this.lastRole) this.setLocalRole(role);
       if (prevPhase === "hiding" && phase === "seeking") {
         this.moments.seek(role === "seeker" ? "seeker" : role === "hider" ? "hider" : "other");

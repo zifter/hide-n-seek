@@ -536,7 +536,7 @@ describe("the map of the next round", () => {
     const e = newRoom();
     join(e, "c1", "Me", 1, T0, { ticket: "ticket" });
     let done = () => {};
-    const loadMap = vi.fn(() => new Promise<void>((r) => (done = r)));
+    const loadMap = vi.fn(() => new Promise<boolean>((r) => (done = () => r(true))));
     h = startSession({ loadMap });
     const ready = () => h!.socket.sent.filter((m) => m.t === "ready");
     h.deliver(e, "c1");

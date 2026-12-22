@@ -23,8 +23,7 @@ class AmbientShadePlugin extends MaterialPluginBase {
 
   constructor(
     material: Material,
-    private readonly texture: RawTexture3D,
-    private readonly grid: OcclusionGrid,
+    private readonly shade: { texture: RawTexture3D; grid: OcclusionGrid },
   ) {
     super(material, NAME, 210, undefined, true, true);
   }
@@ -42,11 +41,11 @@ class AmbientShadePlugin extends MaterialPluginBase {
     };
   }
   override bindForSubMesh(ubo: UniformBuffer): void {
-    const { min, size, cell } = this.grid;
+    const { min, size, cell } = this.shade.grid;
     ubo.updateFloat3("shadeMin", min[0], min[1], min[2]);
     ubo.updateFloat3("shadeScale", 1 / (size[0] * cell), 1 / (size[1] * cell), 1 / (size[2] * cell));
     ubo.updateFloat("shadeAmbient", this.ambient);
-    ubo.setTexture("shadeGrid", this.texture);
+    ubo.setTexture("shadeGrid", this.shade.texture);
   }
   override getCustomCode(shaderType: string): Record<string, string> | null {
     if (shaderType !== "fragment") return null;
@@ -77,17 +76,63 @@ export function shareAmbientWithLightmap(material: Material): void {
   if (plugin) plugin.ambient = 0.5;
 }
 
-/** Shades every PBR material made in `scene` from now on; returns its removal. */
-export function createAmbientShade(scene: Scene, map: MapDef): () => void {
-  // 3D textures need WebGL2; the rare browser without it draws the flat without this shade.
-  if (scene.getEngine().version < 2) return () => {};
-  const grid = occlusionGrid(map.boxes, map.bounds);
-  const [nx, ny, nz] = grid.size;
-  const texture = new RawTexture3D(grid.values, nx, ny, nz, Constants.TEXTUREFORMAT_R, scene, false, false, Texture.BILINEAR_SAMPLINGMODE);
-  texture.wrapU = texture.wrapV = texture.wrapR = Texture.CLAMP_ADDRESSMODE;
-  RegisterMaterialPlugin(NAME, (material) => (material instanceof PBRBaseMaterial && material.getScene() === scene ? new AmbientShadePlugin(material, texture, grid) : null));
-  return () => {
-    UnregisterMaterialPlugin(NAME);
-    texture.dispose();
+/** Another thread's answer is waited for this long; then the grid is worked out here. */
+const WORKER_MS = 10_000;
+
+/** The shade grid of a map, worked out beside the game where the browser can. */
+export function shadeGrid({ boxes, bounds }: MapDef): Promise<OcclusionGrid> {
+  return new Promise((resolve) => {
+    let worker: Worker | null = null;
+    const here = () => {
+      done();
+      resolve(occlusionGrid(boxes, bounds));
+    };
+    const timer = setTimeout(here, WORKER_MS);
+    const done = () => {
+      clearTimeout(timer);
+      worker?.terminate();
+    };
+    try {
+      worker = new Worker(new URL("./occlusion-worker.ts", import.meta.url), { type: "module" });
+      worker.onmessage = (e: MessageEvent<OcclusionGrid>) => {
+        done();
+        resolve(e.data);
+      };
+      worker.onerror = here;
+      worker.postMessage({ boxes: boxes.map(({ min, max }) => ({ min, max })), bounds });
+    } catch {
+      here();
+    }
+  });
+}
+
+export interface AmbientShade {
+  /** From now on the shade is that of another map. Frozen materials show it once they are frozen again. */
+  setGrid(grid: OcclusionGrid): void;
+  dispose(): void;
+}
+
+/** Shades every PBR material made in `scene` from now on. */
+export function createAmbientShade(scene: Scene, map: MapDef): AmbientShade {
+  // 3D textures need WebGL2; the rare browser without it draws the rooms without this shade.
+  if (scene.getEngine().version < 2) return { setGrid: () => {}, dispose: () => {} };
+  const upload = (grid: OcclusionGrid) => {
+    const [nx, ny, nz] = grid.size;
+    const texture = new RawTexture3D(grid.values, nx, ny, nz, Constants.TEXTUREFORMAT_R, scene, false, false, Texture.BILINEAR_SAMPLINGMODE);
+    texture.wrapU = texture.wrapV = texture.wrapR = Texture.CLAMP_ADDRESSMODE;
+    return { texture, grid };
+  };
+  const shade = upload(occlusionGrid(map.boxes, map.bounds));
+  RegisterMaterialPlugin(NAME, (material) => (material instanceof PBRBaseMaterial && material.getScene() === scene ? new AmbientShadePlugin(material, shade) : null));
+  return {
+    setGrid(grid) {
+      const old = shade.texture;
+      Object.assign(shade, upload(grid));
+      old.dispose();
+    },
+    dispose() {
+      UnregisterMaterialPlugin(NAME);
+      shade.texture.dispose();
+    },
   };
 }

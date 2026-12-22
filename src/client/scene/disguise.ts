@@ -38,16 +38,18 @@ export interface PropModel {
 export interface PropModels {
   /** Downloads the objects a mouse can become, once. */
   preload(): Promise<void>;
+  /** The objects of another map from now on; the models already here stay. */
+  setMap(map: MapDef): void;
   create(prop: PropState): PropModel;
   dispose(): void;
 }
 
 export function createPropModels(scene: Scene, map: MapDef, manifest: Manifest, shared = new SharedMaterials(scene, manifest.materials)): PropModels {
-  const sources = propSources(map);
+  let sources = propSources(map);
   const ready = new Map<string, AssetContainer>();
   /** Objects drawn as plain boxes until this model is here. */
   const waiting = new Map<() => void, string>();
-  let loading: Promise<void> | null = null;
+  const loading = new Map<string, Promise<void>>();
   let disposed = false;
   let tailMat: PBRMaterial | null = null;
 
@@ -88,7 +90,12 @@ export function createPropModels(scene: Scene, map: MapDef, manifest: Manifest, 
 
   return {
     preload() {
-      return (loading ??= Promise.all([...new Set([...sources.values()].map((s) => s.placement.asset))].map(load)).then(() => undefined));
+      const assets = new Set([...sources.values()].map((s) => s.placement.asset));
+      for (const a of assets) if (!loading.has(a)) loading.set(a, load(a));
+      return Promise.all([...assets].map((a) => loading.get(a))).then(() => undefined);
+    },
+    setMap(next) {
+      sources = propSources(next);
     },
     create(prop) {
       const root = new TransformNode("disguise", scene);
