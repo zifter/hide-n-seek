@@ -164,9 +164,14 @@ def boiler(m):
                     12, (0.666 * sx, 0.666 * sy, 0), low_n=6, tint=dark)
     # Embers under the grate: light for whoever hides below.
     t = np.linspace(0, 2 * pi, m.pick(20, 8) + 1)
-    P = np.stack([np.stack([r * np.cos(t), r * np.sin(t), 0 * t + 0.432], -1) for r in (0.0, 0.46)], 1)
+    P = np.stack([np.stack([r * np.cos(t), r * np.sin(t), 0 * t + 0.432], -1) for r in (0.0, 0.475)], 1)
     m.grid("fire", P, 0.5 + P[..., 0] * 1.05, 1 - EMBERS / 2 + P[..., 1] * 0.25, (0, 0, -1), shift=False)
-    m.lathe(iron, [(0.60, 0.426), (0.47, 0.424), (0.455, 0.440)], 20, low_n=8, tint=dark, out=-1)
+    # The bottom plate, from the square body to the round grate.
+    t = np.linspace(0, 2 * pi, m.pick(40, 8) + 1)
+    ring = np.stack([np.cos(t), np.sin(t)], -1)
+    square = ring * 0.59 / np.abs(ring).max(-1, keepdims=True)
+    P = np.stack([np.c_[square, 0 * t + 0.424], np.c_[ring * 0.47, 0 * t + 0.424], np.c_[ring * 0.455, 0 * t + 0.440]], 1)
+    m.grid(iron, P, P[..., 0], P[..., 1], (0, 0, -1), dark)
     for i in range(m.pick(9, 0)):
         x = (i - 4) * 0.1
         y = (0.468**2 - x * x) ** 0.5

@@ -11,7 +11,7 @@ import { ALL_WINGS, houseWith } from "../../src/shared/maps/house";
 
 const manifest = JSON.parse(readFileSync("public/assets/manifest.json", "utf8")) as Manifest;
 const map = houseWith(ALL_WINGS);
-const TOLERANCE = 0.011;
+const TOLERANCE = 0.01;
 /** Bounds may stay this far inside the boxes: heaps, round barrels and hanging cloth. */
 const SLACK = 0.09;
 

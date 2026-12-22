@@ -160,6 +160,12 @@ export function check(bytes, kind, id, hasReference = existsSync, shared = {}) {
       if (mat.emissiveTexture && !pbr.baseColorTexture) {
         // A light source of the model's own: nothing but its glow.
         assert.deepEqual(pbr.baseColorFactor?.slice(0, 3), [0, 0, 0]);
+        assert(
+          !mat.normalTexture &&
+            !mat.occlusionTexture &&
+            !pbr.metallicRoughnessTexture,
+          "a glow has no other textures",
+        );
         const glow = doc.textures[mat.emissiveTexture.index];
         assert(doc.images[glow?.extensions?.EXT_texture_webp?.source]);
         continue;
