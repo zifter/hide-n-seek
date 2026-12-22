@@ -122,3 +122,15 @@ be seen. A view of the house on Low SHALL stay within 150 draw calls with furnit
 #### Scenario: Through a doorway
 - **WHEN** a player walks up to a doorway
 - **THEN** the next room is there from the first moment any of it can be seen
+
+### Requirement: Light of each area
+Each area of the house SHALL have the light of the level plan. Sunlight SHALL NOT pass through floors, and light SHALL NOT
+change through a wall. A player SHALL be easy to tell from the background in every area.
+
+#### Scenario: Cellar and boiler room
+- **WHEN** a player goes from the boiler room to the cellar
+- **THEN** the light changes from the glow of the stove to cold blue, with no sunlight in either
+
+#### Scenario: Someone upstairs
+- **WHEN** a cat walks on the storey above a mouse
+- **THEN** the mouse sees no shadow of the cat on its own floor or walls

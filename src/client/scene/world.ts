@@ -1,7 +1,7 @@
 // The drawn world of one map: lights and shadows, the map's art or placeholders, and the quality
 // setting (rebuild-on-babylon 3.2, 3.3).
 import type { MapDef } from "../../shared/maps/types";
-import { createAmbientShade, NO_SHADE, shadeGrid } from "./ambient-shade";
+import { createAmbientShade, mapLight, NO_LIGHT, type MapLight } from "./ambient-shade";
 import { createCheeseModels, type CheeseModels } from "./cheese";
 import { createPropModels, type PropModels } from "./disguise";
 import type { RoomFiles } from "./downloads";
@@ -9,7 +9,6 @@ import { createDust } from "./dust";
 import { createLighting, readEnvironment, type Lighting } from "./lights";
 import { createMapView, type MapView } from "./map-view";
 import { createTextureFiltering, refreezeMaterials } from "./materials";
-import type { OcclusionGrid } from "./occlusion";
 import type { Quality } from "./quality";
 import { SharedMaterials } from "./shared-materials";
 import type { Stage } from "./stage";
@@ -53,17 +52,18 @@ export async function createWorld(stage: Stage, map: MapDef, quality: Quality, f
   const looking = stage.scene.onBeforeActiveMeshesEvaluationObservable.add(() => {
     const { x, y, z } = stage.camera.position;
     view.look([x, y, z], stage.scene.getTransformMatrix().m);
+    lighting.look(y);
   });
   let shown = map;
   let disposed = false;
-  /** The shade of the map on screen and of the next one; the grid itself once it is ready. */
-  const shades = new Map<MapDef, { done: Promise<void>; grid: OcclusionGrid | null }>();
+  /** The shade of the map on screen and of the next one; the light itself once it is ready. */
+  const shades = new Map<MapDef, { done: Promise<void>; light: MapLight | null }>();
   const shadeOf = (m: MapDef) => {
     for (const other of shades.keys()) if (other !== m && other !== shown) shades.delete(other);
     let s = shades.get(m);
     if (!s) {
-      const made: { done: Promise<void>; grid: OcclusionGrid | null } = { done: Promise.resolve(), grid: null };
-      made.done = shadeGrid(m).then((grid) => void (made.grid = grid));
+      const made: { done: Promise<void>; light: MapLight | null } = { done: Promise.resolve(), light: null };
+      made.done = mapLight(m).then((light) => void (made.light = light));
       shades.set(m, (s = made));
     }
     return s;
@@ -85,12 +85,12 @@ export async function createWorld(stage: Stage, map: MapDef, quality: Quality, f
       dust = createDust(stage.scene, m, [x, y, z]);
       updateDust();
       const next = shadeOf(m);
-      shade.setGrid(next.grid ?? NO_SHADE);
+      shade.setLight(next.light ?? NO_LIGHT);
       refreezeMaterials(stage.scene);
-      if (next.grid) return;
+      if (next.light) return;
       void next.done.then(() => {
         if (disposed || shown !== m) return;
-        shade.setGrid(next.grid!);
+        shade.setLight(next.light!);
         refreezeMaterials(stage.scene);
       });
     },

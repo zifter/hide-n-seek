@@ -21,9 +21,9 @@
 ## Balance
 
 60 simulated solo rounds per level, an idle person and six mouse bots against the bot cat. Share of the mouse
-bots caught without and with cheese: easy 41% and 46%, normal 56% and 69%, hard 89% and 95%. Rounds won by
-cheese: 0, 5 and 4 of 60; rounds with at least one piece delivered: 33, 46 and 45. Rounds the cat won: easy 0 and
-0, normal 2 and 4, hard 29 and 46.
+bots caught without and with cheese: easy 43% and 46%, normal 55% and 74%, hard 90% and 96%. Rounds won by
+cheese: 0, 5 and 3 of 60; rounds with at least one piece delivered: 29, 46 and 43. Rounds the cat won: easy 0 and
+0, normal 2 and 5, hard 30 and 48.
 
 Six mouse bots against a person who stands in a corner as the cat take all three pieces in 129 s on
 easy, 89 s on normal and 60 s on hard. Without the rest between runs a new player lost before seeing why.
