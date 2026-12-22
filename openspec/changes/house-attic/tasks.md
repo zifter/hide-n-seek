@@ -1,0 +1,6 @@
+- [x] 1.1 Shell kit: sloped faces, sunlight through windows, glowing panes.
+- [x] 1.2 Shells of the attic: floor, walls with roof, railings, chimney breast.
+- [x] 1.3 Furniture: model aeroplane, chimney, trunk, suitcases, rolled carpets, crate stack, tailor's dummy.
+- [x] 1.4 Boiler room rail flush beside the stairs.
+- [x] 2.1 Test every piece against the collision boxes and the shell with rays from inside the room.
+- [x] 2.2 Look at the attic in the game from the mouse and the cat camera.
