@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { BODY, DISGUISE, MOVE, NET, ROUND } from "../../src/shared/constants";
-import { disguisedCollision, turnFits, propBox, propSources, tailTip, wobbleAt } from "../../src/shared/disguise";
+import { BODY, DISGUISE, MOVE, NET, PROTOCOL_VERSION, ROUND } from "../../src/shared/constants";
+import { disguisedCollision, turnFits, turnToward, propBox, propSources, tailTip, wobbleAt } from "../../src/shared/disguise";
 import type { Box, Vec3 } from "../../src/shared/geom";
 import type { MapBox } from "../../src/shared/maps/types";
 import { FLAT } from "../../src/shared/maps/flat";
@@ -205,6 +205,12 @@ describe("body and movement (spec hider-disguise)", () => {
     expect(corrected(e, p)).toBe(false);
     expect(p.pos).toEqual(chair);
     expect(slotOf(p)).toBe("novel");
+  });
+
+  it("is no faster on the ground by calling it air", () => {
+    const { e, p } = masked();
+    for (let i = 1; i <= 60; i++) e.message(p.id, { t: "move", pos: [p.pos[0], 0, p.pos[2] + (i % 20 < 10 ? 0.105 : -0.105)], yaw: 0, air: i % 2 === 1 }, T0 + 1000 + i * 50);
+    expect(corrected(e, p)).toBe(true);
   });
 
   it("jumps no higher than a mouse, and flies no faster than an object in the air", () => {
@@ -442,6 +448,34 @@ describe("turning the object (spec hider-disguise)", () => {
     expect(sent(e, a.conn!).find((x) => x.t === "correct")).toMatchObject({ turn: 0 });
   });
 
+  it("does not turn into a table leg when it is told to, nor past it in one go", () => {
+    const { e, m } = round();
+    const p = m[0]!;
+    for (const [at, to] of [[[2.38, 0, 1.38], 0.8], [[2.38, 0, 1.62], Math.PI / 2]] as [Vec3, number][]) {
+      p.mask = { slot: "novel", seed: 1, tail: 0, turn: 0, since: T0 };
+      place(p, at, T0);
+      drain(e);
+      const got = turnToward(FLAT, { ...p.mask, pos: at }, to, []);
+      expect(got).toBeGreaterThanOrEqual(0);
+      expect(got).toBeLessThan(0.8);
+      turnTo(e, p, to, T0 + 500);
+      expect(p.mask.turn).toBe(0);
+      expect(sent(e, p.conn!).find((x) => x.t === "correct")).toMatchObject({ turn: 0 });
+    }
+  });
+
+  it("a player who comes back gets the angle the server has", () => {
+    const { e, m } = round();
+    const p = m[0]!;
+    place(p, NEAR_BOOK);
+    e.message(p.id, { t: "mask", on: true }, T0 + 1000);
+    turnTo(e, p, 0.5, T0 + 1500);
+    e.disconnect(p.conn!, T0 + 2000);
+    drain(e);
+    expect(e.join("again", { t: "join", v: PROTOCOL_VERSION, name: p.name, color: p.color, token: p.token }, T0 + 3000).ok).toBe(true);
+    expect(sent(e, "again").find((x) => x.t === "correct")).toMatchObject({ turn: 0.5 });
+  });
+
   it("an object with a friend on top of it can still slide away and turn", () => {
     const { e, m } = round();
     const [under, top] = m as [Player, Player];
@@ -463,7 +497,7 @@ describe("turning the object (spec hider-disguise)", () => {
     expect(under.pos[0] - NEAR_BOOK[0]).toBeGreaterThan(1);
   });
 
-  it("does not turn deeper into a wall, and always turns back out", () => {
+  it("does not turn deeper into a wall, and turns freely a little away from it", () => {
     const at: Vec3 = [3, 0, 8];
     const wall: MapBox = { kind: "floor", min: [0, 0, at[2] + 0.17] as Vec3, max: [14, 2, at[2] + 0.4] as Vec3 };
     const map = { ...FLAT, boxes: [wall, ...FLAT.boxes.filter((b) => b.kind === "prop")], placements: FLAT.placements };
@@ -471,6 +505,8 @@ describe("turning the object (spec hider-disguise)", () => {
     const along = propBox(map, { slot: s, pos: at, turn: 0 })!;
     const flat = along.max[2] - at[2] < 0.17 ? 0 : Math.PI / 2;
     expect(turnFits(map, { slot: s, pos: at, turn: flat }, flat + Math.PI / 2, [])).toBe(false);
-    expect(turnFits(map, { slot: s, pos: at, turn: flat + Math.PI / 2 }, flat, [])).toBe(true);
+    expect(turnFits(map, { slot: s, pos: [at[0], 0, at[2] - 0.1], turn: flat }, flat + Math.PI / 2, [])).toBe(true);
+    // Pushed into the wall at an angle, it lines up with it.
+    expect(turnFits(map, { slot: s, pos: at, turn: flat + 0.7 }, flat, [])).toBe(true);
   });
 });

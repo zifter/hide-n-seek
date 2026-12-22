@@ -4,7 +4,7 @@ import { emptyInput } from "../../src/client/input/input";
 import { Turner } from "../../src/client/game/turner";
 import { ACCEL, JUMP_BUFFER_S, LocalPlayer } from "../../src/client/game/local-player";
 import { DISGUISE, MOVE, ROUND } from "../../src/shared/constants";
-import { disguisedCollision, propBox, propSources, turnFits } from "../../src/shared/disguise";
+import { disguisedCollision, propBox, propSources, turnToward } from "../../src/shared/disguise";
 import type { Box, Vec3 } from "../../src/shared/geom";
 import { rng } from "../../src/worker/bots/brain";
 import type { Player } from "../../src/worker/engine";
@@ -187,7 +187,7 @@ describe("the server accepts what the player feels", () => {
           const was = p.body.onGround;
           // Held for a while one way or the other, with a spin of the wheel now and then.
           const held = [0, 1, 0, -1][Math.floor(i / 50) % 4]!;
-          turner.update(1 / 60, held, random() < 0.02 ? (random() - 0.5) * 3 : 0, (to) => turnFits(FLAT, { slot, pos: p.body.pos, turn: turner.turn }, to, others));
+          turner.update(1 / 60, held, random() < 0.02 ? (random() - 0.5) * 3 : 0, (to) => turnToward(FLAT, { slot, pos: p.body.pos, turn: turner.turn }, to, others));
           angles.add(Math.round(turner.turn * 4));
           const map = disguisedCollision(FLAT, { slot, turn: turner.turn }, others);
           p.update(1 / 60, { ...emptyInput(), moveZ: 1, lookYaw: turn, jump: random() < 0.05 }, map);

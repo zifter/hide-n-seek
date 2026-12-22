@@ -150,6 +150,8 @@ function dropMask(p: Player): void {
   p.changeUntil = 0;
 }
 
+/** A body this far from the ground it left is really in the air, m: the first moment of a jump is farther. */
+const OFF_GROUND = 0.02;
 /** Spacing of the swept-body samples between two uploaded positions, m. */
 const SWEEP_STEP = 0.05;
 /**
@@ -380,7 +382,7 @@ export class RoomEngine {
       this.welcome(back, conn, now);
       if (this.inRound() && (back.role === "seeker" || back.role === "hider" || back.role === "ghost")) {
         // The rejoining client starts from its last accepted pose, then reports where it is.
-        this.toPlayer(back, { t: "correct", pos: back.pos, yaw: back.yaw });
+        this.toPlayer(back, { t: "correct", pos: back.pos, yaw: back.yaw, ...(back.mask ? { turn: back.mask.turn } : {}) });
         this.toPlayer(back, { t: "resync" });
         if (back.role === "hider") this.sendMask(back);
       }
@@ -651,8 +653,10 @@ export class RoomEngine {
       cost = Math.hypot(pos[0] - from[0], pos[1] - from[1], pos[2] - from[2]);
       ok = inBounds && cost <= refill + 1e-6;
     } else {
-      // An object is slow on the ground and a little faster in a jump, from the take-off to the landing.
-      const slow = !p.mask ? 1 : air || p.air ? DISGUISE.airFactor : DISGUISE.speedFactor;
+      // An object is slow on the ground and a little faster in a jump, from the take-off to the landing;
+      // calling the ground air does not make it faster.
+      const off = (y: number, inAir: boolean) => inAir && Math.abs(y - p.groundY) > OFF_GROUND;
+      const slow = !p.mask ? 1 : off(pos[1], air) || off(from[1], p.air) ? DISGUISE.airFactor : DISGUISE.speedFactor;
       const speed = p.role === "seeker" ? MOVE.catSpeed : MOVE.mouseSpeed * slow;
       const dims = p.role === "seeker" ? BODY.cat : BODY.mouse;
       const turned = p.mask && turnTo !== undefined ? wrapAngle(turnTo) : null;
@@ -673,7 +677,7 @@ export class RoomEngine {
         fall <= MOVE.maxFallSpeed * Math.max(elapsed, 0.05) + MOVE.tolerance &&
         this.flightOk(p, pos, air, now, flight) &&
         this.sweptClear(from, pos, dims, way) &&
-        !(turned !== null && bodyBlocked(solid.boxes, pos, dims)) &&
+        (turned === null || (!bodyBlocked(solid.boxes, pos, dims) && this.hadRoomToTurn(p, pos, turned))) &&
         (air || this.standing(pos, dims, solid));
       if (ok && turned !== null) p.mask!.turn = turned;
     }
@@ -702,6 +706,16 @@ export class RoomEngine {
     p.yaw = yaw;
     p.air = air;
     p.lastMoveAt = now;
+  }
+
+  /**
+   * Whether a disguised mouse had room to turn its object to `turn`, by the client's own rule. Only one
+   * that stands still is judged: on the move the object may slide into the furniture at any angle (its
+   * body is a mouse's), and turning and sliding between two uploads come in an order nobody tells.
+   */
+  private hadRoomToTurn(p: Player, pos: Vec3, turn: number): boolean {
+    if (p.pos.some((v, i) => Math.abs(v - pos[i]!) > 1e-3)) return true;
+    return turnFits(this.map, { slot: p.mask!.slot, pos, turn: p.mask!.turn }, turn, this.otherMasks(p));
   }
 
   /**

@@ -4,7 +4,7 @@
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Matrix, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { BODY, MOVE, NET, PALETTE } from "../../shared/constants";
-import { disguisedCollision, nearestSource, turnFits, type PropBody } from "../../shared/disguise";
+import { disguisedCollision, nearestSource, turnToward, type PropBody } from "../../shared/disguise";
 import type { Collision, Vec3 } from "../../shared/geom";
 import { lineOfSight } from "../../shared/los";
 import { bodyBlocked } from "../../shared/physics";
@@ -791,7 +791,7 @@ export class GameSession {
       const prop = this.mask?.prop ?? null;
       if (prop && slot) {
         const me = { slot, pos: local.body.pos, turn: this.turner.turn };
-        this.turner.update(dt, input.turn, input.turnBy, (to) => turnFits(map, me, to, this.others()));
+        this.turner.update(dt, input.turn, input.turnBy, (to) => turnToward(map, me, to, this.others()));
       }
       local.update(dt, input, slot === null ? map : this.disguisedMap(slot, prop ? this.turner.turn : 0));
       if (input.action && role === "seeker" && room.phase === "seeking" && now >= this.nextSwingAt) {

@@ -129,16 +129,35 @@ export function turningCollision(map: MapDef, slot: string, from: number, to: nu
 /** Angles looked at on the way of a turn. */
 const TURN_SAMPLES = 8;
 
+/** An object turning further than this is looked at in between too, rad. */
+const TURN_STEP = 0.1;
+
 /**
- * Whether an object may turn to `to` where it is: not into another object, and no deeper into the
- * furniture than it already is (its body is a mouse's, so it can stand closer than its own size).
+ * How far an object gets that turns the short way to `to` where it is: the last angle at which it is
+ * not in another object and no deeper in the furniture than at the start (its body is a mouse's, so it
+ * can stand closer than its own size).
  */
-export function turnFits(map: MapDef, body: PropBody, to: number, others: readonly PropBody[]): boolean {
-  if (bodyBlocked(disguisedCollision(map, { slot: body.slot, turn: to }, others).boxes, body.pos, BODY.mouse)) return false;
+export function turnToward(map: MapDef, body: PropBody, to: number, others: readonly PropBody[]): number {
+  const d = wrapAngle(to - body.turn);
+  const n = Math.ceil(Math.abs(d) / TURN_STEP);
   const was = propBox(map, body);
-  const is = propBox(map, { ...body, turn: to });
-  if (!was || !is) return false;
-  return map.boxes.every((b) => b.kind === "prop" || depth(is, b) <= Math.max(0, depth(was, b)) + 1e-6);
+  if (!n || !was) return body.turn;
+  const near = map.boxes.filter((b) => b.kind !== "prop" && Math.max(b.min[0] - body.pos[0], body.pos[0] - b.max[0], b.min[2] - body.pos[2], body.pos[2] - b.max[2]) < 1);
+  const free = near.map((b) => Math.max(0, depth(was, b)) + 1e-6);
+  let last = body.turn;
+  for (let i = 1; i <= n; i++) {
+    const turn = i === n ? to : body.turn + (d * i) / n;
+    const is = propBox(map, { ...body, turn })!;
+    if (near.some((b, k) => depth(is, b) > free[k]!)) break;
+    if (bodyBlocked(disguisedCollision(map, { slot: body.slot, turn }, others).boxes, body.pos, BODY.mouse)) break;
+    last = turn;
+  }
+  return last;
+}
+
+/** Whether an object may turn all the way to `to` where it is. */
+export function turnFits(map: MapDef, body: PropBody, to: number, others: readonly PropBody[]): boolean {
+  return Math.abs(wrapAngle(turnToward(map, body, to, others) - to)) < 1e-9;
 }
 
 /** How deep two boxes are in each other over the floor, m; 0 or less when they are apart. */
