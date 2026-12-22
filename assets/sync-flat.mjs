@@ -1,4 +1,4 @@
-// Snapshot the placement contract for workbench builds while the map PR is separate.
+// Snapshot the placement contract for workbench builds from the current game map.
 import { build } from "esbuild";
 import { writeFile } from "node:fs/promises";
 const result = await build({
@@ -28,7 +28,9 @@ for (const { asset, class: kind } of placements) {
   ];
   assets[asset] = {
     file: asset.replace("flat/", directory + "/") + ".glb",
-    ...(kind === "roomkit" ? {} : { lodDistance: kind === "small" ? 4 : 6 }),
+    ...(kind === "roomkit"
+      ? { lightmap: asset.replace("flat/", "room/") + "-light.webp" }
+      : { lodDistance: kind === "small" ? 4 : 6 }),
   };
 }
 await writeFile(

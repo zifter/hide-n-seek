@@ -24,3 +24,14 @@ npm --prefix assets run apartment -- floor walls overview
 The Blender source reads the existing dimension tables through `profiles.mjs`, builds the surfaces in metres, computes tangents, bakes the materials and writes the two GLBs. Position streams remain floats for placement tests. UVs, tangents and normals use the existing quantization extension. The workbench reimports the finished files.
 
 The second UV set packs a separate chart for each panel and turned surface, with eight pixels of edge extension. The bake samples a floor field and eight wall elevations. The two 1024² ambient images use WebP quality 96, with sRGB encoding applied to half the multiplier. A hemisphere of 48 cosine-weighted rays samples the room and fixed placement boxes, with a colour return from the hit surfaces. The minimum linear multiplier is 0.47 before encoding. Direct sun and dynamic shadows are excluded. The renderer applies these maps only to ambient light.
+
+## Furniture and props
+
+Run the following from the root after refreshing the [placement fixture](../APARTMENT.md).
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P assets/blender/flat.py --
+npm --prefix assets run apartment
+```
+
+With no IDs the script builds every static asset except the separately sculpted armchair. Pass individual IDs after `--` to iterate. Rebuild floor and walls together after any placement change. The profile tables in `assets/src` describe sizes and parts. Blender builds both detail levels, adds finishing details from `furnish.py`, and bakes occlusion into vertex colours. Furniture uses 256² maps and props use 128². Each GLB embeds the common procedural palette at its own resolution so standalone loads need no additional requests.

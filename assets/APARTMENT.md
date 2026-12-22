@@ -1,14 +1,12 @@
 # Квартира · review kit
 
-The workbench uses the placement and collision arrays from [map PR #34 at 3a20302](https://github.com/zifter/hide-n-seek/blob/3a20302613d8f0a66ae0e3702a3c3ca7c77132d4/src/shared/maps/flat.ts). These arrays are a development fixture. The game map remains authoritative.
+The [game map](../src/shared/maps/flat.ts) owns placement and collision. The [fixture](src/flat.json) and [candidate manifest](flat-candidates.json) capture its 53 slots. The 19 placed prop models include the hallway lamp, picture and basket. Cheese stays separate for gameplay.
 
 - [Room views and asset gallery](../design/assets/overview/README.md)
-- [Proposed manifest entries](flat-candidates.json) for the 25 slots, including the two chairs that share one GLB. The files are grouped by budget class. The manifest maps each logical ID such as `flat/sofa` to a file such as `furniture/sofa.glb`. Only merge accepted entries into the game's manifest after owner review.
-- The other 18 props have no placement in that map revision. The overview includes proposed dressing positions in `details` in `src/apartment.ts` for review only. The mug, slipper, cactus, book and jar are available as separate disguise assets. The game controls placement and collision.
 
 ## Reproduce
 
-See [Blender sources and bake commands](blender/README.md) for the armchair and room kit. Rebuild them before refreshing their references.
+See [Blender sources and bake commands](blender/README.md) for the armchair, room kit, furniture and props. Rebuild them before refreshing their references.
 
 Run these commands from `assets/` with Node 22 or newer.
 

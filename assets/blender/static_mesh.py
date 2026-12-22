@@ -167,7 +167,7 @@ class Model:
         self.lathe(t,x,y,z,rows,n,axis)
 
     def ball(self,t,x,y,z,r,h=None,n=12,axis=(0,1,0)):
-        count=3 if self.low else max(4,round(n/2))
+        count=(4 if self.name=="teapot" else 3) if self.low else max(4,round(n/2))
         self.lathe(t,x,y,z, [(-(h or r)*cos(i*pi/count),0 if i in (0,count) else r*sin(i*pi/count))
                              for i in range(count+1)],n,axis)
 

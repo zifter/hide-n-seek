@@ -15,125 +15,24 @@ import {
   AbstractMesh,
 } from "@babylonjs/core";
 import "@babylonjs/loaders/glTF";
-import { GLTF2Export } from "@babylonjs/serializers/glTF";
-import { large, furniture } from "./furniture";
-import { small, prop } from "./props";
-import { Kit } from "./kit";
-import { room } from "./rooms";
-import { surfaces } from "./surfaces";
+import { large } from "./furniture";
+import { small } from "./props";
 import layout from "./flat.json";
 
 const canvas = document.querySelector("canvas")!,
   engine = new Engine(canvas, true, { preserveDrawingBuffer: true });
-const textures = new Map<number, ReturnType<typeof surfaces>>();
 const catalog = Object.fromEntries(
   [...large, ...small, "floor", "walls"].map((id) => [
     id,
     large.includes(id) ? "furniture" : small.includes(id) ? "prop" : "room",
   ]),
 );
-const details: [string, number, number, number, number][] = [
-  ["mug", 10.27, 0.77, 2.77, -0.88],
-  ["teapot", 11.29, 0.77, 2.71, 0],
-  ["bowl", 10.95, 0.77, 2.68, 0],
-  ["apple", 10.92, 0.8, 2.69, 0],
-  ["pear", 11.05, 0.82, 2.68, 0],
-  ["jar", 13.53, 0.9, 0.42, -1.57],
-  ["bottle", 13.48, 0.9, 3.8, 0],
-  ["book", 3.24, 0.45, 1.96, 0.28],
-  ["vase", 2.82, 0.45, 1.9, 0],
-  ["cactus", 5.38, 1.35, 0.15, 0],
-  ["lamp", 0.28, 0.5, 3.8, 0],
-  ["picture", 0.28, 0.5, 2.23, 1.57],
-  ["clock", 11.16, 0.45, 9.64, Math.PI],
-  ["radio", 12.15, 0.45, 9.65, Math.PI],
-  ["slipper", 1.25, 0, 9.26, -0.4],
-  ["basket", 8.62, 0.85, 9.7, 0],
-  ["pillow", 2.45, 0.45, 0.43, 0],
-  ["cheese", 4.81, 1.35, 0.16, 0],
-];
 const slots = layout.placements.map((p) => ({
   slot: p.slot,
   id: p.asset.slice(5),
   pos: p.pos,
   yaw: p.yaw,
 }));
-async function glb(id: string) {
-  const scene = new Scene(engine);
-  scene.useRightHandedSystem = true;
-  const kind = catalog[id];
-  for (const low of kind === "room" ? [false] : [false, true]) {
-    const m = new Kit(low);
-    if (kind === "room") room(m, id);
-    else if (kind === "prop") prop(m, id);
-    else furniture(m, id);
-    // The map loader replaces the root quaternion with placement yaw and retains scale.z=-1.
-    // Reflect the authored Z axis here so map-local coordinates round-trip.
-    for (const a of [m.p, m.n])
-      for (let i = 2; i < a.length; i += 3) a[i] *= -1;
-    for (let i = 2; i < m.tangents.length; i += 4) m.tangents[i] *= -1;
-    for (let i = 0; i < m.faces.length; i += 3)
-      [m.faces[i], m.faces[i + 1]] = [m.faces[i + 1], m.faces[i]];
-    m.mesh(scene, id);
-  }
-  const output = await GLTF2Export.GLBAsync(scene, id, {
-    exportUnusedUVs: true,
-    exportWithoutWaitingForScene: true,
-  });
-  scene.dispose();
-  const buf = await (output.glTFFiles[id + ".glb"] as Blob).arrayBuffer();
-  const size = new DataView(buf).getUint32(12, true);
-  const doc = JSON.parse(
-    new TextDecoder().decode(new Uint8Array(buf, 20, size)),
-  );
-  for (const node of doc.nodes) doc.meshes[node.mesh].name = node.name;
-  const chunks = [new Uint8Array(buf, 28 + size)];
-  let offset = chunks[0].length;
-  const res = kind === "room" ? 512 : kind === "prop" ? 192 : 256;
-  if (!textures.has(res)) textures.set(res, surfaces(res));
-  doc.extensionsUsed = doc.extensionsRequired = ["EXT_texture_webp"];
-  doc.images = textures.get(res)!.map((bytes) => {
-    const bufferView =
-      doc.bufferViews.push({
-        buffer: 0,
-        byteOffset: offset,
-        byteLength: bytes.length,
-      }) - 1;
-    const pad = new Uint8Array((4 - (bytes.length % 4)) % 4);
-    chunks.push(bytes, pad);
-    offset += bytes.length + pad.length;
-    return { mimeType: "image/webp", bufferView };
-  });
-  doc.textures = [0, 1, 2].map((source) => ({
-    extensions: { EXT_texture_webp: { source } },
-  }));
-  doc.materials = [
-    {
-      name: "apartment",
-      normalTexture: { index: 1 },
-      occlusionTexture: { index: 2 },
-      pbrMetallicRoughness: {
-        baseColorTexture: { index: 0 },
-        metallicRoughnessTexture: { index: 2 },
-      },
-    },
-  ];
-  for (const mesh of doc.meshes) mesh.primitives[0].material = 0;
-  doc.buffers[0].byteLength = offset;
-  const json = new TextEncoder().encode(JSON.stringify(doc)),
-    padding = new Uint8Array((4 - (json.length % 4)) % 4).fill(32);
-  const len = json.length + padding.length;
-  return new Blob(
-    [
-      new Uint32Array([0x46546c67, 2, len + offset + 28, len, 0x4e4f534a]),
-      json,
-      padding,
-      new Uint32Array([offset, 0x004e4942]),
-      ...chunks,
-    ],
-    { type: "model/gltf-binary" },
-  );
-}
 let active: Scene;
 async function show(id: string) {
   active?.dispose();
@@ -197,10 +96,9 @@ async function show(id: string) {
   link.hidden = all;
   if (all) {
     for (const p of slots) await place(p.id, p.pos, p.yaw);
-    for (const [name, x, y, z, yaw] of details)
-      await place(name, [x, y, z], yaw);
+
   } else {
-    const data = (id === "armchair" || catalog[id] === "room") ? await (await fetch("/asset/" + id)).blob() : await glb(id);
+    const data = await (await fetch("/asset/" + id)).blob();
     URL.revokeObjectURL(link.href);
     link.href = URL.createObjectURL(data);
     link.download = id + ".glb";
@@ -322,6 +220,6 @@ async function show(id: string) {
   );
   select.onchange = () => pose(select.value);
 }
-Object.assign(window, { catalog, show, slots, details });
+Object.assign(window, { catalog, show, slots });
 const asset = new URLSearchParams(location.search).get("asset");
 if (asset) show(asset).catch(console.error);

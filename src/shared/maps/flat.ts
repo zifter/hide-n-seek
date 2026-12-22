@@ -90,6 +90,64 @@ m.piece("bench", "flat/bench", "large", [11.7, 0, 9.65], 2, 0x8a6a48, tableBoxes
 m.piece("coat-stand", "flat/coat-stand", "large", [13.6, 0, 9.6], 0, 0x4a4038, [[-0.06, 0, -0.06, 0.06, 1.8, 0.06]]);
 m.piece("washer", "flat/washer", "large", [8.6, 0, 9.7], 2, 0xdedede, [[-0.3, 0, -0.3, 0.3, 0.85, 0.3]]);
 
+// Fixed dressing. Keep cheese targets and approaches clear. Small objects use the
+// measured local footprint including handles, stems, covers and bookmarks.
+const decor = {
+  mug: [-.102, 0, -.102, .174, .201, .102],
+  teapot: [-.229, 0, -.14, .208, .286, .14],
+  bowl: [-.186, 0, -.186, .186, .14, .186],
+  apple: [-.085, 0, -.085, .085, .179, .085],
+  pear: [-.085, 0, -.085, .085, .233, .085],
+  jar: [-.108, 0, -.108, .108, .285, .116],
+  bottle: [-.074, 0, -.074, .074, .387, .074],
+  book: [-.134, 0, -.172, .127, .096, .194],
+  vase: [-.109, 0, -.109, .109, .37, .109],
+  cactus: [-.104, 0, -.097, .105, .403, .097],
+  lamp: [-.169, 0, -.169, .169, .526, .169],
+  picture: [-.176, 0, -.109, .176, .296, .061],
+  pillow: [-.208, 0, -.197, .208, .206, .197],
+  slipper: [-.083, 0, -.164, .083, .166, .164],
+  basket: [-.189, 0, -.14, .189, .247, .141],
+  clock: [-.145, 0, -.052, .145, .319, .067],
+  radio: [-.19, 0, -.075, .19, .286, .10],
+  plant: [-.22, 0, -.22, .22, .6, .22],
+} satisfies Record<string, LocalBox>;
+function dress(slot: string, id: keyof typeof decor, x: number, y: number, z: number, turn: 0|1|2|3 = 0) {
+  m.piece(slot, `flat/${id}`, "small", [x,y,z], turn, 0xba8649, [decor[id]]);
+}
+
+dress("novel","book",3.41,.45,1.92);
+dress("bud-vase","vase",2.84,.45,1.96);
+dress("sofa-cushion","pillow",2.5,.45,.53);
+dress("tv-lamp","lamp",.31,.5,3.8,1);
+dress("tv-print","picture",.34,.5,2.25,1);
+dress("shelf-cactus","cactus",5.38,1.35,.17);
+
+dress("tea","mug",11.36,.77,2.21);
+dress("pot","teapot",11.27,.77,2.78);
+dress("bowl","bowl",10.84,.77,2.78);
+dress("apple","apple",13.47,.9,1.76);
+dress("pear","pear",13.66,.9,1.85);
+dress("jam","jar",13.52,.9,.42,3);
+dress("oil","bottle",13.65,.9,3.78,3);
+dress("spices","jar",13.42,.9,3.59,3);
+
+// A low console and a library on the hall's bare south side leave the centre open.
+m.piece("hall-console", "flat/tv-stand", "large", [6.8,0,6.36], 0, 0x684936, [[-1,0,-.25,1,.5,.25]]);
+m.piece("hall-library", "flat/bookcase", "large", [12.73,0,6.36], 0, 0x6b4f35, [[-.9,0,-.25,.9,1.9,.25]]);
+dress("console-lamp","lamp",6.06,.5,6.38);
+dress("family-print","picture",6.55,.5,6.4);
+dress("console-basket","basket",7.44,.5,6.38);
+dress("hall-plant","plant",5.32,0,6.41);
+dress("hall-clock","clock",11.17,.45,9.64,2);
+dress("hall-radio","radio",12.12,.45,9.65,2);
+dress("slipper-left","slipper",1.17,0,9.26,2);
+dress("slipper-right","slipper",1.39,0,9.21,2);
+dress("laundry","basket",8.6,.85,9.69,2);
+dress("entry-vase","vase",.85,.4,9.74,2);
+dress("entry-book","book",1.48,.4,9.74,1);
+dress("hall-fern","plant",10.33,0,9.65);
+
 export const FLAT: MapDef = {
   id: "flat",
   version: 1,
