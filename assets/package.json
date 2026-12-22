@@ -4,7 +4,7 @@
   "scripts": {
     "bake": "node bake.mjs",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit --target es2022 --moduleResolution bundler --module esnext --skipLibCheck src/*.ts",
+    "typecheck": "tsc --ignoreConfig --noEmit --target es2022 --moduleResolution bundler --module esnext --skipLibCheck src/*.ts",
     "apartment": "node apartment.mjs"
   },
   "devDependencies": {

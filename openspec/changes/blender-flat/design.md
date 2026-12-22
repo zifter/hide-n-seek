@@ -1,0 +1,1 @@
+Generate meshes in metres, bake material maps into WebP, reimport for studio review and check the same exports under Babylon lights. Retain the map frame and shared LOD naming. Keep room lighting separate until a second UV contract and available bytes are confirmed.

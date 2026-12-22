@@ -200,7 +200,7 @@ async function show(id: string) {
     for (const [name, x, y, z, yaw] of details)
       await place(name, [x, y, z], yaw);
   } else {
-    const data = await glb(id);
+    const data = id === "armchair" ? await (await fetch("/asset/" + id)).blob() : await glb(id);
     URL.revokeObjectURL(link.href);
     link.href = URL.createObjectURL(data);
     link.download = id + ".glb";
