@@ -22,9 +22,11 @@ describe("the still of the room", () => {
     expect(poster.shown).toBe(true);
     state.ready = true;
     await vi.advanceTimersByTimeAsync(200);
-    expect(poster.shown).toBe(false);
     expect(el()!.className).toBe("gone");
+    // The live camera still waits: both pictures are seen.
+    expect(poster.shown).toBe(true);
     el()!.dispatchEvent(new Event("transitionend"));
+    expect(poster.shown).toBe(false);
     expect(el()).toBeNull();
   });
 

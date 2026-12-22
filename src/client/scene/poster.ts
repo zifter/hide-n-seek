@@ -2,7 +2,7 @@
 // before any script runs; it fades once the live room is complete and looks the same.
 // Made with `backdropCamera` at its first moment: see scripts/bake-poster.md.
 export interface Poster {
-  /** The picture still covers the live room. */
+  /** The picture is still seen, fading included: until then the live camera must not move, or everything shows twice. */
   readonly shown: boolean;
   /** The live room looks the same now. */
   fade(): void;
@@ -10,21 +10,25 @@ export interface Poster {
   remove(): void;
 }
 
+/** The fade in index.html lasts 0.5 s; its end may go unreported, for one in a hidden tab. */
+const GONE_MS = 800;
+
 export function createPoster(el = document.getElementById("poster")): Poster {
   let shown = !!el;
+  const remove = () => {
+    shown = false;
+    el?.remove();
+  };
   return {
     get shown() {
       return shown;
     },
     fade() {
       if (!shown) return;
-      shown = false;
-      el!.addEventListener("transitionend", () => el!.remove(), { once: true });
+      el!.addEventListener("transitionend", remove, { once: true });
+      setTimeout(remove, GONE_MS);
       el!.classList.add("gone");
     },
-    remove() {
-      shown = false;
-      el?.remove();
-    },
+    remove,
   };
 }
