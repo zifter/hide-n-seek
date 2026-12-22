@@ -58,10 +58,11 @@ export function nextHouse(players: number, round: number, seed: number, ready: I
   const size = houseSizeFor(players);
   const pool = readyVariants(new Set(ready)).filter((v) => v.size === size);
   if (!pool.length) return null;
-  const turn = Math.floor(round / pool.length);
+  const nth = Math.max(0, Math.floor(round) || 0);
+  const turn = Math.floor(nth / pool.length);
   const order = shuffled(pool, seed, turn);
   if (turn > 0 && order.length > 1 && order[0] === lastOf(pool, seed, turn - 1)) order.push(order.shift()!);
-  return houseId(order[round % pool.length]!);
+  return houseId(order[nth % pool.length]!);
 }
 
 /** The variant that ends a turn. Moving the first one to the end changes it, so turns are walked from the start. */

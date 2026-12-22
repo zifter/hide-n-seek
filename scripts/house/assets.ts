@@ -147,7 +147,7 @@ const out: string[] = [
   "- **Mouse size:** 0.36 m high, 0.32 m wide. It needs 0.42 m of free height and jumps 0.70 m.",
   "- **See it in the game:** `DEV_MAP=house:all npm run dev` (or a variant from `src/shared/maps/house-variants.ts`, for example `house:cellar`), then `/?walk=mouse`; the Boxes button shows the collision.",
   `- **Frozen** areas do not change without a message to their artist. Room shells (floors, walls, stairs, railings) are frozen for all areas since ${SHELLS_FROZEN}.`,
-  "- **Shells:** a round opens some rooms and locks the rest, so every room has its own shell, the same in every round. What changes between rounds are separate pieces: locked doors, boards on mouse holes, lids on floor holes. A shell's origin is the middle of its room at floor height; stairs and shafts have theirs at the bottom centre.",
+  "- **Shells:** a round opens some rooms and locks the rest, so every room has its own shell, the same in every round. What changes between rounds are separate pieces: locked doors, boards on mouse holes, lids on floor holes. Its origin is in the Origin column: the middle of the room at floor height for floors, walls, railings, chimneys, chutes and attic-shut, the bottom centre for stairs and cellar-shut.",
   "",
   "## Lids",
   "",

@@ -94,6 +94,7 @@ describe("the choice of the variant for a round", () => {
     for (const v of HOUSE_VARIANTS) expect(houseById(houseId(v))).toBe(houseOf(v));
     expect(houseOf(HOUSE_VARIANTS[0]!).id).toBe(houseId(HOUSE_VARIANTS[0]!));
     expect(() => houseById("house-tower")).toThrow(/tower/);
+    for (const odd of [-1, 0.5, NaN]) expect(nextHouse(4, odd, 1, ALL_ROOMS)).toBe(nextHouse(4, 0, 1, ALL_ROOMS));
     expect(nextHouse(4, 0, 1, ["living", "hall"])).toBeNull();
     expect(nextHouse(4, 0, 1)).toBeNull(); // the live game stays on the flat until the first areas have their art
   });
@@ -102,11 +103,15 @@ describe("the choice of the variant for a round", () => {
 describe("pieces between two rounds", () => {
   it("a piece keeps its slot, asset and place in every variant, and says which open rooms it belongs to", () => {
     const seen = new Map<string, string>();
+    const slotAt = new Map<string, string>();
     for (const [name, map] of LAYOUTS)
       for (const p of map.placements) {
-        const what = JSON.stringify([p.asset, p.pos, p.yaw]);
+        const what = JSON.stringify([p.asset, p.pos, p.yaw, p.rooms]);
         expect(seen.get(p.slot) ?? what, `${name}: ${p.slot}`).toBe(what);
         seen.set(p.slot, what);
+        // And the other way round: the same piece never goes by two names.
+        if (p.class !== "roomkit") expect(slotAt.get(what) ?? p.slot, `${name}: ${what}`).toBe(p.slot);
+        slotAt.set(what, p.slot);
         expect(p.rooms!.some((r) => map.rooms.some((x) => x.id === r)), `${name}: ${p.slot} in ${p.rooms}`).toBe(true);
       }
   });

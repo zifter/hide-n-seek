@@ -250,10 +250,12 @@ function build(open: ReadonlySet<RoomId>): HouseBuilder {
   if (on("garden")) m.slab([-4.5, 8, 0, 10], U, [], "floor-garden");
 
   /** What fills a way into a room that is not part of the round: it looks locked from where you stand. */
-  const lock = (room: RoomId, axis: "x" | "z", at: number, a: number, b: number, y: number, hi = 2.1) => {
+  const lock = (rooms: RoomId[], axis: "x" | "z", at: number, a: number, b: number, y: number, hi = 2.1) => {
     const kind = hi < 1 ? "hole" : b - a > 1.5 ? "gate" : "door";
     const pos: Vec3 = axis === "x" ? [at, y, (a + b) / 2] : [(a + b) / 2, y, at];
-    m.piece(`locked-${room}-${place(...pos)}`, `house/${kind}-locked`, kind === "hole" ? "small" : "large", pos, axis === "x" ? 1 : 0, 0x7a3b32, HOUSE[`${kind}Locked`], "wall");
+    const slot = `locked-${place(...pos)}`;
+    m.rooms.set(slot, rooms);
+    m.piece(slot, `house/${kind}-locked`, kind === "hole" ? "small" : "large", pos, axis === "x" ? 1 : 0, 0x7a3b32, HOUSE[`${kind}Locked`], "wall");
   };
   for (const { axis, at, from, to, y, low, high, open: ways = [], out, top } of WALLS) {
     const sides = [low, high];
@@ -264,7 +266,7 @@ function build(open: ReadonlySet<RoomId>): HouseBuilder {
       if (other) m.wall(axis, at + (i ? T / 2 : -T / 2), from, to, y, y1, ways, `walls-${room}`, T);
       else m.wall(axis, out ? at + (i ? -T : T) : at, from, to, y, y1, ways, `walls-${room}`);
     }
-    if (low && high && on(low) !== on(high)) for (const o of ways) lock(on(low) ? low : high, axis, at, o.a, o.b, y, o.hi);
+    if (low && high && on(low) !== on(high)) for (const o of ways) lock([low, high], axis, at, o.a, o.b, y, o.hi);
   }
   if (on("vault")) m.box("wall", 13.05, C + 0.42, 7.05, 13.47, C + H, 9.95, "walls-vault"); // over the drain
   // The attic flights climb between walls; without the attic a locked door shuts each foot.
@@ -274,7 +276,7 @@ function build(open: ReadonlySet<RoomId>): HouseBuilder {
     if (on("attic")) continue;
     m.shell(`attic-shut-${room}`, `house/attic-shut-${room}`, WALL_COLOR(room));
     m.wall("x", foot, 8.9, 10, U, U + H, [door(8.95, 9.95)], `attic-shut-${room}`);
-    lock(room, "x", foot, 8.95, 9.95, U);
+    lock([room, "attic"], "x", foot, 8.95, 9.95, U);
   }
   if (on("attic")) {
     // The roof slopes down to the south: a low eave where only mice go.
@@ -304,7 +306,7 @@ function build(open: ReadonlySet<RoomId>): HouseBuilder {
     const y0 = baseOf(room);
     panel(`chimney-${room}`, `house/chimney-${room}`, 0.49, y0, 5.45, 0.54, y1, 6);
     panel(`chimney-${room}`, `house/chimney-${room}`, 0.05, y0 + 0.42, 5.45, 0.49, y1, 5.5);
-    if (!on("living")) lock(room, "z", 5.475, 0.06, 0.48, y0, 0.42);
+    if (!on("living")) lock([room], "z", 5.475, 0.06, 0.48, y0, 0.42);
   }
   if (on("living") && !on("bedroom") && on("attic")) for (const b of tube(CHIMNEY)) panel("tube-chimney", "house/shaft-tube", b[0], H + SLAB / 2, b[1], b[2], A - SLAB / 2, b[3]);
   if (on("bathroom")) {
@@ -312,7 +314,7 @@ function build(open: ReadonlySet<RoomId>): HouseBuilder {
     panel("chute-bathroom", "house/chute-bathroom", 14.0, U, 0, 14.05, U + 0.95, 0.54);
     panel("chute-bathroom", "house/chute-bathroom", 14.05, U + 0.42, 0.49, 14.49, U + 0.95, 0.54);
     panel("chute-bathroom", "house/chute-bathroom", 14.0, U + 0.95, 0, 14.54, U + 1.0, 0.54);
-    if (!chute) lock("bathroom", "z", 0.515, 14.06, 14.48, U, 0.42);
+    if (!chute) lock(["bathroom"], "z", 0.515, 14.06, 14.48, U, 0.42);
   }
   if (on("pantry")) {
     panel("chute-pantry", "house/chute-pantry", 14.49, G, 0, 14.54, H, 0.54);
@@ -339,8 +341,8 @@ function build(open: ReadonlySet<RoomId>): HouseBuilder {
       m.shell("cellar-shut", "house/cellar-shut", 0x7c4a34);
       m.wall("x", 12.45, 13.65, 15, G, U - 0.24, [door(13.85, 14.85)], "cellar-shut");
       const step = treads(0.2)[19]!;
-      lock("stairs", "z", 13.625, 6.5 + (step.a + step.b) / 2 - 0.21, 6.5 + (step.a + step.b) / 2 + 0.21, G, 0.42);
-      lock("stairs", "x", 12.45, 13.85, 14.85, G);
+      lock(["stairs"], "z", 13.625, 6.5 + (step.a + step.b) / 2 - 0.21, 6.5 + (step.a + step.b) / 2 + 0.21, G, 0.42);
+      lock(["stairs"], "x", 12.45, 13.85, 14.85, G);
     }
   }
   m.shell("stairs-cellar", "house/stairs-cellar", 0x6d5a4e);
@@ -350,13 +352,13 @@ function build(open: ReadonlySet<RoomId>): HouseBuilder {
   else if (on("vault")) {
     m.shell("vault-shut", "house/vault-shut", 0x6d5a4e);
     m.box("wall", 6.5, C, 13.6, 12.5, C + H, 15, "vault-shut");
-    lock("vault", "x", 6.42, 13.8, 14.8, C);
+    lock(["vault"], "x", 6.42, 13.8, 14.8, C);
   }
   if (pantryWay) m.flight("+z", 3, [17, 18], C, 0.2, "stairs-pantry", { base: C });
   else if (on("boiler")) {
     m.shell("boiler-shut", "house/boiler-shut", 0x6d5a4e);
     m.box("wall", 17, C, 3, 18, C + H, 9, "boiler-shut");
-    lock("boiler", "z", 2.92, 17, 18, C);
+    lock(["boiler"], "z", 2.92, 17, 18, C);
   }
   m.shell("stairs-garden", "house/stairs-iron", 0x4d6b5b);
   if (on("garden")) m.flight("+z", 2, [-4.5, -3.5], G, 0.2, "stairs-garden", { thick: 0.16 });
@@ -819,10 +821,10 @@ const JOINS: Record<string, RoomId[]> = {
   "tube-chimney": ["living", "attic"],
   "tube-chute": ["bathroom", "boiler"],
 };
-function roomsOf(p: Placement): RoomId[] {
-  const named = /^(?:floor|walls|rail|chimney|chute|attic-shut|locked|lid)-([a-z]+)/.exec(p.slot)?.[1];
+function roomsOf(p: Placement, locked: ReadonlyMap<string, RoomId[]>): RoomId[] {
+  const named = /^(?:floor|walls|rail|chimney|chute|attic-shut|lid)-([a-z]+)/.exec(p.slot)?.[1];
   const room = ROOMS.find((x) => x.id === named)?.id ?? houseRoomAt([p.pos[0], p.pos[1] + 0.09, p.pos[2]]);
-  const rooms = JOINS[p.slot] ?? (room ? [room] : []);
+  const rooms = locked.get(p.slot) ?? JOINS[p.slot] ?? (room ? [room] : []);
   if (!rooms.length) throw new Error(`${p.slot} is in no room`);
   return rooms;
 }
@@ -870,7 +872,7 @@ export function houseOf(v: Pick<HouseVariant, "id" | "rooms" | "cat" | "holes">)
     boxes: m.boxes,
     placements: m.placements.flatMap((p) => {
       const boxes = m.boxes.filter((b) => b.slot === p.slot);
-      return boxes.length ? [{ ...p, ...(p.class === "roomkit" ? { pos: shellFrame(p.slot, boxes) } : {}), rooms: roomsOf(p) }] : [];
+      return boxes.length ? [{ ...p, ...(p.class === "roomkit" ? { pos: shellFrame(p.slot, boxes) } : {}), rooms: roomsOf(p, m.rooms) }] : [];
     }),
     // The dust in the sunlight needs a window (scene/dust.ts): cellar and attic get one of a shut room.
     windows: (here(WINDOWS).length ? here(WINDOWS) : WINDOWS.slice(-1)).flatMap(({ x, y }) => panes(x, y)),
