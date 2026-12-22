@@ -5,7 +5,8 @@
     "bake": "node bake.mjs",
     "test": "vitest run",
     "typecheck": "tsc --ignoreConfig --noEmit --target es2022 --moduleResolution bundler --module esnext --skipLibCheck src/*.ts",
-    "apartment": "node apartment.mjs"
+    "apartment": "node apartment.mjs",
+    "house": "node house.mjs"
   },
   "devDependencies": {
     "@babylonjs/core": "^9.40.0",
