@@ -548,7 +548,7 @@ function build(open: ReadonlySet<RoomId>): HouseBuilder {
   };
   put(G,
     // living, kitchen, hall
-    ["book", 3.41, 1.92, 0.45], ["cactus", 5.38, 0.17, 1.35], ["mug", 1.7, 3.9], ["book", 6.95, 5.7], ["slipper", 5.0, 5.7], ["cactus", 7.3, 3.0],
+    ["book", 3.41, 1.92, 0.45], ["cactus", 5.38, 0.17, 1.35], ["mug", 0.75, 3.75], ["book", 6.95, 5.7], ["slipper", 5.0, 5.7], ["cactus", 7.3, 3.0],
     ["mug", 11.36, 2.21, 0.77], ["jar", 13.52, 0.42, 0.9], ["jar", 13.42, 3.7, 0.9], ["jar", 9.3, 0.3], ["mug", 9.5, 5.7], ["cactus", 12.5, 5.7],
     ["slipper", 1.17, 9.26], ["slipper", 1.45, 9.2], ["slipper", 4.75, 9.0], ["slipper", 12.6, 9.75], ["book", 1.75, 6.4], ["mug", 7.3, 6.31, 0.5], ["book", 1.48, 9.74, 0.4], ["cactus", 11.55, 6.3],
     // stair hall
@@ -865,13 +865,15 @@ export function houseOf(v: Pick<HouseVariant, "id" | "rooms" | "cat" | "holes">)
   const map: MapDef = {
     id: houseId(v),
     version: 1,
-    bounds: { min: [edge(0, "min"), edge(1, "min"), edge(2, "min")], max: [edge(0, "max"), edge(1, "max"), edge(2, "max")] },
+    // The top lies inside the ceiling slab: the client draws a plain ceiling there, which must not show.
+    bounds: { min: [edge(0, "min"), edge(1, "min"), edge(2, "min")], max: [edge(0, "max"), edge(1, "max") + SLAB / 4, edge(2, "max")] },
     boxes: m.boxes,
     placements: m.placements.flatMap((p) => {
       const boxes = m.boxes.filter((b) => b.slot === p.slot);
       return boxes.length ? [{ ...p, ...(p.class === "roomkit" ? { pos: shellFrame(p.slot, boxes) } : {}), rooms: roomsOf(p) }] : [];
     }),
-    windows: here(WINDOWS).flatMap(({ x, y }) => panes(x, y)),
+    // The dust in the sunlight needs a window (scene/dust.ts): cellar and attic get one of a shut room.
+    windows: (here(WINDOWS).length ? here(WINDOWS) : WINDOWS.slice(-1)).flatMap(({ x, y }) => panes(x, y)),
     rooms,
     catSpawn: CAT_STARTS[v.cat],
     mouseSpawns: here(MOUSE_SPAWNS).map((x) => x.pos),
