@@ -29,6 +29,8 @@ export interface JoinInfo {
   name: string;
   color: number;
   ticket?: string;
+  /** The map this client has loaded before joining: a practice round then starts at once. */
+  ready?: string;
 }
 
 const RETRY_MS = [500, 1000, 2000, 3000, 5000, 5000, 5000, 5000];
@@ -83,7 +85,7 @@ export class RoomSocket {
       if (this.ws !== ws) return;
       const token = storedToken(this.code);
       // A ticket is used once; a rejoin uses the token.
-      ws.send(JSON.stringify({ t: "join", v: PROTOCOL_VERSION, name: this.join.name, color: this.join.color, ...(token ? { token } : this.join.ticket ? { ticket: this.join.ticket } : {}) } satisfies ClientMsg));
+      ws.send(JSON.stringify({ t: "join", v: PROTOCOL_VERSION, name: this.join.name, color: this.join.color, ...(token ? { token } : this.join.ticket ? { ticket: this.join.ticket } : {}), ...(this.join.ready ? { ready: this.join.ready } : {}) } satisfies ClientMsg));
     });
     ws.addEventListener("message", (e) => {
       // Messages from a socket that is no longer the current one are ignored.
@@ -103,7 +105,7 @@ export class RoomSocket {
       }
       if (m.t === "welcome") {
         storeToken(this.code, m.token);
-        this.join = { ...this.join, ticket: undefined };
+        this.join = { ...this.join, ticket: undefined, ready: undefined };
         this.tries = 0;
         this.set("open");
       }

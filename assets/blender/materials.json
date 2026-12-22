@@ -12,6 +12,19 @@
     "roughness": 0.317,
     "metallic": 1.0
   },
+  "brick": {
+    "size": [
+      1.0,
+      0.96
+    ],
+    "color": [
+      0.4254,
+      0.189,
+      0.1176
+    ],
+    "roughness": 0.88,
+    "metallic": 0.0
+  },
   "canvas": {
     "size": [
       0.26,
