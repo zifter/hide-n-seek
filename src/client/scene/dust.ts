@@ -24,7 +24,9 @@ export function pointInSun(map: MapDef, sun: Vec3, random: () => number = Math.r
   const x = across(0);
   const y = across(1);
   const z = w.max[2];
-  const t = random() * ((y - map.bounds.min[1]) / -sun[1]);
+  // Down to the floor of the window's own storey.
+  const floor = Math.max(map.bounds.min[1], ...map.rooms.map((r) => r.min[1]).filter((f) => f < w.min[1]));
+  const t = random() * ((y - floor) / -sun[1]);
   return [x + sun[0] * t, y + sun[1] * t, z + sun[2] * t];
 }
 
