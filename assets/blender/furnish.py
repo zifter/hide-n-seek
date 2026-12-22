@@ -38,7 +38,7 @@ def detail(m):
     if m.low:return
     if m.name=='bookcase':
         for j in range(5):
-            side=1 if j%2==0 else -1
+            side=-1 if j%2==0 else 1
             for k in range(8):
                 x=side*(.09+k*.084)
                 height=.21+.022*((j*7+k*3)%5)

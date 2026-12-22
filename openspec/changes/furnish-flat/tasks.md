@@ -1,3 +1,3 @@
-- [ ] 1.1 Model, bake and validate furniture and props.
-- [ ] 1.2 Place furniture and small items and test the map.
-- [ ] 1.3 Inspect in-game views and measure the complete payload.
+- [x] 1.1 Model, bake and validate furniture and props.
+- [x] 1.2 Place furniture and small items and test the map.
+- [x] 1.3 Inspect in-game views and measure the complete payload.
