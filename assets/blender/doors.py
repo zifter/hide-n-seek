@@ -50,7 +50,7 @@ def side(m, w):
     # The strap, its staple, and the padlock hanging in it.
     m.box("brass", (0, 1.145, 0.0335), (w - 0.03, 0.05, 0.009), 0.002, 0, STEEL, "-z")
     for x in ends + [-0.16, 0.16]:
-        m.lathe("brass", (x, 1.145, 0.0375), [(0, 0.012), (0.003, 0.01), (0.005, 0)], 8, 2, STEEL)
+        m.lathe("brass", (x, 1.145, 0.0365), [(0, 0.012), (0.0025, 0.01), (0.004, 0)], 8, 2, STEEL)
     m.box("brass", (0, 1.145, 0.046), (0.075, 0.072, 0.018), 0.004, 0, STEEL, "-z")
     z = 0.0655
     a = np.linspace(0, math.pi, 5 if m.low else 13)
