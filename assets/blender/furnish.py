@@ -120,10 +120,10 @@ def finishes(m):
     # Interior stepped cornice. Keep exterior faces within the shell tolerance.
     for lo,hi,z in [(0,14,0),(0,14,6.05),(0,14,10),(0,14,5.95)]:
         sign=1 if z in (0,6.05) else -1
-        m.box(10,(lo+hi)/2-7,2.569,z-5+.064*sign,hi-lo,.055,.076)
+        m.box(10,(lo+hi)/2-7,2.569,z-5+.064*sign,hi-lo-.008,.055,.076)
     for x,z,d in [(0,5,10),(14,5,10),(7.95,3,6),(8.05,3,6)]:
         sign=1 if x in (0,8.05) else -1
-        m.box(10,x-7+.064*sign,2.573,z-5,.077,.052,d)
+        m.box(10,x-7+.064*sign,2.573,z-5,.077,.052,d-.008)
     # Round hall mirror, pale sky glass with twin highlights and brass bead.
     for tile,r,d in [(1,.509,.071),(4,.478,.094),(12,.452,.105)]:
         m.lathe(tile,-.32,1.58,1+d,[(-.018,0),(-.018,r),(.008,r),(.008,0)],24,(0,0,1))
@@ -142,10 +142,10 @@ def finishes(m):
         m.box(2,-6.926,1.806,z,.016,.79,.832)
         m.box(12,-6.913,1.806,z,.016,.688,.74)
         m.cylinder(7 if sign==1 else 6,-6.9,1.935,z+sign*.17,.104,.018,12,(1,0,0))
-        m.box(5,-6.897,1.546,z,.02,.168,.738)
-        m.box(9,-6.883,1.511,z,.013,.092,.738)
+        m.box(5,-6.897,1.547,z,.02,.166,.738)
+        m.box(9,-6.883,1.512,z,.013,.09,.735)
         for i in range(5):
-            m.box(10,-6.879,1.697+.052*i,z-sign*.023*i,.016,.053,.281-.046*i)
+            m.box(10,-6.879,1.697+.052*i,z-sign*.023*i,.016,.052,.281-.046*i)
         m.box(6,-6.874,1.641,z,.023,.052,.377)
 
 
