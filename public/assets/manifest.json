@@ -227,6 +227,42 @@
     "house/root-bin": {
       "file": "furniture/root-bin.glb",
       "lodDistance": 6
+    },
+    "house/settle": {
+      "file": "furniture/settle.glb",
+      "lodDistance": 6
+    },
+    "house/settle-short": {
+      "file": "furniture/settle-short.glb",
+      "lodDistance": 6
+    },
+    "house/piano-bench": {
+      "file": "furniture/piano-bench.glb",
+      "lodDistance": 6
+    },
+    "house/sideboard": {
+      "file": "furniture/sideboard.glb",
+      "lodDistance": 6
+    },
+    "house/chest": {
+      "file": "furniture/chest.glb",
+      "lodDistance": 6
+    },
+    "house/cat-basket": {
+      "file": "furniture/cat-basket.glb",
+      "lodDistance": 6
+    },
+    "house/garland-beam": {
+      "file": "furniture/garland-beam.glb",
+      "lodDistance": 6
+    },
+    "house/piano": {
+      "file": "furniture/piano.glb",
+      "lodDistance": 6
+    },
+    "house/clock-tower": {
+      "file": "furniture/clock-tower.glb",
+      "lodDistance": 8
     }
   },
   "materials": {
