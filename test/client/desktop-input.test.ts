@@ -117,6 +117,40 @@ describe("DesktopInput", () => {
       expect(input.read().action).toBe(true);
     });
 
+    it("a retry that gets the lock mid-press is a drag if the mouse moved, a click if it did not", async () => {
+      for (const [moved, action] of [[100, false], [0, true]] as const) {
+        const { canvas, at, input } = refusing();
+        at("pointerdown", 100);
+        at("pointerup", 100);
+        await Promise.resolve();
+        await Promise.resolve();
+        input.read();
+        const setLock = lockedTo(null);
+        at("pointerdown", 100);
+        setLock(canvas);
+        document.dispatchEvent(new Event("pointerlockchange"));
+        if (moved) window.dispatchEvent(new MouseEvent("mousemove", { movementX: moved } as MouseEventInit));
+        at("pointerup", 100);
+        const s = input.read();
+        expect(s.lookYaw).toBeCloseTo(moved * MOUSE_RAD_PER_PX);
+        expect(s.action).toBe(action);
+        setLock(null);
+        input.dispose();
+      }
+    });
+
+    it("Resume learns of a refusal like a press does, and another pointer's cancel leaves the drag alone", async () => {
+      const { at, input } = refusing();
+      input.lock();
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(input.mouseLook).toBe("drag");
+      at("pointerdown", 0);
+      window.dispatchEvent(new PointerEvent("pointercancel", { pointerId: 2, pointerType: "touch" }));
+      at("pointermove", 60);
+      expect(input.read().lookYaw).toBeCloseTo(60 * MOUSE_RAD_PER_PX);
+    });
+
     it("a lock the browser takes back at once counts as refused; a kept one does not", () => {
       const { canvas, input } = refusing();
       const setLock = lockedTo(canvas);

@@ -31,7 +31,7 @@ export interface InputSource {
  * Asks for pointer lock on the game view. A refusal (the window has no focus, too soon after Esc, no
  * user gesture, no support) throws nothing; `refused` is told.
  */
-export function requestLock(canvas: HTMLCanvasElement, refused: () => void = () => {}): void {
+function requestLock(canvas: HTMLCanvasElement, refused: () => void): void {
   if (typeof canvas.requestPointerLock !== "function") return refused();
   try {
     const r = canvas.requestPointerLock() as Promise<void> | undefined;
@@ -98,13 +98,16 @@ export class DesktopInput implements InputSource {
       if (document.pointerLockElement !== canvas) {
         // Every press asks again; until a lock is held, dragging turns the view.
         if (e.button === 0) this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, travel: 0, retry: this.refused };
-        requestLock(canvas, () => (this.refused = true));
+        this.lock();
         return;
       }
       if (e.button === 0) this.action = true;
     });
     on(window, "mousemove", (e) => {
-      if (document.pointerLockElement === canvas) this.look(e.movementX, e.movementY);
+      if (document.pointerLockElement !== canvas) return;
+      // The lock may arrive while the button is down: that press is still a drag, not a click.
+      if (this.drag) this.drag.travel += Math.hypot(e.movementX, e.movementY);
+      this.look(e.movementX, e.movementY);
     });
     on(window, "pointermove", (e) => {
       const d = this.drag;
@@ -125,7 +128,9 @@ export class DesktopInput implements InputSource {
       // the cat can still swing with the mouse.
       if (d.retry && d.travel < CLICK_SLOP_PX) this.action = true;
     });
-    on(window, "pointercancel", () => (this.drag = null));
+    on(window, "pointercancel", (e) => {
+      if (e.pointerId === this.drag?.id) this.drag = null;
+    });
     on(document, "pointerlockerror" as keyof WindowEventMap, () => (this.refused = true));
     on(document, "pointerlockchange" as keyof WindowEventMap, () => {
       if (document.pointerLockElement === canvas) {
@@ -133,6 +138,11 @@ export class DesktopInput implements InputSource {
         this.refused = false;
       } else if (performance.now() - this.lockedAt < LOCK_KEPT_MS) this.refused = true;
     });
+  }
+
+  /** Asks for the pointer (a press on the game view, or Resume) and remembers a refusal. */
+  lock(): void {
+    requestLock(this.canvas, () => (this.refused = true));
   }
 
   private look(dx: number, dy: number): void {

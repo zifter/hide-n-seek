@@ -5,7 +5,7 @@ import { Matrix, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { MOVE, NET, PALETTE } from "../../shared/constants";
 import type { Vec3 } from "../../shared/geom";
 import type { ClientMsg, JoinError, PlayerView, Role, RoomView, ServerMsg } from "../../shared/protocol";
-import { emptyInput, LOCK_KEPT_MS, requestLock, type InputSource, type MouseLook } from "../input/input";
+import { emptyInput, LOCK_KEPT_MS, type InputSource, type MouseLook } from "../input/input";
 import type { TouchInput } from "../input/touch";
 import { ServerClock } from "../net/clock";
 import { RoomSocket, type ConnState, type JoinInfo } from "../net/socket";
@@ -35,6 +35,8 @@ export interface SessionContext {
   input: InputSource;
   /** How the desktop mouse turns the view now, for the controls hint. */
   mouseLook(): MouseLook;
+  /** Asks the browser for the pointer (Resume). */
+  lockMouse(): void;
   botsAvailable: boolean;
   touch: boolean;
   /** The touch layer on phones and tablets (it is also part of `input`). */
@@ -463,8 +465,7 @@ export class GameSession {
   /** The player resumes (the button or Esc): the game view takes the pointer back on desktop. */
   private resume(): void {
     this.closePause();
-    const canvas = this.ctx.stage.engine.getRenderingCanvas();
-    if (!this.ctx.touch && canvas && this.inRound()) requestLock(canvas);
+    if (!this.ctx.touch && this.inRound()) this.ctx.lockMouse();
   }
 
   private closePause(): void {

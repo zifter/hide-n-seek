@@ -28,6 +28,7 @@ export interface AppDeps {
   root: HTMLElement;
   input: InputSource;
   mouseLook(): MouseLook;
+  lockMouse(): void;
   settings: Settings;
   botsAvailable: boolean;
   touch: boolean;
@@ -272,6 +273,7 @@ export class App {
         root: this.sessionRoot,
         input: this.d.input,
         mouseLook: () => this.d.mouseLook(),
+        lockMouse: () => this.d.lockMouse(),
         botsAvailable: this.d.botsAvailable,
         get touch() {
           return app.touchMode;

@@ -57,6 +57,7 @@ if (debug.enabled && (walk === "mouse" || walk === "cat" || walk === "ghost")) {
     root,
     input,
     mouseLook: () => desktop.mouseLook,
+    lockMouse: () => desktop.lock(),
     settings,
     botsAvailable: features.bots === true,
     touch,
