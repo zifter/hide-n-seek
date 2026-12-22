@@ -52,7 +52,20 @@
     {"slot":"laundry","asset":"flat/basket","class":"small","pos":[8.6,0.85,9.69],"yaw":3.141592653589793,"color":12224073,"castsShadow":false},
     {"slot":"entry-vase","asset":"flat/vase","class":"small","pos":[0.85,0.4,9.74],"yaw":3.141592653589793,"color":12224073,"castsShadow":false},
     {"slot":"entry-book","asset":"flat/book","class":"small","pos":[1.48,0.4,9.74],"yaw":1.5707963267948966,"color":12224073,"castsShadow":false},
-    {"slot":"hall-fern","asset":"flat/plant","class":"small","pos":[10.33,0,9.65],"yaw":0,"color":12224073,"castsShadow":false}
+    {"slot":"hall-fern","asset":"flat/plant","class":"small","pos":[10.33,0,9.65],"yaw":0,"color":12224073,"castsShadow":false},
+    {"slot":"floor-book","asset":"flat/book","class":"small","pos":[0.85,0,5.45],"yaw":1.5707963267948966,"color":12224073,"castsShadow":false},
+    {"slot":"floor-mug","asset":"flat/mug","class":"small","pos":[1.6,0,0.4],"yaw":0,"color":12224073,"castsShadow":false},
+    {"slot":"reading-cactus","asset":"flat/cactus","class":"small","pos":[7.75,0,2.25],"yaw":0,"color":12224073,"castsShadow":false},
+    {"slot":"floor-jar","asset":"flat/jar","class":"small","pos":[8.2,0,2.3],"yaw":0,"color":12224073,"castsShadow":false},
+    {"slot":"cookbook","asset":"flat/book","class":"small","pos":[13.5,0.9,3.1],"yaw":0,"color":12224073,"castsShadow":false},
+    {"slot":"kitchen-cactus","asset":"flat/cactus","class":"small","pos":[9.8,0,5.72],"yaw":0,"color":12224073,"castsShadow":false},
+    {"slot":"bench-mug","asset":"flat/mug","class":"small","pos":[11.65,0.45,9.65],"yaw":0,"color":12224073,"castsShadow":false},
+    {"slot":"bench-slipper-left","asset":"flat/slipper","class":"small","pos":[12.62,0,9.6],"yaw":3.141592653589793,"color":12224073,"castsShadow":false},
+    {"slot":"bench-slipper-right","asset":"flat/slipper","class":"small","pos":[12.86,0,9.65],"yaw":3.141592653589793,"color":12224073,"castsShadow":false},
+    {"slot":"washing-jar","asset":"flat/jar","class":"small","pos":[9.66,0,9.76],"yaw":0,"color":12224073,"castsShadow":false},
+    {"slot":"wardrobe-slipper","asset":"flat/slipper","class":"small","pos":[4.1,0,9.7],"yaw":1.5707963267948966,"color":12224073,"castsShadow":false},
+    {"slot":"console-mug","asset":"flat/mug","class":"small","pos":[7,0.5,6.4],"yaw":0,"color":12224073,"castsShadow":false},
+    {"slot":"library-cactus","asset":"flat/cactus","class":"small","pos":[11.6,0,6.3],"yaw":0,"color":12224073,"castsShadow":false}
   ],
   "boxes": [
     {"kind":"floor","min":[-0.1,-0.1,-0.1],"max":[14.1,0,10.1],"slot":"floor"},
@@ -148,6 +161,19 @@
     {"kind":"prop","min":[8.411,0.85,9.549],"max":[8.789,1.097,9.83],"slot":"laundry"},
     {"kind":"prop","min":[0.741,0.4,9.631],"max":[0.959,0.77,9.849],"slot":"entry-vase"},
     {"kind":"prop","min":[1.308,0.4,9.613],"max":[1.674,0.496,9.874],"slot":"entry-book"},
-    {"kind":"prop","min":[10.11,0,9.43],"max":[10.55,0.6,9.870000000000001],"slot":"hall-fern"}
+    {"kind":"prop","min":[10.11,0,9.43],"max":[10.55,0.6,9.870000000000001],"slot":"hall-fern"},
+    {"kind":"prop","min":[0.6779999999999999,0,5.323],"max":[1.044,0.096,5.5840000000000005],"slot":"floor-book"},
+    {"kind":"prop","min":[1.498,0,0.29800000000000004],"max":[1.774,0.201,0.502],"slot":"floor-mug"},
+    {"kind":"prop","min":[7.646,0,2.153],"max":[7.855,0.403,2.347],"slot":"reading-cactus"},
+    {"kind":"prop","min":[8.091999999999999,0,2.1919999999999997],"max":[8.308,0.285,2.416],"slot":"floor-jar"},
+    {"kind":"prop","min":[13.366,0.9,2.928],"max":[13.627,0.996,3.294],"slot":"cookbook"},
+    {"kind":"prop","min":[9.696000000000002,0,5.622999999999999],"max":[9.905000000000001,0.403,5.817],"slot":"kitchen-cactus"},
+    {"kind":"prop","min":[11.548,0.45,9.548],"max":[11.824,0.651,9.752],"slot":"bench-mug"},
+    {"kind":"prop","min":[12.536999999999999,0,9.436],"max":[12.703,0.166,9.764],"slot":"bench-slipper-left"},
+    {"kind":"prop","min":[12.777,0,9.486],"max":[12.943,0.166,9.814],"slot":"bench-slipper-right"},
+    {"kind":"prop","min":[9.552,0,9.652],"max":[9.768,0.285,9.876],"slot":"washing-jar"},
+    {"kind":"prop","min":[3.9359999999999995,0,9.616999999999999],"max":[4.263999999999999,0.166,9.783],"slot":"wardrobe-slipper"},
+    {"kind":"prop","min":[6.898,0.5,6.298],"max":[7.174,0.7010000000000001,6.502000000000001],"slot":"console-mug"},
+    {"kind":"prop","min":[11.496,0,6.202999999999999],"max":[11.705,0.403,6.397],"slot":"library-cactus"}
   ]
 }

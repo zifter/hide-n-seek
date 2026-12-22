@@ -1,5 +1,6 @@
+import { nearestSource, propSources } from "../../src/shared/disguise";
 import { describe, expect, it } from "vitest";
-import { BODY, MOVE } from "../../src/shared/constants";
+import { PROP_KINDS, BODY, MOVE } from "../../src/shared/constants";
 import type { Vec3 } from "../../src/shared/geom";
 import { lineOfSight } from "../../src/shared/los";
 import { FLAT } from "../../src/shared/maps/flat";
@@ -139,5 +140,16 @@ describe("the flat: climbing (spec game-map)", () => {
     const b: Body = { pos: [...map.mouseSpawns[0]!] as Vec3, vy: 0, onGround: true };
     expect(simulate(b, { vx: 0, vz: 0, jump: false }, 1, map, BODY.mouse).pos).toEqual(b.pos);
     expect(MOVE.dt).toBeGreaterThan(0);
+  });
+});
+
+describe("objects for the disguise (spec hider-disguise, game-map)", () => {
+  it("every hiding spot has something to become within reach", () => {
+    for (const s of FLAT.hidingSpots) expect(nearestSource(FLAT, s.pos), s.id).not.toBeNull();
+  });
+  it("at least four real ones of each kind, so that one more does not stand out", () => {
+    const count = new Map<string, number>();
+    for (const s of propSources(FLAT).values()) count.set(s.kind, (count.get(s.kind) ?? 0) + 1);
+    for (const k of PROP_KINDS) expect(count.get(k) ?? 0, k).toBeGreaterThanOrEqual(4);
   });
 });

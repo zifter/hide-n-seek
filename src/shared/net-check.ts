@@ -31,9 +31,20 @@ export function mouseSamples(feet: Vec3, from: Vec3): Vec3[] {
   ];
 }
 
-/** Whether a point is inside the swept volume of a swing from `cat` facing `yaw`, with tolerances. */
-export function inSweep(cat: Vec3, yaw: number, p: Vec3, tolerant: boolean): boolean {
-  const reach = NET.reach + (tolerant ? NET.reachTolerance : 0) + BODY.mouse.radius;
+/** Sample points of a disguised mouse's body, the object's box: centre, top, foot and the corners. */
+export function boxSamples(b: Box): Vec3[] {
+  const at = (i: number, k: number) => (b.min[i]! + b.max[i]!) / 2 + ((b.max[i]! - b.min[i]!) / 2) * k;
+  const out: Vec3[] = [[at(0, 0), at(1, 0), at(2, 0)], [at(0, 0), at(1, 0.9), at(2, 0)], [at(0, 0), at(1, -0.8), at(2, 0)]];
+  for (const x of [-0.9, 0.9]) for (const z of [-0.9, 0.9]) out.push([at(0, x), at(1, 0.5), at(2, z)]);
+  return out;
+}
+
+/**
+ * Whether a point is inside the swept volume of a swing from `cat` facing `yaw`, with tolerances.
+ * `slack` widens it by the size of the body around the sample points.
+ */
+export function inSweep(cat: Vec3, yaw: number, p: Vec3, tolerant: boolean, slack: number = BODY.mouse.radius): boolean {
+  const reach = NET.reach + (tolerant ? NET.reachTolerance : 0) + slack;
   const half = ((NET.halfAngleDeg + (tolerant ? NET.angleToleranceDeg : 0)) * Math.PI) / 180;
   const dx = p[0] - cat[0];
   const dz = p[2] - cat[2];
@@ -41,12 +52,12 @@ export function inSweep(cat: Vec3, yaw: number, p: Vec3, tolerant: boolean): boo
   if (dy < NET.heightMin || dy > NET.heightMax) return false;
   const dist = Math.hypot(dx, dz);
   if (dist > reach) return false;
-  if (dist < BODY.cat.radius + BODY.mouse.radius) return true;
+  if (dist < BODY.cat.radius + slack) return true;
   const fx = Math.sin(yaw);
   const fz = Math.cos(yaw);
   const cos = (dx * fx + dz * fz) / dist;
-  // A body point within a mouse radius of the cone's edge still counts.
-  const widen = Math.asin(Math.min(1, BODY.mouse.radius / dist));
+  // A body point this close to the cone's edge still counts.
+  const widen = Math.asin(Math.min(1, slack / dist));
   return Math.acos(Math.max(-1, Math.min(1, cos))) <= half + widen;
 }
 
@@ -58,6 +69,12 @@ export function swingCatches(cat: Vec3, yaw: number, mouse: Vec3, boxes: readonl
   const origin = netOrigin(cat);
   for (const s of mouseSamples(mouse, cat)) if (inSweep(cat, yaw, s, tolerant) && lineOfSight(origin, s, boxes)) return true;
   return false;
+}
+
+/** Whether a swing catches a disguised mouse: the same test on the object's box. */
+export function swingCatchesBox(cat: Vec3, yaw: number, object: Box, boxes: readonly Box[], tolerant = true): boolean {
+  const origin = netOrigin(cat);
+  return boxSamples(object).some((s) => inSweep(cat, yaw, s, tolerant, 0) && lineOfSight(origin, s, boxes));
 }
 
 /** Points for a hider: one per full sixth of seeking survived, plus the bonus for surviving it all. */

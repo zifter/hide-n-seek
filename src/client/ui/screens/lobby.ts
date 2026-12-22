@@ -56,7 +56,7 @@ export function renderLobby(root: HTMLElement, room: RoomView, selfId: string, b
           handlers.share ? iconButton("share", t("lobby.share"), { class: "secondary", onclick: handlers.share }) : null,
         ),
         h("p", { class: "muted small", text: t("lobby.help") }),
-        h("ul", { class: "how" }, rule("hole", "reveal.mouseGoal"), rule("net", "lobby.rule.net")),
+        h("ul", { class: "how" }, rule("hole", "reveal.mouseGoal"), rule("mask", "lobby.rule.mask"), rule("net", "lobby.rule.net")),
       ),
       h(
         "section",

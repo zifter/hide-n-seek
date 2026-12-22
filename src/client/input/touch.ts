@@ -1,7 +1,7 @@
 // Touch controls (rebuild-on-babylon D4, spec game-ui touch controls per role): an HTML layer in the
 // UI v3 style with Pointer Events and touch-action: none. A floating joystick where the left thumb
 // lands, drag to look with the right thumb, and the role's buttons under the right thumb: the net
-// and jump for the cat, jump for a mouse, up and down for a ghost, and pause for everyone. Every
+// and jump for the cat, the disguise and jump for a mouse, up and down for a ghost, and pause for everyone. Every
 // interruption (pointercancel, blur, a hidden page) lets go of everything.
 import type { Role } from "../../shared/protocol";
 import { h } from "../ui/dom";
@@ -9,11 +9,12 @@ import { onLangChange, t, type MessageKey } from "../ui/i18n";
 import { icon, type IconName } from "../ui/icons";
 import { emptyInput, type InputSource, type InputState } from "./input";
 
-type Act = "pause" | "jump" | "net" | "up" | "down";
+type Act = "pause" | "jump" | "net" | "transform" | "up" | "down";
 
 const BUTTONS: { act: Act; icon: IconName; label: MessageKey; roles: Role[] }[] = [
   { act: "pause", icon: "pause", label: "touch.pause", roles: ["seeker", "hider", "ghost", "spectator", "none"] },
   { act: "net", icon: "net", label: "touch.net", roles: ["seeker"] },
+  { act: "transform", icon: "mask", label: "touch.transform", roles: ["hider"] },
   { act: "jump", icon: "jump", label: "touch.jump", roles: ["seeker", "hider"] },
   { act: "up", icon: "up", label: "touch.up", roles: ["ghost"] },
   { act: "down", icon: "down", label: "touch.down", roles: ["ghost"] },
@@ -56,6 +57,9 @@ export class TouchInput implements InputSource {
   private pitch = 0;
   private jump = false;
   private action = false;
+  private mask = false;
+  private disguised = false;
+  private maskSeconds = 0;
   private off: (() => void)[] = [];
   /** Up and down held from the keyboard on a focused button, by key. */
   private held = new Map<string, Act>();
@@ -141,8 +145,9 @@ export class TouchInput implements InputSource {
   private relabel(): void {
     for (const b of BUTTONS) {
       const btn = this.buttons.get(b.act)!;
-      btn.setAttribute("aria-label", t(b.label));
-      btn.querySelector(".tlabel")!.textContent = t(b.label);
+      const label = t(b.act === "transform" && this.disguised ? "touch.back" : b.label);
+      btn.setAttribute("aria-label", label);
+      btn.querySelector(".tlabel")!.textContent = b.act === "transform" && this.maskSeconds > 0 ? `${label} ${this.maskSeconds}` : label;
     }
   }
 
@@ -151,6 +156,7 @@ export class TouchInput implements InputSource {
     if (!this.playable) return;
     if (act === "jump") this.jump = true;
     if (act === "net") this.action = true;
+    if (act === "transform") this.mask = true;
   }
 
   /** On a phone, the first touch of a round asks for fullscreen and landscape (spec player-controls). */
@@ -172,6 +178,22 @@ export class TouchInput implements InputSource {
     const b = this.buttons.get("net")!;
     b.style.setProperty("--progress", String(1 - Math.max(0, Math.min(1, f))));
     b.classList.toggle("disabled", f > 0);
+  }
+
+  /**
+   * The disguise button: how much of the recharge is done (1 ready) or, while disguised, how much
+   * time is left; `ready` when a press does something; `seconds` until the next change of either.
+   */
+  setMask(disguised: boolean, progress: number, ready: boolean, seconds: number): void {
+    const b = this.buttons.get("transform")!;
+    b.style.setProperty("--progress", Math.max(0, Math.min(1, progress)).toFixed(2));
+    b.classList.toggle("disabled", !ready);
+    b.classList.toggle("active", disguised);
+    if (disguised === this.disguised && seconds === this.maskSeconds) return;
+    this.disguised = disguised;
+    this.maskSeconds = seconds;
+    b.querySelector("use")!.setAttribute("href", `#i-${disguised ? "mouse" : "mask"}`);
+    this.relabel();
   }
 
   private down(e: PointerEvent): void {
@@ -249,7 +271,7 @@ export class TouchInput implements InputSource {
     const s = emptyInput();
     if (!this.playable) {
       this.yaw = this.pitch = 0;
-      this.jump = this.action = false;
+      this.jump = this.action = this.mask = false;
       return s;
     }
     const held = new Set(this.held.values());
@@ -270,8 +292,9 @@ export class TouchInput implements InputSource {
     s.lookPitch = this.pitch;
     s.jump = this.jump;
     s.action = this.action;
+    s.mask = this.mask;
     this.yaw = this.pitch = 0;
-    this.jump = this.action = false;
+    this.jump = this.action = this.mask = false;
     return s;
   }
 
@@ -285,7 +308,7 @@ export class TouchInput implements InputSource {
     this.held.clear();
     this.clickHold = null;
     this.yaw = this.pitch = 0;
-    this.jump = this.action = false;
+    this.jump = this.action = this.mask = false;
     for (const b of this.buttons.values()) b.classList.remove("pressed");
     this.releaseJoy();
   }

@@ -5,12 +5,12 @@
 // below the frame. Milestone 1 simplifications (design D8):
 // the 6 px size test is replaced by the view range; a mouse bot sees the cat all around (its
 // third-person camera turns freely) within its view range.
-import { BOT_LEVEL, BOT_TUNING, BOT_VIEW_HALF_DEG, BODY } from "../../shared/constants";
+import { BOT_LEVEL, BOT_TUNING, BOT_VIEW_HALF_DEG, BODY, DISGUISE } from "../../shared/constants";
 import type { Box, Vec3 } from "../../shared/geom";
 import { lineOfSight } from "../../shared/los";
-import { mouseSamples } from "../../shared/net-check";
+import { boxSamples, mouseSamples } from "../../shared/net-check";
 import type { Difficulty, Phase } from "../../shared/protocol";
-import type { Observation } from "./types";
+import type { ObjectObservation, Observation } from "./types";
 
 export interface Seeable {
   id: string;
@@ -19,6 +19,17 @@ export interface Seeable {
   yaw?: number;
   /** How many reaction times it takes to notice it (1 if not given). */
   notice?: number;
+}
+
+/** A real object of the map, or a disguised mouse with its flaws: the wobble it makes and its tail tip. */
+export interface SeeableObject {
+  id: string;
+  pos: Vec3;
+  box: Box;
+  /** The slot of its own box among the boxes that hide things: that one does not hide it. */
+  own?: string;
+  wobble: number | null;
+  tail: Vec3 | null;
 }
 
 /** Eye heights above the feet. */
@@ -42,20 +53,36 @@ export function pointsOnScreen(kind: "mouse" | "cat", pos: Vec3, yaw: number, ta
   if (Math.hypot(target.pos[0] - pos[0], target.pos[2] - pos[2]) > range) return 0;
   const eye: Vec3 = [pos[0], pos[1] + EYE[kind], pos[2]];
   const points: Vec3[] = target.kind === "mouse" ? mouseSamples(target.pos, pos) : [[target.pos[0], target.pos[1] + BODY.cat.height * 0.5, target.pos[2]], [target.pos[0], target.pos[1] + BODY.cat.height * 0.9, target.pos[2]]];
-  const halfH = (BOT_VIEW_HALF_DEG * Math.PI) / 180;
-  const halfV = (BOT_VIEW_HALF_V_DEG * Math.PI) / 180;
-  const inView = (p: Vec3) => {
-    if (kind !== "cat") return true;
-    const dx = p[0] - eye[0];
-    const dy = p[1] - eye[1];
-    const dz = p[2] - eye[2];
-    const fwd = dx * Math.sin(yaw) + dz * Math.cos(yaw);
-    if (fwd <= 0.01) return false;
-    const side = dx * Math.cos(yaw) - dz * Math.sin(yaw);
-    // Both angles against the camera's forward depth, as a perspective projection does.
-    return Math.abs(Math.atan2(side, fwd)) <= halfH && Math.abs(Math.atan2(dy, fwd)) <= halfV;
-  };
-  return points.filter((p) => inView(p) && lineOfSight(eye, p, boxes)).length;
+  return points.filter((p) => (kind !== "cat" || inFrame(eye, yaw, p)) && lineOfSight(eye, p, boxes)).length;
+}
+
+/** Whether a point is inside the frame of the cat's level camera. */
+function inFrame(eye: Vec3, yaw: number, p: Vec3): boolean {
+  const dx = p[0] - eye[0];
+  const dy = p[1] - eye[1];
+  const dz = p[2] - eye[2];
+  const fwd = dx * Math.sin(yaw) + dz * Math.cos(yaw);
+  if (fwd <= 0.01) return false;
+  const side = dx * Math.cos(yaw) - dz * Math.sin(yaw);
+  // Both angles against the camera's forward depth, as a perspective projection does.
+  return Math.abs(Math.atan2(side, fwd)) <= (BOT_VIEW_HALF_DEG * Math.PI) / 180 && Math.abs(Math.atan2(dy, fwd)) <= (BOT_VIEW_HALF_V_DEG * Math.PI) / 180;
+}
+
+/** Whether the cat has an object on screen, by the same rules as a mouse. */
+export function objectOnScreen(pos: Vec3, yaw: number, o: SeeableObject, boxes: readonly (Box & { slot?: string })[], difficulty: Difficulty): boolean {
+  if (Math.hypot(o.pos[0] - pos[0], o.pos[2] - pos[2]) > BOT_LEVEL[difficulty].viewRange) return false;
+  const eye: Vec3 = [pos[0], pos[1] + EYE.cat, pos[2]];
+  const points = boxSamples(o.box).filter((p) => inFrame(eye, yaw, p));
+  if (!points.length) return false;
+  const others = o.own ? boxes.filter((b) => b.slot !== o.own) : boxes;
+  return points.some((p) => lineOfSight(eye, p, others));
+}
+
+/** Whether the cat can make out the tail tip: near, in the frame, and not behind the object itself. */
+export function tailInView(pos: Vec3, yaw: number, o: SeeableObject, boxes: readonly Box[]): boolean {
+  if (!o.tail || Math.hypot(o.tail[0] - pos[0], o.tail[2] - pos[2]) > DISGUISE.tailSight) return false;
+  const eye: Vec3 = [pos[0], pos[1] + EYE.cat, pos[2]];
+  return inFrame(eye, yaw, o.tail) && lineOfSight(eye, o.tail, boxes) && lineOfSight(eye, o.tail, [o.box]);
 }
 
 /**
@@ -78,15 +105,24 @@ export class Sight {
   private nextTrack = 1;
 
   update(now: number, visible: Seeable[], reactionMs: number): Observation[] {
+    return this.noticed(now, visible, reactionMs).map(({ v, track }) => ({ kind: v.kind, pos: [...v.pos] as Vec3, yaw: v.yaw ?? 0, track }));
+  }
+
+  /** The same for objects; `tail` says whether an object's tail tip shows. Keep a separate Sight for them. */
+  objects(now: number, visible: SeeableObject[], reactionMs: number, tail: (o: SeeableObject) => boolean): ObjectObservation[] {
+    return this.noticed(now, visible, reactionMs).map(({ v, track }) => ({ pos: [...v.pos] as Vec3, box: v.box, track, wobble: v.wobble, tail: tail(v) }));
+  }
+
+  private noticed<T extends { id: string; notice?: number }>(now: number, visible: T[], reactionMs: number): { v: T; track: number }[] {
     const ids = new Set(visible.map((v) => v.id));
     for (const id of [...this.since.keys()]) if (!ids.has(id)) this.since.delete(id);
-    const out: Observation[] = [];
+    const out: { v: T; track: number }[] = [];
     for (const v of visible) {
       let s = this.since.get(v.id);
       if (!s) this.since.set(v.id, (s = { at: now, track: this.nextTrack++, noticed: false }));
       // Once noticed, it stays noticed while it is in view.
       s.noticed ||= now - s.at >= reactionMs * (v.notice ?? 1);
-      if (s.noticed) out.push({ kind: v.kind, pos: [...v.pos] as Vec3, yaw: v.yaw ?? 0, track: s.track });
+      if (s.noticed) out.push({ v, track: s.track });
     }
     return out;
   }

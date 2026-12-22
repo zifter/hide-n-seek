@@ -2,13 +2,14 @@
 // state and rules with explicit timestamps, no I/O. The Room Durable Object feeds it connections,
 // messages and the clock, and sends what it puts in the outbox. Bots are players without a
 // connection; their brains drive them through the same paths as humans (rebuild-on-babylon D8).
-import { BOTS, BODY, MOVE, NET, PALETTE, PROTOCOL_VERSION, ROOM, ROUND, SCORE, seekingMsFor } from "../shared/constants";
-import type { Vec3 } from "../shared/geom";
+import { BOTS, BODY, DISGUISE, MOVE, NET, PALETTE, PROTOCOL_VERSION, ROOM, ROUND, SCORE, seekingMsFor } from "../shared/constants";
+import { disguisedCollision, nearestSource, pickTail, propBox, propSources, type PropBody, type PropState } from "../shared/disguise";
+import type { Collision, Vec3 } from "../shared/geom";
 import { dedupeName, isValidColor, sanitizeName } from "../shared/identity";
 import type { MapDef } from "../shared/maps/types";
-import { swingCatches, survivalPoints } from "../shared/net-check";
+import { swingCatches, swingCatchesBox, survivalPoints } from "../shared/net-check";
 import { bodyBlocked, step, supportBelow, type Body } from "../shared/physics";
-import type { ClientMsg, Outcome, Phase, PlayerState, PlayerView, ResultLine, Results, Role, RoomSettings, RoomView, ServerMsg, SoloSettings } from "../shared/protocol";
+import type { ClientMsg, MaskError, Outcome, Phase, PlayerState, PlayerView, ResultLine, Results, Role, RoomSettings, RoomView, ServerMsg, SoloSettings } from "../shared/protocol";
 import { CLOSE } from "../shared/protocol";
 
 export interface Player {
@@ -49,6 +50,13 @@ export interface Player {
   /** A swing in wind-up, resolved at `at` with the latest accepted facing. */
   swing: { at: number } | null;
   nextSwingAt: number;
+  /** The object a disguised mouse looks like, since when, and whether it is still in the jump it changed in; null as a mouse. */
+  mask: (PropState & { since: number; flying: boolean }) | null;
+  /** Disguise charges left, and when the next one arrives (null at the cap). */
+  charges: number;
+  nextChargeAt: number | null;
+  /** No other change of shape is accepted before this. */
+  changeUntil: number;
 }
 
 export interface RoomState {
@@ -114,6 +122,19 @@ function shuffled<T>(arr: readonly T[], seed: number): T[] {
     [out[i], out[j]] = [out[j]!, out[i]!];
   }
   return out;
+}
+
+/** What others may know of a disguise: not how long it has lasted. */
+function propState(m: PropState): PropState {
+  return { slot: m.slot, seed: m.seed, tail: m.tail };
+}
+
+/** Ends a disguise and its charges with the player's part in the round. */
+function dropMask(p: Player): void {
+  p.mask = null;
+  p.charges = 0;
+  p.nextChargeAt = null;
+  p.changeUntil = 0;
 }
 
 /** Spacing of the swept-body samples between two uploaded positions, m. */
@@ -287,7 +308,7 @@ export class RoomEngine {
   }
 
   statesFor(viewer: Player): PlayerState[] {
-    return this.players.filter((t) => this.canSee(viewer, t)).map((t) => ({ id: t.id, pos: t.pos, yaw: t.yaw, air: t.air }));
+    return this.players.filter((t) => this.canSee(viewer, t)).map((t) => ({ id: t.id, pos: t.pos, yaw: t.yaw, air: t.air, ...(t.mask ? { prop: propState(t.mask) } : {}) }));
   }
 
   private sendRoom(now: number): void {
@@ -340,6 +361,7 @@ export class RoomEngine {
         // The rejoining client starts from its last accepted pose, then reports where it is.
         this.toPlayer(back, { t: "correct", pos: back.pos, yaw: back.yaw });
         this.toPlayer(back, { t: "resync" });
+        if (back.role === "hider") this.sendMask(back);
       }
       this.sendRoom(now);
       return { ok: true, playerId: back.id };
@@ -427,6 +449,10 @@ export class RoomEngine {
       groundAt: now,
       swing: null,
       nextSwingAt: 0,
+      mask: null,
+      charges: 0,
+      nextChargeAt: null,
+      changeUntil: 0,
     };
   }
 
@@ -525,6 +551,8 @@ export class RoomEngine {
         return this.move(p, msg.pos, msg.yaw, msg.air, now);
       case "swing":
         return this.startSwing(p, msg.yaw, now);
+      case "mask":
+        return this.setMask(p, msg.on, now);
       case "start":
         if (!host || this.inRound()) return;
         if (!this.startRound(now)) refuse("not_allowed");
@@ -601,8 +629,9 @@ export class RoomEngine {
       cost = Math.hypot(pos[0] - from[0], pos[1] - from[1], pos[2] - from[2]);
       ok = inBounds && cost <= refill + 1e-6;
     } else {
-      const speed = p.role === "seeker" ? MOVE.catSpeed : MOVE.mouseSpeed;
+      const speed = p.role === "seeker" ? MOVE.catSpeed : MOVE.mouseSpeed * (p.mask ? DISGUISE.speedFactor : 1);
       const dims = p.role === "seeker" ? BODY.cat : BODY.mouse;
+      const solid = this.collisionFor(p);
       const cap = speed * (MOVE.maxCreditMs / 1000) + MOVE.tolerance;
       refill = Math.min(cap, p.budget + speed * elapsed);
       cost = dist;
@@ -612,11 +641,14 @@ export class RoomEngine {
         inBounds &&
         pos[1] + dims.height <= b.max[1] + 1e-6 &&
         dist <= refill + 1e-6 &&
-        rise <= MOVE.maxRise &&
+        // An object steps up like a mouse but never jumps: in the air it only comes down (one that was
+        // in a jump when it changed still finishes that flight).
+        rise <= (p.mask && !p.mask.flying && !air ? MOVE.stepUp + 1e-3 : MOVE.maxRise) &&
+        (!p.mask || p.mask.flying || !air || fall >= -1e-3) &&
         fall <= MOVE.maxFallSpeed * Math.max(elapsed, 0.05) + MOVE.tolerance &&
         this.airborneOk(p, pos, air, elapsed, now) &&
-        this.sweptClear(from, pos, dims) &&
-        (air || this.standing(pos, dims));
+        this.sweptClear(from, pos, dims, solid) &&
+        (air || this.standing(pos, dims, solid));
     }
     if (!ok) {
       // A refused move keeps the refilled budget; only accepted moves spend it.
@@ -630,6 +662,7 @@ export class RoomEngine {
       p.groundY = pos[1];
       p.groundAt = now;
       p.landedByServer = false;
+      if (p.mask) p.mask.flying = false;
     } else if (p.role !== "ghost" && !p.air) p.groundAt = takeoffTime(p.lastMoveAt, now, pos[1], p.groundY);
     p.pos = [pos[0], pos[1], pos[2]];
     p.yaw = yaw;
@@ -668,21 +701,31 @@ export class RoomEngine {
       if ((p.bot && botsFrozen) || !p.air || (p.role !== "hider" && p.role !== "seeker") || now - p.groundAt < MAX_FLIGHT_MS) continue;
       const dims = p.role === "seeker" ? BODY.cat : BODY.mouse;
       let body: Body = { pos: [...p.pos] as Vec3, vy: 0, onGround: false };
-      for (let i = 0; i < 600 && !body.onGround; i++) body = step(body, { vx: 0, vz: 0, jump: false }, MOVE.dt, this.map, dims);
+      for (let i = 0; i < 600 && !body.onGround; i++) body = step(body, { vx: 0, vz: 0, jump: false }, MOVE.dt, this.collisionFor(p), dims);
       p.pos = body.pos;
       p.air = false;
       p.groundY = body.pos[1];
       p.groundAt = now;
       p.lastMoveAt = now;
       p.landedByServer = true;
+      if (p.mask) p.mask.flying = false;
       this.toPlayer(p, { t: "correct", pos: p.pos });
     }
   }
 
+  /** What a player's body collides with: the map, and for a disguised one also what its object must not overlap. */
+  collisionFor(p: Player): Collision {
+    return p.mask ? disguisedCollision(this.map, p.mask.slot, this.otherMasks(p)) : this.map;
+  }
+
+  private otherMasks(p: Player): PropBody[] {
+    return this.hidersInPlay().flatMap((h) => (h !== p && h.mask ? [{ slot: h.mask.slot, pos: h.pos }] : []));
+  }
+
   /** Whether a body stands on the floor or on a box top at `pos`. */
-  private standing(pos: Vec3, dims: { radius: number }): boolean {
+  private standing(pos: Vec3, dims: { radius: number }, solid: Collision): boolean {
     if (Math.abs(pos[1] - this.map.bounds.min[1]) < 1e-3) return true;
-    const top = supportBelow(this.map.boxes, pos[0], pos[2], dims.radius, pos[1] + 1e-3);
+    const top = supportBelow(solid.boxes, pos[0], pos[2], dims.radius, pos[1] + 1e-3);
     return top !== null && Math.abs(top - pos[1]) < 0.02;
   }
 
@@ -693,17 +736,70 @@ export class RoomEngine {
    * while a wall, a floor or a table top passed through from below still does. The head stays
    * under the top of the bounds.
    */
-  sweptClear(a: Vec3, b: Vec3, dims: { radius: number; height: number }): boolean {
-    if (bodyBlocked(this.map.boxes, b, dims)) return false;
+  sweptClear(a: Vec3, b: Vec3, dims: { radius: number; height: number }, solid: Collision = this.map): boolean {
+    if (bodyBlocked(solid.boxes, b, dims)) return false;
     const thin = { radius: dims.radius * 0.6, height: Math.max(0.05, dims.height - MOVE.stepUp - 0.05) };
     const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / SWEEP_STEP);
     for (let i = 1; i < n; i++) {
       const k = i / n;
       const p: Vec3 = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k + MOVE.stepUp + 0.02, a[2] + (b[2] - a[2]) * k];
-      if (bodyBlocked(this.map.boxes, p, thin)) return false;
+      if (bodyBlocked(solid.boxes, p, thin)) return false;
       if (a[1] + (b[1] - a[1]) * k + dims.height > this.map.bounds.max[1] + 1e-6) return false;
     }
     return true;
+  }
+
+  // ---- Disguise (spec hider-disguise) ---------------------------------------------------------
+
+  /** A mouse asks to turn into the nearest object (`on`), or back. Refusals cost no charge. */
+  setMask(p: Player, on: boolean, now: number): void {
+    if (!this.inRound() || p.role !== "hider" || p.forfeited) return;
+    const refuse = (error: MaskError) => this.sendMask(p, error);
+    // Asking to return after the time ran out just gets the state again.
+    if (!on && !p.mask) return this.sendMask(p);
+    if (now < p.changeUntil || (on && p.mask)) return refuse("busy");
+    if (!on) return this.unmask(p, now);
+    const slot = this.maskFor(p);
+    if (typeof slot !== "string") return refuse(slot.error);
+    p.charges--;
+    p.nextChargeAt = now + DISGUISE.rechargeMs;
+    p.changeUntil = now + DISGUISE.changeMs;
+    p.mask = { slot, seed: hash(`${this.state.code}:${this.state.round}:${p.id}:${now}`), tail: pickTail(this.map, slot, p.pos, p.yaw), since: now, flying: p.air };
+    this.dirty = true;
+    this.sendMask(p);
+  }
+
+  /** The object a mouse would become here, or why it cannot. */
+  maskFor(p: Player): string | { error: MaskError } {
+    const source = nearestSource(this.map, p.pos);
+    if (!source) return { error: "nothingNear" };
+    if (p.charges < 1) return { error: "noCharge" };
+    const slot = source.placement.slot;
+    return bodyBlocked(disguisedCollision(this.map, slot, this.otherMasks(p)).boxes, p.pos, BODY.mouse) ? { error: "noRoom" } : slot;
+  }
+
+  /** Back to a mouse on the same spot: the object only went where the mouse fits. */
+  private unmask(p: Player, now: number): void {
+    p.mask = null;
+    p.changeUntil = now + DISGUISE.changeMs;
+    this.dirty = true;
+    this.sendMask(p);
+  }
+
+  private chargeArrived(p: Player, at: number): void {
+    p.charges = Math.min(DISGUISE.charges, p.charges + 1);
+    p.nextChargeAt = p.charges < DISGUISE.charges ? at + DISGUISE.rechargeMs : null;
+    this.sendMask(p);
+  }
+
+  private sendMask(p: Player, error?: MaskError): void {
+    this.toPlayer(p, { t: "mask", mask: { charges: p.charges, nextAt: p.nextChargeAt, prop: p.mask ? propState(p.mask) : null, since: p.mask?.since ?? 0 }, ...(error ? { error } : {}) });
+  }
+
+  /** Whether a swing from `cat` reaches a mouse, by the body it has now: the object's or its own. */
+  private reaches(cat: Player, h: Player): boolean {
+    const object = h.mask ? propBox(this.map, { slot: h.mask.slot, pos: h.pos }) : null;
+    return object ? swingCatchesBox(cat.pos, cat.yaw, object, this.map.boxes) : swingCatches(cat.pos, cat.yaw, h.pos, this.map.boxes);
   }
 
   /** A swing start (spec seeker-tagging): wind-up now, resolved by the server one wind-up later. */
@@ -719,7 +815,7 @@ export class RoomEngine {
     p.swing = null;
     if (this.state.phase !== "seeking" || p.role !== "seeker") return;
     // The facing at resolution: the latest accepted one (spec seeker-tagging).
-    const caught = this.hidersInPlay().filter((h) => swingCatches(p.pos, p.yaw, h.pos, this.map.boxes));
+    const caught = this.hidersInPlay().filter((h) => this.reaches(p, h));
     if (!caught.length) return;
     p.nextSwingAt = at + NET.swingMs;
     const t = at - (this.state.seekingStartedAt ?? at);
@@ -727,6 +823,7 @@ export class RoomEngine {
       h.role = "ghost";
       h.caughtAt = t;
       h.budget = 0;
+      dropMask(h);
     }
     this.dirty = true;
     const left = this.hidersInPlay().length;
@@ -805,12 +902,15 @@ export class RoomEngine {
       p.groundY = p.pos[1];
       p.groundAt = now;
       p.landedByServer = false;
+      dropMask(p);
+      if (p.role === "hider") p.charges = DISGUISE.charges;
     }
     s.hidersAtStart = participants.length - 1;
     this.dirty = true;
     this.sendRoom(now);
     // Everyone starts from their own position.
     for (const p of this.players) if (p.role !== "spectator") this.toPlayer(p, { t: "correct", pos: p.pos, yaw: p.yaw });
+    for (const p of this.players) if (p.role === "hider") this.sendMask(p);
     return true;
   }
 
@@ -867,6 +967,7 @@ export class RoomEngine {
     s.phase = "results";
     for (const p of this.players) {
       p.swing = null;
+      dropMask(p);
       if (p.role !== "spectator" && p.role !== "none") p.role = "none";
     }
     // Reserved bots are scored, then leave; departed humans go.
@@ -900,8 +1001,9 @@ export class RoomEngine {
 
   /**
    * Applies every deadline that has passed by `now`, in time order (spec round-lifecycle): on a tie
-   * grace expiries first by join order, then the phase deadline, then swing resolutions. Applying
-   * twice has no extra effect.
+   * grace expiries first by join order, then the phase deadline, then disguises that ran out, so a
+   * swing tests the body a mouse has at that moment, then swing resolutions. Applying twice has no
+   * extra effect.
    */
   advance(now: number): void {
     this.settleAirborne(now);
@@ -914,6 +1016,14 @@ export class RoomEngine {
         if (p.graceUntil !== null && p.graceUntil <= now) {
           const at = p.graceUntil;
           due.push({ at, rank: 0, order: p.joinOrder, run: () => this.graceExpired(p, at) });
+        }
+        if (p.mask && p.mask.since + DISGUISE.maxMs <= now) {
+          const at = p.mask.since + DISGUISE.maxMs;
+          due.push({ at, rank: 1.5, order: p.joinOrder, run: () => this.unmask(p, at) });
+        }
+        if (p.nextChargeAt !== null && p.nextChargeAt <= now) {
+          const at = p.nextChargeAt;
+          due.push({ at, rank: 1.5, order: p.joinOrder, run: () => this.chargeArrived(p, at) });
         }
         if (p.swing && p.swing.at <= now) {
           const at = p.swing.at;
@@ -985,6 +1095,7 @@ export class RoomEngine {
         this.endRound("aborted", at);
       } else if (p.role === "hider") {
         p.forfeited = true;
+        dropMask(p);
         p.caughtAt = s.seekingStartedAt === null ? 0 : Math.max(0, at - s.seekingStartedAt);
         this.notice("forfeit", { name: p.name });
         this.checkEnd(at);
@@ -1028,6 +1139,11 @@ export class RoomEngine {
     const s = e.state;
     for (const p of s.players) {
       p.swing = null;
+      // Rooms saved before disguises, or with an object the map no longer has.
+      p.mask = p.mask && propSources(map).has(p.mask.slot) ? p.mask : null;
+      p.charges ??= p.role === "hider" ? DISGUISE.charges : 0;
+      p.nextChargeAt ??= null;
+      p.changeUntil ??= 0;
       if (p.bot || p.left) continue;
       if (p.conn && !liveConns.has(p.conn)) {
         p.conn = null;
@@ -1044,7 +1160,10 @@ export class RoomEngine {
     const cold = e.inRound() && !(typeof s.checkpointAt === "number" && now - s.checkpointAt <= ROUND.checkpointMaxAgeMs);
     if (cold) e.endRound("cold", now);
     e.advance(now);
-    if (!cold && e.inRound()) for (const p of s.players) if (!p.bot && p.conn && p.role !== "spectator") e.toPlayer(p, { t: "resync" });
+    if (!cold && e.inRound()) for (const p of s.players) if (!p.bot && p.conn && p.role !== "spectator") {
+      e.toPlayer(p, { t: "resync" });
+      if (p.role === "hider") e.sendMask(p);
+    }
     return e;
   }
 }

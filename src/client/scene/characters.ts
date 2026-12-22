@@ -13,7 +13,9 @@ import { NET } from "../../shared/constants";
 import { wireLods } from "./assets";
 
 export type CharacterKind = "mouse" | "cat";
-export type Clip = "idle" | "walk" | "run" | "jump" | "caught" | "catch";
+export type Clip = "idle" | "walk" | "run" | "jump" | "caught" | "catch" | "transform" | "revert";
+/** One-shot clips. The cat's catch runs on the upper body, the others take the whole body. */
+export type Action = "catch" | "caught" | "transform" | "revert";
 
 /** Distance at which a character switches to LOD1, m. */
 export const CHARACTER_LOD_DISTANCE = 8;
@@ -72,8 +74,9 @@ export interface CharacterInstance {
   /**
    * Plays a one-shot action from its start, or `offsetMs` into it. The cat's catch runs on the
    * upper body while the legs keep the locomotion; the mouse's caught takes the whole body.
+   * Returns false when the model does not have the clip.
    */
-  action(clip: "catch" | "caught", offsetMs?: number): void;
+  action(clip: Action, offsetMs?: number): boolean;
   /** Length of a clip, ms. */
   durationMs(clip: Clip): number;
   /** Names of the animation groups playing now. */
@@ -148,13 +151,13 @@ export function instantiateCharacter(container: AssetContainer, name: string, co
   const fps = (g: AnimationGroup) => g.targetedAnimations[0]?.animation.framePerSecond ?? 30;
   let gait: Clip = "idle";
   let speed = 1;
-  let action: "catch" | "caught" | null = null;
+  let action: Action | null = null;
   let playing = new Set<AnimationGroup>();
 
   /** The groups that should play now: the gait, or the gait's legs and the catch's upper body, or caught. */
   const wanted = (): { gait: AnimationGroup | null; act: AnimationGroup | null } => {
-    if (action === "caught") return { gait: null, act: clips.get("caught") ?? null };
     if (action === "catch") return { gait: lower.get(gait) ?? null, act: catchUpper };
+    if (action) return { gait: null, act: clips.get(action) ?? null };
     return { gait: clips.get(gait) ?? null, act: null };
   };
   const apply = (restartAct: boolean, offsetMs = 0) => {
@@ -195,9 +198,10 @@ export function instantiateCharacter(container: AssetContainer, name: string, co
       apply(false);
     },
     action(clip, offsetMs = 0) {
-      if (!clips.get(clip)) return;
+      if (!clips.get(clip)) return false;
       action = clip;
       apply(true, offsetMs);
+      return true;
     },
     durationMs(clip) {
       const g = clips.get(clip);

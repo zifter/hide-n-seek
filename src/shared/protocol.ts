@@ -1,5 +1,6 @@
 // The room protocol: versioned JSON over one WebSocket per player (spec realtime-sync). Times are
 // server milliseconds; clients show deadlines relative to the server clock they learn from `now`.
+import type { PropState } from "./disguise";
 import type { Vec3 } from "./geom";
 
 export type Phase = "lobby" | "hiding" | "seeking" | "results";
@@ -80,6 +81,21 @@ export interface PlayerState {
   pos: Vec3;
   yaw: number;
   air: boolean;
+  /** The object a disguised mouse looks like. */
+  prop?: PropState;
+}
+
+/** Why a transform was refused (spec hider-disguise). No charge is spent. */
+export type MaskError = "noCharge" | "nothingNear" | "noRoom" | "busy";
+
+/** A mouse's own disguise and charges; nobody else gets them. */
+export interface MaskState {
+  charges: number;
+  /** When the next charge arrives, server ms; null at the cap. */
+  nextAt: number | null;
+  /** The object I look like and since when, server ms. */
+  prop: PropState | null;
+  since: number;
 }
 
 // ---- Client → server -------------------------------------------------------------------------
@@ -88,6 +104,8 @@ export type ClientMsg =
   | { t: "join"; v: number; name: string; color: number; token?: string; ticket?: string }
   | { t: "move"; pos: Vec3; yaw: number; air: boolean }
   | { t: "swing"; yaw: number }
+  /** Turn into the nearest object (on), or back into a mouse. */
+  | { t: "mask"; on: boolean }
   | { t: "start" }
   | { t: "toLobby" }
   | { t: "settings"; bots?: number; difficulty?: Difficulty; botsSeek?: boolean; seekerMode?: SeekerMode }
@@ -103,6 +121,8 @@ export type ServerMsg =
   | { t: "swing"; id: string; yaw: number; at: number }
   | { t: "catch"; ids: string[]; by: string; left: number; pos?: Vec3 }
   | { t: "correct"; pos: Vec3; yaw?: number }
+  /** My disguise and charges changed, or a transform was refused with `error`. */
+  | { t: "mask"; mask: MaskState; error?: MaskError }
   /** Send your current movement state now, even when standing still (after a rejoin or a wake). */
   | { t: "resync" }
   | { t: "error"; code: JoinError | "not_allowed" | "bad_request" | "rate_limited"; taken?: number[] }
@@ -142,6 +162,8 @@ export function parseClientMsg(raw: string): ClientMsg | null {
       return vec(o.pos) && num(o.yaw) ? { t: "move", pos: o.pos, yaw: o.yaw, air: o.air === true } : null;
     case "swing":
       return num(o.yaw) ? { t: "swing", yaw: o.yaw } : null;
+    case "mask":
+      return typeof o.on === "boolean" ? { t: "mask", on: o.on } : null;
     case "start":
     case "toLobby":
       return { t: o.t };

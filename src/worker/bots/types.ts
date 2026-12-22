@@ -1,6 +1,6 @@
 // What a bot brain sees and what it may do (spec bot-players). A percept is anonymous: kinds,
 // poses and local track numbers, never player ids, roles beyond what shows, or room state.
-import type { Vec3 } from "../../shared/geom";
+import type { Box, Vec3 } from "../../shared/geom";
 import type { Difficulty, Phase } from "../../shared/protocol";
 
 export interface Observation {
@@ -12,6 +12,20 @@ export interface Observation {
   track: number;
 }
 
+/**
+ * A mug, slipper, cactus, book or jar on the cat's screen. A disguised mouse comes in the same form
+ * as a real object (spec bot-players, anonymous perception): only what shows can tell them apart.
+ */
+export interface ObjectObservation {
+  pos: Vec3;
+  box: Box;
+  track: number;
+  /** The wobble it is making now, by number; null when it stands still. */
+  wobble: number | null;
+  /** A tail tip is in view, close enough to make out. */
+  tail: boolean;
+}
+
 export interface Percept {
   phase: Phase;
   /** Server time, ms. */
@@ -19,6 +33,10 @@ export interface Percept {
   self: { pos: Vec3; yaw: number; onGround: boolean };
   /** What is on the bot's screen for long enough to react to. */
   seen: Observation[];
+  /** Objects a mouse could be, on a seeker bot's screen. */
+  objects: ObjectObservation[];
+  /** A mouse bot's own disguise: on, and whether it could put one on here now. */
+  mask: { on: boolean; ready: boolean };
   /** Mice left in play (the HUD counter everyone sees). */
   miceLeft: number;
   difficulty: Difficulty;
@@ -32,4 +50,6 @@ export interface Intent {
   jump: boolean;
   yaw: number;
   swing: boolean;
+  /** Put the disguise on or take it off. */
+  mask?: boolean;
 }

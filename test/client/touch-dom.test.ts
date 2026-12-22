@@ -76,3 +76,26 @@ describe("touch layer, re-review of PR #39", () => {
     expect(t.read().up).toBe(true);
   });
 });
+
+describe("the disguise button", () => {
+  it("is there for a mouse only, asks once per press, and turns into the way back with its seconds", () => {
+    const { t, ev } = layer();
+    const b = t.el.querySelector<HTMLButtonElement>(".tbtn-transform")!;
+    expect(b.hidden).toBe(false);
+    ev("pointerdown", 1, 700, 300, b);
+    expect(t.read().mask).toBe(true);
+    expect(t.read().mask).toBe(false);
+    ev("pointerup", 1, 700, 300, b);
+    t.setMask(true, 0.5, true, 22);
+    expect(b.getAttribute("aria-label")).toBe("Unmask");
+    expect(b.querySelector(".tlabel")!.textContent).toBe("Unmask 22");
+    expect(b.classList.contains("active")).toBe(true);
+    t.setMask(false, 0.2, false, 48);
+    expect(b.querySelector(".tlabel")!.textContent).toBe("Mask 48");
+    expect(b.classList.contains("disabled")).toBe(true);
+    t.setMask(false, 1, true, 0);
+    expect(b.querySelector(".tlabel")!.textContent).toBe("Mask");
+    t.setRole("seeker", true, true);
+    expect(b.hidden).toBe(true);
+  });
+});

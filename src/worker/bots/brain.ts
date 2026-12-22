@@ -2,11 +2,11 @@
 // this module must not import the room engine, the room or the perception code (a test checks).
 // Movement follows the map's waypoint links with the same steering the map test walks.
 import { BODY, BOT_LEVEL, BOT_TUNING, MOVE, NET } from "../../shared/constants";
-import { yawTo, type Vec3 } from "../../shared/geom";
+import { yawTo, type Box, type Vec3 } from "../../shared/geom";
 import type { BodyTag, HidingSpot, MapDef } from "../../shared/maps/types";
 import { lineOfSight } from "../../shared/los";
 import { arrived, clearWalk, findPath, linksFor, nearestWaypoint, reachableWaypoint, routesFrom, routeTo, speedOf, steer } from "../../shared/nav";
-import { swingCatches } from "../../shared/net-check";
+import { swingCatches, swingCatchesBox } from "../../shared/net-check";
 import type { Body } from "../../shared/physics";
 import type { Intent, Percept } from "./types";
 
@@ -136,6 +136,26 @@ export interface Brain {
 
 // ---- The cat ------------------------------------------------------------------------------------
 
+/** What the cat goes for: a mouse, or an object with its box. Objects have negative track numbers. */
+interface Target {
+  pos: Vec3;
+  track: number;
+  box?: Box;
+}
+
+/** What the cat knows about an object while it stays in view. */
+interface Watched {
+  pos: Vec3;
+  /** The last wobble it had a chance to notice. */
+  wobble: number | null;
+  suspect: boolean;
+  /** Not suspicious before this: it swung at it and nothing happened. */
+  clearUntil: number;
+}
+
+/** An object that comes into view this soon where a watched mouse was, is that mouse, ms. */
+const VANISHED_MS = 600;
+
 /** The cat keeps facing where it swung until the net has landed: its aim error counts. */
 const SWING_HOLD_MS = NET.windUpMs + 100;
 
@@ -145,7 +165,9 @@ const SWING_HOLD_MS = NET.windUpMs + 100;
  * near where it last saw a mouse, not the ones it checked lately. It runs after a mouse it has
  * noticed, straight if the way is clear and by the waypoints if not, and swings once the mouse has
  * been in the net's way for a moment, with the aim error of its difficulty. It gives up on a mouse
- * the net cannot reach, and after its patience runs out.
+ * the net cannot reach, and after its patience runs out. It also swings, once, at an object it got
+ * suspicious of: one that moved, wobbled or showed a tail in its view, or that stands where a mouse
+ * it was watching disappeared (spec bot-players, shared flaw schedule).
  */
 export class SeekerBrain implements Brain {
   private path: PathFollower | null = null;
@@ -158,7 +180,11 @@ export class SeekerBrain implements Brain {
   private focus: { pos: Vec3; until: number } | null = null;
   /** Tracks the cat gave up on until a time. */
   private ignore = new Map<number, number>();
-  private chase: { track: number; since: number; seenAt: number; inReachSince: number | null; barredSince: number | null; plannedAt: number; plannedFor: Vec3 } | null = null;
+  private chase: { track: number; since: number; seenAt: number; inReachSince: number | null; barredSince: number | null; plannedAt: number; plannedFor: Vec3; box: Box | null } | null = null;
+  private objects = new Map<number, Watched>();
+  private objectsAt = 0;
+  /** Where it last watched a mouse in the open. */
+  private watched: { pos: Vec3; at: number } | null = null;
   private swung: { yaw: number; at: number } | null = null;
   /** Chasing without getting anywhere, whichever mouse it is after: from where, for how long, ms. */
   private stall: { pos: Vec3; ms: number; at: number } | null = null;
@@ -177,6 +203,7 @@ export class SeekerBrain implements Brain {
     const lvl = BOT_LEVEL[p.difficulty];
     const yaw = p.self.yaw;
     if (p.phase !== "seeking") return { ...STILL, yaw };
+    const suspect = this.watchObjects(p, body.pos);
     if (this.swung) {
       const t = p.now - this.swung.at;
       if (t < SWING_HOLD_MS) return { ...STILL, yaw: this.swung.yaw };
@@ -190,14 +217,16 @@ export class SeekerBrain implements Brain {
     // It stays after the mouse it chases unless another one is clearly nearer.
     const same = mice.find((o) => o.track === this.chase?.track);
     const mouse = near && same && flat(same.pos, body.pos) - flat(near.pos, body.pos) < BOT_TUNING.switchBy ? same : near;
-    if (mouse) return this.pursue(p, body, mouse.pos, mouse.track, work);
+    if (mouse) return this.pursue(p, body, mouse, work);
+    if (suspect && p.now >= this.calmUntil) return this.pursue(p, body, suspect, work);
     // A mouse that dropped below its view right at its feet is still there for a moment.
     const c = this.chase;
-    if (c && this.lastSeen && p.now - this.lastSeen.at < BOT_TUNING.atFeetMs && Math.hypot(this.lastSeen.pos[0] - body.pos[0], this.lastSeen.pos[2] - body.pos[2]) < NET.reach) return this.pursue(p, body, this.lastSeen.pos, c.track, work, false);
+    if (c && this.lastSeen && p.now - this.lastSeen.at < BOT_TUNING.atFeetMs && Math.hypot(this.lastSeen.pos[0] - body.pos[0], this.lastSeen.pos[2] - body.pos[2]) < NET.reach) return this.pursue(p, body, { pos: this.lastSeen.pos, track: c.track, ...(c.box ? { box: c.box } : {}) }, work, false);
     return this.search(p, body, work);
   }
 
-  private pursue(p: Percept, body: Body, mouse: Vec3, track: number, work: Work, inView = true): Intent {
+  private pursue(p: Percept, body: Body, target: Target, work: Work, inView = true): Intent {
+    const { pos: mouse, track, box } = target;
     const lvl = BOT_LEVEL[p.difficulty];
     const { now } = p;
     this.look = null;
@@ -206,7 +235,7 @@ export class SeekerBrain implements Brain {
       // A mouse that was out of view for a moment is the same chase: its patience runs on.
       const same = this.chase && now - this.chase.seenAt < 1500;
       this.path = null;
-      this.chase = { track, since: same ? this.chase!.since : now, seenAt: now, inReachSince: null, barredSince: null, plannedAt: 0, plannedFor: mouse };
+      this.chase = { track, since: same ? this.chase!.since : now, seenAt: now, inReachSince: null, barredSince: null, plannedAt: 0, plannedFor: mouse, box: box ?? null };
     }
     const c = this.chase;
     if (inView) {
@@ -216,18 +245,22 @@ export class SeekerBrain implements Brain {
     const d = Math.hypot(mouse[0] - body.pos[0], mouse[2] - body.pos[2]);
     const want = yawTo(body.pos[0], body.pos[2], mouse[0], mouse[2]);
     const yaw = turnToward(p.self.yaw, want, 0.35);
-    const catchable = d < NET.reach && swingCatches(body.pos, want, mouse, this.map.boxes, false);
-    if (catchable && d <= lvl.swingRange) c.inReachSince ??= now;
+    const catchable = d < NET.reach && (box ? swingCatchesBox(body.pos, want, box, this.map.boxes, false) : swingCatches(body.pos, want, mouse, this.map.boxes, false));
+    const standOff = box ? BOT_TUNING.objectStandOff : BOT_TUNING.standOff;
+    if (catchable && d <= Math.max(lvl.swingRange, standOff + 0.05)) c.inReachSince ??= now;
     else c.inReachSince = null;
     c.barredSince = !catchable && d < NET.reach ? (c.barredSince ?? now) : null;
     if (c.inReachSince !== null && now - c.inReachSince >= lvl.swingDelayMs && Math.abs(angleDiff(want, yaw)) < 0.45) {
       const err = ((this.random() * 2 - 1) * lvl.aimErrorDeg * Math.PI) / 180;
       this.swung = { yaw: want + err, at: now };
+      // One swing settles it for an object: if it is still there, it was only an object.
+      if (box) this.leaveObject(track, now);
       c.inReachSince = null;
       this.stall = null;
       return { ...STILL, yaw: want + err, swing: true };
     }
     if (this.stalled(body.pos, now)) {
+      if (box) this.leaveObject(track, now);
       this.calmUntil = now + BOT_TUNING.calmMs;
       this.stall = null;
       this.chase = null;
@@ -237,7 +270,8 @@ export class SeekerBrain implements Brain {
       return { ...STILL, yaw: p.self.yaw };
     }
     if ((c.barredSince !== null && now - c.barredSince > BOT_TUNING.barredMs) || now - c.since > lvl.patienceMs) {
-      this.ignore.set(track, now + BOT_TUNING.ignoreMs);
+      if (box) this.leaveObject(track, now);
+      else this.ignore.set(track, now + BOT_TUNING.ignoreMs);
       this.chase = null;
       this.lastSeen = null;
       this.path = null;
@@ -246,13 +280,13 @@ export class SeekerBrain implements Brain {
     const speed = MOVE.catSpeed * lvl.chaseSpeed;
     // Straight at the mouse when nothing is in the way, up to where the net reaches it with the mouse
     // still in view: closer, it would run over it and lose it.
-    if (catchable && d <= BOT_TUNING.standOff) return { ...STILL, yaw };
-    const stop = Math.max(0, d - BOT_TUNING.standOff);
+    if (catchable && d <= standOff) return { ...STILL, yaw };
+    const stop = Math.max(0, d - standOff);
     const to: Vec3 = [body.pos[0] + Math.sin(want) * stop, body.pos[1], body.pos[2] + Math.cos(want) * stop];
     // A way around something is walked to its end, or until the mouse has moved on: turning back to
     // the mouse as soon as the line looks clear leads into the same corner again.
     const detour = this.path && !this.path.done && !this.path.stuck && flat(c.plannedFor, mouse) < BOT_TUNING.replanAfter;
-    if (d <= BOT_TUNING.standOff || (!detour && clearWalk(this.map, "cat", body.pos, to))) {
+    if (d <= standOff || (!detour && clearWalk(this.map, "cat", body.pos, to))) {
       this.path = null;
       const input = steer(body, mouse, speed);
       return { ...input, yaw, swing: false };
@@ -272,6 +306,44 @@ export class SeekerBrain implements Brain {
     this.stall.ms += Math.min(100, now - this.stall.at);
     this.stall.at = now;
     return this.stall.ms > BOT_TUNING.stallMs;
+  }
+
+  /** Follows the objects in view and returns the nearest one worth a swing. */
+  private watchObjects(p: Percept, from: Vec3): Target | undefined {
+    const lvl = BOT_LEVEL[p.difficulty];
+    const dt = Math.min(200, Math.max(0, p.now - this.objectsAt)) / 1000;
+    this.objectsAt = p.now;
+    const mouse = nearest(p.seen.filter((o) => o.kind === "mouse"), from);
+    if (mouse) this.watched = { pos: mouse.pos, at: p.now };
+    const gone = !mouse && this.watched && p.now - this.watched.at < VANISHED_MS + lvl.reactionMs ? this.watched.pos : null;
+    const inView = new Set(p.objects.map((o) => o.track));
+    for (const track of [...this.objects.keys()]) if (!inView.has(track)) this.objects.delete(track);
+    const worth: Target[] = [];
+    for (const o of p.objects) {
+      let w = this.objects.get(o.track);
+      if (!w) {
+        this.objects.set(o.track, (w = { pos: o.pos, wobble: null, suspect: false, clearUntil: 0 }));
+        w.suspect = !!gone && Math.hypot(o.pos[0] - gone[0], o.pos[1] - gone[1], o.pos[2] - gone[2]) < 0.4;
+      }
+      if (p.now < w.clearUntil) continue;
+      if (Math.hypot(o.pos[0] - w.pos[0], o.pos[1] - w.pos[1], o.pos[2] - w.pos[2]) > 0.05) w.suspect = true;
+      // Each wobble in view is one chance to notice, better from near.
+      if (o.wobble !== null && o.wobble !== w.wobble) {
+        w.wobble = o.wobble;
+        const d = Math.hypot(o.pos[0] - from[0], o.pos[2] - from[2]);
+        if (this.random() < lvl.wobbleNotice * Math.max(0.2, 1 - d / lvl.viewRange)) w.suspect = true;
+      }
+      if (o.tail && this.random() < 1 - (1 - lvl.tailNotice) ** dt) w.suspect = true;
+      if (w.suspect) worth.push({ pos: o.pos, box: o.box, track: -o.track });
+    }
+    return nearest(worth, from);
+  }
+
+  private leaveObject(track: number, now: number): void {
+    const w = this.objects.get(-track);
+    if (w) (w.suspect = false), (w.clearUntil = now + BOT_TUNING.clearedMs);
+    // What it saw vanish there is settled too.
+    this.chase = this.lastSeen = this.watched = null;
   }
 
   private search(p: Percept, body: Body, work: Work): Intent {
@@ -367,7 +439,8 @@ const CLOSING_MS = 400;
  * A mouse bot. During hiding it goes to the spot the driver gave it (each mouse a different one),
  * after a moment of its own. While seeking it stays still, even with the cat walking by, until the
  * cat runs at it from closer than its flee distance, or stands over it. Then it runs to a free spot
- * that is far from the cat, by a way that keeps clear of the cat.
+ * that is far from the cat, by a way that keeps clear of the cat. At its spot it may turn into an
+ * object nearby while no cat is close; then it lets the cat come much closer before it runs.
  */
 export class MouseBrain implements Brain {
   private path: PathFollower | null = null;
@@ -380,6 +453,8 @@ export class MouseBrain implements Brain {
   /** The cat's distance a moment ago, to tell an approach from a cat walking by. */
   private catWas: { d: number; at: number }[] = [];
   private readonly delayMs: number;
+  /** When to put the disguise on at this spot; null until decided, Infinity for not here. */
+  private maskAt: number | null = null;
   private startedAt: number | null = null;
 
   constructor(
@@ -400,6 +475,8 @@ export class MouseBrain implements Brain {
     if (p.phase === "hiding" && p.now - this.startedAt < this.delayMs) return { ...STILL, yaw };
     const cat = p.phase === "seeking" ? p.seen.find((o) => o.kind === "cat") : undefined;
     if (cat && this.threatened(p, body, cat.pos, cat.yaw) && p.now - this.fledAt > RETHINK_MS) this.flee(p, body, cat.pos, work);
+    // Out of the disguise first: an object is too slow to run.
+    if (p.mask.on && this.fleeing) return { ...STILL, yaw, mask: false };
     if (!cat) this.catWas = [];
     if (p.phase === "hiding" && p.taken?.includes(this.spot.id) && this.at !== this.spot) this.goElsewhere(p, body);
     if (!this.path && !arrived(body, this.spot.pos)) {
@@ -415,7 +492,8 @@ export class MouseBrain implements Brain {
       }
       this.path = null;
       this.fleeing = false;
-      return { ...STILL, yaw };
+      const catDistance = cat ? Math.hypot(cat.pos[0] - body.pos[0], cat.pos[2] - body.pos[2]) : Infinity;
+      return { ...STILL, yaw, ...(this.wantsMask(p, catDistance) ? { mask: true } : {}) };
     }
     if (this.path.stuck) {
       // Retry from another waypoint than the one whose first leg failed.
@@ -441,6 +519,17 @@ export class MouseBrain implements Brain {
     this.avoid.clear();
   }
 
+  /** Whether to turn into an object now: at the spot, once the cat is about, and not under its eyes. */
+  private wantsMask(p: Percept, catDistance: number): boolean {
+    const lvl = BOT_LEVEL[p.difficulty];
+    if (p.phase !== "seeking" || !p.mask.ready) return false;
+    // Each charge at a spot is one decision, a few seconds in, so the mice do not all change at once.
+    if (this.maskAt === null) this.maskAt = this.random() < lvl.maskChance ? p.now + this.random() * 6000 : Infinity;
+    if (p.now < this.maskAt || catDistance < lvl.fleeDistance + 1) return false;
+    this.maskAt = null;
+    return true;
+  }
+
   /** Whether the cat is coming for this mouse, as far as the mouse can tell from looking at it. */
   private threatened(p: Percept, body: Body, cat: Vec3, catYaw: number): boolean {
     const d = Math.hypot(cat[0] - body.pos[0], cat[2] - body.pos[2]);
@@ -449,6 +538,8 @@ export class MouseBrain implements Brain {
     while (this.catWas[1] && p.now - this.catWas[1].at >= CLOSING_MS) this.catWas.shift();
     const was = this.catWas[0]!;
     const closing = p.now - was.at >= CLOSING_MS ? ((was.d - d) * 1000) / (p.now - was.at) : 0;
+    // In a disguise it trusts it until the cat is nearly on top of it.
+    if (p.mask.on) return d < BOT_LEVEL[p.difficulty].maskNerve;
     // On the way to a new spot it only turns back when it would run into the cat.
     if (this.fleeing) return d < BOT_TUNING.tooClose && d < was.d;
     const facing = Math.abs(angleDiff(catYaw, yawTo(cat[0], cat[2], body.pos[0], body.pos[2]))) < 0.6;
@@ -491,6 +582,7 @@ export class MouseBrain implements Brain {
     this.path = new PathFollower(this.map, "mouse", routeTo(routes, best.s.near)!, best.s.pos, p.now);
     this.at = null;
     this.fleeing = true;
+    this.maskAt = null;
   }
 }
 

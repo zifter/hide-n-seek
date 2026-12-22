@@ -25,7 +25,7 @@ function claims(): SpotClaims {
 const spot = (id: string) => FLAT.hidingSpots.find((s) => s.id === id)!;
 
 function percept(phase: Percept["phase"], now: number, body: Body, seen: Percept["seen"]): Percept {
-  return { phase, now, self: { pos: body.pos, yaw: 0, onGround: body.onGround }, seen, miceLeft: 3, difficulty: "normal" };
+  return { phase, now, self: { pos: body.pos, yaw: 0, onGround: body.onGround }, seen, objects: [], mask: { on: false, ready: false }, miceLeft: 3, difficulty: "normal" };
 }
 
 describe("the cat does not get stuck", () => {

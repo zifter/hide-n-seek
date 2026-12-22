@@ -2,7 +2,7 @@
 // module). Times are in milliseconds, distances in meters, angles in degrees unless named *Rad.
 
 /** Wire protocol version; changes whenever messages or the shared movement change. */
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 2;
 
 export const ROOM = {
   codeLength: 4,
@@ -99,6 +99,31 @@ export const NET = {
   chestFraction: 0.7,
 } as const;
 
+/** Objects a mouse can turn into (spec hider-disguise, allowed objects). */
+export const PROP_KINDS = ["mug", "slipper", "cactus", "book", "jar"] as const;
+export type PropKind = (typeof PROP_KINDS)[number];
+
+/** Disguise (spec hider-disguise). */
+export const DISGUISE = {
+  /** Charges at the round start, and the most a mouse can hold. */
+  charges: 1,
+  rechargeMs: 60_000,
+  maxMs: 45_000,
+  /** How far away the copied object may be, m. */
+  range: 3,
+  speedFactor: 0.4,
+  /** A second request this soon after a change is refused. */
+  changeMs: 300,
+  /** The flaw: a wobble this long, once in every slot, at a random time of the slot's middle part. */
+  wobbleMs: 150,
+  wobbleSlotMs: 5_000,
+  wobbleJitterMs: 1_000,
+  wobbleTiltDeg: 9,
+  /** How far the tail tip sticks out from under the object, m, and the furthest it can be made out. */
+  tailLength: 0.09,
+  tailSight: 3,
+} as const;
+
 export const BOTS = {
   maxBots: 9,
   defaultBots: 5,
@@ -116,12 +141,15 @@ export const MESSAGE_RATE_LIMIT = 30;
 /**
  * Bot difficulty (spec bot-players): reaction, sight, aim, memory and nerve. The cat's speeds are
  * fractions of the cat's own speed: it walks while it searches and runs when it chases, always a
- * little slower than a mouse, so that running away in the open works.
+ * little slower than a mouse, so that running away in the open works. `wobbleNotice` is the chance
+ * that the cat makes something of one wobble it saw, `tailNotice` the chance per second while a tail
+ * tip shows. `maskChance` is how often a mouse uses a charge when it could; `maskNerve` is how close
+ * the cat may come, m, before a disguised mouse runs.
  */
 export const BOT_LEVEL = {
-  easy: { reactionMs: 650, viewRange: 7.5, aimErrorDeg: 70, fleeDistance: 2.5, memory: 5, swingRange: 1.3, searchSpeed: 0.5, chaseSpeed: 0.8, lookMs: 2400, swingDelayMs: 480, missPauseMs: 1100, patienceMs: 7_000 },
-  normal: { reactionMs: 500, viewRange: 8, aimErrorDeg: 65, fleeDistance: 3.5, memory: 6, swingRange: 1.5, searchSpeed: 0.46, chaseSpeed: 0.8, lookMs: 2200, swingDelayMs: 450, missPauseMs: 1000, patienceMs: 5_500 },
-  hard: { reactionMs: 400, viewRange: 12, aimErrorDeg: 55, fleeDistance: 4.5, memory: 9, swingRange: 1.6, searchSpeed: 0.54, chaseSpeed: 0.84, lookMs: 1700, swingDelayMs: 350, missPauseMs: 900, patienceMs: 6_500 },
+  easy: { reactionMs: 650, viewRange: 7.5, aimErrorDeg: 70, fleeDistance: 2.5, memory: 5, swingRange: 1.3, searchSpeed: 0.5, chaseSpeed: 0.8, lookMs: 2400, swingDelayMs: 480, missPauseMs: 1100, patienceMs: 7_000, wobbleNotice: 0.15, tailNotice: 0.05, maskChance: 0.4, maskNerve: 1.6 },
+  normal: { reactionMs: 500, viewRange: 8, aimErrorDeg: 65, fleeDistance: 3.5, memory: 6, swingRange: 1.5, searchSpeed: 0.46, chaseSpeed: 0.8, lookMs: 2200, swingDelayMs: 450, missPauseMs: 1000, patienceMs: 5_500, wobbleNotice: 0.35, tailNotice: 0.15, maskChance: 0.7, maskNerve: 1.0 },
+  hard: { reactionMs: 400, viewRange: 12, aimErrorDeg: 55, fleeDistance: 4.5, memory: 9, swingRange: 1.6, searchSpeed: 0.54, chaseSpeed: 0.84, lookMs: 1700, swingDelayMs: 350, missPauseMs: 900, patienceMs: 6_500, wobbleNotice: 0.6, tailNotice: 0.35, maskChance: 0.9, maskNerve: 0.7 },
 } as const;
 
 /** The rest of the bots' tuning, the same for every difficulty. */
@@ -157,6 +185,10 @@ export const BOT_TUNING = {
   tooClose: 1.5,
   /** and from one within its flee distance that gets nearer faster than this (m/s): it runs. */
   chargeSpeed: 2.2,
+  /** The cat swings at a suspicious object from here (m): one so low is below its view any closer. */
+  objectStandOff: 1.4,
+  /** An object it swung at that was only an object is left alone for this long. */
+  clearedMs: 15_000,
 } as const;
 
 /** Route searches all bots of a room may make in one tick (spec bot-players, bounded bot work). */

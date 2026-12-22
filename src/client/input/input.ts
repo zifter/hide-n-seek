@@ -1,6 +1,6 @@
 // Player input in one shape for every device (spec player-controls): a move vector relative to the
 // view, look deltas, and the action buttons. Desktop: WASD or arrows, the mouse with pointer lock,
-// Space, E or the left button. Touch controls write into the same state (rebuild-on-babylon 7.1).
+// Space, E or the left button, Q for the disguise. Touch controls write into the same state (rebuild-on-babylon 7.1).
 
 export interface InputState {
   /** Strafe (right +) and forward (+) in -1..1. */
@@ -12,12 +12,14 @@ export interface InputState {
   /** Pressed since the last frame. */
   jump: boolean;
   action: boolean;
+  /** Turn into the object nearby, or back (a mouse). */
+  mask: boolean;
   /** Held (ghost flight). */
   up: boolean;
   down: boolean;
 }
 
-export const emptyInput = (): InputState => ({ moveX: 0, moveZ: 0, lookYaw: 0, lookPitch: 0, jump: false, action: false, up: false, down: false });
+export const emptyInput = (): InputState => ({ moveX: 0, moveZ: 0, lookYaw: 0, lookPitch: 0, jump: false, action: false, mask: false, up: false, down: false });
 
 export interface InputSource {
   /** Returns the state for this frame and clears the one-shot parts. */
@@ -62,6 +64,7 @@ export class DesktopInput implements InputSource {
   private pitch = 0;
   private jump = false;
   private action = false;
+  private mask = false;
   private refused = false;
   private lockedAt = -Infinity;
   /** The mouse button held on the game view without a lock: moving it turns the view. */
@@ -84,6 +87,7 @@ export class DesktopInput implements InputSource {
       this.keys.add(e.code);
       if (e.code === "Space") this.jump = true;
       if (e.code === "KeyE") this.action = true;
+      if (e.code === "KeyQ") this.mask = true;
     });
     on(window, "keyup", (e) => this.keys.delete(e.code));
     on(window, "blur", () => {
@@ -160,9 +164,9 @@ export class DesktopInput implements InputSource {
     const x = (k("KeyD") || k("ArrowRight") ? 1 : 0) - (k("KeyA") || k("ArrowLeft") ? 1 : 0);
     const z = (k("KeyW") || k("ArrowUp") ? 1 : 0) - (k("KeyS") || k("ArrowDown") ? 1 : 0);
     const len = Math.hypot(x, z) || 1;
-    const s: InputState = { moveX: x / len, moveZ: z / len, lookYaw: this.yaw, lookPitch: this.pitch, jump: this.jump, action: this.action, up: k("Space"), down: k("ShiftLeft") || k("ShiftRight") };
+    const s: InputState = { moveX: x / len, moveZ: z / len, lookYaw: this.yaw, lookPitch: this.pitch, jump: this.jump, action: this.action, mask: this.mask, up: k("Space"), down: k("ShiftLeft") || k("ShiftRight") };
     this.yaw = this.pitch = 0;
-    this.jump = this.action = false;
+    this.jump = this.action = this.mask = false;
     return s;
   }
 
@@ -170,7 +174,7 @@ export class DesktopInput implements InputSource {
     this.keys.clear();
     this.drag = null;
     this.yaw = this.pitch = 0;
-    this.jump = this.action = false;
+    this.jump = this.action = this.mask = false;
   }
 
   dispose(): void {
@@ -192,6 +196,7 @@ export class MergedInput implements InputSource {
       out.lookPitch += s.lookPitch;
       out.jump ||= s.jump;
       out.action ||= s.action;
+      out.mask ||= s.mask;
       out.up ||= s.up;
       out.down ||= s.down;
     }

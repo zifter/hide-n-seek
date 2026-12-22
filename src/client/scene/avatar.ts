@@ -32,6 +32,13 @@ export interface Avatar {
   setVisible(on: boolean): void;
   /** Ghost look: see-through and not casting a shadow. */
   setGhost(on: boolean): void;
+  /**
+   * The mouse around its disguise: its size, how much of it shows (1 all, 0 nothing) and a turn on
+   * top of its facing. Call it after `setPose`.
+   */
+  setShape(size: number, opacity: number, turn?: number): void;
+  /** Plays the artist's clip for turning into an object or back; false when the model has none. */
+  change(toObject: boolean): boolean;
   dispose(): void;
 }
 
@@ -49,7 +56,7 @@ export function hexColor(hex: number): Color3 {
   return Color3.FromHexString(`#${hex.toString(16).padStart(6, "0")}`).toLinearSpace();
 }
 
-/** A net for the cat: a handle and a hoop with a see-through bag (also used in first person). */
+/** A net for the cat: a handle and a hoop with a see-through bag. */
 export function createNet(scene: Scene, name: string): TransformNode {
   const net = new TransformNode(name, scene);
   const handle = CreateCylinder(`${name}-handle`, { height: 0.7, diameter: 0.03, tessellation: 8 }, scene);
@@ -149,6 +156,19 @@ export function createAvatar(scene: Scene, kind: AvatarKind, color: number, ligh
   let pendingSwingAt: number | null = null;
   let lastSpeed = 0;
   let lastAir = false;
+  let size = 1;
+  let opacity = 1;
+  let casting = true;
+  const opacityNow = () => (ghost ? 0.35 : 1) * opacity;
+  /** Applies the ghost look and the disguise to the meshes there are now. */
+  const refresh = () => {
+    const meshes = [...parts, ...(model?.meshes ?? [])];
+    for (const m of meshes) m.visibility = opacityNow();
+    const cast = !ghost && opacity === 1;
+    if (cast !== casting) setCasting(meshes, cast);
+    casting = cast;
+    root.setEnabled(visible && opacity > 0 && size > 0.01);
+  };
   const setCasting = (meshes: readonly AbstractMesh[], on: boolean) => {
     for (const m of meshes) {
       if (on) lighting?.addCaster(m);
@@ -166,9 +186,9 @@ export function createAvatar(scene: Scene, kind: AvatarKind, color: number, ligh
       for (const r of model.entries.rootNodes) r.parent = holder;
       for (const m of model.meshes) {
         m.receiveShadows = true;
-        m.visibility = ghost ? 0.35 : 1;
+        m.visibility = opacityNow();
       }
-      if (!ghost) setCasting(model.meshes, true);
+      if (casting) setCasting(model.meshes, true);
       // The placeholder goes.
       setCasting(parts, false);
       body.dispose(false, true);
@@ -181,7 +201,7 @@ export function createAvatar(scene: Scene, kind: AvatarKind, color: number, ligh
         if (offset < model.durationMs("catch")) model.action("catch", offset);
       }
       pendingSwingAt = null;
-      root.setEnabled(visible);
+      refresh();
     });
   }
   const avatar: Avatar = {
@@ -219,15 +239,25 @@ export function createAvatar(scene: Scene, kind: AvatarKind, color: number, ligh
       if (model && kind === "mouse") model.action("caught");
     },
     setVisible(on) {
+      if (on === visible) return;
       visible = on;
-      root.setEnabled(on);
+      refresh();
     },
     setGhost(on) {
       if (on === ghost) return;
       ghost = on;
-      const meshes = [...parts, ...(model?.meshes ?? [])];
-      for (const m of meshes) m.visibility = on ? 0.35 : 1;
-      setCasting(meshes, !on);
+      refresh();
+    },
+    setShape(s, o, turn = 0) {
+      if (turn) root.rotation.y += turn;
+      if (s === size && o === opacity) return;
+      size = s;
+      opacity = o;
+      root.scaling.setAll(Math.max(0.01, s));
+      refresh();
+    },
+    change(toObject) {
+      return model?.action(toObject ? "transform" : "revert") ?? false;
     },
     dispose() {
       disposed = true;
