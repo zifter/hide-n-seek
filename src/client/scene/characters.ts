@@ -11,6 +11,7 @@ import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { Scene } from "@babylonjs/core/scene";
 import { NET } from "../../shared/constants";
 import { fetchAsset, wireLods } from "./assets";
+import { LoadAssetContainerAsync } from "./gltf";
 
 export type CharacterKind = "mouse" | "cat";
 export type Clip = "idle" | "walk" | "run" | "jump" | "caught" | "catch" | "transform" | "revert";
@@ -50,8 +51,8 @@ export function loadCharacter(scene: Scene, kind: CharacterKind, bytes?: Uint8Ar
   if (!byKind) containers.set(scene, (byKind = new Map()));
   let p = byKind.get(kind);
   if (!p) {
-    p = Promise.all([import("./gltf"), bytes ?? fetchAsset(`character/${kind}.glb`)])
-      .then(([{ LoadAssetContainerAsync }, file]) => {
+    p = Promise.resolve(bytes ?? fetchAsset(`character/${kind}.glb`))
+      .then((file) => {
         if (!file) throw new Error("not downloaded");
         return LoadAssetContainerAsync(file, scene, { pluginExtension: ".glb", pluginOptions: { gltf: { animationStartMode: 0 } } });
       })

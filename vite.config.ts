@@ -2,6 +2,7 @@ import { resolve } from "node:path";
 import { cloudflare } from "@cloudflare/vite-plugin";
 import { defineConfig } from "vite";
 import { clientSize } from "./scripts/client-size";
+import { sceneCodeInline } from "./scripts/scene-code-inline";
 // @ts-expect-error plain ESM helper without type declarations
 import { originsToHosts, readDevVars } from "./scripts/dev-vars.mjs";
 
@@ -13,11 +14,30 @@ const allowedHosts = ["localhost", "127.0.0.1", ...originsToHosts(devVars.DEV_OR
 export default defineConfig(({ command }) => ({
   // The grey-box house on a development server only (src/shared/maps/active.ts).
   define: { __DEV_MAP__: JSON.stringify(command === "serve" ? (process.env.DEV_MAP ?? devVars.DEV_MAP ?? "") : "") },
-  plugins: [cloudflare(), clientSize()],
+  plugins: [cloudflare(), sceneCodeInline(resolve(import.meta.dirname, "src/client/scene/scene-code.ts")), clientSize()],
   server: { allowedHosts },
   // Only the game entry; archived OpenSpec prototypes hold html files that import three.js.
   optimizeDeps: { entries: ["index.html"] },
   // Hashed bundles live under /build/ (cached for good); /assets/ holds the GLBs and their manifest,
   // which keep their names and must be revalidated after a deploy.
-  build: { sourcemap: true, chunkSizeWarningLimit: 2000, assetsDir: "build" },
+  build: { sourcemap: true, chunkSizeWarningLimit: 3000, assetsDir: "build" },
+  // A first visit after a deploy waits for the slowest of its files, so there are few of them: the
+  // interface, and one part with the engine, its shaders and the game (improve-rendering D10).
+  environments: {
+    client: {
+      build: {
+        rolldownOptions: {
+          output: {
+            codeSplitting: {
+              // The preload helper goes with the interface: in the game part it would make the menus wait for it.
+              groups: [
+                { name: "shell", test: /preload-helper|\/src\/(shared|client\/(ui\/(?!stats)|net|input|settings|scene\/(quality|poster|downloads)))/, priority: 2 },
+                { name: "game", test: /\/src\/client\/(game|scene|ui\/stats)/, priority: 1 },
+              ],
+            },
+          },
+        },
+      },
+    },
+  },
 }));

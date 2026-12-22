@@ -1,42 +1,34 @@
 // The still picture of the room behind the first screen (improve-rendering D9). index.html shows it
 // before any script runs; it fades once the live room is complete and looks the same.
 // Made with `backdropCamera` at its first moment: see scripts/bake-poster.md.
-import type { MapView } from "./map-view";
-import type { Stage } from "./stage";
-
-/** The live room is shown after this long even if something is still missing. */
-const LONGEST_MS = 30_000;
-const CHECK_MS = 100;
-
 export interface Poster {
-  /** The picture still covers the live room. */
+  /** The picture is still seen, fading included: until then the live camera must not move, or everything shows twice. */
   readonly shown: boolean;
+  /** The live room looks the same now. */
+  fade(): void;
   /** Takes the picture away now, for when a round begins before the room is complete. */
   remove(): void;
 }
 
-export function createPoster(stage: Pick<Stage, "scene">, view: Pick<MapView, "settled">, el = document.getElementById("poster")): Poster {
+/** The fade in index.html lasts 0.5 s; its end may go unreported, for one in a hidden tab. */
+const GONE_MS = 800;
+
+export function createPoster(el = document.getElementById("poster")): Poster {
   let shown = !!el;
-  const since = performance.now();
-  const timer = setInterval(() => {
-    if ((view.settled && stage.scene.isReady()) || performance.now() - since > LONGEST_MS) hide();
-  }, CHECK_MS);
-  const hide = () => {
-    clearInterval(timer);
-    if (!shown) return;
+  const remove = () => {
     shown = false;
-    el!.addEventListener("transitionend", () => el!.remove(), { once: true });
-    el!.classList.add("gone");
+    el?.remove();
   };
-  if (!el) clearInterval(timer);
   return {
     get shown() {
       return shown;
     },
-    remove() {
-      clearInterval(timer);
-      shown = false;
-      el?.remove();
+    fade() {
+      if (!shown) return;
+      el!.addEventListener("transitionend", remove, { once: true });
+      setTimeout(remove, GONE_MS);
+      el!.classList.add("gone");
     },
+    remove,
   };
 }

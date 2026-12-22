@@ -101,3 +101,31 @@ test("mouse trick clips keep their timing, scale and loop seams", () => {
     }
   }
 });
+
+test("shared materials are known, untextured, opaque and equal in both levels", () => {
+  const source = readFileSync(
+    new URL("../public/assets/furniture/door-locked.glb", import.meta.url),
+  );
+  const known = { paint: {}, oak: {}, brass: {} };
+  const run = (edit, shared = known) => {
+    const end = 20 + source.readUInt32LE(12);
+    const doc = JSON.parse(source.toString("utf8", 20, end));
+    edit(doc);
+    const bytes = Buffer.from(source);
+    bytes.write(JSON.stringify(doc).padEnd(end - 20), 20);
+    return check(bytes, "furniture", "door-locked", () => true, shared);
+  };
+  expect(run(() => {})).toMatch(/triangles/);
+  expect(() => run(() => {}, { paint: {}, oak: {} })).toThrow(
+    /Unknown shared material brass/,
+  );
+  expect(() =>
+    run((d) => {
+      const color = d.meshes[0].primitives[0].attributes.COLOR_0;
+      d.accessors[color].type = "VEC4";
+    }),
+  ).toThrow(/VEC4/);
+  expect(() => run((d) => d.meshes[1].primitives.reverse())).toThrow(
+    /materials by LOD/,
+  );
+});

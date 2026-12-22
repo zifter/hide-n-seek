@@ -5,6 +5,8 @@
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import type { Scene } from "@babylonjs/core/scene";
+import { fetchPatiently } from "./downloads";
+import { ImportMeshAsync } from "./gltf";
 
 export interface AssetEntry {
   /** Path under /assets/, e.g. "furniture/sofa.glb". */
@@ -15,39 +17,17 @@ export interface AssetEntry {
   lightmap?: string;
 }
 
+/** Textures of one shared material (shared-materials.ts), under /assets/. */
+export interface MaterialEntry {
+  base: string;
+  normal?: string;
+  /** Occlusion, roughness and metal in red, green and blue. */
+  orm?: string;
+}
+
 export interface Manifest {
   assets: Record<string, AssetEntry>;
-}
-
-/** Waits before asking again for a file that failed: a deploy may still be rolling it out. */
-const RETRY_MS = [1000, 2000, 4000, 8000];
-
-/** Downloads and reads a file, again after any error; throws after the last try or on abort. */
-export async function fetchPatiently<T>(url: string, read: (res: Response) => Promise<T>, init: RequestInit = {}, waits: readonly number[] = RETRY_MS): Promise<T> {
-  for (let i = 0; ; i++) {
-    let error: unknown;
-    try {
-      const res = await fetch(url, init);
-      if (res.ok) return await read(res);
-      error = new Error(`HTTP ${res.status}`);
-    } catch (e) {
-      error = e;
-    }
-    if (i >= waits.length || init.signal?.aborted) throw error;
-    await new Promise<void>((resolve) => {
-      setTimeout(resolve, waits[i]);
-      init.signal?.addEventListener("abort", () => resolve(), { once: true });
-    });
-  }
-}
-
-export async function loadManifest(url = "/assets/manifest.json"): Promise<Manifest> {
-  try {
-    const m = await fetchPatiently(url, (res) => res.json() as Promise<Partial<Manifest>>, { cache: "no-cache" });
-    return { assets: m.assets && typeof m.assets === "object" ? m.assets : {} };
-  } catch {
-    return { assets: {} };
-  }
+  materials?: Record<string, MaterialEntry>;
 }
 
 /** Downloads one asset file; null if it failed (the placeholder stays). */
@@ -95,7 +75,6 @@ export function wireLods(meshes: readonly AbstractMesh[], distance: number): num
  */
 export async function loadAsset(scene: Scene, entry: AssetEntry, bytes?: Uint8Array): Promise<AbstractMesh[] | null> {
   try {
-    const { ImportMeshAsync } = await import("./gltf");
     const result = await ImportMeshAsync(bytes ?? `/assets/${entry.file}`, scene, { pluginExtension: ".glb" });
     wireLods(result.meshes, entry.lodDistance ?? 6);
     return result.meshes.length ? result.meshes : null;

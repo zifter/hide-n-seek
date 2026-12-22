@@ -54,6 +54,11 @@ placeholder. A GLB never changes collision.
 - PBR metallic-roughness materials. Textures (base colour, normal, ORM) are WebP. The loader
   supports `EXT_texture_webp`, `KHR_texture_transform`, `KHR_mesh_quantization` and
   `KHR_materials_emissive_strength`.
+- Shared materials: `"materials": { "oak": { "base": "material/oak-base.webp", "normal": …, "orm": … } }` in
+  the manifest (paths under `/assets/`; `normal` and `orm` optional), and a GLB material named `nooks/oak`
+  with factors only. The game puts the shared one in its place; if anything is missing, the factors stay.
+  Vertex colours (`COLOR_0`, three components) tint it. The textures repeat, so their sides are powers of
+  two and the scale is in the UVs.
 
 ## The flat's assets
 

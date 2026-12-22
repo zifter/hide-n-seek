@@ -1,0 +1,49 @@
+// Every finished house model lies on its collision boxes, at every place the map uses it.
+import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { Scene } from "@babylonjs/core/scene";
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { loadAsset, type Manifest } from "../../src/client/scene/assets";
+import { attachToSlot } from "../../src/client/scene/map-view";
+import { houseWith } from "../../src/shared/maps/house";
+
+const manifest = JSON.parse(readFileSync("public/assets/manifest.json", "utf8")) as Manifest;
+/** Soft parts that may leave the boxes by this much (m), where assets/HOUSE.md allows it. */
+const SOFT: Record<string, number> = { "house/garland-beam": 0.1 };
+const TOL = 0.011;
+
+describe("house art", () => {
+  for (const map of [houseWith(["garden", "pantry", "cellar", "upper", "attic"]), houseWith([])]) {
+    for (const p of map.placements) {
+      const entry = manifest.assets[p.asset];
+      if (!entry || !p.asset.startsWith("house/")) continue;
+      it(`${map.id} ${p.slot}: ${p.asset}`, async () => {
+        const scene = new Scene(new NullEngine());
+        const meshes = (await loadAsset(scene, entry, new Uint8Array(readFileSync(`public/assets/${entry.file}`))))!;
+        attachToSlot(scene, p, meshes[0]!).computeWorldMatrix(true);
+        const boxes = map.boxes.filter((b) => b.slot === p.slot);
+        const tol = TOL + (SOFT[p.asset] ?? 0);
+        for (const level of ["_LOD0", "_LOD1"]) {
+          const lo = [Infinity, Infinity, Infinity];
+          const hi = [-Infinity, -Infinity, -Infinity];
+          for (const m of meshes) {
+            const v = m.name.includes(level) ? m.getVerticesData("position") : null;
+            if (!v) continue;
+            const w = m.computeWorldMatrix(true);
+            for (let i = 0; i < v.length; i += 3) {
+              const q = Vector3.TransformCoordinates(new Vector3(v[i], v[i + 1], v[i + 2]), w).asArray();
+              q.forEach((c, k) => ((lo[k] = Math.min(lo[k]!, c)), (hi[k] = Math.max(hi[k]!, c))));
+              if (!boxes.some((b) => q.every((c, k) => c >= b.min[k]! - tol && c <= b.max[k]! + tol))) expect.fail(`${m.name} vertex ${q} is outside its boxes`);
+            }
+          }
+          for (let k = 0; k < 3; k++) {
+            expect(Math.abs(lo[k]! - Math.min(...boxes.map((b) => b.min[k]!))), `${level} min ${"xyz"[k]}`).toBeLessThanOrEqual(tol);
+            expect(Math.abs(hi[k]! - Math.max(...boxes.map((b) => b.max[k]!))), `${level} max ${"xyz"[k]}`).toBeLessThanOrEqual(tol);
+          }
+        }
+        scene.dispose();
+      });
+    }
+  }
+});
