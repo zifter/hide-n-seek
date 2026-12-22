@@ -13,14 +13,20 @@ const THICKEST = 0.35;
 /** Openings are looked for with this step, m: the smallest one, a mouse hole, is 0.42 m. */
 const STEP = 0.1;
 /** What closes the way between rooms. Furniture never counts: its art may be smaller than its boxes. */
-const SHELL = /^(?:floor|walls|lid|locked)/;
+export const SHELL = /^(?:floor|walls|lid|locked)/;
 /** Rooms this close to the eye count as the one it is in: it may stand in a doorway or in a stair well. */
 const NEAR = 0.45;
 
 const overlaps = (a: Box, b: Box, by = 0) => [0, 1, 2].every((i) => a.min[i]! < b.max[i]! + by && b.min[i]! < a.max[i]! + by);
 
+/** The heights people walk at, lowest first: the rooms' floors and the galleries inside high rooms. */
+export function storeys(map: Pick<MapDef, "rooms" | "boxes">): number[] {
+  const tops = map.boxes.filter((b) => b.slot?.startsWith("floor-")).map((b) => b.max[1]);
+  return [...new Set([...map.rooms.map((r) => r.min[1]), ...tops].map((y) => Math.round(y * 100) / 100))].sort((a, b) => a - b);
+}
+
 /** Every way between two rooms that light can take. */
-export function openings(map: MapDef): Opening[] {
+export function openings(map: Pick<MapDef, "rooms" | "boxes">): Opening[] {
   const shell = map.boxes.filter((b) => b.slot && SHELL.test(b.slot));
   const out: Opening[] = [];
   map.rooms.forEach((a, i) => {
@@ -31,11 +37,20 @@ export function openings(map: MapDef): Opening[] {
 
 function between(a: MapRoom, b: MapRoom, shell: readonly Box[]): Opening[] {
   const rooms: [RoomId, RoomId] = [a.id, b.id];
+  if (overlaps(a, b)) {
+    // The plan's room boxes may overlap round a corner: that place belongs to the later one, so the earlier ends there.
+    const cuts = [0, 1, 2].flatMap((i) => [
+      { i, end: "max" as const, at: b.min[i]!, by: a.max[i]! - b.min[i]! },
+      { i, end: "min" as const, at: b.max[i]!, by: b.max[i]! - a.min[i]! },
+    ]);
+    const { i, end, at } = cuts.reduce((x, y) => (y.by < x.by ? y : x));
+    const cut: MapRoom = { ...a, min: [...a.min] as Vec3, max: [...a.max] as Vec3 };
+    cut[end][i] = at;
+    a = cut;
+  }
   const lo = [0, 1, 2].map((i) => Math.max(a.min[i]!, b.min[i]!)) as Vec3;
   const hi = [0, 1, 2].map((i) => Math.min(a.max[i]!, b.max[i]!)) as Vec3;
   const apart = [0, 1, 2].filter((i) => hi[i]! - lo[i]! <= 1e-6);
-  // Room boxes that overlap (an L-shaped room round another): taken as open to each other.
-  if (!apart.length) return [{ rooms, min: lo, max: hi }];
   const axis = apart[0]!;
   if (apart.length > 1 || lo[axis]! - hi[axis]! > THICKEST) return [];
   // The gap between the rooms and a little of each: a wall may stand on either side of the line.

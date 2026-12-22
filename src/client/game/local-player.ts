@@ -31,6 +31,8 @@ export class LocalPlayer {
   disguised = false;
   /** Height of the ground it last stood on. */
   private ground = 0;
+  /** A mouse with cheese: slower, and it does not jump (spec cheese-heist). */
+  carrying = false;
   private acc = 0;
   /** A pressed jump waits this long for the ground, s; at least until the next fixed step. */
   private jumpWait = 0;
@@ -115,17 +117,17 @@ export class LocalPlayer {
     const dims = this.role === "cat" ? BODY.cat : BODY.mouse;
     const was = this.body;
     // A jump right after landing waits for the next update: the server has to hear of the ground first.
-    const jump = this.jumpWait > 0 && was.onGround && !this.frozen && this.landed === null;
+    const jump = this.jumpWait > 0 && was.onGround && !this.frozen && !this.carrying && this.landed === null;
     if (was.onGround) this.ground = was.pos[1];
     const slow = !this.disguised ? 1 : Math.abs(was.pos[1] - this.ground) < DISGUISE.airFrom ? DISGUISE.speedFactor : DISGUISE.airFactor;
-    const speed = this.frozen ? 0 : this.role === "cat" ? MOVE.catSpeed : MOVE.mouseSpeed * slow;
+    const speed = this.frozen ? 0 : this.role === "cat" ? MOVE.catSpeed : this.carrying ? MOVE.carrierSpeed : MOVE.mouseSpeed * slow;
     const vx = dirX * speed;
     const vz = dirZ * speed;
     this.accelerate(vx, vz, !was.onGround ? ACCEL.air : vx || vz ? ACCEL.start : ACCEL.stop);
     // Never over the limit of the moment: a disguise or the blackout slows the body at once.
     const v = Math.hypot(this.vel[0], this.vel[1]);
     if (v > speed) this.vel = [(this.vel[0] * speed) / v, (this.vel[1] * speed) / v];
-    if (jump || this.frozen) this.jumpWait = 0;
+    if (jump || this.frozen || this.carrying) this.jumpWait = 0;
     this.body = step(was, { vx: this.vel[0], vz: this.vel[1], jump }, MOVE.dt, map, dims);
     this.ledges.before += this.ledges.last;
     this.ledges.last = this.body.onGround && was.onGround ? this.body.pos[1] - was.pos[1] : 0;

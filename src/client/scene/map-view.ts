@@ -16,7 +16,7 @@ import { mergedBoxes } from "./boxes";
 import type { Lighting } from "./lights";
 import { matte } from "./materials";
 import { Models, placeModel } from "./models";
-import { openings, RoomSight, shadowRooms } from "./rooms";
+import { openings, RoomSight, shadowRooms, storeys } from "./rooms";
 import { SharedMaterials } from "./shared-materials";
 import { mergeCasters } from "./still-shadows";
 
@@ -58,7 +58,7 @@ interface Piece {
   loaded: Promise<void>;
 }
 
-/** The shadows of the pieces of one room, in one mesh when all of them have loaded. */
+/** The shadows of the pieces on one storey of a room, in one mesh when all of them have loaded. */
 interface RoomShadows {
   pieces: Piece[];
   /** The rooms they fall into; null: any. */
@@ -185,7 +185,13 @@ export function createMapView(scene: Scene, map: MapDef, lighting: Lighting, man
     for (const [map, list] of [[current, now], [next, coming]] as const) {
       if (!map || !list) continue;
       const byRoom = new Map<string, string[]>();
-      for (const [key, { p }] of list) if (p.castsShadow) byRoom.set(p.rooms?.[0] ?? "", [...(byRoom.get(p.rooms?.[0] ?? "") ?? []), key]);
+      const floors = storeys(map);
+      for (const [key, { p }] of list) {
+        if (!p.castsShadow) continue;
+        // A gallery apart from the floor below it: seen from there, it casts no key shadow (lights.ts).
+        const place = p.rooms ? `${p.rooms[0]} ${floors.filter((y) => y < p.pos[1] + 0.1).length}` : "";
+        byRoom.set(place, [...(byRoom.get(place) ?? []), key]);
+      }
       // The rooms of the map are part of the key: they decide where the shadows fall.
       const ids = map.rooms.map((r) => r.id).join();
       for (const [room, keys] of byRoom) {

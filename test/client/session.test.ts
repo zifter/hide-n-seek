@@ -547,7 +547,7 @@ describe("the own catch", () => {
   it("shows frames as they were drawn, of the last second only", () => {
     const r = new ShotRecorder();
     const pose = (x: number) => ({ pos: [x, 0, 0] as [number, number, number], yaw: 0, speed: 0, air: false, look: null });
-    for (let t = 0; t <= 5000; t += 50) if (t < 4300 || t > 4700) r.add({ t, now: t, me: pose(t), others: [] });
+    for (let t = 0; t <= 5000; t += 50) if (t < 4300 || t > 4700) r.add({ t, now: t, me: pose(t), others: [], cheese: [] });
     const shots = r.take();
     expect(shots[0]!.t).toBeGreaterThan(3500);
     expect(shotAt(shots, CATCH_MOMENT.replay).t).toBe(5000);

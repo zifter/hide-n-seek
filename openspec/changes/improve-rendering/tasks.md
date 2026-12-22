@@ -50,3 +50,10 @@
   merged casters; frame times when the map changes.
 - [x] 7.3 One model for all its pieces. Verify: unit test; pictures before and after; the most draw calls over a full
   turn in every room of four variants.
+
+## 8. Light of the areas (eighth PR)
+
+- [x] 8.1 Light grid with the plan's light of each room and the glow of the stove; floors stop the sun. Verify:
+  unit tests; the flat's pictures unchanged; players in all 14 rooms.
+- [x] 8.2 No key shadows from the storeys above the eye. Verify: the picture of the hall with and without a cat
+  upstairs, in Chromium and WebKit.

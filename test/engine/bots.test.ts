@@ -102,7 +102,10 @@ describe("bots in a room", () => {
     const e = newRoom({ role: "seeker", bots: 3, difficulty: "easy" });
     join(e, "c1", "Me", 1, T0, { ticket: "ticket" });
     const d = new BotDriver();
-    run(e, d, T0, T0 + ROUND.hidingMs + e.state.seekingMs + 100);
+    run(e, d, T0, T0 + ROUND.hidingMs + 100);
+    // With an idle cat they would win by the cheese before the time is up (bots-cheese.test.ts).
+    e.state.cheese = [];
+    run(e, d, T0 + ROUND.hidingMs + 150, T0 + ROUND.hidingMs + e.state.seekingMs + 100);
     expect(e.state.results!.outcome).toBe("hiders");
   });
 

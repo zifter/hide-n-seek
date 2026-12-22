@@ -36,6 +36,10 @@
       "file": "furniture/bookcase.glb",
       "lodDistance": 6
     },
+    "flat/cheese": {
+      "file": "prop/cheese.glb",
+      "lodDistance": 4
+    },
     "flat/plant": {
       "file": "prop/plant.glb",
       "lodDistance": 4
