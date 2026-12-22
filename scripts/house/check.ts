@@ -1,18 +1,18 @@
-// Checks the house by size: node scripts/run-ts.mjs scripts/house/check.ts S|M|L|core+garden+… [--json file]
+// Checks one variant of the house: node scripts/run-ts.mjs scripts/house/check.ts <variant>|all [--json file]
 // Routes (carrier, exits, the cat's tour), how far every hiding spot is seen, and dead spots: places
 // a mouse can stand where no net reaches from anywhere the cat can stand.
 import { writeFileSync } from "node:fs";
 import { BODY, NET } from "../../src/shared/constants";
 import { yawTo, type Box, type Vec3 } from "../../src/shared/geom";
 import { lineOfSight } from "../../src/shared/los";
-import { house, houseWith, HOUSE_WAYPOINTS, type HouseSize, type Wing } from "../../src/shared/maps/house";
+import { houseNamed, HOUSE_WAYPOINTS } from "../../src/shared/maps/house";
 import type { BodyTag } from "../../src/shared/maps/types";
 import { findPath, linksFor, pathLength, walkLink } from "../../src/shared/nav";
 import { swingCatches } from "../../src/shared/net-check";
 import { bodyBlocked } from "../../src/shared/physics";
 
-const size = process.argv[2] ?? "L";
-const map = /^[SML]$/.test(size) ? house(size as HouseSize) : houseWith(size.split("+").filter((w) => w !== "core") as Wing[]);
+const size = process.argv[2] ?? "all";
+const map = houseNamed(`house:${size}`);
 const N = 1000;
 const wp = new Map(map.waypoints.map((w) => [w.id, w.pos]));
 const roomOfWp = new Map(HOUSE_WAYPOINTS.map((w) => [w.id, w.room]));

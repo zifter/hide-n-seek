@@ -7,7 +7,7 @@
 export type Cue =
   | "tap" | "toggle" | "tick" | "go" | "catch" | "caught" | "cheese" | "delivered" | "replay" | "applause" | "win" | "lose"
   // World sounds.
-  | "stepMouse" | "stepCat" | "jump" | "land" | "swing" | "squeak" | "poof" | "mask";
+  | "stepMouse" | "stepCat" | "jump" | "land" | "thud" | "swing" | "squeak" | "poof" | "mask";
 
 /** Vibration patterns in ms (D6). */
 export const HAPTICS: Partial<Record<Cue, number | number[]>> = {
@@ -91,6 +91,12 @@ export const CUES: Record<Cue, Tone[]> = {
   land: [
     { type: "sine", from: 150, to: 70, ms: 80, gain: 0.2, attack: 3 },
     { type: "noise", from: 0, to: 0, ms: 60, gain: 0.25, attack: 2, filter: { type: "lowpass", from: 1600, to: 500 } },
+  ],
+  // A disguised mouse lands: something small and hard set down on the floor, with a little rattle.
+  thud: [
+    { type: "triangle", from: 310, to: 120, ms: 75, gain: 0.34, attack: 2 },
+    { type: "noise", from: 0, to: 0, ms: 45, gain: 0.34, attack: 2, filter: { type: "bandpass", from: 1500, to: 700, q: 1.2 } },
+    { type: "triangle", from: 420, to: 260, ms: 45, gain: 0.13, delay: 85, attack: 2 },
   ],
   // The net through the air: the sweep follows the wind-up (NET.windUpMs).
   swing: [

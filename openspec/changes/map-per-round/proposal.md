@@ -15,7 +15,12 @@ round at once, so a player on a slow connection would begin among plain blocks.
 - The level designer's list of variants plugs in as `Maps` (`src/shared/maps/active.ts`): `byId` and `next`.
   Until then the live game has one map, the flat, and only the waiting is new.
 
+- The client prepares the next map out of sight, compiled, and switches at the start of the round. Pieces with
+  the same slot, asset and place in both maps stay; the others are removed. The shade grid of the next map is
+  worked out in a web worker.
+- `DEV_MAP=house:turns` plays another house variant every round on a development server.
+
 ## Impact
 
 `src/worker/engine.ts`, `src/shared/protocol.ts` (version 3: open tabs reload), `src/shared/maps/active.ts`,
-the session, lobby and results on the client. Drawing another map without a new page follows in its own change.
+the session, lobby and results, `src/client/scene/` (map view, lights, shade, dust).

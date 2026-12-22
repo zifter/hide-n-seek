@@ -34,3 +34,14 @@ after 10 seconds. While it waits, the players SHALL see that the house is loadin
 
 - **WHEN** the only player who is still loading drops out
 - **THEN** the round begins without that player, or the room returns to the lobby if too few are left
+
+### Requirement: The rooms change between rounds without a new page
+
+A client SHALL load the next map out of sight and SHALL draw it from the start of its round. Pieces of the old
+map that the new one does not have SHALL be removed. A piece that has not loaded by then SHALL appear as plain
+blocks until it has.
+
+#### Scenario: Another part of the house
+
+- **WHEN** a round on another map starts
+- **THEN** every player sees and walks the new map, and nothing of the old one is left in the scene

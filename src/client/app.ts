@@ -261,6 +261,8 @@ export class App {
             if (!game) return t("error.network");
             const timer = setInterval(() => progress(game.progress()), 200);
             await game.complete;
+            // Also the things a mouse can turn into; they are the same files, so this is short.
+            await Promise.race([game.world.load(game.world.map), new Promise((r) => setTimeout(r, 5000))]);
             clearInterval(timer);
             if (left) return null;
             const res = await createRoom(s);

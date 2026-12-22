@@ -1,6 +1,6 @@
 // Everything that needs Babylon.js, behind one dynamic import (improve-rendering D10): the menus never
 // wait for it. main.ts asks for it as soon as the first screen is up.
-import { MAP } from "../../shared/maps/active";
+import { MAP, MAPS } from "../../shared/maps/active";
 import type { JoinInfo } from "../net/socket";
 import type { RoomFiles } from "../scene/downloads";
 import type { Quality } from "../scene/quality";
@@ -20,7 +20,7 @@ export interface Game {
   /** How much of the room is in, 0 to 1. */
   progress(): number;
   backdrop(still: () => boolean): () => void;
-  session(ctx: Omit<SessionContext, "stage" | "world" | "loadMap">, code: string, join: JoinInfo): GameSession;
+  session(ctx: Omit<SessionContext, "stage" | "world" | "loadMap" | "showMap">, code: string, join: JoinInfo): GameSession;
   walkabout(role: LocalRole): void;
   stats(): void;
 }
@@ -51,15 +51,31 @@ export async function createGame(canvas: HTMLCanvasElement, quality: Quality, fi
   const complete = whenComplete(stage.scene, world.view, since);
   // The server is told only what is true: it has its own limit for a slow player.
   const loaded = whenComplete(stage.scene, world.view, since, Infinity);
+  const loadMap = async (id: string): Promise<boolean> => {
+    const map = MAPS.byId(id);
+    if (!map) return false;
+    if (map === MAP) await loaded;
+    await world.load(map);
+    return true;
+  };
+  const showMap = (id: string): boolean => {
+    const map = MAPS.byId(id);
+    if (map) world.show(map);
+    return !!map;
+  };
   return {
     stage,
     world,
     complete,
     progress: () => world.view.progress,
-    backdrop: (still) => backdropCamera(stage, still),
+    backdrop: (still) => {
+      // The look around the menus is made for the first map.
+      world.show(MAP);
+      return backdropCamera(stage, still);
+    },
     session: (ctx, code, join) => {
       // Not a spread: `touch` is a getter that changes when a finger touches the screen.
-      const full = Object.create(ctx, { stage: { value: stage }, world: { value: world }, loadMap: { value: () => loaded } }) as SessionContext;
+      const full = Object.create(ctx, { stage: { value: stage }, world: { value: world }, loadMap: { value: loadMap }, showMap: { value: showMap } }) as SessionContext;
       return new GameSession(full, code, join);
     },
     walkabout: (role) => void startWalkabout(stage, world, role),
