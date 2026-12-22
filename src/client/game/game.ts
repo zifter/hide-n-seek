@@ -20,7 +20,7 @@ export interface Game {
   /** How much of the room is in, 0 to 1. */
   progress(): number;
   backdrop(still: () => boolean): () => void;
-  session(ctx: Omit<SessionContext, "stage" | "world">, code: string, join: JoinInfo): GameSession;
+  session(ctx: Omit<SessionContext, "stage" | "world" | "loadMap">, code: string, join: JoinInfo): GameSession;
   walkabout(role: LocalRole): void;
   stats(): void;
 }
@@ -48,15 +48,16 @@ export async function createGame(canvas: HTMLCanvasElement, quality: Quality, fi
     stage.dispose();
     throw e;
   });
+  const complete = whenComplete(stage.scene, world.view, since);
   return {
     stage,
     world,
-    complete: whenComplete(stage.scene, world.view, since),
+    complete,
     progress: () => world.view.progress,
     backdrop: (still) => backdropCamera(stage, still),
     session: (ctx, code, join) => {
       // Not a spread: `touch` is a getter that changes when a finger touches the screen.
-      const full = Object.create(ctx, { stage: { value: stage }, world: { value: world } }) as SessionContext;
+      const full = Object.create(ctx, { stage: { value: stage }, world: { value: world }, loadMap: { value: () => complete } }) as SessionContext;
       return new GameSession(full, code, join);
     },
     walkabout: (role) => void startWalkabout(stage, world, role),

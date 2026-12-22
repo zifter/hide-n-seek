@@ -6,6 +6,7 @@ import { BOTS, BODY, DISGUISE, MOVE, NET, PALETTE, PROTOCOL_VERSION, ROOM, ROUND
 import { disguisedCollision, nearestSource, pickTail, propBox, propSources, type PropBody, type PropState } from "../shared/disguise";
 import type { Collision, Vec3 } from "../shared/geom";
 import { dedupeName, isValidColor, sanitizeName } from "../shared/identity";
+import { only, type Maps } from "../shared/maps/active";
 import type { MapDef } from "../shared/maps/types";
 import { swingCatches, swingCatchesBox, survivalPoints } from "../shared/net-check";
 import { bodyBlocked, step, supportBelow, type Body } from "../shared/physics";
@@ -70,6 +71,8 @@ export interface Player {
   nextChargeAt: number | null;
   /** No other change of shape is accepted before this. */
   changeUntil: number;
+  /** The map this connection last said it has loaded. */
+  ready?: string | null;
 }
 
 export interface RoomState {
@@ -100,6 +103,12 @@ export interface RoomState {
   lastSettingsAt: number;
   /** When a human last disconnected (the empty-room expiry counts from it), ms. */
   lastDisconnectAt?: number | null;
+  /** The map of this round, or of the last one between rounds. */
+  map?: string;
+  /** The map of the next round, chosen as soon as one ends so that it loads behind the results. */
+  nextMap?: string;
+  /** A start that waits until everybody has loaded the next map; `deadline` is when it stops waiting. */
+  starting?: boolean;
   /** Times of bot roster changes in the last minute (at most ten, spec game-rooms). */
   rosterChanges?: number[];
 }
@@ -115,6 +124,8 @@ export interface EngineOptions {
   /** Bots allowed by the Worker (BOTS_ENABLED). */
   botsEnabled: boolean;
   random?: () => string;
+  /** How long a start waits for players who have not loaded its map, ms (none by default). */
+  loadWaitMs?: number;
 }
 
 const DEFAULT_SETTINGS: RoomSettings = { bots: 0, difficulty: "normal", botsSeek: false, seekerMode: "turns", solo: false };
@@ -192,17 +203,28 @@ export class RoomEngine {
   expired = false;
   readonly botsEnabled: boolean;
   private readonly random: () => string;
+  private readonly loadWaitMs: number;
+  private readonly maps: Maps;
+  /** The map of this round, or of the last one between rounds. */
+  map: MapDef;
 
   constructor(
     public state: RoomState,
-    readonly map: MapDef,
+    maps: Maps | MapDef,
     opts: EngineOptions = { botsEnabled: true },
   ) {
+    this.maps = "boxes" in maps ? only(maps) : maps;
+    this.loadWaitMs = opts.loadWaitMs ?? 0;
+    const known = state.map === undefined ? null : this.maps.byId(state.map);
+    if (!known) state.map = this.maps.next(ROOM.minPlayersToStart, state.round + 1, hash(state.code));
+    this.map = known ?? this.maps.byId(state.map!)!;
+    // A deploy may have dropped the map that was chosen.
+    if (state.nextMap === undefined || !this.maps.byId(state.nextMap)) state.nextMap = state.map!;
     this.botsEnabled = opts.botsEnabled;
     this.random = opts.random ?? (() => crypto.randomUUID());
   }
 
-  static create(code: string, ticket: string, now: number, map: MapDef, solo: SoloSettings | null = null, opts?: EngineOptions): RoomEngine {
+  static create(code: string, ticket: string, now: number, maps: Maps | MapDef, solo: SoloSettings | null = null, opts?: EngineOptions): RoomEngine {
     return new RoomEngine(
       {
         code,
@@ -227,7 +249,7 @@ export class RoomEngine {
         checkpointAt: now,
         lastSettingsAt: 0,
       },
-      map,
+      maps,
       opts,
     );
   }
@@ -312,6 +334,9 @@ export class RoomEngine {
         })),
       settings: { ...s.settings },
       results: s.results,
+      map: s.map!,
+      nextMap: this.inRound() ? s.map! : s.nextMap!,
+      starting: !!s.starting,
     };
   }
 
@@ -333,6 +358,7 @@ export class RoomEngine {
   }
 
   private sendRoom(now: number): void {
+    this.chooseMap();
     const watching = this.players.filter((p) => !p.bot && p.conn && this.restricted(p)).map((p) => p.conn!);
     if (!watching.length) {
       this.out.push({ to: "all", msg: { t: "room", now, room: this.view() } });
@@ -374,6 +400,8 @@ export class RoomEngine {
       if (back.conn && back.conn !== conn) this.out.push({ close: back.conn, code: CLOSE.replaced, reason: "replaced" });
       back.conn = conn;
       back.graceUntil = null;
+      // It may be a reloaded page: only what this connection says counts.
+      back.ready = msg.ready ?? null;
       s.emptyUntil = null;
       if (!s.hostId && !this.ticketLive(now)) s.hostId = back.id;
       this.dirty = true;
@@ -420,6 +448,7 @@ export class RoomEngine {
     p.name = dedupeName(name, this.humans().map((x) => x.name));
     p.color = msg.color;
     p.token = this.random();
+    p.ready = msg.ready ?? null;
     p.joinOrder = s.nextJoin++;
     p.conn = conn;
     s.players.push(p);
@@ -434,7 +463,7 @@ export class RoomEngine {
       // Atomic solo setup: bots, seeker mode and the start of the round in one step.
       this.applySolo(s.pendingSolo, now);
       s.pendingSolo = null;
-      this.startRound(now);
+      this.start(now);
       this.welcome(p, conn, now);
       return { ok: true, playerId: p.id };
     }
@@ -491,6 +520,7 @@ export class RoomEngine {
     if (!p.bot) this.state.lastDisconnectAt = now;
     this.dirty = true;
     this.sendRoom(now);
+    this.startIfLoaded(now);
   }
 
   /** Counts a bot roster change; false when the room already had ten in the last minute. */
@@ -575,8 +605,13 @@ export class RoomEngine {
       case "mask":
         return this.setMask(p, msg.on, now);
       case "start":
-        if (!host || this.inRound()) return;
-        if (!this.startRound(now)) refuse("not_allowed");
+        if (!host || this.inRound() || this.state.starting) return;
+        if (!this.start(now)) refuse("not_allowed");
+        return;
+      case "ready":
+        p.ready = msg.map;
+        this.dirty = true;
+        this.startIfLoaded(now);
         return;
       case "toLobby":
         if (!host || this.state.phase !== "results") return;
@@ -602,14 +637,14 @@ export class RoomEngine {
       case "soloNext": {
         // Change settings and start the next round as one request (spec solo-play): applied
         // together or not at all.
-        if (!host || this.state.phase !== "results") return;
+        if (!host || this.state.phase !== "results" || this.state.starting) return;
         if (!this.botsEnabled) return refuse("not_allowed");
         if (now - this.state.lastSettingsAt < BOTS.settingsIntervalMs) return refuse("rate_limited");
         if (msg.solo.bots !== this.state.settings.bots && (this.state.rosterChanges ?? []).filter((t) => now - t < 60_000).length >= BOTS.rosterChangesPerMinute) return refuse("rate_limited");
         const backup = JSON.stringify(this.state);
         const outLen = this.out.length;
         this.applySolo(msg.solo, now);
-        if (!this.startRound(now)) {
+        if (!this.start(now)) {
           this.state = JSON.parse(backup) as RoomState;
           this.out.length = outLen;
           return refuse("not_allowed");
@@ -909,6 +944,43 @@ export class RoomEngine {
     return [...pool].sort((a, b) => a.seeks - b.seeks || Number(a.bot) - Number(b.bot) || a.joinOrder - b.joinOrder)[0]!;
   }
 
+  /** The map of the next round, by who would play it now. */
+  private chooseMap(): void {
+    const s = this.state;
+    if (this.inRound()) return;
+    const players = this.players.filter((p) => !p.left && !p.reservedFor && (p.bot || p.conn !== null)).length;
+    s.nextMap = this.maps.next(Math.max(ROOM.minPlayersToStart, players), s.round + 1, hash(s.code));
+  }
+
+  private allLoaded(): boolean {
+    return this.connectedHumans().every((p) => p.graceUntil !== null || p.ready === this.state.nextMap);
+  }
+
+  /**
+   * Starts the round, or first waits a while for players who are still loading its map. False if no round
+   * is possible (and nothing changes).
+   */
+  start(now: number): boolean {
+    const s = this.state;
+    this.chooseMap();
+    if (!this.loadWaitMs || this.allLoaded()) return this.startRound(now);
+    const ready = this.players.filter((p) => !p.left && !p.reservedFor && (p.bot || (p.conn !== null && p.graceUntil === null)));
+    if (ready.length < ROOM.minPlayersToStart || !this.chooseSeeker(ready)) return this.startRound(now);
+    s.starting = true;
+    s.deadline = now + this.loadWaitMs;
+    if (s.results) s.results.autoNextAt = null;
+    this.dirty = true;
+    this.sendRoom(now);
+    return true;
+  }
+
+  /** A waiting start goes ahead once the last player has the map (or has gone). */
+  private startIfLoaded(now: number): void {
+    if (!this.state.starting) return;
+    this.chooseMap();
+    if (this.allLoaded() && !this.startRound(now)) this.toLobby(now);
+  }
+
   /** Starts a round with the connected humans and the bots, or returns false (and changes nothing). */
   startRound(now: number): boolean {
     const s = this.state;
@@ -921,6 +993,9 @@ export class RoomEngine {
     if (participants.length < ROOM.minPlayersToStart) return false;
     const seeker = this.chooseSeeker(participants);
     if (!seeker) return false;
+    s.starting = false;
+    s.map = s.nextMap!;
+    this.map = this.maps.byId(s.map)!;
     s.round++;
     s.phase = "hiding";
     s.deadline = now + ROUND.hidingMs;
@@ -968,6 +1043,7 @@ export class RoomEngine {
     const s = this.state;
     s.phase = "lobby";
     s.deadline = null;
+    s.starting = false;
     s.results = null;
     for (const p of this.players) p.role = "none";
     for (const p of this.players.filter((x) => x.left || x.reservedFor)) this.removePlayer(p);
@@ -1120,10 +1196,13 @@ export class RoomEngine {
       this.sendRoom(at);
     } else if (s.phase === "seeking") {
       this.endRound("hiders", at);
+    } else if (s.starting) {
+      // Whoever is still loading joins in with what they have.
+      if (!this.startRound(at)) this.toLobby(at);
     } else if (s.phase === "results") {
       s.deadline = null;
       if (s.results) s.results.autoNextAt = null;
-      if (!this.startRound(at)) this.toLobby(at);
+      if (!this.start(at)) this.toLobby(at);
     } else s.deadline = null;
   }
 
@@ -1184,9 +1263,12 @@ export class RoomEngine {
    * asked for their position; the others go into grace (kept if already running). A round whose
    * positions are older than the checkpoint limit ends with no points.
    */
-  static restore(json: string, map: MapDef, now: number, liveConns: ReadonlySet<string>, opts?: EngineOptions): RoomEngine {
-    const e = new RoomEngine(JSON.parse(json) as RoomState, map, opts);
+  static restore(json: string, maps: Maps | MapDef, now: number, liveConns: ReadonlySet<string>, opts?: EngineOptions): RoomEngine {
+    const saved = JSON.parse(json) as RoomState;
+    const lastMap = saved.map;
+    const e = new RoomEngine(saved, maps, opts);
     const s = e.state;
+    const map = e.map;
     for (const p of s.players) {
       p.swing = null;
       // Rooms saved before disguises, or with an object the map no longer has.
@@ -1207,7 +1289,8 @@ export class RoomEngine {
       p.lastMoveAt = now;
     }
     // A round whose positions are missing or stale ends cold before any deadline can score it.
-    const cold = e.inRound() && !(typeof s.checkpointAt === "number" && now - s.checkpointAt <= ROUND.checkpointMaxAgeMs);
+    // So does one on a map this version of the game no longer has.
+    const cold = e.inRound() && ((lastMap !== undefined && lastMap !== s.map) || !(typeof s.checkpointAt === "number" && now - s.checkpointAt <= ROUND.checkpointMaxAgeMs));
     if (cold) e.endRound("cold", now);
     e.advance(now);
     if (!cold && e.inRound()) for (const p of s.players) if (!p.bot && p.conn && p.role !== "spectator") {

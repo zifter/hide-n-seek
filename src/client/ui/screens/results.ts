@@ -77,10 +77,10 @@ export function renderResults(root: HTMLElement, room: RoomView, selfId: string,
         auto,
         h("span", { class: "grow" }),
         room.settings.solo ? null : h("button", { type: "button", class: "secondary big", onclick: handlers.lobby, text: t("results.toLobby") }),
-        room.settings.solo && handlers.changeSettings ? h("button", { type: "button", class: "secondary big", onclick: handlers.changeSettings, text: t("solo.change") }) : null,
-        h("button", { type: "button", class: "primary big", onclick: handlers.next, text: t("results.next") }),
+        room.settings.solo && handlers.changeSettings ? h("button", { type: "button", class: "secondary big", disabled: room.starting, onclick: handlers.changeSettings, text: t("solo.change") }) : null,
+        h("button", { type: "button", class: "primary big", disabled: room.starting, onclick: handlers.next, text: t(room.starting ? "lobby.art" : "results.next") }),
       )
-    : h("div", { class: "results-buttons" }, auto, h("span", { class: "grow" }), h("p", { class: "wait", role: "status", text: t("results.waitHost") }));
+    : h("div", { class: "results-buttons" }, auto, h("span", { class: "grow" }), h("p", { class: "wait", role: "status", text: t(room.starting ? "lobby.art" : "results.waitHost") }));
   root.append(
     h(
       "div",
