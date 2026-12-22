@@ -12,6 +12,14 @@ const PITCH = { mouse: [-1.0, 1.2], cat: [-1.4, 1.4], ghost: [-1.5, 1.5] } as co
 /** Ghost vertical speed when holding up or down, m/s. */
 const GHOST_VERTICAL = 4;
 
+/**
+ * How fast a walker's speed changes, m/s²: from rest to full speed in about 0.1 s, to a stop a little
+ * sooner, and with less grip in the air. The speed itself never goes over the shared limit.
+ */
+export const ACCEL = { start: 32, stop: 45, air: 16 } as const;
+/** A jump pressed this shortly before landing still counts, s. */
+export const JUMP_BUFFER_S = 0.13;
+
 export class LocalPlayer {
   body: Body;
   prev: Vec3;
@@ -22,8 +30,16 @@ export class LocalPlayer {
   /** A mouse looking like an object: slow, and it does not jump (spec hider-disguise). */
   disguised = false;
   private acc = 0;
-  /** A jump pressed on a frame without a fixed step waits for the next step. */
-  private jumpLatch = false;
+  /** A pressed jump waits this long for the ground, s; at least until the next fixed step. */
+  private jumpWait = 0;
+  /** Horizontal velocity, m/s. */
+  private vel: [number, number] = [0, 0];
+  /** The speed (m/s) at which the body came down in the last update, or null: it did not land. */
+  landed: number | null = null;
+  /** How much the drawn feet went up (or down) on ledges since the last update, m: the camera eases it. */
+  stepped = 0;
+  /** Heights of ledges taken: up to the step before the last one, in the last one, and as drawn. */
+  private ledges = { before: 0, last: 0, drawn: 0 };
   /** Horizontal speed of the last step, m/s. */
   speed = 0;
 
@@ -44,6 +60,9 @@ export class LocalPlayer {
     this.prev = [...pos] as Vec3;
     if (yaw !== undefined) this.yaw = yaw;
     this.acc = 0;
+    this.vel = [0, 0];
+    this.jumpWait = 0;
+    this.ledges = { before: 0, last: 0, drawn: 0 };
   }
 
   setRole(role: LocalRole): void {
@@ -55,17 +74,23 @@ export class LocalPlayer {
     this.yaw += input.lookYaw;
     const [lo, hi] = PITCH[this.role];
     this.pitch = Math.max(lo, Math.min(hi, this.pitch + input.lookPitch));
-    this.jumpLatch ||= input.jump;
+    if (input.jump) this.jumpWait = JUMP_BUFFER_S;
+    this.landed = null;
     this.acc = Math.min(this.acc + dt, 0.25);
     while (this.acc >= MOVE.dt) {
       this.acc -= MOVE.dt;
       this.prev = [...this.body.pos] as Vec3;
-      this.fixedStep(input, this.jumpLatch, map);
-      this.jumpLatch = false;
+      this.fixedStep(input, map);
+      // A jump that has reached the ground is only held back for the upload: it does not run out.
+      if (this.landed === null) this.jumpWait = Math.max(0, this.jumpWait - MOVE.dt);
     }
+    // In step with the drawn feet, which are still on their way up the last ledge.
+    const drawn = this.ledges.before + (this.ledges.last * this.acc) / MOVE.dt;
+    this.stepped = drawn - this.ledges.drawn;
+    this.ledges.drawn = drawn;
   }
 
-  private fixedStep(input: InputState, jump: boolean, map: Collision): void {
+  private fixedStep(input: InputState, map: Collision): void {
     const fx = Math.sin(this.yaw);
     const fz = Math.cos(this.yaw);
     // Right of the view: (cos yaw, -sin yaw).
@@ -80,9 +105,30 @@ export class LocalPlayer {
     }
     const speed = this.frozen ? 0 : this.role === "cat" ? MOVE.catSpeed : MOVE.mouseSpeed * (this.disguised ? DISGUISE.speedFactor : 1);
     const dims = this.role === "cat" ? BODY.cat : BODY.mouse;
-    const before = this.body.pos;
-    this.body = step(this.body, { vx: dirX * speed, vz: dirZ * speed, jump: jump && !this.frozen && !this.disguised }, MOVE.dt, map, dims);
-    this.speed = Math.hypot(this.body.pos[0] - before[0], this.body.pos[2] - before[2]) / MOVE.dt;
+    const was = this.body;
+    const vx = dirX * speed;
+    const vz = dirZ * speed;
+    this.accelerate(vx, vz, !was.onGround ? ACCEL.air : vx || vz ? ACCEL.start : ACCEL.stop);
+    // Never over the limit of the moment: a disguise or the blackout slows the body at once.
+    const v = Math.hypot(this.vel[0], this.vel[1]);
+    if (v > speed) this.vel = [(this.vel[0] * speed) / v, (this.vel[1] * speed) / v];
+    // A jump right after landing waits for the next update: the server has to hear of the ground first.
+    const jump = this.jumpWait > 0 && was.onGround && !this.frozen && !this.disguised && this.landed === null;
+    if (jump || this.frozen || this.disguised) this.jumpWait = 0;
+    this.body = step(was, { vx: this.vel[0], vz: this.vel[1], jump }, MOVE.dt, map, dims);
+    this.ledges.before += this.ledges.last;
+    this.ledges.last = this.body.onGround && was.onGround ? this.body.pos[1] - was.pos[1] : 0;
+    if (this.body.onGround && !was.onGround) this.landed = Math.max(0, -was.vy);
+    this.speed = Math.hypot(this.body.pos[0] - was.pos[0], this.body.pos[2] - was.pos[2]) / MOVE.dt;
+  }
+
+  /** Moves the velocity toward the wanted one, in a straight line: it stays within the speed limit. */
+  private accelerate(vx: number, vz: number, rate: number): void {
+    const dx = vx - this.vel[0];
+    const dz = vz - this.vel[1];
+    const d = Math.hypot(dx, dz);
+    const k = d <= rate * MOVE.dt ? 1 : (rate * MOVE.dt) / d;
+    this.vel = [this.vel[0] + dx * k, this.vel[1] + dz * k];
   }
 
   /** The drawn position, between the last two fixed steps. */

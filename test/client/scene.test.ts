@@ -8,7 +8,12 @@ import { box } from "../../src/shared/geom";
 import { FLAT } from "../../src/shared/maps/flat";
 import { firstHitFraction } from "../../src/shared/los";
 import { wireLods } from "../../src/client/scene/assets";
-import { MOUSE_CAM, thirdPersonEye, viewDir } from "../../src/client/scene/camera";
+import { CameraRig, CAT_EYE, MOUSE_CAM, thirdPersonEye, viewDir } from "../../src/client/scene/camera";
+import { swingPose } from "../../src/client/scene/fp-net";
+import { emptyInput } from "../../src/client/input/input";
+import { LocalPlayer } from "../../src/client/game/local-player";
+import { rng } from "../../src/worker/bots/brain";
+import { NET } from "../../src/shared/constants";
 import { fitToBounds, shadowMapSize, sunBlockers } from "../../src/client/scene/lights";
 import { pixelRatioCap } from "../../src/client/scene/stage";
 
@@ -46,6 +51,116 @@ describe("third-person camera", () => {
   it("looks along +z at yaw 0 and down for positive pitch", () => {
     expect(viewDir(0, 0)).toEqual([0, -0, 1]);
     expect(viewDir(0, 0.5)[1]).toBeLessThan(0);
+  });
+});
+
+describe("the camera over time (OpenSpec movement-feel)", () => {
+  const camera = () => {
+    const at = { pos: [0, 0, 0] as [number, number, number] };
+    const cam = { position: { set: (x: number, y: number, z: number) => void (at.pos = [x, y, z]) }, rotation: { set: () => undefined } } as never;
+    return { at, cam };
+  };
+  const dt = 1 / 60;
+
+  it("never enters a wall or a piece of furniture on a long run through the flat", () => {
+    const random = rng(7);
+    const { at, cam } = camera();
+    for (const spawn of FLAT.mouseSpawns.slice(0, 4)) {
+      const p = new LocalPlayer("mouse", spawn, random() * 6);
+      const rig = new CameraRig();
+      let turn = 0;
+      for (let i = 0; i < 1800; i++) {
+        if (i % 40 === 0) turn = (random() - 0.5) * 0.12;
+        p.update(dt, { ...emptyInput(), moveZ: 1, lookYaw: turn, lookPitch: (random() - 0.5) * 0.1, jump: i % 50 === 0 }, FLAT);
+        rig.update(cam, "mouse", { feet: p.drawPos(), yaw: p.yaw, pitch: p.pitch, stepped: p.stepped, landed: p.landed }, FLAT.boxes, dt);
+        expect(FLAT.boxes.some((b) => at.pos.every((v, k) => v > b.min[k]! + 1e-6 && v < b.max[k]! - 1e-6)), `at ${at.pos}`).toBe(false);
+      }
+    }
+  });
+
+  it("comes in at once in front of a wall and goes back out slowly", () => {
+    const { at, cam } = camera();
+    const rig = new CameraRig();
+    const wall = [box(-5, 0, -0.6, 5, 3, -0.5)];
+    const f = { feet: [0, 0, 0] as [number, number, number], yaw: 0, pitch: 0 };
+    rig.update(cam, "mouse", f, [], dt);
+    expect(at.pos[2]).toBeCloseTo(-MOUSE_CAM.distance, 6);
+    rig.update(cam, "mouse", f, wall, dt);
+    expect(at.pos[2]).toBeGreaterThanOrEqual(-0.5 + MOUSE_CAM.margin - 1e-9);
+    const near = rig.distance!;
+    rig.update(cam, "mouse", f, [], dt);
+    expect(rig.distance! - near).toBeLessThan(0.1);
+    for (let i = 0; i < 90; i++) rig.update(cam, "mouse", f, [], dt);
+    expect(rig.distance).toBeCloseTo(MOUSE_CAM.distance, 1);
+  });
+
+  it("does not draw the mouse when it would fill the view, without flicker at the limit", () => {
+    const { cam } = camera();
+    const rig = new CameraRig();
+    const wallAt = (d: number) => [box(-5, 0, -d - MOUSE_CAM.margin - 0.1, 5, 3, -d - MOUSE_CAM.margin)];
+    const at = (d: number) => {
+      for (let i = 0; i < 120; i++) rig.update(cam, "mouse", { feet: [0, 0, 0], yaw: 0, pitch: 0 }, wallAt(d), dt);
+      return rig.showsBody;
+    };
+    expect([at(0.55), at(0.45), at(0.55), at(0.65)]).toEqual([true, false, false, true]);
+  });
+
+  it("keeps clear of an edge beside the line of sight", () => {
+    const { cam } = camera();
+    const rig = new CameraRig();
+    rig.update(cam, "mouse", { feet: [0, 0, 0], yaw: 0, pitch: 0 }, [box(0.05, 0, -1.2, 0.4, 2, -0.9)], dt);
+    expect(rig.distance).toBeLessThan(0.95);
+  });
+
+  for (const fps of [30, 60, 90, 144])
+    it(`goes up onto a book without a kick at ${fps} fps`, () => {
+      const { at, cam } = camera();
+      const rig = new CameraRig();
+      const p = new LocalPlayer("mouse", [3.11, 0.45, 1.9], Math.PI / 2);
+      p.pitch = 0;
+      const ys: number[] = [];
+      for (let i = 0; i < fps * 0.5; i++) {
+        p.update(1 / fps, { ...emptyInput(), moveZ: i ? 1 : 0 }, FLAT);
+        rig.update(cam, "mouse", { feet: p.drawPos(), yaw: p.yaw, pitch: p.pitch, stepped: p.stepped, landed: p.landed }, FLAT.boxes, 1 / fps);
+        if (i && p.body.pos[1] < 0.449) break;
+        ys.push(at.pos[1]);
+      }
+      const from = ys[0]!;
+      const top = from + 0.096;
+      expect(Math.min(...ys)).toBeGreaterThan(from - 1e-6);
+      expect(Math.max(...ys)).toBeGreaterThan(from + 0.07);
+      expect(Math.max(...ys)).toBeLessThan(top + 0.002);
+      for (let i = 1; i < ys.length; i++) expect(ys[i]! - ys[i - 1]!, `frame ${i}`).toBeLessThan(0.096 * (1 - Math.exp(-1 / fps / 0.06)) + 0.004);
+    });
+
+  it("eases a step up, and dips on a landing unless motion is reduced", () => {
+    const { at, cam } = camera();
+    const rig = new CameraRig();
+    rig.update(cam, "cat", { feet: [0, 0, 0], yaw: 0, pitch: 0 }, [], dt);
+    rig.update(cam, "cat", { feet: [0, 0.1, 0], yaw: 0, pitch: 0, stepped: 0.1 }, [], dt);
+    expect(at.pos[1]).toBeLessThan(CAT_EYE + 0.04);
+    for (let i = 0; i < 40; i++) rig.update(cam, "cat", { feet: [0, 0.1, 0], yaw: 0, pitch: 0 }, [], dt);
+    expect(at.pos[1]).toBeCloseTo(CAT_EYE + 0.1, 3);
+    for (const still of [false, true]) {
+      let low = Infinity;
+      for (let i = 0; i < 60; i++) {
+        rig.update(cam, "cat", { feet: [0, 0.1, 0], yaw: 0, pitch: 0, landed: i ? null : 4.6 }, [], dt, still);
+        low = Math.min(low, at.pos[1] - CAT_EYE - 0.1);
+      }
+      if (still) expect(low).toBeGreaterThan(-1e-3);
+      else expect(low).toBeLessThan(-0.01);
+      expect(low).toBeGreaterThan(-0.06);
+      expect(at.pos[1]).toBeCloseTo(CAT_EYE + 0.1, 3);
+    }
+  });
+});
+
+describe("the first-person net", () => {
+  it("is down when the server judges the catch and back up when the swing is over", () => {
+    expect(swingPose(0)).toBe(0);
+    expect(swingPose(NET.windUpMs / 1000)).toBe(1);
+    expect(Math.min(...Array.from({ length: 15 }, (_, i) => swingPose(i / 100)))).toBeLessThan(-0.2);
+    expect(swingPose((NET.windUpMs + NET.swingMs) / 1000)).toBeCloseTo(0, 6);
   });
 });
 
