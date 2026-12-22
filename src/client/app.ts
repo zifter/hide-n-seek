@@ -267,7 +267,7 @@ export class App {
             if ("error" in res) return apiError(res.error);
             if (left) return null;
             const color = Number(stored(COLOR_KEY));
-            this.enter(game, res.code, { name: stored(NAME_KEY) || t("solo.defaultName"), color: Number.isInteger(color) && color >= 0 && color < PALETTE.length ? color : 0, ticket: res.hostTicket });
+            this.enter(game, res.code, { name: stored(NAME_KEY) || t("solo.defaultName"), color: Number.isInteger(color) && color >= 0 && color < PALETTE.length ? color : 0, ticket: res.hostTicket, ready: game.world.map.id });
             return null;
           },
           back: () => this.d.router.back() || this.title(),
@@ -297,7 +297,7 @@ export class App {
     });
   }
 
-  private enter(game: Game, code: string, join: { name: string; color: number; ticket?: string }): void {
+  private enter(game: Game, code: string, join: { name: string; color: number; ticket?: string; ready?: string }): void {
     this.d.uncover();
     this.stopBackdrop?.();
     this.stopBackdrop = null;
