@@ -6,6 +6,7 @@ import { setLang, t } from "../../src/client/ui/i18n";
 import { renderPause } from "../../src/client/ui/screens/pause";
 import { loadSoloSettings } from "../../src/client/ui/solo";
 import { settingsSheet } from "../../src/client/ui/screens/settings";
+import { emptyInput } from "../../src/client/input/input";
 import { join, newRoom, T0 } from "../engine/helpers";
 import { startSession, type Harness } from "./session-harness";
 
@@ -64,9 +65,9 @@ describe("the first round of a new player", () => {
     const e = newRoom(solo);
     const me = join(e, "c1", "Me", 1, T0, { ticket: "ticket" })!;
     h = startSession(over);
-    // As the room does: the broadcast to everyone goes out before the welcome.
+    // In the room's own order: the round's room and start position go out before the welcome.
+    expect(e.out.map((o) => ("msg" in o ? o.msg.t : "close"))).toEqual(["room", "correct", "welcome"]);
     h.deliver(e, "c1");
-    h.receive({ t: "welcome", you: me, token: "tok", now: T0, room: e.view(), states: [] } as never);
     return { e, me };
   };
   const card = () => document.querySelector('[data-moment="reveal"]');
@@ -120,6 +121,31 @@ describe("the first round of a new player", () => {
     expect(document.querySelector(".catch-title")).toBeNull();
     expect(document.querySelector(".hud")!.textContent).not.toContain(t("catch.left", { n: 1 }));
   });
+});
+
+describe("the first solo round can be played", () => {
+  for (const role of ["mouse", "seeker"] as const) {
+    it(`as the ${role}`, () => {
+      const e = newRoom({ role, bots: 2, difficulty: "normal" });
+      const me = join(e, "c1", "Me", 1, T0, { ticket: "ticket" })!;
+      const input = { ...emptyInput(), moveZ: 1, action: true };
+      h = startSession({ input: { read: () => ({ ...input }), reset: () => undefined, dispose: () => undefined } as never });
+      Object.defineProperty(h.scene.getEngine(), "getDeltaTime", { value: () => 50 });
+      h.deliver(e, "c1");
+      const sent = (kind: string) => h!.socket.sent.filter((m) => m.t === kind);
+      if (role === "seeker") {
+        // The cat waits during hiding.
+        e.advance(T0 + ROUND.hidingMs);
+        h.deliver(e, "c1");
+      }
+      const from = [...e.player(me)!.pos];
+      for (let i = 0; i < 20; i++) h.frame();
+      const at = h.session["local"]!.body.pos;
+      expect(Math.hypot(at[0] - from[0]!, at[2] - from[2]!)).toBeGreaterThan(0.5);
+      expect(sent("move").length).toBeGreaterThan(0);
+      expect(sent("swing").length > 0).toBe(role === "seeker");
+    });
+  }
 });
 
 describe("pause", () => {

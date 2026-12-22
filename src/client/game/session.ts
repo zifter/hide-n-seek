@@ -197,12 +197,19 @@ export class GameSession {
 
   private onMessage(m: ServerMsg): void {
     switch (m.t) {
-      case "welcome":
+      case "welcome": {
         this.me = m.you;
         this.clock.sample(m.now);
+        // A solo start sends the start position before the welcome: entering the round must not drop it.
+        const start = this.pendingPose;
         this.applyRoom(m.room);
+        if (start && !this.poseKnown) {
+          this.pendingPose = start;
+          this.applyPose();
+        }
         for (const s of m.states) this.remote(s.id)?.track.reset(m.now, s.pos, s.yaw);
         return;
+      }
       case "room":
         // Before the welcome this client does not know which player it is: the welcome brings the room.
         if (!this.me) return;
