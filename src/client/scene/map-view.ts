@@ -11,11 +11,11 @@ import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Scene } from "@babylonjs/core/scene";
 import type { Vec3 } from "../../shared/geom";
 import type { MapBox, MapDef, Placement, RoomId } from "../../shared/maps/types";
-import { fetchAsset, loadAsset, type AssetEntry, type Manifest } from "./assets";
+import type { Manifest } from "./assets";
 import { mergedBoxes } from "./boxes";
 import type { Lighting } from "./lights";
-import { applyLightmap, loadLightmap } from "./lightmap";
 import { matte } from "./materials";
+import { Models, placeModel } from "./models";
 import { openings, RoomSight, shadowRooms } from "./rooms";
 import { SharedMaterials } from "./shared-materials";
 import { mergeCasters } from "./still-shadows";
@@ -41,6 +41,7 @@ export interface MapView {
 /** One placement of the current or the next map. */
 interface Piece {
   slot: string;
+  asset: string;
   /** Its boxes while there is no art. */
   placeholder: Mesh | null;
   art: TransformNode | null;
@@ -52,7 +53,7 @@ interface Piece {
   casting: AbstractMesh[];
   gone: boolean;
   pending: boolean;
-  /** It has art to load. */
+  /** It has art to load, and so a use of its model. */
   asked: boolean;
   loaded: Promise<void>;
 }
@@ -71,9 +72,6 @@ interface RoomShadows {
 
 type Wanted = Map<string, { p: Placement; boxes: MapBox[] }>;
 
-/** Compiling ahead is given up after this long: the piece is then compiled when it is first drawn. */
-const COMPILE_MS = 5000;
-
 /** A placeholder colour in linear space, as the materials expect. */
 function colorOf(hex: number): Color3 {
   return Color3.FromHexString(`#${hex.toString(16).padStart(6, "0")}`).toLinearSpace();
@@ -85,15 +83,20 @@ function freeze(mesh: AbstractMesh): void {
   mesh.doNotSyncBoundingInfo = true;
 }
 
+function slotNode(scene: Scene, p: Pick<Placement, "slot" | "pos" | "yaw">): TransformNode {
+  const slot = new TransformNode(`slot-${p.slot}`, scene);
+  slot.position.set(p.pos[0], p.pos[1], p.pos[2]);
+  slot.rotation.y = p.yaw;
+  return slot;
+}
+
 /**
  * Puts an imported asset at its placement, in the frame the Квартира kit is made in (assets/APARTMENT.md):
  * the importer's root keeps its Z reflection (glTF right-handed to Babylon left-handed) but drops its
  * half turn, and the slot's position and yaw go on a new parent.
  */
 export function attachToSlot(scene: Scene, p: Pick<Placement, "slot" | "pos" | "yaw">, root: AbstractMesh): TransformNode {
-  const slot = new TransformNode(`slot-${p.slot}`, scene);
-  slot.position.set(p.pos[0], p.pos[1], p.pos[2]);
-  slot.rotation.y = p.yaw;
+  const slot = slotNode(scene, p);
   root.rotationQuaternion = null;
   root.rotation.setAll(0);
   root.parent = slot;
@@ -107,15 +110,7 @@ export function createMapView(scene: Scene, map: MapDef, lighting: Lighting, man
   let ceiling: Mesh | null = null;
   let debug: Mesh | null = null;
 
-  // One download per file: two slots with the same asset (the kitchen chairs) share it.
-  const files = new Map<string, Promise<Uint8Array | null>>();
-  const fetchOnce = (file: string, priority: RequestPriority) => {
-    const got = files.get(file) ?? fetchAsset(file, priority).then(async (bytes) => (bytes && (await shared.prepare(bytes)), bytes));
-    files.set(file, got);
-    // Kept only while it is on its way: later maps find it in the browser's cache, or try a failed one again.
-    void got.then(() => files.delete(file));
-    return got;
-  };
+  const models = new Models(scene, manifest, shared);
 
   /** The pieces of a map by what makes them the same in another map. */
   const wanted = (m: MapDef): Wanted => {
@@ -137,35 +132,18 @@ export function createMapView(scene: Scene, map: MapDef, lighting: Lighting, man
       placeholder.setEnabled(false);
       freeze(placeholder);
     }
-    const entry = manifest.assets[p.asset];
-    const piece: Piece = { slot: p.slot, placeholder, art: null, shown: false, seen: true, casting: [], gone: false, pending: !!entry, asked: !!entry, loaded: Promise.resolve() };
-    if (entry) piece.loaded = loadArt(piece, p, entry).finally(() => (piece.pending = false));
+    const asked = models.has(p.asset);
+    const piece: Piece = { slot: p.slot, asset: p.asset, placeholder, art: null, shown: false, seen: true, casting: [], gone: false, pending: asked, asked, loaded: Promise.resolve() };
+    if (asked) piece.loaded = loadArt(piece, p).finally(() => (piece.pending = false));
     return piece;
   };
 
-  const loadArt = async (piece: Piece, p: Placement, entry: AssetEntry): Promise<void> => {
-    // The rooms themselves come first, then what stands in them.
-    const [bytes, lightmap] = await Promise.all([fetchOnce(entry.file, entry.lightmap ? "high" : "low"), entry.lightmap ? loadLightmap(scene, entry.lightmap) : null]);
-    // Imported only now that the lightmap and the shared materials are in: an imported model is drawn at once,
-    // so waiting after it would show it away from its slot.
-    const loaded = bytes && !piece.gone ? await loadAsset(scene, entry, bytes) : null;
-    if (piece.gone || !loaded) {
-      // The piece went away while it was loading, or the GLB failed: drop what did load.
-      loaded?.[0]!.dispose(false, true);
-      lightmap?.dispose();
-      return;
-    }
-    shared.apply(loaded, !!lightmap);
-    // Before the materials are frozen below.
-    if (lightmap && !applyLightmap(loaded, lightmap)) lightmap.dispose();
-    const art = (piece.art = attachToSlot(scene, p, loaded[0]!));
+  const loadArt = async (piece: Piece, p: Placement): Promise<void> => {
+    const parts = await models.use(p.asset);
+    if (!parts || piece.gone) return;
+    piece.art = slotNode(scene, p);
+    placeModel(parts, piece.art);
     apply(piece);
-    for (const m of loaded) m.receiveShadows = true;
-    art.computeWorldMatrix(true);
-    for (const m of loaded) m.computeWorldMatrix(true);
-    if (!piece.shown || !piece.seen) await compile(loaded);
-    if (piece.gone) return;
-    for (const m of loaded) freeze(m);
     dropPlaceholder(piece);
     cast();
   };
@@ -275,10 +253,11 @@ export function createMapView(scene: Scene, map: MapDef, lighting: Lighting, man
   const drop = (piece: Piece): void => {
     piece.gone = true;
     dropPlaceholder(piece);
-    if (!piece.art) return;
     castAlone(piece, []);
-    shared.disposeModel(piece.art);
+    // Not its material: that is the model's.
+    piece.art?.dispose();
     piece.art = null;
+    if (piece.asked) models.release(piece.asset);
   };
 
   let roomsFor: MapDef | null = null;
@@ -286,11 +265,6 @@ export function createMapView(scene: Scene, map: MapDef, lighting: Lighting, man
   const sync = (): void => {
     const now = wanted(current);
     const all = next ? new Map([...now, ...wanted(next)]) : now;
-    for (const [key, piece] of pieces)
-      if (!all.has(key)) {
-        drop(piece);
-        pieces.delete(key);
-      }
     for (const [key, { p, boxes }] of all) {
       let piece = pieces.get(key);
       if (!piece) pieces.set(key, (piece = make(p, boxes)));
@@ -299,6 +273,12 @@ export function createMapView(scene: Scene, map: MapDef, lighting: Lighting, man
         apply(piece);
       }
     }
+    // After the new pieces, so that a model both maps use is not loaded again.
+    for (const [key, piece] of pieces)
+      if (!all.has(key)) {
+        drop(piece);
+        pieces.delete(key);
+      }
     if (current !== roomsFor) {
       roomsFor = current;
       setRooms(now);
@@ -392,12 +372,6 @@ export function createMapView(scene: Scene, map: MapDef, lighting: Lighting, man
   sync();
   makeCeiling(map);
   return view;
-}
-
-/** Compiles the shaders of meshes that are not drawn yet, so that showing them does not stop the picture. */
-async function compile(meshes: readonly AbstractMesh[]): Promise<void> {
-  const all = meshes.filter((m) => m.material && m.getTotalVertices() > 0).map((m) => m.material!.forceCompilationAsync(m).catch(() => undefined));
-  await Promise.race([Promise.all(all), new Promise((resolve) => setTimeout(resolve, COMPILE_MS))]);
 }
 
 function meets(a: ReadonlySet<RoomId>, b: ReadonlySet<RoomId>): boolean {

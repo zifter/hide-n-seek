@@ -48,3 +48,5 @@
   picture with and without it; draw calls per view on Low.
 - [x] 7.2 One shadow mesh per room for still things. Verify: unit test; the picture with separate and with
   merged casters; frame times when the map changes.
+- [x] 7.3 One model for all its pieces. Verify: unit test; pictures before and after; the most draw calls over a full
+  turn in every room of four variants.

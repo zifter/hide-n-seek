@@ -125,3 +125,9 @@ name rooms and are always drawn.
 Each piece was drawn once more for each of the two shadow maps, which was more than the picture itself. When a
 room has loaded, the shapes of its casters are copied into one mesh that only the shadow maps draw. It is drawn
 while a room its shadows can reach is seen. Characters move and still cast by themselves.
+
+## D14. One copy of each model
+
+Every placement imported its own copy of its GLB. Now a model is imported once for all its pieces and each piece is
+an instance, so ten jars on the screen are one draw for each of their materials. The model goes when no piece of the
+current or the next map uses it. Its shaders are compiled for instances before the first piece is shown.

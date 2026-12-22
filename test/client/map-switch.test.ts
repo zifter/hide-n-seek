@@ -77,6 +77,22 @@ describe("another map between rounds", () => {
     expect(casters.has(merged!)).toBe(false);
   });
 
+  it("loads a model once for all its pieces and lets it go with the last", async () => {
+    const chairs = FLAT.placements.filter((p) => p.asset === "flat/chair").map((p) => p.slot);
+    expect(chairs.length).toBeGreaterThan(1);
+    const asked = vi.fn();
+    const files = globalThis.fetch;
+    vi.stubGlobal("fetch", (url: string) => (asked(url), files(url)));
+    await view.load(part("chairs", chairs));
+    // Chair A was there already: its model serves the others too.
+    expect(asked).not.toHaveBeenCalled();
+    view.show(part("chairs", chairs));
+    expect(drawn()).toEqual(chairs.map((c) => `slot-${c}`).sort());
+    await view.load(part("bin", [bin]));
+    view.show(part("bin", [bin]));
+    expect(scene.meshes.filter((m) => m.name === "__root__")).toHaveLength(1);
+  });
+
   it("shows plain boxes for what is not here yet, and the art when it comes", async () => {
     let go = () => {};
     hold = new Promise((r) => (go = r));
