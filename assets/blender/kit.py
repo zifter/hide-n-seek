@@ -222,8 +222,11 @@ class Mesh:
         """
         C = np.asarray(path, float)
         n = max(3, round(sides * 0.6)) if self.low else sides
+        out, radius = np.asarray(out, float), np.asarray(radius, float)
         if closed:
             C = np.concatenate([C, C[:1]])
+            out = np.concatenate([out, out[:1]]) if out.ndim == 2 else out
+            radius = np.concatenate([radius, radius[:1]]) if radius.ndim else radius
         g = unit(np.diff(C, axis=0))
         ends = (g[-1:], g[:1]) if closed else (g[:1], g[-1:])
         T = unit(np.concatenate([ends[0], g]) + np.concatenate([g, ends[1]]))
