@@ -28,6 +28,9 @@ export class Hud {
   private hint: HTMLElement;
   private hintKey: HTMLElement;
   private hintText: HTMLElement;
+  private prompt: HTMLElement;
+  private promptKey: HTMLElement;
+  private promptText: HTMLElement;
   private bar: HTMLElement;
   private backstage: HTMLElement;
   private backstageSecs: HTMLElement;
@@ -59,9 +62,12 @@ export class Hud {
     this.hintKey = h("kbd", { class: "key", hidden: true });
     this.hintText = h("span", {});
     this.hint = h("div", { class: "hud-hint" }, this.hintKey, this.hintText);
+    this.promptKey = h("kbd", { class: "key", hidden: true });
+    this.promptText = h("span", {});
+    this.prompt = h("div", { class: "hud-hint hud-prompt", hidden: true }, this.promptKey, this.promptText);
     this.bar = h("div", { class: "hud-actions" });
     this.backstageSecs = h("div", { class: "num backstage-secs" });
-    this.backstage = h("div", { class: "hud-backstage", hidden: true }, h("span", { class: "backstage-title" }), this.backstageSecs, h("span", { class: "backstage-hint" }));
+    this.backstage = h("div", { class: "hud-backstage", hidden: true }, h("span", { class: "backstage-title" }), this.backstageSecs, h("span", { class: "backstage-hint" }), h("div", { class: "backstage-tip" }, icon("mask"), h("span", {})));
     this.spectator = h("div", { class: "hud-spectator plate", hidden: true }, h("span", { text: "" }));
     this.rotate = h("div", { class: "hud-rotate", hidden: true });
     this.rotate.append(icon("rotate"), h("span", {}));
@@ -75,7 +81,7 @@ export class Hud {
       h("div", { class: "hud-tl" }, this.cheese, this.mice, this.feed),
       h("div", { class: "hud-tc" }, this.timer, this.phase, this.loading),
       h("div", { class: "hud-tr" }, this.coins),
-      this.hint,
+      h("div", { class: "hud-hints" }, this.prompt, this.hint),
       this.bar,
       this.backstage,
       this.spectator,
@@ -142,12 +148,21 @@ export class Hud {
     this.show(this.hintKey, hint.key !== "");
     this.text(this.hintText, hint.text);
     this.show(this.hint, v.hint !== "");
+    this.show(this.prompt, v.prompt !== null);
+    if (v.prompt) {
+      const p = splitKeyHint(v.prompt.text);
+      this.text(this.promptKey, p.key);
+      this.show(this.promptKey, p.key !== "" && !v.prompt.touch);
+      this.text(this.promptText, p.text);
+      this.attr(this.prompt, "data-tone", v.prompt.tone);
+    }
     this.updateActions(v.actions);
     this.show(this.backstage, v.backstage !== null);
     if (v.backstage) {
       this.text(this.backstage.firstElementChild!, t("hud.seekerBlind"));
       this.text(this.backstageSecs, String(v.backstage.seconds));
-      this.text(this.backstage.lastElementChild!, t("hud.seekerBlindHint"));
+      this.text(this.backstage.querySelector(".backstage-hint")!, t("hud.seekerBlindHint"));
+      this.text(this.backstage.lastElementChild!.lastElementChild!, t("hud.seekerMaskTip"));
     }
     this.show(this.spectator, v.spectatorCard);
     if (v.spectatorCard) this.text(this.spectator.firstElementChild!, t("hud.spectator"));

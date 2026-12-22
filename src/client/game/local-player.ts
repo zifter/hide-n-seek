@@ -1,6 +1,6 @@
 // The local player's body, moved by the shared `step()` at a fixed 60 Hz (rebuild-on-babylon D3),
 // with the drawn pose interpolated between the last two steps so motion is smooth at any frame rate.
-import { BODY, MOVE } from "../../shared/constants";
+import { BODY, DISGUISE, MOVE } from "../../shared/constants";
 import type { Collision, Vec3 } from "../../shared/geom";
 import { step, stepGhost, type Body } from "../../shared/physics";
 import type { InputState } from "../input/input";
@@ -19,6 +19,8 @@ export class LocalPlayer {
   pitch = 0.25;
   /** Movement frozen (the cat during hiding). */
   frozen = false;
+  /** A mouse looking like an object: slow, and it does not jump (spec hider-disguise). */
+  disguised = false;
   private acc = 0;
   /** A jump pressed on a frame without a fixed step waits for the next step. */
   private jumpLatch = false;
@@ -76,10 +78,10 @@ export class LocalPlayer {
       this.speed = Math.hypot(dirX, dirZ) * s;
       return;
     }
-    const speed = this.frozen ? 0 : this.role === "cat" ? MOVE.catSpeed : MOVE.mouseSpeed;
+    const speed = this.frozen ? 0 : this.role === "cat" ? MOVE.catSpeed : MOVE.mouseSpeed * (this.disguised ? DISGUISE.speedFactor : 1);
     const dims = this.role === "cat" ? BODY.cat : BODY.mouse;
     const before = this.body.pos;
-    this.body = step(this.body, { vx: dirX * speed, vz: dirZ * speed, jump: jump && !this.frozen }, MOVE.dt, map, dims);
+    this.body = step(this.body, { vx: dirX * speed, vz: dirZ * speed, jump: jump && !this.frozen && !this.disguised }, MOVE.dt, map, dims);
     this.speed = Math.hypot(this.body.pos[0] - before[0], this.body.pos[2] - before[2]) / MOVE.dt;
   }
 

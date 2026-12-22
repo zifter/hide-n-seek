@@ -3,6 +3,7 @@
 import type { MapDef } from "../../shared/maps/types";
 import { createAmbientShade } from "./ambient-shade";
 import { loadManifest } from "./assets";
+import { createPropModels, type PropModels } from "./disguise";
 import { createDust } from "./dust";
 import { createLighting, loadEnvironment, type Lighting } from "./lights";
 import { createMapView, type MapView } from "./map-view";
@@ -14,6 +15,8 @@ export interface World {
   map: MapDef;
   lighting: Lighting;
   view: MapView;
+  /** The objects a mouse can turn into. */
+  props: PropModels;
   setQuality(q: Quality, scale?: number): void;
   /** No moving decoration, for players who reduce motion. */
   setCalm(on: boolean): void;
@@ -39,10 +42,12 @@ export async function createWorld(stage: Stage, map: MapDef, quality: Quality): 
   const updateDust = () => dust.setOn(level !== "low" && !calm);
   updateDust();
   const view = createMapView(stage.scene, map, lighting, manifest, code);
+  const props = createPropModels(stage.scene, map, manifest);
   return {
     map,
     lighting,
     view,
+    props,
     setQuality(q, scale) {
       stage.setQuality(q, scale);
       lighting.setQuality(q);
@@ -55,6 +60,7 @@ export async function createWorld(stage: Stage, map: MapDef, quality: Quality): 
       updateDust();
     },
     dispose() {
+      props.dispose();
       view.dispose();
       dust.dispose();
       filtering.dispose();

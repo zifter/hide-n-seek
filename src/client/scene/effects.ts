@@ -1,4 +1,5 @@
-// Short effects in the world (spec seeker-tagging, catch feedback): the puff where a mouse is caught.
+// Short effects in the world (spec seeker-tagging, catch feedback): the puff where a mouse is caught
+// or changes shape (spec hider-disguise).
 // A fixed pool of small meshes made once, moved by hand for half a second: no particle system and
 // nothing to build while playing.
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
@@ -10,12 +11,12 @@ import type { Vec3 } from "../../shared/geom";
 
 const PUFFS = 9;
 const SPARKS = 7;
-/** Two mice in one swing are two bursts. */
-const BURSTS = 2;
+/** Two mice in one swing are two bursts, and disguises puff meanwhile. */
+const BURSTS = 4;
 export const POOF_MS = 520;
 
 export interface Effects {
-  /** A puff of dust with sparks in the caught mouse's colour (linear). */
+  /** A puff of dust with sparks in a colour (linear): the caught mouse's. */
   poof(at: Vec3, color: Color3): void;
   update(dt: number): void;
   /** Hides everything at once (a new round, leaving). */

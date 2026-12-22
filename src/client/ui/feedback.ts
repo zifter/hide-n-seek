@@ -7,7 +7,7 @@
 export type Cue =
   | "tap" | "toggle" | "tick" | "go" | "catch" | "caught" | "cheese" | "delivered" | "replay" | "applause" | "win" | "lose"
   // World sounds.
-  | "stepMouse" | "stepCat" | "jump" | "land" | "swing" | "squeak" | "poof";
+  | "stepMouse" | "stepCat" | "jump" | "land" | "swing" | "squeak" | "poof" | "mask";
 
 /** Vibration patterns in ms (D6). */
 export const HAPTICS: Partial<Record<Cue, number | number[]>> = {
@@ -102,6 +102,11 @@ export const CUES: Record<Cue, Tone[]> = {
     { type: "sine", from: 2700, to: 1700, ms: 150, gain: 0.18, delay: 75, attack: 8 },
   ],
   poof: [{ type: "noise", from: 0, to: 0, ms: 280, gain: 0.3, attack: 25, filter: { type: "lowpass", from: 1800, to: 300 } }],
+  // A mouse turns into an object or back: a cork and a breath of dust, for those close by.
+  mask: [
+    { type: "sine", from: 260, to: 720, ms: 90, gain: 0.22, attack: 4 },
+    { type: "noise", from: 0, to: 0, ms: 200, gain: 0.2, attack: 12, delay: 40, filter: { type: "lowpass", from: 2200, to: 500 } },
+  ],
 };
 
 export interface FeedbackSettings {

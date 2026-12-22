@@ -148,6 +148,21 @@ dress("entry-vase","vase",.85,.4,9.74,2);
 dress("entry-book","book",1.48,.4,9.74,1);
 dress("hall-fern","plant",10.33,0,9.65);
 
+// Objects to turn into near every hiding spot (spec hider-disguise): at least one within 3 m.
+dress("floor-book","book",.85,0,5.45,1);
+dress("floor-mug","mug",1.6,0,.4);
+dress("reading-cactus","cactus",7.75,0,2.25);
+dress("floor-jar","jar",8.2,0,2.3);
+dress("cookbook","book",13.5,.9,3.1);
+dress("kitchen-cactus","cactus",9.8,0,5.72);
+dress("bench-mug","mug",11.65,.45,9.65);
+dress("bench-slipper-left","slipper",12.62,0,9.6,2);
+dress("bench-slipper-right","slipper",12.86,0,9.65,2);
+dress("washing-jar","jar",9.66,0,9.76);
+dress("wardrobe-slipper","slipper",4.1,0,9.7,1);
+dress("console-mug","mug",7.0,.5,6.4);
+dress("library-cactus","cactus",11.6,0,6.3);
+
 export const FLAT: MapDef = {
   id: "flat",
   version: 1,
