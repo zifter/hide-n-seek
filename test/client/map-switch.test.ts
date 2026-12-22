@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Scene } from "@babylonjs/core/scene";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Manifest } from "../../src/client/scene/assets";
@@ -23,6 +24,8 @@ const A = part("a", [stool, chair]);
 const C = part("c", [stool, slotOf("flat/floor")]);
 const B = part("b", [stool, bin]);
 
+const LIGHT = { direction: new Vector3(-0.35, -1, 0.45) };
+
 let scene: Scene;
 let view: MapView;
 let casters: Set<AbstractMesh>;
@@ -37,7 +40,7 @@ beforeEach(async () => {
   });
   scene = new Scene(new NullEngine());
   casters = new Set();
-  view = createMapView(scene, A, { addCaster: (m: AbstractMesh) => casters.add(m), removeCaster: (m: AbstractMesh) => casters.delete(m) } as unknown as Lighting, manifest);
+  view = createMapView(scene, A, { key: LIGHT, sun: LIGHT, addCaster: (m: AbstractMesh) => casters.add(m), removeCaster: (m: AbstractMesh) => casters.delete(m) } as unknown as Lighting, manifest);
   await vi.waitFor(() => expect(view.settled).toBe(true), 5000);
 });
 afterEach(() => {
@@ -57,6 +60,37 @@ describe("another map between rounds", () => {
     expect(scene.transformNodes.find((n) => n.name === `slot-${stool}`)).toBe(kept);
     expect(scene.transformNodes.some((n) => n.name === `slot-${chair}`)).toBe(false);
     expect([...casters].some((m) => m.isDisposed())).toBe(false);
+  });
+
+  it("casts the shadows of a loaded room as one mesh, in the same places", async () => {
+    await vi.waitFor(() => expect([...casters].map((m) => m.name)).toEqual(["shadows-map"]));
+    const [merged] = [...casters];
+    const pieces = scene.transformNodes.filter((n) => /^slot-/.test(n.name)).map((n) => n.getHierarchyBoundingVectors());
+    const { minimumWorld: min, maximumWorld: max } = merged!.getBoundingInfo().boundingBox;
+    for (const i of ["x", "y", "z"] as const) {
+      expect(min[i]).toBeCloseTo(Math.min(...pieces.map((p) => p.min[i])), 2);
+      expect(max[i]).toBeCloseTo(Math.max(...pieces.map((p) => p.max[i])), 2);
+    }
+    await view.load(B);
+    view.show(B);
+    expect([...casters].filter((m) => m.isEnabled())).toHaveLength(1);
+    expect(casters.has(merged!)).toBe(false);
+  });
+
+  it("loads a model once for all its pieces and lets it go with the last", async () => {
+    const chairs = FLAT.placements.filter((p) => p.asset === "flat/chair").map((p) => p.slot);
+    expect(chairs.length).toBeGreaterThan(1);
+    const asked = vi.fn();
+    const files = globalThis.fetch;
+    vi.stubGlobal("fetch", (url: string) => (asked(url), files(url)));
+    await view.load(part("chairs", chairs));
+    // Chair A was there already: its model serves the others too.
+    expect(asked).not.toHaveBeenCalled();
+    view.show(part("chairs", chairs));
+    expect(drawn()).toEqual(chairs.map((c) => `slot-${c}`).sort());
+    await view.load(part("bin", [bin]));
+    view.show(part("bin", [bin]));
+    expect(scene.meshes.filter((m) => m.name === "__root__")).toHaveLength(1);
   });
 
   it("shows plain boxes for what is not here yet, and the art when it comes", async () => {
