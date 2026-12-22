@@ -92,12 +92,13 @@ describe("the change of shape", () => {
     const log: string[] = [];
     const shape = { size: 1, opacity: 1 };
     const model = { size: 1, alive: false };
-    const models = { create: () => ((model.alive = true), { setPose() {}, setHop() {}, setVisible() {}, setSize: (k: number) => void (model.size = k), dispose: () => void (model.alive = false) }) } as unknown as PropModels;
+    const drawn = { on: false };
+    const models = { create: () => ((model.alive = true), { setPose() {}, setHop() {}, setVisible: (on: boolean) => void (drawn.on = on), setSize: (k: number) => void (model.size = k), dispose: () => void (model.alive = false) }) } as unknown as PropModels;
     const avatar = { setShape: (size: number, opacity: number) => Object.assign(shape, { size, opacity }), change: (on: boolean) => clips && (log.push(on ? "transform" : "revert"), true) } as unknown as Avatar;
     const v = new DisguiseView(models, avatar, (_p, on) => log.push(on ? "on" : "off"), () => t);
     const pos: Vec3 = [0, 0, 0];
-    const step = (at: number, on: boolean, outline = 0, visible = true) => ((t = at), v.update({ prop: on ? { slot: "floor-mug", seed: 1, tail: 0, turn: 0 } : null, pos, air: false, now: at, visible, outline }));
-    return { step, log, shape, model };
+    const step = (at: number, on: boolean, outline = 0, visible = true, tooNear = false) => ((t = at), v.update({ prop: on ? { slot: "floor-mug", seed: 1, tail: 0, turn: 0 } : null, pos, air: false, now: at, visible, outline, tooNear }));
+    return { step, log, shape, model, drawn };
   }
 
   it("an object first seen as one is just there; no effect plays", () => {
@@ -125,6 +126,18 @@ describe("the change of shape", () => {
       expect(log.filter((x) => x === "on" || x === "off")).toEqual(["on", "off"]);
       expect(log.includes("transform")).toBe(clips);
     }
+  });
+
+  it("an object right in front of the camera is not drawn, but its change still plays", () => {
+    const { step, log, drawn } = setup(false);
+    step(0, false);
+    step(10, true, 0, true, true);
+    step(1000, true, 0, true, true);
+    expect(log).toEqual(["on"]);
+    expect(drawn.on).toBe(false);
+    step(1016, true);
+    expect(drawn.on).toBe(true);
+    expect(log).toEqual(["on"]);
   });
 
   it("a change cut short goes back from where it was, with one object at most", () => {
