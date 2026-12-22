@@ -3,6 +3,7 @@
 import type { MapDef } from "../../shared/maps/types";
 import { createAmbientShade } from "./ambient-shade";
 import { loadManifest } from "./assets";
+import { createDust } from "./dust";
 import { createLighting, loadEnvironment, type Lighting } from "./lights";
 import { createMapView, type MapView } from "./map-view";
 import { createTextureFiltering } from "./materials";
@@ -14,6 +15,8 @@ export interface World {
   lighting: Lighting;
   view: MapView;
   setQuality(q: Quality, scale?: number): void;
+  /** No moving decoration, for players who reduce motion. */
+  setCalm(on: boolean): void;
   dispose(): void;
 }
 
@@ -24,6 +27,12 @@ export async function createWorld(stage: Stage, map: MapDef, quality: Quality): 
   const [manifest, environment] = await downloads;
   const lighting = createLighting(stage.scene, map, quality, environment);
   const filtering = createTextureFiltering(stage.scene, quality);
+  const { x, y, z } = lighting.sun.direction;
+  const dust = createDust(stage.scene, map, [x, y, z]);
+  let level = quality;
+  let calm = false;
+  const updateDust = () => dust.setOn(level !== "low" && !calm);
+  updateDust();
   const view = createMapView(stage.scene, map, lighting, manifest);
   return {
     map,
@@ -33,9 +42,16 @@ export async function createWorld(stage: Stage, map: MapDef, quality: Quality): 
       stage.setQuality(q, scale);
       lighting.setQuality(q);
       filtering.setQuality(q);
+      level = q;
+      updateDust();
+    },
+    setCalm(on) {
+      calm = on;
+      updateDust();
     },
     dispose() {
       view.dispose();
+      dust.dispose();
       filtering.dispose();
       lighting.dispose();
       removeShade();

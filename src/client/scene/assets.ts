@@ -11,6 +11,8 @@ export interface AssetEntry {
   file: string;
   /** Distance (m) at which LOD1 replaces LOD0. */
   lodDistance?: number;
+  /** Baked room light on the second UV set, under /assets/ (improve-rendering D7). */
+  lightmap?: string;
 }
 
 export interface Manifest {

@@ -49,3 +49,19 @@ lowering it did not help.
 #### Scenario: Player's choice
 - **WHEN** a player chooses High
 - **THEN** the game stays on High however fast the frames are
+
+### Requirement: Baked room light
+An asset MAY have a baked lightmap. It SHALL change only the soft light of the room, while shadows and
+sunlight stay dynamic. An asset without a lightmap, or whose lightmap fails to load, SHALL still be drawn.
+
+#### Scenario: Lightmap missing
+- **WHEN** a lightmap file fails to download
+- **THEN** the room appears without it and the round goes on
+
+### Requirement: Dust in the window light
+Dust MAY float in the sunlight by the windows. It SHALL NOT hide players, and SHALL be off when the
+player reduces motion.
+
+#### Scenario: Reduced motion
+- **WHEN** a player turns on reduced motion
+- **THEN** the dust disappears at once

@@ -57,3 +57,17 @@ Auto is the default. It starts at High on a desktop and at Medium on a phone, an
 resolution, which aims to keep weak phones above 30 fps. It never steps up during a session. If the last
 step is no faster than the start, the graphics were not the cause (for example a 30 Hz power-saving
 mode) and Auto returns to its start. Antialiasing is the canvas's own multisampling on every level.
+
+## D7. Lightmaps
+
+An asset entry in the manifest may name a `lightmap`: an image on the second UV set (`TEXCOORD_1`), sRGB
+encoded, holding half of a multiplier M. It is drawn as the material's ambient occlusion colour with
+range 2 and no effect on direct light, so it scales only the environment light. The files hold no key or
+sun light. The map's shade grid (D5) keeps its full effect on the direct light of these surfaces and half
+of its effect on the environment light, because the bake is coarser than the grid in room corners. A
+missing or broken lightmap leaves the asset as it is without one.
+
+## D8. Dust
+
+About 140 slow specks, 1 to 2.4 cm, float only inside the sunlight between the windows and the floor. They
+are off on Low and for players who reduce motion.

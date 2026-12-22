@@ -16,7 +16,7 @@ import { isTouchDevice, loadSettings } from "./settings";
 import { initDebug } from "./ui/debug";
 import { initLang } from "./ui/i18n";
 import { injectSprite } from "./ui/icons";
-import { setReduceMotion } from "./ui/motion";
+import { reducedMotion, setReduceMotion } from "./ui/motion";
 import { Router } from "./ui/router";
 import { statsOverlay } from "./ui/stats";
 
@@ -34,6 +34,7 @@ const stage = createStage(canvas, firstQuality);
 const root = document.getElementById("app")!;
 const router = new Router(root);
 const world = await createWorld(stage, FLAT, firstQuality);
+world.setCalm(reducedMotion());
 /** Applies the graphics setting; choosing Auto again starts it afresh. */
 function setGraphics(setting: QualitySetting): void {
   if (setting === graphics) return;
@@ -89,6 +90,7 @@ if (debug.enabled && (walk === "mouse" || walk === "cat" || walk === "ghost")) {
     backdrop: () => backdropCamera(stage),
     onSettings: (s) => {
       setGraphics(s.quality);
+      world.setCalm(reducedMotion());
       desktop.sensitivity = s.mouseSensitivity;
       desktop.invertY = s.invertY;
       if (touchInput) {
