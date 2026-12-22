@@ -1,9 +1,9 @@
 // The caught player's moment (spec game-ui, catch and ghost moments): a short freeze, then what this
 // client itself drew in the last second, seen from the side, then the ghost view. Built only from
 // rendered poses; nothing is asked from the server.
-import type { PropState } from "../../shared/disguise";
 import type { Box, Vec3 } from "../../shared/geom";
 import { firstHitFraction } from "../../shared/los";
+import type { DisguiseLook } from "../scene/disguise";
 
 /** The parts of the moment, ms: ghost controls are live 1.45 s after the catch at the latest. */
 export const CATCH_MOMENT = { freeze: 250, replay: 900, tail: 300 } as const;
@@ -14,8 +14,8 @@ export interface DrawnPose {
   yaw: number;
   speed: number;
   air: boolean;
-  /** The object a disguised mouse was drawn as. */
-  prop: PropState | null;
+  /** What of a mouse and its disguise was drawn. */
+  look: DisguiseLook | null;
 }
 
 /** One rendered frame: this player's mouse and whoever else was drawn. */

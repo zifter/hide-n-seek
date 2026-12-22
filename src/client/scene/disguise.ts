@@ -178,6 +178,15 @@ export interface DisguiseFrame {
   outline: number;
 }
 
+/** What of a player was on screen at one moment: the object (also one just going) and how far the change was. */
+export interface DisguiseLook {
+  prop: PropState | null;
+  /** The change goes, or went, to the object. */
+  on: boolean;
+  /** 1 at rest. */
+  k: number;
+}
+
 /** One player's change between the mouse and the object. */
 export class DisguiseView {
   private prop: PropState | null = null;
@@ -187,6 +196,8 @@ export class DisguiseView {
   private byClip = false;
   private known = false;
   private wasVisible = false;
+  /** As drawn last; `prop` is the object whose model is there. */
+  private drawn: DisguiseLook = { prop: null, on: false, k: 1 };
 
   constructor(
     private readonly models: PropModels,
@@ -200,16 +211,34 @@ export class DisguiseView {
     return this.prop !== null;
   }
 
+  get look(): DisguiseLook {
+    return { ...this.drawn };
+  }
+
+  /** Draws a moment of the past again, without a clip or an effect. The next `update` starts afresh. */
+  show(look: DisguiseLook, f: Omit<DisguiseFrame, "prop">): void {
+    this.known = this.wasVisible = this.byClip = false;
+    this.prop = null;
+    this.since = null;
+    this.setModel(look.prop);
+    this.draw(look.on, look.k, f);
+  }
+
+  private setModel(prop: PropState | null): void {
+    const has = this.drawn.prop;
+    if (this.model && prop && has?.slot === prop.slot && has.seed === prop.seed) return;
+    this.model?.dispose();
+    this.model = prop ? this.models.create(prop) : null;
+    this.drawn.prop = prop;
+  }
+
   /** After the avatar's own pose of this frame. */
   update(f: DisguiseFrame): void {
     const t = this.clock();
     if (f.prop?.slot !== this.prop?.slot || f.prop?.seed !== this.prop?.seed) {
       // Only a change in front of the player plays; one first seen as an object just is one.
       const live = this.known && this.wasVisible && f.visible;
-      if (f.prop) {
-        this.model?.dispose();
-        this.model = this.models.create(f.prop);
-      }
+      if (f.prop) this.setModel(f.prop);
       this.prop = f.prop;
       // A change cut short goes back from where it got to.
       const got = this.since === null ? 1 : clamp01((t - this.since) / DISGUISE.changeMs);
@@ -221,7 +250,11 @@ export class DisguiseView {
     this.wasVisible = f.visible;
     const k = this.since === null ? 1 : clamp01((t - this.since) / DISGUISE.changeMs);
     if (k >= 1) this.since = null;
-    const on = this.prop !== null;
+    this.draw(this.prop !== null, k, f);
+  }
+
+  private draw(on: boolean, k: number, f: Omit<DisguiseFrame, "prop">): void {
+    this.drawn = { ...this.drawn, on, k };
     if (k >= 1) this.avatar.setShape(1, on ? f.outline : 1);
     else {
       // The one that goes shrinks away in the first half, under the puff; the other pops up after it.
@@ -234,11 +267,7 @@ export class DisguiseView {
       this.model?.setSize(on ? (k < 0.3 ? 0 : comes) : goes);
     }
     if (!this.model) return;
-    if (!on && k >= 1) {
-      this.model.dispose();
-      this.model = null;
-      return;
-    }
+    if (!on && k >= 1) return this.setModel(null);
     if (k >= 1) this.model.setSize(1);
     this.model.setVisible(f.visible);
     this.model.setPose(f.pos, f.now);

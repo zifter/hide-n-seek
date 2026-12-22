@@ -139,8 +139,12 @@ export class GameSession {
   private readonly shots = new ShotRecorder();
   /** The caught player's moment while it plays: the freeze and the replay before the ghost view. */
   private moment: { at: number; shots: Shot[]; view: { eye: Vec3; yaw: number; pitch: number } | null; swung: boolean; landed: boolean } | null = null;
+  /** My own catch ended the round. */
+  private lastCatch = false;
   /** The results wait this long behind the round-end line. */
   private resultsTimer = 0;
+  /** Over a replay that line waits for the end of the freeze. */
+  private lineTimer = 0;
   private roundEndAt = 0;
   /** A tap goes on: from the replay to the ghost view, from the round-end line to the results. */
   private onSkip = (e: Event) => {
@@ -201,6 +205,7 @@ export class GameSession {
     window.removeEventListener("keydown", this.onSkip);
     window.removeEventListener("pointerdown", this.onSkip);
     window.clearTimeout(this.resultsTimer);
+    window.clearTimeout(this.lineTimer);
     document.removeEventListener("pointerlockchange", this.onLockChange);
     this.releasePointer();
     this.pause?.close();
@@ -254,6 +259,9 @@ export class GameSession {
         // not drop them.
         const start = this.pendingPose;
         const mask = this.mask;
+        // A seat that comes back is where the server says, not in the replay it left.
+        this.lastCatch = false;
+        if (this.moment) this.clearWorld();
         this.applyRoom(m.room);
         if (start && !this.poseKnown) {
           this.pendingPose = start;
@@ -295,7 +303,10 @@ export class GameSession {
         const spectator = this.myRole() === "spectator" || this.myRole() === "none";
         const other = m.ids.find((id) => id !== this.me);
         if (!spectator) this.moments.caught(names, m.left, m.ids.includes(this.me), other ? displayName(this.room?.players.find((p) => p.id === other)) : null);
-        if (m.ids.includes(this.me)) this.startMoment();
+        if (m.ids.includes(this.me)) {
+          this.lastCatch = m.left === 0;
+          this.startMoment();
+        }
         return;
       }
       case "correct":
@@ -384,6 +395,9 @@ export class GameSession {
       wasInRound = false;
     }
     this.lastRound = room.round;
+    // The round is over with my catch: its results are on the way, there is no ghost view before them.
+    if (this.lastCatch && phaseInRound(room) && wasInRound) return;
+    this.lastCatch = false;
     this.room = room;
     const role = this.myRole();
     // The ghost view waits for the caught player's replay (a final catch has none).
@@ -403,9 +417,18 @@ export class GameSession {
       this.leaveResults();
       this.screen.hidden = true;
     } else {
-      if (wasInRound) {
-        // The replay of the own catch plays on under the round-end line.
-        if (phase !== "results" || !this.moment) this.clearWorld();
+      // The host may leave the results while the last catch still plays under the round-end line.
+      const early = this.resultsTimer !== 0 && phase !== "results";
+      if (early) this.moments.clear();
+      if (wasInRound || early) {
+        // The replay of the own catch plays on under the round-end line; so does the cat's net.
+        if (phase !== "results") this.clearWorld();
+        else if (!this.moment) {
+          const net = this.fpNet;
+          this.fpNet = null;
+          this.clearWorld();
+          this.fpNet = net;
+        }
         // The puff of the catch that ended the round plays on under the round-end line.
         if (phase !== "results") this.effects.clear();
         this.ctx.input.reset();
@@ -416,7 +439,7 @@ export class GameSession {
       if (wasInRound && phase === "results" && room.results) {
         // The round-end line over the scene for a moment, then the results (at most 1.6 s).
         const outcome = room.results.outcome;
-        if (this.moment) window.setTimeout(() => this.resultsTimer && this.moments.roundEnd(outcome, true), CATCH_MOMENT.freeze);
+        if (this.moment) this.lineTimer = window.setTimeout(() => this.moments.roundEnd(outcome, true), CATCH_MOMENT.freeze);
         else this.moments.roundEnd(outcome);
         const end = endCue(room, this.me);
         if (end) this.ctx.cue(end);
@@ -442,9 +465,10 @@ export class GameSession {
   /** The round-end line goes and the results show. */
   private openResults(): void {
     window.clearTimeout(this.resultsTimer);
+    window.clearTimeout(this.lineTimer);
     this.resultsTimer = 0;
     if (this.room?.phase !== "results") return;
-    if (this.moment) this.clearWorld();
+    this.clearWorld();
     this.moments.clear();
     this.screen.hidden = false;
   }
@@ -500,12 +524,13 @@ export class GameSession {
     this.myAvatar?.setVisible(true);
     this.myAvatar?.setPose(shot.me.pos, shot.me.yaw, over ? 0 : shot.me.speed, shot.me.air);
     // Whoever was an object then is one here.
-    this.myDisguise?.update({ prop: shot.me.prop, pos: shot.me.pos, now: shot.now, visible: true, outline: 0 });
+    if (shot.me.look) this.myDisguise?.show(shot.me.look, { pos: shot.me.pos, now: shot.now, visible: true, outline: 0 });
     for (const [id, r] of this.remotes) {
       const o = shot.others.find((x) => x.id === id);
       r.avatar.setVisible(!!o);
       if (o) r.avatar.setPose(o.pos, o.yaw, over ? 0 : o.speed, o.air);
-      r.disguise?.update({ prop: o?.prop ?? null, pos: o?.pos ?? [0, 0, 0], now: shot.now, visible: !!o, outline: OUTLINE });
+      if (o?.look) r.disguise?.show(o.look, { pos: o.pos, now: shot.now, visible: true, outline: OUTLINE });
+      else r.disguise?.show({ prop: null, on: false, k: 1 }, { pos: [0, 0, 0], now: shot.now, visible: false, outline: OUTLINE });
     }
     // The net comes down as the replay reaches the catch.
     if (!m.swung && into >= CATCH_MOMENT.replay - NET.windUpMs) {
@@ -522,6 +547,7 @@ export class GameSession {
   /** Leaving the results screen: its timer and its overlays go. */
   private leaveResults(): void {
     window.clearTimeout(this.resultsTimer);
+    window.clearTimeout(this.lineTimer);
     this.resultsTimer = 0;
     this.stopResults?.();
     this.stopResults = null;
@@ -744,6 +770,7 @@ export class GameSession {
     this.ctx.touchControls?.setNetCooldown(Math.max(0, this.nextSwingAt - now) / NET.missCooldownMs);
     this.effects.update(dt);
     if (!room || !this.inRound()) {
+      this.fpNet?.update(dt);
       this.hud.update(hudView({ room: room ?? emptyRoom(), role: "none", secondsLeft: 0, now, nextSwingAt: 0, feed: [], touch: this.ctx.touch, portrait: false, mouseLook: "locked" }));
       return;
     }
@@ -917,17 +944,17 @@ export class GameSession {
     r.label.style.transform = `translate(${(p.x * scale).toFixed(1)}px, ${(p.y * scale).toFixed(1)}px) translate(-50%, -100%)`;
   }
 
-  /** Sends my movement state when it changed, at most 10 times a second (spec realtime-sync). */
   /** Remembers this frame as it was drawn. */
   private shoot(local: LocalPlayer, shown: number, now: number): void {
     const others: Shot["others"] = [];
     for (const [id, r] of this.remotes) {
       const p = r.track.at(shown);
-      if (p && !r.track.stale(now)) others.push({ id, pos: [...p.pos] as Vec3, yaw: p.yaw, speed: p.speed, air: p.air, prop: p.prop });
+      if (p && !r.track.stale(now)) others.push({ id, pos: [...p.pos] as Vec3, yaw: p.yaw, speed: p.speed, air: p.air, look: r.disguise?.look ?? null });
     }
-    this.shots.add({ t: performance.now(), now, me: { pos: local.drawPos(), yaw: local.yaw, speed: local.speed, air: !local.body.onGround, prop: this.mask?.prop ?? null }, others });
+    this.shots.add({ t: performance.now(), now, me: { pos: local.drawPos(), yaw: local.yaw, speed: local.speed, air: !local.body.onGround, look: this.myDisguise?.look ?? null }, others });
   }
 
+  /** Sends my movement state when it changed, at most 10 times a second (spec realtime-sync). */
   private upload(local: LocalPlayer, now: number): void {
     const role = this.myRole();
     if (role !== "seeker" && role !== "hider" && role !== "ghost") return;

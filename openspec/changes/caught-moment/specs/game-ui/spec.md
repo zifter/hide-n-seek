@@ -8,6 +8,10 @@ from 0.4 seconds after the round's end. With reduced motion there SHALL be no fr
 - **WHEN** a caught player taps while the replay plays
 - **THEN** the ghost view and its controls are there at once
 
+#### Scenario: The host goes to the lobby
+- **WHEN** the room returns to the lobby while the replay plays
+- **THEN** the lobby shows and nothing of the round stays behind it
+
 #### Scenario: Reduced motion
 - **WHEN** a player with reduced motion is caught and the round goes on
 - **THEN** the ghost view opens at once
