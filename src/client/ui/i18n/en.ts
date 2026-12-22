@@ -143,7 +143,9 @@ export const en = {
   "hint.drop": "E Drop the cheese",
   "hint.takeFailed": "Missed. Try again",
   "hint.notAllowed": "Not now",
-  "hint.keysSeeker": "WASD move · mouse look · click net · Esc menu",
+  "hint.lookClick": "Click to look around with the mouse",
+  "hint.lookDrag": "Hold the mouse button and drag to look around",
+  "hint.keysSeeker": "WASD move · click net · Esc menu",
   "hint.keysHider": "WASD move · Space jump · Esc menu",
   "hint.keysGhost": "WASD fly · Space up · Shift down · Esc menu",
 

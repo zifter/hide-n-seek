@@ -18,7 +18,7 @@ const room = (phase: RoomView["phase"]): RoomView => ({
 });
 
 describe("HUD view", () => {
-  const base = { secondsLeft: 25, now: 0, nextSwingAt: 0, feed: [], touch: false, portrait: false };
+  const base = { secondsLeft: 25, now: 0, nextSwingAt: 0, feed: [], touch: false, portrait: false, mouseLook: "locked" as const };
   it("blacks out the cat while the mice hide", () => {
     const v = hudView({ ...base, room: room("hiding"), role: "seeker" });
     expect(v.backstage).toEqual({ seconds: 25 });
@@ -36,6 +36,14 @@ describe("HUD view", () => {
     expect(v.spectatorCard).toBe(true);
     expect(v.phase).toBe("Watching");
     expect(v.center).toBe("A 0 · B 0 · Pugovka 0");
+  });
+
+  it("starts the controls hint with how to look around until the view holds the mouse", () => {
+    const hint = (mouseLook: "locked" | "click" | "drag", touch = false) => hudView({ ...base, room: room("seeking"), role: "hider", mouseLook, touch }).hint;
+    expect(hint("click")).toMatch(/^Click to look around with the mouse · WASD/);
+    expect(hint("drag")).toMatch(/^Hold the mouse button and drag to look around · WASD/);
+    expect(hint("locked")).toMatch(/^WASD/);
+    expect(hint("click", true)).toBe("");
   });
 
   it("hides between rounds and asks phones to turn sideways", () => {

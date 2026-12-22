@@ -4,7 +4,7 @@ import { PALETTE } from "../shared/constants";
 import type { ClientMsg, JoinError, RoomView, SoloSettings } from "../shared/protocol";
 import { DEEP_LINK_PATH, normalizeRoomCode } from "../shared/roomCode";
 import { GameSession } from "./game/session";
-import type { InputSource } from "./input/input";
+import type { InputSource, MouseLook } from "./input/input";
 import type { TouchInput } from "./input/touch";
 import { createRoom, lookupRoom, type LookupResult } from "./net/api";
 import { storedToken } from "./net/socket";
@@ -27,6 +27,8 @@ export interface AppDeps {
   router: Router;
   root: HTMLElement;
   input: InputSource;
+  mouseLook(): MouseLook;
+  lockMouse(): void;
   settings: Settings;
   botsAvailable: boolean;
   touch: boolean;
@@ -270,6 +272,8 @@ export class App {
         world: this.d.world,
         root: this.sessionRoot,
         input: this.d.input,
+        mouseLook: () => this.d.mouseLook(),
+        lockMouse: () => this.d.lockMouse(),
         botsAvailable: this.d.botsAvailable,
         get touch() {
           return app.touchMode;
