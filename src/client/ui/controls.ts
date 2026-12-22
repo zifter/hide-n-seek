@@ -1,0 +1,30 @@
+// The controls of a role on this device: the role reveal and the rules in pause show the same ones.
+import { h } from "./dom";
+import { t, type MessageKey } from "./i18n";
+import { icon, type IconName } from "./icons";
+
+export type ControlRole = "seeker" | "hider" | "ghost";
+
+interface Control {
+  /** Key caps on desktop: a literal or a message key. */
+  key: string;
+  /** What to look for on a phone. */
+  icon: IconName;
+  label: MessageKey;
+  touchLabel?: MessageKey;
+}
+
+const MOVE: Control = { key: "WASD", icon: "stick", label: "rules.move", touchLabel: "rules.touchMove" };
+const LOOK: Control = { key: "key.mouse", icon: "look", label: "rules.look", touchLabel: "rules.touchLook" };
+const JUMP: Control = { key: "key.space", icon: "jump", label: "rules.jump" };
+
+const CONTROLS: Record<ControlRole, Control[]> = {
+  seeker: [MOVE, LOOK, { key: "key.lmb", icon: "net", label: "rules.net" }, JUMP],
+  hider: [MOVE, LOOK, JUMP],
+  ghost: [{ ...MOVE, label: "rules.fly" }, LOOK, { key: "key.space", icon: "up", label: "rules.up" }, { key: "Shift", icon: "down", label: "rules.down" }],
+};
+
+/** One element per control: the key or the touch icon, then what it does. */
+export function controlItems(role: ControlRole, touch: boolean, tag: "li" | "span"): HTMLElement[] {
+  return CONTROLS[role].map((c) => h(tag, {}, touch ? icon(c.icon) : h("kbd", { class: "key", text: c.key.startsWith("key.") ? t(c.key as MessageKey) : c.key }), h("span", { text: t((touch && c.touchLabel) || c.label) })));
+}

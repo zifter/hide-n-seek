@@ -375,3 +375,17 @@ describe("Astra check of the PR #36 blockers", () => {
       expect(e.out.filter((o) => "msg" in o && o.msg.t === "correct")).toHaveLength(0);
     });
 });
+
+describe("a restart that drops everyone (follow-up of #36)", () => {
+  it("counts the empty room's expiry from the restart, not from later wakes", () => {
+    const e = newRoom();
+    join(e, "c1", "A", 1, T0, { ticket: "ticket" });
+    const at = T0 + 60_000;
+    const r1 = RoomEngine.restore(e.serialize(), FLAT, at, new Set());
+    expect(r1.state.lastDisconnectAt).toBe(at);
+    const r2 = RoomEngine.restore(r1.serialize(), FLAT, at + 20_000, new Set());
+    expect(r2.state.lastDisconnectAt).toBe(at);
+    r2.advance(at + ROOM.graceMs);
+    expect(r2.state.emptyUntil).toBe(at + ROOM.emptyRoomExpiryMs);
+  });
+});

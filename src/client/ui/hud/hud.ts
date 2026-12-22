@@ -115,6 +115,7 @@ export class Hud {
     this.text(this.timer, v.timer.text);
     this.attr(this.timer, "data-tone", v.timer.tone);
     this.text(this.phase, v.phase);
+    this.attr(this.phase, "data-guide", String(v.guide));
     this.show(this.cheese, v.cheese !== null);
     if (v.cheese !== null) {
       this.attr(this.cheese, "aria-label", `${t("hud.cheeseLabel")}: ${v.cheese}/3`);

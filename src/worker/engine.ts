@@ -241,7 +241,13 @@ export class RoomEngine {
 
   // ---- Views ---------------------------------------------------------------------------------
 
-  view(): RoomView {
+  /** A late joiner of a round in progress: it learns nothing about single mice (spec realtime-sync). */
+  private restricted(p: Player): boolean {
+    return this.inRound() && (p.role === "spectator" || p.role === "none");
+  }
+
+  /** The room as everyone sees it; for a restricted spectator a caught mouse still reads as a hider. */
+  view(restricted = false): RoomView {
     const s = this.state;
     return {
       code: s.code,
@@ -259,7 +265,7 @@ export class RoomEngine {
           ...(p.botName ? { botName: p.botName } : {}),
           host: p.id === s.hostId,
           connected: p.bot || p.conn !== null,
-          role: p.role,
+          role: restricted && p.role === "ghost" ? "hider" : p.role,
           score: p.score,
         })),
       settings: { ...s.settings },
@@ -285,7 +291,14 @@ export class RoomEngine {
   }
 
   private sendRoom(now: number): void {
-    this.out.push({ to: "all", msg: { t: "room", now, room: this.view() } });
+    const watching = this.players.filter((p) => !p.bot && p.conn && this.restricted(p)).map((p) => p.conn!);
+    if (!watching.length) {
+      this.out.push({ to: "all", msg: { t: "room", now, room: this.view() } });
+      return;
+    }
+    const others = this.players.filter((p) => !p.bot && p.conn && !this.restricted(p)).map((p) => p.conn!);
+    if (others.length) this.out.push({ to: others, msg: { t: "room", now, room: this.view() } });
+    this.out.push({ to: watching, msg: { t: "room", now, room: this.view(true) } });
   }
 
   private notice(code: string, params?: Record<string, string | number>): void {
@@ -418,7 +431,7 @@ export class RoomEngine {
   }
 
   private welcome(p: Player, conn: string, now: number): void {
-    this.out.push({ to: [conn], msg: { t: "welcome", you: p.id, token: p.token, now, room: this.view(), states: this.statesFor(p) } });
+    this.out.push({ to: [conn], msg: { t: "welcome", you: p.id, token: p.token, now, room: this.view(this.restricted(p)), states: this.statesFor(p) } });
   }
 
   /** The connection closed. Only the player's current connection counts (stale ones are fenced). */
@@ -719,11 +732,9 @@ export class RoomEngine {
     const left = this.hidersInPlay().length;
     const ids = caught.map((h) => h.id);
     const pos = caught[0]!.pos;
-    // The catch position only to those who may see hiders; restricted spectators get none.
+    // Only to those who may see hiders; restricted spectators do not learn of it.
     const seeing = this.players.filter((x) => !x.bot && x.conn && x.role !== "spectator" && x.role !== "none").map((x) => x.conn!);
-    const blind = this.players.filter((x) => !x.bot && x.conn && (x.role === "spectator" || x.role === "none")).map((x) => x.conn!);
     if (seeing.length) this.out.push({ to: seeing, msg: { t: "catch", ids, by: p.id, left, pos } });
-    if (blind.length) this.out.push({ to: blind, msg: { t: "catch", ids, by: p.id, left } });
     this.sendRoom(at);
     this.checkEnd(at);
   }
@@ -1020,7 +1031,11 @@ export class RoomEngine {
       if (p.bot || p.left) continue;
       if (p.conn && !liveConns.has(p.conn)) {
         p.conn = null;
-        p.graceUntil = p.graceUntil ?? now + ROOM.graceMs;
+        if (p.graceUntil === null) {
+          // It drops now, with the restart: the empty room's expiry counts from here.
+          p.graceUntil = now + ROOM.graceMs;
+          s.lastDisconnectAt = now;
+        }
         e.dirty = true;
       }
       p.lastMoveAt = now;

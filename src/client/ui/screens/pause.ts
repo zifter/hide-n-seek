@@ -1,8 +1,8 @@
 // Pause (redesign-game-ui D4.20, interface v3): the round keeps running. Live timer, resume, settings, the
 // controls of the current role, and leaving with a confirmation.
-import { t, type MessageKey } from "../i18n";
+import { onLangChange, t, type MessageKey } from "../i18n";
+import { controlItems } from "../controls";
 import { clear, h } from "../dom";
-import { icon, type IconName } from "../icons";
 import { iconButton } from "./common";
 
 export type PauseRole = "seeker" | "hider" | "ghost" | "spectator" | "none";
@@ -19,13 +19,13 @@ export interface PauseHandlers {
   map?: string;
 }
 
-const CONTROLS: Record<"seeker" | "hider" | "ghost", [string, IconName, MessageKey][]> = {
-  seeker: [["WASD", "jump", "rules.move"], ["key.lmb", "net", "touch.net"], ["Space", "jump", "touch.jump"]],
-  hider: [["WASD", "jump", "rules.move"], ["Space", "jump", "touch.jump"]],
-  ghost: [["WASD", "ghost", "rules.fly"], ["Space", "up", "touch.up"], ["Shift", "down", "touch.down"]],
-};
+export interface PauseView {
+  /** Draws it again for a new role or language; the page that is open stays open. */
+  refresh(): void;
+  close(): void;
+}
 
-export function renderPause(root: HTMLElement, handlers: PauseHandlers): () => void {
+export function renderPause(root: HTMLElement, handlers: PauseHandlers): PauseView {
   let mode: "main" | "rules" | "confirm" = "main";
   const clock = () => {
     const s = handlers.secondsLeft();
@@ -38,10 +38,13 @@ export function renderPause(root: HTMLElement, handlers: PauseHandlers): () => v
     let body: Node[];
     if (mode === "rules") {
       const role = handlers.role();
-      const rows = role === "seeker" || role === "hider" || role === "ghost" ? CONTROLS[role] : [];
+      const playing = role === "seeker" || role === "hider" || role === "ghost" ? role : null;
+      const goal: MessageKey | null = playing === "seeker" ? "reveal.catGoal" : playing === "hider" ? "reveal.mouseGoal" : null;
       body = [
         h("h3", { text: t("pause.rules") }),
-        h("ul", { class: "rules" }, ...rows.map(([k, ic, label]) => h("li", {}, handlers.touch ? icon(ic) : h("kbd", { class: "key", text: k.startsWith("key.") ? t(k as MessageKey) : k }), h("span", { text: t(label) })))),
+        ...(goal ? [h("p", { text: t(goal) })] : []),
+        ...(playing ? [h("p", { class: "muted", text: t(`rules.tip.${playing}`) })] : []),
+        h("ul", { class: "rules" }, ...(playing ? controlItems(playing, handlers.touch, "li") : [])),
         h("button", { type: "button", class: "secondary big", onclick: () => ((mode = "main"), render()), text: t("join.back") }),
       ];
     } else if (mode === "confirm") {
@@ -66,7 +69,14 @@ export function renderPause(root: HTMLElement, handlers: PauseHandlers): () => v
     const el = root.querySelector(".pause-timer");
     if (el) el.textContent = clock();
   }, 1000);
-  return () => window.clearInterval(tick);
+  const offLang = onLangChange(render);
+  return {
+    refresh: render,
+    close: () => {
+      offLang();
+      window.clearInterval(tick);
+    },
+  };
 }
 
 /** Opens the leave confirmation directly (browser Back inside a room). */

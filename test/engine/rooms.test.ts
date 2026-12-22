@@ -309,6 +309,38 @@ describe("rounds (spec round-lifecycle)", () => {
     const d = join(e, "c4", "D", 4, T0 + 1000)!;
     expect(e.player(d)!.role).toBe("spectator");
   });
+
+  it("a late joiner cannot tell who was caught, before or after joining again", () => {
+    const { e, a } = three();
+    e.message(a, { t: "start" }, T0);
+    const t = T0 + ROUND.hidingMs;
+    e.advance(t);
+    join(e, "c4", "D", 4, t);
+    const cat = e.seeker()!;
+    const [caught, free] = e.hidersInPlay();
+    cat.pos = [7, 0, 8];
+    caught!.pos = [7, 0, 7.2];
+    free!.pos = [1, 0, 1];
+    drain(e);
+    e.startSwing(cat, Math.PI, t + 1000);
+    e.advance(t + 1000 + NET.windUpMs);
+    expect(caught!.role).toBe("ghost");
+    expect(e.state.phase).toBe("seeking");
+    const seen = sent(e, "c4");
+    expect(seen.some((m) => m.t === "catch")).toBe(false);
+    const rooms = seen.filter((m) => m.t === "room");
+    expect(rooms.length).toBeGreaterThan(0);
+    for (const m of rooms) expect(m.room.players.filter((p) => p.role === "hider")).toHaveLength(2);
+    // The players of the round do see it.
+    const others = sent(e, cat.conn!);
+    expect(others.some((m) => m.t === "catch")).toBe(true);
+    expect(others.filter((m) => m.t === "room").at(-1)!.room.players.find((p) => p.id === caught!.id)!.role).toBe("ghost");
+    drain(e);
+    join(e, "c5", "E", 5, t + 2000);
+    const w = sent(e, "c5").find((m) => m.t === "welcome")!;
+    expect(w.room.players.filter((p) => p.role === "hider")).toHaveLength(2);
+    expect(w.states.map((s) => s.id)).toEqual([cat.id]);
+  });
 });
 
 describe("visibility (spec realtime-sync)", () => {

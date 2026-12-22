@@ -25,6 +25,8 @@ export interface HudView {
   feed: string[];
   timer: { text: string; tone: "plain" | "warn" };
   phase: string;
+  /** The phase line tells a newcomer what to do: it is drawn to be read. */
+  guide: boolean;
   cheese: number | null;
   mice: { left: number; total: number } | null;
   coins: string | null;
@@ -51,6 +53,8 @@ export interface HudInput {
   portrait: boolean;
   /** How the desktop mouse turns the view now. */
   mouseLook: MouseLook;
+  /** One of the first rounds on this device: the line under the timer says what to do. */
+  newcomer?: boolean;
 }
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
@@ -63,6 +67,7 @@ export function hudView(i: HudInput): HudView {
   const spectator = role === "spectator" || role === "none";
   const phaseKey: MessageKey =
     spectator ? "hud.role.spectator" : role === "ghost" ? "hud.phase.ghost" : room.phase === "hiding" ? (role === "seeker" ? "hud.phase.hide.seeker" : "hud.phase.hide.hider") : role === "seeker" ? "hud.phase.seek.seeker" : "hud.phase.seek.hider";
+  const firstKey: MessageKey | null = !i.newcomer ? null : role === "hider" ? (room.phase === "hiding" ? "hud.first.hide" : "hud.first.still") : role === "seeker" && room.phase === "seeking" ? "hud.first.seek" : null;
   const actions: HudAction[] = [];
   if (role === "seeker" && room.phase === "seeking" && !i.touch) {
     const cd = Math.max(0, i.nextSwingAt - i.now);
@@ -77,7 +82,8 @@ export function hudView(i: HudInput): HudView {
     role,
     feed: i.feed,
     timer: { text: clock(i.secondsLeft), tone: i.secondsLeft <= (room.phase === "seeking" ? 10 : 5) ? "warn" : "plain" },
-    phase: t(phaseKey),
+    phase: t(firstKey ?? phaseKey),
+    guide: firstKey !== null,
     cheese: null,
     // A late joiner watches the cat and the timer only (spec realtime-sync, restricted spectator).
     mice: inRound && !spectator ? { left, total: hiders.length } : null,
