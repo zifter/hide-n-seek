@@ -107,7 +107,8 @@ def step_stool(low):
     """Two flat steps, 0.4 m each, closed underneath."""
     m = kit.Mesh(low)
     for y, z0, z1 in ((0.4, 0.0, 0.25), (0.8, -0.25, 0.0)):
-        m.box("oak", (0, y - 0.018, (z0 + z1) / 2 + 0.003), (0.5, 0.036, z1 - z0 + 0.008), 0.007, 0, 0xD2A468)
+        a = z0 - 0.014 if y < 0.8 else z0 - 0.001  # the lower tread runs in under the riser behind it
+        m.box("oak", (0, y - 0.018, (a + z1 + 0.007) / 2), (0.5, 0.036, z1 + 0.007 - a), 0.007, 0, 0xD2A468)
         with m.at((0, y - 0.4, z1 - 0.01)):
             panelled(m, "paint", 0.47, 0.364, [(-0.18, 0.18, 0.05, 0.315)], CREAM, YELLOW_FIELD, 0.01)
         for s in (-1, 1):
