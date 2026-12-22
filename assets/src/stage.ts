@@ -18,6 +18,11 @@ import { build } from "./export";
 async function main() {
   const cat = new URLSearchParams(location.search).get("asset") === "cat",
     id = cat ? "cat" : "mouse";
+  const tricks = ["transform", "revert", "carry", "carryIdle"];
+  if (!cat) {
+    for (const name of tricks)
+      document.querySelector("select")!.add(new Option(name, name));
+  }
   const canvas = document.querySelector("canvas")!,
     engine = new Engine(canvas, true, { preserveDrawingBuffer: true });
   const blob = await build(engine, cat);
@@ -94,28 +99,24 @@ async function main() {
           ? cat
             ? "catch"
             : "caught"
-          : ["run", "walk", "jump"].includes(view)
+          : ["run", "walk", "jump", ...tricks].includes(view)
             ? view
             : "idle"),
     )!;
     group.start(false);
     group.pause();
-    group.goToFrame(
-      group.to *
-        (action
-          ? cat
-            ? 0.48
-            : 0.146
-          : run
-            ? 0.46
-            : view === "jump"
-              ? 0.5
-              : view === "walk"
-                ? 0.09
-                : view === "idle"
-                  ? 0.25
-                  : 0),
-    );
+    const phase: Record<string, number> = {
+      action: cat ? 0.48 : 0.146,
+      run: 0.46,
+      jump: 0.5,
+      walk: 0.09,
+      idle: 0.25,
+      transform: 0.61,
+      revert: 0.73,
+      carry: 0.42,
+      carryIdle: 0.5,
+    };
+    group.goToFrame(group.to * (phase[view] ?? 0));
     const yaw =
       view === "front"
         ? 0

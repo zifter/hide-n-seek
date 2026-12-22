@@ -33,7 +33,11 @@ def performance(cat, name, duration):
         key(bone, frame, (x*unit, y*unit, z*unit), "translation")
 
     # Preserve the gameplay timing of windup, contact and recovery.
-    if name == "catch":
+    changing = name in ("transform", "revert")
+    carrying = name in ("carry", "carryIdle")
+    if changing:
+        poses = [0, 1.5, 3, 5, 7, duration]
+    elif name == "catch":
         poses = [0, 3, 4.5, 6, 8.25, 10, 12, 14, 17, 19.5, 22, duration]
     elif name == "caught":
         poses = [0, 2, 4, 7, 10, 13, 16, 18, 21, duration]
@@ -44,7 +48,42 @@ def performance(cat, name, duration):
         t = tau*f
         w, c = sin(t), cos(t)
         arc = sin(pi*f)
-        if name == "idle":
+        if changing:
+            # Turn into the puff, or spring out of it and settle on both feet.
+            scale = ([1, 1.04, .98, .76, .38, .045] if name == "transform"
+                     else [.045, .38, .79, 1.07, .97, 1])[i]
+            fold = 1-scale
+            spin = (f if name == "transform" else f-1)*pi*1.35
+            move("pose", 0, 96*arc)
+            key("pose", frame, (scale,scale,scale), "scale")
+            turn("pose", 0, spin, .17*arc)
+            turn("torso", -.46*arc, .12*arc)
+            turn("head", .19*arc, -.29*arc)
+            for s in (-1,1):
+                turn(f"arm{s}", .62*arc, 0, s*(1.71*arc-.18*fold))
+                turn(f"leg{s}", (.42+s*.39)*arc)
+                turn(f"shin{s}", -.63*arc)
+                turn(f"ear{s}", .13*arc, 0, -s*.72*fold)
+        elif carrying:
+            # The gameplay mesh floats above the ears. Keep hands visible
+            # outside their silhouette and brace the shoulders under the load.
+            moving = name == "carry"
+            stride = .53*c if moving else 0
+            move("pose", 7*w, -262*(1-cos(stride))+(42*c**6 if moving else 0))
+            move("torso", 0, 330+6*(1-cos(2*t)))
+            turn("torso", -.075, .045*w, .056*w)
+            turn("head", .31+.038*sin(2*t), -.1*w, -.065*w)
+            for s in (-1,1):
+                knee = .74*max(0,-s*w) if moving else 0
+                turn(f"leg{s}", s*stride+.39*knee)
+                turn(f"shin{s}", -knee)
+                turn(f"foot{s}", -s*stride+.61*knee)
+                move(f"arm{s}", s*178, 273+4*w, -11)
+                turn(f"arm{s}", .08, -.04*s, s*(2.26+.055*sin(2*t)))
+                turn(f"forearm{s}", -.18, 0, .71*s)
+                turn(f"ear{s}", .11*w, 0, -.19*s)
+                turn(f"brow{s}", 0, 0, -.24*s)
+        elif name == "idle":
             breath = (1-c)/2
             glance = (.18 if cat else .28)*w**3
             move("torso", 4*w, 330+10*breath)
@@ -131,7 +170,9 @@ def performance(cat, name, duration):
         for s in (-1,1):
             for frame, amount in [(0,1),(duration*.68-2,1),(duration*.68,.075),(duration*.68+2,1),(duration,1)]:
                 key(f"eye{s}",frame,(1,amount,1),"scale")
-    samples = sorted(frames.union(i*duration/32 for i in range(33)))
+    # Keep authored keys and add in-betweens where the fastest arcs need them.
+    steps = 12 if changing else 16 if carrying or name in ("idle", "walk") else 32
+    samples = sorted(frames.union(i*duration/steps for i in range(steps+1)))
     result = {}
     for channel, axes in tracks.items():
         values = []
@@ -153,4 +194,6 @@ for cat in (False, True):
     durations = dict(idle=90 if cat else 72, walk=24 if cat else 18,
                      run=14 if cat else 10, jump=20 if cat else 17)
     durations["catch" if cat else "caught"] = 24.9 if cat else 24
+    if not cat:
+        durations.update(transform=9, revert=9, carry=15, carryIdle=60)
     print("CLIPS " + json.dumps([performance(cat, k, v) for k,v in durations.items()]))
