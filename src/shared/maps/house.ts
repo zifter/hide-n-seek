@@ -688,7 +688,7 @@ export function houseWith(wings: readonly Wing[]): MapDef {
     windows: here(WINDOWS).flatMap(({ x, y }) => panes(x, y)),
     rooms: here(ROOMS.map((r) => ({ ...r, room: r.id }))).map(({ id: rid, min, max }) => ({ id: rid, min, max })),
     // On the gallery when the upper floor is open: between the floors, so that neither is out of its way.
-    catSpawn: open.has("landing") ? { pos: [11.4, U, 10.8], yaw: 0 } : { pos: [12.4, G, 11.6], yaw: -Math.PI / 2 },
+    catSpawn: open.has("landing") ? { pos: [11.4, U, 10.8], yaw: -Math.PI / 2 } : { pos: [12.4, G, 11.6], yaw: -Math.PI / 2 },
     mouseSpawns: here(MOUSE_SPAWNS).map((s) => s.pos),
     hidingSpots: here(HOUSE_SPOTS),
     cheeseSpots: here(HOUSE_CHEESE),
