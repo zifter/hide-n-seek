@@ -5,7 +5,7 @@ The pantry still stands in grey boxes.
 ## What Changes
 
 - The yellow cheese safe with round holes in its doors, the landmark of the room.
-- Shelves, flour sacks, crate and step stool, all on the shared materials.
+- Shelves, flour sacks and step stool, all on the shared materials.
 
 ## Capabilities
 

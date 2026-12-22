@@ -49,6 +49,15 @@ npm --prefix assets run house -- furniture/armchair --out /tmp/x --view 30,20,2 
 
 - `materials.py` makes the maps and `materials.json` (tile size and average look). A new material is a function that calls `save()` with periodic arrays. Add it to `manifest.json` as well. Wool, linen, paint and enamel are near white and take their colour from the tint.
 - `kit.py` is the modelling and export module; its header explains the frame, the units and the tint. Every surface says which way is out, because the game culls back faces.
-- Each material in a model is a draw call: use two, at most three.
+- Each material in a model is a draw call: use two, at most three. A glow counts on top.
 - Texture scale: cloth about 4000 px/m, the rest about 1000 px/m. `u` runs along the wood grain.
 - Vertex colour is tint times baked occlusion, with three components. With four the importer draws the mesh as transparent.
+- `kit.export(..., glow=...)` gives one material its own light: an emissive map over black, for fire. Nothing else may carry a texture.
+
+### Boiler room and cellar
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P assets/blender/cellar.py -- [boiler coal-bin ...]
+```
+
+`cellar.py` holds one function per piece, to the boxes in [HOUSE.md](../HOUSE.md). `house_kit.py` is what they are modelled with: grids, turned and swept shapes, boards and bars with worn edges, in metres with z up. Each function runs twice, for LOD0 and LOD1; `m.pick(high, low)` chooses. `npm test` measures every vertex against the collision boxes.

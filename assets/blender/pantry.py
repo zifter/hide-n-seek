@@ -103,35 +103,6 @@ def flour_sacks(low):
     return m
 
 
-def crate(low):
-    """A slatted box with a flat, solid lid."""
-    m = kit.Mesh(low)
-    r = 0.28
-    for sx in (-1, 1):
-        for sz in (-1, 1):
-            m.box("oak", (sx * (r - 0.0315), 0.195, sz * (r - 0.0315)), (0.045, 0.39, 0.045), 0.004, 1, 0x9A6E3C)
-    tints = (0xC79458, 0xB9854A, 0xD0A066)
-    for i in range(3):
-        y = 0.066 + i * 0.128
-        for s in (-1, 1):
-            m.box("oak", (s * (r - 0.0045), y, 0), (0.013, 0.108, 0.552), 0.003, 2, tints[(i + s) % 3])
-            m.box("oak", (0, y, s * (r - 0.0045)), (0.535, 0.108, 0.013), 0.003, 0, tints[(i + s + 1) % 3])
-    for k in range(4):
-        with m.at(yaw=k * PI / 2):
-            with m.at((0, 0, r - 0.014)):
-                flat(m, "oak", -r + 0.03, r - 0.03, 0.005, 0.39, 0, 0, 0x3A2817)
-            if not low:
-                for x in (-0.247, 0.247):
-                    for y in (0.066, 0.194, 0.322):
-                        for dy in (-0.028, 0.028):
-                            m.lathe("iron", (x, y + dy, r + 0.0018), [(0, 0.0055), (0.0018, 0.004), (0.0022, 0)], 6, 2)
-    for i in range(4):
-        m.box("oak", (0, 0.405, -0.21 + i * 0.14), (0.56, 0.03, 0.1375), 0.005, 0, tints[i % 3])
-    if low:
-        m.box("iron", (0, 0.2, r + 0.0025), (0.02, 0.02, 0.002), 0, 0)
-    return m
-
-
 def step_stool(low):
     """Two flat steps, 0.4 m each, closed underneath."""
     m = kit.Mesh(low)
@@ -149,7 +120,7 @@ def step_stool(low):
     return m
 
 
-MODELS = {"pantry-shelves": pantry_shelves, "cheese-safe": cheese_safe, "flour-sacks": flour_sacks, "crate": crate, "step-stool": step_stool}
+MODELS = {"pantry-shelves": pantry_shelves, "cheese-safe": cheese_safe, "flour-sacks": flour_sacks, "step-stool": step_stool}
 
 if __name__ == "__main__":
     asked = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []

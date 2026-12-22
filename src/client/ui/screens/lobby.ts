@@ -70,8 +70,8 @@ export function renderLobby(root: HTMLElement, room: RoomView, selfId: string, b
           reason ? h("p", { class: "caption", id: "lobby-reason", text: reason }) : null,
           isHost && botsAvailable && players < ROOM.recommendedPlayers ? h("p", { class: "caption", text: t("bots.offer") }) : null,
           isHost
-            ? h("button", { type: "button", class: "primary big block", disabled: !canStart, onclick: handlers.start, "aria-describedby": reason ? "lobby-reason" : undefined, text: t("lobby.start") })
-            : h("p", { class: "wait", role: "status", text: t("lobby.waitHost") }),
+            ? h("button", { type: "button", class: "primary big block", disabled: !canStart || room.starting, onclick: handlers.start, "aria-describedby": reason ? "lobby-reason" : undefined, text: t(room.starting ? "lobby.art" : "lobby.start") })
+            : h("p", { class: "wait", role: "status", text: t(room.starting ? "lobby.art" : "lobby.waitHost") }),
         ),
       ),
     ),
