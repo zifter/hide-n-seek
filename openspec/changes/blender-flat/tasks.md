@@ -1,4 +1,4 @@
 - [x] 1.1 Model and bake the armchair, validate both LODs and capture the three studio views.
 - [x] 1.2 Review the living room in game.
 - [x] 1.3 Rebuild the kitchen, hall and room kit and check added placements.
-- [ ] 1.4 Refine and verify the character clips.
+- [x] 1.4 Refine and verify the character clips.
