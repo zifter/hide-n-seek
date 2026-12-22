@@ -315,6 +315,10 @@ export class TouchInput implements InputSource {
     this.triedFullscreen = false;
   }
 
+  dropPresses(): void {
+    this.jump = this.action = this.mask = false;
+  }
+
   reset(): void {
     this.fingers.clear();
     this.held.clear();

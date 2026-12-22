@@ -26,6 +26,8 @@ export interface InputSource {
   read(): InputState;
   /** Forgets held keys and pending presses (phase or role changes, pause). */
   reset(): void;
+  /** Forgets clicks and presses that have not acted yet, one still held down too; held movement and looking go on. */
+  dropPresses(): void;
   dispose(): void;
 }
 
@@ -170,6 +172,12 @@ export class DesktopInput implements InputSource {
     return s;
   }
 
+  dropPresses(): void {
+    this.jump = this.action = this.mask = false;
+    // A button that is down now goes on turning the view, but its release is no click.
+    if (this.drag) this.drag.travel = Infinity;
+  }
+
   reset(): void {
     this.keys.clear();
     this.drag = null;
@@ -203,6 +211,9 @@ export class MergedInput implements InputSource {
     const len = Math.hypot(out.moveX, out.moveZ);
     if (len > 1) (out.moveX /= len), (out.moveZ /= len);
     return out;
+  }
+  dropPresses(): void {
+    for (const s of this.sources) s.dropPresses();
   }
   reset(): void {
     for (const s of this.sources) s.reset();

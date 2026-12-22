@@ -389,3 +389,20 @@ describe("a restart that drops everyone (follow-up of #36)", () => {
     expect(r2.state.emptyUntil).toBe(at + ROOM.emptyRoomExpiryMs);
   });
 });
+
+describe("ghosts stay inside the house", () => {
+  it("the server keeps one off the outer shell without pulling its player back", () => {
+    const { e, t } = seeking();
+    const g = e.hidersInPlay()[0]!;
+    g.role = "ghost";
+    g.pos = [3, 0.5, 3];
+    g.lastMoveAt = t;
+    e.out = [];
+    e.message(g.id, { t: "move", pos: [3, 0, 3], yaw: 0, air: true }, t + 200);
+    expect(g.pos).toEqual([3, BODY.ghostRadius, 3]);
+    expect(e.out.some((o) => "msg" in o && o.msg.t === "correct")).toBe(false);
+    // Outside the map is still refused.
+    e.message(g.id, { t: "move", pos: [3, -0.2, 3], yaw: 0, air: true }, t + 400);
+    expect(e.out.some((o) => "msg" in o && o.msg.t === "correct")).toBe(true);
+  });
+});

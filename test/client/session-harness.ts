@@ -56,7 +56,7 @@ export function startSession(over: Partial<SessionContext> = {}): Harness {
     stage: { scene, camera, engine: scene.getEngine() } as unknown as SessionContext["stage"],
     world: { map: FLAT, lighting: nothing, props: createPropModels(scene, FLAT, { assets: {} }) } as unknown as SessionContext["world"],
     root,
-    input: { read: () => emptyInput(), reset: () => undefined, dispose: () => undefined } as unknown as SessionContext["input"],
+    input: { read: () => emptyInput(), dropPresses: () => undefined, reset: () => undefined, dispose: () => undefined } as unknown as SessionContext["input"],
     mouseLook: () => "locked",
     lockMouse: () => undefined,
     cue: (name) => void cues.push(name),

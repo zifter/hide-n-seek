@@ -193,16 +193,16 @@ export function simulate(body: Body, input: WalkInput, seconds: number, map: Col
   return b;
 }
 
-/**
- * Ghost free flight: passes through geometry, clamped to the ghost speed and to a little inside the
- * map bounds. These are the outer shell itself: an eye on it would look out of the house.
- */
+/** The nearest place for a ghost: a little inside the bounds. These are the outer shell itself: an eye on it would look out of the house. */
+export function insideForGhost(pos: Vec3, { min, max }: Collision["bounds"]): Vec3 {
+  const r = BODY.ghostRadius;
+  return pos.map((v, i) => Math.max(min[i]! + r, Math.min(max[i]! - r, v))) as Vec3;
+}
+
+/** Ghost free flight: passes through geometry, clamped to the ghost speed and the inside of the map. */
 export function stepGhost(pos: Vec3, vel: Vec3, dt: number, map: Collision): Vec3 {
   const speed = Math.hypot(vel[0], vel[1], vel[2]);
   const k = speed > MOVE.ghostSpeed ? MOVE.ghostSpeed / speed : 1;
   const p: Vec3 = [pos[0] + vel[0] * k * dt, pos[1] + vel[1] * k * dt, pos[2] + vel[2] * k * dt];
-  const { min, max } = map.bounds;
-  const r = BODY.ghostRadius;
-  for (let i = 0; i < 3; i++) p[i] = Math.max(min[i]! + r, Math.min(max[i]! - r, p[i]!));
-  return p;
+  return insideForGhost(p, map.bounds);
 }

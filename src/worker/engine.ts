@@ -8,7 +8,7 @@ import type { Collision, Vec3 } from "../shared/geom";
 import { dedupeName, isValidColor, sanitizeName } from "../shared/identity";
 import type { MapDef } from "../shared/maps/types";
 import { swingCatches, swingCatchesBox, survivalPoints } from "../shared/net-check";
-import { bodyBlocked, step, supportBelow, type Body } from "../shared/physics";
+import { bodyBlocked, insideForGhost, step, supportBelow, type Body } from "../shared/physics";
 import type { ClientMsg, MaskError, Outcome, Phase, PlayerState, PlayerView, ResultLine, Results, Role, RoomSettings, RoomView, ServerMsg, SoloSettings } from "../shared/protocol";
 import { CLOSE } from "../shared/protocol";
 
@@ -646,6 +646,8 @@ export class RoomEngine {
     let refill: number;
     let cost: number;
     if (p.role === "ghost") {
+      // Never on the shell of the house. Kept inside, not refused: one caught beside a wall starts there.
+      if (inBounds) pos = insideForGhost(pos, b);
       const cap = MOVE.ghostSpeed * (MOVE.maxCreditMs / 1000) + MOVE.tolerance;
       refill = Math.min(cap, p.budget + MOVE.ghostSpeed * elapsed);
       cost = Math.hypot(pos[0] - from[0], pos[1] - from[1], pos[2] - from[2]);
