@@ -93,6 +93,74 @@
     "flat/washer": {
       "file": "furniture/washer.glb",
       "lodDistance": 6
+    },
+    "flat/book": {
+      "file": "prop/book.glb",
+      "lodDistance": 4
+    },
+    "flat/vase": {
+      "file": "prop/vase.glb",
+      "lodDistance": 4
+    },
+    "flat/pillow": {
+      "file": "prop/pillow.glb",
+      "lodDistance": 4
+    },
+    "flat/lamp": {
+      "file": "prop/lamp.glb",
+      "lodDistance": 4
+    },
+    "flat/picture": {
+      "file": "prop/picture.glb",
+      "lodDistance": 4
+    },
+    "flat/cactus": {
+      "file": "prop/cactus.glb",
+      "lodDistance": 4
+    },
+    "flat/mug": {
+      "file": "prop/mug.glb",
+      "lodDistance": 4
+    },
+    "flat/teapot": {
+      "file": "prop/teapot.glb",
+      "lodDistance": 4
+    },
+    "flat/bowl": {
+      "file": "prop/bowl.glb",
+      "lodDistance": 4
+    },
+    "flat/apple": {
+      "file": "prop/apple.glb",
+      "lodDistance": 4
+    },
+    "flat/pear": {
+      "file": "prop/pear.glb",
+      "lodDistance": 4
+    },
+    "flat/jar": {
+      "file": "prop/jar.glb",
+      "lodDistance": 4
+    },
+    "flat/bottle": {
+      "file": "prop/bottle.glb",
+      "lodDistance": 4
+    },
+    "flat/basket": {
+      "file": "prop/basket.glb",
+      "lodDistance": 4
+    },
+    "flat/clock": {
+      "file": "prop/clock.glb",
+      "lodDistance": 4
+    },
+    "flat/radio": {
+      "file": "prop/radio.glb",
+      "lodDistance": 4
+    },
+    "flat/slipper": {
+      "file": "prop/slipper.glb",
+      "lodDistance": 4
     }
   }
 }

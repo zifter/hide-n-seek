@@ -228,7 +228,7 @@ export function prop(m: Kit, id: string) {
       if (lo) box(leaf, 0.019, 0.156, 0.114, 0.028, 0.012, 0.003, 0, 0.45);
       break;
     case "teapot":
-      ball(milk, 0, 0.124, 0, 0.144, 0.122, 18);
+      ball(milk, 0, 0.124, 0, 0.144, 0.122, 24);
       cyl(sea, 0, 0.231, 0, 0.088, 0.028, 16);
       ball(brass, 0, 0.262, 0, 0.025, 0.024, 10);
       m.arc(sea, 0.104, 0.128, 0, 0.089, 0.015, Math.PI, 14);
