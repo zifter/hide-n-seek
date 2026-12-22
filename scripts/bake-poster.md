@@ -1,7 +1,7 @@
 # The picture behind the first screen
 
 `public/assets/env/room-still.webp` is a screenshot of our own game. Make it again when the living
-room changes: run `npm run dev`, open the title screen in a window of 1600x720 at pixel ratio 1 with
+room changes: run `npm run dev`, open the title screen in a window of 1792x640 (as wide as the widest phones) at pixel ratio 1 with
 High graphics and reduced motion (no dust), wait for the room, and run this in the console within the
 first look (the camera is put back to its first moment):
 
