@@ -15,6 +15,9 @@ const WS_PATH = /^\/ws\/([A-Za-z]{4})$/;
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
 
+/** A 404 may be a file of a build that is still being rolled out: nobody may keep the answer. */
+const notFound = () => new Response("Not found", { status: 404, headers: { "Cache-Control": "no-store" } });
+
 /** Creates a room (spec game-hosting): `{ solo? }` in, `{ code, hostTicket }` out. */
 async function createRoom(request: Request, env: Env): Promise<Response> {
   let body: unknown = null;
@@ -72,7 +75,7 @@ export default {
       if (!originAllowed(request, env)) return new Response("Forbidden", { status: 403 });
       if (request.headers.get("Upgrade") !== "websocket") return new Response("Expected WebSocket", { status: 426 });
       const code = normalizeRoomCode(ws[1]!);
-      if (!code) return new Response("Not found", { status: 404 });
+      if (!code) return notFound();
       return env.ROOMS.get(env.ROOMS.idFromName(code)).fetch(request);
     }
 
@@ -83,6 +86,6 @@ export default {
       headers.set("Cache-Control", "no-cache");
       return new Response(res.body, { status: res.status, headers });
     }
-    return new Response("Not found", { status: 404 });
+    return notFound();
   },
 } satisfies ExportedHandler<Env>;

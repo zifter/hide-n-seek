@@ -19,10 +19,31 @@ export interface Manifest {
   assets: Record<string, AssetEntry>;
 }
 
+/** Waits before asking again for a file that failed: a deploy may still be rolling it out. */
+const RETRY_MS = [1000, 2000, 4000, 8000];
+
+/** `fetch` that asks again after a network error or an error status; throws after the last try or on abort. */
+export async function fetchPatiently(url: string, init: RequestInit = {}, waits: readonly number[] = RETRY_MS): Promise<Response> {
+  for (let i = 0; ; i++) {
+    let error: unknown;
+    try {
+      const res = await fetch(url, init);
+      if (res.ok) return res;
+      error = new Error(`HTTP ${res.status}`);
+    } catch (e) {
+      error = e;
+    }
+    if (i >= waits.length || init.signal?.aborted) throw error;
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, waits[i]);
+      init.signal?.addEventListener("abort", () => resolve(), { once: true });
+    });
+  }
+}
+
 export async function loadManifest(url = "/assets/manifest.json"): Promise<Manifest> {
   try {
-    const res = await fetch(url, { cache: "no-cache" });
-    if (!res.ok) return { assets: {} };
+    const res = await fetchPatiently(url, { cache: "no-cache" });
     const m = (await res.json()) as Partial<Manifest>;
     return { assets: m.assets && typeof m.assets === "object" ? m.assets : {} };
   } catch {
@@ -33,10 +54,7 @@ export async function loadManifest(url = "/assets/manifest.json"): Promise<Manif
 /** Downloads one asset file; null if it failed (the placeholder stays). */
 export async function fetchAsset(file: string, priority: RequestPriority = "auto"): Promise<Uint8Array | null> {
   try {
-    const res = await fetch(`/assets/${file}`, { priority });
-    if (res.ok) return new Uint8Array(await res.arrayBuffer());
-    console.warn(`asset ${file}: HTTP ${res.status}`);
-    return null;
+    return new Uint8Array(await (await fetchPatiently(`/assets/${file}`, { priority })).arrayBuffer());
   } catch (e) {
     console.warn(`asset ${file} failed to download`, e);
     return null;

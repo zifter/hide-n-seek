@@ -7,6 +7,7 @@ import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import { VertexBuffer } from "@babylonjs/core/Buffers/buffer";
 import type { Scene } from "@babylonjs/core/scene";
 import { shareAmbientWithLightmap } from "./ambient-shade";
+import { fetchAsset } from "./assets";
 
 /** Files store half of the multiplier, so a bake can also brighten up to twice. */
 export const LIGHTMAP_RANGE = 2;
@@ -15,9 +16,14 @@ export const LIGHTMAP_RANGE = 2;
 const TIMEOUT_MS = 10_000;
 
 /** Loads a lightmap; null if it fails or stalls (the asset is then drawn without it). */
-export function loadLightmap(scene: Scene, file: string): Promise<Texture | null> {
+export async function loadLightmap(scene: Scene, file: string): Promise<Texture | null> {
   // WebGL1 cannot decode sRGB with mipmaps: the bake would come out too bright.
-  if (scene.getEngine().version < 2) return Promise.resolve(null);
+  if (scene.getEngine().version < 2) return null;
+  const late = new Promise<null>((resolve) => setTimeout(() => resolve(null), TIMEOUT_MS));
+  const bytes = await Promise.race([fetchAsset(file, "high"), late]);
+  if (!bytes) return null;
+  // Kept as long as the texture: Babylon reads it again when a lost WebGL context comes back.
+  const url = URL.createObjectURL(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: "image/webp" }));
   return new Promise((resolve) => {
     const giveUp = (reason?: string) => {
       clearTimeout(timer);
@@ -26,7 +32,7 @@ export function loadLightmap(scene: Scene, file: string): Promise<Texture | null
       resolve(null);
     };
     const timer = setTimeout(() => giveUp("timeout"), TIMEOUT_MS);
-    const texture: Texture = new Texture(`/assets/${file}`, scene, {
+    const texture: Texture = new Texture(url, scene, {
       invertY: false,
       samplingMode: Texture.TRILINEAR_SAMPLINGMODE,
       // Stored sRGB-encoded against banding; the GPU decodes it before filtering.
@@ -37,6 +43,7 @@ export function loadLightmap(scene: Scene, file: string): Promise<Texture | null
       },
       onError: giveUp,
     });
+    texture.onDisposeObservable.addOnce(() => URL.revokeObjectURL(url));
     texture.coordinatesIndex = 1;
     texture.level = LIGHTMAP_RANGE;
     texture.wrapU = texture.wrapV = Texture.CLAMP_ADDRESSMODE;

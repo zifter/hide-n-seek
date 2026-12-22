@@ -6,6 +6,7 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Scene } from "@babylonjs/core/scene";
 import { FLAT } from "../../src/shared/maps/flat";
 import type { ClientMsg, ServerMsg } from "../../src/shared/protocol";
+import { loadCharacter } from "../../src/client/scene/characters";
 import { GameSession, type SessionContext } from "../../src/client/game/session";
 import { createPropModels } from "../../src/client/scene/disguise";
 import { emptyInput } from "../../src/client/input/input";
@@ -45,6 +46,8 @@ export function startSession(over: Partial<SessionContext> = {}): Harness {
   (globalThis as { WebSocket: unknown }).WebSocket = FakeSocket;
   const scene = new Scene(new NullEngine());
   const camera = new FreeCamera("camera", Vector3.Zero(), scene);
+  // No server to download the characters from: the plain stand-ins stay.
+  for (const kind of ["mouse", "cat"] as const) void loadCharacter(scene, kind, new Uint8Array());
   const cues: string[] = [];
   const root = document.createElement("div");
   document.body.append(root);
