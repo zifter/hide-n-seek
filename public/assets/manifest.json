@@ -235,6 +235,26 @@
     "house/pot-stack": {
       "file": "furniture/pot-stack.glb",
       "lodDistance": 6
+    },
+    "house/pantry-shelves": {
+      "file": "furniture/pantry-shelves.glb",
+      "lodDistance": 6
+    },
+    "house/cheese-safe": {
+      "file": "furniture/cheese-safe.glb",
+      "lodDistance": 6
+    },
+    "house/flour-sacks": {
+      "file": "furniture/flour-sacks.glb",
+      "lodDistance": 6
+    },
+    "house/crate": {
+      "file": "furniture/crate.glb",
+      "lodDistance": 6
+    },
+    "house/step-stool": {
+      "file": "furniture/step-stool.glb",
+      "lodDistance": 6
     }
   },
   "materials": {
