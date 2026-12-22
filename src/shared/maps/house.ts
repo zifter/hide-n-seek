@@ -1,20 +1,23 @@
 // «Дом», the house (nooks-house-level): the flat grown into a connected house on four floors for
-// mice of 0.36 m and a cat of 1 m. One layout; shut doors decide which wings a round uses.
+// mice of 0.36 m and a cat of 1 m. One layout; every round opens some of its rooms and locks the
+// doors to the rest (house-variants.ts).
 //
-//   core    living, kitchen, hall (y 0), stair hall with its gallery (y 0 and 2.88)
-//   garden  winter garden with its balcony
-//   pantry  pantry; cellar adds the boiler room and the vault (y -2.88)
-//   upper   landing, library, bedroom, nursery, bathroom (y 2.88); attic adds the attic (y 5.76)
+//   cellar  boiler room, vault (y -2.88)
+//   ground  living, kitchen, hall, winter garden with its balcony, pantry, stair hall with its gallery (y 0)
+//   upper   landing, library, bedroom, nursery, bathroom (y 2.88)
+//   attic   (y 5.76)
 //
 // x runs east, z north, as in the flat; the flat's rooms keep their place and most of their
 // furniture. Links between waypoints are generated (house-links.ts): `npm run house:links`.
 import { tableBoxes, type LocalBox } from "./build";
 import type { Vec3 } from "../geom";
-import { door, hole, HOUSE, HouseBuilder, raised, sheet, shelves, lowShelves, shelvesBacked, SLAB, steps, STOREY, treads, type Opening, type Rect } from "./house-kit";
+import { door, hole, HOUSE, HouseBuilder, raised, sheet, shelves, lowShelves, shelvesBacked, SLAB, steps, STOREY, treads, tube, WALL_T, type Opening, type Rect } from "./house-kit";
 import { HOUSE_LINKS } from "./house-links";
+import { HOUSE_VARIANTS, type HouseSize, type HouseVariant } from "./house-variants";
+import { findPath, pathLength } from "../nav";
 import type { HidingSpot, MapDef, MapRoom, RoomId, Spot, Waypoint, WaypointLink } from "./types";
 
-export type HouseSize = "S" | "M" | "L";
+export type { HouseSize } from "./house-variants";
 
 /** The size for the players in the round (seeker included). */
 export function houseSizeFor(players: number): HouseSize {
@@ -23,19 +26,6 @@ export function houseSizeFor(players: number): HouseSize {
 
 /** Search time by size, in ms (the owner's rule for the house). */
 export const HOUSE_SEEKING_MS: Record<HouseSize, number> = { S: 120_000, M: 150_000, L: 200_000 };
-
-/** Parts of the house that open together. The core is always open; the attic needs the upper floor. */
-export type Wing = "garden" | "pantry" | "cellar" | "upper" | "attic";
-
-const CORE: RoomId[] = ["living", "kitchen", "hall", "stairs"];
-const WINGS: Record<Wing, RoomId[]> = {
-  garden: ["garden"],
-  pantry: ["pantry"],
-  cellar: ["pantry", "boiler", "vault"],
-  upper: ["landing", "bedroom", "nursery", "bathroom", "library"],
-  attic: ["landing", "bedroom", "nursery", "bathroom", "library", "attic"],
-};
-export const ALL_WINGS: readonly Wing[] = ["garden", "cellar", "attic"];
 
 const G = 0;
 const U = STOREY;
@@ -82,211 +72,325 @@ const FLOOR_COLOR: Record<RoomId, number> = {
   attic: 0xc29a6b,
 };
 
+/** The room at a place, for what stands in it. */
+export function houseRoomAt(p: Vec3): RoomId | null {
+  return ROOMS.find((r) => p[1] >= r.min[1] - 0.05 && p[1] < r.max[1] && p[0] >= r.min[0] && p[0] <= r.max[0] && p[2] >= r.min[2] && p[2] <= r.max[2] && !(r.id === "boiler" && p[2] > 7 && p[0] < 17))?.id ?? null;
+}
+
+/** Rooms two storeys high: their walls go on past the ground floor's ceiling. */
+const TALL: readonly RoomId[] = ["garden", "stairs"];
+const TWO = U + H;
+const T = WALL_T / 2;
+
+/** Floors of a room; its ceiling has the same outline. */
+const FLOORS: Record<RoomId, Rect[]> = {
+  living: [[0, 0, 8, 6]],
+  kitchen: [[8, 0, 14, 6]],
+  hall: [[0, 6, 14, 10]],
+  garden: [[-4.5, 0, 0, 10]],
+  pantry: [[14, 0, 18, 10]],
+  stairs: [[5, 10, 14, 15]],
+  boiler: [[10, 0, 18, 7], [17, 7, 18, 9]],
+  vault: [[5, 10, 14, 15], [10, 7, 14, 10]],
+  landing: [[7, 6, 18, 10]],
+  bedroom: [[0, 0, 7, 6]],
+  nursery: [[7, 0, 13, 6]],
+  bathroom: [[13, 0, 18, 6]],
+  library: [[0, 6, 7, 10]],
+  attic: [[0, 3, 18, 10]],
+};
+
+/**
+ * The walls, each between the room on its low side and the room on its high side (x or z). Both
+ * rooms own the half that faces them, so a room is complete whatever is open next to it. A wall with
+ * one room stands on the line, or outside it if `out`.
+ */
+interface Wall {
+  axis: "x" | "z";
+  at: number;
+  from: number;
+  to: number;
+  y: number;
+  low: RoomId | null;
+  high: RoomId | null;
+  open?: Opening[];
+  out?: boolean;
+  top?: number;
+}
+const w = (axis: "x" | "z", at: number, from: number, to: number, y: number, low: RoomId | null, high: RoomId | null, open: Opening[] = [], more: Partial<Wall> = {}): Wall => ({ axis, at, from, to, y, low, high, open, ...more });
+const OUT = { out: true };
+const TALL_OUT = { out: true, top: TWO };
+const WALLS: Wall[] = [
+  // Ground floor.
+  w("z", 0, 0, 8, G, null, "living", [], OUT),
+  w("z", 0, 8, 14, G, null, "kitchen", [], OUT),
+  w("z", 0, 14, 18, G, null, "pantry", [], OUT),
+  w("x", 18, 0, 10, G, "pantry", null, [], OUT),
+  w("z", 10, 14, 18, G, "pantry", null, [], OUT),
+  w("z", 10, 0, 5, G, "hall", null, [], OUT),
+  w("x", 0, 0, 6, G, "garden", "living", [door(0.5, 1.5), hole(4.45)]),
+  w("x", 0, 6, 10, G, "garden", "hall", [door(7.6, 8.6)]),
+  w("x", 8, 0, 6, G, "living", "kitchen", [door(0.8, 1.8), hole(3.3)]),
+  w("z", 6, 0, 8, G, "living", "hall", [door(3, 4)]),
+  w("z", 6, 8, 14, G, "kitchen", "hall", [hole(8.16), door(10, 11)]),
+  w("x", 14, 0, 6, G, "kitchen", "pantry", [door(4.4, 5.4)]),
+  w("x", 14, 6, 10, G, "hall", "pantry", [door(7.2, 8.2)]),
+  w("z", 10, 5, 14, G, "hall", "stairs", [door(8, 10), door(12.9, 13.9)]),
+  // The tall rooms' outer walls.
+  w("x", 5, 10, 15, G, null, "stairs", [], { top: TWO }),
+  w("x", 14, 10, 15, G, "stairs", null, [], { top: TWO }),
+  w("z", 15, 5, 14, G, "stairs", null, [], TALL_OUT),
+  w("x", -4.5, 0, 10, G, null, "garden", [], TALL_OUT),
+  w("z", 0, -4.5, 0, G, null, "garden", [], TALL_OUT),
+  w("z", 10, -4.5, 0, G, "garden", null, [], TALL_OUT),
+  // Cellar.
+  w("z", 0, 10, 18, C, null, "boiler", [], OUT),
+  w("x", 18, 0, 9, C, "boiler", null, [], OUT),
+  w("x", 10, 0, 7, C, null, "boiler"),
+  w("z", 7, 10, 13.57, C, "boiler", "vault", [door(10.3, 11.3), hole(13.05)]),
+  w("z", 7, 13.57, 17, C, "boiler", null),
+  w("x", 17, 7, 9, C, null, "boiler", [], OUT),
+  w("z", 9, 17, 18, C, "boiler", null, [], OUT),
+  w("x", 10, 7, 10, C, null, "vault"),
+  w("x", 13, 7, 10, C, null, "vault", [{ a: 8.1, b: 8.9, hi: 0.42 }]),
+  w("x", 13.52, 7, 10, C, null, "vault"),
+  w("z", 10, 5, 14, C, null, "vault", [door(11.6, 12.6), hole(13.05)]),
+  w("x", 5, 10, 15, C, null, "vault"),
+  w("x", 14, 10, 15, C, "vault", null),
+  w("z", 15, 5, 14, C, "vault", null, [], OUT),
+  // Upper floor.
+  w("z", 0, 0, 7, U, null, "bedroom", [], OUT),
+  w("z", 0, 7, 13, U, null, "nursery", [], OUT),
+  w("z", 0, 13, 18, U, null, "bathroom", [], OUT),
+  w("x", 18, 0, 6, U, "bathroom", null, [], OUT),
+  w("x", 18, 6, 10, U, "landing", null, [], OUT),
+  w("z", 10, 14, 18, U, "landing", null, [], OUT),
+  w("z", 10, 0, 5, U, "library", null, [], OUT),
+  w("x", 0, 0, 6, U, "garden", "bedroom"),
+  w("x", 0, 6, 10, U, "garden", "library", [door(8.9, 9.9)]),
+  w("z", 6, 0, 7, U, "bedroom", "library", [door(1.6, 2.6), hole(4.6)]),
+  w("z", 6, 7, 13, U, "nursery", "landing", [door(9.4, 10.4)]),
+  w("z", 6, 13, 18, U, "bathroom", "landing", [door(15.5, 16.5)]),
+  w("x", 7, 0, 6, U, "bedroom", "nursery", [door(4.4, 5.4)]),
+  w("x", 7, 6, 10, U, "library", "landing", [door(7.4, 8.4)]),
+  w("x", 13, 0, 6, U, "nursery", "bathroom", [door(0.9, 1.9), hole(4.3)]),
+  w("z", 10, 5, 7, U, "library", "stairs"),
+  w("z", 10, 7, 14, U, "landing", "stairs", [door(7.6, 9.6), door(10.1, 11.1)]),
+  // Attic.
+  w("z", 3, 0, 18, A, null, "attic", [], { out: true, top: A + 2.5 }),
+  w("z", 10, 0, 18, A, "attic", null, [], { out: true, top: A + 2.5 }),
+  w("x", 0, 3, 10, A, null, "attic", [], { out: true, top: A + 2.5 }),
+  w("x", 18, 3, 10, A, "attic", null, [], { out: true, top: A + 2.5 }),
+];
+
+/** Wells of the flights that join two rooms, and the drop shafts: holes in the floor above and the ceiling below. */
+const CELLAR_WELL: Rect = [6.5, 13.6, 12.5, 15];
+const PANTRY_WELL: Rect = [17, 3, 18, 9];
+const ATTIC_WELL_E: Rect = [12.4, 8.9, 17.4, 10];
+const ATTIC_WELL_W: Rect = [1.4, 8.9, 6.4, 10];
+
+const WALL_COLOR = (r: RoomId): number => (r === "garden" ? 0xcfe0d2 : r === "boiler" || r === "vault" ? 0xb5a596 : r === "attic" ? 0xd8b98c : TALL.includes(r) || r === "living" || r === "kitchen" || r === "hall" || r === "pantry" ? 0xe9dcc3 : 0xe4d8c8);
+
 function build(open: ReadonlySet<RoomId>): HouseBuilder {
   const m = new HouseBuilder();
-  const on = (r: RoomId) => open.has(r);
-  const upper = on("landing");
-  const attic = on("attic");
-  const garden = on("garden");
-  const pantry = on("pantry");
-  const cellar = on("vault");
+  const on = (...rooms: RoomId[]) => rooms.every((r) => open.has(r));
+  const baseOf = (r: RoomId) => ROOMS.find((x) => x.id === r)!.min[1];
+  const cellarWay = on("stairs", "vault");
+  const pantryWay = on("pantry", "boiler");
+  const atticE = on("attic", "landing");
+  const atticW = on("attic", "library");
+  const chute = on("bathroom", "boiler");
 
-  // ---- Shell ------------------------------------------------------------------------------------
-  const floor = (id: RoomId, rect: Rect, y: number, holes: Rect[] = [], part = "") => {
-    m.shell(`floor-${id}${part}`, `house/floor-${id}`, FLOOR_COLOR[id]);
-    m.slab(rect, y, holes, `floor-${id}${part}`);
-  };
-  floor("living", [0, 0, 8, 6], G);
-  floor("kitchen", [8, 0, 14, 6], G);
-  floor("hall", [0, 6, 14, 10], G);
-  if (garden) floor("garden", [-4.5, 0, 0, 10], G);
-  if (pantry) floor("pantry", [14, 0, 18, 10], G, cellar ? [CHUTE, [17, 3, 18, 9]] : []);
-  floor("stairs", [5, 10, 14, 15], G, cellar ? [[6.5, 13.6, 12.5, 15]] : []);
-  if (cellar) {
-    floor("boiler", [10, 0, 18, 9], C);
-    floor("vault", [5, 9, 14, 15], C);
-    m.slab([5, 7, 10, 9], C, [], "floor-vault");
+  // ---- Shells: every open room has its floor, its ceiling and its side of the walls ----------------
+  for (const { id } of ROOMS) {
+    if (!on(id)) continue;
+    m.shell(`floor-${id}`, `house/floor-${id}`, FLOOR_COLOR[id]);
+    m.shell(`walls-${id}`, `house/walls-${id}`, WALL_COLOR(id));
   }
-  // The gallery around the well of the stair hall, and the balcony over the winter garden.
-  floor("stairs", [5, 10, 14, 11.5], U, [], "-gallery");
-  m.slab([12.5, 11.5, 14, 15], U, [], "floor-stairs-gallery");
-  if (garden) floor("garden", [-4.5, 8, 0, 10], U, [], "-balcony");
-  // The upper floor is also the ground floor's ceiling, so it is always there.
-  const upperFloor = (id: RoomId, rect: Rect, holes: Rect[] = []) => floor(id, rect, U, holes);
-  upperFloor("bedroom", [0, 0, 7, 6], [CHIMNEY]);
-  upperFloor("nursery", [7, 0, 13, 6]);
-  upperFloor("bathroom", [13, 0, 18, 6], cellar ? [CHUTE] : []);
-  upperFloor("library", [0, 6, 7, 10]);
-  upperFloor("landing", [7, 6, 18, 10]);
-  m.shell("roof", "house/roof", 0xd9cbb4);
-  if (garden) m.slab([-4.5, 0, 0, 10], A, [], "roof");
-  m.slab([5, 10, 14, 15], A, [], "roof");
-  if (upper) floor("attic", [0, 0, 18, 10], A, attic ? [CHIMNEY, [12.4, 8.9, 17.4, 10], [1.4, 8.9, 6.4, 10]] : [[12.4, 8.9, 17.4, 10], [1.4, 8.9, 6.4, 10]]);
-
-  const walls = (slot: string, color: number) => m.shell(slot, `house/${slot}`, color);
-  walls("walls-ground", 0xe9dcc3);
-  walls("walls-garden", 0xcfe0d2);
-  walls("walls-cellar", 0xb5a596);
-  walls("walls-upper", 0xe4d8c8);
-  const T = 0.05;
-  // Between two open parts a doorway is open; otherwise a shut door fills it, and mouse holes are gone.
-  let locked = 0;
-  const lockedDoor = (axis: "x" | "z", at: number, a: number, b: number, y: number) => {
-    const wide = b - a > 1.5;
-    const pos: Vec3 = axis === "x" ? [at, y, (a + b) / 2] : [(a + b) / 2, y, at];
-    m.piece(`locked-${++locked}`, wide ? "house/gate-locked" : "house/door-locked", "large", pos, axis === "x" ? 1 : 0, 0x7a3b32, HOUSE[wide ? "gateLocked" : "doorLocked"], "wall");
-  };
-  const between = (a: RoomId, b: RoomId, axis: "x" | "z", at: number, y: number, list: Opening[]): Opening[] => {
-    if (on(a) && on(b)) return list;
-    const doors = list.filter((o) => (o.hi ?? 2.1) > 1);
-    for (const o of doors) lockedDoor(axis, at, o.a, o.b, y);
-    return doors;
-  };
-  // Ground floor, outer walls, then inner ones.
-  const g = (axis: "x" | "z", at: number, a: number, b: number, o: Opening[] = [], y1 = H, slot = "walls-ground") => m.wall(axis, at, a, b, G, y1, o, slot);
-  const east = pantry ? 18 + 2 * T : 14;
-  g("z", 0 - T, 0, east);
-  g("z", 10 + T, 0, 5);
-  g("x", 0, 0, 10, [...between("living", "garden", "x", 0, G, [door(0.5, 1.5), hole(4.45)]), ...between("hall", "garden", "x", 0, G, [door(7.6, 8.6)])]);
-  g("x", 8, 0, 6, [door(0.8, 1.8), hole(3.3)]);
-  g("z", 6, 0, 14, [door(3, 4), hole(8.16), door(10, 11)]);
-  g("x", 14, 0, 10, [...between("kitchen", "pantry", "x", 14, G, [door(4.4, 5.4)]), ...between("hall", "pantry", "x", 14, G, [door(7.2, 8.2)])]);
-  g("z", 10, 5, 14, [door(8, 10), door(12.9, 13.9)]);
-  if (pantry) {
-    g("x", 18 + T, 0, 10);
-    g("z", 10 + T, 14, east);
-  }
-  // The stair hall and the winter garden are two storeys high.
-  const TWO = U + H;
-  g("x", 5, 10, 15, [], TWO);
-  g("x", 14, 10, 15, [], TWO);
-  g("z", 15 + T, 5, 14, [], TWO);
-  if (garden) {
-    g("x", -4.5 - T, 0, 10, [], TWO, "walls-garden");
-    g("z", 0 - T, -4.5, 0, [], TWO, "walls-garden");
-    g("z", 10 + T, -4.5, 0, [], TWO, "walls-garden");
-  }
-
-  if (cellar) {
-    const c = (axis: "x" | "z", at: number, a: number, b: number, o: Opening[] = []) => m.wall(axis, at, a, b, C, C + H, o, "walls-cellar");
-    c("z", 0 - T, 10, 18);
-    c("x", 18 + T, 0, 9);
-    c("x", 10, 0, 7);
-    c("z", 7, 10, 17, [door(10.3, 11.3), hole(13.05)]);
-    c("x", 17 - T, 7, 9);
-    c("z", 9 + T, 17, 18);
-    // The passage between the two cellar rooms, and the drain beside it with a grate halfway.
-    c("x", 10, 7, 10);
-    c("x", 13, 7, 10, [{ a: 8.1, b: 8.9, hi: 0.42 }]);
-    c("x", 13.52, 7, 10);
-    c("z", 10, 5, 14, [door(11.6, 12.6), hole(13.05)]);
-    m.box("wall", 13.05, C + 0.42, 7.05, 13.47, C + H, 9.95, "walls-cellar");
-    c("x", 5, 10, 15);
-    c("x", 14, 10, 15);
-    c("z", 15 + T, 5, 14);
-  } else {
-    // The door of the cellar stairs, under the main ones.
-    g("x", 12.45, 13.65, 15, [door(13.85, 14.85)], U - 0.24);
-    lockedDoor("x", 12.45, 13.85, 14.85, G);
-  }
-
-  // Upper floor. While it is shut, only the gallery and the balcony can be reached.
-  const u = (axis: "x" | "z", at: number, a: number, b: number, o: Opening[] = [], y1 = U + H, slot = "walls-upper") => m.wall(axis, at, a, b, U, y1, o, slot);
-  u("z", 10, 5, 14, between("stairs", "landing", "z", 10, U, [door(7.6, 9.6), door(10.1, 11.1)]));
-  if (garden || upper) u("x", 0, 0, 10, between("garden", "library", "x", 0, U, [door(8.9, 9.9)]));
-  if (upper) {
-    u("z", 0 - T, 0, 18 + 2 * T);
-    u("x", 18 + T, 0, 10);
-    u("z", 10 + T, 0, 5);
-    u("z", 10 + T, 14, 18 + 2 * T);
-    u("z", 6, 0, 18, [door(1.6, 2.6), hole(4.6), door(9.4, 10.4), door(15.5, 16.5)]);
-    u("x", 7, 0, 10, [door(4.4, 5.4), door(7.4, 8.4)]);
-    u("x", 13, 0, 6, [door(0.9, 1.9), hole(4.3)]);
-    // The attic stairs climb between walls; without the attic a door shuts each foot.
-    m.wall("z", 8.85, 12.4, 17.4, U, U + H, [], "walls-upper");
-    m.wall("z", 8.85, 1.4, 6.4, U, U + H, [], "walls-upper");
-    if (!attic) {
-      for (const at of [12.45, 6.35]) {
-        u("x", at, 8.9, 10, [door(8.95, 9.95)]);
-        lockedDoor("x", at, 8.95, 9.95, U);
-      }
+  // Every hole is always there in the shell; a lid closes it when the way through is not part of the
+  // round. So a room's shell is one model whatever is open around it.
+  type Hole = [room: RoomId, rect: Rect, lid: string, opens: boolean];
+  const holes: Hole[] = [
+    ["stairs", CELLAR_WELL, "cellar", cellarWay],
+    ["pantry", PANTRY_WELL, "pantry", pantryWay],
+    ["pantry", CHUTE, "shaft", chute],
+    ["bathroom", CHUTE, "shaft", chute],
+    ["bedroom", CHIMNEY, "shaft", on("living")],
+    ["attic", CHIMNEY, "shaft", on("living")],
+    ["attic", ATTIC_WELL_E, "attic", atticE],
+    ["attic", ATTIC_WELL_W, "attic", atticW],
+  ];
+  const tops: Hole[] = [
+    ["vault", CELLAR_WELL, "cellar", cellarWay],
+    ["boiler", PANTRY_WELL, "pantry", pantryWay],
+    ["boiler", CHUTE, "shaft", chute],
+    ["pantry", CHUTE, "shaft", chute],
+    ["living", CHIMNEY, "shaft", on("bedroom") || on("attic")],
+    ["bedroom", CHIMNEY, "shaft", on("living", "attic")],
+    ["landing", ATTIC_WELL_E, "attic", atticE],
+    ["library", ATTIC_WELL_W, "attic", atticW],
+  ];
+  let lids = 0;
+  const cuts = (list: Hole[], room: RoomId, y: number): Rect[] =>
+    list.filter(([r]) => r === room).map(([, rect, lid, opens]) => {
+      const [x, z] = [(rect[2] - rect[0]) / 2, (rect[3] - rect[1]) / 2];
+      if (!opens) m.piece(`lid-${++lids}`, `house/lid-${lid}`, "large", [rect[0] + x, y - SLAB / 2, rect[1] + z], 0, FLOOR_COLOR[room], [[-x, 0, -z, x, SLAB / 2, z]], "floor");
+      return rect;
+    });
+  for (const { id, min, max } of ROOMS) {
+    if (!on(id)) continue;
+    const [below, above] = [cuts(holes, id, min[1]), cuts(tops, id, max[1] + SLAB / 2)];
+    for (const rect of FLOORS[id]) {
+      m.slab(rect, min[1], below, `floor-${id}`, "floor", SLAB / 2);
+      m.slab(rect, max[1] + SLAB / 2, above, `walls-${id}`, "floor", SLAB / 2);
     }
   }
-  if (attic) {
-    walls("walls-attic", 0xd8b98c);
-    const a = (axis: "x" | "z", at: number, p: number, q: number, o: Opening[] = []) => m.wall(axis, at, p, q, A, A + 2.5, o, "walls-attic");
-    a("z", 3 - T, 0, 18);
-    a("z", 10 + T, 0, 18);
-    a("x", 0 - T, 3, 10);
-    a("x", 18 + T, 3, 10);
+  // The gallery around the well of the stair hall, and the balcony over the winter garden.
+  if (on("stairs")) {
+    m.slab([5, 10, 14, 11.5], U, [], "floor-stairs");
+    m.slab([12.5, 11.5, 14, 15], U, [], "floor-stairs");
+  }
+  if (on("garden")) m.slab([-4.5, 8, 0, 10], U, [], "floor-garden");
+
+  let locked = 0;
+  /** What fills a way into a room that is not part of the round: it looks locked from where you stand. */
+  const lock = (axis: "x" | "z", at: number, a: number, b: number, y: number, hi = 2.1) => {
+    const kind = hi < 1 ? "hole" : b - a > 1.5 ? "gate" : "door";
+    const pos: Vec3 = axis === "x" ? [at, y, (a + b) / 2] : [(a + b) / 2, y, at];
+    m.piece(`locked-${++locked}`, `house/${kind}-locked`, kind === "hole" ? "small" : "large", pos, axis === "x" ? 1 : 0, 0x7a3b32, HOUSE[`${kind}Locked`], "wall");
+  };
+  for (const { axis, at, from, to, y, low, high, open: ways = [], out, top } of WALLS) {
+    const sides = [low, high];
+    for (const [i, room] of sides.entries()) {
+      if (!room || !on(room)) continue;
+      const other = sides[1 - i];
+      const y1 = top ?? (TALL.includes(room) && y === G ? U : y + H);
+      if (other) m.wall(axis, at + (i ? T / 2 : -T / 2), from, to, y, y1, ways, `walls-${room}`, T);
+      else m.wall(axis, out ? at + (i ? -T : T) : at, from, to, y, y1, ways, `walls-${room}`);
+    }
+    if (low && high && on(low) !== on(high)) for (const o of ways) lock(axis, at, o.a, o.b, y, o.hi);
+  }
+  if (on("vault")) m.box("wall", 13.05, C + 0.42, 7.05, 13.47, C + H, 9.95, "walls-vault"); // over the drain
+  // The attic flights climb between walls; without the attic a locked door shuts each foot.
+  for (const [room, x0, x1, foot] of [["landing", 12.4, 17.4, 12.45], ["library", 1.4, 6.4, 6.35]] as [RoomId, number, number, number][]) {
+    if (!on(room)) continue;
+    m.wall("z", 8.85, x0, x1, U, U + H, [], `walls-${room}`);
+    if (on("attic")) continue;
+    m.shell(`attic-shut-${room}`, `house/attic-shut-${room}`, WALL_COLOR(room));
+    m.wall("x", foot, 8.9, 10, U, U + H, [door(8.95, 9.95)], `attic-shut-${room}`);
+    lock("x", foot, 8.95, 9.95, U);
+  }
+  if (on("attic")) {
     // The roof slopes down to the south: a low eave where only mice go.
     m.box("wall", 0, A + 0.44, 3, 18, A + 2.5, 3.9, "walls-attic");
     m.box("wall", 0, A + 1.1, 3.9, 18, A + 2.5, 4.5, "walls-attic");
     m.box("wall", 0, A + 1.75, 4.5, 18, A + 2.5, 5.2, "walls-attic");
-    m.box("wall", 12.4, U + H, 9.95, 14, A + 0.95, 10, "walls-attic");
-    // Rails around the stair wells.
-    m.box("wall", 1.4, A, 8.85, 6.45, A + 0.9, 8.9, "walls-attic");
-    m.box("wall", 6.4, A, 8.9, 6.45, A + 0.9, 10, "walls-attic");
-    m.box("wall", 12.35, A, 8.85, 17.4, A + 0.9, 8.9, "walls-attic");
-    m.box("wall", 12.35, A, 8.9, 12.4, A + 0.9, 10, "walls-attic");
+    if (atticE) {
+      m.shell("rail-attic-e", "house/rail-attic-e", 0x8a6a48);
+      m.box("wall", 12.4, U + H, 9.95, 14, A + 0.95, 10, "rail-attic-e");
+      m.box("wall", 12.35, A, 8.85, 17.4, A + 0.9, 8.9, "rail-attic-e");
+      m.box("wall", 12.35, A, 8.9, 12.4, A + 0.9, 10, "rail-attic-e");
+    }
+    if (atticW) {
+      m.shell("rail-attic-w", "house/rail-attic-w", 0x8a6a48);
+      m.box("wall", 1.4, A, 8.85, 6.45, A + 0.9, 8.9, "rail-attic-w");
+      m.box("wall", 6.4, A, 8.9, 6.45, A + 0.9, 10, "rail-attic-w");
+    }
   }
 
-  // Shafts: panels around the drops, open at the foot and on the floors they start from.
-  walls("shafts", 0xa8553c);
-  const topOfChimney = attic ? A + 1.0 : upper ? U + H : H;
-  m.box("wall", 0.49, G, 5.45, 0.54, topOfChimney, 5.95, "shafts");
-  for (const [y0, y1, open] of [[G, H, true], [U, U + H, upper], [A, A + 1.0, attic]] as const)
-    if (open) m.box("wall", 0.05, y0 + 0.42, 5.45, 0.49, y1, 5.5, "shafts");
-  const topOfChute = upper ? U + 0.95 : H;
-  const chuteFoot = cellar ? C + 1.0 : G;
-  if (pantry || upper) {
-    m.box("wall", 14.49, chuteFoot, 0, 14.54, topOfChute, 0.54, "shafts");
-    if (cellar) m.box("wall", 14.0, C + 1.0, 0, 14.05, C + H, 0.54, "shafts");
-    m.box("wall", 14.05, chuteFoot, 0.49, 14.49, H, 0.54, "shafts");
+  // Shafts: panels around the drops, open at the foot only where the drop leads to an open room.
+  const panel = (slot: string, asset: string, ...b: [number, number, number, number, number, number]) => {
+    m.shell(slot, asset, 0xa8553c);
+    m.box("wall", ...b, slot);
+  };
+  for (const [room, y1] of [["living", H], ["bedroom", U + H], ["attic", A + 1.0]] as [RoomId, number][]) {
+    if (!on(room)) continue;
+    const y0 = baseOf(room);
+    panel(`chimney-${room}`, `house/chimney-${room}`, 0.49, y0, 5.45, 0.54, y1, 6);
+    panel(`chimney-${room}`, `house/chimney-${room}`, 0.05, y0 + 0.42, 5.45, 0.49, y1, 5.5);
+    if (!on("living")) lock("z", 5.475, 0.06, 0.48, y0, 0.42);
   }
-  if (upper) {
-    m.box("wall", 14.0, U, 0, 14.05, U + 0.95, 0.54, "shafts");
-    m.box("wall", 14.05, U + 0.42, 0.49, 14.49, U + 0.95, 0.54, "shafts");
-    m.box("wall", 14.0, U + 0.95, 0, 14.54, U + 1.0, 0.54, "shafts");
+  if (on("living") && !on("bedroom") && on("attic")) for (const b of tube(CHIMNEY)) panel("tubes", "house/tubes", b[0], H + SLAB / 2, b[1], b[2], A - SLAB / 2, b[3]);
+  if (on("bathroom")) {
+    panel("chute-bathroom", "house/chute-bathroom", 14.49, U, 0, 14.54, U + 0.95, 0.54);
+    panel("chute-bathroom", "house/chute-bathroom", 14.0, U, 0, 14.05, U + 0.95, 0.54);
+    panel("chute-bathroom", "house/chute-bathroom", 14.05, U + 0.42, 0.49, 14.49, U + 0.95, 0.54);
+    panel("chute-bathroom", "house/chute-bathroom", 14.0, U + 0.95, 0, 14.54, U + 1.0, 0.54);
+    if (!chute) lock("z", 0.515, 14.06, 14.48, U, 0.42);
+  }
+  if (on("pantry")) {
+    panel("chute-pantry", "house/chute-pantry", 14.49, G, 0, 14.54, H, 0.54);
+    panel("chute-pantry", "house/chute-pantry", 14.05, G, 0.49, 14.49, H, 0.54);
+  } else if (chute) for (const b of tube(CHUTE)) panel("tubes", "house/tubes", b[0], C + H + SLAB / 2, b[1], b[2], U - SLAB / 2, b[3]);
+  if (on("boiler")) {
+    panel("chute-boiler", "house/chute-boiler", 14.49, C + 1.0, 0, 14.54, C + H, 0.54);
+    panel("chute-boiler", "house/chute-boiler", 14.0, C + 1.0, 0, 14.05, C + H, 0.54);
+    panel("chute-boiler", "house/chute-boiler", 14.05, C + 1.0, 0.49, 14.49, C + H, 0.54);
   }
 
   // ---- Stairs -----------------------------------------------------------------------------------
-  m.shell("stairs", "house/stairs", 0x7c4a34);
-  m.flight("+x", 6.5, [13.6, 15], G, 0.2, "stairs");
-  // The cellar flight goes down westward right under the main one.
+  if (on("stairs")) {
+    m.shell("stairs-main", "house/stairs-main", 0x7c4a34);
+    m.flight("+x", 6.5, [13.6, 15], G, 0.2, "stairs-main");
+    // The cupboard side of the flight, with a mouse door onto the cellar stairs.
+    for (const [i, t] of treads(0.2).entries()) {
+      const top = t.top - 0.24;
+      if (top < 0.02) continue;
+      m.box("wall", 6.5 + t.a, i === 19 ? 0.42 : 0, 13.6, 6.5 + t.b, top, 13.65, "stairs-main");
+    }
+    if (!cellarWay) {
+      // The door of the cellar stairs, under the main ones, and a board on the mouse door beside it.
+      m.shell("cellar-shut", "house/cellar-shut", 0x7c4a34);
+      m.wall("x", 12.45, 13.65, 15, G, U - 0.24, [door(13.85, 14.85)], "cellar-shut");
+      const step = treads(0.2)[19]!;
+      lock("z", 13.625, 6.5 + (step.a + step.b) / 2 - 0.21, 6.5 + (step.a + step.b) / 2 + 0.21, G, 0.42);
+      lock("x", 12.45, 13.85, 14.85, G);
+    }
+  }
   m.shell("stairs-cellar", "house/stairs-cellar", 0x6d5a4e);
-  if (cellar) m.flight("+x", 6.5, [13.6, 15], C, 0.2, "stairs-cellar", { base: C });
-  // The cupboard side of the main flight, with a mouse door onto the cellar stairs.
-  for (const [i, t] of treads(0.2).entries()) {
-    const top = t.top - 0.24;
-    if (top < 0.02) continue;
-    m.box("wall", 6.5 + t.a, cellar && i === 19 ? 0.42 : 0, 13.6, 6.5 + t.b, top, 13.65, "stairs");
+  m.shell("stairs-pantry", "house/stairs-pantry", 0x6d5a4e);
+  // The cellar flight goes down westward right under the main one; shut, it is a boarded-up stairwell.
+  if (cellarWay) m.flight("+x", 6.5, [13.6, 15], C, 0.2, "stairs-cellar", { base: C });
+  else if (on("vault")) {
+    m.shell("vault-shut", "house/vault-shut", 0x6d5a4e);
+    m.box("wall", 6.5, C, 13.6, 12.5, C + H, 15, "vault-shut");
+    lock("x", 6.42, 13.8, 14.8, C);
   }
-  // From the pantry down to the boiler room.
-  if (cellar) m.flight("+z", 3, [17, 18], C, 0.2, "stairs-cellar", { base: C });
-  // The iron stairs of the winter garden up to the balcony.
+  if (pantryWay) m.flight("+z", 3, [17, 18], C, 0.2, "stairs-pantry", { base: C });
+  else if (on("boiler")) {
+    m.shell("boiler-shut", "house/boiler-shut", 0x6d5a4e);
+    m.box("wall", 17, C, 3, 18, C + H, 9, "boiler-shut");
+    lock("z", 2.92, 17, 18, C);
+  }
   m.shell("stairs-garden", "house/stairs-iron", 0x4d6b5b);
-  if (garden) m.flight("+z", 2, [-4.5, -3.5], G, 0.2, "stairs-garden", { thick: 0.16 });
-  if (attic) {
-    m.shell("stairs-attic", "house/stairs-attic", 0x8a6a48);
-    m.flight("+x", 12.4, [8.9, 10], U, 0.15, "stairs-attic", { base: U });
-    m.flight("-x", 6.4, [8.9, 10], U, 0.15, "stairs-attic", { base: U });
-  }
+  if (on("garden")) m.flight("+z", 2, [-4.5, -3.5], G, 0.2, "stairs-garden", { thick: 0.16 });
+  m.shell("stairs-attic-e", "house/stairs-attic-e", 0x8a6a48);
+  m.shell("stairs-attic-w", "house/stairs-attic-w", 0x8a6a48);
+  if (atticE) m.flight("+x", 12.4, [8.9, 10], U, 0.15, "stairs-attic-e", { base: U });
+  if (atticW) m.flight("-x", 6.4, [8.9, 10], U, 0.15, "stairs-attic-w", { base: U });
   // Railings: the cat stays behind them, a mouse slips under and jumps.
-  m.shell("rails", "house/rail", 0x5a3a2a);
-  const rail = (x0: number, z0: number, x1: number, z1: number, y: number) => m.box("wall", x0, y + 0.42, z0, x1, y + 0.95, z1, "rails");
-  rail(5, 11.45, 9.0, 11.5, U);
-  rail(9.42, 11.45, 12.5, 11.5, U);
-  rail(12.5, 11.5, 12.55, 13.6, U);
-  if (garden) rail(-3.5, 8, 0, 8.05, U);
-  if (cellar) {
-    rail(16.95, 3, 17, 8.9, G);
-    rail(17, 2.95, 18, 3, G);
+  const rail = (room: RoomId, x0: number, z0: number, x1: number, z1: number, y: number) => {
+    m.shell(`rail-${room}`, `house/rail-${room}`, 0x5a3a2a);
+    m.box("wall", x0, y + 0.42, z0, x1, y + 0.95, z1, `rail-${room}`);
+  };
+  if (on("stairs")) {
+    rail("stairs", 5, 11.45, 9.0, 11.5, U);
+    rail("stairs", 9.42, 11.45, 12.5, 11.5, U);
+    rail("stairs", 12.5, 11.5, 12.55, 13.6, U);
+  }
+  if (on("garden")) rail("garden", -3.5, 8, 0, 8.05, U);
+  if (pantryWay) {
+    rail("pantry", 16.95, 3, 17, 8.9, G);
+    rail("pantry", 17, 2.95, 18, 3, G);
   }
 
   // ---- Furniture --------------------------------------------------------------------------------
-  const big = (slot: string, asset: string, pos: Vec3, q: 0 | 1 | 2 | 3, color: number, boxes: LocalBox[]) => m.piece(slot, asset, "large", pos, q, color, boxes);
-  const small = (slot: string, asset: string, pos: Vec3, q: 0 | 1 | 2 | 3, color: number, boxes: LocalBox[]) => m.piece(slot, asset, "small", pos, q, color, boxes);
+  const here = (pos: Vec3) => {
+    const room = houseRoomAt([pos[0], pos[1] + 0.09, pos[2]]);
+    return room !== null && on(room);
+  };
+  const big = (slot: string, asset: string, pos: Vec3, q: 0 | 1 | 2 | 3, color: number, boxes: LocalBox[]) => here(pos) && m.piece(slot, asset, "large", pos, q, color, boxes);
+  const small = (slot: string, asset: string, pos: Vec3, q: 0 | 1 | 2 | 3, color: number, boxes: LocalBox[]) => here(pos) && m.piece(slot, asset, "small", pos, q, color, boxes);
   const WOOD = 0x8a5f3c;
   const DARK = 0x5e4030;
   const TEAL = 0x2f7f79;
@@ -323,26 +427,22 @@ function build(open: ReadonlySet<RoomId>): HouseBuilder {
   big("hall-library", "flat/bookcase", [12.73, G, 6.31], 0, DARK, [[-0.9, 0, -0.25, 0.9, 1.9, 0.25]]);
   big("hall-settle", "house/settle-short", [2.5, G, 6.36], 0, RED, raised(0.8, 0.5, 0.52, 0.06));
 
-  if (garden) {
-    // Winter garden: rows of planting tables under glass, the lemon tree, the iron stairs.
-    big("tree", "house/lemon-tree", [-1.6, G, 6.0], 0, 0x5d8f45, HOUSE.tree);
-    big("planting-1", "house/planting-table", [-2.7, G, 2.6], 0, 0x6f8f62, [...raised(0.7, 2.4, 0.8), [-0.3, 0.8, -1.15, 0.3, 0.92, 1.15]]);
-    big("planting-2", "house/planting-table-short", [-1.5, G, 3.1], 0, 0x6f8f62, [...raised(0.7, 1.6, 0.8), [-0.3, 0.8, -0.75, 0.3, 0.92, 0.75]]);
-    big("cactus-steps", "house/plant-steps", [-0.5, G, 3.2], 3, 0x86a06f, steps(1.6, 3, 0.3, 0.28));
-    big("potting", "house/potting-table", [-1.6, G, 9.6], 2, WOOD, tableBoxes(1.6, 0.6, 0.8));
-    big("rain-barrel", "house/rain-barrel", [-0.45, G, 6.75], 0, 0x44708a, [[-0.32, 0, -0.32, 0.32, 0.85, 0.32]]);
-    small("pot-stack", "house/pot-stack", [-2.6, G, 9.65], 0, 0xb5613c, [[-0.22, 0, -0.22, 0.22, 0.46, 0.22]]);
-  }
+  // Winter garden: rows of planting tables under glass, the lemon tree, the iron stairs.
+  big("tree", "house/lemon-tree", [-1.6, G, 6.0], 0, 0x5d8f45, HOUSE.tree);
+  big("planting-1", "house/planting-table", [-2.7, G, 2.6], 0, 0x6f8f62, [...raised(0.7, 2.4, 0.8), [-0.3, 0.8, -1.15, 0.3, 0.92, 1.15]]);
+  big("planting-2", "house/planting-table-short", [-1.5, G, 3.1], 0, 0x6f8f62, [...raised(0.7, 1.6, 0.8), [-0.3, 0.8, -0.75, 0.3, 0.92, 0.75]]);
+  big("cactus-steps", "house/plant-steps", [-0.5, G, 3.2], 3, 0x86a06f, steps(1.6, 3, 0.3, 0.28));
+  big("potting", "house/potting-table", [-1.6, G, 9.6], 2, WOOD, tableBoxes(1.6, 0.6, 0.8));
+  big("rain-barrel", "house/rain-barrel", [-0.45, G, 6.75], 0, 0x44708a, [[-0.32, 0, -0.32, 0.32, 0.85, 0.32]]);
+  small("pot-stack", "house/pot-stack", [-2.6, G, 9.65], 0, 0xb5613c, [[-0.22, 0, -0.22, 0.22, 0.46, 0.22]]);
 
-  if (pantry) {
-    // Pantry: two islands of open shelves are the mice's staircases; the cheese safe at the end.
-    big("rack-a", "house/pantry-shelves", [15.65, G, 2.4], 1, 0xc79a55, lowShelves(2.4, 0.5));
-    big("rack-b", "house/pantry-shelves", [15.65, G, 6.9], 1, 0xc79a55, lowShelves(2.4, 0.5));
-    big("cheese-safe", "house/cheese-safe", [16.7, G, 0.32], 0, 0xf2b53a, [[-0.5, 0, -0.3, 0.5, 0.9, 0.3]]);
-    small("flour", "house/flour-sacks", [15.9, G, 0.35], 0, 0xe9dcc3, [[-0.28, 0, -0.28, 0.28, 0.46, 0.28]]);
-    small("onions", "house/crate", [14.35, G, 9.65], 0, WOOD, HOUSE.crate);
-    small("ladder", "house/step-stool", [15.65, G, 5.38], 2, WOOD, steps(0.5, 2, 0.4, 0.25));
-  }
+  // Pantry: two islands of open shelves are the mice's staircases; the cheese safe at the end.
+  big("rack-a", "house/pantry-shelves", [15.65, G, 2.4], 1, 0xc79a55, lowShelves(2.4, 0.5));
+  big("rack-b", "house/pantry-shelves", [15.65, G, 6.9], 1, 0xc79a55, lowShelves(2.4, 0.5));
+  big("cheese-safe", "house/cheese-safe", [16.7, G, 0.32], 0, 0xf2b53a, [[-0.5, 0, -0.3, 0.5, 0.9, 0.3]]);
+  small("flour", "house/flour-sacks", [15.9, G, 0.35], 0, 0xe9dcc3, [[-0.28, 0, -0.28, 0.28, 0.46, 0.28]]);
+  small("onions", "house/crate", [14.35, G, 9.65], 0, WOOD, HOUSE.crate);
+  small("ladder", "house/step-stool", [15.65, G, 5.38], 2, WOOD, steps(0.5, 2, 0.4, 0.25));
 
   // Stair hall: the clock tower beside the stairs, the piano, the cat's basket.
   big("clock-tower", "house/clock-tower", [9.55, G, 12.9], 0, 0x6e3f2c, HOUSE.clock);
@@ -354,90 +454,84 @@ function build(open: ReadonlySet<RoomId>): HouseBuilder {
   big("gallery-chest", "house/chest", [6.0, U, 10.4], 0, WOOD, [[-0.5, 0, -0.28, 0.5, 0.45, 0.28]]);
   big("gallery-sofa", "house/settle", [13.65, U, 12.6], 3, RED, raised(1.4, 0.5, 0.52, 0.06));
 
-  if (cellar) {
-    // Boiler room: the glowing boiler in the middle, laundry around it.
-    big("boiler", "house/boiler", [12.7, C, 3.5], 0, 0xd8622c, HOUSE.boiler);
-    big("coal", "house/coal-bin", [10.55, C, 1.0], 1, 0x33302e, [[-0.7, 0, -0.45, 0.7, 0.6, 0.45]]);
-    small("coal-step", "house/crate", [10.4, C, 2.1], 0, WOOD, HOUSE.crate);
-    big("pipe", "house/pipe", [12.3, C, 0.25], 0, 0xa8553c, [[-1.2, 0.86, -0.17, 1.2, 1.02, 0.17], [-1.2, 0, -0.06, -1.1, 0.86, 0.06], [1.1, 0, -0.06, 1.2, 0.86, 0.06]]);
-    small("laundry", "house/laundry-heap", [14.45, C, 0.55], 0, 0xf3eadb, [[-0.55, 0, -0.5, 0.55, 0.1, 0.5]]);
-    big("washer", "flat/washer", [16.2, C, 0.35], 0, 0xdedede, [[-0.3, 0, -0.3, 0.3, 0.85, 0.3]]);
-    big("sheet-1", "house/sheet", [15.3, C, 3.4], 1, 0xf3eadb, sheet(1.8));
-    big("sheet-2", "house/sheet-short", [16.1, C, 4.6], 1, 0xd9e4ea, sheet(1.6));
-    big("workbench", "house/workbench", [14.8, C, 6.6], 2, WOOD, raised(1.8, 0.6, 0.82));
-    big("wood-pile", "house/wood-pile", [10.4, C, 5.4], 1, 0x9a6b45, [[-0.9, 0, -0.35, 0.9, 0.46, 0.35], [-0.5, 0.46, -0.35, 0.5, 0.86, 0.35]]);
+  // Boiler room: the glowing boiler in the middle, laundry around it.
+  big("boiler", "house/boiler", [12.7, C, 3.5], 0, 0xd8622c, HOUSE.boiler);
+  big("coal", "house/coal-bin", [10.55, C, 1.0], 1, 0x33302e, [[-0.7, 0, -0.45, 0.7, 0.6, 0.45]]);
+  small("coal-step", "house/crate", [10.4, C, 2.1], 0, WOOD, HOUSE.crate);
+  big("pipe", "house/pipe", [12.3, C, 0.25], 0, 0xa8553c, [[-1.2, 0.86, -0.17, 1.2, 1.02, 0.17], [-1.2, 0, -0.06, -1.1, 0.86, 0.06], [1.1, 0, -0.06, 1.2, 0.86, 0.06]]);
+  small("laundry", "house/laundry-heap", [14.45, C, 0.55], 0, 0xf3eadb, [[-0.55, 0, -0.5, 0.55, 0.1, 0.5]]);
+  big("washer", "flat/washer", [16.2, C, 0.35], 0, 0xdedede, [[-0.3, 0, -0.3, 0.3, 0.85, 0.3]]);
+  big("sheet-1", "house/sheet", [15.3, C, 3.4], 1, 0xf3eadb, sheet(1.8));
+  big("sheet-2", "house/sheet-short", [16.1, C, 4.6], 1, 0xd9e4ea, sheet(1.6));
+  big("workbench", "house/workbench", [14.8, C, 6.6], 2, WOOD, raised(1.8, 0.6, 0.82));
+  big("wood-pile", "house/wood-pile", [10.4, C, 5.4], 1, 0x9a6b45, [[-0.9, 0, -0.35, 0.9, 0.46, 0.35], [-0.5, 0.46, -0.35, 0.5, 0.86, 0.35]]);
 
-    // Vault: the giant cask, barrels, roots and wine; cool and full of round shadows.
-    big("cask", "house/giant-cask", [8.6, C, 12.0], 0, 0x7d4b2f, HOUSE.cask);
-    for (const [i, x] of [6.6, 7.5].entries()) big(`barrel-${i + 1}`, "house/barrel", [x, C, 10.45], 0, 0x8a5a3a, [[-0.36, 0, -0.36, 0.36, 0.85, 0.36]]);
-    big("wine-rack", "house/wine-rack", [5.32, C, 11.6], 1, DARK, shelvesBacked(2.0, 0.42, 1.8));
-    big("roots", "house/root-bin", [10.6, C, 13.25], 2, WOOD, [[-0.6, 0, -0.3, 0.6, 0.5, 0.3]]);
-    small("vault-crate", "house/crate", [10.6, C, 10.45], 0, WOOD, HOUSE.crate);
-    big("jam-shelf", "house/jam-shelves", [10.3, C, 8.7], 1, WOOD, shelvesBacked(1.8, 0.4, 1.8));
-    small("nook-crate", "house/crate", [12.85, C, 13.95], 0, WOOD, HOUSE.crate);
-  }
+  // Vault: the giant cask, barrels, roots and wine; cool and full of round shadows.
+  big("cask", "house/giant-cask", [8.6, C, 12.0], 0, 0x7d4b2f, HOUSE.cask);
+  for (const [i, x] of [6.6, 7.5].entries()) big(`barrel-${i + 1}`, "house/barrel", [x, C, 10.45], 0, 0x8a5a3a, [[-0.36, 0, -0.36, 0.36, 0.85, 0.36]]);
+  big("wine-rack", "house/wine-rack", [5.32, C, 11.6], 1, DARK, shelvesBacked(2.0, 0.42, 1.8));
+  big("roots", "house/root-bin", [10.6, C, 13.25], 2, WOOD, [[-0.6, 0, -0.3, 0.6, 0.5, 0.3]]);
+  small("vault-crate", "house/crate", [10.6, C, 10.45], 0, WOOD, HOUSE.crate);
+  big("jam-shelf", "house/jam-shelves", [10.3, C, 8.7], 1, WOOD, shelvesBacked(1.8, 0.4, 1.8));
+  small("nook-crate", "house/crate", [12.85, C, 13.95], 0, WOOD, HOUSE.crate);
 
-  if (upper) {
-    // Landing: the runner between the rooms; the linen cupboard hides the way round.
-    big("linen", "house/linen-cupboard", [11.4, U, 6.31], 0, WOOD, [[-0.7, 0, -0.25, 0.7, 2.0, 0.25]]);
-    big("landing-bench", "flat/bench", [13.9, U, 6.32], 0, WOOD, tableBoxes(1.4, 0.4, 0.45, 0.05, 0.05));
-    small("landing-plant", "flat/plant", [17.1, U, 8.5], 0, 0x4f7a3a, [[-0.22, 0, -0.22, 0.22, 0.6, 0.22]]);
-    small("landing-chest", "house/crate", [7.4, U, 6.5], 0, DARK, HOUSE.crate);
+  // Landing: the runner between the rooms; the linen cupboard hides the way round.
+  big("linen", "house/linen-cupboard", [11.4, U, 6.31], 0, WOOD, [[-0.7, 0, -0.25, 0.7, 2.0, 0.25]]);
+  big("landing-bench", "flat/bench", [13.9, U, 6.32], 0, WOOD, tableBoxes(1.4, 0.4, 0.45, 0.05, 0.05));
+  small("landing-plant", "flat/plant", [17.1, U, 8.5], 0, 0x4f7a3a, [[-0.22, 0, -0.22, 0.22, 0.6, 0.22]]);
+  small("landing-chest", "house/crate", [7.4, U, 6.5], 0, DARK, HOUSE.crate);
 
-    // Bedroom: the four-poster, a screen, everything in moonlight.
-    big("bed", "house/four-poster", [4.0, U, 1.15], 0, 0x4a5aa0, HOUSE.bed);
-    small("night-l", "house/nightstand", [2.7, U, 0.25], 0, DARK, [[-0.24, 0, -0.2, 0.24, 0.55, 0.2]]);
-    small("night-r", "house/nightstand", [5.3, U, 0.25], 0, DARK, [[-0.24, 0, -0.2, 0.24, 0.55, 0.2]]);
-    small("bed-step", "house/bed-chest", [4.0, U, 2.65], 0, WOOD, [[-0.6, 0, -0.22, 0.6, 0.36, 0.22]]);
-    big("robe", "flat/wardrobe", [0.35, U, 3.5], 1, DARK, [[-0.9, 0, -0.3, 0.9, 2.2, 0.3]]);
-    big("screen", "house/screen", [1.3, U, 1.0], 0, 0xc78a9a, HOUSE.screen);
-    big("vanity", "house/vanity", [6.65, U, 2.6], 3, 0xe9dcc3, tableBoxes(1.2, 0.5, 0.76));
-    small("vanity-stool", "house/pouf", [6.1, U, 3.0], 0, 0xc78a9a, [[-0.2, 0, -0.2, 0.2, 0.42, 0.2]]);
+  // Bedroom: the four-poster, a screen, everything in moonlight.
+  big("bed", "house/four-poster", [4.0, U, 1.15], 0, 0x4a5aa0, HOUSE.bed);
+  small("night-l", "house/nightstand", [2.7, U, 0.25], 0, DARK, [[-0.24, 0, -0.2, 0.24, 0.55, 0.2]]);
+  small("night-r", "house/nightstand", [5.3, U, 0.25], 0, DARK, [[-0.24, 0, -0.2, 0.24, 0.55, 0.2]]);
+  small("bed-step", "house/bed-chest", [4.0, U, 2.65], 0, WOOD, [[-0.6, 0, -0.22, 0.6, 0.36, 0.22]]);
+  big("robe", "flat/wardrobe", [0.35, U, 3.5], 1, DARK, [[-0.9, 0, -0.3, 0.9, 2.2, 0.3]]);
+  big("screen", "house/screen", [1.3, U, 1.0], 0, 0xc78a9a, HOUSE.screen);
+  big("vanity", "house/vanity", [6.65, U, 2.6], 3, 0xe9dcc3, tableBoxes(1.2, 0.5, 0.76));
+  small("vanity-stool", "house/pouf", [6.1, U, 3.0], 0, 0xc78a9a, [[-0.2, 0, -0.2, 0.2, 0.42, 0.2]]);
 
-    // Nursery: a dollhouse mice can live in, block stairs a carrier can climb, the toy box.
-    big("dollhouse", "house/dollhouse", [9.6, U, 0.5], 0, 0xe0603f, HOUSE.dollhouse);
-    big("castle", "house/block-castle", [11.6, U, 3.6], 0, 0x3c8fc0, [
-      [-0.9, 0, -0.3, -0.6, 0.12, 0.3],
-      [-0.6, 0, -0.3, -0.3, 0.24, 0.3],
-      [-0.3, 0, -0.3, 0, 0.36, 0.3],
-      [0, 0, -0.3, 0.3, 0.46, 0.3],
-      [0.3, 0.42, -0.3, 0.9, 0.46, 0.3],
-      [0.8, 0, -0.3, 0.9, 0.42, 0.3],
-    ]);
-    big("play-table", "house/play-table", [8.4, U, 3.2], 0, 0xf2b53a, tableBoxes(1.0, 0.8, 0.46, 0.04, 0.06));
-    big("toy-box", "house/toy-box", [12.5, U, 5.5], 2, 0xb8463a, [[-0.45, 0, -0.35, 0.45, 0.5, 0.35]]);
-    big("cot", "house/cot", [7.55, U, 1.0], 1, 0xe9dcc3, raised(1.4, 0.8, 0.6, 0.06));
+  // Nursery: a dollhouse mice can live in, block stairs a carrier can climb, the toy box.
+  big("dollhouse", "house/dollhouse", [9.6, U, 0.5], 0, 0xe0603f, HOUSE.dollhouse);
+  big("castle", "house/block-castle", [11.6, U, 3.6], 0, 0x3c8fc0, [
+    [-0.9, 0, -0.3, -0.6, 0.12, 0.3],
+    [-0.6, 0, -0.3, -0.3, 0.24, 0.3],
+    [-0.3, 0, -0.3, 0, 0.36, 0.3],
+    [0, 0, -0.3, 0.3, 0.46, 0.3],
+    [0.3, 0.42, -0.3, 0.9, 0.46, 0.3],
+    [0.8, 0, -0.3, 0.9, 0.42, 0.3],
+  ]);
+  big("play-table", "house/play-table", [8.4, U, 3.2], 0, 0xf2b53a, tableBoxes(1.0, 0.8, 0.46, 0.04, 0.06));
+  big("toy-box", "house/toy-box", [12.5, U, 5.5], 2, 0xb8463a, [[-0.45, 0, -0.35, 0.45, 0.5, 0.35]]);
+  big("cot", "house/cot", [7.55, U, 1.0], 1, 0xe9dcc3, raised(1.4, 0.8, 0.6, 0.06));
 
-    // Bathroom: tiles, steam, the claw-foot bath one can lie low in, the laundry chute.
-    big("bath", "house/bath", [16.0, U, 2.9], 0, 0xf4f1ea, HOUSE.bath);
-    small("bath-step", "house/step-low", [14.75, U, 2.9], 3, WOOD, steps(0.5, 1, 0.28, 0.35));
-    big("basin", "house/washstand", [17.7, U, 4.9], 3, 0xe9f1f2, raised(1.0, 0.5, 0.8, 0.07));
-    small("hamper", "house/hamper", [17.6, U, 0.4], 0, 0xc9a56a, [[-0.28, 0, -0.28, 0.28, 0.6, 0.28]]);
-    big("towels", "house/towel-rack", [13.9, U, 5.0], 1, 0xe47c2c, sheet(1.1));
-    big("wc", "house/wc", [16.4, U, 0.35], 0, 0xf4f1ea, [[-0.2, 0, -0.3, 0.2, 0.42, 0.3], [-0.2, 0.42, -0.3, 0.2, 0.85, -0.1]]);
+  // Bathroom: tiles, steam, the claw-foot bath one can lie low in, the laundry chute.
+  big("bath", "house/bath", [16.0, U, 2.9], 0, 0xf4f1ea, HOUSE.bath);
+  small("bath-step", "house/step-low", [14.75, U, 2.9], 3, WOOD, steps(0.5, 1, 0.28, 0.35));
+  big("basin", "house/washstand", [17.7, U, 4.9], 3, 0xe9f1f2, raised(1.0, 0.5, 0.8, 0.07));
+  small("hamper", "house/hamper", [17.6, U, 0.4], 0, 0xc9a56a, [[-0.28, 0, -0.28, 0.28, 0.6, 0.28]]);
+  big("towels", "house/towel-rack", [13.9, U, 5.0], 1, 0xe47c2c, sheet(1.1));
+  big("wc", "house/wc", [16.4, U, 0.35], 0, 0xf4f1ea, [[-0.2, 0, -0.3, 0.2, 0.42, 0.3], [-0.2, 0.42, -0.3, 0.2, 0.85, -0.1]]);
 
-    // Library: a row of bookcases with a secret walk behind it, the globe, the desk.
-    big("books-1", "flat/bookcase", [3.6, U, 6.76], 0, DARK, [[-0.9, 0, -0.25, 0.9, 1.9, 0.25]]);
-    big("books-2", "flat/bookcase", [5.42, U, 6.76], 0, DARK, [[-0.9, 0, -0.25, 0.9, 1.9, 0.25]]);
-    big("globe", "house/globe", [3.2, U, 8.0], 0, 0x3f7f9a, HOUSE.globe);
-    big("desk", "house/desk", [0.45, U, 7.2], 1, 0x6e3f2c, tableBoxes(1.5, 0.7, 0.77));
-    small("desk-stool", "flat/stool", [1.2, U, 7.4], 0, WOOD, tableBoxes(0.36, 0.36, 0.42, 0.05, 0.05));
-    small("folios", "house/book-steps", [5.6, U, 8.5], 2, 0xb8463a, steps(0.6, 3, 0.12, 0.25));
-  }
+  // Library: a row of bookcases with a secret walk behind it, the globe, the desk.
+  big("books-1", "flat/bookcase", [3.6, U, 6.76], 0, DARK, [[-0.9, 0, -0.25, 0.9, 1.9, 0.25]]);
+  big("books-2", "flat/bookcase", [5.42, U, 6.76], 0, DARK, [[-0.9, 0, -0.25, 0.9, 1.9, 0.25]]);
+  big("globe", "house/globe", [3.2, U, 8.0], 0, 0x3f7f9a, HOUSE.globe);
+  big("desk", "house/desk", [0.45, U, 7.2], 1, 0x6e3f2c, tableBoxes(1.5, 0.7, 0.77));
+  small("desk-stool", "flat/stool", [1.2, U, 7.4], 0, WOOD, tableBoxes(0.36, 0.36, 0.42, 0.05, 0.05));
+  small("folios", "house/book-steps", [5.6, U, 8.5], 2, 0xb8463a, steps(0.6, 3, 0.12, 0.25));
 
-  if (attic) {
-    // Attic: the aeroplane under the round window, trunks, the eave for mice only.
-    big("plane", "house/model-plane", [13.6, A, 6.6], 1, 0xd8622c, HOUSE.plane);
-    big("chimney-stack", "house/chimney", [9.0, A, 6.3], 0, 0xa8553c, [[-0.6, 0, -0.6, 0.6, 2.5, 0.6]]);
-    big("trunk-1", "house/trunk", [4.2, A, 6.0], 0, 0x3f6b5c, [[-0.55, 0, -0.32, 0.55, 0.5, 0.32]]);
-    big("trunk-2", "house/trunk", [5.6, A, 6.9], 1, 0x7a3b32, [[-0.55, 0, -0.32, 0.55, 0.5, 0.32]]);
-    big("suitcases", "house/suitcases", [2.0, A, 6.6], 1, 0xa87b4a, steps(0.7, 3, 0.3, 0.3));
-    big("old-robe", "flat/wardrobe", [7.6, A, 9.65], 2, DARK, [[-0.9, 0, -0.3, 0.9, 2.2, 0.3]]);
-    big("carpets", "house/rolled-carpets", [10.7, A, 9.5], 0, 0x9a3f3a, [[-1.0, 0, 0.1, 1.0, 0.4, 0.45], [-1.0, 0, -0.75, 1.0, 0.4, -0.35]]);
-    big("crates", "house/crate-stack", [16.6, A, 5.4], 0, WOOD, [[-0.4, 0, -0.4, 0.4, 0.46, 0.4], [-0.4, 0.46, -0.4, 0.1, 0.92, 0.4]]);
-    big("dummy", "house/tailor-dummy", [7.0, A, 5.6], 0, 0xc78a9a, [[-0.2, 0, -0.2, 0.2, 0.06, 0.2], [-0.03, 0.06, -0.03, 0.03, 0.8, 0.03], [-0.2, 0.8, -0.15, 0.2, 1.5, 0.15]]);
-    big("attic-table", "flat/coffee-table", [11.2, A, 7.6], 0, WOOD, tableBoxes(1.2, 0.6, 0.45, 0.05, 0.05));
-  }
+  // Attic: the aeroplane under the round window, trunks, the eave for mice only.
+  big("plane", "house/model-plane", [13.6, A, 6.6], 1, 0xd8622c, HOUSE.plane);
+  big("chimney-stack", "house/chimney", [9.0, A, 6.3], 0, 0xa8553c, [[-0.6, 0, -0.6, 0.6, 2.5, 0.6]]);
+  big("trunk-1", "house/trunk", [4.2, A, 6.0], 0, 0x3f6b5c, [[-0.55, 0, -0.32, 0.55, 0.5, 0.32]]);
+  big("trunk-2", "house/trunk", [5.6, A, 6.9], 1, 0x7a3b32, [[-0.55, 0, -0.32, 0.55, 0.5, 0.32]]);
+  big("suitcases", "house/suitcases", [2.0, A, 6.6], 1, 0xa87b4a, steps(0.7, 3, 0.3, 0.3));
+  big("old-robe", "flat/wardrobe", [7.6, A, 9.65], 2, DARK, [[-0.9, 0, -0.3, 0.9, 2.2, 0.3]]);
+  big("carpets", "house/rolled-carpets", [10.7, A, 9.5], 0, 0x9a3f3a, [[-1.0, 0, 0.1, 1.0, 0.4, 0.45], [-1.0, 0, -0.75, 1.0, 0.4, -0.35]]);
+  big("crates", "house/crate-stack", [16.6, A, 5.4], 0, WOOD, [[-0.4, 0, -0.4, 0.4, 0.46, 0.4], [-0.4, 0.46, -0.4, 0.1, 0.92, 0.4]]);
+  big("dummy", "house/tailor-dummy", [7.0, A, 5.6], 0, 0xc78a9a, [[-0.2, 0, -0.2, 0.2, 0.06, 0.2], [-0.03, 0.06, -0.03, 0.03, 0.8, 0.03], [-0.2, 0.8, -0.15, 0.2, 1.5, 0.15]]);
+  big("attic-table", "flat/coffee-table", [11.2, A, 7.6], 0, WOOD, tableBoxes(1.2, 0.6, 0.45, 0.05, 0.05));
 
   // ---- Objects to turn into (spec hider-disguise): one within 3 m of every hiding spot -----------
   const P: Record<string, { b: LocalBox; c: number }> = {
@@ -449,6 +543,7 @@ function build(open: ReadonlySet<RoomId>): HouseBuilder {
   };
   const put = (y: number, ...items: [keyof typeof P, number, number, number?][]) => {
     for (const [kind, x, z, dy] of items) {
+      if (!here([x, y + (dy ?? 0), z])) continue;
       const n = m.placements.filter((p) => p.asset === `flat/${kind}`).length + 1;
       m.piece(`${kind}-${n}`, `flat/${kind}`, "small", [x, y + (dy ?? 0), z], 0, P[kind]!.c, [P[kind]!.b]);
     }
@@ -457,29 +552,26 @@ function build(open: ReadonlySet<RoomId>): HouseBuilder {
     // living, kitchen, hall
     ["book", 3.41, 1.92, 0.45], ["cactus", 5.38, 0.17, 1.35], ["mug", 1.7, 3.9], ["book", 6.95, 5.7], ["slipper", 5.0, 5.7], ["cactus", 7.3, 3.0],
     ["mug", 11.36, 2.21, 0.77], ["jar", 13.52, 0.42, 0.9], ["jar", 13.42, 3.7, 0.9], ["jar", 9.3, 0.3], ["mug", 9.5, 5.7], ["cactus", 12.5, 5.7],
-    ["slipper", 1.17, 9.26], ["slipper", 1.45, 9.2], ["slipper", 4.75, 9.0], ["slipper", 12.6, 9.75], ["mug", 7.3, 6.31, 0.5], ["book", 1.48, 9.74, 0.4], ["cactus", 11.55, 6.3],
+    ["slipper", 1.17, 9.26], ["slipper", 1.45, 9.2], ["slipper", 4.75, 9.0], ["slipper", 12.6, 9.75], ["book", 1.75, 6.4], ["mug", 7.3, 6.31, 0.5], ["book", 1.48, 9.74, 0.4], ["cactus", 11.55, 6.3],
     // stair hall
     ["book", 5.3, 10.55], ["mug", 12.1, 13.2, 0.85], ["cactus", 13.7, 10.4], ["book", 7.3, 13.3]);
-  if (garden) put(G,
+  put(G,
     // winter garden: the home of the cactus
     ["cactus", -0.35, 2.7, 0.9], ["cactus", -0.35, 3.6, 0.9], ["cactus", -0.65, 3.1, 0.6], ["cactus", -2.7, 1.7, 0.92], ["cactus", -2.4, 5.2], ["cactus", -0.3, 9.7], ["jar", -1.1, 9.6, 0.8], ["mug", -2.0, 9.7, 0.8], ["cactus", -3.2, 0.3]);
-  if (pantry) put(G,
+  put(G,
     // pantry: the home of the jar
     ["jar", 15.65, 1.5, 0.46], ["jar", 15.65, 1.4, 0.92], ["jar", 15.6, 6.0, 0.46], ["jar", 15.65, 5.95, 0.92], ["jar", 15.0, 4.1], ["jar", 16.75, 5.4], ["jar", 14.35, 0.9], ["mug", 16.6, 8.5], ["jar", 15.4, 9.75]);
-  if (cellar) put(C, ["mug", 14.2, 6.65, 0.82], ["slipper", 15.4, 1.0], ["slipper", 11.6, 0.8], ["jar", 10.4, 4.3], ["mug", 16.7, 5.6], ["slipper", 13.9, 4.9],
+  put(C, ["mug", 14.2, 6.65, 0.82], ["slipper", 15.4, 1.0], ["slipper", 11.6, 0.8], ["jar", 10.4, 4.3], ["mug", 16.7, 5.6], ["slipper", 13.9, 4.9],
     ["jar", 5.4, 12.2, 0.46], ["jar", 7.05, 11.1], ["jar", 10.35, 9.3, 0.46], ["jar", 12.6, 7.4], ["jar", 11.4, 13.4], ["jar", 6.0, 13.2], ["mug", 13.6, 10.4], ["jar", 13.7, 13.8]);
   put(U, ["book", 6.2, 10.4, 0.45], ["cactus", 13.6, 14.6], ["mug", 7.3, 10.25]);
-  if (garden) put(U, ["cactus", -0.4, 8.4], ["cactus", -2.6, 9.7]);
-  if (upper) {
-    put(U,
-      ["slipper", 3.0, 2.75], ["slipper", 3.25, 2.8], ["book", 5.3, 0.25, 0.55], ["mug", 6.65, 2.3, 0.76], ["slipper", 1.6, 4.8], ["cactus", 6.6, 5.7], ["mug", 1.75, 0.3],
-      ["book", 8.3, 3.1, 0.46], ["mug", 8.4, 5.3], ["book", 11.0, 2.3], ["slipper", 12.6, 2.6], ["cactus", 10.85, 0.3],
-      ["slipper", 14.9, 4.2], ["mug", 17.7, 4.6, 0.8], ["jar", 17.75, 5.2, 0.8], ["slipper", 15.3, 0.35], ["cactus", 17.75, 2.4],
-      ["book", 0.4, 7.6, 0.77], ["mug", 0.45, 6.8, 0.77], ["book", 3.1, 9.0 - 0.45], ["book", 5.2, 7.2], ["mug", 0.3, 6.2], ["book", 1.1, 8.6],
-      ["slipper", 14.9, 6.9], ["mug", 13.6, 6.32, 0.45], ["book", 10.2, 9.7], ["cactus", 17.6, 6.4]);
-  }
-  if (attic)
-    put(A, ["book", 3.4, 5.4], ["book", 5.6, 7.1, 0.5], ["slipper", 6.6, 9.7], ["jar", 11.4, 7.6, 0.45], ["mug", 10.4, 5.5], ["book", 12.0, 5.0], ["jar", 15.9, 6.2], ["cactus", 12.3, 8.6], ["book", 1.1, 4.8], ["jar", 16.0, 8.4]);
+  put(U, ["cactus", -0.4, 8.4], ["cactus", -2.6, 9.7]);
+  put(U,
+    ["slipper", 3.0, 2.75], ["slipper", 3.25, 2.8], ["book", 5.3, 0.25, 0.55], ["mug", 6.65, 2.3, 0.76], ["slipper", 1.6, 4.8], ["cactus", 6.6, 5.7], ["mug", 1.75, 0.3],
+    ["book", 8.3, 3.1, 0.46], ["mug", 8.4, 5.3], ["book", 11.0, 2.3], ["slipper", 12.6, 2.6], ["cactus", 10.85, 0.3],
+    ["slipper", 14.9, 4.2], ["mug", 17.7, 4.6, 0.8], ["jar", 17.75, 5.2, 0.8], ["slipper", 15.3, 0.35], ["cactus", 17.75, 2.4],
+    ["book", 0.4, 7.6, 0.77], ["mug", 0.45, 6.8, 0.77], ["book", 3.1, 9.0 - 0.45], ["book", 5.2, 7.2], ["mug", 0.3, 6.2], ["book", 1.1, 8.6],
+    ["slipper", 14.9, 6.9], ["mug", 13.6, 6.32, 0.45], ["book", 10.2, 9.7], ["cactus", 17.6, 6.4]);
+  put(A, ["book", 3.4, 5.4], ["book", 5.6, 7.1, 0.5], ["slipper", 6.6, 9.7], ["jar", 11.4, 7.6, 0.45], ["mug", 10.4, 5.5], ["book", 12.0, 5.0], ["jar", 15.9, 6.2], ["cactus", 12.3, 8.6], ["book", 1.1, 4.8], ["jar", 16.0, 8.4]);
   return m;
 }
 
@@ -574,12 +666,46 @@ export const HOUSE_CHEESE: (Spot & { room: RoomId })[] = [
   { id: "library-desk", room: "library", pos: [0.4, U + 0.77, 7.2], near: "I-desk-top" },
   { id: "trunk", room: "attic", pos: [4.2, A + 0.5, 6.0], near: "A-trunk" },
   { id: "plane", room: "attic", pos: [13.6, A + 0.95, 6.6], near: "A-plane-top" },
+  { id: "window-corner", room: "living", pos: [7.5, G, 2.3], near: "L-e" },
+  { id: "table-foot", room: "kitchen", pos: [13.6, G, 4.4], near: "K-e" },
+  { id: "hall-corner", room: "hall", pos: [13.65, G, 6.85], near: "H-east" },
+  { id: "gallery-end", room: "stairs", pos: [13.65, U, 14.2], near: "Y-top" },
+  { id: "balcony-end", room: "garden", pos: [-4.2, U, 9.6], near: "G-balcony-w" },
+  { id: "pantry-end", room: "pantry", pos: [16.2, G, 9.7], near: "P-n" },
+  { id: "drying-corner", room: "boiler", pos: [17.6, C, 1.2], near: "B-stair-foot" },
+  { id: "vault-nook", room: "vault", pos: [13.6, C, 12.9], near: "V-nook" },
+  { id: "landing-end", room: "landing", pos: [17.6, U, 6.8], near: "Y-far" },
+  { id: "vanity-corner", room: "bedroom", pos: [6.65, U, 1.3], near: "R-east" },
+  { id: "castle-corner", room: "nursery", pos: [12.7, U, 4.2], near: "N-east" },
+  { id: "bath-corner", room: "bathroom", pos: [17.65, U, 1.2], near: "T-se" },
+  { id: "secret-walk", room: "library", pos: [6.7, U, 6.4], near: "I-secret-e" },
+  { id: "eave", room: "attic", pos: [9.0, A, 3.3], near: "A-eave-m" },
 ];
 
+/** One mouse hole per room that can have one; a variant uses two of them. */
 export const HOUSE_HOLES: (Spot & { room: RoomId })[] = [
   { id: "hall-hole", room: "hall", pos: [0.24, G, 9.2], near: "H-west" },
   { id: "stairs-hole", room: "stairs", pos: [13.75, G, 14.75], near: "S-ne" },
+  { id: "living-hole", room: "living", pos: [0.24, G, 1.75], near: "L-sw" },
+  { id: "bathroom-hole", room: "bathroom", pos: [17.76, U, 3.4], near: "T-basin" },
+  { id: "kitchen-hole", room: "kitchen", pos: [8.24, G, 2.6], near: "K-w" },
+  { id: "garden-hole", room: "garden", pos: [-4.26, G, 9.6], near: "G-hole" },
+  { id: "pantry-hole", room: "pantry", pos: [14.24, G, 6.4], near: "P-hall" },
+  { id: "vault-hole", room: "vault", pos: [5.24, C, 13.2], near: "V-stair-foot" },
+  { id: "landing-hole", room: "landing", pos: [17.76, U, 6.9], near: "Y-far" },
+  { id: "library-hole", room: "library", pos: [0.24, U, 8.4], near: "I-west" },
+  { id: "bedroom-hole", room: "bedroom", pos: [0.24, U, 4.8], near: "R-chimney" },
+  { id: "attic-hole", room: "attic", pos: [17.76, A, 7.4], near: "A-east" },
 ];
+
+const CAT_STARTS: Record<HouseVariant["cat"], { pos: Vec3; yaw: number }> = {
+  hall: { pos: [8.4, G, 8.2], yaw: -Math.PI / 2 },
+  stairs: { pos: [12.4, G, 11.6], yaw: -Math.PI / 2 },
+  gallery: { pos: [11.4, U, 10.8], yaw: -Math.PI / 2 },
+  landing: { pos: [11.0, U, 7.8], yaw: -Math.PI / 2 },
+  vault: { pos: [12.1, C, 11.0], yaw: -Math.PI / 2 },
+  living: { pos: [3.5, G, 4.4], yaw: Math.PI },
+};
 
 /** Waypoints by room; the gallery and the balcony belong to rooms that are always open. */
 export const HOUSE_WAYPOINTS: (Waypoint & { room: RoomId })[] = (() => {
@@ -601,7 +727,7 @@ export const HOUSE_WAYPOINTS: (Waypoint & { room: RoomId })[] = (() => {
   ]);
   add("kitchen", G, [
     ["K-door-w", 8.9, 1.3], ["K-w", 8.8, 3.6], ["K-mid", 10.8, 4.0], ["K-se", 12.7, 1.6], ["K-door", 10.5, 5.3], ["K-fridge", 9.1, 5.6],
-    ["K-chair-front", 9.6, 1.8], ["K-chair", 9.6, 2.5, 0.46], ["K-table", 10.3, 2.5, 0.77], ["K-stool-front", 11.6, 1.0], ["K-stool", 12.6, 1.0, 0.6], ["K-counter", 13.45, 1.0, 0.9],
+    ["K-chair-front", 9.6, 1.8], ["K-chair", 9.6, 2.5, 0.46], ["K-table", 10.3, 2.5, 0.77], ["K-stool-front", 11.6, 1.0], ["K-e", 12.6, 4.4], ["K-stool", 12.6, 1.0, 0.6], ["K-counter", 13.45, 1.0, 0.9],
   ]);
   add("hall", G, [
     ["H-west", 0.9, 8.1], ["H-living", 3.5, 7.0], ["H-wardrobe", 4.4, 8.7], ["H-mid", 7.0, 8.1], ["H-fridge", 8.4, 7.0], ["H-kitchen", 10.5, 7.0], ["H-arch", 9.0, 9.2], ["H-bench", 11.9, 8.9], ["H-east", 13.3, 7.7],
@@ -659,9 +785,11 @@ export const HOUSE_WAYPOINTS: (Waypoint & { room: RoomId })[] = (() => {
 const MOUSE_SPAWNS: { room: RoomId; pos: Vec3 }[] = (
   [
     ["living", 1.5, G, 2.4], ["living", 5.0, G, 4.6], ["living", 6.7, G, 1.4], ["kitchen", 9.0, G, 2.6], ["kitchen", 12.6, G, 4.6], ["kitchen", 11.4, G, 0.6],
-    ["hall", 2.4, G, 8.2], ["hall", 12.4, G, 8.0], ["stairs", 7.4, G, 12.4], ["stairs", 6.0, G, 13.4],
-    ["garden", -2.1, G, 5.0], ["garden", -0.8, G, 8.8], ["pantry", 14.8, G, 3.6], ["pantry", 16.3, G, 5.8], ["boiler", 14.2, C, 2.4], ["vault", 7.6, C, 13.2],
-    ["bedroom", 2.6, U, 3.6], ["bedroom", 5.8, U, 5.2], ["nursery", 9.0, U, 4.4], ["bathroom", 15.0, U, 5.0], ["library", 4.6, U, 8.4],
+    ["hall", 2.4, G, 8.2], ["hall", 12.4, G, 8.0], ["hall", 4.4, G, 7.6], ["stairs", 7.4, G, 12.4], ["stairs", 6.0, G, 13.4], ["stairs", 13.0, G, 14.2],
+    ["garden", -2.1, G, 5.0], ["garden", -0.8, G, 8.8], ["garden", -2.9, G, 0.9], ["pantry", 14.8, G, 3.6], ["pantry", 16.3, G, 5.8], ["pantry", 16.4, G, 8.8],
+    ["boiler", 14.2, C, 2.4], ["boiler", 11.6, C, 5.4], ["boiler", 17.4, C, 2.0], ["vault", 7.6, C, 13.2], ["vault", 12.2, C, 8.6], ["vault", 11.6, C, 12.0],
+    ["landing", 8.4, U, 9.0], ["landing", 14.8, U, 8.6], ["landing", 17.0, U, 7.4], ["bedroom", 2.6, U, 3.6], ["bedroom", 5.8, U, 5.2], ["bedroom", 5.8, U, 1.4],
+    ["nursery", 9.0, U, 4.4], ["nursery", 10.4, U, 2.2], ["nursery", 8.9, U, 5.4], ["bathroom", 15.0, U, 5.0], ["bathroom", 17.0, U, 1.4], ["library", 4.6, U, 8.4], ["library", 2.2, U, 7.6], ["library", 6.4, U, 7.4],
     ["attic", 3.2, A, 7.6], ["attic", 11.4, A, 5.6], ["attic", 15.6, A, 7.4],
   ] as [RoomId, number, number, number][]
 ).map(([room, ...pos]) => ({ room, pos }));
@@ -673,78 +801,77 @@ const WINDOWS: { room: RoomId; x: number; y: number }[] = [
 ];
 
 /** The flat's window as panes around the glazing bars, through the south wall. */
-const WALL_T = 0.1;
 const panes = (x: number, y: number): { min: Vec3; max: Vec3 }[] =>
   [[-0.98, -0.47], [-0.42, 0.42], [0.47, 0.98]].flatMap(([a, b]) => [[0.98, 1.725], [1.767, 2.29]].map(([y0, y1]) => ({ min: [x + a!, y + y0!, -WALL_T - 0.01] as Vec3, max: [x + b!, y + y1!, 0.01] as Vec3 })));
 
-const cache = new Map<string, MapDef>();
-
-/** The house with the given wings open, as a playable map; built once per combination. */
-export function houseWith(wings: readonly Wing[]): MapDef {
-  const id = `house${[...wings].sort().map((w) => `-${w}`).join("")}`;
-  const known = cache.get(id);
-  if (known) return known;
-  const open = new Set<RoomId>([...CORE, ...wings.flatMap((w) => WINGS[w])]);
-  const m = build(open);
-  const waypoints = HOUSE_WAYPOINTS.filter((w) => open.has(w.room) && fits(open, w));
-  const ids = new Set(waypoints.map((w) => w.id));
-  const here = <T extends { room: RoomId }>(list: readonly T[]) => list.filter((x) => open.has(x.room));
-  const map: MapDef = {
-    id,
-    version: 1,
-    bounds: { min: [open.has("garden") ? -4.5 : 0, open.has("vault") ? C : G, 0], max: [open.has("pantry") || open.has("landing") ? 18 : 14, open.has("attic") ? A + 2.5 : U + H, 15] },
-    boxes: m.boxes,
-    placements: m.placements.filter((p) => m.boxes.some((b) => b.slot === p.slot)),
-    windows: here(WINDOWS).flatMap(({ x, y }) => panes(x, y)),
-    rooms: here(ROOMS.map((r) => ({ ...r, room: r.id }))).map(({ id: rid, min, max }) => ({ id: rid, min, max })),
-    // On the gallery when the upper floor is open: between the floors, so that neither is out of its way.
-    catSpawn: open.has("landing") ? { pos: [11.4, U, 10.8], yaw: -Math.PI / 2 } : { pos: [12.4, G, 11.6], yaw: -Math.PI / 2 },
-    mouseSpawns: here(MOUSE_SPAWNS).map((s) => s.pos),
-    hidingSpots: here(HOUSE_SPOTS),
-    cheeseSpots: here(HOUSE_CHEESE),
-    mouseHoles: HOUSE_HOLES,
-    waypoints: waypoints.map(({ id: wid, pos }) => ({ id: wid, pos })),
-    links: HOUSE_LINKS.filter((l) => ids.has(l.a) && ids.has(l.b)),
-    seekingMs: (players) => HOUSE_SEEKING_MS[houseSizeFor(players)],
-  };
-  cache.set(id, map);
-  return map;
-}
-
-/** The cellar flight under the main stairs and the stairs behind shut doors are gone with their wing. */
-function fits(open: ReadonlySet<RoomId>, w: { id: string }): boolean {
-  if (/^V-stair|^P-stair/.test(w.id)) return open.has("vault");
+/** Places in a flight belong to the way between two rooms, not to a room. */
+function fits(open: ReadonlySet<RoomId>, id: string): boolean {
+  if (id.startsWith("V-stair") && id !== "V-stair-foot") return open.has("stairs") && open.has("vault");
+  if (/^P-stair\d/.test(id)) return open.has("pantry") && open.has("boiler");
+  if (id.startsWith("A-up-e")) return open.has("attic") && open.has("landing");
+  if (id.startsWith("A-up-w")) return open.has("attic") && open.has("library");
   return true;
 }
 
-/**
- * What opens for a size. One cat cannot search the whole house, so the wings take turns from round to
- * round (measured with bot rounds, see the change's design).
- */
-export const HOUSE_SETS: Record<HouseSize, readonly (readonly Wing[])[]> = {
-  S: [["garden"], ["pantry"]],
-  M: [["garden", "pantry"], ["cellar"], ["upper"]],
-  L: [["garden", "cellar"], ["cellar", "upper"], ["attic"]],
-};
+const CHEESE_ROUTE = { min: 10, max: 40 };
+export const ALL_ROOMS: readonly RoomId[] = ROOMS.map((r) => r.id);
+const cache = new Map<string, MapDef>();
 
-/** The house for a size in a given round. */
-export function house(size: HouseSize, round = 0): MapDef {
-  const sets = HOUSE_SETS[size];
-  return houseWith(sets[round % sets.length]!);
+/** The house with some rooms open, as a playable map; built once per variant. */
+export function houseOf(v: Pick<HouseVariant, "id" | "rooms" | "cat" | "holes">): MapDef {
+  const known = cache.get(v.id);
+  if (known) return known;
+  const open: ReadonlySet<RoomId> = new Set(v.rooms);
+  const here = <T extends { room: RoomId }>(list: readonly T[]) => list.filter((x) => open.has(x.room));
+  const m = build(open);
+  const waypoints = here(HOUSE_WAYPOINTS).filter((x) => fits(open, x.id));
+  const ids = new Set(waypoints.map((x) => x.id));
+  const rooms = ROOMS.filter((r) => open.has(r.id));
+  const edge = (i: 0 | 1 | 2, of: "min" | "max") => Math[of](...rooms.map((r) => r[of][i]));
+  const map: MapDef = {
+    id: `house-${v.id}`,
+    version: 1,
+    bounds: { min: [edge(0, "min"), edge(1, "min"), edge(2, "min")], max: [edge(0, "max"), edge(1, "max"), edge(2, "max")] },
+    boxes: m.boxes,
+    placements: m.placements.filter((p) => m.boxes.some((b) => b.slot === p.slot)),
+    windows: here(WINDOWS).flatMap(({ x, y }) => panes(x, y)),
+    rooms,
+    catSpawn: CAT_STARTS[v.cat],
+    mouseSpawns: here(MOUSE_SPAWNS).map((x) => x.pos),
+    hidingSpots: here(HOUSE_SPOTS),
+    cheeseSpots: [],
+    mouseHoles: v.holes.map((r) => HOUSE_HOLES.find((h) => h.room === r)!),
+    waypoints: waypoints.map(({ id, pos }) => ({ id, pos })),
+    links: HOUSE_LINKS.filter((l) => ids.has(l.a) && ids.has(l.b)),
+    seekingMs: (players) => HOUSE_SEEKING_MS[houseSizeFor(players)],
+  };
+  // Cheese lies only where the way home is long enough to be a risk and short enough to be worth it.
+  map.cheeseSpots = here(HOUSE_CHEESE).filter((c) => {
+    const d = cheeseRoute(map, c);
+    return d > CHEESE_ROUTE.min && d < CHEESE_ROUTE.max;
+  });
+  cache.set(v.id, map);
+  return map;
 }
 
-/**
- * The house by its development name (`DEV_MAP`): "house:S1" is the first set of size S, and
- * "house:garden+upper" opens those wings.
- */
+/** Metres a mouse carries the cheese to the nearest hole, Infinity if there is no way. */
+export function cheeseRoute(map: MapDef, c: Spot): number {
+  return Math.min(...map.mouseHoles.map((h) => {
+    const way = findPath(map, "carrier", c.near, h.near);
+    return way ? pathLength(map, way) : Infinity;
+  }));
+}
+
+/** The house with every room open: what links, checks and the asset list are made from. */
+export const wholeHouse = (): MapDef => houseOf({ id: "all", rooms: ALL_ROOMS, cat: "gallery", holes: ["hall", "stairs"] });
+
+/** The house by its development name (`DEV_MAP`): "house:cellar" is a variant, "house:all" the whole house. */
 export function houseNamed(name: string): MapDef {
-  const what = /^house(?::(.+))?$/.exec(name)?.[1] ?? "S1";
-  const set = /^([SML])(\d)$/.exec(what);
-  if (set) return house(set[1] as HouseSize, Number(set[2]) - 1);
-  const wings = what.split("+").filter((w) => w !== "core");
-  const unknown = wings.find((w) => !(w in WINGS));
-  if (unknown !== undefined) throw new Error(`unknown house wing "${unknown}"`);
-  return houseWith(wings as Wing[]);
+  const id = /^house(?::(.+))?$/.exec(name)?.[1] ?? HOUSE_VARIANTS[0]!.id;
+  if (id === "all") return wholeHouse();
+  const variant = HOUSE_VARIANTS.find((v) => v.id === id);
+  if (!variant) throw new Error(`unknown house variant "${id}"`);
+  return houseOf(variant);
 }
 
 /** Jumps and drops, authored; the walks between waypoints are found by the generator. */

@@ -88,6 +88,14 @@ export function treads(tread: number): { a: number; b: number; top: number; land
   return out;
 }
 
+/** The four sides of a shaft around `r`, for where it passes a room that is not open. */
+export const tube = (r: Rect): Rect[] => [
+  [r[0] - 0.05, r[1] - 0.05, r[0], r[3] + 0.05],
+  [r[2], r[1] - 0.05, r[2] + 0.05, r[3] + 0.05],
+  [r[0], r[1] - 0.05, r[2], r[1]],
+  [r[0], r[3], r[2], r[3] + 0.05],
+];
+
 function cutRect(r: Rect, h: Rect): Rect[] {
   const x0 = Math.max(r[0], h[0]);
   const z0 = Math.max(r[1], h[1]);
@@ -237,6 +245,8 @@ export const HOUSE = {
   crate: [[-0.28, 0, -0.28, 0.28, 0.42, 0.28]],
   /** A door that is not part of this round: a full leaf with two boards across it and a padlock. */
   doorLocked: lockedLeaf(1),
+  /** The same for a mouse hole: a board nailed over it. */
+  holeLocked: [[-0.21, 0, -0.04, 0.21, 0.42, 0.04]],
   /** The same for the two archways. */
   gateLocked: lockedLeaf(2),
 } satisfies Record<string, LocalBox[]>;

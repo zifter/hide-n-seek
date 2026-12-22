@@ -3,7 +3,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import type { Vec3 } from "../../src/shared/geom";
 import { turn } from "../../src/shared/maps/build";
-import { ALL_WINGS, houseWith } from "../../src/shared/maps/house";
+import { houseOf, wholeHouse } from "../../src/shared/maps/house";
 import type { RoomId } from "../../src/shared/maps/types";
 
 /** Areas whose furniture no longer changes, with the day they were frozen. */
@@ -92,8 +92,9 @@ const NOTE: Record<string, string> = {
   "house/book-steps": "Three flat steps of 0.12 m that the cat and a mouse with cheese walk up.",
 };
 const PROPS = /\/(mug|slipper|cactus|book|jar)$/;
-const map = houseWith(ALL_WINGS);
-const shut = houseWith([]);
+const map = wholeHouse();
+/** Rooms with their neighbours shut: here stand the locked doors, gates and boards. */
+const shut = houseOf({ id: "shut", rooms: ["living", "hall"], cat: "hall", holes: ["hall", "living"] });
 const manifest = JSON.parse(readFileSync("public/assets/manifest.json", "utf8")).assets as Record<string, unknown>;
 const boxesOf = (slot: string) => (slot.includes("/") ? shut.boxes.filter((b) => b.slot === shut.placements.find((p) => p.asset === slot)!.slot) : map.boxes.filter((b) => b.slot === slot));
 const roomOf = (p: Vec3) => map.rooms.find((r) => p[1] >= r.min[1] - 0.05 && p[1] <= r.max[1] && p[0] >= r.min[0] - 0.05 && p[0] <= r.max[0] + 0.05 && p[2] >= r.min[2] - 0.05 && p[2] <= r.max[2] + 0.05)?.id;
