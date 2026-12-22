@@ -19,7 +19,7 @@ if __name__=='__main__':
         models=[build(name,bool(i),commands) for i,commands in enumerate(recipe['lods'])]
         if len(models)==1:
             rooms.append(models[0])
-            export(OUT/'room'/f'{name}.glb',models,maps(1024 if name=="floor" else 512),coords(models[0]))
+            export(OUT/'room'/f'{name}.glb',models,maps(1024,floor=True) if name=="floor" else maps(512),coords(models[0]))
         else:
             small=recipe['small']
             directory='prop' if small else 'furniture'

@@ -1,0 +1,2 @@
+- [x] 1.1 Repack, bake and validate the floor.
+- [x] 1.2 Inspect both camera views and measure the payload.

@@ -32,7 +32,65 @@ def webp(rgb,quality):
     return data
 
 
-def maps(size):
+def rug_maps(out):
+    """Reuse the fourth column for tile and the lower three rows for one kilim."""
+    for atlas in out:
+        atlas[:256,768:] = atlas[768:,512:768]
+    # Supersample in strips and average with gamma 2. The 16 px gutters
+    # repeat the outside colour so the wood and tile cannot bleed into a rug.
+    for start in range(0,768,32):
+        u=(np.arange(4096,dtype=np.float32)+.5)/4
+        v=(np.arange(128,dtype=np.float32)+.5)/4 + start
+        x,y=np.meshgrid(np.clip((u-16)/992,0,1),np.clip((v-16)/736,0,1))
+        a,b=abs(x-.5),abs(y-.5)
+        edge=.5-np.maximum(a,b)
+        diamond=a+b
+        # Eight full satellite diamonds sit clear of the inner and outer bands.
+        petals=np.minimum(abs(a-.29)+abs(b-.23),abs(a-.23)+abs(b-.29))
+        rgb=np.empty((*x.shape,3),np.float32)
+        rgb[:]=[166,53,60]
+        rgb[petals<.05]=[242,160,79]
+        rgb[petals<.022]=[255,221,157]
+        rgb[diamond<.32]=[246,197,122]
+        rgb[diamond<.286]=[153,51,50]
+        rgb[diamond<.25]=[255,221,157]
+        rgb[diamond<.238]=[40,90,99]
+        rgb[diamond<.16]=[222,102,57]
+        rgb[diamond<.08]=[242,193,113]
+        rgb[edge<.119]=[255,212,143]
+        rgb[edge<.102]=[32,68,83]
+        # Complete border lozenges instead of clipped fragments at the corners.
+        along=np.where(a>b,y,x)
+        repeat=np.where(a>b,12,16)
+        motif=abs(((along-.068)/.864*repeat+.5)%1-.5)/.37+abs(edge-.068)/.026
+        rgb[(edge<.102)&(motif<1)]=[251,197,98]
+        rgb[edge<.033]=[255,212,143]
+        rgb[abs(edge-.018)<.003]=[149,52,48]
+        band=slice(256+start,288+start)
+        out[0][band]=np.sqrt((rgb*rgb).reshape(32,4,1024,4,3).mean(axis=(1,3)))
+        # A regular twill relief compresses without baking noise into the colour.
+        v,u=np.mgrid[start:start+32,:1024]
+        weave=np.sin((u+v)*pi/2)
+        out[1][band]=np.stack([127+8*weave,127+8*weave,254+0*weave],axis=-1)
+        out[2][band]=[255,204,0]
+
+
+def surface_uv(m):
+    if m.name!='floor':return m.uv
+    result=[]
+    for tile,(u,v) in zip(m.tiles,m.uv):
+        if tile==15:
+            x,y=[(4*t-3-.048)/.904 for t in (u,v)]
+            result.append(((16+992*x)/1024,(272+736*y)/1024))
+        elif tile==14:
+            result.append((u+.25,v-.75))
+        else:
+            assert tile in (0,1,2)
+            result.append((u,v))
+    return result
+
+
+def maps(size, floor=False):
     """Sixteen hand-authored surfaces. Derive relief from the same material height as the colour."""
     n=size//4
     y,x=np.mgrid[:n,:n]
@@ -87,6 +145,7 @@ def maps(size):
         orm=np.stack([244+11*np.minimum(1,edge*26),rough+u*0,(158 if i==4 else 0)+u*0],-1)
         for dest,part in zip(out,(rgb*tone[...,None],127.5+127.5*normal,orm)):
             dest[(i//4)*n:(i//4+1)*n,(i%4)*n:(i%4+1)*n]=part
+    if floor: rug_maps(out)
     return [webp(m,q) for m,q in zip(out,(87,67,80))]
 
 
@@ -261,7 +320,7 @@ def export(path,models,textures,light_uv=None):
         attrs=dict(POSITION=acc(p,'VEC3',5126,min=np.min(p,0).tolist(),max=np.max(p,0).tolist()),
                    NORMAL=acc(np.rint(np.array([(*xyz(n),0) for n in m.normals])*127),'VEC3',5120,True),
                    TANGENT=acc(np.rint(np.array([(*xyz(t),t[3]) for t in m.tangent])*127),'VEC4',5120,True),
-                   TEXCOORD_0=acc(np.rint(np.array(m.uv)*65535),'VEC2',5123,True))
+                   TEXCOORD_0=acc(np.rint(np.array(surface_uv(m))*65535),'VEC2',5123,True))
         if light_uv:
             attrs['TEXCOORD_1']=acc(np.rint(np.array(light_uv)*65535),'VEC2',5123,True)
         else:
