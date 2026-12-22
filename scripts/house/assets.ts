@@ -4,13 +4,17 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import type { Vec3 } from "../../src/shared/geom";
 import { turn } from "../../src/shared/maps/build";
 import { houseOf, wholeHouse } from "../../src/shared/maps/house";
+import { HOUSE_VARIANTS } from "../../src/shared/maps/house-variants";
 import type { RoomId } from "../../src/shared/maps/types";
 
+const SHELLS_FROZEN = "2026-12-22";
 /** Areas whose furniture no longer changes, with the day they were frozen. */
 const FROZEN: Partial<Record<RoomId, string>> = { hall: "2026-12-22", stairs: "2026-12-22", garden: "2026-12-22", pantry: "2026-12-22", boiler: "2026-12-22", vault: "2026-12-22" };
-const ORDER: RoomId[] = ["hall", "stairs", "garden", "pantry", "boiler", "vault", "landing", "bedroom", "nursery", "bathroom", "library", "attic"];
-const TITLE: Partial<Record<RoomId, string>> = { hall: "Hall and locked doors", stairs: "Stair hall", garden: "Winter garden (conservatory)", pantry: "Pantry", boiler: "Boiler room", vault: "Vault (cellar)", landing: "Landing", bedroom: "Bedroom", nursery: "Nursery", bathroom: "Bathroom", library: "Library", attic: "Attic" };
+const ORDER: RoomId[] = ["living", "kitchen", "hall", "stairs", "garden", "pantry", "boiler", "vault", "landing", "bedroom", "nursery", "bathroom", "library", "attic"];
+const TITLE: Partial<Record<RoomId, string>> = { living: "Living room", kitchen: "Kitchen", hall: "Hall and locked doors", stairs: "Stair hall", garden: "Winter garden (conservatory)", pantry: "Pantry", boiler: "Boiler room", vault: "Vault (cellar)", landing: "Landing", bedroom: "Bedroom", nursery: "Nursery", bathroom: "Bathroom", library: "Library", attic: "Attic" };
 const LOOK: Partial<Record<RoomId, string>> = {
+  living: "The flat's living room; its furniture has its models already.",
+  kitchen: "The flat's kitchen; its furniture has its models already.",
   hall: "The flat's hall. The locked doors appear in every area, so they belong to the first delivery.",
   stairs: "Two storeys, sunset light, red wood. Landmark: the tower clock.",
   garden: "Two storeys of glass, daylight, greens. Landmark: the lemon tree.",
@@ -37,6 +41,7 @@ const NOTE: Record<string, string> = {
   "house/settle-short": "The short sister of the gallery settle; a hiding spot under it, open on the long sides.",
   "house/door-locked": "Shuts a doorway that is not part of the round. Locked at first sight from both sides: two boards nailed across, a big padlock. No gap at the floor, or mice try to get under.",
   "house/gate-locked": "The same for the 2 m archways: two leaves.",
+  "house/hole-locked": "Shuts a mouse hole: a small board nailed over it, plain to see from both sides.",
   "house/linen-cupboard": "Solid. Hiding spot beside it.",
   "house/four-poster": "Hiding spot under it: 0.42 m high at least, open on three sides. Cheese lies on the blanket (0.62 m), so keep its middle flat. The head is on -z.",
   "house/nightstand": "Solid, flat top.",
@@ -91,6 +96,20 @@ const NOTE: Record<string, string> = {
   "house/jam-shelves": "Closed back (-z). Jars on the lowest board are real props: leave room for them.",
   "house/book-steps": "Three flat steps of 0.12 m that the cat and a mouse with cheese walk up.",
 };
+/** The shells by their room; stairs and what shuts them belong to the room where their foot is seen. */
+const SHELL_ROOM: Record<string, RoomId> = { "stairs-main": "stairs", "cellar-shut": "stairs", "stairs-cellar": "vault", "vault-shut": "vault", "stairs-pantry": "boiler", "boiler-shut": "boiler", "stairs-garden": "garden", "stairs-attic-e": "landing", "stairs-attic-w": "library", "tube-chute": "bathroom" };
+const SHELL_NOTE: [RegExp, string][] = [
+  [/^floor-(stairs|garden)/, "The floor of the room and its gallery or balcony above, with the holes for stairs."],
+  [/^floor-/, "The floor of the room, with its holes for stairs and shafts."],
+  [/^walls-/, "The room's side of every wall (0.05 m, outer walls 0.10 m) with all its doorways and mouse holes open, and its ceiling. Windows are cut into the south wall as in the flat."],
+  [/^rail-attic/, "A solid parapet around the stairs: nobody gets under or through."],
+  [/^rail-/, "Mice slip under it: free up to 0.42 m."],
+  [/^stairs-(main|cellar|pantry|garden|attic-[ew])$/, "Every step 0.12 m, flat and full width: bodies walk on the boxes."],
+  [/^chimney-/, "The chimney breast; its mouth at the foot is 0.42 m high."],
+  [/^chute-/, "The laundry chute."],
+  [/^(cellar|vault|boiler|attic)-shut/, "Stands there instead of the stairs when the storey behind them is not part of the round. A locked door goes into its doorway."],
+  [/^tube-/, "The inside of a shaft where it passes a room that is shut. Seen only while falling."],
+];
 const PROPS = /\/(mug|slipper|cactus|book|jar)$/;
 const map = wholeHouse();
 /** Rooms with their neighbours shut: here stand the locked doors, gates and boards. */
@@ -98,6 +117,13 @@ const shut = houseOf({ id: "shut", rooms: ["living", "hall"], cat: "hall", holes
 const manifest = JSON.parse(readFileSync("public/assets/manifest.json", "utf8")).assets as Record<string, unknown>;
 const boxesOf = (slot: string) => (slot.includes("/") ? shut.boxes.filter((b) => b.slot === shut.placements.find((p) => p.asset === slot)!.slot) : map.boxes.filter((b) => b.slot === slot));
 const roomOf = (p: Vec3) => map.rooms.find((r) => p[1] >= r.min[1] - 0.05 && p[1] <= r.max[1] && p[0] >= r.min[0] - 0.05 && p[0] <= r.max[0] + 0.05 && p[2] >= r.min[2] - 0.05 && p[2] <= r.max[2] + 0.05)?.id;
+const size = (bs: number[][]) => [0, 1, 2].map((i) => Math.max(...bs.map((b) => b[i + 3]!)) - Math.min(...bs.map((b) => b[i]!)));
+/** Every shell piece of the house, also those that exist only when something is shut. */
+const shells = new Map<string, { p: (typeof map.placements)[number]; boxes: typeof map.boxes }>();
+for (const m of [map, ...HOUSE_VARIANTS.map(houseOf)]) for (const p of m.placements) if (p.class === "roomkit" && !shells.has(p.slot)) shells.set(p.slot, { p, boxes: m.boxes.filter((b) => b.slot === p.slot) });
+const lids = new Map<string, number[]>();
+for (const v of HOUSE_VARIANTS) for (const p of houseOf(v).placements) if (/\/lid-/.test(p.asset)) lids.set(p.asset, size(houseOf(v).boxes.filter((b) => b.slot === p.slot).map((b) => [...b.min, ...b.max])));
+const shellRoom = (slot: string) => SHELL_ROOM[slot] ?? map.rooms.find((r) => new RegExp(`-${r.id}(-[ew])?$`).test(slot))?.id;
 const n = (v: number) => String(Math.round(v * 100) / 100 + 0);
 /** The collision of a placed piece back in its own frame. */
 function local(slot: string, pos: Vec3, yaw: number): number[][] {
@@ -108,7 +134,6 @@ function local(slot: string, pos: Vec3, yaw: number): number[][] {
     return [Math.min(ax, bx), b.min[1] - pos[1], Math.min(az, bz), Math.max(ax, bx), b.max[1] - pos[1], Math.max(az, bz)];
   });
 }
-const size = (bs: number[][]) => [0, 1, 2].map((i) => Math.max(...bs.map((b) => b[i + 3]!)) - Math.min(...bs.map((b) => b[i]!)));
 
 const out: string[] = [
   "# The house: asset list",
@@ -120,17 +145,26 @@ const out: string[] = [
   "- **Look:** the retro flat's (teal, cream, red, warm wood), with each area's own light and accent.",
   "- **Budget:** large pieces up to 700 KB, small ones up to 200 KB; aim for 200 KB and 40 KB. An area should stay below 1.5 MB with its shell.",
   "- **Mouse size:** 0.36 m high, 0.32 m wide. It needs 0.42 m of free height and jumps 0.70 m.",
-  "- **See it in the game:** `DEV_MAP=house:garden+cellar npm run dev`, then `/?walk=mouse`; the Boxes button shows the collision.",
-  "- **Frozen** areas do not change without a message to their artist. Room shells (walls, floors, stairs, railings) are not frozen yet and are not listed.",
+  "- **See it in the game:** `DEV_MAP=house:all npm run dev` (or a variant from `src/shared/maps/house-variants.ts`, for example `house:cellar`), then `/?walk=mouse`; the Boxes button shows the collision.",
+  `- **Frozen** areas do not change without a message to their artist. Room shells (floors, walls, stairs, railings) are frozen for all areas since ${SHELLS_FROZEN}.`,
+  "- **Shells:** a round opens some rooms and locks the rest, so every room has its own shell, the same in every round. What changes between rounds are separate pieces: locked doors, boards on mouse holes, lids on floor holes. A shell's origin is the middle of its room at floor height; stairs and shafts have theirs at the bottom centre.",
+  "",
+  "## Lids",
+  "",
+  "A lid closes a hole in a floor and in the ceiling below it when the way through is not part of the round: old boards, nailed down, seen from above and from below.",
+  "",
+  "| Asset | Size x, y, z (m) |",
+  "| --- | --- |",
+  ...[...lids].sort().map(([asset, d]) => `| \`${asset}\` | ${d.map(n).join(" x ")} |`),
   "",
 ];
 const shapeOf = new Map<string, string>();
 for (const room of ORDER) {
   const list = map.placements.filter((p) => p.class !== "roomkit" && !PROPS.test(p.asset) && roomOf(p.pos) === room);
-  out.push(`## ${TITLE[room]}`, "", `${LOOK[room]} ${FROZEN[room] ? `**Furniture frozen ${FROZEN[room]}.**` : "Not frozen yet."}`, "");
+  out.push(`## ${TITLE[room]}`, "", `${LOOK[room]} ${FROZEN[room] ? `**Furniture frozen ${FROZEN[room]}.**` : "Furniture not frozen yet."}`, "");
   const fresh = list.filter((p) => !manifest[p.asset]);
-  if (room === "hall") for (const asset of ["house/door-locked", "house/gate-locked"]) fresh.push({ ...shut.placements.find((p) => p.asset === asset)!, slot: asset });
-  out.push("| Asset | Size x, y, z (m) | Places: position, yaw | Mouse access |", "| --- | --- | --- | --- |");
+  if (room === "hall") for (const asset of ["house/door-locked", "house/gate-locked", "house/hole-locked"]) fresh.push({ ...shut.placements.find((p) => p.asset === asset)!, slot: asset });
+  if (fresh.length) out.push("| Asset | Size x, y, z (m) | Places: position, yaw | Mouse access |", "| --- | --- | --- | --- |");
   const shapes: string[] = [];
   const groups = new Map<string, typeof fresh>();
   for (const p of fresh) {
@@ -143,13 +177,22 @@ for (const room of ORDER) {
   for (const g of groups.values()) {
     const p = g[0]!;
     const bs = local(p.slot, p.pos, p.yaw);
-    const at = p.slot.includes("/") ? "every doorway that is shut in the round" : g.map((q) => `\`${q.slot}\` (${q.pos.map(n).join(", ")}), ${Math.round((q.yaw * 180) / Math.PI)}°`).join("<br>");
+    const at = p.slot.includes("/") ? (p.asset === "house/hole-locked" ? "every mouse hole that is shut in the round" : "every doorway that is shut in the round") : g.map((q) => `\`${q.slot}\` (${q.pos.map(n).join(", ")}), ${Math.round((q.yaw * 180) / Math.PI)}°`).join("<br>");
     out.push(`| \`${p.asset}\` (${p.class === "small" ? "small" : "large"}) | ${size(bs).map(n).join(" x ")} | ${at} | ${NOTE[p.asset] ?? ""} |`);
     shapes.push(`${p.asset} (${g.map((q) => q.slot).join(", ")})`, ...bs.map((b) => `  x ${n(b[0]!)}..${n(b[3]!)}  y ${n(b[1]!)}..${n(b[4]!)}  z ${n(b[2]!)}..${n(b[5]!)}`));
   }
+  const own = [...shells.values()].filter(({ p }) => shellRoom(p.slot) === room);
+  const rows: string[] = [];
+  const kit: string[] = [];
+  for (const { p, boxes } of own) {
+    const bs = boxes.map((b) => [...b.min.map((v, i) => v - p.pos[i]!), ...b.max.map((v, i) => v - p.pos[i]!)]);
+    rows.push(`| \`${p.asset}\` | ${size(bs).map(n).join(" x ")} | (${p.pos.map(n).join(", ")}) | ${SHELL_NOTE.find(([re]) => re.test(p.slot))?.[1] ?? ""} |`);
+    kit.push(p.asset, ...bs.map((b) => `  x ${n(b[0]!)}..${n(b[3]!)}  y ${n(b[1]!)}..${n(b[4]!)}  z ${n(b[2]!)}..${n(b[5]!)}`));
+  }
   const reused = [...new Set(list.filter((p) => manifest[p.asset]).map((p) => `\`${p.asset}\``))];
   const props = [...new Set(map.placements.filter((p) => PROPS.test(p.asset) && roomOf(p.pos) === room).map((p) => p.asset.split("/")[1]))];
-  out.push("", `Reused: ${[...reused, `props (${props.join(", ")})`].join(", ")}.`, "", "<details><summary>Collision boxes in the piece's own frame</summary>", "", "```", ...shapes, "```", "", "</details>", "");
+  out.push("", `Reused: ${[...reused, `props (${props.join(", ")})`].join(", ")}.`, "", ...(shapes.length ? ["<details><summary>Collision boxes in the piece's own frame</summary>", "", "```", ...shapes, "```", "", "</details>", ""] : []));
+  out.push(`### Shell of the ${TITLE[room]!.toLowerCase()}`, "", "| Asset | Size x, y, z (m) | Origin | Notes |", "| --- | --- | --- | --- |", ...rows, "", "<details><summary>Collision boxes of the shell, from its origin</summary>", "", "```", ...kit, "```", "", "</details>", "");
 }
 const text = out.join("\n");
 const file = "assets/HOUSE.md";

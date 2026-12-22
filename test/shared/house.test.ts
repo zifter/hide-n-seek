@@ -1,12 +1,16 @@
 import { describe, expect, it } from "vitest";
-import type { Vec3 } from "../../src/shared/geom";
+import { NET } from "../../src/shared/constants";
+import { yawTo, type Vec3 } from "../../src/shared/geom";
+import { lineOfSight } from "../../src/shared/los";
 import { FLAT } from "../../src/shared/maps/flat";
 import { MAP } from "../../src/shared/maps/active";
-import { ALL_ROOMS, cheeseRoute, HOUSE_LEAPS, HOUSE_SPOTS, HOUSE_WAYPOINTS, houseNamed, houseOf, houseSizeFor, wholeHouse } from "../../src/shared/maps/house";
-import { HOUSE_READY, HOUSE_VARIANTS, readyVariants } from "../../src/shared/maps/house-variants";
+import { ALL_ROOMS, cheeseRoute, HOUSE_LEAPS, HOUSE_SPOTS, HOUSE_WAYPOINTS, houseById, houseNamed, houseOf, wholeHouse } from "../../src/shared/maps/house";
+import { HOUSE_READY, HOUSE_VARIANTS, houseId, houseSizeFor, nextHouse, readyVariants } from "../../src/shared/maps/house-variants";
 import type { BodyTag, MapDef } from "../../src/shared/maps/types";
 import { dimsOf, findPath, walkLink } from "../../src/shared/nav";
+import { swingCatches } from "../../src/shared/net-check";
 import { bodyBlocked, simulate, supportBelow } from "../../src/shared/physics";
+import { catViewPoint } from "../../src/worker/bots/brain";
 
 /** Every variant a round can open. */
 const LAYOUTS = HOUSE_VARIANTS.map((v): [string, MapDef] => [v.id, houseOf(v)]);
@@ -52,9 +56,9 @@ describe("the house stays behind its development switch", () => {
 });
 
 describe("the list of variants", () => {
-  it("shows a small group every room of the house, in variants of 4 to 6 rooms", () => {
+  it("shows a small group every room of the house, in variants of 3 to 6 rooms", () => {
     const small = HOUSE_VARIANTS.filter((v) => v.size === "S");
-    for (const v of small) expect(v.rooms.length, v.id).toBeGreaterThanOrEqual(4), expect(v.rooms.length, v.id).toBeLessThanOrEqual(6);
+    for (const v of small) expect(v.rooms.length, v.id).toBeGreaterThanOrEqual(3), expect(v.rooms.length, v.id).toBeLessThanOrEqual(6);
     expect(new Set(small.flatMap((v) => v.rooms))).toEqual(new Set(ALL_ROOMS));
   });
   it("has unique names and no set of rooms twice", () => {
@@ -63,6 +67,48 @@ describe("the list of variants", () => {
   it("keeps variants off while one of their rooms has no art", () => {
     for (const v of readyVariants()) for (const r of v.rooms) expect(HOUSE_READY.has(r), `${v.id}: ${r}`).toBe(true);
     expect(readyVariants(new Set(ALL_ROOMS))).toHaveLength(HOUSE_VARIANTS.length);
+  });
+});
+
+describe("the choice of the variant for a round", () => {
+  const play = (players: number, rounds: number, seed: number) => Array.from({ length: rounds }, (_, i) => nextHouse(players, i, seed, ALL_ROOMS)!);
+  const sizes = [["S", 4], ["M", 7], ["L", 10]] as const;
+  it("plays every variant of the size once before any comes again, and never one twice in a row", () => {
+    for (const [size, players] of sizes) {
+      const ids = HOUSE_VARIANTS.filter((v) => v.size === size).map(houseId).sort();
+      for (let seed = 0; seed < 200; seed++) {
+        const played = play(players, ids.length * 6, seed);
+        for (let t = 0; t < 6; t++) expect(played.slice(t * ids.length, (t + 1) * ids.length).sort(), `${size}, seed ${seed}, turn ${t}`).toEqual(ids);
+        expect(play(players, ids.length * 6, seed).findIndex((id, i, all) => id === all[i - 1]), `${size}, seed ${seed}`).toBe(-1);
+      }
+    }
+  });
+  it("starts with different variants in different rooms, about equally often", () => {
+    const first = new Map<string, number>();
+    for (let seed = 0; seed < 1000; seed++) first.set(nextHouse(4, 0, seed, ALL_ROOMS)!, (first.get(nextHouse(4, 0, seed, ALL_ROOMS)!) ?? 0) + 1);
+    const n = HOUSE_VARIANTS.filter((v) => v.size === "S").length;
+    expect(first.size).toBe(n);
+    for (const [id, k] of first) expect(k, id).toBeGreaterThan(500 / n);
+  });
+  it("gives an id that houseById knows, and null while no variant has all its art", () => {
+    for (const v of HOUSE_VARIANTS) expect(houseById(houseId(v))).toBe(houseOf(v));
+    expect(houseOf(HOUSE_VARIANTS[0]!).id).toBe(houseId(HOUSE_VARIANTS[0]!));
+    expect(() => houseById("house-tower")).toThrow(/tower/);
+    expect(nextHouse(4, 0, 1, ["living", "hall"])).toBeNull();
+    expect(nextHouse(4, 0, 1)).toBeNull(); // the live game stays on the flat until the first areas have their art
+  });
+});
+
+describe("pieces between two rounds", () => {
+  it("a piece keeps its slot, asset and place in every variant, and says which open rooms it belongs to", () => {
+    const seen = new Map<string, string>();
+    for (const [name, map] of LAYOUTS)
+      for (const p of map.placements) {
+        const what = JSON.stringify([p.asset, p.pos, p.yaw]);
+        expect(seen.get(p.slot) ?? what, `${name}: ${p.slot}`).toBe(what);
+        seen.set(p.slot, what);
+        expect(p.rooms!.some((r) => map.rooms.some((x) => x.id === r)), `${name}: ${p.slot} in ${p.rooms}`).toBe(true);
+      }
   });
 });
 
@@ -142,6 +188,18 @@ describe.each(LAYOUTS)("the house, layout %s", (_name, map) => {
         if (!l.jump && !l.drop && !walkLink(map, tag, at(map, l.b), at(map, l.a), false).ok) bad.push(`${tag} ${l.b}>${l.a}`);
       }
     expect(bad).toEqual([]);
+  });
+
+  it("a bot cat finds and catches a mouse in every hiding spot: from where it looks it sees the mouse, and its net reaches it on the way there", () => {
+    for (const s of map.hidingSpots) {
+      if (s.id === "on-shelf") continue; // out of the net's reach until the mouse jumps, as in the flat
+      const from = at(map, catViewPoint(map, s.pos)!);
+      const sees = [0.06, 0.18, 0.3].some((h) => lineOfSight([from[0], from[1] + 0.88, from[2]], [s.pos[0], s.pos[1] + h, s.pos[2]], map.boxes));
+      const nets = Array.from({ length: 21 }, (_, k): Vec3 => [from[0] + ((s.pos[0] - from[0]) * k) / 20, from[1], from[2] + ((s.pos[2] - from[2]) * k) / 20]);
+      const wall = nets.findIndex((p) => bodyBlocked(map.boxes, p, dimsOf("cat")));
+      const caught = nets.slice(0, wall < 0 ? undefined : wall).some((p) => Math.hypot(p[0] - s.pos[0], p[2] - s.pos[2]) < NET.reach && swingCatches(p, yawTo(p[0], p[2], s.pos[0], s.pos[2]), s.pos, map.boxes, false));
+      expect.soft([s.id, sees, caught], `from ${catViewPoint(map, s.pos)}`).toEqual([s.id, true, true]);
+    }
   });
 
   it("a mouse gets from its waypoint into every hiding spot", () => {
