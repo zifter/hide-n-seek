@@ -163,7 +163,8 @@ def plant_steps(low):
     """Three flat treads for potted cacti; sage paint, bright worn treads."""
     m = kit.Mesh(low)
     for y, z0, z1 in ((0.3, 0.14, 0.42), (0.6, -0.14, 0.14), (0.9, -0.42, -0.14)):
-        m.box("oak", (0, y - 0.0175, (z0 + z1) / 2 + 0.004), (1.6, 0.035, z1 - z0 + 0.006), 0.007, 0, (0xD0A56C, 0xC79A62, 0xD6AC74)[round(y / 0.3) - 1])
+        a = z0 - 0.016 if y < 0.9 else z0 + 0.001  # each tread runs in under the riser behind it
+        m.box("oak", (0, y - 0.0175, (a + z1 + 0.007) / 2), (1.6, 0.035, z1 + 0.007 - a), 0.007, 0, (0xD0A56C, 0xC79A62, 0xD6AC74)[round(y / 0.3) - 1])
         h = 0.265
         with m.at((0, y - 0.3, z1 - 0.012)):
             panelled(m, "paint", 1.56, h, [(-0.72 + i * 0.365, -0.72 + i * 0.365 + 0.345, 0.04, h - 0.035) for i in range(4)], SAGE, SAGE_FIELD, 0.01)
