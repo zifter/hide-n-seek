@@ -17,13 +17,10 @@ import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import type { Scene } from "@babylonjs/core/scene";
 import type { Bounds, Box } from "../../shared/geom";
 import type { MapDef } from "../../shared/maps/types";
-import { fetchPatiently } from "./assets";
 import { mergedBoxes } from "./boxes";
 import { matte, refreezeMaterials } from "./materials";
 import type { Quality } from "./quality";
 
-/** The room HDRI (Poly Haven "Lebombo", CC0; see public/assets/env/LICENSE.md). */
-export const ENVIRONMENT_URL = "/assets/env/room.env";
 /** Meshes on this layer are in shadow maps only: the game camera's mask does not include it. */
 export const SHADOW_ONLY_LAYER = 0x10000000;
 
@@ -110,14 +107,14 @@ function grade(ip: ImageProcessingConfiguration): void {
 }
 
 /**
- * Loads the room HDRI, or null if it fails or takes too long. It is loaded before anything is drawn:
- * the static materials are frozen, so they must be compiled with their final lights.
+ * Reads the downloaded room HDRI, or null if there is none or it cannot be read. It is ready before
+ * anything is drawn: the static materials are frozen, so they must be compiled with their final lights.
  */
-export async function loadEnvironment(scene: Scene, timeoutMs = 5000): Promise<CubeTexture | null> {
+export async function readEnvironment(scene: Scene, file: Blob | null, timeoutMs = 5000): Promise<CubeTexture | null> {
+  if (!file) return null;
   let env: CubeTexture | null = null;
   try {
     const signal = AbortSignal.timeout(timeoutMs);
-    const file = await fetchPatiently(ENVIRONMENT_URL, (res) => res.blob(), { signal });
     const url = URL.createObjectURL(file);
     await new Promise<void>((resolve, reject) => {
       signal.addEventListener("abort", () => reject(new Error("timed out")));

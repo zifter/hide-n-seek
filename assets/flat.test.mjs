@@ -18,37 +18,39 @@ for (const p of layout.placements)
     const c = Math.cos(p.yaw),
       s = Math.sin(p.yaw);
     for (const mesh of doc.meshes) {
-      const positions = doc.accessors[mesh.primitives[0].attributes.POSITION];
-      const view = doc.bufferViews[positions.bufferView];
       const min = [Infinity, Infinity, Infinity],
         max = min.map((n) => -n);
       let gap = 0;
-      for (let j = 0; j < positions.count; j++) {
-        const offset =
-          end +
-          8 +
-          (view.byteOffset ?? 0) +
-          (positions.byteOffset ?? 0) +
-          j * (view.byteStride ?? 12);
-        const x = data.readFloatLE(offset),
-          y = data.readFloatLE(offset + 4),
-          z = data.readFloatLE(offset + 8);
-        const world = [x * c - z * s, y, -x * s - z * c].map(
-          (n, i) => n + p.pos[i],
-        );
-        world.forEach((v, i) => {
-          min[i] = Math.min(min[i], v);
-          max[i] = Math.max(max[i], v);
-        });
-        if (p.class !== "roomkit") {
-          const distance = Math.min(
-            ...boxes.map((b) =>
-              Math.max(
-                ...world.map((v, i) => Math.max(b.min[i] - v, v - b.max[i])),
-              ),
-            ),
+      for (const primitive of mesh.primitives) {
+        const positions = doc.accessors[primitive.attributes.POSITION];
+        const view = doc.bufferViews[positions.bufferView];
+        for (let j = 0; j < positions.count; j++) {
+          const offset =
+            end +
+            8 +
+            (view.byteOffset ?? 0) +
+            (positions.byteOffset ?? 0) +
+            j * (view.byteStride ?? 12);
+          const x = data.readFloatLE(offset),
+            y = data.readFloatLE(offset + 4),
+            z = data.readFloatLE(offset + 8);
+          const world = [x * c - z * s, y, -x * s - z * c].map(
+            (n, i) => n + p.pos[i],
           );
-          gap = Math.max(distance, gap);
+          world.forEach((v, i) => {
+            min[i] = Math.min(min[i], v);
+            max[i] = Math.max(max[i], v);
+          });
+          if (p.class !== "roomkit") {
+            const distance = Math.min(
+              ...boxes.map((b) =>
+                Math.max(
+                  ...world.map((v, i) => Math.max(b.min[i] - v, v - b.max[i])),
+                ),
+              ),
+            );
+            gap = Math.max(distance, gap);
+          }
         }
       }
       // Architectural mouldings overhang the exterior shell by up to 44 mm.

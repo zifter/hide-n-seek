@@ -7,7 +7,7 @@ import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import { VertexBuffer } from "@babylonjs/core/Buffers/buffer";
 import type { Scene } from "@babylonjs/core/scene";
 import { shareAmbientWithLightmap } from "./ambient-shade";
-import { fetchAsset } from "./assets";
+import { loadPicture } from "./textures";
 
 /** Files store half of the multiplier, so a bake can also brighten up to twice. */
 export const LIGHTMAP_RANGE = 2;
@@ -19,34 +19,12 @@ const TIMEOUT_MS = 10_000;
 export async function loadLightmap(scene: Scene, file: string): Promise<Texture | null> {
   // WebGL1 cannot decode sRGB with mipmaps: the bake would come out too bright.
   if (scene.getEngine().version < 2) return null;
-  const bytes = await fetchAsset(file, "high", AbortSignal.timeout(TIMEOUT_MS));
-  if (!bytes) return null;
-  // Kept as long as the texture: Babylon reads it again when a lost WebGL context comes back.
-  const url = URL.createObjectURL(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: "image/webp" }));
-  return new Promise((resolve) => {
-    const giveUp = (reason?: string) => {
-      clearTimeout(timer);
-      console.warn(`lightmap ${file} failed to load`, reason);
-      texture.dispose();
-      resolve(null);
-    };
-    const timer = setTimeout(() => giveUp("timeout"), TIMEOUT_MS);
-    const texture: Texture = new Texture(url, scene, {
-      invertY: false,
-      samplingMode: Texture.TRILINEAR_SAMPLINGMODE,
-      // Stored sRGB-encoded against banding; the GPU decodes it before filtering.
-      useSRGBBuffer: true,
-      onLoad: () => {
-        clearTimeout(timer);
-        resolve(texture);
-      },
-      onError: giveUp,
-    });
-    texture.onDisposeObservable.addOnce(() => URL.revokeObjectURL(url));
-    texture.coordinatesIndex = 1;
-    texture.level = LIGHTMAP_RANGE;
-    texture.wrapU = texture.wrapV = Texture.CLAMP_ADDRESSMODE;
-  });
+  const texture = await loadPicture(scene, file, { srgb: true, timeout: TIMEOUT_MS, priority: "high" });
+  if (!texture) return null;
+  texture.coordinatesIndex = 1;
+  texture.level = LIGHTMAP_RANGE;
+  texture.wrapU = texture.wrapV = Texture.CLAMP_ADDRESSMODE;
+  return texture;
 }
 
 /** Puts the lightmap on every material of the asset whose mesh has a second UV set; returns how many. */
