@@ -2,7 +2,7 @@
 // and the collision boxes of furniture the flat does not have. Pieces are authored in their own
 // frame, facing +z, like the flat's (assets/README.md).
 import { MapBuilder, tableBoxes, type LocalBox } from "./build";
-import type { BoxKind } from "./types";
+import type { BoxKind, RoomId } from "./types";
 
 /** An opening in a wall: from `a` to `b` along it, `lo` to `hi` above the wall's foot. */
 export interface Opening {
@@ -26,6 +26,9 @@ export const RISE = 0.12;
 export type Rect = [number, number, number, number];
 
 export class HouseBuilder extends MapBuilder {
+  /** The rooms on both sides of what shuts a way, by slot. */
+  readonly rooms = new Map<string, RoomId[]>();
+
   /** Starts a placeholder slot made of plain boxes (walls, floors, stairs, closed doors). */
   shell(slot: string, asset: string, color: number): void {
     if (!this.placements.some((p) => p.slot === slot)) this.placements.push({ slot, asset, class: "roomkit", pos: [0, 0, 0], yaw: 0, color, castsShadow: false });

@@ -3,6 +3,7 @@
 // stay dynamic and are not darkened twice.
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
+import type { BaseTexture } from "@babylonjs/core/Materials/Textures/baseTexture";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import { VertexBuffer } from "@babylonjs/core/Buffers/buffer";
 import type { Scene } from "@babylonjs/core/scene";
@@ -30,10 +31,12 @@ export async function loadLightmap(scene: Scene, file: string): Promise<Texture 
 /** Puts the lightmap on every material of the asset whose mesh has a second UV set; returns how many. */
 export function applyLightmap(meshes: readonly AbstractMesh[], texture: Texture): number {
   const done = new Set<PBRMaterial>();
+  const replaced = new Set<BaseTexture>();
   for (const m of meshes) {
     const mat = m.material;
     if (!(mat instanceof PBRMaterial) || done.has(mat) || !m.isVerticesDataPresent(VertexBuffer.UV2Kind)) continue;
     // Replaces the material's own small-scale occlusion, which the bake covers.
+    if (mat.ambientTexture) replaced.add(mat.ambientTexture);
     mat.ambientTexture = texture;
     mat.ambientTextureStrength = 1;
     mat.ambientTextureImpactOnAnalyticalLights = 0;
@@ -42,5 +45,7 @@ export function applyLightmap(meshes: readonly AbstractMesh[], texture: Texture)
     shareAmbientWithLightmap(mat);
     done.add(mat);
   }
+  // Nothing else would free them. A picture that the roughness also uses stays: it is counted.
+  for (const t of replaced) t.dispose();
   return done.size;
 }

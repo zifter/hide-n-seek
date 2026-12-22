@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FLAT } from "../../src/shared/maps/flat";
-import { occlusionGrid } from "../../src/client/scene/occlusion";
+import { occlusionGrid, occlusionGridSlowly } from "../../src/client/scene/occlusion";
 
 describe("ambient shade grid of the flat", () => {
   const g = occlusionGrid(FLAT.boxes, FLAT.bounds);
@@ -22,4 +22,11 @@ describe("ambient shade grid of the flat", () => {
       expect(at(s.pos[0], 0.1, s.pos[2]), id).toBeLessThan(0.85);
     }
   });
+});
+
+it("gives the same grid when it is worked out between frames", async () => {
+  const box = { min: [1, 0, 1] as [number, number, number], max: [2, 1, 2] as [number, number, number] };
+  const bounds = { min: [0, 0, 0] as [number, number, number], max: [3, 2, 3] as [number, number, number] };
+  expect(await occlusionGridSlowly([box], bounds)).toEqual(occlusionGrid([box], bounds));
+  expect(await occlusionGridSlowly([box], bounds, () => true)).toBeNull();
 });

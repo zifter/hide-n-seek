@@ -38,6 +38,8 @@ export interface Lighting {
   addCaster(mesh: AbstractMesh): void;
   removeCaster(mesh: AbstractMesh): void;
   setQuality(q: Quality): void;
+  /** Fits the lights, their shadows and what stops the sun to another map. */
+  setMap(map: MapDef): void;
   dispose(): void;
 }
 
@@ -151,28 +153,34 @@ function fallbackFill(scene: Scene): HemisphericLight {
 
 export function createLighting(scene: Scene, map: MapDef, quality: Quality, environment: CubeTexture | null): Lighting {
   grade(scene.imageProcessingConfiguration);
-  const { min, max } = map.bounds;
-  const cx = (min[0] + max[0]) / 2;
-  const cz = (min[2] + max[2]) / 2;
 
   // The room's soft light, from the window side; it reaches every room, so nobody hides in the dark.
   const key = new DirectionalLight("key", new Vector3(-0.35, -1, 0.45).normalize(), scene);
-  key.position = new Vector3(cx + 4, 12, cz - 6);
   key.intensity = 1.6;
   key.diffuse = new Color3(1, 0.93, 0.82);
-  fitToBounds(key, map.bounds);
 
   // Low afternoon sun, let in by the windows only.
   const sun = new DirectionalLight("sun", new Vector3(-0.42, -0.62, 0.8).normalize(), scene);
-  sun.position = new Vector3(cx + 6, 9, cz - 12);
   sun.intensity = 6;
   sun.diffuse = new Color3(1, 0.74, 0.45);
-  fitToBounds(sun, { min: [min[0] - 0.1, min[1], min[2] - 0.1], max: [max[0] + 0.1, max[1] + 0.1, max[2] + 0.1] });
-  const blocker = mergedBoxes(scene, "sun-blocker", sunBlockers(map)) as Mesh;
-  blocker.layerMask = SHADOW_ONLY_LAYER;
-  blocker.material = matte(scene, "sun-blocker", Color3.Black());
-  blocker.isPickable = false;
-  blocker.freezeWorldMatrix();
+  const black = matte(scene, "sun-blocker", Color3.Black());
+  /** Places the lights for a map and returns what stops its sun. */
+  const fit = ({ bounds, ...rest }: MapDef): Mesh => {
+    const { min, max } = bounds;
+    const cx = (min[0] + max[0]) / 2;
+    const cz = (min[2] + max[2]) / 2;
+    key.position = new Vector3(cx + 4, 12, cz - 6);
+    fitToBounds(key, bounds);
+    sun.position = new Vector3(cx + 6, 9, cz - 12);
+    fitToBounds(sun, { min: [min[0] - 0.1, min[1], min[2] - 0.1], max: [max[0] + 0.1, max[1] + 0.1, max[2] + 0.1] });
+    const mesh = mergedBoxes(scene, "sun-blocker", sunBlockers({ bounds, ...rest })) as Mesh;
+    mesh.layerMask = SHADOW_ONLY_LAYER;
+    mesh.material = black;
+    mesh.isPickable = false;
+    mesh.freezeWorldMatrix();
+    return mesh;
+  };
+  let blocker = fit(map);
 
   const fill = environment ? null : fallbackFill(scene);
   if (environment) {
@@ -227,6 +235,12 @@ export function createLighting(scene: Scene, map: MapDef, quality: Quality, envi
       shadows = makeKeyShadows(q);
       sunShadows = makeSunShadows(q);
       refreezeMaterials(scene);
+    },
+    setMap(next) {
+      sunShadows.removeShadowCaster(blocker);
+      blocker.dispose();
+      blocker = fit(next);
+      sunShadows.addShadowCaster(blocker);
     },
     dispose() {
       shadows.dispose();

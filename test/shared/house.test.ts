@@ -94,6 +94,7 @@ describe("the choice of the variant for a round", () => {
     for (const v of HOUSE_VARIANTS) expect(houseById(houseId(v))).toBe(houseOf(v));
     expect(houseOf(HOUSE_VARIANTS[0]!).id).toBe(houseId(HOUSE_VARIANTS[0]!));
     expect(() => houseById("house-tower")).toThrow(/tower/);
+    for (const odd of [-1, 0.5, NaN]) expect(nextHouse(4, odd, 1, ALL_ROOMS)).toBe(nextHouse(4, 0, 1, ALL_ROOMS));
     expect(nextHouse(4, 0, 1, ["living", "hall"])).toBeNull();
     expect(nextHouse(4, 0, 1)).toBeNull(); // the live game stays on the flat until the first areas have their art
   });
@@ -102,11 +103,15 @@ describe("the choice of the variant for a round", () => {
 describe("pieces between two rounds", () => {
   it("a piece keeps its slot, asset and place in every variant, and says which open rooms it belongs to", () => {
     const seen = new Map<string, string>();
+    const slotAt = new Map<string, string>();
     for (const [name, map] of LAYOUTS)
       for (const p of map.placements) {
-        const what = JSON.stringify([p.asset, p.pos, p.yaw]);
+        const what = JSON.stringify([p.asset, p.pos, p.yaw, p.rooms]);
         expect(seen.get(p.slot) ?? what, `${name}: ${p.slot}`).toBe(what);
         seen.set(p.slot, what);
+        // And the other way round: the same piece never goes by two names.
+        if (p.class !== "roomkit") expect(slotAt.get(what) ?? p.slot, `${name}: ${what}`).toBe(p.slot);
+        slotAt.set(what, p.slot);
         expect(p.rooms!.some((r) => map.rooms.some((x) => x.id === r)), `${name}: ${p.slot} in ${p.rooms}`).toBe(true);
       }
   });
@@ -200,6 +205,22 @@ describe.each(LAYOUTS)("the house, layout %s", (_name, map) => {
       const caught = nets.slice(0, wall < 0 ? undefined : wall).some((p) => Math.hypot(p[0] - s.pos[0], p[2] - s.pos[2]) < NET.reach && swingCatches(p, yawTo(p[0], p[2], s.pos[0], s.pos[2]), s.pos, map.boxes, false));
       expect.soft([s.id, sees, caught], `from ${catViewPoint(map, s.pos)}`).toEqual([s.id, true, true]);
     }
+  });
+
+  it("shows no gap in the outer walls beside the stair wells", () => {
+    const open = new Set<string>();
+    const { min, max } = map.bounds;
+    for (const storey of [0, 2.88, 5.76]) for (const y of [storey - 0.21, storey - 0.07]) {
+      const solid = map.boxes.filter((b) => b.min[1] < y && b.max[1] > y);
+      for (let x = min[0] + 0.13; x < max[0]; x += 0.25) for (let z = min[2] + 0.13; z < max[2]; z += 0.25) {
+        if (solid.some((b) => b.min[0] <= x && b.max[0] >= x && b.min[2] <= z && b.max[2] >= z)) continue; // in a slab or a wall
+        // Only where one looks through from an open room below into an open one above.
+        if (![y - 0.4, y + 0.4].every((h) => map.rooms.some((r) => r.min[0] <= x && r.max[0] >= x && r.min[1] <= h && r.max[1] >= h && r.min[2] <= z && r.max[2] >= z))) continue;
+        if (!lineOfSight([x, y - 0.4, z], [x, y + 0.4, z], map.boxes)) continue;
+        for (const [dx, dz] of [[30, 0], [-30, 0], [0, 30], [0, -30]] as const) if (lineOfSight([x, y, z], [x + dx, y, z + dz], solid)) open.add(`y ${y.toFixed(2)} x ${Math.floor(x)} z ${Math.floor(z)} to ${dx ? "x" : "z"}${dx + dz > 0 ? "+" : "-"}`);
+      }
+    }
+    expect([...open]).toEqual([]);
   });
 
   it("a mouse gets from its waypoint into every hiding spot", () => {

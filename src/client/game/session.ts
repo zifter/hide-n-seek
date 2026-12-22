@@ -41,8 +41,10 @@ import { RoundSounds } from "./sounds";
 export interface SessionContext {
   stage: Stage;
   world: World;
-  /** Loads a map in the background; resolves when a round on it can begin. */
-  loadMap(id: string): Promise<void>;
+  /** Loads a map in the background; resolves when a round on it can begin, false if this version has no such map. */
+  loadMap(id: string): Promise<boolean>;
+  /** Draws that map from now on; false if this version has no such map. */
+  showMap(id: string): boolean;
   /** The overlay root for this session's screens. */
   root: HTMLElement;
   input: InputSource;
@@ -397,10 +399,24 @@ export class GameSession {
     if (this.map.id === id) return;
     const map = { id, loaded: false };
     this.map = map;
-    void this.ctx.loadMap(id).then(() => {
-      map.loaded = true;
-      if (this.map === map) this.send({ t: "ready", map: id });
+    void this.ctx.loadMap(id).then((known) => {
+      map.loaded = known;
+      if (known && this.map === map) this.send({ t: "ready", map: id });
     });
+  }
+
+  /** Draws the map of the round that begins; false if this page does not have it and must be reloaded. */
+  private showMap(id: string): boolean {
+    if (this.ctx.showMap(id)) {
+      this.sounds.boxes = this.ctx.world.map.boxes;
+      return true;
+    }
+    // Nothing more is sent or taken: a body moved on the old map's walls would be wrong.
+    this.socket.close();
+    this.clearWorld();
+    this.room = null;
+    this.onConn("reload");
+    return false;
   }
 
   private applyRoom(room: RoomView): void {
@@ -416,6 +432,7 @@ export class GameSession {
     // The round is over with my catch: its results are on the way, there is no ghost view before them.
     if (this.lastCatch && phaseInRound(room) && wasInRound) return;
     this.lastCatch = false;
+    if (phaseInRound(room) && !wasInRound && !this.showMap(room.map)) return;
     this.room = room;
     const role = this.myRole();
     // The ghost view waits for the caught player's replay (a final catch has none).

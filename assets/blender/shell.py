@@ -40,6 +40,7 @@ from static_mesh import webp  # noqa: E402
 
 ROOT = os.path.join(kit.HERE, "../..")
 EPS = 1e-6
+STOREY = 2.88
 PAD = 8  # texels around a chart
 
 
@@ -151,7 +152,8 @@ class Surface:
         return ("+" if self.sign > 0 else "-") + "xyz"[self.axis]
 
     def doors(self):
-        return [o for o in self.openings if o[1] < EPS and 1.8 < o[3] < 2.4]
+        """Doorways, those of the upper storey of a two-storey room too."""
+        return [o for o in self.openings if min(abs(o[1]), abs(o[1] - STOREY)) < 0.02 and 1.8 < o[3] - o[1] < 2.4]
 
     def holes(self):
         return [o for o in self.openings if o[1] < EPS and o[3] < 0.5]

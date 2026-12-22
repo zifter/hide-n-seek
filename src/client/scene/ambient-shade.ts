@@ -11,7 +11,7 @@ import type { UniformBuffer } from "@babylonjs/core/Materials/uniformBuffer";
 import type { Material } from "@babylonjs/core/Materials/material";
 import type { Scene } from "@babylonjs/core/scene";
 import type { MapDef } from "../../shared/maps/types";
-import { OCCLUSION_CELL, occlusionGrid, type OcclusionGrid } from "./occlusion";
+import { OCCLUSION_CELL, occlusionGrid, occlusionGridSlowly, type OcclusionGrid } from "./occlusion";
 
 const NAME = "NooksAmbientShade";
 /** The least environment light left in the most closed-in place: hiders stay visible (spec Fair brightness). */
@@ -23,8 +23,7 @@ class AmbientShadePlugin extends MaterialPluginBase {
 
   constructor(
     material: Material,
-    private readonly texture: RawTexture3D,
-    private readonly grid: OcclusionGrid,
+    private readonly shade: { texture: RawTexture3D; grid: OcclusionGrid },
   ) {
     super(material, NAME, 210, undefined, true, true);
   }
@@ -42,11 +41,11 @@ class AmbientShadePlugin extends MaterialPluginBase {
     };
   }
   override bindForSubMesh(ubo: UniformBuffer): void {
-    const { min, size, cell } = this.grid;
+    const { min, size, cell } = this.shade.grid;
     ubo.updateFloat3("shadeMin", min[0], min[1], min[2]);
     ubo.updateFloat3("shadeScale", 1 / (size[0] * cell), 1 / (size[1] * cell), 1 / (size[2] * cell));
     ubo.updateFloat("shadeAmbient", this.ambient);
-    ubo.setTexture("shadeGrid", this.texture);
+    ubo.setTexture("shadeGrid", this.shade.texture);
   }
   override getCustomCode(shaderType: string): Record<string, string> | null {
     if (shaderType !== "fragment") return null;
@@ -77,17 +76,69 @@ export function shareAmbientWithLightmap(material: Material): void {
   if (plugin) plugin.ambient = 0.5;
 }
 
-/** Shades every PBR material made in `scene` from now on; returns its removal. */
-export function createAmbientShade(scene: Scene, map: MapDef): () => void {
-  // 3D textures need WebGL2; the rare browser without it draws the flat without this shade.
-  if (scene.getEngine().version < 2) return () => {};
-  const grid = occlusionGrid(map.boxes, map.bounds);
-  const [nx, ny, nz] = grid.size;
-  const texture = new RawTexture3D(grid.values, nx, ny, nz, Constants.TEXTUREFORMAT_R, scene, false, false, Texture.BILINEAR_SAMPLINGMODE);
-  texture.wrapU = texture.wrapV = texture.wrapR = Texture.CLAMP_ADDRESSMODE;
-  RegisterMaterialPlugin(NAME, (material) => (material instanceof PBRBaseMaterial && material.getScene() === scene ? new AmbientShadePlugin(material, texture, grid) : null));
-  return () => {
-    UnregisterMaterialPlugin(NAME);
-    texture.dispose();
+/** The worker's answer is waited for this long; then the game also works it out itself, between frames. */
+const WORKER_MS = 10_000;
+
+/** No shade anywhere, until a map's own grid is ready. */
+export const NO_SHADE: OcclusionGrid = { size: [4, 1, 1], min: [0, 0, 0], cell: 1000, values: new Uint8Array(4).fill(255) };
+
+/** The shade grid of a map, worked out beside the game where the browser can. Never holds up a frame. */
+export function shadeGrid({ boxes, bounds }: MapDef): Promise<OcclusionGrid> {
+  return new Promise((resolve) => {
+    let worker: Worker | null = null;
+    let over = false;
+    const finish = (grid: OcclusionGrid | null) => {
+      if (over || !grid) return;
+      over = true;
+      clearTimeout(timer);
+      worker?.terminate();
+      resolve(grid);
+    };
+    let asked = false;
+    const here = () => {
+      if (asked) return;
+      asked = true;
+      void occlusionGridSlowly(boxes, bounds, () => over).then(finish);
+    };
+    const timer = setTimeout(here, WORKER_MS);
+    try {
+      worker = new Worker(new URL("./occlusion-worker.ts", import.meta.url), { type: "module" });
+      worker.onmessage = (e: MessageEvent<OcclusionGrid>) => finish(e.data);
+      worker.onerror = here;
+      worker.postMessage({ boxes: boxes.map(({ min, max }) => ({ min, max })), bounds });
+    } catch {
+      here();
+    }
+  });
+}
+
+export interface AmbientShade {
+  /** From now on the shade is that of another map. Frozen materials show it once they are frozen again. */
+  setGrid(grid: OcclusionGrid): void;
+  dispose(): void;
+}
+
+/** Shades every PBR material made in `scene` from now on. */
+export function createAmbientShade(scene: Scene, map: MapDef): AmbientShade {
+  // 3D textures need WebGL2; the rare browser without it draws the rooms without this shade.
+  if (scene.getEngine().version < 2) return { setGrid: () => {}, dispose: () => {} };
+  const upload = (grid: OcclusionGrid) => {
+    const [nx, ny, nz] = grid.size;
+    const texture = new RawTexture3D(grid.values, nx, ny, nz, Constants.TEXTUREFORMAT_R, scene, false, false, Texture.BILINEAR_SAMPLINGMODE);
+    texture.wrapU = texture.wrapV = texture.wrapR = Texture.CLAMP_ADDRESSMODE;
+    return { texture, grid };
+  };
+  const shade = upload(occlusionGrid(map.boxes, map.bounds));
+  RegisterMaterialPlugin(NAME, (material) => (material instanceof PBRBaseMaterial && material.getScene() === scene ? new AmbientShadePlugin(material, shade) : null));
+  return {
+    setGrid(grid) {
+      const old = shade.texture;
+      Object.assign(shade, upload(grid));
+      old.dispose();
+    },
+    dispose() {
+      UnregisterMaterialPlugin(NAME);
+      shade.texture.dispose();
+    },
   };
 }

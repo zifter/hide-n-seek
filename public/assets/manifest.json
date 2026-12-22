@@ -243,6 +243,86 @@
     "house/stairs-pantry": {
       "file": "room/stairs-pantry.glb",
       "lightmap": "room/stairs-pantry-light.webp"
+    },
+    "house/settle": {
+      "file": "furniture/settle.glb",
+      "lodDistance": 6
+    },
+    "house/settle-short": {
+      "file": "furniture/settle-short.glb",
+      "lodDistance": 6
+    },
+    "house/piano-bench": {
+      "file": "furniture/piano-bench.glb",
+      "lodDistance": 6
+    },
+    "house/sideboard": {
+      "file": "furniture/sideboard.glb",
+      "lodDistance": 6
+    },
+    "house/chest": {
+      "file": "furniture/chest.glb",
+      "lodDistance": 6
+    },
+    "house/cat-basket": {
+      "file": "furniture/cat-basket.glb",
+      "lodDistance": 6
+    },
+    "house/garland-beam": {
+      "file": "furniture/garland-beam.glb",
+      "lodDistance": 6
+    },
+    "house/piano": {
+      "file": "furniture/piano.glb",
+      "lodDistance": 6
+    },
+    "house/clock-tower": {
+      "file": "furniture/clock-tower.glb",
+      "lodDistance": 8
+    },
+    "house/lemon-tree": {
+      "file": "furniture/lemon-tree.glb",
+      "lodDistance": 8
+    },
+    "house/planting-table": {
+      "file": "furniture/planting-table.glb",
+      "lodDistance": 6
+    },
+    "house/planting-table-short": {
+      "file": "furniture/planting-table-short.glb",
+      "lodDistance": 6
+    },
+    "house/plant-steps": {
+      "file": "furniture/plant-steps.glb",
+      "lodDistance": 6
+    },
+    "house/potting-table": {
+      "file": "furniture/potting-table.glb",
+      "lodDistance": 6
+    },
+    "house/rain-barrel": {
+      "file": "furniture/rain-barrel.glb",
+      "lodDistance": 6
+    },
+    "house/pot-stack": {
+      "file": "furniture/pot-stack.glb",
+      "lodDistance": 6
+    },
+    "house/pantry-shelves": {
+      "file": "furniture/pantry-shelves.glb",
+      "lodDistance": 6
+    },
+    "house/cheese-safe": {
+      "file": "furniture/cheese-safe.glb",
+      "lodDistance": 6
+    },
+    "house/flour-sacks": {
+      "file": "furniture/flour-sacks.glb",
+      "lodDistance": 6
+    },
+    "house/step-stool": {
+      "file": "furniture/step-stool.glb",
+      "lodDistance": 6
     }
   },
   "materials": {
