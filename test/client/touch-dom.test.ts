@@ -1,7 +1,9 @@
 // @vitest-environment happy-dom
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { TURN_HOLD_MS } from "../../src/client/input/input";
 import { TouchInput } from "../../src/client/input/touch";
 import { setLang } from "../../src/client/ui/i18n";
+import { DISGUISE } from "../../src/shared/constants";
 
 function layer() {
   const root = document.createElement("div");
@@ -66,8 +68,15 @@ describe("touch layer", () => {
     t.setMask(true, 1, true, 45);
     t.setRole("hider", true, true);
     expect([left.hidden, right.hidden]).toEqual([false, false]);
+    vi.useFakeTimers({ toFake: ["performance"] });
+    // A tap shorter than a frame is a step.
     ev("pointerdown", 1, 700, 300, right);
-    expect([t.read().turn, t.read().turn]).toEqual([1, 1]);
+    ev("pointerup", 1, 700, 300, right);
+    expect(t.read()).toMatchObject({ turn: 0, turnBy: DISGUISE.turnNotch });
+    ev("pointerdown", 1, 700, 300, right);
+    expect(t.read()).toMatchObject({ turn: 0, turnBy: DISGUISE.turnNotch });
+    vi.advanceTimersByTime(TURN_HOLD_MS + 1);
+    expect([t.read(), t.read()]).toMatchObject([{ turn: 1, turnBy: 0 }, { turn: 1, turnBy: 0 }]);
     // The other thumb still walks, and the view does not move.
     ev("pointerdown", 2, 100, 300);
     ev("pointermove", 2, 100, 240);
@@ -76,7 +85,10 @@ describe("touch layer", () => {
     ev("pointerup", 1, 700, 300, right);
     expect(t.read().turn).toBe(0);
     ev("pointerdown", 3, 650, 300, left);
+    expect(t.read().turnBy).toBe(-DISGUISE.turnNotch);
+    vi.advanceTimersByTime(TURN_HOLD_MS + 1);
     expect(t.read().turn).toBe(-1);
+    vi.useRealTimers();
     t.setMask(false, 1, true, 0);
     t.setRole("hider", true, true);
     expect(left.hidden).toBe(true);

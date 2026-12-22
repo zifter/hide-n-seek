@@ -10,6 +10,22 @@ export interface Observation {
   yaw: number;
   /** A number this bot gave the thing while it stayed in view; a new one after it was lost. */
   track: number;
+  /** A mouse with cheese over its head. */
+  cheese?: boolean;
+}
+
+/** What a bot knows of the cheese: what a person in its place would see on the screen. */
+export interface CheesePercept {
+  /** The HUD counter. */
+  delivered: number;
+  /** A mouse bot's own hands. */
+  carrying: boolean;
+  /** Pieces lying about; a mouse knows of all of them (their marks), a cat gets none here. */
+  pieces: { id: string; pos: Vec3 }[];
+  /** Cheese spots on the cat's screen now, with or without their piece. */
+  spots: { id: string; full: boolean }[];
+  /** Crumbs on the cat's screen, in no order that tells their age. */
+  crumbs: Vec3[];
 }
 
 /**
@@ -46,6 +62,7 @@ export interface Percept {
   knocks?: Vec3[];
   /** Hiding spots where a mouse bot can see another mouse, a person's, sitting. */
   taken?: string[];
+  cheese?: CheesePercept;
 }
 
 export interface Intent {
@@ -58,4 +75,7 @@ export interface Intent {
   mask?: boolean;
   /** The angle of the object it becomes, from the way the real one faces; not taken where it does not fit. */
   turn?: number;
+  /** Take this piece of cheese (every tick until it is taken), or put down the one it carries. */
+  take?: string;
+  drop?: boolean;
 }

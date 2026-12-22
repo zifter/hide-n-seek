@@ -2,7 +2,8 @@
 // state and rules with explicit timestamps, no I/O. The Room Durable Object feeds it connections,
 // messages and the clock, and sends what it puts in the outbox. Bots are players without a
 // connection; their brains drive them through the same paths as humans (rebuild-on-babylon D8).
-import { BOTS, BODY, DISGUISE, MOVE, NET, PALETTE, PROTOCOL_VERSION, ROOM, ROUND, SCORE, seekingMsFor } from "../shared/constants";
+import { BOTS, BODY, CHEESE, DISGUISE, MOVE, NET, PALETTE, PROTOCOL_VERSION, ROOM, ROUND, SCORE, seekingMsFor } from "../shared/constants";
+import { holeAt, isFree, piecesAt, reachable, stillAt, type CheeseView, type Piece, type Take } from "../shared/cheese";
 import { disguisedCollision, turningCollision, nearestSource, pickTail, propBox, propSources, turnFits, type PropBody, type PropState } from "../shared/disguise";
 import { wrapAngle, type Collision, type Vec3 } from "../shared/geom";
 import { dedupeName, isValidColor, sanitizeName } from "../shared/identity";
@@ -10,7 +11,7 @@ import { only, type Maps } from "../shared/maps/active";
 import type { MapDef } from "../shared/maps/types";
 import { swingCatches, swingCatchesBox, survivalPoints } from "../shared/net-check";
 import { bodyBlocked, insideForGhost, step, supportBelow, type Body } from "../shared/physics";
-import type { ClientMsg, MaskError, Outcome, Phase, PlayerState, PlayerView, ResultLine, Results, Role, RoomSettings, RoomView, ServerMsg, SoloSettings } from "../shared/protocol";
+import type { CheeseEvent, ClientMsg, MaskError, Outcome, Phase, PlayerState, PlayerView, ResultLine, Results, Role, RoomSettings, RoomView, ServerMsg, SoloSettings } from "../shared/protocol";
 import { CLOSE } from "../shared/protocol";
 
 /** What the server knows of a jump or a fall. */
@@ -73,6 +74,13 @@ export interface Player {
   changeUntil: number;
   /** The map this connection last said it has loaded. */
   ready?: string | null;
+  /** The piece of cheese it is taking. */
+  take: Take | null;
+  /** When it last let go of a piece, ms. */
+  droppedAt: number | null;
+  /** Pieces it brought to a hole this round, and its cheese points until the round is scored. */
+  delivered: number;
+  cheesePts: number;
 }
 
 export interface RoomState {
@@ -91,6 +99,10 @@ export interface RoomState {
   players: Player[];
   settings: RoomSettings;
   results: Results | null;
+  /** The pieces of this round; none before seeking starts. */
+  cheese: Piece[];
+  /** Mice caught with cheese this round. */
+  recoveries: number;
   nextJoin: number;
   nextBot: number;
   /** Solo settings applied when the creator joins (spec solo-play, atomic setup). */
@@ -165,6 +177,15 @@ function dropMask(p: Player): void {
 const TURN_SLACK = 0.005;
 /** A body this far from the ground it left is really in the air, m: the first moment of a jump is farther. */
 const OFF_GROUND = 0.02;
+
+/** A player's cheese business before a round, and after it is scored. */
+function dropCheese(p: Player): void {
+  p.take = null;
+  p.droppedAt = null;
+  p.delivered = 0;
+  p.cheesePts = 0;
+}
+
 /** Spacing of the swept-body samples between two uploaded positions, m. */
 const SWEEP_STEP = 0.05;
 /**
@@ -245,6 +266,8 @@ export class RoomEngine {
         players: [],
         settings: { ...DEFAULT_SETTINGS, solo: !!solo },
         results: null,
+        cheese: [],
+        recoveries: 0,
         nextJoin: 1,
         nextBot: 1,
         pendingSolo: solo,
@@ -403,6 +426,7 @@ export class RoomEngine {
     if (back) {
       if (back.conn && back.conn !== conn) this.out.push({ close: back.conn, code: CLOSE.replaced, reason: "replaced" });
       back.conn = conn;
+      back.take = null;
       back.graceUntil = null;
       // It may be a reloaded page: only what this connection says counts.
       back.ready = msg.ready ?? null;
@@ -507,12 +531,17 @@ export class RoomEngine {
       charges: 0,
       nextChargeAt: null,
       changeUntil: 0,
+      take: null,
+      droppedAt: null,
+      delivered: 0,
+      cheesePts: 0,
     };
   }
 
   private welcome(p: Player, conn: string, now: number): void {
     this.chooseMap(now);
     this.out.push({ to: [conn], msg: { t: "welcome", you: p.id, token: p.token, now, room: this.view(this.restricted(p)), states: this.statesFor(p) } });
+    if (this.state.cheese.length) this.sendCheese([p]);
   }
 
   /** The connection closed. Only the player's current connection counts (stale ones are fenced). */
@@ -521,8 +550,12 @@ export class RoomEngine {
     const p = this.players.find((x) => x.conn === conn);
     if (!p) return;
     p.conn = null;
+    p.take = null;
     p.graceUntil = now + ROOM.graceMs;
+    this.drop(p, now);
     if (!p.bot) this.state.lastDisconnectAt = now;
+    // With nobody here the bots stand still, and so do their paws.
+    if (!this.connectedHumans().length) for (const b of this.bots()) b.take = null;
     this.dirty = true;
     this.sendRoom(now);
     this.startIfLoaded(now);
@@ -609,6 +642,13 @@ export class RoomEngine {
         return this.startSwing(p, msg.yaw, now);
       case "mask":
         return this.setMask(p, msg.on, now);
+      case "take":
+        return this.startTake(p, msg.piece, now);
+      case "letGo":
+        p.take = null;
+        return;
+      case "drop":
+        return this.drop(p, now);
       case "start":
         if (!host || this.inRound() || this.state.starting) return;
         if (!this.start(now)) refuse("not_allowed");
@@ -697,7 +737,8 @@ export class RoomEngine {
       // calling the ground air does not make it faster.
       const off = (y: number, inAir: boolean) => inAir && Math.abs(y - p.groundY) > OFF_GROUND;
       const slow = !p.mask ? 1 : off(pos[1], air) || off(from[1], p.air) ? DISGUISE.airFactor : DISGUISE.speedFactor;
-      const speed = p.role === "seeker" ? MOVE.catSpeed : MOVE.mouseSpeed * slow;
+      const loaded = !!this.carriedBy(p);
+      const speed = p.role === "seeker" ? MOVE.catSpeed : loaded ? MOVE.carrierSpeed : MOVE.mouseSpeed * slow;
       const dims = p.role === "seeker" ? BODY.cat : BODY.mouse;
       const turned = p.mask && turnTo !== undefined ? wrapAngle(turnTo) : null;
       const solid = turned === null ? this.collisionFor(p) : disguisedCollision(this.map, { slot: p.mask!.slot, turn: turned }, this.otherMasks(p));
@@ -713,7 +754,9 @@ export class RoomEngine {
         inBounds &&
         pos[1] + dims.height <= b.max[1] + 1e-6 &&
         dist <= refill + 1e-6 &&
-        rise <= MOVE.maxRise &&
+        // A mouse with cheese steps up but never jumps: in the air it only comes down.
+        rise <= (loaded && !air ? MOVE.stepUp + 1e-3 : MOVE.maxRise) &&
+        (!loaded || !air || fall >= -1e-3) &&
         fall <= MOVE.maxFallSpeed * Math.max(elapsed, 0.05) + MOVE.tolerance &&
         this.flightOk(p, pos, air, now, flight) &&
         this.sweptClear(from, pos, dims, way) &&
@@ -746,6 +789,8 @@ export class RoomEngine {
     p.yaw = yaw;
     p.air = air;
     p.lastMoveAt = now;
+    if (p.take && !stillAt(p.take.from, pos)) this.cancelTake(p);
+    this.deliverAt(p, now);
   }
 
   /**
@@ -866,6 +911,7 @@ export class RoomEngine {
     const refuse = (error: MaskError) => this.sendMask(p, error);
     // Asking to return after the time ran out just gets the state again.
     if (!on && !p.mask) return this.sendMask(p);
+    if (on && this.carriedBy(p)) return refuse("carrying");
     if (now < p.changeUntil || (on && p.mask)) return refuse("busy");
     if (!on) return this.unmask(p, now);
     const slot = this.maskFor(p);
@@ -876,6 +922,7 @@ export class RoomEngine {
     const body = { slot, pos: p.pos, turn: 0 };
     if (turn && turnFits(this.map, body, turn, this.otherMasks(p))) body.turn = wrapAngle(turn);
     p.mask = { slot, seed: hash(`${this.state.code}:${this.state.round}:${p.id}:${now}`), tail: pickTail(this.map, body, p.yaw), turn: body.turn, since: now };
+    if (p.take) this.cancelTake(p);
     this.dirty = true;
     this.sendMask(p);
   }
@@ -907,6 +954,107 @@ export class RoomEngine {
     this.toPlayer(p, { t: "mask", mask: { charges: p.charges, nextAt: p.nextChargeAt, prop: p.mask ? propState(p.mask) : null, since: p.mask?.since ?? 0 }, ...(error ? { error } : {}) });
   }
 
+  // ---- Cheese (spec cheese-heist) --------------------------------------------------------------
+
+  /** The piece a mouse carries. */
+  carriedBy(p: Player): Piece | undefined {
+    return this.state.cheese.find((c) => c.state === "carried" && c.carrier === p.id);
+  }
+
+  /** The cheese as `viewer` may know it: a restricted spectator only learns of pieces at their spots. */
+  cheeseFor(viewer: Player): CheeseView {
+    const all = this.state.cheese;
+    const only = this.restricted(viewer);
+    return {
+      delivered: all.filter((c) => c.state === "delivered").length,
+      pieces: all.filter((c) => c.state === "home" || (!only && c.state !== "delivered")).map((c) => ({ id: c.id, pos: c.pos, home: c.state === "home", ...(c.carrier ? { by: c.carrier } : {}) })),
+    };
+  }
+
+  /**
+   * Tells players about the cheese. A restricted spectator gets a delivery without the name, and
+   * nothing at all when a piece it cannot see changes.
+   */
+  private sendCheese(to: readonly Player[] = this.players, event?: CheeseEvent, unseen = false): void {
+    for (const p of to) {
+      const only = this.restricted(p);
+      if (only && unseen) continue;
+      const e = !event || !only ? event : event.kind === "delivered" ? { kind: event.kind } : undefined;
+      this.toPlayer(p, { t: "cheese", cheese: this.cheeseFor(p), ...(e ? { event: e } : {}) });
+    }
+  }
+
+  /** A mouse begins to take a piece: `takeDone` finishes it if the mouse stays there and holds on. */
+  startTake(p: Player, piece: string, now: number): void {
+    const c = this.state.cheese.find((x) => x.id === piece);
+    p.take = null;
+    if (!c || this.state.phase !== "seeking" || p.role !== "hider" || p.forfeited || p.mask || p.air || this.carriedBy(p) || !isFree(c) || !reachable(this.map.boxes, p.pos, c.pos)) {
+      this.toPlayer(p, { t: "takeOff" });
+      return;
+    }
+    p.take = { piece, version: c.version, conn: p.conn, from: [...p.pos] as Vec3, startedAt: now };
+  }
+
+  private cancelTake(p: Player): void {
+    p.take = null;
+    this.toPlayer(p, { t: "takeOff" });
+  }
+
+  /** The hold time is over at `at`, seen at `now`: the piece is the mouse's if nothing changed since. */
+  private takeDone(p: Player, at: number, now: number): void {
+    const take = p.take!;
+    const c = this.state.cheese.find((x) => x.id === take.piece);
+    if (!c || c.version !== take.version || !isFree(c) || take.conn !== p.conn || p.air || now > take.startedAt + CHEESE.takeExpiryMs) return this.cancelTake(p);
+    const fromSpot = c.state === "home";
+    p.take = null;
+    c.state = "carried";
+    c.carrier = p.id;
+    c.version++;
+    c.returnAt = null;
+    this.dirty = true;
+    this.sendCheese(this.players, { kind: "taken", by: p.id }, !fromSpot);
+    this.deliverAt(p, at);
+  }
+
+  /** A carrier lets go of its piece where it stands (in the air: on what is below). */
+  drop(p: Player, now: number): void {
+    const c = this.carriedBy(p);
+    if (!c) return;
+    const below = p.air ? (supportBelow(this.map.boxes, p.pos[0], p.pos[2], BODY.mouse.radius, p.pos[1]) ?? this.map.bounds.min[1]) : p.pos[1];
+    c.state = "dropped";
+    c.carrier = null;
+    c.pos = [p.pos[0], below, p.pos[2]];
+    c.version++;
+    c.returnAt = now + CHEESE.returnMs;
+    p.droppedAt = now;
+    this.dirty = true;
+    this.sendCheese(this.players, { kind: "dropped", by: p.id }, true);
+  }
+
+  private goHome(c: Piece): void {
+    c.state = "home";
+    c.pos = [...this.map.cheeseSpots.find((s) => s.id === c.spot)!.pos] as Vec3;
+    c.version++;
+    c.returnAt = null;
+    this.dirty = true;
+    this.sendCheese(this.players, { kind: "back" });
+  }
+
+  /** A carrier in a mouse hole's zone delivers: points wait for the round's end, the charge comes at once. */
+  private deliverAt(p: Player, now: number): void {
+    const c = this.state.phase === "seeking" && p.role === "hider" ? this.carriedBy(p) : undefined;
+    if (!c || !holeAt(this.map, p.pos)) return;
+    c.state = "delivered";
+    c.carrier = null;
+    c.version++;
+    p.delivered++;
+    for (const h of this.hidersInPlay()) h.cheesePts += h === p ? SCORE.courier : SCORE.cheeseTeam;
+    if (p.charges < DISGUISE.charges) this.chargeArrived(p, now);
+    this.dirty = true;
+    this.sendCheese(this.players, { kind: "delivered", by: p.id });
+    if (this.state.cheese.every((x) => x.state === "delivered")) this.endRound("cheese", now);
+  }
+
   /** Whether a swing from `cat` reaches a mouse, by the body it has now: the object's or its own. */
   private reaches(cat: Player, h: Player): boolean {
     const object = h.mask ? propBox(this.map, { slot: h.mask.slot, pos: h.pos, turn: h.mask.turn }) : null;
@@ -930,7 +1078,14 @@ export class RoomEngine {
     if (!caught.length) return;
     p.nextSwingAt = at + NET.swingMs;
     const t = at - (this.state.seekingStartedAt ?? at);
+    let cheese = false;
     for (const h of caught) {
+      if (this.carriedBy(h)) this.drop(h, at);
+      if (h.droppedAt !== null && at - h.droppedAt < CHEESE.dropGraceMs) {
+        this.state.recoveries++;
+        cheese = true;
+      }
+      h.take = null;
       h.role = "ghost";
       h.caughtAt = t;
       h.budget = 0;
@@ -942,7 +1097,7 @@ export class RoomEngine {
     const pos = caught[0]!.pos;
     // Only to those who may see hiders; restricted spectators do not learn of it.
     const seeing = this.players.filter((x) => !x.bot && x.conn && x.role !== "spectator" && x.role !== "none").map((x) => x.conn!);
-    if (seeing.length) this.out.push({ to: seeing, msg: { t: "catch", ids, by: p.id, left, pos } });
+    if (seeing.length) this.out.push({ to: seeing, msg: { t: "catch", ids, by: p.id, left, pos, ...(cheese ? { cheese: true as const } : {}) } });
     this.sendRoom(at);
     this.checkEnd(at);
   }
@@ -1061,8 +1216,11 @@ export class RoomEngine {
       p.landedByServer = false;
       p.flight = null;
       dropMask(p);
+      dropCheese(p);
       if (p.role === "hider") p.charges = DISGUISE.charges;
     }
+    s.cheese = [];
+    s.recoveries = 0;
     s.hidersAtStart = participants.length - 1;
     this.dirty = true;
     this.sendRoom(now);
@@ -1101,8 +1259,8 @@ export class RoomEngine {
     for (const p of this.players) {
       if (p.role !== "hider" && p.role !== "ghost" && p.role !== "seeker") continue;
       let pts = 0;
-      if (outcome === "seeker" || outcome === "hiders") {
-        if (p.role === "seeker") pts = catches * SCORE.perCatch + (catches > 0 && catches === s.hidersAtStart ? SCORE.allCaughtBonus : 0);
+      if (outcome === "seeker" || outcome === "hiders" || outcome === "cheese") {
+        if (p.role === "seeker") pts = catches * SCORE.perCatch + s.recoveries * SCORE.recovery + (catches > 0 && catches === s.hidersAtStart ? SCORE.allCaughtBonus : 0);
         else if (p.forfeited) pts = 0;
         else if (p.caughtAt !== null) pts = survivalPoints(p.caughtAt, seekingMs, false);
         else pts = survivalPoints(seekingMs, seekingMs, true);
@@ -1110,6 +1268,8 @@ export class RoomEngine {
         // The cat left: hiders keep their points so far, without the bonus.
         pts = p.caughtAt !== null ? survivalPoints(p.caughtAt, seekingMs, false) : survivalPoints(elapsed, seekingMs, false);
       }
+      // Cheese points go with whatever a mouse gets for the round.
+      if (p.role !== "seeker" && !p.forfeited && outcome !== "empty" && outcome !== "cold") pts += p.cheesePts;
       p.score += pts;
       lines.push({
         id: p.id,
@@ -1121,12 +1281,15 @@ export class RoomEngine {
         caughtAt: p.caughtAt,
         forfeited: p.forfeited,
         role: p.role === "seeker" ? "seeker" : "hider",
+        cheese: p.delivered,
       });
     }
     s.phase = "results";
+    s.cheese = [];
     for (const p of this.players) {
       p.swing = null;
       dropMask(p);
+      dropCheese(p);
       if (p.role !== "spectator" && p.role !== "none") p.role = "none";
     }
     // Reserved bots are scored, then leave; departed humans go.
@@ -1160,8 +1323,9 @@ export class RoomEngine {
 
   /**
    * Applies every deadline that has passed by `now`, in time order (spec round-lifecycle): on a tie
-   * grace expiries first by join order, then the phase deadline, then disguises that ran out, so a
-   * swing tests the body a mouse has at that moment, then swing resolutions. Applying twice has no
+   * grace expiries first by join order, then the phase deadline, then disguises that ran out and
+   * cheese (returns before takes), so a swing tests what a mouse is and has at that moment, then swing
+   * resolutions. Applying twice has no
    * extra effect.
    */
   advance(now: number): void {
@@ -1184,11 +1348,16 @@ export class RoomEngine {
           const at = p.nextChargeAt;
           due.push({ at, rank: 1.5, order: p.joinOrder, run: () => this.chargeArrived(p, at) });
         }
+        if (p.take && p.take.startedAt + CHEESE.holdMs <= now) {
+          const at = p.take.startedAt + CHEESE.holdMs;
+          due.push({ at, rank: 1.6, order: p.joinOrder, run: () => this.takeDone(p, at, now) });
+        }
         if (p.swing && p.swing.at <= now) {
           const at = p.swing.at;
           due.push({ at, rank: 2, order: p.joinOrder, run: () => this.resolveSwing(p, at) });
         }
       }
+      for (const c of s.cheese) if (c.returnAt !== null && c.returnAt <= now) due.push({ at: c.returnAt, rank: 1.5, order: 0, run: () => this.goHome(c) });
       if (s.deadline !== null && s.deadline <= now) {
         const at = s.deadline;
         due.push({ at, rank: 1, order: 0, run: () => this.phaseDeadline(at) });
@@ -1225,8 +1394,10 @@ export class RoomEngine {
       s.phase = "seeking";
       s.seekingStartedAt = at;
       s.deadline = at + s.seekingMs;
+      s.cheese = piecesAt(shuffled(this.map.cheeseSpots, hash(`${s.code}:${s.round}:cheese`)).slice(0, CHEESE.pieces));
       this.dirty = true;
       this.sendRoom(at);
+      this.sendCheese();
     } else if (s.phase === "seeking") {
       this.endRound("hiders", at);
     } else if (s.starting) {
@@ -1302,8 +1473,15 @@ export class RoomEngine {
     const e = new RoomEngine(saved, maps, opts);
     const s = e.state;
     const map = e.map;
+    // Rooms saved before the cheese.
+    s.cheese ??= [];
+    s.recoveries ??= 0;
     for (const p of s.players) {
       p.swing = null;
+      p.take = null;
+      p.droppedAt ??= null;
+      p.delivered ??= 0;
+      p.cheesePts ??= 0;
       // Rooms saved before disguises, or with an object the map no longer has.
       p.mask = p.mask && propSources(map).has(p.mask.slot) ? p.mask : null;
       if (p.mask) p.mask.turn ??= 0;
@@ -1326,6 +1504,8 @@ export class RoomEngine {
     // So does one on a map this version of the game no longer has.
     const cold = e.inRound() && ((lastMap !== undefined && lastMap !== s.map) || !(typeof s.checkpointAt === "number" && now - s.checkpointAt <= ROUND.checkpointMaxAgeMs));
     if (cold) e.endRound("cold", now);
+    // A carrier who did not come through the restart drops the piece where it was last seen.
+    for (const p of s.players) if (!p.bot && !p.conn) e.drop(p, now);
     e.advance(now);
     // The restart may have lost the only player who was still loading.
     e.startIfLoaded(now);
@@ -1333,6 +1513,7 @@ export class RoomEngine {
       e.toPlayer(p, { t: "resync" });
       if (p.role === "hider") e.sendMask(p);
     }
+    if (s.cheese.length) e.sendCheese();
     return e;
   }
 }

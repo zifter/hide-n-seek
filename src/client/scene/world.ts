@@ -2,6 +2,7 @@
 // setting (rebuild-on-babylon 3.2, 3.3).
 import type { MapDef } from "../../shared/maps/types";
 import { createAmbientShade, mapLight, NO_LIGHT, type MapLight } from "./ambient-shade";
+import { createCheeseModels, type CheeseModels } from "./cheese";
 import { createPropModels, type PropModels } from "./disguise";
 import type { RoomFiles } from "./downloads";
 import { createDust } from "./dust";
@@ -19,6 +20,7 @@ export interface World {
   view: MapView;
   /** The objects a mouse can turn into. */
   props: PropModels;
+  cheese: CheeseModels;
   /** Gets the next map ready out of sight; resolves when it can be shown as it should look. */
   load(map: MapDef): Promise<void>;
   /** Draws another map from now on, also one that is not all loaded yet. */
@@ -45,6 +47,7 @@ export async function createWorld(stage: Stage, map: MapDef, quality: Quality, f
   const shared = new SharedMaterials(stage.scene, manifest.materials);
   const view = createMapView(stage.scene, map, lighting, manifest, shared);
   const props = createPropModels(stage.scene, map, manifest, shared);
+  const cheese = createCheeseModels(stage.scene, manifest);
   // After the frame's camera is placed and before anything is drawn.
   const looking = stage.scene.onBeforeActiveMeshesEvaluationObservable.add(() => {
     const { x, y, z } = stage.camera.position;
@@ -70,7 +73,7 @@ export async function createWorld(stage: Stage, map: MapDef, quality: Quality, f
       return shown;
     },
     async load(m) {
-      await Promise.all([view.load(m), props.preload(m), m === shown ? null : shadeOf(m).done]);
+      await Promise.all([view.load(m), props.preload(m), cheese.preload(), m === shown ? null : shadeOf(m).done]);
     },
     show(m) {
       if (m === shown) return;
@@ -94,6 +97,7 @@ export async function createWorld(stage: Stage, map: MapDef, quality: Quality, f
     lighting,
     view,
     props,
+    cheese,
     setQuality(q, scale) {
       stage.setQuality(q, scale);
       lighting.setQuality(q);

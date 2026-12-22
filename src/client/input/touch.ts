@@ -1,19 +1,18 @@
 // Touch controls (rebuild-on-babylon D4, spec game-ui touch controls per role): an HTML layer in the
 // UI v3 style with Pointer Events and touch-action: none. A floating joystick where the left thumb
 // lands, drag to look with the right thumb, and the role's buttons under the right thumb: the net
-// and jump for the cat, the disguise and jump for a mouse, up and down for a ghost, and pause for everyone. Every
+// and jump for the cat, the disguise, the cheese and jump for a mouse, up and down for a ghost, and pause for everyone. Every
 // interruption (pointercancel, blur, a hidden page) lets go of everything.
+import { CHEESE, DISGUISE } from "../../shared/constants";
 import type { Role } from "../../shared/protocol";
 import { h } from "../ui/dom";
 import { onLangChange, t, type MessageKey } from "../ui/i18n";
 import { icon, type IconName } from "../ui/icons";
-import { emptyInput, type InputSource, type InputState } from "./input";
+import { emptyInput, TURN_HOLD_MS, type InputSource, type InputState } from "./input";
 
-type Act = "pause" | "jump" | "net" | "transform" | "turnLeft" | "turnRight" | "up" | "down";
+type Act = "pause" | "jump" | "net" | "transform" | "turnLeft" | "turnRight" | "cheese" | "up" | "down";
 /** Shown only while I am an object. */
 const TURNS: ReadonlySet<Act> = new Set(["turnLeft", "turnRight"]);
-/** Buttons that work while they are held. */
-const HELD: ReadonlySet<Act> = new Set(["up", "down", "turnLeft", "turnRight"]);
 
 const BUTTONS: { act: Act; icon: IconName; label: MessageKey; roles: Role[] }[] = [
   { act: "pause", icon: "pause", label: "touch.pause", roles: ["seeker", "hider", "ghost", "spectator", "none"] },
@@ -21,13 +20,14 @@ const BUTTONS: { act: Act; icon: IconName; label: MessageKey; roles: Role[] }[] 
   { act: "transform", icon: "mask", label: "touch.transform", roles: ["hider"] },
   { act: "turnLeft", icon: "turnLeft", label: "touch.turnLeft", roles: ["hider"] },
   { act: "turnRight", icon: "turnRight", label: "touch.turnRight", roles: ["hider"] },
+  { act: "cheese", icon: "cheese", label: "touch.cheese", roles: ["hider"] },
   { act: "jump", icon: "jump", label: "touch.jump", roles: ["seeker", "hider"] },
   { act: "up", icon: "up", label: "touch.up", roles: ["ghost"] },
   { act: "down", icon: "down", label: "touch.down", roles: ["ghost"] },
 ];
 
-/** How long a click-only (assistive) up or down activation holds, ms. */
-const CLICK_HOLD_MS = 300;
+/** Buttons that act while they are held, and how long a click-only (assistive) activation holds them, ms. */
+const HOLD_MS: Partial<Record<Act, number>> = { up: 300, down: 300, turnLeft: 300, turnRight: 300, cheese: CHEESE.holdMs + 300 };
 
 /** Joystick travel radius, px. */
 export const JOY_RADIUS = 52;
@@ -65,12 +65,17 @@ export class TouchInput implements InputSource {
   private jump = false;
   private action = false;
   private mask = false;
+  private take = false;
+  /** What presses of the turn buttons asked for, rad, and when the last one began, ms. */
+  private turnBy = 0;
+  private turnAt = 0;
   private disguised = false;
   private maskSeconds = 0;
+  private carrying = false;
   private off: (() => void)[] = [];
-  /** Up and down held from the keyboard on a focused button, by key. */
+  /** Up, down and cheese held from the keyboard on a focused button, by key. */
   private held = new Map<string, Act>();
-  /** A click-only up/down activation: held for a short time. */
+  /** A click-only activation of a held button: held for a short time. */
   private clickHold: { act: Act; until: number } | null = null;
   /** Gameplay controls take input (not during the cat's blackout or with the phone upright). */
   private playable = false;
@@ -109,16 +114,18 @@ export class TouchInput implements InputSource {
       const b = (e.target as HTMLElement).closest<HTMLButtonElement>(".tbtn");
       if (!b || e.detail !== 0) return;
       const act = b.dataset.act as Act;
-      // A click-only hold (assistive tech) is a short bounded one.
-      if (HELD.has(act)) this.clickHold = { act, until: performance.now() + CLICK_HOLD_MS };
-      else this.tap(act);
+      // A click-only activation (assistive tech) is a bounded hold.
+      const hold = HOLD_MS[act];
+      if (hold) this.clickHold = { act, until: performance.now() + hold };
+      this.tap(act);
     });
     on(this.el, "keydown", (e) => {
       const b = (e.target as HTMLElement).closest<HTMLButtonElement>(".tbtn");
       if (!b || (e.key !== "Enter" && e.key !== " ")) return;
       const act = b.dataset.act as Act;
-      if (HELD.has(act)) {
+      if (HOLD_MS[act]) {
         e.preventDefault();
+        if (!e.repeat) this.tap(act);
         this.held.set(e.key, act);
       }
     });
@@ -155,7 +162,7 @@ export class TouchInput implements InputSource {
   private relabel(): void {
     for (const b of BUTTONS) {
       const btn = this.buttons.get(b.act)!;
-      const label = t(b.act === "transform" && this.disguised ? "touch.back" : b.label);
+      const label = t(b.act === "transform" && this.disguised ? "touch.back" : b.act === "cheese" && this.carrying ? "touch.drop" : b.label);
       btn.setAttribute("aria-label", label);
       btn.querySelector(".tlabel")!.textContent = b.act === "transform" && this.maskSeconds > 0 ? `${label} ${this.maskSeconds}` : label;
     }
@@ -167,6 +174,11 @@ export class TouchInput implements InputSource {
     if (act === "jump") this.jump = true;
     if (act === "net") this.action = true;
     if (act === "transform") this.mask = true;
+    if (act === "cheese") this.take = true;
+    if (TURNS.has(act)) {
+      this.turnBy += act === "turnRight" ? DISGUISE.turnNotch : -DISGUISE.turnNotch;
+      this.turnAt = performance.now();
+    }
   }
 
   /** On a phone, the first touch of a round asks for fullscreen and landscape (spec player-controls). */
@@ -203,6 +215,18 @@ export class TouchInput implements InputSource {
     this.disguised = disguised;
     this.maskSeconds = seconds;
     b.querySelector("use")!.setAttribute("href", `#i-${disguised ? "mouse" : "mask"}`);
+    this.relabel();
+  }
+
+  /** The cheese button: how far a take is (0..1), `ready` when it does something, or put down what I carry. */
+  setCheese(carrying: boolean, progress: number, ready: boolean): void {
+    const b = this.buttons.get("cheese")!;
+    b.style.setProperty("--progress", progress.toFixed(2));
+    b.classList.toggle("disabled", !ready);
+    b.classList.toggle("active", carrying);
+    if (carrying === this.carrying) return;
+    this.carrying = carrying;
+    b.querySelector("use")!.setAttribute("href", `#i-${carrying ? "cheese-fill" : "cheese"}`);
     this.relabel();
   }
 
@@ -289,7 +313,8 @@ export class TouchInput implements InputSource {
     const s = emptyInput();
     if (!this.playable) {
       this.yaw = this.pitch = 0;
-      this.jump = this.action = this.mask = false;
+      this.jump = this.action = this.mask = this.take = false;
+      this.turnBy = 0;
       return s;
     }
     const held = new Set(this.held.values());
@@ -303,14 +328,17 @@ export class TouchInput implements InputSource {
     }
     s.up = held.has("up");
     s.down = held.has("down");
-    s.turn = (held.has("turnRight") ? 1 : 0) - (held.has("turnLeft") ? 1 : 0);
+    s.take = this.take || held.has("cheese");
+    s.turnBy = this.turnBy;
+    if (performance.now() - this.turnAt >= TURN_HOLD_MS) s.turn = (held.has("turnRight") ? 1 : 0) - (held.has("turnLeft") ? 1 : 0);
     s.lookYaw = this.yaw;
     s.lookPitch = this.pitch;
     s.jump = this.jump;
     s.action = this.action;
     s.mask = this.mask;
     this.yaw = this.pitch = 0;
-    this.jump = this.action = this.mask = false;
+    this.jump = this.action = this.mask = this.take = false;
+    this.turnBy = 0;
     return s;
   }
 
@@ -320,7 +348,8 @@ export class TouchInput implements InputSource {
   }
 
   dropPresses(): void {
-    this.jump = this.action = this.mask = false;
+    this.jump = this.action = this.mask = this.take = false;
+    this.turnBy = 0;
   }
 
   reset(): void {
@@ -328,7 +357,8 @@ export class TouchInput implements InputSource {
     this.held.clear();
     this.clickHold = null;
     this.yaw = this.pitch = 0;
-    this.jump = this.action = this.mask = false;
+    this.jump = this.action = this.mask = this.take = false;
+    this.turnBy = 0;
     for (const b of this.buttons.values()) b.classList.remove("pressed");
     this.releaseJoy();
   }

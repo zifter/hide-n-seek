@@ -57,7 +57,12 @@ SHALL NOT happen.
 
 ### Requirement: Turn controls
 On desktop the object SHALL turn with Z and C and with the mouse wheel; on touch with two buttons that
-show only while disguised. The prompt shown while disguised SHALL name the desktop controls.
+show only while disguised. Every press SHALL turn it by at least one notch of the wheel, however short
+it is. The prompt shown while disguised SHALL name the desktop controls.
+
+#### Scenario: A quick tap
+- **WHEN** a disguised hider presses and releases C within one frame
+- **THEN** the object turns by one notch
 
 #### Scenario: Phone
 - **WHEN** a hider on a phone turns into a mug

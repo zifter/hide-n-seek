@@ -12,7 +12,7 @@ import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Scene } from "@babylonjs/core/scene";
-import { BODY } from "../../shared/constants";
+import { BODY, MOVE } from "../../shared/constants";
 import type { Vec3 } from "../../shared/geom";
 import { instantiateCharacter, loadCharacter, locomotion, type CharacterInstance } from "./characters";
 import type { Lighting } from "./lights";
@@ -39,6 +39,8 @@ export interface Avatar {
   setShape(size: number, opacity: number, turn?: number): void;
   /** Plays the artist's clip for turning into an object or back; false when the model has none. */
   change(toObject: boolean): boolean;
+  /** Holds a piece of cheese over its head (mouse only). */
+  setCarrying(on: boolean): void;
   dispose(): void;
 }
 
@@ -156,6 +158,9 @@ export function createAvatar(scene: Scene, kind: AvatarKind, color: number, ligh
   let pendingSwingAt: number | null = null;
   let lastSpeed = 0;
   let lastAir = false;
+  let carrying = false;
+  /** Paws up only where the model has the clips. */
+  const clipNow = (speed: number, air: boolean) => locomotion(speed, air, kind, carrying && !!model?.clips.has("carry") && model.clips.has("carryIdle"));
   let size = 1;
   let opacity = 1;
   let casting = true;
@@ -194,7 +199,7 @@ export function createAvatar(scene: Scene, kind: AvatarKind, color: number, ligh
       body.dispose(false, true);
       parts.length = 0;
       net = null;
-      model.play(locomotion(lastSpeed, lastAir, kind));
+      model.play(clipNow(lastSpeed, lastAir));
       // A swing in progress carries over to the model at the right point of the clip.
       if (pendingSwingAt !== null && kind === "cat") {
         const offset = performance.now() - pendingSwingAt;
@@ -216,8 +221,9 @@ export function createAvatar(scene: Scene, kind: AvatarKind, color: number, ligh
       root.position.set(pos[0], pos[1], pos[2]);
       root.rotation.y = yaw;
       if (model) {
-        const clip = locomotion(speed, airborne, kind);
-        model.play(clip, clip === "walk" || clip === "run" ? Math.max(0.6, Math.min(1.6, speed / (clip === "run" ? 3 : 1.6))) : 1);
+        const clip = clipNow(speed, airborne);
+        const pace = clip === "run" ? MOVE.mouseSpeed : clip === "carry" ? MOVE.carrierSpeed : 1.6;
+        model.play(clip, clip === "walk" || clip === "run" || clip === "carry" ? Math.max(0.6, Math.min(1.6, speed / pace)) : 1);
         return;
       }
       bob += dt * speed * (kind === "mouse" ? 9 : 5);
@@ -258,6 +264,9 @@ export function createAvatar(scene: Scene, kind: AvatarKind, color: number, ligh
     },
     change(toObject) {
       return model?.action(toObject ? "transform" : "revert") ?? false;
+    },
+    setCarrying(on) {
+      carrying = on;
     },
     dispose() {
       disposed = true;
