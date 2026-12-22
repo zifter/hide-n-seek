@@ -1,8 +1,44 @@
 """Sample Blender actions on the game's named local joint axes (Y up, -Z forward)."""
 import json
-from math import cos, sin, tau, pi
+from math import cos, sin, tau, pi, hypot, atan2, acos
 import bpy
 from mathutils import Euler
+
+
+def running_legs(phase, duration, unit, turn, move):
+    # Both avatars play the clip at actual speed / 3. The supporting ankle
+    # therefore travels backward 3 metres per authored second on either rig.
+    travel = 3 * duration / (30 * unit)
+    contact = 150 / travel
+    nearest = abs(phase % .5 - .25)
+    air = max(0, (nearest - contact) / (.25 - contact))
+    hip = 193 + 16 * min(1, nearest/contact)**2 + 72 * sin(pi*air/2)
+    move("pose", 0, hip-262)
+
+    # Pole is in front (-Z). The bind-pose knee is already 20 units forward.
+    thigh, calf = hypot(138,20), hypot(124,20)
+    for s in (-1,1):
+        dt = (phase - s*.25 + .5) % 1 - .5
+        if abs(dt) <= contact:
+            z, height, pitch = travel*dt, hip, 0
+        else:
+            # Release, heel lift, passing pose, lead knee, then reach.
+            f = (dt-contact) % 1 / (1-2*contact)
+            points = [(0,150,209,0),(.09,194,139,-.29),(.26,146,91,-.79),
+                      (.46,24,112,-.56),(.65,-135,121,-.15),
+                      (.84,-192,140,.19),(.94,-185,169,.11),(1,-150,209,0)]
+            for a,b in zip(points,points[1:]):
+                if f <= b[0]:
+                    u = (f-a[0])/(b[0]-a[0])
+                    z,height,pitch = [p+(q-p)*u for p,q in zip(a[1:],b[1:])]
+                    break
+        length = hypot(z,height)
+        axis = atan2(-z,height)
+        upper = axis+acos((thigh**2+length**2-calf**2)/(2*thigh*length))-atan2(20,138)
+        lower = axis-acos((calf**2+length**2-thigh**2)/(2*calf*length))+atan2(20,124)
+        turn(f"leg{s}",upper)
+        turn(f"shin{s}",lower-upper)
+        turn(f"foot{s}",pitch-lower)
 
 
 def performance(cat, name, duration):
@@ -37,6 +73,12 @@ def performance(cat, name, duration):
     carrying = name in ("carry", "carryIdle")
     if changing:
         poses = [0, 1.5, 3, 5, 7, duration]
+    elif name == "run":
+        # Include contact edges and mid-stance explicitly on the Blender curves.
+        span = 150*unit*30/3
+        poses = sorted({i*duration/32 for i in range(33)} |
+                       {duration*center + span*k/3 for center in (.25,.75)
+                        for k in (-3,-2,-1,1,2,3)})
     elif name == "catch":
         poses = [0, 3, 4.5, 6, 8.25, 10, 12, 14, 17, 19.5, 22, duration]
     elif name == "caught":
@@ -83,7 +125,15 @@ def performance(cat, name, duration):
                 turn(f"forearm{s}", -.18, 0, .71*s)
                 turn(f"ear{s}", .11*w, 0, -.19*s)
                 turn(f"brow{s}", 0, 0, -.24*s)
-        elif name == "idle":
+        elif name == "idle" or (name == "caught" and frame == duration):
+            # Finish the spin with the exact first idle pose, including the
+            # asymmetric hands and ear tilt. The game switches without a blend.
+            if name == "caught":
+                move("pose", 0,0)
+                turn("pose", 0,tau)
+                for s in (-1,1):
+                    turn(f"leg{s}")
+                    turn(f"shin{s}")
             breath = (1-c)/2
             glance = (.18 if cat else .28)*w**3
             move("torso", 4*w, 330+10*breath)
@@ -99,19 +149,19 @@ def performance(cat, name, duration):
         elif name in ("walk", "run"):
             run = name == "run"
             reach = .82 if run else .45
-            # At full extension the runner is in flight. The stance ankle
-            # follows the two rigid links including the forward knee offset.
-            thigh = reach*abs(c)
-            drop = 262*(1-cos(thigh))
-            move("pose", 11*w, -drop+(108*c**6 if run else 0))
+            if run:
+                running_legs(f,duration,unit,turn,move)
+            else:
+                move("pose", 11*w, -262*(1-cos(reach*c)))
             turn("torso", (-.29 if run else -.08)+.032*sin(2*t), .18*c, .065*w)
             turn("head", (.22 if run else .06)-.031*sin(2*t-.38), -.145*c, -.046*w)
             for s in (-1, 1):
                 stride = s*c*reach
-                bend = max(0,-s*w)*(1.36 if run else .53)
-                turn(f"leg{s}", stride+.4*bend)
-                turn(f"shin{s}", -bend)
-                turn(f"foot{s}", -stride+.6*bend-.22*bend*max(0,-s*c))
+                if not run:
+                    bend = max(0,-s*w)*.53
+                    turn(f"leg{s}", stride+.4*bend)
+                    turn(f"shin{s}", -bend)
+                    turn(f"foot{s}", -stride+.6*bend-.22*bend*max(0,-s*c))
                 net = cat and s == 1
                 turn(f"arm{s}", -stride*(.23 if net else 1.03), 0, s*(.21 if run else .09))
                 turn(f"forearm{s}", 0 if net else (.72 if run else .25)+.19*s*w)
@@ -145,16 +195,18 @@ def performance(cat, name, duration):
             for s in (-1,1):
                 turn(f"brow{s}", 0,0,-.26*s*arc)
         else:
-            lift = [0,38,124,184,158,82,0,26,0,0][i]
-            spin = [0,.02,.1,.38,.72,.96,1,1,1,1][i]
-            slump = [0,-.09,.15,.25,.31,.36,.78,.39,.61,.53][i]
+            lift = [0,38,124,184,158,82,0,26,0][i]
+            spin = [0,.02,.1,.38,.72,.96,1,1,1][i]
+            slump = [0,-.09,.15,.25,.31,.36,.78,.34,.12][i]
             move("pose", 0,lift)
             turn("pose", 0,tau*spin)
             turn("torso", -slump, 0,.22*arc)
-            turn("head", .32*arc-.12*f, -.16*arc,.16*f)
+            recoil = min(1,(duration-frame)/7)
+            turn("head", .32*arc-.12*f*recoil, -.16*arc,.16*f*recoil)
+            turn("forearm-1",.26*(1-recoil))
             for s in (-1,1):
-                turn(f"ear{s}", -.14*w,0,-s*(.86*f+.2*arc))
-                turn(f"arm{s}", .45*arc,0,s*(2.34*arc+.12*f))
+                turn(f"ear{s}", -.14*w,0,-s*(.86*f+.2*arc)*recoil)
+                turn(f"arm{s}", .45*arc,0,s*(2.34*arc+.12*f)*recoil)
                 turn(f"leg{s}", s*.65*lift/184)
                 turn(f"shin{s}", -.52*lift/184)
         # Follow-through lags the body and travels from tail root to tip.
