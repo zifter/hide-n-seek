@@ -70,10 +70,12 @@ try {
       dir = out ?? "../design/assets/" + id;
     await mkdir(dir, { recursive: true });
     await tab.evaluate((f) => window.show(f), model + ".glb");
-    for (const [i, view] of (views.length
-      ? views
-      : ["front", "three-quarter", "close-up", "lod1"]
-    ).entries()) {
+    // Room shells have one level of detail.
+    const standard = ["front", "three-quarter", "close-up", "lod1"].slice(
+      0,
+      model.startsWith("room/") ? 3 : 4,
+    );
+    for (const [i, view] of (views.length ? views : standard).entries()) {
       const name = views.length
         ? `${id}-${/^[a-z]/.test(view) ? view : i}`
         : view;
