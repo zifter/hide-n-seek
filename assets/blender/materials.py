@@ -144,7 +144,7 @@ def weave(h, w, nx, ny, seed, light, dark, fleck, fuzz_amount=1.0, gap=0.0, floo
 
 
 def wool():
-    relief, col = weave(2048, 2048, 80, 66, 0, 0xEFEDEA, 0xDAD6D2, (0xFFFFFF, 0x9A918C))
+    relief, col = weave(2048, 2048, 80, 66, 0, 0xFCFBF8, 0xECE8E3, (0xFFFFFF, 0xA8A09A), floor=0.70)
     # Loose fibres lie across the yarns.
     for k, (sy, sx) in enumerate(((9, 0.8), (0.8, 9))):
         f = noise(2048, 2048, sy, sx, 40 + k)

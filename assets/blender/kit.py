@@ -14,7 +14,7 @@ along the wood grain; the module divides them by the material's tile size.
 
 A primitive refers to its shared material by the name nooks/<key> only. The loader binds the textures;
 the factors in the file are the average look, for when it cannot. Vertex colour is tint times
-occlusion. A tint is the wanted average colour (0xRRGGBB, sRGB); it can only darken a material.
+occlusion. A tint is the wanted average colour (0xRRGGBB, sRGB); a tint too bright for the material keeps its hue and gets as bright as it can.
 """
 import json
 import math
@@ -116,9 +116,9 @@ class Mesh:
         colour = np.ones(3)
         if tint is not None:
             colour = linear(tint) / MATERIALS[key]["color"]
-            if colour.max() > 1.02:
-                print(f"tint {tint:06x} is brighter than {key}: clipped", colour.round(2))
-        colour = np.broadcast_to(np.clip(colour, 0, 1), p.shape)
+            if colour.max() > 1:  # too bright for this material: keep the hue
+                colour = colour / colour.max()
+        colour = np.broadcast_to(colour, p.shape)
         self.parts.setdefault(key, []).append(
             (self._world(p), self._world(normals, True), uv, colour, f))
 
