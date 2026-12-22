@@ -552,3 +552,20 @@ describe("the map of the next round", () => {
     expect(ready()).toHaveLength(2);
   });
 });
+
+describe("a map this page does not have", () => {
+  it("asks for a reload and plays nothing", () => {
+    const e = newRoom();
+    join(e, "c1", "Me", 1, T0, { ticket: "ticket" });
+    join(e, "c2", "Friend", 2);
+    h = startSession({ showMap: () => false });
+    e.message(e.state.hostId!, { t: "start" }, T0);
+    h.deliver(e, "c1");
+    h.frame();
+    expect(h.session.socket.state).not.toBe("reconnecting");
+    expect(h.socket.readyState).toBe(3);
+    expect(h.session.room).toBeNull();
+    expect(document.querySelector<HTMLElement>(".conn")!.hidden).toBe(false);
+    expect(h.socket.sent.some((m) => m.t === "move")).toBe(false);
+  });
+});

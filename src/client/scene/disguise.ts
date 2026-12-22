@@ -36,8 +36,8 @@ export interface PropModel {
 }
 
 export interface PropModels {
-  /** Downloads the objects a mouse can become, once. */
-  preload(): Promise<void>;
+  /** Downloads the objects a mouse can become on a map (by default the one on screen), once; failed ones again. */
+  preload(map?: MapDef): Promise<void>;
   /** The objects of another map from now on; the models already here stay. */
   setMap(map: MapDef): void;
   create(prop: PropState): PropModel;
@@ -89,9 +89,9 @@ export function createPropModels(scene: Scene, map: MapDef, manifest: Manifest, 
   };
 
   return {
-    preload() {
-      const assets = new Set([...sources.values()].map((s) => s.placement.asset));
-      for (const a of assets) if (!loading.has(a)) loading.set(a, load(a));
+    preload(of) {
+      const assets = new Set([...(of ? propSources(of) : sources).values()].map((s) => s.placement.asset));
+      for (const a of assets) if (!loading.has(a)) loading.set(a, load(a).then(() => void (ready.has(a) || loading.delete(a))));
       return Promise.all([...assets].map((a) => loading.get(a))).then(() => undefined);
     },
     setMap(next) {

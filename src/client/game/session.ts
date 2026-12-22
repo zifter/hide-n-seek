@@ -405,10 +405,18 @@ export class GameSession {
     });
   }
 
-  private showMap(id: string): void {
-    // A newer server plays a map this page does not know: only a reload helps.
-    if (!this.ctx.showMap(id)) return this.onConn("reload");
-    this.sounds.boxes = this.ctx.world.map.boxes;
+  /** Draws the map of the round that begins; false if this page does not have it and must be reloaded. */
+  private showMap(id: string): boolean {
+    if (this.ctx.showMap(id)) {
+      this.sounds.boxes = this.ctx.world.map.boxes;
+      return true;
+    }
+    // Nothing more is sent or taken: a body moved on the old map's walls would be wrong.
+    this.socket.close();
+    this.clearWorld();
+    this.room = null;
+    this.onConn("reload");
+    return false;
   }
 
   private applyRoom(room: RoomView): void {
@@ -424,6 +432,7 @@ export class GameSession {
     // The round is over with my catch: its results are on the way, there is no ghost view before them.
     if (this.lastCatch && phaseInRound(room) && wasInRound) return;
     this.lastCatch = false;
+    if (phaseInRound(room) && !wasInRound && !this.showMap(room.map)) return;
     this.room = room;
     const role = this.myRole();
     // The ghost view waits for the caught player's replay (a final catch has none).
@@ -431,10 +440,7 @@ export class GameSession {
     const roleChanged = role !== this.lastRole;
     const phase = room.phase;
     if (phase === "hiding" || phase === "seeking") {
-      if (!wasInRound) {
-        this.showMap(room.map);
-        this.enterRound(role);
-      }
+      if (!wasInRound) this.enterRound(role);
       if (role !== this.lastRole) this.setLocalRole(role);
       if (prevPhase === "hiding" && phase === "seeking") {
         this.moments.seek(role === "seeker" ? "seeker" : role === "hider" ? "hider" : "other");

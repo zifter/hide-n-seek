@@ -11,7 +11,7 @@ import type { UniformBuffer } from "@babylonjs/core/Materials/uniformBuffer";
 import type { Material } from "@babylonjs/core/Materials/material";
 import type { Scene } from "@babylonjs/core/scene";
 import type { MapDef } from "../../shared/maps/types";
-import { OCCLUSION_CELL, occlusionGrid, type OcclusionGrid } from "./occlusion";
+import { OCCLUSION_CELL, occlusionGrid, occlusionGridSlowly, type OcclusionGrid } from "./occlusion";
 
 const NAME = "NooksAmbientShade";
 /** The least environment light left in the most closed-in place: hiders stay visible (spec Fair brightness). */
@@ -76,28 +76,34 @@ export function shareAmbientWithLightmap(material: Material): void {
   if (plugin) plugin.ambient = 0.5;
 }
 
-/** Another thread's answer is waited for this long; then the grid is worked out here. */
+/** The worker's answer is waited for this long; then the game also works it out itself, between frames. */
 const WORKER_MS = 10_000;
 
-/** The shade grid of a map, worked out beside the game where the browser can. */
+/** No shade anywhere, until a map's own grid is ready. */
+export const NO_SHADE: OcclusionGrid = { size: [4, 1, 1], min: [0, 0, 0], cell: 1000, values: new Uint8Array(4).fill(255) };
+
+/** The shade grid of a map, worked out beside the game where the browser can. Never holds up a frame. */
 export function shadeGrid({ boxes, bounds }: MapDef): Promise<OcclusionGrid> {
   return new Promise((resolve) => {
     let worker: Worker | null = null;
-    const here = () => {
-      done();
-      resolve(occlusionGrid(boxes, bounds));
-    };
-    const timer = setTimeout(here, WORKER_MS);
-    const done = () => {
+    let over = false;
+    const finish = (grid: OcclusionGrid | null) => {
+      if (over || !grid) return;
+      over = true;
       clearTimeout(timer);
       worker?.terminate();
+      resolve(grid);
     };
+    let asked = false;
+    const here = () => {
+      if (asked) return;
+      asked = true;
+      void occlusionGridSlowly(boxes, bounds, () => over).then(finish);
+    };
+    const timer = setTimeout(here, WORKER_MS);
     try {
       worker = new Worker(new URL("./occlusion-worker.ts", import.meta.url), { type: "module" });
-      worker.onmessage = (e: MessageEvent<OcclusionGrid>) => {
-        done();
-        resolve(e.data);
-      };
+      worker.onmessage = (e: MessageEvent<OcclusionGrid>) => finish(e.data);
       worker.onerror = here;
       worker.postMessage({ boxes: boxes.map(({ min, max }) => ({ min, max })), bounds });
     } catch {
