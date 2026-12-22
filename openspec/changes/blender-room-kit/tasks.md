@@ -1,0 +1,2 @@
+- [x] 1.1 Bake floor and walls and verify sizes.
+- [x] 1.2 Check the inner doorways from both sides in the game scene.

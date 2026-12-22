@@ -90,7 +90,11 @@ export function room(m: Kit, id: string) {
       w = x1 - x0,
       d = z1 - z0,
       along = w > d;
-    box(plaster, x, (y1 + y0) / 2, z, w, y1 - y0, d);
+    // Hide panel end caps within the solid jambs. Keep the 1 m clear span.
+    const inset = (x === 8 || z === 6) && y0 === 0;
+    const run = inset ? 0.076 : 0;
+    const lintel = y0 > 0 ? 0.024 : 0;
+    box(plaster, x, (y1 + y0 + lintel) / 2, z, w - (along ? run : 0), y1 - y0 - lintel, d - (along ? 0 : run));
     for (const [y, h, r, t] of [
       [0.078, 0.156, 0.056, walnut],
       [0.176, 0.04, 0.067, oak],
@@ -101,7 +105,7 @@ export function room(m: Kit, id: string) {
       [2.58, 0.04, 0.087, oak],
     ]) {
       if (y < y0) continue;
-      box(t, x, y, z, w + (along ? 0 : r), h, d + (along ? r : 0));
+      box(t, x, y, z, w + (along ? -run : r), h, d + (along ? r : -run));
     }
     if (y0 === 0) {
       const n = Math.floor(Math.max(w, d) / 0.58);
@@ -142,7 +146,7 @@ export function room(m: Kit, id: string) {
         0.009,
       );
     for (const s of sides) {
-      frame(cream, s * 0.565, 1.076, 0.13, 2.152, 0.184);
+      frame(cream, s * 0.565, 1.179, 0.13, 1.842, 0.184);
       frame(oak, s * 0.542, 1.058, 0.029, 2.116, 0.196);
       frame(walnut, s * 0.57, 0.129, 0.14, 0.258, 0.21);
     }

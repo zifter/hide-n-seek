@@ -1,10 +1,12 @@
 {
   "assets": {
     "flat/floor": {
-      "file": "room/floor.glb"
+      "file": "room/floor.glb",
+      "lightmap": "room/floor-light.webp"
     },
     "flat/walls": {
-      "file": "room/walls.glb"
+      "file": "room/walls.glb",
+      "lightmap": "room/walls-light.webp"
     },
     "flat/sofa": {
       "file": "furniture/sofa.glb",
