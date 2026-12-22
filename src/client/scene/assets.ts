@@ -17,8 +17,17 @@ export interface AssetEntry {
   lightmap?: string;
 }
 
+/** Textures of one shared material (shared-materials.ts), under /assets/. */
+export interface MaterialEntry {
+  base: string;
+  normal?: string;
+  /** Occlusion, roughness and metal in red, green and blue. */
+  orm?: string;
+}
+
 export interface Manifest {
   assets: Record<string, AssetEntry>;
+  materials?: Record<string, MaterialEntry>;
 }
 
 /** Downloads one asset file; null if it failed (the placeholder stays). */

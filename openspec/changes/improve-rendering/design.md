@@ -99,3 +99,13 @@ and the style sheet.
 - The practice button is there before the server has answered about bots, and goes if it says no.
 - The models stay separate files. Their number does not hold up the menu, and packing them would make a
   change to one model a new download of all of them.
+
+## D11. Shared materials
+
+The manifest may list `materials` beside `assets`: a key with a `base` picture and, optionally, `normal` and
+`orm`. A GLB asks for one with a material called `nooks/<key>` that has only factors. The keys are read from
+the file before its import, because an imported model is drawn at once; the textures load once, with the
+first model that needs them, and then every model uses the same material, also after another model goes. Paint
+colours and baked occlusion come from vertex colours, so one material serves many colours. A model with a
+lightmap gets its own material over the same textures. When the key is unknown or one of its files does not
+come, the model keeps the flat material from its GLB.

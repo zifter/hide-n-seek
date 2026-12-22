@@ -15,6 +15,7 @@ import { mergedBoxes } from "./boxes";
 import type { Lighting } from "./lights";
 import { applyLightmap, loadLightmap } from "./lightmap";
 import { matte } from "./materials";
+import { SharedMaterials } from "./shared-materials";
 
 export interface MapView {
   /** Slots drawn from a GLB (the rest are placeholders). */
@@ -54,7 +55,7 @@ export function attachToSlot(scene: Scene, p: Pick<Placement, "slot" | "pos" | "
   return slot;
 }
 
-export function createMapView(scene: Scene, map: MapDef, lighting: Lighting, manifest: Manifest): MapView {
+export function createMapView(scene: Scene, map: MapDef, lighting: Lighting, manifest: Manifest, shared = new SharedMaterials(scene, manifest.materials)): MapView {
   const meshes: AbstractMesh[] = [];
   const roots: TransformNode[] = [];
   const art = new Set<string>();
@@ -79,12 +80,12 @@ export function createMapView(scene: Scene, map: MapDef, lighting: Lighting, man
     const entry = manifest.assets[p.asset];
     if (!entry) continue;
     // The rooms themselves come first, then what stands in them.
-    const file = files.get(entry.file) ?? fetchAsset(entry.file, entry.lightmap ? "high" : "low");
+    const file = files.get(entry.file) ?? fetchAsset(entry.file, entry.lightmap ? "high" : "low").then(async (bytes) => (bytes && (await shared.prepare(bytes)), bytes));
     files.set(entry.file, file);
     pending++;
     asked++;
     void Promise.all([file, entry.lightmap ? loadLightmap(scene, entry.lightmap) : null]).then(async ([bytes, lightmap]) => {
-      // Imported only now that the lightmap is in: an imported model is drawn at once, so waiting
+      // Imported only now that the lightmap and the shared materials are in: an imported model is drawn at once, so waiting
       // after it would show it away from its slot.
       const loaded = bytes && !disposed ? await loadAsset(scene, entry, bytes) : null;
       if (disposed || !loaded) {
@@ -93,6 +94,7 @@ export function createMapView(scene: Scene, map: MapDef, lighting: Lighting, man
         lightmap?.dispose();
         return;
       }
+      shared.apply(loaded, !!lightmap);
       // Before the materials are frozen below.
       if (lightmap && !applyLightmap(loaded, lightmap)) lightmap.dispose();
       const slot = attachToSlot(scene, p, loaded[0]!);
@@ -158,7 +160,7 @@ export function createMapView(scene: Scene, map: MapDef, lighting: Lighting, man
       disposed = true;
       debug?.dispose(false, true);
       for (const m of meshes) m.dispose(false, true);
-      for (const r of roots) r.dispose(false, true);
+      for (const r of roots) shared.disposeModel(r);
     },
   };
   return view;

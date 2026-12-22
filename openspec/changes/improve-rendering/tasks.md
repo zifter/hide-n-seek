@@ -35,3 +35,9 @@
 - [x] 5.1 Interface and game as separate parts, the game in one file; practice waits for the room. Verify:
   page loads with the delays of an empty Cloudflare cache, before and after; starting, leaving and
   failing while the room loads.
+
+## 6. Shared materials (sixth PR)
+
+- [x] 6.1 Materials listed in the manifest, one copy for all models that name them. Verify: unit tests for
+  sharing, a missing key or file, a lightmap, disposal and disguises; the artist's test stool in the game in
+  Chromium and WebKit.

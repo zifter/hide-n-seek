@@ -52,7 +52,8 @@ async function fetchEnvironment(): Promise<Blob | null> {
 async function loadManifest(url = "/assets/manifest.json"): Promise<Manifest> {
   try {
     const m = await fetchPatiently(url, (res) => res.json() as Promise<Partial<Manifest>>, { cache: "no-cache", signal: AbortSignal.timeout(TIMEOUT_MS) });
-    return { assets: m.assets && typeof m.assets === "object" ? m.assets : {} };
+    const part = <T>(v: T | undefined) => (v && typeof v === "object" ? v : ({} as T));
+    return { assets: part(m.assets), materials: part(m.materials) };
   } catch (e) {
     console.warn("manifest not downloaded", e);
     return { assets: {} };
