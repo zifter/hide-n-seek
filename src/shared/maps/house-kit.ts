@@ -233,7 +233,24 @@ export const HOUSE = {
     [-0.86, 0, -0.2, 0.3, 1.5, -0.16],
     [0.3, 0, -0.2, 0.34, 1.5, 0.4],
   ],
+  /** The one crate of the house: a step for mice, and cover. */
+  crate: [[-0.28, 0, -0.28, 0.28, 0.42, 0.28]],
+  /** A door that is not part of this round: a full leaf with two boards across it and a padlock. */
+  doorLocked: lockedLeaf(1),
+  /** The same for the two archways. */
+  gateLocked: lockedLeaf(2),
 } satisfies Record<string, LocalBox[]>;
+
+/** Seen from both sides; no gap a mouse could take for a way through. */
+function lockedLeaf(w: number): LocalBox[] {
+  const hw = w / 2;
+  return [
+    [-hw, 0, -0.03, hw, 2.1, 0.03],
+    [-hw, 0.55, -0.07, hw, 0.73, 0.07],
+    [-hw, 1.35, -0.07, hw, 1.53, 0.07],
+    [-0.12, 0.92, -0.09, 0.12, 1.2, 0.09],
+  ];
+}
 
 function clockTower(): LocalBox[] {
   // 1.2 x 1.0 m outside; its open side (the pendulum's) faces +z, toward the stairs.

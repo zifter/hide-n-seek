@@ -115,7 +115,7 @@ function build(open: ReadonlySet<RoomId>): HouseBuilder {
   const upperFloor = (id: RoomId, rect: Rect, holes: Rect[] = []) => floor(id, rect, U, holes);
   upperFloor("bedroom", [0, 0, 7, 6], [CHIMNEY]);
   upperFloor("nursery", [7, 0, 13, 6]);
-  upperFloor("bathroom", [13, 0, 18, 6], [CHUTE]);
+  upperFloor("bathroom", [13, 0, 18, 6], cellar ? [CHUTE] : []);
   upperFloor("library", [0, 6, 7, 10]);
   upperFloor("landing", [7, 6, 18, 10]);
   m.shell("roof", "house/roof", 0xd9cbb4);
@@ -130,11 +130,16 @@ function build(open: ReadonlySet<RoomId>): HouseBuilder {
   walls("walls-upper", 0xe4d8c8);
   const T = 0.05;
   // Between two open parts a doorway is open; otherwise a shut door fills it, and mouse holes are gone.
-  m.shell("shut", "house/door-shut", 0x7a3b32);
+  let locked = 0;
+  const lockedDoor = (axis: "x" | "z", at: number, a: number, b: number, y: number) => {
+    const wide = b - a > 1.5;
+    const pos: Vec3 = axis === "x" ? [at, y, (a + b) / 2] : [(a + b) / 2, y, at];
+    m.piece(`locked-${++locked}`, wide ? "house/gate-locked" : "house/door-locked", "large", pos, axis === "x" ? 1 : 0, 0x7a3b32, HOUSE[wide ? "gateLocked" : "doorLocked"], "wall");
+  };
   const between = (a: RoomId, b: RoomId, axis: "x" | "z", at: number, y: number, list: Opening[]): Opening[] => {
     if (on(a) && on(b)) return list;
     const doors = list.filter((o) => (o.hi ?? 2.1) > 1);
-    for (const o of doors) m.wall(axis, at, o.a, o.b, y, y + (o.hi ?? 2.1), [], "shut", 0.06);
+    for (const o of doors) lockedDoor(axis, at, o.a, o.b, y);
     return doors;
   };
   // Ground floor, outer walls, then inner ones.
@@ -146,7 +151,7 @@ function build(open: ReadonlySet<RoomId>): HouseBuilder {
   g("x", 8, 0, 6, [door(0.8, 1.8), hole(3.3)]);
   g("z", 6, 0, 14, [door(3, 4), hole(8.16), door(10, 11)]);
   g("x", 14, 0, 10, [...between("kitchen", "pantry", "x", 14, G, [door(4.4, 5.4)]), ...between("hall", "pantry", "x", 14, G, [door(7.2, 8.2)])]);
-  g("z", 10, 5, 14, [door(7.6, 10.4), door(12.9, 13.9)]);
+  g("z", 10, 5, 14, [door(8, 10), door(12.9, 13.9)]);
   if (pantry) {
     g("x", 18 + T, 0, 10);
     g("z", 10 + T, 14, east);
@@ -167,24 +172,28 @@ function build(open: ReadonlySet<RoomId>): HouseBuilder {
     c("z", 0 - T, 10, 18);
     c("x", 18 + T, 0, 9);
     c("x", 10, 0, 7);
-    c("z", 7, 10, 17, [door(10.2, 11.4), hole(13.05)]);
+    c("z", 7, 10, 17, [door(10.3, 11.3), hole(13.05)]);
     c("x", 17 - T, 7, 9);
     c("z", 9 + T, 17, 18);
     // The passage between the two cellar rooms, and the drain beside it with a grate halfway.
     c("x", 10, 7, 10);
     c("x", 13, 7, 10, [{ a: 8.1, b: 8.9, hi: 0.42 }]);
     c("x", 13.52, 7, 10);
-    c("z", 10, 5, 14, [door(11.5, 12.7), hole(13.05)]);
+    c("z", 10, 5, 14, [door(11.6, 12.6), hole(13.05)]);
     m.box("wall", 13.05, C + 0.42, 7.05, 13.47, C + H, 9.95, "walls-cellar");
     c("x", 5, 10, 15);
     c("x", 14, 10, 15);
     c("z", 15 + T, 5, 14);
-  } else m.wall("x", 12.45, 13.65, 15, G, U - 0.24, [], "shut", 0.1); // the cellar door
+  } else {
+    // The door of the cellar stairs, under the main ones.
+    g("x", 12.45, 13.65, 15, [door(13.85, 14.85)], U - 0.24);
+    lockedDoor("x", 12.45, 13.85, 14.85, G);
+  }
 
   // Upper floor. While it is shut, only the gallery and the balcony can be reached.
   const u = (axis: "x" | "z", at: number, a: number, b: number, o: Opening[] = [], y1 = U + H, slot = "walls-upper") => m.wall(axis, at, a, b, U, y1, o, slot);
-  u("z", 10, 5, 14, between("stairs", "landing", "z", 10, U, [door(7.6, 9.6), door(10.1, 11)]));
-  if (garden || upper) u("x", 0, 0, 10, between("garden", "library", "x", 0, U, [door(9, 9.9)]));
+  u("z", 10, 5, 14, between("stairs", "landing", "z", 10, U, [door(7.6, 9.6), door(10.1, 11.1)]));
+  if (garden || upper) u("x", 0, 0, 10, between("garden", "library", "x", 0, U, [door(8.9, 9.9)]));
   if (upper) {
     u("z", 0 - T, 0, 18 + 2 * T);
     u("x", 18 + T, 0, 10);
@@ -197,8 +206,10 @@ function build(open: ReadonlySet<RoomId>): HouseBuilder {
     m.wall("z", 8.85, 12.4, 17.4, U, U + H, [], "walls-upper");
     m.wall("z", 8.85, 1.4, 6.4, U, U + H, [], "walls-upper");
     if (!attic) {
-      m.wall("x", 12.45, 8.9, 9.95, U, U + H, [], "shut");
-      m.wall("x", 6.35, 8.9, 10, U, U + H, [], "shut");
+      for (const at of [12.45, 6.35]) {
+        u("x", at, 8.9, 10, [door(8.95, 9.95)]);
+        lockedDoor("x", at, 8.95, 9.95, U);
+      }
     }
   }
   if (attic) {
@@ -310,7 +321,7 @@ function build(open: ReadonlySet<RoomId>): HouseBuilder {
   big("coat-stand", "flat/coat-stand", [0.35, G, 6.4], 0, DARK, [[-0.06, 0, -0.06, 0.06, 1.8, 0.06]]);
   big("hall-console", "flat/tv-stand", [6.8, G, 6.31], 0, DARK, [[-1, 0, -0.25, 1, 0.5, 0.25]]);
   big("hall-library", "flat/bookcase", [12.73, G, 6.31], 0, DARK, [[-0.9, 0, -0.25, 0.9, 1.9, 0.25]]);
-  big("hall-settle", "house/settle", [2.5, G, 6.36], 0, RED, raised(0.8, 0.5, 0.52, 0.06));
+  big("hall-settle", "house/settle-short", [2.5, G, 6.36], 0, RED, raised(0.8, 0.5, 0.52, 0.06));
 
   if (garden) {
     // Winter garden: rows of planting tables under glass, the lemon tree, the iron stairs.
@@ -329,14 +340,13 @@ function build(open: ReadonlySet<RoomId>): HouseBuilder {
     big("rack-b", "house/pantry-shelves", [15.65, G, 6.9], 1, 0xc79a55, lowShelves(2.4, 0.5));
     big("cheese-safe", "house/cheese-safe", [16.7, G, 0.32], 0, 0xf2b53a, [[-0.5, 0, -0.3, 0.5, 0.9, 0.3]]);
     small("flour", "house/flour-sacks", [15.9, G, 0.35], 0, 0xe9dcc3, [[-0.28, 0, -0.28, 0.28, 0.46, 0.28]]);
-    small("onions", "house/crate", [14.35, G, 9.65], 0, WOOD, [[-0.28, 0, -0.28, 0.28, 0.4, 0.28]]);
+    small("onions", "house/crate", [14.35, G, 9.65], 0, WOOD, HOUSE.crate);
     small("ladder", "house/step-stool", [15.65, G, 5.38], 2, WOOD, steps(0.5, 2, 0.4, 0.25));
   }
 
   // Stair hall: the clock tower beside the stairs, the piano, the cat's basket.
   big("clock-tower", "house/clock-tower", [9.55, G, 12.9], 0, 0x6e3f2c, HOUSE.clock);
-  m.shell("beam", "house/garland-beam", 0xf2b53a);
-  m.box("furniture", 9.0, U - 0.08, 11.5, 9.42, U, 12.4, "beam");
+  big("beam", "house/garland-beam", [9.21, U - 0.08, 11.95], 0, 0xf2b53a, [[-0.21, 0, -0.45, 0.21, 0.08, 0.45]]);
   big("piano", "house/piano", [5.36, G, 11.6], 1, 0x2d2a33, HOUSE.piano);
   big("piano-bench", "house/piano-bench", [6.3, G, 11.6], 1, RED, raised(0.8, 0.4, 0.47, 0.05));
   big("sideboard", "house/sideboard", [11.6, G, 13.2], 2, DARK, raised(1.6, 0.42, 0.85, 0.07));
@@ -348,7 +358,7 @@ function build(open: ReadonlySet<RoomId>): HouseBuilder {
     // Boiler room: the glowing boiler in the middle, laundry around it.
     big("boiler", "house/boiler", [12.7, C, 3.5], 0, 0xd8622c, HOUSE.boiler);
     big("coal", "house/coal-bin", [10.55, C, 1.0], 1, 0x33302e, [[-0.7, 0, -0.45, 0.7, 0.6, 0.45]]);
-    small("coal-step", "house/crate", [10.4, C, 2.1], 0, WOOD, [[-0.25, 0, -0.25, 0.25, 0.3, 0.25]]);
+    small("coal-step", "house/crate", [10.4, C, 2.1], 0, WOOD, HOUSE.crate);
     big("pipe", "house/pipe", [12.3, C, 0.25], 0, 0xa8553c, [[-1.2, 0.86, -0.17, 1.2, 1.02, 0.17], [-1.2, 0, -0.06, -1.1, 0.86, 0.06], [1.1, 0, -0.06, 1.2, 0.86, 0.06]]);
     small("laundry", "house/laundry-heap", [14.45, C, 0.55], 0, 0xf3eadb, [[-0.55, 0, -0.5, 0.55, 0.1, 0.5]]);
     big("washer", "flat/washer", [16.2, C, 0.35], 0, 0xdedede, [[-0.3, 0, -0.3, 0.3, 0.85, 0.3]]);
@@ -362,9 +372,9 @@ function build(open: ReadonlySet<RoomId>): HouseBuilder {
     for (const [i, x] of [6.6, 7.5].entries()) big(`barrel-${i + 1}`, "house/barrel", [x, C, 10.45], 0, 0x8a5a3a, [[-0.36, 0, -0.36, 0.36, 0.85, 0.36]]);
     big("wine-rack", "house/wine-rack", [5.32, C, 11.6], 1, DARK, shelvesBacked(2.0, 0.42, 1.8));
     big("roots", "house/root-bin", [10.6, C, 13.25], 2, WOOD, [[-0.6, 0, -0.3, 0.6, 0.5, 0.3]]);
-    small("vault-crate", "house/crate", [10.6, C, 10.45], 0, WOOD, [[-0.3, 0, -0.3, 0.3, 0.42, 0.3]]);
+    small("vault-crate", "house/crate", [10.6, C, 10.45], 0, WOOD, HOUSE.crate);
     big("jam-shelf", "house/jam-shelves", [10.3, C, 8.7], 1, WOOD, shelvesBacked(1.8, 0.4, 1.8));
-    small("nook-crate", "house/crate", [12.85, C, 13.95], 0, WOOD, [[-0.3, 0, -0.3, 0.3, 0.5, 0.3]]);
+    small("nook-crate", "house/crate", [12.85, C, 13.95], 0, WOOD, HOUSE.crate);
   }
 
   if (upper) {
@@ -372,7 +382,7 @@ function build(open: ReadonlySet<RoomId>): HouseBuilder {
     big("linen", "house/linen-cupboard", [11.4, U, 6.31], 0, WOOD, [[-0.7, 0, -0.25, 0.7, 2.0, 0.25]]);
     big("landing-bench", "flat/bench", [13.9, U, 6.32], 0, WOOD, tableBoxes(1.4, 0.4, 0.45, 0.05, 0.05));
     small("landing-plant", "flat/plant", [17.1, U, 8.5], 0, 0x4f7a3a, [[-0.22, 0, -0.22, 0.22, 0.6, 0.22]]);
-    small("landing-chest", "house/crate", [7.4, U, 6.5], 0, DARK, [[-0.3, 0, -0.3, 0.3, 0.46, 0.3]]);
+    small("landing-chest", "house/crate", [7.4, U, 6.5], 0, DARK, HOUSE.crate);
 
     // Bedroom: the four-poster, a screen, everything in moonlight.
     big("bed", "house/four-poster", [4.0, U, 1.15], 0, 0x4a5aa0, HOUSE.bed);
@@ -615,7 +625,7 @@ export const HOUSE_WAYPOINTS: (Waypoint & { room: RoomId })[] = (() => {
   onFlight("stairs", "V-stair", "x", 6.5, 0.2, 14.3, C);
   add("boiler", C, [
     ["B-stair-foot", 17.4, 2.4], ["B-chute", 14.9, 1.4], ["B-heap", 14.27, 0.27, 0.1], ["B-south", 12.7, 1.3], ["B-coal", 11.4, 2.2], ["B-boiler-w", 11.4, 4.0], ["B-boiler-n", 12.7, 5.0], ["B-boiler-e", 14.2, 3.6], ["B-bench", 14.8, 5.7], ["B-sheets", 16.7, 3.4], ["B-door", 10.95, 6.4],
-    ["B-crate", 10.4, 2.1, 0.3], ["B-coal-top", 10.6, 1.2, 0.6], ["B-pipe", 11.4, 0.25, 1.02],
+    ["B-crate", 10.4, 2.1, 0.42], ["B-coal-top", 10.6, 1.2, 0.6], ["B-pipe", 11.4, 0.25, 1.02],
   ]);
   add("vault", C, [
     ["V-pass-s", 11.0, 7.6], ["V-pass-n", 12.1, 9.4], ["V-drain-n", 13.26, 10.5], ["V-door", 12.1, 11.0], ["V-barrels", 8.6, 10.6], ["V-cask-n", 8.6, 13.05], ["V-cask-e", 10.3, 12.0], ["V-roots", 9.5, 12.9], ["V-nook", 13.4, 13.9], ["V-stair-foot", 5.8, 14.2], ["V-rack-0", 6.0, 10.9], ["V-rack-1", 5.32, 11.0, 0.46],

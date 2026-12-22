@@ -21,6 +21,7 @@
     "tunnel": "node scripts/tunnel.mjs",
     "spec": "npx -y @fission-ai/openspec@2 validate --all --strict",
     "assets:check": "node scripts/check-assets.mjs",
+    "house:assets": "node scripts/run-ts.mjs scripts/house/assets.ts",
     "house:links": "node scripts/run-ts.mjs scripts/house/links.ts"
   },
   "allowScripts": {

@@ -12,6 +12,7 @@
 
 ## 3. Plan
 
+- [x] 3.0 Asset list per area for the artists. Verify: `npm run house:assets` leaves `assets/HOUSE.md` unchanged.
 - [x] 3.1 Plan page for the owner, drawn from the map data.
 - [ ] 3.2 The owner agrees with the layout and the rotating wings; then art, loading by wing and the live switch as
   their own changes.
