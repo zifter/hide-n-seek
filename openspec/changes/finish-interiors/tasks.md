@@ -1,0 +1,3 @@
+- [ ] 1.1 Sculpt the cushions and cabinet details.
+- [ ] 1.2 Dress walls and ceilings, bake and validate.
+- [ ] 1.3 Inspect the game views and download size.

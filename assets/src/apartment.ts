@@ -135,7 +135,7 @@ async function show(id: string) {
   ceiling.rotation.x = -Math.PI / 2;
   const paint = new StandardMaterial("ceiling", scene);
   paint.diffuseColor = new Color3(0.95, 0.93, 0.88).toLinearSpace();
-  paint.emissiveColor = new Color3(0.2, 0.19, 0.17);
+  paint.emissiveColor = new Color3(0.65, 0.64, 0.59);
   paint.specularColor = Color3.Black();
   ceiling.material = paint;
   ceiling.setEnabled(false);
