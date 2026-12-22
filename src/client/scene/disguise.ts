@@ -14,6 +14,7 @@ import { propSources, tailEdge, wobbleAt, type PropState } from "../../shared/di
 import type { Vec3 } from "../../shared/geom";
 import type { MapDef } from "../../shared/maps/types";
 import { fetchAsset, wireLods, type Manifest } from "./assets";
+import { LoadAssetContainerAsync } from "./gltf";
 import type { Avatar } from "./avatar";
 import { mergedBoxes } from "./boxes";
 import { attachToSlot } from "./map-view";
@@ -54,7 +55,6 @@ export function createPropModels(scene: Scene, map: MapDef, manifest: Manifest):
     const bytes = entry ? await fetchAsset(entry.file) : null;
     if (!bytes || disposed) return;
     try {
-      const { LoadAssetContainerAsync } = await import("./gltf");
       const c = await LoadAssetContainerAsync(bytes, scene, { pluginExtension: ".glb" });
       if (disposed) return c.dispose();
       ready.set(asset, c);

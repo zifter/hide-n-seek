@@ -29,9 +29,8 @@ export interface Game {
 const LONGEST_MS = 30_000;
 const CHECK_MS = 100;
 
-/** Resolves when the room looks finished, or after LONGEST_MS. */
-export function whenComplete(scene: { isReady(): boolean }, view: { readonly settled: boolean }): Promise<void> {
-  const since = performance.now();
+/** Resolves when the room looks finished, or LONGEST_MS after `since`, the beginning of the load. */
+export function whenComplete(scene: { isReady(): boolean }, view: { readonly settled: boolean }, since = performance.now()): Promise<void> {
   return new Promise((resolve) => {
     const timer = setInterval(() => {
       if (!(view.settled && scene.isReady()) && performance.now() - since < LONGEST_MS) return;
@@ -42,12 +41,17 @@ export function whenComplete(scene: { isReady(): boolean }, view: { readonly set
 }
 
 export async function createGame(canvas: HTMLCanvasElement, quality: Quality, files: RoomFiles): Promise<Game> {
+  const since = performance.now();
   const stage = createStage(canvas, quality);
-  const world = await createWorld(stage, MAP, quality, files);
+  const world = await createWorld(stage, MAP, quality, files).catch((e: unknown) => {
+    // Whoever tries again makes a new engine on the same canvas.
+    stage.dispose();
+    throw e;
+  });
   return {
     stage,
     world,
-    complete: whenComplete(stage.scene, world.view),
+    complete: whenComplete(stage.scene, world.view, since),
     progress: () => world.view.progress,
     backdrop: (still) => backdropCamera(stage, still),
     session: (ctx, code, join) => {

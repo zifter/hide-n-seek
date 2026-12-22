@@ -158,7 +158,7 @@ export class App {
 
   /** The server has no bots: the title, if it is up, loses its button. */
   botsGone(): void {
-    if (this.d.router.screenName === "title" && !this.d.router.overlayNames.length) this.title();
+    if (this.d.router.screenName === "title") this.title();
   }
 
   title(error?: string): void {
@@ -313,7 +313,9 @@ export class App {
         lockMouse: () => this.d.lockMouse(),
         cue: (name, at) => this.d.feedback.cue(name, at),
         hush: () => this.d.feedback.hush(),
-        botsAvailable: this.d.botsAvailable(),
+        get botsAvailable() {
+          return app.d.botsAvailable();
+        },
         get touch() {
           return app.touchMode;
         },

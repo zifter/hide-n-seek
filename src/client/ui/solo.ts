@@ -51,8 +51,8 @@ export function soloPanel(root: HTMLElement, handlers: SoloHandlers): () => void
   const render = () => {
     clear(root);
     const choice = <T extends string>(cur: T, v: T, key: MessageKey, set: (v: T) => void) =>
-      h("button", { type: "button", class: `choice${cur === v ? " on" : ""}`, "aria-pressed": cur === v ? "true" : "false", text: t(key), onclick: () => (set(v), render()) });
-    const slider = h("input", { type: "range", min: 1, max: 9, step: 1, value: bots, "aria-label": t("solo.bots", { n: bots }) }) as HTMLInputElement;
+      h("button", { type: "button", disabled: busy, class: `choice${cur === v ? " on" : ""}`, "aria-pressed": cur === v ? "true" : "false", text: t(key), onclick: () => (set(v), render()) });
+    const slider = h("input", { type: "range", disabled: busy, min: 1, max: 9, step: 1, value: bots, "aria-label": t("solo.bots", { n: bots }) }) as HTMLInputElement;
     slider.addEventListener("input", () => {
       bots = Number(slider.value);
       label.textContent = t("solo.bots", { n: bots });
@@ -63,7 +63,7 @@ export function soloPanel(root: HTMLElement, handlers: SoloHandlers): () => void
     const seg = (label: string, ...buttons: HTMLElement[]) => h("div", { class: "seg", role: "group", "aria-label": label }, ...buttons);
     const back = h("button", { type: "button", class: "icon-btn", "aria-label": t("solo.back"), title: t("solo.back"), onclick: handlers.back }) as HTMLButtonElement;
     back.append(icon("back"));
-    const goText = () => (busy && part !== null && part < 1 ? t("solo.loading", { p: Math.floor(part * 100) }) : handlers.change ? t("solo.applyNext") : t("solo.start"));
+    const goText = () => (busy && part !== null ? t("solo.loading", { p: Math.floor(part * 100) }) : handlers.change ? t("solo.applyNext") : t("solo.start"));
     const go = h("button", {
       type: "button",
       class: "primary big block",
