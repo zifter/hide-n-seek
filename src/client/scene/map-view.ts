@@ -116,7 +116,9 @@ export function createMapView(scene: Scene, map: MapDef, lighting: Lighting, man
   const ceiling = CreatePlane("ceiling", { width: map.bounds.max[0] - map.bounds.min[0], height: map.bounds.max[2] - map.bounds.min[2] }, scene);
   ceiling.position = new Vector3((map.bounds.min[0] + map.bounds.max[0]) / 2, map.bounds.max[1], (map.bounds.min[2] + map.bounds.max[2]) / 2);
   ceiling.rotation.x = -Math.PI / 2;
-  ceiling.material = matte(scene, "ceiling", new Color3(0.97, 0.96, 0.94).toLinearSpace(), 0.95);
+  const plaster = matte(scene, "ceiling", new Color3(0.99, 0.99, 0.98).toLinearSpace(), 0.95);
+  plaster.emissiveColor = new Color3(0.08, 0.09, 0.1);
+  ceiling.material = plaster;
   ceiling.receiveShadows = false;
   freeze(ceiling);
   meshes.push(ceiling);

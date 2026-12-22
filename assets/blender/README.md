@@ -35,3 +35,5 @@ npm --prefix assets run apartment
 ```
 
 With no IDs the script builds every static asset except the separately sculpted armchair. Pass individual IDs after `--` to iterate. Rebuild floor and walls together after any placement change. The profile tables in `assets/src` describe sizes and parts. Blender builds both detail levels, adds finishing details from `furnish.py`, and bakes occlusion into vertex colours. Furniture uses 256² maps and props use 128². Each GLB embeds the common procedural palette at its own resolution so standalone loads need no additional requests.
+
+The sofa uses custom rounded grids. The same profile drives the welts and button depressions. The upper faces have a separate crown and the normals follow its slope. The trim, opaque mirror, single-sided flush ceiling lights and paired harbour prints live in the walls mesh. They use the room lighting without adding dynamic lights or reflection probes.

@@ -191,7 +191,16 @@ export function furniture(m: Kit, id: string) {
     for (const s of sides)
       box(walnut, s * (w / 2 - 0.023), h / 2, 0, 0.046, h, d, 0.01);
     for (let i = 0; i <= rows; i++)
-      box(oak, 0, i * step + 0.03, 0, w - 0.092, 0.06, d, 0.009);
+      box(
+        oak,
+        0,
+        i * step + 0.03,
+        0,
+        id === "tv-stand" && i === 1 ? 0.72 : w - 0.092,
+        0.06,
+        d,
+        0.009,
+      );
     if (books) {
       for (let j = 0; j < rows; j++) {
         const sign = j % 2 ? 1 : -1;
@@ -247,7 +256,7 @@ export function furniture(m: Kit, id: string) {
     } else
       for (const s of sides) {
         panel(walnut, s * 0.67, 0.25, 0.196, 0.55, 0.386);
-        pull(s * 0.67, 0.28, 0.215);
+
         box(ink, s * 0.36, 0.26, 0, 0.04, 0.423, 0.485);
       }
   } else if (
@@ -289,42 +298,7 @@ export function furniture(m: Kit, id: string) {
         const ph = (h - 0.116) / drawers,
           cy = y + (j - (drawers - 1) / 2) * ph;
         panel(t, x, cy, d / 2 - 0.053, w / n - 0.012, ph - 0.009);
-        if (high && lo) {
-          for (const s of sides) {
-            box(
-              oak,
-              x + s * 0.203,
-              cy,
-              d / 2 - 0.025,
-              0.018,
-              ph - 0.205,
-              0.019,
-              0.006,
-            );
-            box(
-              oak,
-              x,
-              cy + s * (ph / 2 - 0.11),
-              d / 2 - 0.025,
-              0.388,
-              0.018,
-              0.019,
-              0.005,
-            );
-          }
-          for (let k = 0; k < 4; k++)
-            box(
-              walnut,
-              x,
-              cy + 0.674 + 0.052 * k,
-              d / 2 - 0.021,
-              0.231,
-              0.019,
-              0.008,
-              0.003,
-            );
-        }
-        pull(x, high ? 1.08 : wall ? 0.131 : cy + ph * 0.28, d / 2 - 0.035);
+        if (!high) pull(x, wall ? 0.131 : cy + ph * 0.28, d / 2 - 0.035);
       }
     }
   } else if (id === "fridge") {
