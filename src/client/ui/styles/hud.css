@@ -99,6 +99,10 @@
 .tbtn-net svg.i, .tbtn-transform svg.i, .touch[data-role="ghost"] .tbtn-prank svg.i { width: 32px; height: 32px; }
 .touch[data-role="hider"] .tbtn-transform { width: 64px; height: 64px; right: max(108px, calc(var(--safe-r) + 104px)); }
 .touch[data-role="hider"] .tbtn-jump { right: max(var(--s4), calc(var(--safe-r) + 12px)); bottom: max(var(--s4), calc(var(--safe-b) + 10px)); width: 80px; height: 80px; }
+/* Turning the object: a small pair above the mask button, only while disguised. */
+.tbtn-turnLeft, .tbtn-turnRight { width: 52px; height: 52px; right: max(100px, calc(var(--safe-r) + 96px)); bottom: max(92px, calc(var(--safe-b) + 86px)); }
+.tbtn-turnLeft { right: max(160px, calc(var(--safe-r) + 156px)); }
+.tbtn-turnLeft .tlabel, .tbtn-turnRight .tlabel { display: none; }
 .touch[data-role="hider"] .tbtn-cheese { right: max(24px, calc(var(--safe-r) + 20px)); bottom: max(104px, calc(var(--safe-b) + 102px)); }
 .touch[data-role="seeker"] .tbtn-jump { right: max(108px, calc(var(--safe-r) + 104px)); bottom: max(var(--s4), calc(var(--safe-b) + 10px)); }
 .touch[data-role="seeker"] .tbtn-item { right: max(24px, calc(var(--safe-r) + 20px)); bottom: max(104px, calc(var(--safe-b) + 102px)); }

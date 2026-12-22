@@ -2,7 +2,7 @@
 // percept, asks its brain for an intent, moves its body with the shared `step()` at the fixed rate,
 // and hands the result to the engine through the same checks as a human's messages. Bots act only
 // while a human is connected; their randomness comes from seeds of the room code, round and bot id.
-import { BOT_LEVEL, BOT_SEARCHES_PER_TICK, BODY, DISGUISE, MOVE } from "../../shared/constants";
+import { BOT_LEVEL, BOT_SEARCHES_PER_TICK, BOT_TUNING, BODY, DISGUISE, HOP_SOUND, MOVE } from "../../shared/constants";
 import { propBox, propSources, tailTip, wobbleAt } from "../../shared/disguise";
 import type { Vec3 } from "../../shared/geom";
 import { lineOfSight } from "../../shared/los";
@@ -27,6 +27,8 @@ export class BotDriver {
   private acc = 0;
   /** Where each player was and when it last moved: a still mouse is harder to notice. */
   private seenAt = new Map<string, { pos: Vec3; movedAt: number }>();
+  /** Which disguised mice were in the air, to hear them take off and land. */
+  private inAir = new Map<string, boolean>();
   private searchesLeft = 0;
   /** The route searches the room's bots share in a tick; a bot that gets none keeps its plan. */
   private readonly work: Work = {
@@ -66,8 +68,9 @@ export class BotDriver {
     this.searchesLeft = BOT_SEARCHES_PER_TICK;
     const lvl = BOT_LEVEL[s.settings.difficulty];
     // A disguised mouse hides what is behind it, as a real object does.
-    const solid = [...e.map.boxes, ...e.hidersInPlay().flatMap((h) => (h.mask ? [{ ...propBox(e.map, { slot: h.mask.slot, pos: h.pos })!, slot: `mouse:${h.id}` }] : []))];
+    const solid = [...e.map.boxes, ...e.hidersInPlay().flatMap((h) => (h.mask ? [{ ...propBox(e.map, { slot: h.mask.slot, pos: h.pos, turn: h.mask.turn })!, slot: `mouse:${h.id}` }] : []))];
     const objects = s.phase === "seeking" && e.bots().some((b) => b.role === "seeker") ? this.objectsIn(e, now) : [];
+    const hops = this.hops(e);
     const miceLeft = e.hidersInPlay().length;
     for (const bot of e.bots()) {
       const st = this.bots.get(bot.id);
@@ -101,10 +104,11 @@ export class BotDriver {
         bot.role === "seeker"
           ? st.objects.objects(now, objects.filter((o) => objectOnScreen(bot.pos, bot.yaw, o, cover, s.settings.difficulty)), lvl.reactionMs, (o) => tailInView(bot.pos, bot.yaw, o, cover))
           : [];
+      const knocks = bot.role === "seeker" && s.phase === "seeking" ? hops.filter((h) => this.hears(e, bot, h)).map((h) => h.pos) : [];
       const mask = { on: !!bot.mask, ready: bot.role === "hider" && !bot.mask && bot.charges > 0 && now >= bot.changeUntil && typeof e.maskFor(bot) === "string" };
-      const intent = st.brain.think({ taken, phase: s.phase, now, self: { pos: bot.pos, yaw: bot.yaw, onGround: st.body.onGround }, seen, objects: things, mask, miceLeft, difficulty: s.settings.difficulty }, st.body, this.work);
-      if (intent.mask !== undefined && intent.mask !== !!bot.mask) e.setMask(bot, intent.mask, now);
-      // An object slides slowly and does not jump, for bots too.
+      const intent = st.brain.think({ taken, phase: s.phase, now, self: { pos: bot.pos, yaw: bot.yaw, onGround: st.body.onGround }, seen, objects: things, knocks, mask, miceLeft, difficulty: s.settings.difficulty }, st.body, this.work);
+      if (intent.mask !== undefined && intent.mask !== !!bot.mask) e.setMask(bot, intent.mask, now, intent.turn);
+      // An object slides slowly, for bots too. They never hop as one: it would give them away.
       const slow = bot.mask ? DISGUISE.speedFactor : 1;
       const walls = e.collisionFor(bot);
       const dims = bot.role === "seeker" ? BODY.cat : BODY.mouse;
@@ -114,6 +118,25 @@ export class BotDriver {
       e.move(bot, body.pos, intent.yaw, !body.onGround, now);
       if (intent.swing) e.startSwing(bot, intent.yaw, now);
     }
+  }
+
+  /** The take-offs and landings of disguised mice since the last tick. */
+  private hops(e: RoomEngine): { pos: Vec3; range: number }[] {
+    const out: { pos: Vec3; range: number }[] = [];
+    for (const h of e.hidersInPlay()) {
+      const was = this.inAir.get(h.id);
+      if (!h.mask) this.inAir.delete(h.id);
+      else this.inAir.set(h.id, h.air);
+      if (h.mask && was !== undefined && was !== h.air) out.push({ pos: [...h.pos] as Vec3, range: h.air ? HOP_SOUND.jump : HOP_SOUND.land });
+    }
+    return out;
+  }
+
+  /** Whether the cat hears a sound: as far as a person would, and less through something solid. */
+  private hears(e: RoomEngine, cat: Player, { pos, range }: { pos: Vec3; range: number }): boolean {
+    const ear: Vec3 = [cat.pos[0], cat.pos[1] + EYE.cat, cat.pos[2]];
+    const d = Math.hypot(pos[0] - ear[0], pos[1] - ear[1], pos[2] - ear[2]);
+    return d < range * BOT_TUNING.muffled || (d < range && lineOfSight(ear, [pos[0], pos[1] + 0.2, pos[2]], e.map.boxes));
   }
 
   /** The hiding spots where this mouse bot can see a person's mouse. */
@@ -130,11 +153,12 @@ export class BotDriver {
    */
   private objectsIn(e: RoomEngine, now: number): SeeableObject[] {
     const out: SeeableObject[] = [];
-    for (const [slot, src] of propSources(e.map)) out.push({ id: `map:${slot}`, own: slot, pos: src.placement.pos, box: propBox(e.map, { slot, pos: src.placement.pos })!, wobble: null, tail: null });
+    for (const [slot, src] of propSources(e.map)) out.push({ id: `map:${slot}`, own: slot, pos: src.placement.pos, yaw: src.placement.yaw, box: propBox(e.map, { slot, pos: src.placement.pos, turn: 0 })!, wobble: null, tail: null });
     for (const h of e.hidersInPlay()) {
       if (!h.mask) continue;
-      const { slot, seed, tail } = h.mask;
-      out.push({ id: `mouse:${h.id}`, own: `mouse:${h.id}`, pos: h.pos, box: propBox(e.map, { slot, pos: h.pos })!, wobble: wobbleAt(seed, now)?.id ?? null, tail: tailTip(e.map, slot, h.pos, tail) });
+      const { slot, seed, tail, turn } = h.mask;
+      const body = { slot, pos: h.pos, turn };
+      out.push({ id: `mouse:${h.id}`, own: `mouse:${h.id}`, pos: h.pos, yaw: propSources(e.map).get(slot)!.placement.yaw + turn, box: propBox(e.map, body)!, wobble: wobbleAt(seed, now)?.id ?? null, tail: tailTip(e.map, body, tail) });
     }
     return out;
   }
@@ -159,6 +183,7 @@ export class BotDriver {
     this.round = e.state.round;
     this.bots.clear();
     this.seenAt.clear();
+    this.inAir.clear();
     const owners = new Map<string, string>();
     const claims: SpotClaims = {
       claim: (bot, spot) => {
