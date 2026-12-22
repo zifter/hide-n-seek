@@ -2,7 +2,7 @@ import { Matrix, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { describe, expect, it } from "vitest";
 import { openings, RoomSight, shadowRooms } from "../../src/client/scene/rooms";
 import type { Vec3 } from "../../src/shared/geom";
-import { houseById, houseNamed } from "../../src/shared/maps/house";
+import { houseById, houseNamed, houseRoomAt } from "../../src/shared/maps/house";
 import { HOUSE_VARIANTS } from "../../src/shared/maps/house-variants";
 import type { MapDef } from "../../src/shared/maps/types";
 
@@ -59,12 +59,12 @@ describe("rooms on the screen", () => {
     for (const map of variants) {
       const sight = new RoomSight(map.rooms, openings(map));
       const solid = map.boxes.filter((b) => b.slot && /^(?:floor|walls|lid|locked)/.test(b.slot));
-      const roomAt = (p: Vec3) => map.rooms.find((r) => p.every((v, i) => v > r.min[i]! && v < r.max[i]!))?.id;
+      const roomAt = (p: Vec3) => map.rooms.find((r) => r.id === houseRoomAt(p))?.id;
       const inside = (p: Vec3) => solid.some((b) => p.every((v, i) => v >= b.min[i]! && v <= b.max[i]!));
       for (let n = 0; n < 60; n++) {
         const r = map.rooms[Math.floor(rnd() * map.rooms.length)]!;
         const eye = r.min.map((v, i) => v + rnd() * (r.max[i]! - v)) as Vec3;
-        if (inside(eye)) continue;
+        if (inside(eye) || roomAt(eye) !== r.id) continue;
         const at = [eye[0] + rnd() - 0.5, eye[1] + rnd() * 0.8 - 0.4, eye[2] + rnd() - 0.5] as Vec3;
         const m = camera(eye, at);
         const seen = sight.from(eye, m);

@@ -131,3 +131,17 @@ while a room its shadows can reach is seen. Characters move and still cast by th
 Every placement imported its own copy of its GLB. Now a model is imported once for all its pieces and each piece is
 an instance, so ten jars on the screen are one draw for each of their materials. The model goes when no piece of the
 current or the next map uses it. Its shaders are compiled for instances before the first piece is shown.
+
+## D15. A light for each area of the house
+
+The key light has no shadow from walls and floors, so that nobody in the flat hides in the dark; in the house it also
+lit the cellar. More lamps would cost every material on every phone. Instead a second small grid (25 cm cells,
+beside the shade grid and worked out by the same worker) holds two colours for each point: a factor of the soft light and a
+factor of the direct light. They come from one table with the plan's light of each room. Two rooms run together
+within 1.5 m of the opening between them, never through a wall. Rooms without windows keep little of the direct light. The
+stove adds a glow to the points that it can see. Furniture and players read the same grid, and no room's soft light goes
+below 0.6 of the flat's. Maps whose pieces name no rooms, like the flat, are unchanged.
+
+Floors and ceilings now stop the sun, like walls. The key light still passes them, so things on a storey above the
+eye cast no key shadow: otherwise a player upstairs would be seen as a shadow on the floor below. Someone who looks down
+a stair well may still see shadows of the eye's own storey on the floor below.
