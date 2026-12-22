@@ -43,6 +43,13 @@ describe("rooms on the screen", () => {
 
   it("keeps every room when the eye is outside the house", () => {
     expect(see(cellar, [-30, 5, -30], [0, 0, 0])).toHaveLength(cellar.rooms.length);
+    // A ghost right outside the stair hall, looking at the hall.
+    const ground = houseById("house-ground")!;
+    expect(see(ground, [4.6, 1, 11], [2, 1, 9])).toHaveLength(ground.rooms.length);
+  });
+
+  it("stays with the two rooms of a stair well between their floors", () => {
+    expect(see(cellar, [17.5, -0.2, 5], [17.5, -2, 5.5]).length).toBeLessThan(cellar.rooms.length);
   });
 
   it("never leaves out a room that a ray through the doorways reaches", () => {

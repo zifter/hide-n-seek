@@ -14,7 +14,7 @@ const THICKEST = 0.35;
 const STEP = 0.1;
 /** What closes the way between rooms. Furniture never counts: its art may be smaller than its boxes. */
 const SHELL = /^(?:floor|walls|lid|locked)/;
-/** The eye may be this far outside every room: in a doorway, in a stair well, behind a mouse at a wall. */
+/** Rooms this close to the eye count as the one it is in: it may stand in a doorway or in a stair well. */
 const NEAR = 0.45;
 
 const overlaps = (a: Box, b: Box, by = 0) => [0, 1, 2].every((i) => a.min[i]! < b.max[i]! + by && b.min[i]! < a.max[i]! + by);
@@ -122,11 +122,13 @@ export class RoomSight {
       for (const [from, to] of [[a, b], [b, a]] as const) this.ways.set(from, [...(this.ways.get(from) ?? []), { to, box: { min, max } }]);
   }
 
-  /** The rooms that can be on the screen; all of them when the eye is far outside every room. */
+  /** The rooms that can be on the screen; all of them when the eye is outside every room. */
   from(eye: Vec3, viewProjection: ArrayLike<number>): Set<RoomId> {
-    const at = (by: number) => this.rooms.filter((r) => eye.every((v, i) => v > r.min[i]! - by && v < r.max[i]! + by));
-    const start = at(NEAR);
-    if (!start.length) return new Set(this.rooms.map((r) => r.id));
+    const at = (side: number, up: number) => this.rooms.filter((r) => eye.every((v, i) => v >= r.min[i]! - (i === 1 ? up : side) && v <= r.max[i]! + (i === 1 ? up : side)));
+    // Inside a room, or in the floor between two of them (a stair well). A ghost beside the house is in neither.
+    const inside = at(0, 0).length > 0 || at(0, THICKEST).length > 1;
+    const start = at(NEAR, NEAR);
+    if (!inside) return new Set(this.rooms.map((r) => r.id));
     const seen = new Set<RoomId>();
     const path: RoomId[] = [];
     const look = (room: RoomId, [x0, y0, x1, y1]: Rect): void => {
