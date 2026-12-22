@@ -52,3 +52,12 @@ npm --prefix assets run house -- furniture/armchair --out /tmp/x --view 30,20,2 
 - Each material in a model is a draw call: use two, at most three.
 - Texture scale: cloth about 4000 px/m, the rest about 1000 px/m. `u` runs along the wood grain.
 - Vertex colour is tint times baked occlusion, with three components. With four the importer draws the mesh as transparent.
+- `kit.export(..., glow=...)` gives one material its own light: an emissive map over black, for fire. Nothing else may carry a texture.
+
+### Boiler room and cellar
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P assets/blender/cellar.py -- [boiler coal-bin ...]
+```
+
+`cellar.py` holds one function per piece, to the boxes in [HOUSE.md](../HOUSE.md). `house_kit.py` is what they are modelled with: grids, turned and swept shapes, boards and bars with worn edges, in metres with z up. Each function runs twice, for LOD0 and LOD1; `m.pick(high, low)` chooses. `npm test` measures every vertex against the collision boxes.

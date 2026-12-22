@@ -1,0 +1,5 @@
+- [x] 1.1 Brick as a shared material, the modelling helpers and the emissive map in the kit.
+- [x] 1.2 Model the ten pieces with LOD0 and LOD1 within their budgets.
+- [x] 1.3 Test the models against the collision boxes.
+- [x] 2.1 Look at every piece in the game with a stand-in for the material loader, from the mouse and the cat camera.
+- [ ] 2.2 Repeat with the released material loader.
