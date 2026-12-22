@@ -255,6 +255,8 @@ export interface DisguiseFrame {
   now: number;
   /** The player is drawn at all. */
   visible: boolean;
+  /** The camera is so near that the object would fill the view: it is not drawn, a change still plays. */
+  tooNear?: boolean;
   /** How much of the mouse shows around the object: 0 for the cat, a faint outline for friends. */
   outline: number;
 }
@@ -358,7 +360,7 @@ export class DisguiseView {
     if (!this.model) return;
     if (!on && k >= 1) return this.setModel(null);
     if (k >= 1) this.model.setSize(1);
-    this.model.setVisible(f.visible);
+    this.model.setVisible(f.visible && !f.tooNear);
     this.model.setPose(f.pos, f.now, this.drawn.prop?.turn ?? 0);
     this.model.setHop(hop);
   }

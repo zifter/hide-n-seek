@@ -845,7 +845,7 @@ export class GameSession {
       this.myAvatar?.setVisible(this.rig.showsBody);
       // The server has to see every landing: the next jump may start before the next regular upload.
       if (local.landed !== null) this.forceUpload = true;
-      this.myDisguise?.update({ prop: prop && { ...prop, turn: this.turner.turn }, pos: p, air: !local.body.onGround, now, visible: true, outline: 0 });
+      this.myDisguise?.update({ prop: prop && { ...prop, turn: this.turner.turn }, pos: p, air: !local.body.onGround, now, visible: true, tooNear: !this.rig.showsBody, outline: 0 });
       this.listen();
       if (local.role !== "ghost") this.sounds.body(this.me, local.disguised ? "object" : local.role, p, local.speed, !local.body.onGround, true);
       this.upload(local, now);
