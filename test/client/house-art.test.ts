@@ -6,7 +6,8 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { loadAsset, type Manifest } from "../../src/client/scene/assets";
 import { attachToSlot } from "../../src/client/scene/map-view";
-import { houseWith } from "../../src/shared/maps/house";
+import { houseOf, wholeHouse } from "../../src/shared/maps/house";
+import { HOUSE_VARIANTS } from "../../src/shared/maps/house-variants";
 
 const manifest = JSON.parse(readFileSync("public/assets/manifest.json", "utf8")) as Manifest;
 /** Soft parts that may leave the boxes by `by` metres, where assets/HOUSE.md allows it: those between these heights over the model's foot. */
@@ -19,10 +20,13 @@ const SOFT: Record<string, { by: number; from: number; to: number }> = {
 const TOL = 0.011;
 
 describe("house art", () => {
-  for (const map of [houseWith(["garden", "pantry", "cellar", "upper", "attic"]), houseWith([])]) {
+  // A piece has the same place in every variant (test/shared/house.test.ts), so each is checked once.
+  const done = new Set<string>();
+  for (const map of [wholeHouse(), ...HOUSE_VARIANTS.map(houseOf)]) {
     for (const p of map.placements) {
       const entry = manifest.assets[p.asset];
-      if (!entry || !p.asset.startsWith("house/")) continue;
+      if (!entry || !p.asset.startsWith("house/") || done.has(p.slot)) continue;
+      done.add(p.slot);
       it(`${map.id} ${p.slot}: ${p.asset}`, async () => {
         const scene = new Scene(new NullEngine());
         const meshes = (await loadAsset(scene, entry, new Uint8Array(readFileSync(`public/assets/${entry.file}`))))!;

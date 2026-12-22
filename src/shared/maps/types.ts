@@ -28,6 +28,8 @@ export interface Placement {
   color: number;
   /** Large furniture and characters cast shadows (D6). */
   castsShadow: boolean;
+  /** The rooms a piece belongs to, on maps that open by room (the house); stairs join two. */
+  rooms?: readonly RoomId[];
 }
 
 export type RoomId =

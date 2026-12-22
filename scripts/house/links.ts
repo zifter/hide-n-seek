@@ -4,11 +4,10 @@ import { writeFileSync } from "node:fs";
 import { bodyBlocked } from "../../src/shared/physics";
 import { dimsOf, walkLink as walkAmong } from "../../src/shared/nav";
 import type { Vec3 } from "../../src/shared/geom";
-import { ALL_WINGS, house, houseWith, HOUSE_CHEESE, HOUSE_HOLES, HOUSE_LEAPS, HOUSE_SPOTS, HOUSE_WAYPOINTS } from "../../src/shared/maps/house";
+import { HOUSE_CHEESE, HOUSE_HOLES, HOUSE_LEAPS, HOUSE_SPOTS, HOUSE_WAYPOINTS, wholeHouse } from "../../src/shared/maps/house";
 import type { BodyTag, WaypointLink } from "../../src/shared/maps/types";
 
-const map = houseWith(ALL_WINGS);
-const S = house("S");
+const map = wholeHouse();
 const MAX = 6.5;
 /** The walk among the boxes near it only (a body cannot stray 2 m from the line): the same result, faster. */
 const walkLink = (m: typeof map, t: BodyTag, a: Vec3, b: Vec3, jump: boolean) => {
@@ -85,5 +84,5 @@ import type { WaypointLink } from "./types";
 
 export const HOUSE_LINKS: WaypointLink[] = ${JSON.stringify(links).replace(/\},\{/g, "},\n  {").replace("[{", "[\n  {").replace(/\}\]$/, "},\n]")};
 `);
-console.log(`boxes S ${S.boxes.length}, all ${map.boxes.length}; waypoints S ${S.waypoints.length}, all ${map.waypoints.length}; walks ${kept.size} of ${edges.length}, all links ${links.length}`);
+console.log(`boxes ${map.boxes.length}; waypoints ${map.waypoints.length}; walks ${kept.size} of ${edges.length}, all links ${links.length}`);
 console.log(problems.join("\n") || "no problems");

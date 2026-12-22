@@ -1,15 +1,24 @@
 import { describe, expect, it } from "vitest";
-import type { Vec3 } from "../../src/shared/geom";
+import { NET } from "../../src/shared/constants";
+import { yawTo, type Vec3 } from "../../src/shared/geom";
+import { lineOfSight } from "../../src/shared/los";
 import { FLAT } from "../../src/shared/maps/flat";
 import { MAP } from "../../src/shared/maps/active";
-import { ALL_WINGS, HOUSE_LEAPS, HOUSE_SETS, HOUSE_SPOTS, HOUSE_WAYPOINTS, house, houseNamed, houseSizeFor, houseWith, type HouseSize } from "../../src/shared/maps/house";
+import { ALL_ROOMS, cheeseRoute, HOUSE_LEAPS, HOUSE_SPOTS, HOUSE_WAYPOINTS, houseById, houseNamed, houseOf, wholeHouse } from "../../src/shared/maps/house";
+import { HOUSE_READY, HOUSE_VARIANTS, houseId, houseSizeFor, nextHouse, readyVariants } from "../../src/shared/maps/house-variants";
 import type { BodyTag, MapDef } from "../../src/shared/maps/types";
 import { dimsOf, findPath, walkLink } from "../../src/shared/nav";
+import { swingCatches } from "../../src/shared/net-check";
 import { bodyBlocked, simulate, supportBelow } from "../../src/shared/physics";
+import { catViewPoint } from "../../src/worker/bots/brain";
 
-/** Every layout a round can open. */
-const LAYOUTS = (Object.keys(HOUSE_SETS) as HouseSize[]).flatMap((size) => HOUSE_SETS[size].map((wings, i): [string, MapDef] => [`${size}${i + 1} (${wings.join("+")})`, house(size, i)]));
+/** Every variant a round can open. */
+const LAYOUTS = HOUSE_VARIANTS.map((v): [string, MapDef] => [v.id, houseOf(v)]);
 const at = (map: MapDef, id: string) => map.waypoints.find((w) => w.id === id)!.pos;
+const nearest = (map: MapDef, p: Vec3) => {
+  const far = (q: Vec3) => Math.hypot(q[0] - p[0], (q[1] - p[1]) * 4, q[2] - p[2]);
+  return [...map.waypoints].sort((a, b) => far(a.pos) - far(b.pos))[0]!.id;
+};
 const standsAt = (map: MapDef, p: Vec3, tag: BodyTag) => supportBelow(map.boxes, p[0], p[2], dimsOf(tag).radius, p[1] + 1e-6);
 
 /** Metres along the links from one waypoint to the nearest of `to`, Infinity if there is no way. */
@@ -34,15 +43,77 @@ describe("the house stays behind its development switch", () => {
   it("the game plays the flat unless a development server asks for the house", () => {
     expect(MAP).toBe(FLAT);
   });
-  it("names a set or its wings, and refuses an unknown wing", () => {
-    expect(houseNamed("house:M2")).toBe(house("M", 1));
-    expect(houseNamed("house:core+upper+garden")).toBe(houseWith(["garden", "upper"]));
+  it("names a variant or the whole house, and refuses an unknown name", () => {
+    expect(houseNamed("house:cellar")).toBe(houseOf(HOUSE_VARIANTS.find((v) => v.id === "cellar")!));
+    expect(houseNamed("house:all")).toBe(wholeHouse());
     expect(() => houseNamed("house:tower")).toThrow(/tower/);
   });
-  it("searches for 120, 150 and 200 s by size", () => {
-    const { seekingMs } = house("S");
+  it("searches for 120, 150 and 200 s by the number of players", () => {
+    const { seekingMs } = wholeHouse();
     expect([2, 5, 6, 8, 9, 10].map((n) => seekingMs!(n) / 1000)).toEqual([120, 120, 150, 150, 200, 200]);
     expect([5, 6, 8, 9].map(houseSizeFor)).toEqual(["S", "M", "M", "L"]);
+  });
+});
+
+describe("the list of variants", () => {
+  it("shows a small group every room of the house, in variants of 3 to 6 rooms", () => {
+    const small = HOUSE_VARIANTS.filter((v) => v.size === "S");
+    for (const v of small) expect(v.rooms.length, v.id).toBeGreaterThanOrEqual(3), expect(v.rooms.length, v.id).toBeLessThanOrEqual(6);
+    expect(new Set(small.flatMap((v) => v.rooms))).toEqual(new Set(ALL_ROOMS));
+  });
+  it("has unique names and no set of rooms twice", () => {
+    for (const keys of [HOUSE_VARIANTS.map((v) => v.id), HOUSE_VARIANTS.map((v) => [...v.rooms].sort().join())]) expect(new Set(keys).size).toBe(keys.length);
+  });
+  it("keeps variants off while one of their rooms has no art", () => {
+    for (const v of readyVariants()) for (const r of v.rooms) expect(HOUSE_READY.has(r), `${v.id}: ${r}`).toBe(true);
+    expect(readyVariants(new Set(ALL_ROOMS))).toHaveLength(HOUSE_VARIANTS.length);
+  });
+});
+
+describe("the choice of the variant for a round", () => {
+  const play = (players: number, rounds: number, seed: number) => Array.from({ length: rounds }, (_, i) => nextHouse(players, i, seed, ALL_ROOMS)!);
+  const sizes = [["S", 4], ["M", 7], ["L", 10]] as const;
+  it("plays every variant of the size once before any comes again, and never one twice in a row", () => {
+    for (const [size, players] of sizes) {
+      const ids = HOUSE_VARIANTS.filter((v) => v.size === size).map(houseId).sort();
+      for (let seed = 0; seed < 200; seed++) {
+        const played = play(players, ids.length * 6, seed);
+        for (let t = 0; t < 6; t++) expect(played.slice(t * ids.length, (t + 1) * ids.length).sort(), `${size}, seed ${seed}, turn ${t}`).toEqual(ids);
+        expect(play(players, ids.length * 6, seed).findIndex((id, i, all) => id === all[i - 1]), `${size}, seed ${seed}`).toBe(-1);
+      }
+    }
+  });
+  it("starts with different variants in different rooms, about equally often", () => {
+    const first = new Map<string, number>();
+    for (let seed = 0; seed < 1000; seed++) first.set(nextHouse(4, 0, seed, ALL_ROOMS)!, (first.get(nextHouse(4, 0, seed, ALL_ROOMS)!) ?? 0) + 1);
+    const n = HOUSE_VARIANTS.filter((v) => v.size === "S").length;
+    expect(first.size).toBe(n);
+    for (const [id, k] of first) expect(k, id).toBeGreaterThan(500 / n);
+  });
+  it("gives an id that houseById knows, and null while no variant has all its art", () => {
+    for (const v of HOUSE_VARIANTS) expect(houseById(houseId(v))).toBe(houseOf(v));
+    expect(houseOf(HOUSE_VARIANTS[0]!).id).toBe(houseId(HOUSE_VARIANTS[0]!));
+    expect(() => houseById("house-tower")).toThrow(/tower/);
+    for (const odd of [-1, 0.5, NaN]) expect(nextHouse(4, odd, 1, ALL_ROOMS)).toBe(nextHouse(4, 0, 1, ALL_ROOMS));
+    expect(nextHouse(4, 0, 1, ["living", "hall"])).toBeNull();
+    expect(nextHouse(4, 0, 1)).toBeNull(); // the live game stays on the flat until the first areas have their art
+  });
+});
+
+describe("pieces between two rounds", () => {
+  it("a piece keeps its slot, asset and place in every variant, and says which open rooms it belongs to", () => {
+    const seen = new Map<string, string>();
+    const slotAt = new Map<string, string>();
+    for (const [name, map] of LAYOUTS)
+      for (const p of map.placements) {
+        const what = JSON.stringify([p.asset, p.pos, p.yaw, p.rooms]);
+        expect(seen.get(p.slot) ?? what, `${name}: ${p.slot}`).toBe(what);
+        seen.set(p.slot, what);
+        // And the other way round: the same piece never goes by two names.
+        if (p.class !== "roomkit") expect(slotAt.get(what) ?? p.slot, `${name}: ${what}`).toBe(p.slot);
+        slotAt.set(what, p.slot);
+        expect(p.rooms!.some((r) => map.rooms.some((x) => x.id === r)), `${name}: ${p.slot} in ${p.rooms}`).toBe(true);
+      }
   });
 });
 
@@ -61,13 +132,19 @@ describe.each(LAYOUTS)("the house, layout %s", (_name, map) => {
     }
   });
 
+  it("has the same room shells as the whole house, so each is one model; only doors, lids and boards differ", () => {
+    const all = wholeHouse();
+    const boxes = (m: MapDef, slot: string) => m.boxes.filter((b) => b.slot === slot).map((b) => JSON.stringify([b.min, b.max])).sort();
+    for (const p of map.placements) if (/^(floor|walls|rail|stairs|chimney|chute)-/.test(p.slot)) expect(boxes(map, p.slot), p.slot).toEqual(boxes(all, p.slot));
+  });
+
   it("stays within what the bots' route search looks through", () => {
     expect(map.waypoints.length).toBeLessThanOrEqual(200);
   });
 
   it("every waypoint of a body can be reached and left again, so nobody gets trapped", () => {
-    for (const [tag, from] of [["cat", "S-arch"], ["mouse", "H-west"]] as [BodyTag, string][]) {
-        const used = new Set(map.links.filter((l) => l.bodies.includes(tag)).flatMap((l) => [l.a, l.b]));
+    for (const [tag, from] of [["cat", nearest(map, map.catSpawn.pos)], ["mouse", map.mouseHoles[0]!.near]] as [BodyTag, string][]) {
+      const used = new Set(map.links.filter((l) => l.bodies.includes(tag)).flatMap((l) => [l.a, l.b]));
       const there = distances(map, tag, from);
       for (const id of used) {
         expect(there.has(id), `${tag} to ${id}`).toBe(true);
@@ -87,12 +164,20 @@ describe.each(LAYOUTS)("the house, layout %s", (_name, map) => {
 
   it("cheese is 10 to 40 m from the nearest hole for a mouse that carries it, and there are more places than the three pieces", () => {
     expect(map.cheeseSpots.length).toBeGreaterThan(3);
+    for (const h of map.mouseHoles) expect(map.waypoints.some((w) => w.id === h.near), h.id).toBe(true);
     for (const c of map.cheeseSpots) {
-      const d = distances(map, "carrier", c.near);
-      const m = Math.min(...map.mouseHoles.map((h) => d.get(h.near) ?? Infinity));
-      expect(m, c.id).toBeGreaterThan(10);
-      expect(m, c.id).toBeLessThan(40);
+      expect(cheeseRoute(map, c), c.id).toBeGreaterThan(10);
+      expect(cheeseRoute(map, c), c.id).toBeLessThan(40);
     }
+  });
+
+  it("the cat can go round in a circle: no open doorway of its is the only way between two halves", () => {
+    const from = nearest(map, map.catSpawn.pos);
+    const roomOf = new Map(HOUSE_WAYPOINTS.map((w) => [w.id, w.room]));
+    const doors = new Set(map.links.filter((l) => l.bodies.includes("cat")).map((l) => [roomOf.get(l.a)!, roomOf.get(l.b)!].sort().join()).filter((d) => d.split(",")[0] !== d.split(",")[1]));
+    expect(distances(map, "cat", from).size).toBeGreaterThan(0);
+    // As many ways between rooms as rooms means at least one loop.
+    expect(doors.size).toBeGreaterThanOrEqual(map.rooms.length);
   });
 
   it("has something to pretend to be within 3 m of every hiding spot", () => {
@@ -110,6 +195,18 @@ describe.each(LAYOUTS)("the house, layout %s", (_name, map) => {
     expect(bad).toEqual([]);
   });
 
+  it("a bot cat finds and catches a mouse in every hiding spot: from where it looks it sees the mouse, and its net reaches it on the way there", () => {
+    for (const s of map.hidingSpots) {
+      if (s.id === "on-shelf") continue; // out of the net's reach until the mouse jumps, as in the flat
+      const from = at(map, catViewPoint(map, s.pos)!);
+      const sees = [0.06, 0.18, 0.3].some((h) => lineOfSight([from[0], from[1] + 0.88, from[2]], [s.pos[0], s.pos[1] + h, s.pos[2]], map.boxes));
+      const nets = Array.from({ length: 21 }, (_, k): Vec3 => [from[0] + ((s.pos[0] - from[0]) * k) / 20, from[1], from[2] + ((s.pos[2] - from[2]) * k) / 20]);
+      const wall = nets.findIndex((p) => bodyBlocked(map.boxes, p, dimsOf("cat")));
+      const caught = nets.slice(0, wall < 0 ? undefined : wall).some((p) => Math.hypot(p[0] - s.pos[0], p[2] - s.pos[2]) < NET.reach && swingCatches(p, yawTo(p[0], p[2], s.pos[0], s.pos[2]), s.pos, map.boxes, false));
+      expect.soft([s.id, sees, caught], `from ${catViewPoint(map, s.pos)}`).toEqual([s.id, true, true]);
+    }
+  });
+
   it("a mouse gets from its waypoint into every hiding spot", () => {
     for (const s of map.hidingSpots) {
       const from = at(map, s.near);
@@ -120,7 +217,7 @@ describe.each(LAYOUTS)("the house, layout %s", (_name, map) => {
 });
 
 describe("the whole house", () => {
-  const all = houseWith(ALL_WINGS);
+  const all = wholeHouse();
   it("has every spot, and mouse-only shortcuts that drop from floor to floor", () => {
     expect(all.hidingSpots).toHaveLength(HOUSE_SPOTS.length);
     for (const [a, b] of [["A-shaft", "L-shaft"], ["T-chute", "B-heap"], ["G-balcony", "G-tree"]]) {

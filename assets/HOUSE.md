@@ -7,8 +7,119 @@ surface stays within 1 cm of them, and no part of the model reaches into a space
 - **Look:** the retro flat's (teal, cream, red, warm wood), with each area's own light and accent.
 - **Budget:** large pieces up to 700 KB, small ones up to 200 KB; aim for 200 KB and 40 KB. An area should stay below 1.5 MB with its shell.
 - **Mouse size:** 0.36 m high, 0.32 m wide. It needs 0.42 m of free height and jumps 0.70 m.
-- **See it in the game:** `DEV_MAP=house:garden+cellar npm run dev`, then `/?walk=mouse`; the Boxes button shows the collision.
-- **Frozen** areas do not change without a message to their artist. Room shells (walls, floors, stairs, railings) are not frozen yet and are not listed.
+- **See it in the game:** `DEV_MAP=house:all npm run dev` (or a variant from `src/shared/maps/house-variants.ts`, for example `house:cellar`), then `/?walk=mouse`; the Boxes button shows the collision.
+- **Frozen** areas do not change without a message to their artist. Room shells (floors, walls, stairs, railings) are frozen for all areas since 2026-12-23.
+- **Shells:** a round opens some rooms and locks the rest, so every room has its own shell, the same in every round. What changes between rounds are separate pieces: locked doors, boards on mouse holes, lids on floor holes. Its origin is in the Origin column: the middle of the room at floor height for floors, walls, railings, chimneys, chutes and attic-shut, the bottom centre for stairs and cellar-shut.
+
+## Lids
+
+A lid closes a hole in a floor and in the ceiling below it when the way through is not part of the round: old boards, nailed down, seen from above and from below.
+
+| Asset | Size x, y, z (m) |
+| --- | --- |
+| `house/lid-attic` | 5 x 0.14 x 1.1 |
+| `house/lid-cellar` | 6 x 0.14 x 1.4 |
+| `house/lid-pantry` | 1 x 0.14 x 6 |
+| `house/lid-shaft` | 0.44 x 0.14 x 0.45 |
+
+## Living room
+
+The flat's living room; its furniture has its models already. Furniture not frozen yet.
+
+
+Reused: `flat/sofa`, `flat/wall-shelf`, `flat/coffee-table`, `flat/armchair`, `flat/tv-stand`, `flat/tv`, `flat/bookcase`, `flat/plant`, props (book, cactus, mug, slipper).
+
+### Shell of the living room
+
+| Asset | Size x, y, z (m) | Origin | Notes |
+| --- | --- | --- | --- |
+| `house/floor-living` | 8 x 0.14 x 6 | (4, 0, 3) | The floor of the room, with its holes for stairs and shafts. |
+| `house/walls-living` | 8 x 2.74 x 6.1 | (4, 0, 3) | The room's side of every wall (0.05 m, outer walls 0.10 m) with all its doorways and mouse holes open, and its ceiling. A room with windows lists its panes below; they are made as in the flat. |
+| `house/chimney-living` | 0.49 x 2.6 x 0.55 | (4, 0, 3) | The chimney breast; its mouth at the foot is 0.42 m high. |
+
+<details><summary>Collision boxes of the shell, from its origin</summary>
+
+```
+house/floor-living
+  x -4..4  y -0.14..0  z -3..3
+house/walls-living
+  x -4..-3.95  y 2.6..2.74  z -3..3
+  x -3.51..4  y 2.6..2.74  z -3..3
+  x -3.95..-3.51  y 2.6..2.74  z -3..2.5
+  x -3.95..-3.51  y 2.6..2.74  z 2.95..3
+  x -4..4  y 0..2.6  z -3.1..-3
+  x -4..-3.95  y 0..2.6  z -3..-2.5
+  x -4..-3.95  y 2.1..2.6  z -2.5..-1.5
+  x -4..-3.95  y 0..2.6  z -1.5..1.45
+  x -4..-3.95  y 0.42..2.6  z 1.45..1.87
+  x -4..-3.95  y 0..2.6  z 1.87..3
+  x 3.95..4  y 0..2.6  z -3..-2.2
+  x 3.95..4  y 2.1..2.6  z -2.2..-1.2
+  x 3.95..4  y 0..2.6  z -1.2..0.3
+  x 3.95..4  y 0.42..2.6  z 0.3..0.72
+  x 3.95..4  y 0..2.6  z 0.72..3
+  x -4..-1  y 0..2.6  z 2.95..3
+  x -1..0  y 2.1..2.6  z 2.95..3
+  x 0..4  y 0..2.6  z 2.95..3
+house/chimney-living
+  x -3.51..-3.46  y 0..2.6  z 2.45..3
+  x -3.95..-3.51  y 0.42..2.6  z 2.45..2.5
+window panes in the south wall (glass; the collision box of the wall goes on behind them)
+  x -1.83..-1.32  y 0.98..1.73
+  x -1.83..-1.32  y 1.77..2.29
+  x -1.27..-0.43  y 0.98..1.73
+  x -1.27..-0.43  y 1.77..2.29
+  x -0.38..0.13  y 0.98..1.73
+  x -0.38..0.13  y 1.77..2.29
+```
+
+</details>
+
+## Kitchen
+
+The flat's kitchen; its furniture has its models already. Furniture not frozen yet.
+
+
+Reused: `flat/counter`, `flat/stove`, `flat/counter-short`, `flat/wall-cabinets`, `flat/fridge`, `flat/stool`, `flat/kitchen-table`, `flat/chair`, `flat/bin`, props (mug, jar, cactus).
+
+### Shell of the kitchen
+
+| Asset | Size x, y, z (m) | Origin | Notes |
+| --- | --- | --- | --- |
+| `house/floor-kitchen` | 6 x 0.14 x 6 | (11, 0, 3) | The floor of the room, with its holes for stairs and shafts. |
+| `house/walls-kitchen` | 6 x 2.74 x 6.1 | (11, 0, 3) | The room's side of every wall (0.05 m, outer walls 0.10 m) with all its doorways and mouse holes open, and its ceiling. A room with windows lists its panes below; they are made as in the flat. |
+
+<details><summary>Collision boxes of the shell, from its origin</summary>
+
+```
+house/floor-kitchen
+  x -3..3  y -0.14..0  z -3..3
+house/walls-kitchen
+  x -3..3  y 2.6..2.74  z -3..3
+  x -3..3  y 0..2.6  z -3.1..-3
+  x -3..-2.95  y 0..2.6  z -3..-2.2
+  x -3..-2.95  y 2.1..2.6  z -2.2..-1.2
+  x -3..-2.95  y 0..2.6  z -1.2..0.3
+  x -3..-2.95  y 0.42..2.6  z 0.3..0.72
+  x -3..-2.95  y 0..2.6  z 0.72..3
+  x -3..-2.84  y 0..2.6  z 2.95..3
+  x -2.84..-2.42  y 0.42..2.6  z 2.95..3
+  x -2.42..-1  y 0..2.6  z 2.95..3
+  x -1..0  y 2.1..2.6  z 2.95..3
+  x 0..3  y 0..2.6  z 2.95..3
+  x 2.95..3  y 0..2.6  z -3..1.4
+  x 2.95..3  y 2.1..2.6  z 1.4..2.4
+  x 2.95..3  y 0..2.6  z 2.4..3
+window panes in the south wall (glass; the collision box of the wall goes on behind them)
+  x -1.06..-0.55  y 0.98..1.73
+  x -1.06..-0.55  y 1.77..2.29
+  x -0.5..0.34  y 0.98..1.73
+  x -0.5..0.34  y 1.77..2.29
+  x 0.39..0.9  y 0.98..1.73
+  x 0.39..0.9  y 1.77..2.29
+```
+
+</details>
 
 ## Hall and locked doors
 
@@ -19,8 +130,9 @@ The flat's hall. The locked doors appear in every area, so they belong to the fi
 | `house/settle-short` (large) | 0.8 x 0.52 x 0.5 | `hall-settle` (2.5, 0, 6.36), 0° | The short sister of the gallery settle; a hiding spot under it, open on the long sides. |
 | `house/door-locked` (large) | 1 x 2.1 x 0.18 | every doorway that is shut in the round | Shuts a doorway that is not part of the round. Locked at first sight from both sides: two boards nailed across, a big padlock. No gap at the floor, or mice try to get under. |
 | `house/gate-locked` (large) | 2 x 2.1 x 0.18 | every doorway that is shut in the round | The same for the 2 m archways: two leaves. |
+| `house/hole-locked` (small) | 0.42 x 0.42 x 0.08 | every mouse hole that is shut in the round | Shuts a mouse hole: a small board nailed over it, plain to see from both sides. |
 
-Reused: `flat/shoe-rack`, `flat/wardrobe`, `flat/bench`, `flat/coat-stand`, `flat/tv-stand`, `flat/bookcase`, props (slipper, mug, book, cactus).
+Reused: `flat/shoe-rack`, `flat/wardrobe`, `flat/bench`, `flat/coat-stand`, `flat/tv-stand`, `flat/bookcase`, props (slipper, book, mug, cactus).
 
 <details><summary>Collision boxes in the piece's own frame</summary>
 
@@ -41,6 +153,46 @@ house/gate-locked (house/gate-locked)
   x -1..1  y 0.55..0.73  z -0.07..0.07
   x -1..1  y 1.35..1.53  z -0.07..0.07
   x -0.12..0.12  y 0.92..1.2  z -0.09..0.09
+house/hole-locked (house/hole-locked)
+  x -0.21..0.21  y 0..0.42  z -0.04..0.04
+```
+
+</details>
+
+### Shell of the hall and locked doors
+
+| Asset | Size x, y, z (m) | Origin | Notes |
+| --- | --- | --- | --- |
+| `house/floor-hall` | 14 x 0.14 x 4 | (7, 0, 8) | The floor of the room, with its holes for stairs and shafts. |
+| `house/walls-hall` | 14 x 2.74 x 4.1 | (7, 0, 8) | The room's side of every wall (0.05 m, outer walls 0.10 m) with all its doorways and mouse holes open, and its ceiling. A room with windows lists its panes below; they are made as in the flat. |
+
+<details><summary>Collision boxes of the shell, from its origin</summary>
+
+```
+house/floor-hall
+  x -7..7  y -0.14..0  z -2..2
+house/walls-hall
+  x -7..7  y 2.6..2.74  z -2..2
+  x -7..-2  y 0..2.6  z 2..2.1
+  x -7..-6.95  y 0..2.6  z -2..-0.4
+  x -7..-6.95  y 2.1..2.6  z -0.4..0.6
+  x -7..-6.95  y 0..2.6  z 0.6..2
+  x -7..-4  y 0..2.6  z -2..-1.95
+  x -4..-3  y 2.1..2.6  z -2..-1.95
+  x -3..1  y 0..2.6  z -2..-1.95
+  x 1..1.16  y 0..2.6  z -2..-1.95
+  x 1.16..1.58  y 0.42..2.6  z -2..-1.95
+  x 1.58..3  y 0..2.6  z -2..-1.95
+  x 3..4  y 2.1..2.6  z -2..-1.95
+  x 4..7  y 0..2.6  z -2..-1.95
+  x 6.95..7  y 0..2.6  z -2..-0.8
+  x 6.95..7  y 2.1..2.6  z -0.8..0.2
+  x 6.95..7  y 0..2.6  z 0.2..2
+  x -2..1  y 0..2.6  z 1.95..2
+  x 1..3  y 2.1..2.6  z 1.95..2
+  x 3..5.9  y 0..2.6  z 1.95..2
+  x 5.9..6.9  y 2.1..2.6  z 1.95..2
+  x 6.9..7  y 0..2.6  z 1.95..2
 ```
 
 </details>
@@ -115,6 +267,100 @@ house/settle (gallery-sofa)
 
 </details>
 
+### Shell of the stair hall
+
+| Asset | Size x, y, z (m) | Origin | Notes |
+| --- | --- | --- | --- |
+| `house/floor-stairs` | 9 x 3.02 x 5 | (9.5, 0, 12.5) | The floor of the room and its gallery or balcony above, with the holes for stairs. |
+| `house/walls-stairs` | 9.1 x 5.62 x 5.1 | (9.5, 0, 12.5) | The room's side of every wall (0.05 m, outer walls 0.10 m) with all its doorways and mouse holes open, and its ceiling. A room with windows lists its panes below; they are made as in the flat. |
+| `house/stairs-main` | 6 x 2.88 x 1.4 | (9.5, 0, 14.3) | Every step 0.12 m, flat and full width: bodies walk on the boxes. |
+| `house/rail-stairs` | 7.55 x 0.53 x 2.15 | (9.5, 0, 12.5) | Mice slip under it: free up to 0.42 m. |
+| `house/cellar-shut` | 0.1 x 2.64 x 1.35 | (12.45, 0, 14.33) | Stands there instead of the stairs when the storey behind them is not part of the round. A locked door goes into its doorway. |
+
+<details><summary>Collision boxes of the shell, from its origin</summary>
+
+```
+house/floor-stairs
+  x -4.5..-3  y -0.14..0  z -2.5..2.5
+  x 3..4.5  y -0.14..0  z -2.5..2.5
+  x -3..3  y -0.14..0  z -2.5..1.1
+  x -4.5..4.5  y 2.6..2.88  z -2.5..-1
+  x 3..4.5  y 2.6..2.88  z -1..2.5
+house/walls-stairs
+  x -4.5..4.5  y 5.48..5.62  z -2.5..2.5
+  x -4.5..-1.5  y 0..2.88  z -2.5..-2.45
+  x -1.5..0.5  y 2.1..2.88  z -2.5..-2.45
+  x 0.5..3.4  y 0..2.88  z -2.5..-2.45
+  x 3.4..4.4  y 2.1..2.88  z -2.5..-2.45
+  x 4.4..4.5  y 0..2.88  z -2.5..-2.45
+  x -4.55..-4.45  y 0..5.48  z -2.5..2.5
+  x 4.45..4.55  y 0..5.48  z -2.5..2.5
+  x -4.5..4.5  y 0..5.48  z 2.5..2.6
+  x -4.5..-2.5  y 2.88..5.48  z -2.5..-2.45
+  x -2.5..-1.9  y 2.88..5.48  z -2.5..-2.45
+  x -1.9..0.1  y 4.98..5.48  z -2.5..-2.45
+  x 0.1..0.6  y 2.88..5.48  z -2.5..-2.45
+  x 0.6..1.6  y 4.98..5.48  z -2.5..-2.45
+  x 1.6..4.5  y 2.88..5.48  z -2.5..-2.45
+house/stairs-main
+  x -3..-2.8  y 0..0.12  z -0.7..0.7
+  x -2.8..-2.6  y 0..0.24  z -0.7..0.7
+  x -2.6..-2.4  y 0.12..0.36  z -0.7..0.7
+  x -2.4..-2.2  y 0.24..0.48  z -0.7..0.7
+  x -2.2..-1.7  y 0.36..0.6  z -0.7..0.7
+  x -1.7..-1.5  y 0.48..0.72  z -0.7..0.7
+  x -1.5..-1.3  y 0.6..0.84  z -0.7..0.7
+  x -1.3..-1.1  y 0.72..0.96  z -0.7..0.7
+  x -1.1..-0.9  y 0.84..1.08  z -0.7..0.7
+  x -0.9..-0.4  y 0.96..1.2  z -0.7..0.7
+  x -0.4..-0.2  y 1.08..1.32  z -0.7..0.7
+  x -0.2..0  y 1.2..1.44  z -0.7..0.7
+  x 0..0.2  y 1.32..1.56  z -0.7..0.7
+  x 0.2..0.4  y 1.44..1.68  z -0.7..0.7
+  x 0.4..0.9  y 1.56..1.8  z -0.7..0.7
+  x 0.9..1.1  y 1.68..1.92  z -0.7..0.7
+  x 1.1..1.3  y 1.8..2.04  z -0.7..0.7
+  x 1.3..1.5  y 1.92..2.16  z -0.7..0.7
+  x 1.5..1.7  y 2.04..2.28  z -0.7..0.7
+  x 1.7..2.2  y 2.16..2.4  z -0.7..0.7
+  x 2.2..2.4  y 2.28..2.52  z -0.7..0.7
+  x 2.4..2.6  y 2.4..2.64  z -0.7..0.7
+  x 2.6..2.8  y 2.52..2.76  z -0.7..0.7
+  x 2.8..3  y 2.64..2.88  z -0.7..0.7
+  x -2.6..-2.4  y 0..0.12  z -0.7..-0.65
+  x -2.4..-2.2  y 0..0.24  z -0.7..-0.65
+  x -2.2..-1.7  y 0..0.36  z -0.7..-0.65
+  x -1.7..-1.5  y 0..0.48  z -0.7..-0.65
+  x -1.5..-1.3  y 0..0.6  z -0.7..-0.65
+  x -1.3..-1.1  y 0..0.72  z -0.7..-0.65
+  x -1.1..-0.9  y 0..0.84  z -0.7..-0.65
+  x -0.9..-0.4  y 0..0.96  z -0.7..-0.65
+  x -0.4..-0.2  y 0..1.08  z -0.7..-0.65
+  x -0.2..0  y 0..1.2  z -0.7..-0.65
+  x 0..0.2  y 0..1.32  z -0.7..-0.65
+  x 0.2..0.4  y 0..1.44  z -0.7..-0.65
+  x 0.4..0.9  y 0..1.56  z -0.7..-0.65
+  x 0.9..1.1  y 0..1.68  z -0.7..-0.65
+  x 1.1..1.3  y 0..1.8  z -0.7..-0.65
+  x 1.3..1.5  y 0..1.92  z -0.7..-0.65
+  x 1.5..1.7  y 0..2.04  z -0.7..-0.65
+  x 1.7..2.2  y 0.42..2.16  z -0.7..-0.65
+  x 2.2..2.4  y 0..2.28  z -0.7..-0.65
+  x 2.4..2.6  y 0..2.4  z -0.7..-0.65
+  x 2.6..2.8  y 0..2.52  z -0.7..-0.65
+  x 2.8..3  y 0..2.64  z -0.7..-0.65
+house/rail-stairs
+  x -4.5..-0.5  y 3.3..3.83  z -1.05..-1
+  x -0.08..3  y 3.3..3.83  z -1.05..-1
+  x 3..3.05  y 3.3..3.83  z -1..1.1
+house/cellar-shut
+  x -0.05..0.05  y 0..2.64  z -0.67..-0.47
+  x -0.05..0.05  y 2.1..2.64  z -0.47..0.53
+  x -0.05..0.05  y 0..2.64  z 0.53..0.68
+```
+
+</details>
+
 ## Winter garden (conservatory)
 
 Two storeys of glass, daylight, greens. Landmark: the lemon tree. **Furniture frozen 2026-12-22.**
@@ -170,6 +416,88 @@ house/pot-stack (pot-stack)
 
 </details>
 
+### Shell of the winter garden (conservatory)
+
+| Asset | Size x, y, z (m) | Origin | Notes |
+| --- | --- | --- | --- |
+| `house/floor-garden` | 4.5 x 3.02 x 10 | (-2.25, 0, 5) | The floor of the room and its gallery or balcony above, with the holes for stairs. |
+| `house/walls-garden` | 4.6 x 5.62 x 10.2 | (-2.25, 0, 5) | The room's side of every wall (0.05 m, outer walls 0.10 m) with all its doorways and mouse holes open, and its ceiling. A room with windows lists its panes below; they are made as in the flat. |
+| `house/stairs-iron` | 1 x 2.88 x 6 | (-4, 0, 5) | Every step 0.12 m, flat and full width: bodies walk on the boxes. |
+| `house/rail-garden` | 3.5 x 0.53 x 0.05 | (-2.25, 0, 5) | Mice slip under it: free up to 0.42 m. |
+
+<details><summary>Collision boxes of the shell, from its origin</summary>
+
+```
+house/floor-garden
+  x -2.25..2.25  y -0.14..0  z -5..5
+  x -2.25..2.25  y 2.6..2.88  z 3..5
+house/walls-garden
+  x -2.25..2.25  y 5.48..5.62  z -5..5
+  x 2.2..2.25  y 0..2.88  z -5..-4.5
+  x 2.2..2.25  y 2.1..2.88  z -4.5..-3.5
+  x 2.2..2.25  y 0..2.88  z -3.5..-0.55
+  x 2.2..2.25  y 0.42..2.88  z -0.55..-0.13
+  x 2.2..2.25  y 0..2.88  z -0.13..1
+  x 2.2..2.25  y 0..2.88  z 1..2.6
+  x 2.2..2.25  y 2.1..2.88  z 2.6..3.6
+  x 2.2..2.25  y 0..2.88  z 3.6..5
+  x -2.35..-2.25  y 0..5.48  z -5..5
+  x -2.25..2.25  y 0..5.48  z -5.1..-5
+  x -2.25..2.25  y 0..5.48  z 5..5.1
+  x 2.2..2.25  y 2.88..5.48  z -5..1
+  x 2.2..2.25  y 2.88..5.48  z 1..3.9
+  x 2.2..2.25  y 4.98..5.48  z 3.9..4.9
+  x 2.2..2.25  y 2.88..5.48  z 4.9..5
+house/stairs-iron
+  x -0.5..0.5  y 0..0.12  z -3..-2.8
+  x -0.5..0.5  y 0.08..0.24  z -2.8..-2.6
+  x -0.5..0.5  y 0.2..0.36  z -2.6..-2.4
+  x -0.5..0.5  y 0.32..0.48  z -2.4..-2.2
+  x -0.5..0.5  y 0.44..0.6  z -2.2..-1.7
+  x -0.5..0.5  y 0.56..0.72  z -1.7..-1.5
+  x -0.5..0.5  y 0.68..0.84  z -1.5..-1.3
+  x -0.5..0.5  y 0.8..0.96  z -1.3..-1.1
+  x -0.5..0.5  y 0.92..1.08  z -1.1..-0.9
+  x -0.5..0.5  y 1.04..1.2  z -0.9..-0.4
+  x -0.5..0.5  y 1.16..1.32  z -0.4..-0.2
+  x -0.5..0.5  y 1.28..1.44  z -0.2..0
+  x -0.5..0.5  y 1.4..1.56  z 0..0.2
+  x -0.5..0.5  y 1.52..1.68  z 0.2..0.4
+  x -0.5..0.5  y 1.64..1.8  z 0.4..0.9
+  x -0.5..0.5  y 1.76..1.92  z 0.9..1.1
+  x -0.5..0.5  y 1.88..2.04  z 1.1..1.3
+  x -0.5..0.5  y 2..2.16  z 1.3..1.5
+  x -0.5..0.5  y 2.12..2.28  z 1.5..1.7
+  x -0.5..0.5  y 2.24..2.4  z 1.7..2.2
+  x -0.5..0.5  y 2.36..2.52  z 2.2..2.4
+  x -0.5..0.5  y 2.48..2.64  z 2.4..2.6
+  x -0.5..0.5  y 2.6..2.76  z 2.6..2.8
+  x -0.5..0.5  y 2.72..2.88  z 2.8..3
+house/rail-garden
+  x -1.25..2.25  y 3.3..3.83  z 3..3.05
+window panes in the south wall (glass; the collision box of the wall goes on behind them)
+  x -2.03..-1.52  y 0.98..1.73
+  x -2.03..-1.52  y 1.77..2.29
+  x -1.47..-0.63  y 0.98..1.73
+  x -1.47..-0.63  y 1.77..2.29
+  x -0.58..-0.07  y 0.98..1.73
+  x -0.58..-0.07  y 1.77..2.29
+  x 0.07..0.58  y 0.98..1.73
+  x 0.07..0.58  y 1.77..2.29
+  x 0.63..1.47  y 0.98..1.73
+  x 0.63..1.47  y 1.77..2.29
+  x 1.52..2.03  y 0.98..1.73
+  x 1.52..2.03  y 1.77..2.29
+  x -0.98..-0.47  y 3.86..4.61
+  x -0.98..-0.47  y 4.65..5.17
+  x -0.42..0.42  y 3.86..4.61
+  x -0.42..0.42  y 4.65..5.17
+  x 0.47..0.98  y 3.86..4.61
+  x 0.47..0.98  y 4.65..5.17
+```
+
+</details>
+
 ## Pantry
 
 One amber bulb, honey wood. Landmark: the yellow cheese safe. **Furniture frozen 2026-12-22.**
@@ -204,6 +532,49 @@ house/crate (onions)
 house/step-stool (ladder)
   x -0.25..0.25  y 0..0.4  z 0..0.25
   x -0.25..0.25  y 0..0.8  z -0.25..0
+```
+
+</details>
+
+### Shell of the pantry
+
+| Asset | Size x, y, z (m) | Origin | Notes |
+| --- | --- | --- | --- |
+| `house/floor-pantry` | 4 x 0.14 x 10 | (16, 0, 5) | The floor of the room, with its holes for stairs and shafts. |
+| `house/walls-pantry` | 4.1 x 2.74 x 10.2 | (16, 0, 5) | The room's side of every wall (0.05 m, outer walls 0.10 m) with all its doorways and mouse holes open, and its ceiling. A room with windows lists its panes below; they are made as in the flat. |
+| `house/chute-pantry` | 0.49 x 2.6 x 0.54 | (16, 0, 5) | The laundry chute. |
+| `house/rail-pantry` | 1.05 x 0.53 x 5.95 | (16, 0, 5) | Mice slip under it: free up to 0.42 m. |
+
+<details><summary>Collision boxes of the shell, from its origin</summary>
+
+```
+house/floor-pantry
+  x -2..-1.95  y -0.14..0  z -5..5
+  x -1.51..1  y -0.14..0  z -5..5
+  x -1.95..-1.51  y -0.14..0  z -5..-4.95
+  x -1.95..-1.51  y -0.14..0  z -4.51..5
+  x 1..2  y -0.14..0  z -5..-2
+  x 1..2  y -0.14..0  z 4..5
+house/walls-pantry
+  x -2..-1.95  y 2.6..2.74  z -5..5
+  x -1.51..2  y 2.6..2.74  z -5..5
+  x -1.95..-1.51  y 2.6..2.74  z -5..-4.95
+  x -1.95..-1.51  y 2.6..2.74  z -4.51..5
+  x -2..2  y 0..2.6  z -5.1..-5
+  x 2..2.1  y 0..2.6  z -5..5
+  x -2..2  y 0..2.6  z 5..5.1
+  x -2..-1.95  y 0..2.6  z -5..-0.6
+  x -2..-1.95  y 2.1..2.6  z -0.6..0.4
+  x -2..-1.95  y 0..2.6  z 0.4..1
+  x -2..-1.95  y 0..2.6  z 1..2.2
+  x -2..-1.95  y 2.1..2.6  z 2.2..3.2
+  x -2..-1.95  y 0..2.6  z 3.2..5
+house/chute-pantry
+  x -1.51..-1.46  y 0..2.6  z -5..-4.46
+  x -1.95..-1.51  y 0..2.6  z -4.51..-4.46
+house/rail-pantry
+  x 0.95..1  y 0.42..0.95  z -2..3.9
+  x 1..2  y 0.42..0.95  z -2.05..-2
 ```
 
 </details>
@@ -278,6 +649,71 @@ house/jam-shelves (jam-shelf)
 
 </details>
 
+### Shell of the boiler room
+
+| Asset | Size x, y, z (m) | Origin | Notes |
+| --- | --- | --- | --- |
+| `house/floor-boiler` | 8 x 0.14 x 9 | (14, -2.88, 4.5) | The floor of the room, with its holes for stairs and shafts. |
+| `house/walls-boiler` | 8.15 x 2.74 x 9.2 | (14, -2.88, 4.5) | The room's side of every wall (0.05 m, outer walls 0.10 m) with all its doorways and mouse holes open, and its ceiling. A room with windows lists its panes below; they are made as in the flat. |
+| `house/chute-boiler` | 0.54 x 1.6 x 0.54 | (14, -2.88, 4.5) | The laundry chute. |
+| `house/stairs-pantry` | 1 x 2.88 x 6 | (17.5, -2.88, 6) | Every step 0.12 m, flat and full width: bodies walk on the boxes. |
+
+<details><summary>Collision boxes of the shell, from its origin</summary>
+
+```
+house/floor-boiler
+  x -4..4  y -0.14..0  z -4.5..2.5
+  x 3..4  y -0.14..0  z 2.5..4.5
+house/walls-boiler
+  x -4..0.05  y 2.6..2.74  z -4.5..2.5
+  x 0.49..3  y 2.6..2.74  z -4.5..2.5
+  x 0.05..0.49  y 2.6..2.74  z -4.5..-4.45
+  x 0.05..0.49  y 2.6..2.74  z -4.01..2.5
+  x 3..4  y 2.6..2.74  z -4.5..-1.5
+  x -4..4  y 0..2.6  z -4.6..-4.5
+  x 4..4.1  y 0..2.6  z -4.5..4.5
+  x -4.05..-3.95  y 0..2.6  z -4.5..2.5
+  x -4..-3.7  y 0..2.6  z 2.45..2.5
+  x -3.7..-2.7  y 2.1..2.6  z 2.45..2.5
+  x -2.7..-0.95  y 0..2.6  z 2.45..2.5
+  x -0.95..-0.53  y 0.42..2.6  z 2.45..2.5
+  x -0.53..-0.43  y 0..2.6  z 2.45..2.5
+  x -0.43..3  y 0..2.6  z 2.45..2.55
+  x 2.9..3  y 0..2.6  z 2.5..4.5
+  x 3..4  y 0..2.6  z 4.5..4.6
+house/chute-boiler
+  x 0.49..0.54  y 1..2.6  z -4.5..-3.96
+  x 0..0.05  y 1..2.6  z -4.5..-3.96
+  x 0.05..0.49  y 1..2.6  z -4.01..-3.96
+house/stairs-pantry
+  x -0.5..0.5  y 0..0.12  z -3..-2.8
+  x -0.5..0.5  y 0..0.24  z -2.8..-2.6
+  x -0.5..0.5  y 0..0.36  z -2.6..-2.4
+  x -0.5..0.5  y 0..0.48  z -2.4..-2.2
+  x -0.5..0.5  y 0..0.6  z -2.2..-1.7
+  x -0.5..0.5  y 0..0.72  z -1.7..-1.5
+  x -0.5..0.5  y 0..0.84  z -1.5..-1.3
+  x -0.5..0.5  y 0..0.96  z -1.3..-1.1
+  x -0.5..0.5  y 0..1.08  z -1.1..-0.9
+  x -0.5..0.5  y 0..1.2  z -0.9..-0.4
+  x -0.5..0.5  y 0..1.32  z -0.4..-0.2
+  x -0.5..0.5  y 0..1.44  z -0.2..0
+  x -0.5..0.5  y 0..1.56  z 0..0.2
+  x -0.5..0.5  y 0..1.68  z 0.2..0.4
+  x -0.5..0.5  y 0..1.8  z 0.4..0.9
+  x -0.5..0.5  y 0..1.92  z 0.9..1.1
+  x -0.5..0.5  y 0..2.04  z 1.1..1.3
+  x -0.5..0.5  y 0..2.16  z 1.3..1.5
+  x -0.5..0.5  y 0..2.28  z 1.5..1.7
+  x -0.5..0.5  y 0..2.4  z 1.7..2.2
+  x -0.5..0.5  y 0..2.52  z 2.2..2.4
+  x -0.5..0.5  y 0..2.64  z 2.4..2.6
+  x -0.5..0.5  y 0..2.76  z 2.6..2.8
+  x -0.5..0.5  y 0..2.88  z 2.8..3
+```
+
+</details>
+
 ## Vault (cellar)
 
 Cold blue, stone, round shadows. Landmark: the giant cask. **Furniture frozen 2026-12-22.**
@@ -321,9 +757,76 @@ house/crate (vault-crate, nook-crate)
 
 </details>
 
+### Shell of the vault (cellar)
+
+| Asset | Size x, y, z (m) | Origin | Notes |
+| --- | --- | --- | --- |
+| `house/floor-vault` | 9 x 0.14 x 8 | (9.5, -2.88, 11) | The floor of the room, with its holes for stairs and shafts. |
+| `house/walls-vault` | 9.1 x 2.74 x 8.1 | (9.5, -2.88, 11) | The room's side of every wall (0.05 m, outer walls 0.10 m) with all its doorways and mouse holes open, and its ceiling. A room with windows lists its panes below; they are made as in the flat. |
+| `house/stairs-cellar` | 6 x 2.88 x 1.4 | (9.5, -2.88, 14.3) | Every step 0.12 m, flat and full width: bodies walk on the boxes. |
+
+<details><summary>Collision boxes of the shell, from its origin</summary>
+
+```
+house/floor-vault
+  x -4.5..4.5  y -0.14..0  z -1..4
+  x 0.5..4.5  y -0.14..0  z -4..-1
+house/walls-vault
+  x -4.5..-3  y 2.6..2.74  z -1..4
+  x 3..4.5  y 2.6..2.74  z -1..4
+  x -3..3  y 2.6..2.74  z -1..2.6
+  x 0.5..4.5  y 2.6..2.74  z -4..-1
+  x 0.5..0.8  y 0..2.6  z -4..-3.95
+  x 0.8..1.8  y 2.1..2.6  z -4..-3.95
+  x 1.8..3.55  y 0..2.6  z -4..-3.95
+  x 3.55..3.97  y 0.42..2.6  z -4..-3.95
+  x 3.97..4.07  y 0..2.6  z -4..-3.95
+  x 0.45..0.55  y 0..2.6  z -4..-1
+  x 3.45..3.55  y 0..2.6  z -4..-2.9
+  x 3.45..3.55  y 0.42..2.6  z -2.9..-2.1
+  x 3.45..3.55  y 0..2.6  z -2.1..-1
+  x 3.97..4.07  y 0..2.6  z -4..-1
+  x -4.5..2.1  y 0..2.6  z -1.05..-0.95
+  x 2.1..3.1  y 2.1..2.6  z -1.05..-0.95
+  x 3.1..3.55  y 0..2.6  z -1.05..-0.95
+  x 3.55..3.97  y 0.42..2.6  z -1.05..-0.95
+  x 3.97..4.5  y 0..2.6  z -1.05..-0.95
+  x -4.55..-4.45  y 0..2.6  z -1..4
+  x 4.45..4.55  y 0..2.6  z -1..4
+  x -4.5..4.5  y 0..2.6  z 4..4.1
+  x 3.55..3.97  y 0.42..2.6  z -3.95..-1.05
+house/stairs-cellar
+  x -3..-2.8  y 0..0.12  z -0.7..0.7
+  x -2.8..-2.6  y 0..0.24  z -0.7..0.7
+  x -2.6..-2.4  y 0..0.36  z -0.7..0.7
+  x -2.4..-2.2  y 0..0.48  z -0.7..0.7
+  x -2.2..-1.7  y 0..0.6  z -0.7..0.7
+  x -1.7..-1.5  y 0..0.72  z -0.7..0.7
+  x -1.5..-1.3  y 0..0.84  z -0.7..0.7
+  x -1.3..-1.1  y 0..0.96  z -0.7..0.7
+  x -1.1..-0.9  y 0..1.08  z -0.7..0.7
+  x -0.9..-0.4  y 0..1.2  z -0.7..0.7
+  x -0.4..-0.2  y 0..1.32  z -0.7..0.7
+  x -0.2..0  y 0..1.44  z -0.7..0.7
+  x 0..0.2  y 0..1.56  z -0.7..0.7
+  x 0.2..0.4  y 0..1.68  z -0.7..0.7
+  x 0.4..0.9  y 0..1.8  z -0.7..0.7
+  x 0.9..1.1  y 0..1.92  z -0.7..0.7
+  x 1.1..1.3  y 0..2.04  z -0.7..0.7
+  x 1.3..1.5  y 0..2.16  z -0.7..0.7
+  x 1.5..1.7  y 0..2.28  z -0.7..0.7
+  x 1.7..2.2  y 0..2.4  z -0.7..0.7
+  x 2.2..2.4  y 0..2.52  z -0.7..0.7
+  x 2.4..2.6  y 0..2.64  z -0.7..0.7
+  x 2.6..2.8  y 0..2.76  z -0.7..0.7
+  x 2.8..3  y 0..2.88  z -0.7..0.7
+```
+
+</details>
+
 ## Landing
 
-Soft sand, nearly empty, a risky crossing. Landmark: the linen cupboard. Not frozen yet.
+Soft sand, nearly empty, a risky crossing. Landmark: the linen cupboard. **Furniture frozen 2026-12-23.**
 
 | Asset | Size x, y, z (m) | Places: position, yaw | Mouse access |
 | --- | --- | --- | --- |
@@ -343,9 +846,77 @@ house/crate (landing-chest)
 
 </details>
 
+### Shell of the landing
+
+| Asset | Size x, y, z (m) | Origin | Notes |
+| --- | --- | --- | --- |
+| `house/floor-landing` | 11 x 0.14 x 4 | (12.5, 2.88, 8) | The floor of the room, with its holes for stairs and shafts. |
+| `house/walls-landing` | 11.1 x 2.74 x 4.1 | (12.5, 2.88, 8) | The room's side of every wall (0.05 m, outer walls 0.10 m) with all its doorways and mouse holes open, and its ceiling. A room with windows lists its panes below; they are made as in the flat. |
+| `house/stairs-attic-e` | 5 x 2.88 x 1.1 | (14.9, 2.88, 9.45) | Every step 0.12 m, flat and full width: bodies walk on the boxes. |
+| `house/attic-shut-landing` | 0.1 x 2.6 x 1.1 | (12.5, 2.88, 8) | Stands there instead of the stairs when the storey behind them is not part of the round. A locked door goes into its doorway. |
+
+<details><summary>Collision boxes of the shell, from its origin</summary>
+
+```
+house/floor-landing
+  x -5.5..5.5  y -0.14..0  z -2..2
+house/walls-landing
+  x -5.5..-0.1  y 2.6..2.74  z -2..2
+  x 4.9..5.5  y 2.6..2.74  z -2..2
+  x -0.1..4.9  y 2.6..2.74  z -2..0.9
+  x 5.5..5.6  y 0..2.6  z -2..2
+  x 1.5..5.5  y 0..2.6  z 2..2.1
+  x -5.5..-3.1  y 0..2.6  z -2..-1.95
+  x -3.1..-2.1  y 2.1..2.6  z -2..-1.95
+  x -2.1..0.5  y 0..2.6  z -2..-1.95
+  x 0.5..3  y 0..2.6  z -2..-1.95
+  x 3..4  y 2.1..2.6  z -2..-1.95
+  x 4..5.5  y 0..2.6  z -2..-1.95
+  x -5.5..-5.45  y 0..2.6  z -2..-0.6
+  x -5.5..-5.45  y 2.1..2.6  z -0.6..0.4
+  x -5.5..-5.45  y 0..2.6  z 0.4..2
+  x -5.5..-4.9  y 0..2.6  z 1.95..2
+  x -4.9..-2.9  y 2.1..2.6  z 1.95..2
+  x -2.9..-2.4  y 0..2.6  z 1.95..2
+  x -2.4..-1.4  y 2.1..2.6  z 1.95..2
+  x -1.4..1.5  y 0..2.6  z 1.95..2
+  x -0.1..4.9  y 0..2.6  z 0.8..0.9
+house/stairs-attic-e
+  x -2.5..-2.35  y 0..0.12  z -0.55..0.55
+  x -2.35..-2.2  y 0..0.24  z -0.55..0.55
+  x -2.2..-2.05  y 0..0.36  z -0.55..0.55
+  x -2.05..-1.9  y 0..0.48  z -0.55..0.55
+  x -1.9..-1.4  y 0..0.6  z -0.55..0.55
+  x -1.4..-1.25  y 0..0.72  z -0.55..0.55
+  x -1.25..-1.1  y 0..0.84  z -0.55..0.55
+  x -1.1..-0.95  y 0..0.96  z -0.55..0.55
+  x -0.95..-0.8  y 0..1.08  z -0.55..0.55
+  x -0.8..-0.3  y 0..1.2  z -0.55..0.55
+  x -0.3..-0.15  y 0..1.32  z -0.55..0.55
+  x -0.15..0  y 0..1.44  z -0.55..0.55
+  x 0..0.15  y 0..1.56  z -0.55..0.55
+  x 0.15..0.3  y 0..1.68  z -0.55..0.55
+  x 0.3..0.8  y 0..1.8  z -0.55..0.55
+  x 0.8..0.95  y 0..1.92  z -0.55..0.55
+  x 0.95..1.1  y 0..2.04  z -0.55..0.55
+  x 1.1..1.25  y 0..2.16  z -0.55..0.55
+  x 1.25..1.4  y 0..2.28  z -0.55..0.55
+  x 1.4..1.9  y 0..2.4  z -0.55..0.55
+  x 1.9..2.05  y 0..2.52  z -0.55..0.55
+  x 2.05..2.2  y 0..2.64  z -0.55..0.55
+  x 2.2..2.35  y 0..2.76  z -0.55..0.55
+  x 2.35..2.5  y 0..2.88  z -0.55..0.55
+house/attic-shut-landing
+  x -0.1..0  y 0..2.6  z 0.9..0.95
+  x -0.1..0  y 2.1..2.6  z 0.95..1.95
+  x -0.1..0  y 0..2.6  z 1.95..2
+```
+
+</details>
+
 ## Bedroom
 
-Moonlight, deep blue. Landmark: the four-poster. Not frozen yet.
+Moonlight, deep blue. Landmark: the four-poster. **Furniture frozen 2026-12-23.**
 
 | Asset | Size x, y, z (m) | Places: position, yaw | Mouse access |
 | --- | --- | --- | --- |
@@ -391,9 +962,54 @@ house/pouf (vanity-stool)
 
 </details>
 
+### Shell of the bedroom
+
+| Asset | Size x, y, z (m) | Origin | Notes |
+| --- | --- | --- | --- |
+| `house/floor-bedroom` | 7 x 0.14 x 6 | (3.5, 2.88, 3) | The floor of the room, with its holes for stairs and shafts. |
+| `house/walls-bedroom` | 7 x 2.74 x 6.1 | (3.5, 2.88, 3) | The room's side of every wall (0.05 m, outer walls 0.10 m) with all its doorways and mouse holes open, and its ceiling. A room with windows lists its panes below; they are made as in the flat. |
+| `house/chimney-bedroom` | 0.49 x 2.6 x 0.55 | (3.5, 2.88, 3) | The chimney breast; its mouth at the foot is 0.42 m high. |
+
+<details><summary>Collision boxes of the shell, from its origin</summary>
+
+```
+house/floor-bedroom
+  x -3.5..-3.45  y -0.14..0  z -3..3
+  x -3.01..3.5  y -0.14..0  z -3..3
+  x -3.45..-3.01  y -0.14..0  z -3..2.5
+  x -3.45..-3.01  y -0.14..0  z 2.95..3
+house/walls-bedroom
+  x -3.5..-3.45  y 2.6..2.74  z -3..3
+  x -3.01..3.5  y 2.6..2.74  z -3..3
+  x -3.45..-3.01  y 2.6..2.74  z -3..2.5
+  x -3.45..-3.01  y 2.6..2.74  z 2.95..3
+  x -3.5..3.5  y 0..2.6  z -3.1..-3
+  x -3.5..-3.45  y 0..2.6  z -3..3
+  x -3.5..-1.9  y 0..2.6  z 2.95..3
+  x -1.9..-0.9  y 2.1..2.6  z 2.95..3
+  x -0.9..1.1  y 0..2.6  z 2.95..3
+  x 1.1..1.52  y 0.42..2.6  z 2.95..3
+  x 1.52..3.5  y 0..2.6  z 2.95..3
+  x 3.45..3.5  y 0..2.6  z -3..1.4
+  x 3.45..3.5  y 2.1..2.6  z 1.4..2.4
+  x 3.45..3.5  y 0..2.6  z 2.4..3
+house/chimney-bedroom
+  x -3.01..-2.96  y 0..2.6  z 2.45..3
+  x -3.45..-3.01  y 0.42..2.6  z 2.45..2.5
+window panes in the south wall (glass; the collision box of the wall goes on behind them)
+  x 0.82..1.33  y 0.98..1.73
+  x 0.82..1.33  y 1.77..2.29
+  x 1.38..2.22  y 0.98..1.73
+  x 1.38..2.22  y 1.77..2.29
+  x 2.27..2.78  y 0.98..1.73
+  x 2.27..2.78  y 1.77..2.29
+```
+
+</details>
+
 ## Nursery
 
-Sunny yellow, toy colours. Landmark: the dollhouse. Not frozen yet.
+Sunny yellow, toy colours. Landmark: the dollhouse. **Furniture frozen 2026-12-23.**
 
 | Asset | Size x, y, z (m) | Places: position, yaw | Mouse access |
 | --- | --- | --- | --- |
@@ -441,9 +1057,46 @@ house/cot (cot)
 
 </details>
 
+### Shell of the nursery
+
+| Asset | Size x, y, z (m) | Origin | Notes |
+| --- | --- | --- | --- |
+| `house/floor-nursery` | 6 x 0.14 x 6 | (10, 2.88, 3) | The floor of the room, with its holes for stairs and shafts. |
+| `house/walls-nursery` | 6 x 2.74 x 6.1 | (10, 2.88, 3) | The room's side of every wall (0.05 m, outer walls 0.10 m) with all its doorways and mouse holes open, and its ceiling. A room with windows lists its panes below; they are made as in the flat. |
+
+<details><summary>Collision boxes of the shell, from its origin</summary>
+
+```
+house/floor-nursery
+  x -3..3  y -0.14..0  z -3..3
+house/walls-nursery
+  x -3..3  y 2.6..2.74  z -3..3
+  x -3..3  y 0..2.6  z -3.1..-3
+  x -3..-0.6  y 0..2.6  z 2.95..3
+  x -0.6..0.4  y 2.1..2.6  z 2.95..3
+  x 0.4..3  y 0..2.6  z 2.95..3
+  x -3..-2.95  y 0..2.6  z -3..1.4
+  x -3..-2.95  y 2.1..2.6  z 1.4..2.4
+  x -3..-2.95  y 0..2.6  z 2.4..3
+  x 2.95..3  y 0..2.6  z -3..-2.1
+  x 2.95..3  y 2.1..2.6  z -2.1..-1.1
+  x 2.95..3  y 0..2.6  z -1.1..1.3
+  x 2.95..3  y 0.42..2.6  z 1.3..1.72
+  x 2.95..3  y 0..2.6  z 1.72..3
+window panes in the south wall (glass; the collision box of the wall goes on behind them)
+  x -0.08..0.43  y 0.98..1.73
+  x -0.08..0.43  y 1.77..2.29
+  x 0.48..1.32  y 0.98..1.73
+  x 0.48..1.32  y 1.77..2.29
+  x 1.37..1.88  y 0.98..1.73
+  x 1.37..1.88  y 1.77..2.29
+```
+
+</details>
+
 ## Bathroom
 
-Cold white and pale blue, no shade to hide in. Landmark: the bath. Not frozen yet.
+Cold white and pale blue, no shade to hide in. Landmark: the bath. **Furniture frozen 2026-12-23.**
 
 | Asset | Size x, y, z (m) | Places: position, yaw | Mouse access |
 | --- | --- | --- | --- |
@@ -486,9 +1139,53 @@ house/wc (wc)
 
 </details>
 
+### Shell of the bathroom
+
+| Asset | Size x, y, z (m) | Origin | Notes |
+| --- | --- | --- | --- |
+| `house/floor-bathroom` | 5 x 0.14 x 6 | (15.5, 2.88, 3) | The floor of the room, with its holes for stairs and shafts. |
+| `house/walls-bathroom` | 5.1 x 2.74 x 6.1 | (15.5, 2.88, 3) | The room's side of every wall (0.05 m, outer walls 0.10 m) with all its doorways and mouse holes open, and its ceiling. A room with windows lists its panes below; they are made as in the flat. |
+| `house/chute-bathroom` | 0.54 x 1 x 0.54 | (15.5, 2.88, 3) | The laundry chute. |
+
+<details><summary>Collision boxes of the shell, from its origin</summary>
+
+```
+house/floor-bathroom
+  x -2.5..-1.45  y -0.14..0  z -3..3
+  x -1.01..2.5  y -0.14..0  z -3..3
+  x -1.45..-1.01  y -0.14..0  z -3..-2.95
+  x -1.45..-1.01  y -0.14..0  z -2.51..3
+house/walls-bathroom
+  x -2.5..2.5  y 2.6..2.74  z -3..3
+  x -2.5..2.5  y 0..2.6  z -3.1..-3
+  x 2.5..2.6  y 0..2.6  z -3..3
+  x -2.5..0  y 0..2.6  z 2.95..3
+  x 0..1  y 2.1..2.6  z 2.95..3
+  x 1..2.5  y 0..2.6  z 2.95..3
+  x -2.5..-2.45  y 0..2.6  z -3..-2.1
+  x -2.5..-2.45  y 2.1..2.6  z -2.1..-1.1
+  x -2.5..-2.45  y 0..2.6  z -1.1..1.3
+  x -2.5..-2.45  y 0.42..2.6  z 1.3..1.72
+  x -2.5..-2.45  y 0..2.6  z 1.72..3
+house/chute-bathroom
+  x -1.01..-0.96  y 0..0.95  z -3..-2.46
+  x -1.5..-1.45  y 0..0.95  z -3..-2.46
+  x -1.45..-1.01  y 0.42..0.95  z -2.51..-2.46
+  x -1.5..-0.96  y 0.95..1  z -3..-2.46
+window panes in the south wall (glass; the collision box of the wall goes on behind them)
+  x -0.98..-0.47  y 0.98..1.73
+  x -0.98..-0.47  y 1.77..2.29
+  x -0.42..0.42  y 0.98..1.73
+  x -0.42..0.42  y 1.77..2.29
+  x 0.47..0.98  y 0.98..1.73
+  x 0.47..0.98  y 1.77..2.29
+```
+
+</details>
+
 ## Library
 
-Half dark, green lamp. Landmark: the bookcases and the globe. Not frozen yet.
+Half dark, green lamp. Landmark: the bookcases and the globe. **Furniture frozen 2026-12-23.**
 
 | Asset | Size x, y, z (m) | Places: position, yaw | Mouse access |
 | --- | --- | --- | --- |
@@ -522,9 +1219,74 @@ house/book-steps (folios)
 
 </details>
 
+### Shell of the library
+
+| Asset | Size x, y, z (m) | Origin | Notes |
+| --- | --- | --- | --- |
+| `house/floor-library` | 7 x 0.14 x 4 | (3.5, 2.88, 8) | The floor of the room, with its holes for stairs and shafts. |
+| `house/walls-library` | 7 x 2.74 x 4.1 | (3.5, 2.88, 8) | The room's side of every wall (0.05 m, outer walls 0.10 m) with all its doorways and mouse holes open, and its ceiling. A room with windows lists its panes below; they are made as in the flat. |
+| `house/stairs-attic-w` | 5 x 2.88 x 1.1 | (3.9, 2.88, 9.45) | Every step 0.12 m, flat and full width: bodies walk on the boxes. |
+| `house/attic-shut-library` | 0.1 x 2.6 x 1.1 | (3.5, 2.88, 8) | Stands there instead of the stairs when the storey behind them is not part of the round. A locked door goes into its doorway. |
+
+<details><summary>Collision boxes of the shell, from its origin</summary>
+
+```
+house/floor-library
+  x -3.5..3.5  y -0.14..0  z -2..2
+house/walls-library
+  x -3.5..-2.1  y 2.6..2.74  z -2..2
+  x 2.9..3.5  y 2.6..2.74  z -2..2
+  x -2.1..2.9  y 2.6..2.74  z -2..0.9
+  x -3.5..1.5  y 0..2.6  z 2..2.1
+  x -3.5..-3.45  y 0..2.6  z -2..0.9
+  x -3.5..-3.45  y 2.1..2.6  z 0.9..1.9
+  x -3.5..-3.45  y 0..2.6  z 1.9..2
+  x -3.5..-1.9  y 0..2.6  z -2..-1.95
+  x -1.9..-0.9  y 2.1..2.6  z -2..-1.95
+  x -0.9..1.1  y 0..2.6  z -2..-1.95
+  x 1.1..1.52  y 0.42..2.6  z -2..-1.95
+  x 1.52..3.5  y 0..2.6  z -2..-1.95
+  x 3.45..3.5  y 0..2.6  z -2..-0.6
+  x 3.45..3.5  y 2.1..2.6  z -0.6..0.4
+  x 3.45..3.5  y 0..2.6  z 0.4..2
+  x 1.5..3.5  y 0..2.6  z 1.95..2
+  x -2.1..2.9  y 0..2.6  z 0.8..0.9
+house/stairs-attic-w
+  x 2.35..2.5  y 0..0.12  z -0.55..0.55
+  x 2.2..2.35  y 0..0.24  z -0.55..0.55
+  x 2.05..2.2  y 0..0.36  z -0.55..0.55
+  x 1.9..2.05  y 0..0.48  z -0.55..0.55
+  x 1.4..1.9  y 0..0.6  z -0.55..0.55
+  x 1.25..1.4  y 0..0.72  z -0.55..0.55
+  x 1.1..1.25  y 0..0.84  z -0.55..0.55
+  x 0.95..1.1  y 0..0.96  z -0.55..0.55
+  x 0.8..0.95  y 0..1.08  z -0.55..0.55
+  x 0.3..0.8  y 0..1.2  z -0.55..0.55
+  x 0.15..0.3  y 0..1.32  z -0.55..0.55
+  x 0..0.15  y 0..1.44  z -0.55..0.55
+  x -0.15..0  y 0..1.56  z -0.55..0.55
+  x -0.3..-0.15  y 0..1.68  z -0.55..0.55
+  x -0.8..-0.3  y 0..1.8  z -0.55..0.55
+  x -0.95..-0.8  y 0..1.92  z -0.55..0.55
+  x -1.1..-0.95  y 0..2.04  z -0.55..0.55
+  x -1.25..-1.1  y 0..2.16  z -0.55..0.55
+  x -1.4..-1.25  y 0..2.28  z -0.55..0.55
+  x -1.9..-1.4  y 0..2.4  z -0.55..0.55
+  x -2.05..-1.9  y 0..2.52  z -0.55..0.55
+  x -2.2..-2.05  y 0..2.64  z -0.55..0.55
+  x -2.35..-2.2  y 0..2.76  z -0.55..0.55
+  x -2.5..-2.35  y 0..2.88  z -0.55..0.55
+house/attic-shut-library
+  x 2.8..2.9  y 0..2.6  z 0.9..0.95
+  x 2.8..2.9  y 2.1..2.6  z 0.95..1.95
+  x 2.8..2.9  y 0..2.6  z 1.95..2
+```
+
+</details>
+
 ## Attic
 
-Dusty rays, copper. Landmark: the model aeroplane. Not frozen yet.
+Dusty rays, copper. Landmark: the model aeroplane. **Furniture frozen 2026-12-23.**
 
 | Asset | Size x, y, z (m) | Places: position, yaw | Mouse access |
 | --- | --- | --- | --- |
@@ -565,6 +1327,51 @@ house/tailor-dummy (dummy)
   x -0.2..0.2  y 0..0.06  z -0.2..0.2
   x -0.03..0.03  y 0.06..0.8  z -0.03..0.03
   x -0.2..0.2  y 0.8..1.5  z -0.15..0.15
+```
+
+</details>
+
+### Shell of the attic
+
+| Asset | Size x, y, z (m) | Origin | Notes |
+| --- | --- | --- | --- |
+| `house/floor-attic` | 18 x 0.14 x 7 | (9, 5.76, 6.5) | The floor of the room, with its holes for stairs and shafts. |
+| `house/walls-attic` | 18.2 x 2.64 x 7.2 | (9, 5.76, 6.5) | The room's side of every wall (0.05 m, outer walls 0.10 m) with all its doorways and mouse holes open, and its ceiling. A room with windows lists its panes below; they are made as in the flat. |
+| `house/rail-attic-e` | 5.05 x 1.23 x 1.15 | (9, 5.76, 6.5) | A solid parapet around the stairs: nobody gets under or through. |
+| `house/rail-attic-w` | 5.05 x 0.9 x 1.15 | (9, 5.76, 6.5) | A solid parapet around the stairs: nobody gets under or through. |
+| `house/chimney-attic` | 0.49 x 1 x 0.55 | (9, 5.76, 6.5) | The chimney breast; its mouth at the foot is 0.42 m high. |
+
+<details><summary>Collision boxes of the shell, from its origin</summary>
+
+```
+house/floor-attic
+  x -9..-8.95  y -0.14..0  z -3.5..3.5
+  x -8.51..-7.6  y -0.14..0  z -3.5..3.5
+  x -2.6..3.4  y -0.14..0  z -3.5..3.5
+  x -7.6..-2.6  y -0.14..0  z -3.5..2.4
+  x 8.4..9  y -0.14..0  z -3.5..3.5
+  x 3.4..8.4  y -0.14..0  z -3.5..2.4
+  x -8.95..-8.51  y -0.14..0  z -3.5..-1
+  x -8.95..-8.51  y -0.14..0  z -0.55..3.5
+house/walls-attic
+  x -9..9  y 2.5..2.64  z -3.5..3.5
+  x -9..9  y 0..2.5  z -3.6..-3.5
+  x -9..9  y 0..2.5  z 3.5..3.6
+  x -9.1..-9  y 0..2.5  z -3.5..3.5
+  x 9..9.1  y 0..2.5  z -3.5..3.5
+  x -9..9  y 0.44..2.5  z -3.5..-2.6
+  x -9..9  y 1.1..2.5  z -2.6..-2
+  x -9..9  y 1.75..2.5  z -2..-1.3
+house/rail-attic-e
+  x 3.4..5  y -0.28..0.95  z 3.45..3.5
+  x 3.35..8.4  y 0..0.9  z 2.35..2.4
+  x 3.35..3.4  y 0..0.9  z 2.4..3.5
+house/rail-attic-w
+  x -7.6..-2.55  y 0..0.9  z 2.35..2.4
+  x -2.6..-2.55  y 0..0.9  z 2.4..3.5
+house/chimney-attic
+  x -8.51..-8.46  y 0..1  z -1.05..-0.5
+  x -8.95..-8.51  y 0.42..1  z -1.05..-1
 ```
 
 </details>

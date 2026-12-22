@@ -1,17 +1,17 @@
-// Bot rounds in the house: node scripts/run-ts.mjs scripts/house/sim.ts <players> <rounds> <difficulty> [seed] [--map flat] [--seconds n]
+// Bot rounds in the house: node scripts/run-ts.mjs scripts/house/sim.ts <players> <rounds> <difficulty> [seed] [--map <variant>|flat] [--seconds n]
 // Prints one JSON line with the round results, who was caught where, and where bodies went.
 import { RoomEngine } from "../../src/worker/engine";
 import { BotDriver } from "../../src/worker/bots/driver";
 import { PROTOCOL_VERSION } from "../../src/shared/constants";
 import type { Vec3 } from "../../src/shared/geom";
 import { FLAT } from "../../src/shared/maps/flat";
-import { house, houseSizeFor, houseWith, type HouseSize, type Wing } from "../../src/shared/maps/house";
+import { houseNamed } from "../../src/shared/maps/house";
 import type { Difficulty } from "../../src/shared/protocol";
 
 const [players, rounds, difficulty, seed] = [Number(process.argv[2]), Number(process.argv[3]), process.argv[4] as Difficulty, Number(process.argv[5] ?? 1)];
 const flag = (n: string) => (process.argv.includes(n) ? process.argv[process.argv.indexOf(n) + 1]! : null);
-const which = flag("--map") ?? houseSizeFor(players);
-const map = which === "flat" ? FLAT : /^[SML]$/.test(which) ? house(which as HouseSize) : houseWith(which.split("+").filter((w) => w !== "core") as Wing[]);
+const which = flag("--map") ?? "garden-flat";
+const map = which === "flat" ? FLAT : houseNamed(`house:${which}`);
 const seconds = Number(flag("--seconds") ?? (players <= 5 ? 120 : players <= 8 ? 150 : 200));
 
 // Storeys are 0.28 m apart: a tolerance upwards would count the bedroom as the living room.
