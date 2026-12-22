@@ -42,6 +42,23 @@ describe("touch layer", () => {
     expect(paused).toBe(1);
   });
 
+  it("a thumb put down before the controls come steers from then on", () => {
+    const { t, ev } = layer();
+    t.setRole("seeker", true, false);
+    ev("pointerdown", 1, 100, 300);
+    ev("pointermove", 1, 100, 240);
+    ev("pointerdown", 2, 600, 200);
+    ev("pointermove", 2, 640, 200);
+    expect(t.read()).toMatchObject({ moveZ: 0, lookYaw: 0 });
+    t.setRole("seeker", true, true);
+    expect(t.read()).toMatchObject({ moveZ: 1, lookYaw: 0 });
+    expect(t.el.querySelector<HTMLElement>(".joy-knob")!.style.transform).toContain("-52");
+    ev("pointermove", 2, 650, 200);
+    expect(t.read().lookYaw).toBeGreaterThan(0);
+    ev("pointerup", 1, 100, 240);
+    expect(t.read().moveZ).toBe(0);
+  });
+
   it("keyboard activation jumps, and labels follow the language", () => {
     const { t } = layer();
     t.el.querySelector<HTMLButtonElement>(".tbtn-jump")!.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 }));

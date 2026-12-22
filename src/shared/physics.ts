@@ -2,7 +2,7 @@
 // crouch; the design's "capsule" with flat ends, so bodies stand on box edges) moving among axis-aligned boxes, with gravity, jumping, step-up and sliding along walls.
 // Pure and deterministic; the client runs it for the local player, the room server for checks and
 // for bots. Ghosts fly through everything inside the map bounds.
-import { MOVE, type BodyDims } from "./constants";
+import { BODY, MOVE, type BodyDims } from "./constants";
 import type { Box, Collision, Vec3 } from "./geom";
 
 export interface Body {
@@ -193,12 +193,16 @@ export function simulate(body: Body, input: WalkInput, seconds: number, map: Col
   return b;
 }
 
-/** Ghost free flight: passes through geometry, clamped to the map bounds and the ghost speed. */
+/**
+ * Ghost free flight: passes through geometry, clamped to the ghost speed and to a little inside the
+ * map bounds. These are the outer shell itself: an eye on it would look out of the house.
+ */
 export function stepGhost(pos: Vec3, vel: Vec3, dt: number, map: Collision): Vec3 {
   const speed = Math.hypot(vel[0], vel[1], vel[2]);
   const k = speed > MOVE.ghostSpeed ? MOVE.ghostSpeed / speed : 1;
   const p: Vec3 = [pos[0] + vel[0] * k * dt, pos[1] + vel[1] * k * dt, pos[2] + vel[2] * k * dt];
   const { min, max } = map.bounds;
-  for (let i = 0; i < 3; i++) p[i] = Math.max(min[i]!, Math.min(max[i]!, p[i]!));
+  const r = BODY.ghostRadius;
+  for (let i = 0; i < 3; i++) p[i] = Math.max(min[i]! + r, Math.min(max[i]! - r, p[i]!));
   return p;
 }

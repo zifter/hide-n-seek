@@ -173,11 +173,11 @@ describe("step: review cases", () => {
 });
 
 describe("ghosts", () => {
-  it("fly through walls but stop at the bounds", () => {
+  it("fly through walls but stop just inside the bounds", () => {
     const map = room(box(1, 0, -5, 1.2, 3, 5));
     let p: [number, number, number] = [0, 1, 0];
     for (let i = 0; i < 300; i++) p = stepGhost(p, [6, 6, 0], MOVE.dt, map);
-    expect(p[0]).toBe(10);
-    expect(p[1]).toBe(5);
+    expect(p[0]).toBeCloseTo(10 - BODY.ghostRadius);
+    expect(p[1]).toBeCloseTo(5 - BODY.ghostRadius);
   });
 });

@@ -29,7 +29,8 @@ export const JOY_RADIUS = 52;
 export const LOOK_RAD_PER_PX = 0.006;
 
 interface Finger {
-  kind: "joy" | "look" | "button";
+  /** `wait`: put down before the controls work. */
+  kind: "joy" | "look" | "button" | "wait";
   act?: Act;
   x0: number;
   y0: number;
@@ -131,6 +132,7 @@ export class TouchInput implements InputSource {
    * gameplay controls only while `playable`. Becoming unplayable lets go of everything.
    */
   setRole(role: Role, visible: boolean, playable = visible): void {
+    const ready = playable && !this.playable;
     if (this.playable && !playable) this.reset();
     if (role !== this.role) this.reset();
     this.role = role;
@@ -140,6 +142,8 @@ export class TouchInput implements InputSource {
     for (const b of BUTTONS) this.buttons.get(b.act)!.hidden = b.act === "pause" ? false : !playable || !b.roles.includes(role);
     this.base.hidden = !playable || !(role === "seeker" || role === "hider" || role === "ghost");
     if (!visible) this.reset();
+    // Thumbs that were put down before the controls came work from now on (the cat before "Go").
+    if (ready) for (const [id, f] of this.fingers) if (f.kind === "wait") this.assign(id, f);
   }
 
   private relabel(): void {
@@ -211,27 +215,38 @@ export class TouchInput implements InputSource {
       this.tap(act);
       return;
     }
-    if (!this.playable) return;
-    const left = e.clientX < this.el.clientWidth / 2;
+    const f: Finger = { kind: "wait", x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY };
+    this.fingers.set(e.pointerId, f);
+    if (this.playable) this.assign(e.pointerId, f);
+  }
+
+  /** What a finger on the open screen does, by where it was put down: the stick or the view. */
+  private assign(id: number, f: Finger): void {
+    const left = f.x0 < this.el.clientWidth / 2;
     const moving = this.role === "seeker" || this.role === "hider" || this.role === "ghost";
-    if (left && moving && ![...this.fingers.values()].some((f) => f.kind === "joy")) {
-      this.fingers.set(e.pointerId, { kind: "joy", x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY });
+    if (left && moving && ![...this.fingers.values()].some((o) => o.kind === "joy")) {
+      this.fingers.set(id, { ...f, kind: "joy" });
       // The base is drawn under the thumb but kept inside the safe area and below the HUD; the
       // neutral point stays where the thumb landed, so clamping never moves the player.
       const r = this.el.getBoundingClientRect();
       const cs = getComputedStyle(this.el);
       const safeL = parseFloat(cs.paddingLeft) || 0;
       const safeB = parseFloat(cs.paddingBottom) || 0;
-      const x = Math.max(safeL + 8, Math.min(r.width / 2 - 120, e.clientX - r.left - 60));
-      const y = Math.max(96, Math.min(r.height - safeB - 128, e.clientY - r.top - 60));
+      const x = Math.max(safeL + 8, Math.min(r.width / 2 - 120, f.x0 - r.left - 60));
+      const y = Math.max(96, Math.min(r.height - safeB - 128, f.y0 - r.top - 60));
       this.base.classList.add("active");
       this.base.style.left = `${x}px`;
       this.base.style.top = `${y}px`;
       this.base.style.bottom = "auto";
-      this.knob.style.transform = "";
+      this.drawKnob(f);
       return;
     }
-    this.fingers.set(e.pointerId, { kind: "look", x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY });
+    this.fingers.set(id, { ...f, kind: "look" });
+  }
+
+  private drawKnob(f: Finger): void {
+    const v = joyVector(f.x - f.x0, f.y - f.y0);
+    this.knob.style.transform = `translate(${(v.x * JOY_RADIUS).toFixed(1)}px, ${(-v.z * JOY_RADIUS).toFixed(1)}px)`;
   }
 
   private move(e: PointerEvent): void {
@@ -245,10 +260,7 @@ export class TouchInput implements InputSource {
     }
     f.x = e.clientX;
     f.y = e.clientY;
-    if (f.kind === "joy") {
-      const v = joyVector(f.x - f.x0, f.y - f.y0);
-      this.knob.style.transform = `translate(${(v.x * JOY_RADIUS).toFixed(1)}px, ${(-v.z * JOY_RADIUS).toFixed(1)}px)`;
-    }
+    if (f.kind === "joy") this.drawKnob(f);
   }
 
   private up(e: PointerEvent): void {

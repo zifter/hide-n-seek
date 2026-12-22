@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NET, ROUND } from "../../src/shared/constants";
-import { emptyInput } from "../../src/client/input/input";
+import { emptyInput, DesktopInput } from "../../src/client/input/input";
 import { loadSettings } from "../../src/client/settings";
 import { setLang, t } from "../../src/client/ui/i18n";
 import { renderPause } from "../../src/client/ui/screens/pause";
@@ -346,6 +346,11 @@ describe("the own catch", () => {
     expect(localRole()).toBe("mouse");
     run(400);
     expect(h!.scene.animationsEnabled).toBe(true);
+    // Nothing to press meanwhile: no key hints, no mask.
+    const hud = h!.session["hud"].el;
+    expect(hud.hidden).toBe(false);
+    expect(hud.querySelector(".act")).toBeNull();
+    expect(hud.textContent).not.toContain("WASD");
     // The mouse stands where it was drawn, the camera looks at it from beside.
     const me = h!.scene.getTransformNodeByName("me")!;
     expect([me.position.x, me.position.z]).toEqual([mouse.pos[0], mouse.pos[2]]);
@@ -472,6 +477,8 @@ describe("the own catch", () => {
       expect(results(), `${t} ms`).toBe(false);
     }
     expect(ghost).toBe(false);
+    // The round is over: no counter of it stays.
+    expect(h!.session["hud"].el.hidden).toBe(true);
     expect(document.querySelector('[data-moment="round-end"]')).not.toBeNull();
     run(160);
     expect(results()).toBe(true);
@@ -528,5 +535,31 @@ describe("coming back into another round", () => {
     welcome();
     expect(h.session["pauseRoot"].hidden).toBe(true);
     expect(sessionStorage.getItem("nooks:revealed")).toBe("ABCD:2");
+  });
+});
+
+describe("seeking starts", () => {
+  it("a mouse on the run runs on, and a jump pressed before is dropped", () => {
+    const e = newRoom();
+    const a = join(e, "c1", "Me", 1, T0, { ticket: "ticket" })!;
+    join(e, "c2", "Friend", 2);
+    e.message(a, { t: "start" }, T0);
+    const me = e.hidersInPlay()[0]!;
+    // The real keyboard, on a page without a pointer lock.
+    const keys = new DesktopInput(document.createElement("canvas"));
+    h = startSession({ input: keys });
+    h.receive({ t: "welcome", you: me.id, token: "t", now: T0, room: e.view(), states: [] });
+    h.receive({ t: "correct", pos: me.pos, yaw: 0 });
+    h.scene.getEngine().getDeltaTime = () => 16;
+    window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyW" }));
+    for (let i = 0; i < 20; i++) h.frame();
+    const local = h.session["local"]!;
+    expect(local.speed).toBeGreaterThan(2.9);
+    window.dispatchEvent(new KeyboardEvent("keydown", { code: "Space" }));
+    e.advance(T0 + ROUND.hidingMs);
+    h.receive({ t: "room", now: T0 + ROUND.hidingMs, room: e.view() });
+    for (let i = 0; i < 4; i++) h.frame();
+    expect(local.speed).toBeGreaterThan(2.9);
+    expect(local.body.onGround).toBe(true);
   });
 });

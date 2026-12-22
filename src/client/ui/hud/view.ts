@@ -59,6 +59,8 @@ export interface HudInput {
   newcomer?: boolean;
   /** My disguise (a mouse in play). */
   mask?: MaskHud | null;
+  /** The replay of the own catch plays: there is nothing to press. */
+  replay?: boolean;
 }
 
 export interface MaskHud {
@@ -116,7 +118,7 @@ export function hudView(i: HudInput): HudView {
     const cd = Math.max(0, i.nextSwingAt - i.now);
     actions.push({ id: "net", key: t("key.lmb"), icon: "net", label: cd > 0 ? t("hud.netCooldown", { s: (cd / 1000).toFixed(1) }) : t("hud.net"), tone: "accent", ring: Math.min(1, cd / NET.missCooldownMs), disabled: cd > 0, active: false });
   }
-  const mask = role === "hider" && inRound ? (i.mask ?? null) : null;
+  const mask = role === "hider" && inRound && !i.replay ? (i.mask ?? null) : null;
   if (mask && !i.touch) {
     const g = maskGauge(mask, i.now);
     actions.push({ id: "mask", key: "Q", icon: mask.disguised ? "mouse" : "mask", label: t(mask.disguised ? "touch.back" : "touch.transform"), tone: "accent", ring: g.ring, disabled: !g.ready, active: mask.disguised, ...(g.left > 0 ? { badge: String(g.left) } : {}) });
@@ -125,7 +127,7 @@ export function hudView(i: HudInput): HudView {
   const keys = role === "seeker" ? t("hint.keysSeeker") : role === "ghost" ? t("hint.keysGhost") : role === "hider" ? t("hint.keysHider") : "";
   // Until the game view holds the mouse, the hint starts with how to look around.
   const look = i.mouseLook === "locked" ? "" : `${t(i.mouseLook === "drag" ? "hint.lookDrag" : "hint.lookClick")} · `;
-  const hint = i.touch || !keys ? "" : look + keys;
+  const hint = i.touch || !keys || i.replay ? "" : look + keys;
   return {
     visible: inRound,
     role,
