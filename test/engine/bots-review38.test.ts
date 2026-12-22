@@ -65,10 +65,11 @@ describe("fleeing mice", () => {
     const b = new MouseBrain(FLAT, spot("under-kitchen-table"), "m1", c, rng(1));
     let body: Body = { pos: [...spot("under-kitchen-table").pos] as Vec3, vy: 0, onGround: true };
     b.think(percept("hiding", 0, body, []), body);
-    const cat = { kind: "cat" as const, pos: [10.8, 0, 4.2] as Vec3, track: 1 };
+    // The cat runs at it from the kitchen door.
+    const cat = (i: number) => ({ kind: "cat" as const, pos: [10.8, 0, 5.2 - i * 0.05] as Vec3, yaw: Math.PI, track: 1 });
     let now = 1000;
     for (let i = 0; i < 60 * 8; i++, now += 1000 / 60) {
-      const intent = b.think(percept("seeking", now, body, i < 30 ? [cat] : []), body);
+      const intent = b.think(percept("seeking", now, body, i < 30 ? [cat(i)] : []), body);
       body = step(body, { vx: intent.vx, vz: intent.vz, jump: intent.jump }, MOVE.dt, FLAT, BODY.mouse);
     }
     expect(Math.hypot(body.pos[0] - 10.8, body.pos[2] - 2.5)).toBeGreaterThan(3);
@@ -77,7 +78,7 @@ describe("fleeing mice", () => {
   it("mice fleeing the same cat choose different spots", () => {
     const c = claims();
     const brains = ["beside-fridge", "under-bench", "beside-washer"].map((id, i) => new MouseBrain(FLAT, spot(id), `m${i}`, c, rng(i + 7)));
-    const cat = { kind: "cat" as const, pos: [11, 0, 6.5] as Vec3, track: 1 };
+    const cat = { kind: "cat" as const, pos: [11, 0, 6.5] as Vec3, yaw: -Math.PI / 2, track: 1 };
     for (const [i, b] of brains.entries()) {
       const s = spot(["beside-fridge", "under-bench", "beside-washer"][i]!);
       const body: Body = { pos: [...s.pos] as Vec3, vy: 0, onGround: true };

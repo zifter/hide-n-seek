@@ -24,27 +24,48 @@ describe("bots in the Room Durable Object (spec bot-players)", () => {
   });
 });
 
+/** Runs a whole round in the room, counting every storage write, alarms included, and each tick. */
+async function wholeRound(code: string) {
+  return runInDurableObject(env.ROOMS.get(env.ROOMS.idFromName(code)), async (room: Room) => {
+    let writes = 0;
+    const storage = (room as unknown as { ctx: DurableObjectState }).ctx.storage as unknown as Record<string, (...a: unknown[]) => unknown>;
+    for (const name of ["put", "setAlarm", "deleteAlarm", "delete"]) {
+      const real = storage[name]!.bind(storage);
+      storage[name] = (...a) => (writes++, real(...a));
+    }
+    const e = room.engine!;
+    const t0 = Date.now();
+    const ticks: number[] = [];
+    const started = performance.now();
+    for (let now = t0; now <= t0 + ROUND.hidingMs + e.state.seekingMs + 200 && e.state.phase !== "results"; now += 50) {
+      const a = performance.now();
+      await room.tick(now);
+      ticks.push(performance.now() - a);
+    }
+    ticks.sort((a, b) => a - b);
+    return { writes, phase: e.state.phase, players: e.state.results?.lines.length ?? 0, wallMs: performance.now() - started, median: ticks[ticks.length >> 1]!, p99: ticks[Math.floor(ticks.length * 0.99)]! };
+  });
+}
+
 describe("bot cost in the Durable Object (spec bot-players, bot cost limits)", () => {
-  it("a round with 1 human and 9 bots writes storage no more than the round's own events need", async () => {
-    const { code, hostTicket } = await createRoom({ role: "seeker", bots: 9, difficulty: "hard" });
-    await joinAs(code, "Me", 1, { ticket: hostTicket });
-    const stub = env.ROOMS.get(env.ROOMS.idFromName(code));
-    const { puts, seconds } = await runInDurableObject(stub, async (room: Room) => {
-      let puts = 0;
-      const storage = (room as unknown as { ctx: DurableObjectState }).ctx.storage;
-      const put = storage.put.bind(storage);
-      (storage as unknown as { put: typeof put }).put = ((...a: Parameters<typeof put>) => {
-        puts++;
-        return put(...a);
-      }) as typeof put;
-      const e = room.engine!;
-      const t0 = Date.now();
-      let now = t0;
-      for (; now <= t0 + ROUND.hidingMs + e.state.seekingMs + 200 && e.state.phase !== "results"; now += 50) await room.tick(now);
-      return { puts, seconds: (now - t0) / 1000 };
-    });
-    // Checkpoints every 5 s, two phase changes, the round end and at most one write per catch:
-    // bots add nothing beyond what the same events cost with humans.
-    expect(puts).toBeLessThanOrEqual(Math.ceil(seconds / 5) + 3 + 9);
+  it("a round with 1 human and 9 bots writes storage no more than the same round with 10 humans", async () => {
+    const solo = await createRoom({ role: "seeker", bots: 9, difficulty: "hard" });
+    await joinAs(solo.code, "Me", 1, { ticket: solo.hostTicket });
+    const bots = await wholeRound(solo.code);
+
+    const friends = await createRoom();
+    const host = await joinAs(friends.code, "P0", 0, { ticket: friends.hostTicket });
+    for (let i = 1; i < 10; i++) await joinAs(friends.code, `P${i}`, i);
+    host.c.send({ t: "start" });
+    await host.c.waitFor((m) => m.t === "room" && m.room.phase === "hiding");
+    const humans = await wholeRound(friends.code);
+
+    console.log(`9 bots: ${bots.writes} writes, whole round ${bots.wallMs.toFixed(0)} ms, tick median ${bots.median.toFixed(2)} ms, p99 ${bots.p99.toFixed(2)} ms; 10 humans: ${humans.writes} writes`);
+    // Both rounds ran to their end with everyone in them.
+    expect([bots.phase, bots.players, humans.phase, humans.players]).toEqual(["results", 10, "results", 10]);
+    expect(bots.writes).toBeGreaterThan(0);
+    expect(bots.writes).toBeLessThanOrEqual(humans.writes);
+    expect(bots.median).toBeLessThan(5);
+    expect(bots.p99).toBeLessThan(12);
   });
 });

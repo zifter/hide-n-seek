@@ -3,6 +3,7 @@
 // walk.
 import { BODY, MOVE, type BodyDims } from "./constants";
 import type { Collision, Vec3 } from "./geom";
+import { lineOfSight } from "./los";
 import { step, type Body, type WalkInput } from "./physics";
 import type { BodyTag, MapDef, Waypoint } from "./maps/types";
 
@@ -120,14 +121,23 @@ export function findPath(map: MapDef, tag: BodyTag, from: string, to: string, ma
   return path;
 }
 
+/** Every route from one waypoint: lengths (with penalties) and the way back to the start. */
+export interface Routes {
+  from: string;
+  dist: Map<string, number>;
+  prev: Map<string, string>;
+}
+
 /**
- * Route lengths from one waypoint to every waypoint a body can reach, in one bounded search
- * (Dijkstra, at most `maxExpansions` nodes): one search serves many goals in a tick.
+ * Routes from one waypoint to every waypoint a body can reach, in one bounded search (Dijkstra, at
+ * most `maxExpansions` nodes): one search serves many goals in a tick. `penalty` makes a waypoint
+ * dearer to pass, in metres.
  */
-export function distancesFrom(map: MapDef, tag: BodyTag, from: string, maxExpansions = 200): Map<string, number> {
+export function routesFrom(map: MapDef, tag: BodyTag, from: string, penalty?: (at: Vec3) => number, maxExpansions = 200): Routes {
   const adj = linksFor(map, tag);
   const pos = new Map(map.waypoints.map((w) => [w.id, w.pos]));
   const dist = new Map<string, number>([[from, 0]]);
+  const prev = new Map<string, string>();
   const done = new Set<string>();
   for (let n = 0; n < maxExpansions; n++) {
     let cur = "";
@@ -138,11 +148,53 @@ export function distancesFrom(map: MapDef, tag: BodyTag, from: string, maxExpans
     for (const { to } of adj.get(cur) ?? []) {
       const a = pos.get(cur)!;
       const b = pos.get(to)!;
-      const nd = best + Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
-      if (nd < (dist.get(to) ?? Infinity)) dist.set(to, nd);
+      const nd = best + Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) + (penalty?.(b) ?? 0);
+      if (nd < (dist.get(to) ?? Infinity)) {
+        dist.set(to, nd);
+        prev.set(to, cur);
+      }
     }
   }
-  return dist;
+  return { from, dist, prev };
+}
+
+/** The waypoint ids of a route found by `routesFrom`, or null when `to` was not reached. */
+export function routeTo(r: Routes, to: string): string[] | null {
+  if (!r.dist.has(to)) return null;
+  const path = [to];
+  while (path[0] !== r.from) path.unshift(r.prev.get(path[0]!)!);
+  return path;
+}
+
+/**
+ * Whether a body can walk straight from one point to another at the same height: a corridor as wide
+ * as the body, at the heights of its shins, middle and head.
+ */
+export function clearWalk(map: MapDef, tag: BodyTag, from: Vec3, to: Vec3): boolean {
+  const dims = dimsOf(tag);
+  const dx = to[0] - from[0];
+  const dz = to[2] - from[2];
+  const d = Math.hypot(dx, dz);
+  if (d < 1e-3) return true;
+  const px = (-dz / d) * dims.radius * 0.95;
+  const pz = (dx / d) * dims.radius * 0.95;
+  for (const h of [MOVE.stepUp + 0.01, dims.height * 0.55, dims.height * 0.98]) {
+    for (const s of [-1, 1]) {
+      if (!lineOfSight([from[0] + px * s, from[1] + h, from[2] + pz * s], [to[0] + px * s, from[1] + h, to[2] + pz * s], map.boxes)) return false;
+    }
+  }
+  return true;
+}
+
+/** The nearest waypoint a body can walk straight to from where it stands; the plain nearest if none. */
+export function reachableWaypoint(map: MapDef, p: Vec3, tag: BodyTag, exclude?: ReadonlySet<string>): Waypoint | null {
+  const ids = linksFor(map, tag);
+  const near = map.waypoints
+    .filter((w) => ids.get(w.id)!.length > 0 && !exclude?.has(w.id) && Math.abs(w.pos[1] - p[1]) <= 0.3)
+    .map((w) => ({ w, d: Math.hypot(w.pos[0] - p[0], w.pos[2] - p[2]) }))
+    .sort((a, b) => a.d - b.d)
+    .slice(0, 6);
+  return near.find(({ w }) => clearWalk(map, tag, p, w.pos))?.w ?? near[0]?.w ?? null;
 }
 
 /**

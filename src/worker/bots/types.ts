@@ -6,6 +6,8 @@ import type { Difficulty, Phase } from "../../shared/protocol";
 export interface Observation {
   kind: "mouse" | "cat";
   pos: Vec3;
+  /** Where its body faces. */
+  yaw: number;
   /** A number this bot gave the thing while it stayed in view; a new one after it was lost. */
   track: number;
 }

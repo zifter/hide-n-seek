@@ -2,12 +2,12 @@
 // percept, asks its brain for an intent, moves its body with the shared `step()` at the fixed rate,
 // and hands the result to the engine through the same checks as a human's messages. Bots act only
 // while a human is connected; their randomness comes from seeds of the room code, round and bot id.
-import { BOT_LEVEL, BODY, MOVE } from "../../shared/constants";
+import { BOT_LEVEL, BOT_SEARCHES_PER_TICK, BODY, MOVE } from "../../shared/constants";
 import type { Vec3 } from "../../shared/geom";
 import { step, stepGhost, type Body } from "../../shared/physics";
 import { hash, type Player, type RoomEngine } from "../engine";
-import { assignSpots, MouseBrain, rng, SeekerBrain, type Brain, type SpotClaims } from "./brain";
-import { lookable, onScreen, Sight, type Seeable } from "./perceive";
+import { assignSpots, MouseBrain, rng, SeekerBrain, type Brain, type SpotClaims, type Work } from "./brain";
+import { lookable, noticeTimes, pointsOnScreen, Sight, type Seeable } from "./perceive";
 
 interface BotState {
   brain: Brain;
@@ -21,6 +21,17 @@ export class BotDriver {
   private round = -1;
   private last = 0;
   private acc = 0;
+  /** Where each player was and when it last moved: a still mouse is harder to notice. */
+  private seenAt = new Map<string, { pos: Vec3; movedAt: number }>();
+  private searchesLeft = 0;
+  /** The route searches the room's bots share in a tick; a bot that gets none keeps its plan. */
+  private readonly work: Work = {
+    search: (n = 1) => {
+      if (this.searchesLeft < n) return false;
+      this.searchesLeft -= n;
+      return true;
+    },
+  };
 
   /** One tick at server time `now`. */
   tick(e: RoomEngine, now: number): void {
@@ -41,7 +52,14 @@ export class BotDriver {
     this.acc -= steps * dt;
     const others: Seeable[] = e.players
       .filter((p) => !p.left && (p.role === "seeker" || p.role === "hider"))
-      .map((p) => ({ id: p.id, kind: p.role === "seeker" ? "cat" : "mouse", pos: p.pos }));
+      .map((p) => ({ id: p.id, kind: p.role === "seeker" ? "cat" : "mouse", pos: p.pos, yaw: p.yaw }));
+    for (const o of others) {
+      const was = this.seenAt.get(o.id);
+      const moved = !was || Math.hypot(o.pos[0] - was.pos[0], o.pos[1] - was.pos[1], o.pos[2] - was.pos[2]) > 0.02;
+      this.seenAt.set(o.id, { pos: [...o.pos] as Vec3, movedAt: moved ? now : was.movedAt });
+    }
+    this.searchesLeft = BOT_SEARCHES_PER_TICK;
+    const lvl = BOT_LEVEL[s.settings.difficulty];
     const miceLeft = e.hidersInPlay().length;
     for (const bot of e.bots()) {
       const st = this.bots.get(bot.id);
@@ -58,9 +76,17 @@ export class BotDriver {
       // The engine has the last word on where the bot is.
       if (bot.pos.some((v, i) => Math.abs(v - st.body.pos[i]!) > 1e-6)) st.body = { pos: [...bot.pos] as Vec3, vy: 0, onGround: !bot.air };
       const kind = bot.role === "seeker" ? "cat" : "mouse";
-      const visible = lookable(bot.role, s.phase, others.filter((o) => o.id !== bot.id)).filter((o) => onScreen(kind, bot.pos, bot.yaw, o, e.map.boxes, s.settings.difficulty));
-      const seen = st.sight.update(now, visible, BOT_LEVEL[s.settings.difficulty].reactionMs);
-      const intent = st.brain.think({ phase: s.phase, now, self: { pos: bot.pos, yaw: bot.yaw, onGround: st.body.onGround }, seen, miceLeft, difficulty: s.settings.difficulty }, st.body);
+      const visible: Seeable[] = [];
+      for (const o of lookable(bot.role, s.phase, others)) {
+        if (o.id === bot.id) continue;
+        const points = pointsOnScreen(kind, bot.pos, bot.yaw, o, e.map.boxes, s.settings.difficulty);
+        if (!points) continue;
+        // Humans report their place every 100 ms: a mouse counts as moving for a little longer.
+        const moving = now - this.seenAt.get(o.id)!.movedAt < 250;
+        visible.push(kind === "cat" ? { ...o, notice: noticeTimes(Math.hypot(o.pos[0] - bot.pos[0], o.pos[2] - bot.pos[2]), lvl.viewRange, moving, points) } : o);
+      }
+      const seen = st.sight.update(now, visible, lvl.reactionMs);
+      const intent = st.brain.think({ phase: s.phase, now, self: { pos: bot.pos, yaw: bot.yaw, onGround: st.body.onGround }, seen, miceLeft, difficulty: s.settings.difficulty }, st.body, this.work);
       const dims = bot.role === "seeker" ? BODY.cat : BODY.mouse;
       let body = st.body;
       for (let i = 0; i < steps; i++) body = step(body, { vx: intent.vx, vz: intent.vz, jump: i === 0 && intent.jump }, MOVE.dt, e.map, dims);
@@ -89,6 +115,7 @@ export class BotDriver {
   private newRound(e: RoomEngine): void {
     this.round = e.state.round;
     this.bots.clear();
+    this.seenAt.clear();
     const owners = new Map<string, string>();
     const claims: SpotClaims = {
       claim: (bot, spot) => {
