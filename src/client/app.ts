@@ -38,6 +38,8 @@ export interface AppDeps {
   makeTouch?: (root: HTMLElement) => TouchInput;
   /** Resumes the slow look around behind the menus; returns its stop. */
   backdrop(): () => void;
+  /** A session begins, by whatever way: nothing may cover the live scene any more. */
+  uncover(): void;
   /** Called when a setting changes. */
   onSettings?(s: Settings): void;
 }
@@ -262,6 +264,7 @@ export class App {
   }
 
   private enter(code: string, join: { name: string; color: number; ticket?: string }): void {
+    this.d.uncover();
     this.stopBackdrop?.();
     this.stopBackdrop = null;
     this.d.router.clear();

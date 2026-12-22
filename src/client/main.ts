@@ -42,7 +42,6 @@ const root = document.getElementById("app")!;
 const router = new Router(root);
 const featuresAnswer = loadFeatures();
 const world = await createWorld(stage, FLAT, firstQuality);
-const poster = createPoster(stage, world.view);
 world.setCalm(reducedMotion());
 /** Applies the graphics setting; choosing Auto again starts it afresh. */
 function setGraphics(setting: QualitySetting): void {
@@ -71,6 +70,8 @@ function loadFeatures(): Promise<Features> {
     .catch(() => ({}));
 }
 const features = await featuresAnswer;
+// Only now, so that it does not fade before the menu has placed the camera.
+const poster = createPoster(stage, world.view);
 
 const walk = new URLSearchParams(location.search).get("walk");
 let app: App | null = null;
@@ -102,13 +103,8 @@ if (debug.enabled && (walk === "mouse" || walk === "cat" || walk === "ghost")) {
       touchInput.invertY = settings.invertY;
       return touchInput;
     },
-    backdrop: () => {
-      const stop = backdropCamera(stage, () => poster.shown);
-      return () => {
-        poster.remove();
-        stop();
-      };
-    },
+    backdrop: () => backdropCamera(stage, () => poster.shown),
+    uncover: () => poster.remove(),
     onSettings: (s) => {
       setGraphics(s.quality);
       world.setCalm(reducedMotion());
