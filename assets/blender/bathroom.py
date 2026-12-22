@@ -54,12 +54,12 @@ def disc(m, key, y, hx, hz, power, n, up, tint=None):
 def bath(low):
     """The landmark: a white tub on a pale blue skirt; empty inside, with a rolled rim."""
     m = kit.Mesh(low)
-    X, Z, p, n = 0.905, 0.425, 0.26, 88
+    X, Z, p, n = 0.905, 0.425, 0.08, 88
     loft(m, "enamel", [(0.012, 0), (0.012, 0.05)], X, Z, p, n, 1, SEA)
     loft(m, "enamel", [(0.012, 0.05), (0.03, 0.062), (0.034, 0.08), (0.032, 0.2), (0.026, 0.36), (0.02, 0.45), (0.012, 0.485)], X, Z, p, n, 0.4, ICE)
-    loft(m, "enamel", [(0.012, 0.485), (0.004, 0.50), (0.0, 0.52), (0.004, 0.541), (0.016, 0.551), (0.04, 0.553, 0.18), (0.062, 0.55, 0.13), (0.074, 0.54, 0.1)], X, Z, p, n, 1, WHITE)
-    loft(m, "enamel", [(0.074, 0.54), (0.083, 0.50), (0.087, 0.32), (0.09, 0.16), (0.096, 0.136), (0.125, 0.124), (0.2, 0.121)], X, Z, 0.1, n, 0.8, WHITE, True)
-    disc(m, "enamel", 0.121, X - 0.2, Z - 0.2, 0.1, n, 1, WHITE)
+    loft(m, "enamel", [(0.012, 0.485), (0.004, 0.50), (0.0, 0.52), (0.004, 0.541), (0.016, 0.551), (0.04, 0.553), (0.062, 0.55), (0.074, 0.54)], X, Z, p, n, 1, WHITE)
+    loft(m, "enamel", [(0.074, 0.54), (0.082, 0.50), (0.084, 0.32), (0.085, 0.16), (0.0865, 0.1305), (0.1, 0.124), (0.2, 0.121)], X, Z, 0.05, n, 0.8, WHITE, True)
+    disc(m, "enamel", 0.121, X - 0.2, Z - 0.2, 0.05, n, 1, WHITE)
     m.lathe("brass", (0.55, 0.121, 0), [(0, 0.034), (0.003, 0.031), (0.003, 0.012), (0.0015, 0)], 20, 1)
     # Brass claws in relief and a band of drops.
     for sx in (-1, 1):
@@ -149,26 +149,20 @@ def towel_rack(low):
         m.lathe("brass", (s * 0.575, 1.81, 0), [(0, 0.016), (0.006, 0.012), (0.01, 0.018), (0.024, 0.024), (0.036, 0.016), (0.041, 0)], 12, 1)
         m.box("brass", (s * 0.575, 0.03, 0), (0.05, 0.05, 0.06), 0.003, 1, None, "-y")
     n = 14 if low else 56
-    x = np.linspace(-0.545, 0.545, n + 1)
+    x = np.linspace(-0.556, 0.556, n + 1)  # into the posts
     fold = lambda x, y: (0.004 * np.sin(x * 21 + 1.2) + 0.0025 * np.sin(x * 47 + y * 3)) * np.clip((1.76 - y) / 0.5, 0, 1)
     bands = [(0.45, 0.50, PALE), (0.50, 0.53, SEA), (0.53, 0.56, PALE), (0.56, 0.64, SEA), (0.64, 0.67, PALE), (0.67, 0.70, SEA), (0.70, 1.2, PALE), (1.2, 1.74, PALE)]
     for s in (-1, 1):
         for y0, y1, t in bands:
             X, Y = np.meshgrid(x, np.linspace(y0, y1, 2))
             m.grid("linen", np.stack([X, Y, s * 0.011 + fold(X, Y)], -1), (0, 0, s), np.stack([X, Y], -1), t)
-    # Over the rail, round the sides and the hem.
+    # Over the rail, and the hem.
     b = np.linspace(0, PI, 4 if low else 8)
     Y, X = np.meshgrid(b, x[[0, -1]])
     f = fold(X, 1.74)
     m.grid("linen", np.stack([X, 1.74 + 0.011 * np.sin(Y), 0.011 * np.cos(Y) + f], -1), np.stack([0 * X, np.sin(Y), np.cos(Y)], -1), None, PALE)
     X, S = np.meshgrid(x, [-1, 1])
     m.grid("linen", np.stack([X, 0 * X + 0.45, S * 0.011 + fold(X, 0.45)], -1), (0, -1, 0), None, PALE)
-    y = np.array([v[0] for v in bands] + [1.74])
-    for s in (-1, 1):
-        Y, S = np.meshgrid(y, [-1, 1])
-        m.grid("linen", np.stack([0 * Y + s * 0.545, Y, S * 0.011 + fold(s * 0.545, Y)], -1), (s, 0, 0), None, PALE)
-    for s in (-1, 1):
-        m.tube("brass", [(s * 0.545, 1.74, 0), (s * 0.553, 1.74, 0)], 0.009, 8, (0, 1, 0))
     return m
 
 

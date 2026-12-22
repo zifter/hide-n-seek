@@ -129,6 +129,9 @@ def block(m, x0, x1, y0, y1, z0, z1, tint, skip=""):
     m.box("paint", ((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), (x1 - x0 - g, y1 - y0 - g * 0.5, z1 - z0 - g), 0.007, None, tint, skip)
 
 
+CORE = 0x4A3B32
+
+
 def block_castle(low):
     """Building blocks: four steps, and a bridge to hide under."""
     m = kit.Mesh(low)
@@ -148,6 +151,14 @@ def block_castle(low):
         block(m, 0.3, 0.9, 0.42, 0.46, z0, z1, t)
     for r in range(3):
         block(m, 0.8, 0.9, 0.14 * r, 0.14 * (r + 1), -0.3, 0.3, (BLUE, YELLOW, GREEN)[r], "-y+y")
+    # A dark core, so nobody sees through the joints.
+    e, below = 0.008, 0.0
+    for i, top in enumerate((0.12, 0.24, 0.36, 0.46)):
+        x0 = -0.9 + i * 0.3 + e
+        m.box("paint", ((x0 + 0.292) / 2, (below + top - e) / 2, 0), (0.292 - x0, top - e - below, 0.6 - 2 * e), 0, 0, CORE, "-y")
+        below = top - e
+    m.box("paint", (0.592, 0.44, 0), (0.6, 0.024, 0.6 - 2 * e), 0, 0, CORE)
+    m.box("paint", (0.85, 0.214, 0), (0.084, 0.428, 0.6 - 2 * e), 0, 1, CORE, "-y+y")
     # Shapes painted on the front faces.
     for x, y, t in ((-0.45, 0.18, WHITE), (-0.15, 0.06, WHITE), (0.15, 0.29, WHITE), (-0.15, 0.30, RED), (0.15, 0.06, YELLOW)):
         m.lathe("paint", (x, y, 0.2992), [(0, 0.036), (0.002, 0.034), (0.002, 0)], 18, 2, t)
@@ -211,7 +222,7 @@ def cot(low):
             m.lathe("paint", (x, 0.4825, s * 0.4), [(-0.004, 0.026), (0.003, 0.025), (0.004, 0)], 14, 2, (RED, YELLOW, BLUE, GREEN)[round((x + 0.45) / 0.3)]) if s > 0 else None
     with m.at((0, 0.424, 0), pitch=PI / 2):
         flat(m, "paint", -0.67, 0.67, -0.37, 0.37, 0, 0, 0xD9CDB2)
-    m.box("linen", (0, 0.502, 0), (1.335, 0.14, 0.735), 0.012, 0, WHITE, "-y")  # the mattress
+    m.box("linen", (0, 0.506, 0), (1.36, 0.148, 0.76), 0.012, 0, WHITE, "-y")  # the mattress
     # Patches, each a little pad.
     w, d = 0.95 / 5, 0.72 / 4
     for i in range(5):

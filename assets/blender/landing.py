@@ -53,7 +53,8 @@ def linen_cupboard(low):
             for y in (ys + 0.12, h - 0.10):  # rods
                 m.tube("brass", [(a + 0.058, y, -0.012), (b - 0.058, y, -0.012)], 0.005, 6, (0, 0, 1))
             knob(m, "brass", s * 0.036, ys + 0.55, 0.002, 0.013, 0.02)
-        flat(m, "paint", -0.008, 0.008, ys + 0.03, h, -0.02, 1, DEEP)
+        for a, b in ((-0.008, 0.008), (-x, -x + 0.02), (x - 0.02, x)):  # behind the joints of the doors
+            flat(m, "paint", a, b, ys + 0.03, h, -0.02, 1, DEEP)
     for s in (-1, 1):
         with m.at((s * x, y0, 0), yaw=s * PI / 2):
             panelled(m, "paint", 2 * z, y1 - y0, [(-0.16, 0.16, 0.06, 0.52), (-0.16, 0.16, 0.62, 1.74)], SAND, FIELD, 0.012)

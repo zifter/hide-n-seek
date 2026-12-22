@@ -20,24 +20,24 @@ SEA, LANDS = 0x3F7A8C, (0xC9A45C, 0x8FA25A, 0xB9774A, 0xD0B878, 0x7F9660)
 
 
 def globe(low):
-    """The landmark: an invented world in a brass ring, on a stand one hides under."""
+    """The landmark: an invented world in a brass ring under a small roof, on a stand one hides under."""
     m = kit.Mesh(low)
     for sx in (-1, 1):
         for sz in (-1, 1):
             leg(m, "walnut", sx * 0.37, sz * 0.37, 0.44, 0.058, WOOD, "brass")
     slab(m, "walnut", -0.4, 0.4, -0.4, 0.4, 0.44, 0.5, WOOD, 0.014)
     mould(m, "walnut", -0.4, 0.4, -0.4, 0.4, [(0, 0.45), (0.005, 0.454), (0.005, 0.464), (0, 0.468)], DEEP)
-    C, R = np.array([0, 0.924, 0]), 0.342
+    C, R = np.array([0, 0.894, 0]), 0.318
     m.lathe("walnut", (0, 0.5, 0), [(0, 0.16), (0.012, 0.165), (0.022, 0.15), (0.03, 0.09), (0.05, 0.06), (0.066, 0.05)], 24, 1, DEEP)
     tilt = 0.41
     with m.at(C, roll=tilt):
-        k = 7 if low else 20
+        k = 7 if low else 17
         a = np.linspace(-PI / 2, PI / 2, k + 1)
-        m.lathe("paint", (0, 0, 0), np.stack([np.sin(a) * R, np.cos(a) * R], -1), 40, 1, SEA, 80)
+        m.lathe("paint", (0, 0, 0), np.stack([np.sin(a) * R, np.cos(a) * R], -1), 36, 1, SEA, 80)
         r = np.random.default_rng(8)
         lands = [(0.3, 0.2, 0.55), (0.65, 1.5, 0.42), (-0.35, 1.0, 0.45), (0.15, 2.5, 0.5), (0.75, 3.7, 0.5), (-0.1, 4.0, 0.42), (-0.7, 4.9, 0.36), (0.35, 5.2, 0.38), (1.35, 0.4, 0.28), (-1.35, 2.0, 0.3)]
         for i, (lat, lon, size) in enumerate(lands):
-            n = 10 if low else 30
+            n = 8 if low else 24
             t = np.linspace(0, TAU, n + 1)
             ph = r.uniform(0, TAU, 4)
             w = size * (0.76 + 0.16 * np.sin(2 * t + ph[0]) + 0.11 * np.sin(3 * t + ph[1]) + 0.05 * np.sin(5 * t + ph[2]))
@@ -53,9 +53,26 @@ def globe(low):
         # The ring with its pins.
         t = PI / 2 - tilt + np.linspace(0, TAU, 14 if low else 40, endpoint=False)  # one point at the very top
         ring = np.stack([np.cos(t), np.sin(t), 0 * t], -1)
-        m.tube("brass", ring * 0.359, 0.0085, 6, ring, closed=True)
+        m.tube("brass", ring * 0.335, 0.0085, 6, ring, closed=True)
         for s in (-1, 1):
-            m.tube("brass", [(0, s * (R - 0.004), 0), (0, s * 0.355, 0)], 0.016, 10, (1, 0, 0))
+            m.tube("brass", [(0, s * (R - 0.004), 0), (0, s * 0.331, 0)], 0.016, 10, (1, 0, 0))
+    # Four columns carry the flat top a mouse can stand on, with a compass rose.
+    prof = [(0, 0.031), (0.02, 0.031), (0.03, 0.02), (0.09, 0.0165), (0.38, 0.021), (0.70, 0.0165), (0.742, 0.031), (0.764, 0.031)]
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            at = (sx * 0.325, 0.5, sz * 0.325)
+            m.lathe("walnut", at, [prof[i] for i in (0, 3, 5, 7)] if low else prof, 10, 1, WOOD, grain_up=True)
+            if not low:
+                m.lathe("brass", at, [(0.032, 0.0205), (0.037, 0.026), (0.043, 0.0205)], 10, 1)
+    slab(m, "walnut", -0.36, 0.36, -0.36, 0.36, 1.262, 1.3, WOOD, 0.01)
+    mould(m, "walnut", -0.36, 0.36, -0.36, 0.36, [(0, 1.268), (0.005, 1.272), (0.005, 1.281), (0, 1.285)], DEEP)
+    with m.at((0, 1.3, 0), pitch=-PI / 2):
+        for k in range(8):
+            r = 0.27 if k % 2 == 0 else 0.17
+            with m.at((0, 0, 0.0006 if k % 2 else 0.0012), roll=k * PI / 4):
+                for s in (-1, 1):
+                    P = np.array([[0, 0, 0], [s * 0.036, 0.055, 0], [0, r, 0]])
+                    m.add("brass" if s > 0 else "leather", P, [(0, 1, 2) if s > 0 else (0, 2, 1)], P[:, :2], (0, 0, 1), None if s > 0 else GREEN, (0, 0, 1))
     # The foot of the ring.
     m.lathe("brass", (0, 0.535, 0), [(0, 0.05), (0.008, 0.05), (0.016, 0.02), (0.02, 0.018)], 16, 1)
     return m

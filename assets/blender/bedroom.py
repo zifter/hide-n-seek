@@ -56,10 +56,12 @@ def four_poster(low):
             m.lathe("paint", (sx * X, 0.61, sz * Z), prof, 10, 1, NIGHT, grain_up=True)
     # Rails between the posts, and the boards one sees from below.
     for sx in (-1, 1):
-        m.box("paint", (sx * 0.97, 0.475, 0), (0.036, 0.108, 2.04), 0.006, 2, NIGHT)
-    m.box("paint", (0, 0.475, 1.07), (1.84, 0.108, 0.036), 0.006, 0, NIGHT)
+        m.box("paint", (sx * 0.9715, 0.519, 0), (0.049, 0.196, 2.044), 0.006, 2, NIGHT)
+    m.box("paint", (0, 0.519, 1.0705), (1.844, 0.196, 0.049), 0.006, 0, NIGHT)
     with m.at((0, 0.426, 0), pitch=PI / 2):
         flat(m, "paint", -0.955, 0.955, -1.07, 1.055, 0, 1, INK)
+    with m.at((0, 0.597, 0), pitch=-PI / 2):  # the mattress, seen only in the seams of the bedding
+        flat(m, "linen", -0.955, 0.955, -1.055, 1.035, 0, 1, LINEN)
     # Bedding: a sheet over the edge, then the blanket, turned back at the pillows.
     cushion(m, "wool", -0.945, 0.945, -0.52, 1.045, 0.53, 0.622, BLANKET, 0.022, 0.05, (12, 10), ("wool", CREAM), 0.005, [], 0.01, None, 0.0025)
     cushion(m, "linen", -0.94, 0.94, -1.015, -0.44, 0.53, 0.628, LINEN, 0.018, 0.03, (11, 5), None, 0.004, [], 0.01, None, 0.004, 3)

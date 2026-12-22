@@ -13,8 +13,6 @@ const manifest = JSON.parse(readFileSync("public/assets/manifest.json", "utf8"))
 /** Soft parts that may leave the boxes by `by` metres, where assets/HOUSE.md allows it: those between these heights over the model's foot. */
 const SOFT: Record<string, { by: number; from: number; to: number }> = {
   "house/garland-beam": { by: 0.1, from: -1, to: 0.01 },
-  // The rounded corners inside the tub.
-  "house/bath": { by: 0.012, from: 0.13, to: 0.56 },
   "house/pantry-shelves": { by: 0.26, from: 1.9, to: 3 },
   "house/planting-table": { by: 0.16, from: 0.81, to: 2 },
   "house/planting-table-short": { by: 0.16, from: 0.81, to: 2 },
