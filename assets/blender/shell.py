@@ -63,6 +63,27 @@ def clip(rects, area):
     return [r for a in rects for b in area if (r := overlap(a, b))]
 
 
+def cut(rects, area):
+    """clip(), but what is left of one rectangle stays in as few pieces as possible."""
+    out = []
+    for r in rects:
+        q = clip([r], area)
+        joined = True
+        while joined:
+            joined = False
+            for i, a in enumerate(q):
+                for b in q[i + 1:]:
+                    # Side by side with the same height, or on top of each other with the same width.
+                    if any(abs(a[k] - b[k]) < EPS and abs(a[k + 2] - b[k + 2]) < EPS and min(abs(a[3 - k] - b[1 - k]), abs(b[3 - k] - a[1 - k])) < EPS for k in (0, 1)):
+                        q = [c for c in q if c is not a and c is not b] + [(min(a[0], b[0]), min(a[1], b[1]), max(a[2], b[2]), max(a[3], b[3]))]
+                        joined = True
+                        break
+                if joined:
+                    break
+        out += q
+    return out
+
+
 def subtract(rects, holes):
     """`rects` without `holes`, as rectangles again."""
     for h in holes:
@@ -193,7 +214,7 @@ class Surface:
     def tiles(self, area, rects, key, tint, depth=0.006, bevel=0.007, grain="u", loose=True, tilt=0.0, seed=1, joint=None, grime=0.5):
         """Stones or boards with sunk joints over the rectangles `area`. tint: a list to pick from, or f(rect, rng)."""
         area = clip(area, self.mask)
-        self.fields.append(dict(area=area, rects=clip(rects, area), key=key, tint=tint, depth=depth, bevel=bevel, grain=grain, loose=loose, seed=seed, tilt=tilt, joint=joint, grime=grime))
+        self.fields.append(dict(area=area, rects=cut(rects, area), key=key, tint=tint, depth=depth, bevel=bevel, grain=grain, loose=loose, seed=seed, tilt=tilt, joint=joint, grime=grime))
         return self
 
     # ---- geometry

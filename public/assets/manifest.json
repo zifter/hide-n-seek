@@ -323,6 +323,18 @@
     "house/step-stool": {
       "file": "furniture/step-stool.glb",
       "lodDistance": 6
+    },
+    "house/floor-vault": {
+      "file": "room/floor-vault.glb",
+      "lightmap": "room/floor-vault-light.webp"
+    },
+    "house/walls-vault": {
+      "file": "room/walls-vault.glb",
+      "lightmap": "room/walls-vault-light.webp"
+    },
+    "house/stairs-cellar": {
+      "file": "room/stairs-cellar.glb",
+      "lightmap": "room/stairs-cellar-light.webp"
     }
   },
   "materials": {
