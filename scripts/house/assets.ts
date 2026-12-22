@@ -114,7 +114,8 @@ const PROPS = /\/(mug|slipper|cactus|book|jar)$/;
 const map = wholeHouse();
 /** Rooms with their neighbours shut: here stand the locked doors, gates and boards. */
 const shut = houseOf({ id: "shut", rooms: ["living", "hall"], cat: "hall", holes: ["hall", "living"] });
-const manifest = JSON.parse(readFileSync("public/assets/manifest.json", "utf8")).assets as Record<string, unknown>;
+/** The flat's models serve again; the house's own pieces stay listed after they are made, for later repairs. */
+const reuse = (p: { asset: string }) => !p.asset.startsWith("house/");
 const boxesOf = (slot: string) => (slot.includes("/") ? shut.boxes.filter((b) => b.slot === shut.placements.find((p) => p.asset === slot)!.slot) : map.boxes.filter((b) => b.slot === slot));
 const roomOf = (p: Vec3) => map.rooms.find((r) => p[1] >= r.min[1] - 0.05 && p[1] <= r.max[1] && p[0] >= r.min[0] - 0.05 && p[0] <= r.max[0] + 0.05 && p[2] >= r.min[2] - 0.05 && p[2] <= r.max[2] + 0.05)?.id;
 const size = (bs: number[][]) => [0, 1, 2].map((i) => Math.max(...bs.map((b) => b[i + 3]!)) - Math.min(...bs.map((b) => b[i]!)));
@@ -146,7 +147,7 @@ const out: string[] = [
   "- **Budget:** large pieces up to 700 KB, small ones up to 200 KB; aim for 200 KB and 40 KB. An area should stay below 1.5 MB with its shell.",
   "- **Mouse size:** 0.36 m high, 0.32 m wide. It needs 0.42 m of free height and jumps 0.70 m.",
   "- **See it in the game:** `DEV_MAP=house:all npm run dev` (or a variant from `src/shared/maps/house-variants.ts`, for example `house:cellar`), then `/?walk=mouse`; the Boxes button shows the collision.",
-  `- **Frozen** areas do not change without a message to their artist. Room shells (floors, walls, stairs, railings) are frozen for all areas since ${SHELLS_FROZEN}.`,
+  `- **Frozen** areas do not change without a message to their artist. Room shells (floors, walls, stairs, railings) are frozen for all areas since ${SHELLS_FROZEN}. Changed after that, on 2026-12-23: outer walls beside the stair wells reach 0.14 m further, to close a gap between the storeys (walls of the stair hall, pantry, boiler room, vault, landing, library and attic).`,
   "- **Shells:** a round opens some rooms and locks the rest, so every room has its own shell, the same in every round. What changes between rounds are separate pieces: locked doors, boards on mouse holes, lids on floor holes. Its origin is in the Origin column: the middle of the room at floor height for floors, walls, railings, chimneys, chutes and attic-shut, the bottom centre for stairs and cellar-shut.",
   "",
   "## Lids",
@@ -162,7 +163,7 @@ const shapeOf = new Map<string, string>();
 for (const room of ORDER) {
   const list = map.placements.filter((p) => p.class !== "roomkit" && !PROPS.test(p.asset) && roomOf(p.pos) === room);
   out.push(`## ${TITLE[room]}`, "", `${LOOK[room]} ${FROZEN[room] ? `**Furniture frozen ${FROZEN[room]}.**` : "Furniture not frozen yet."}`, "");
-  const fresh = list.filter((p) => !manifest[p.asset]);
+  const fresh = list.filter((p) => !reuse(p));
   if (room === "hall") for (const asset of ["house/door-locked", "house/gate-locked", "house/hole-locked"]) fresh.push({ ...shut.placements.find((p) => p.asset === asset)!, slot: asset });
   if (fresh.length) out.push("| Asset | Size x, y, z (m) | Places: position, yaw | Mouse access |", "| --- | --- | --- | --- |");
   const shapes: string[] = [];
@@ -194,7 +195,7 @@ for (const room of ORDER) {
   const shell = shells.get(`walls-${room}`)!.p.pos;
   const glass = map.windows.filter((w) => area.min[2] === 0 && w.min[0] >= area.min[0] && w.max[0] <= area.max[0] && w.min[1] >= area.min[1] && w.max[1] <= area.max[1]).map((w) => `  x ${n(w.min[0] - shell[0])}..${n(w.max[0] - shell[0])}  y ${n(w.min[1] - shell[1])}..${n(w.max[1] - shell[1])}`);
   if (glass.length) kit.push(`window panes in the south wall (glass; the collision box of the wall goes on behind them)`, ...glass);
-  const reused = [...new Set(list.filter((p) => manifest[p.asset]).map((p) => `\`${p.asset}\``))];
+  const reused = [...new Set(list.filter(reuse).map((p) => `\`${p.asset}\``))];
   const props = [...new Set(map.placements.filter((p) => PROPS.test(p.asset) && roomOf(p.pos) === room).map((p) => p.asset.split("/")[1]))];
   out.push("", `Reused: ${[...reused, `props (${props.join(", ")})`].join(", ")}.`, "", ...(shapes.length ? ["<details><summary>Collision boxes in the piece's own frame</summary>", "", "```", ...shapes, "```", "", "</details>", ""] : []));
   out.push(`### Shell of the ${TITLE[room]!.toLowerCase()}`, "", "| Asset | Size x, y, z (m) | Origin | Notes |", "| --- | --- | --- | --- |", ...rows, "", "<details><summary>Collision boxes of the shell, from its origin</summary>", "", "```", ...kit, "```", "", "</details>", "");

@@ -207,6 +207,22 @@ describe.each(LAYOUTS)("the house, layout %s", (_name, map) => {
     }
   });
 
+  it("shows no gap in the outer walls beside the stair wells", () => {
+    const open = new Set<string>();
+    const { min, max } = map.bounds;
+    for (const storey of [0, 2.88, 5.76]) for (const y of [storey - 0.21, storey - 0.07]) {
+      const solid = map.boxes.filter((b) => b.min[1] < y && b.max[1] > y);
+      for (let x = min[0] + 0.13; x < max[0]; x += 0.25) for (let z = min[2] + 0.13; z < max[2]; z += 0.25) {
+        if (solid.some((b) => b.min[0] <= x && b.max[0] >= x && b.min[2] <= z && b.max[2] >= z)) continue; // in a slab or a wall
+        // Only where one looks through from an open room below into an open one above.
+        if (![y - 0.4, y + 0.4].every((h) => map.rooms.some((r) => r.min[0] <= x && r.max[0] >= x && r.min[1] <= h && r.max[1] >= h && r.min[2] <= z && r.max[2] >= z))) continue;
+        if (!lineOfSight([x, y - 0.4, z], [x, y + 0.4, z], map.boxes)) continue;
+        for (const [dx, dz] of [[30, 0], [-30, 0], [0, 30], [0, -30]] as const) if (lineOfSight([x, y, z], [x + dx, y, z + dz], solid)) open.add(`y ${y.toFixed(2)} x ${Math.floor(x)} z ${Math.floor(z)} to ${dx ? "x" : "z"}${dx + dz > 0 ? "+" : "-"}`);
+      }
+    }
+    expect([...open]).toEqual([]);
+  });
+
   it("a mouse gets from its waypoint into every hiding spot", () => {
     for (const s of map.hidingSpots) {
       const from = at(map, s.near);
