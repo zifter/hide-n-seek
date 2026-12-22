@@ -143,6 +143,14 @@ export const BOT_TUNING = {
   barredMs: 1500,
   /** and a mouse it gave up on is left alone for this long. */
   ignoreMs: 8000,
+  /** It leaves the mouse it chases for another one only when that is nearer by this much (m), */
+  switchBy: 1,
+  /** walks its way around an obstacle until the mouse has moved this far (m), */
+  replanAfter: 0.8,
+  /** and after chasing within `stallRadius` (m) for `stallMs` it searches elsewhere for `calmMs`. */
+  stallRadius: 0.6,
+  stallMs: 3000,
+  calmMs: 5000,
   /** After losing a mouse the cat searches near that place for this long. */
   focusMs: 12_000,
   /** A mouse runs from a cat this close (m) and facing it, whatever the cat does, */

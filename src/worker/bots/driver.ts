@@ -4,10 +4,11 @@
 // while a human is connected; their randomness comes from seeds of the room code, round and bot id.
 import { BOT_LEVEL, BOT_SEARCHES_PER_TICK, BODY, MOVE } from "../../shared/constants";
 import type { Vec3 } from "../../shared/geom";
+import { lineOfSight } from "../../shared/los";
 import { step, stepGhost, type Body } from "../../shared/physics";
 import { hash, type Player, type RoomEngine } from "../engine";
 import { assignSpots, MouseBrain, rng, SeekerBrain, type Brain, type SpotClaims, type Work } from "./brain";
-import { lookable, noticeTimes, pointsOnScreen, Sight, type Seeable } from "./perceive";
+import { EYE, lookable, noticeTimes, pointsOnScreen, Sight, type Seeable } from "./perceive";
 
 interface BotState {
   brain: Brain;
@@ -86,7 +87,8 @@ export class BotDriver {
         visible.push(kind === "cat" ? { ...o, notice: noticeTimes(Math.hypot(o.pos[0] - bot.pos[0], o.pos[2] - bot.pos[2]), lvl.viewRange, moving, points) } : o);
       }
       const seen = st.sight.update(now, visible, lvl.reactionMs);
-      const intent = st.brain.think({ phase: s.phase, now, self: { pos: bot.pos, yaw: bot.yaw, onGround: st.body.onGround }, seen, miceLeft, difficulty: s.settings.difficulty }, st.body, this.work);
+      const taken = kind === "mouse" ? this.takenSpots(e, bot) : [];
+      const intent = st.brain.think({ taken, phase: s.phase, now, self: { pos: bot.pos, yaw: bot.yaw, onGround: st.body.onGround }, seen, miceLeft, difficulty: s.settings.difficulty }, st.body, this.work);
       const dims = bot.role === "seeker" ? BODY.cat : BODY.mouse;
       let body = st.body;
       for (let i = 0; i < steps; i++) body = step(body, { vx: intent.vx, vz: intent.vz, jump: i === 0 && intent.jump }, MOVE.dt, e.map, dims);
@@ -94,6 +96,14 @@ export class BotDriver {
       e.move(bot, body.pos, intent.yaw, !body.onGround, now);
       if (intent.swing) e.startSwing(bot, intent.yaw, now);
     }
+  }
+
+  /** The hiding spots where this mouse bot can see a person's mouse. */
+  private takenSpots(e: RoomEngine, bot: Player): string[] {
+    const eye: Vec3 = [bot.pos[0], bot.pos[1] + EYE.mouse, bot.pos[2]];
+    const range = BOT_LEVEL[e.state.settings.difficulty].viewRange;
+    const people = e.players.filter((p) => !p.bot && !p.left && p.role === "hider" && Math.hypot(p.pos[0] - eye[0], p.pos[2] - eye[2]) <= range && lineOfSight(eye, [p.pos[0], p.pos[1] + EYE.mouse, p.pos[2]], e.map.boxes));
+    return people.length ? e.map.hidingSpots.filter((s) => people.some((p) => Math.hypot(p.pos[0] - s.pos[0], p.pos[1] - s.pos[1], p.pos[2] - s.pos[2]) < 0.6)).map((s) => s.id) : [];
   }
 
   /** A caught bot drifts up above the furniture toward the middle of the map, out of everyone's way. */

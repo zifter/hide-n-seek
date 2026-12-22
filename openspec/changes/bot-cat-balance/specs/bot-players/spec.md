@@ -18,6 +18,14 @@ half of them in the first 30 s of seeking, and a hard one not in the first 15 s.
 - **WHEN** a player hides with four bot mice from a normal cat bot
 - **THEN** the cat is usually still searching half a minute after seeking starts
 
+### Requirement: The cat bot keeps moving
+A seeker bot SHALL NOT go to and fro on one spot between mice it perceives. When a chase gets it
+nowhere for some seconds it SHALL search elsewhere.
+
+#### Scenario: Mice across a table
+- **WHEN** a cat bot sees three still mice across the coffee table
+- **THEN** it walks around the table or goes on searching, and does not stay in one place for 10 s
+
 ## MODIFIED Requirements
 
 ### Requirement: Seeker bot behaviour
@@ -49,6 +57,10 @@ after the seeker has not been perceived for a while.
 #### Scenario: Spread out
 - **WHEN** five mouse bots hide in one round
 - **THEN** no two of them choose the same hiding spot
+
+#### Scenario: A person is already there
+- **WHEN** a mouse bot on its way to its hiding spot sees a person's mouse sitting in it
+- **THEN** it goes to another free spot
 
 #### Scenario: Seeker approaches
 - **WHEN** a mouse bot perceives the seeker closer than its flee distance and running at it

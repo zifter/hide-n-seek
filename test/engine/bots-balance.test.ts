@@ -18,8 +18,18 @@ const free: SpotClaims = { claim: () => undefined, takenBy: () => null };
 const percept = (now: number, body: Body, yaw: number, seen: Observation[], difficulty: Difficulty = "normal"): Percept => ({ phase: "seeking", now, self: { pos: body.pos, yaw, onGround: body.onGround }, seen, miceLeft: 3, difficulty });
 const at = (pos: Vec3): Body => ({ pos: [...pos] as Vec3, vy: 0, onGround: true });
 
+/** The longest the cat stayed within 0.5 m of a place, s. */
+class Dwell {
+  worst = 0;
+  private from: { pos: Vec3; at: number } | null = null;
+  add(pos: Vec3, now: number): void {
+    if (!this.from || Math.hypot(pos[0] - this.from.pos[0], pos[2] - this.from.pos[2]) > 0.5) this.from = { pos: [...pos] as Vec3, at: now };
+    this.worst = Math.max(this.worst, (now - this.from.at) / 1000);
+  }
+}
+
 /** Rounds with an idle human mouse and four bot mice: when each bot mouse was caught, s, or null. */
-function rounds(difficulty: Difficulty, count: number): (number | null)[] {
+function rounds(difficulty: Difficulty, count: number, dwells: number[] = []): (number | null)[] {
   const out: (number | null)[] = [];
   for (let r = 0; r < count; r++) {
     const code = `B${String.fromCharCode(65 + r)}${String.fromCharCode(70 + r)}C`;
@@ -27,12 +37,15 @@ function rounds(difficulty: Difficulty, count: number): (number | null)[] {
     const e = new RoomEngine(RoomEngine.create(code, "ticket", T0, FLAT, { role: "mouse", bots: 5, difficulty }).state, FLAT, { botsEnabled: true, random: () => `tok${++n}` });
     const me = join(e, "c1", "Me", 1, T0, { ticket: "ticket" });
     const d = new BotDriver();
+    const dwell = new Dwell();
     for (let now = T0; now < T0 + 300_000; now += 50) {
       e.advance(now);
       if (e.state.phase === "results") break;
       d.tick(e, now);
+      if (e.state.phase === "seeking") dwell.add(e.seeker()!.pos, now);
       e.out = [];
     }
+    dwells.push(dwell.worst);
     for (const l of e.state.results!.lines) if (l.role === "hider" && l.id !== me) out.push(l.caughtAt === null ? null : l.caughtAt / 1000);
   }
   return out;
@@ -42,15 +55,48 @@ describe("the bot cat as an opponent", () => {
   it("gives a round time to be played, and each difficulty is harder than the one before", { timeout: 30_000 }, () => {
     const share = (xs: (number | null)[]) => xs.filter((x) => x !== null).length / xs.length;
     const median = (xs: (number | null)[]) => xs.map((x) => x ?? Infinity).sort((a, b) => a - b)[xs.length >> 1]!;
-    const [easy, normal, hard] = (["easy", "normal", "hard"] as const).map((d) => rounds(d, 12)) as [(number | null)[], (number | null)[], (number | null)[]];
+    const early = (xs: (number | null)[], s: number) => xs.filter((x) => x !== null && x <= s).length / xs.length;
+    const dwells: number[] = [];
+    const [easy, normal, hard] = (["easy", "normal", "hard"] as const).map((d) => rounds(d, 12, dwells)) as [(number | null)[], (number | null)[], (number | null)[]];
     console.log(`bot mice caught: easy ${share(easy).toFixed(2)}, normal ${share(normal).toFixed(2)} (median ${median(normal).toFixed(0)} s), hard ${share(hard).toFixed(2)} (median ${median(hard).toFixed(0)} s)`);
     expect(share(easy)).toBeGreaterThan(0.15);
     expect(share(easy)).toBeLessThan(0.65);
     expect(share(normal)).toBeGreaterThan(share(easy));
     expect(share(normal)).toBeLessThan(0.95);
-    expect(median(normal)).toBeGreaterThan(30);
+    expect(early(normal, 30)).toBeLessThan(0.5);
     expect(share(hard)).toBeGreaterThan(share(normal));
-    expect(median(hard)).toBeGreaterThan(15);
+    expect(early(hard, 15)).toBeLessThan(0.5);
+    // Nor does it shuffle on one spot: a look around and a few swings are the longest it stays.
+    expect(Math.max(...dwells)).toBeLessThan(10);
+  });
+
+  it("does not go to and fro at the coffee table between mice it sees across it", () => {
+    const people: Vec3[] = [[2, 0, 4.5], [1.6, 0, 4.5], [0.34, 0, 4.26]];
+    // A solo room and one with three people sitting still, where it once stayed for 13 s and 46 s.
+    for (const [code, friends, difficulty] of [["BALC", false, "hard"], ["BAMD", true, "hard"], ["BAID", true, "easy"]] as const) {
+      let n = 0;
+      const e = new RoomEngine(RoomEngine.create(code, "ticket", T0, FLAT, friends ? null : { role: "mouse", bots: 5, difficulty }).state, FLAT, { botsEnabled: true, random: () => `tok${++n}` });
+      const me = join(e, "c1", "Me", 1, T0, { ticket: "ticket" })!;
+      if (friends) {
+        join(e, "c2", "A", 2);
+        join(e, "c3", "B", 3);
+        e.message(me, { t: "settings", bots: 5, difficulty, botsSeek: true }, T0);
+        for (const p of e.players) if (!p.bot) p.seeks = 1;
+        e.startRound(T0);
+      }
+      expect(e.seeker()!.bot).toBe(true);
+      const d = new BotDriver();
+      const dwell = new Dwell();
+      for (let now = T0; now < T0 + 300_000; now += 50) {
+        e.advance(now);
+        if (e.state.phase === "results") break;
+        if (friends && e.state.phase === "seeking") e.players.filter((p) => !p.bot && p.role === "hider").forEach((p, i) => (p.pos = [...people[i]!] as Vec3));
+        d.tick(e, now);
+        e.out = [];
+        if (e.state.phase === "seeking") dwell.add(e.seeker()!.pos, now);
+      }
+      expect(dwell.worst, code).toBeLessThan(10);
+    }
   });
 
   it("looks at every hiding spot on its floor from where a mouse there is in its view", () => {
@@ -152,6 +198,30 @@ describe("a bot mouse keeps its nerve", () => {
     const running = ranAt(MOVE.catSpeed * BOT_LEVEL.normal.chaseSpeed)!;
     expect(walking).toBeLessThan(1.6);
     expect(running).toBeGreaterThan(2);
+  });
+
+  it("sits still too when a person's cat walks up, whose place comes every 100 ms", () => {
+    const home = spot("under-kitchen-table");
+    const b = new MouseBrain(FLAT, home, "m1", free, rng(2));
+    const body = at(home.pos);
+    let ran = Infinity;
+    for (let now = 0; now < 2400 && ran === Infinity; now += 50) {
+      const d = 4 - 1.6 * (Math.floor(now / 100) / 10);
+      const i = b.think(percept(now, body, 0, [{ kind: "cat", pos: [10.8, 0, 2.5 + d], yaw: Math.PI, track: 1 }]), body);
+      if (Math.hypot(i.vx, i.vz) > 0.1) ran = d;
+    }
+    expect(ran).toBeLessThan(1.6);
+  });
+
+  it("goes to another spot when it sees a person sitting in its own", () => {
+    const home = spot("under-kitchen-table");
+    const claimed: string[] = [];
+    const b = new MouseBrain(FLAT, home, "m1", { claim: (_, s) => void claimed.push(s), takenBy: () => null }, rng(2));
+    const body = at(FLAT.mouseSpawns[0]!);
+    // It waits its own moment first.
+    for (let now = 0; now < 2600; now += 50) b.think({ ...percept(now, body, 0, []), phase: "hiding", taken: [home.id] }, body);
+    expect(claimed).toHaveLength(2);
+    expect(claimed[1]).not.toBe(home.id);
   });
 
   it("keeps its plan when the room's searches for this tick are used up", () => {

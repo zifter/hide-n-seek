@@ -158,8 +158,12 @@ export class SeekerBrain implements Brain {
   private focus: { pos: Vec3; until: number } | null = null;
   /** Tracks the cat gave up on until a time. */
   private ignore = new Map<number, number>();
-  private chase: { track: number; since: number; seenAt: number; inReachSince: number | null; barredSince: number | null; plannedAt: number } | null = null;
+  private chase: { track: number; since: number; seenAt: number; inReachSince: number | null; barredSince: number | null; plannedAt: number; plannedFor: Vec3 } | null = null;
   private swung: { yaw: number; at: number } | null = null;
+  /** Chasing without getting anywhere, whichever mouse it is after: from where, for how long, ms. */
+  private stall: { pos: Vec3; ms: number; at: number } | null = null;
+  /** After such a chase it searches elsewhere until this time, whatever it sees. */
+  private calmUntil = 0;
   private readonly sway: number;
 
   constructor(
@@ -181,7 +185,11 @@ export class SeekerBrain implements Brain {
       this.swung = null;
     }
     for (const [track, until] of this.ignore) if (until <= p.now) this.ignore.delete(track);
-    const mouse = nearest(p.seen.filter((o) => o.kind === "mouse" && !this.ignore.has(o.track)), body.pos);
+    const mice = p.now < this.calmUntil ? [] : p.seen.filter((o) => o.kind === "mouse" && !this.ignore.has(o.track));
+    const near = nearest(mice, body.pos);
+    // It stays after the mouse it chases unless another one is clearly nearer.
+    const same = mice.find((o) => o.track === this.chase?.track);
+    const mouse = near && same && flat(same.pos, body.pos) - flat(near.pos, body.pos) < BOT_TUNING.switchBy ? same : near;
     if (mouse) return this.pursue(p, body, mouse.pos, mouse.track, work);
     // A mouse that dropped below its view right at its feet is still there for a moment.
     const c = this.chase;
@@ -198,7 +206,7 @@ export class SeekerBrain implements Brain {
       // A mouse that was out of view for a moment is the same chase: its patience runs on.
       const same = this.chase && now - this.chase.seenAt < 1500;
       this.path = null;
-      this.chase = { track, since: same ? this.chase!.since : now, seenAt: now, inReachSince: null, barredSince: null, plannedAt: 0 };
+      this.chase = { track, since: same ? this.chase!.since : now, seenAt: now, inReachSince: null, barredSince: null, plannedAt: 0, plannedFor: mouse };
     }
     const c = this.chase;
     if (inView) {
@@ -216,7 +224,17 @@ export class SeekerBrain implements Brain {
       const err = ((this.random() * 2 - 1) * lvl.aimErrorDeg * Math.PI) / 180;
       this.swung = { yaw: want + err, at: now };
       c.inReachSince = null;
+      this.stall = null;
       return { ...STILL, yaw: want + err, swing: true };
+    }
+    if (this.stalled(body.pos, now)) {
+      this.calmUntil = now + BOT_TUNING.calmMs;
+      this.stall = null;
+      this.chase = null;
+      this.lastSeen = null;
+      this.focus = null;
+      this.path = null;
+      return { ...STILL, yaw: p.self.yaw };
     }
     if ((c.barredSince !== null && now - c.barredSince > BOT_TUNING.barredMs) || now - c.since > lvl.patienceMs) {
       this.ignore.set(track, now + BOT_TUNING.ignoreMs);
@@ -231,17 +249,29 @@ export class SeekerBrain implements Brain {
     if (catchable && d <= BOT_TUNING.standOff) return { ...STILL, yaw };
     const stop = Math.max(0, d - BOT_TUNING.standOff);
     const to: Vec3 = [body.pos[0] + Math.sin(want) * stop, body.pos[1], body.pos[2] + Math.cos(want) * stop];
-    if (d <= BOT_TUNING.standOff || clearWalk(this.map, "cat", body.pos, to)) {
+    // A way around something is walked to its end, or until the mouse has moved on: turning back to
+    // the mouse as soon as the line looks clear leads into the same corner again.
+    const detour = this.path && !this.path.done && !this.path.stuck && flat(c.plannedFor, mouse) < BOT_TUNING.replanAfter;
+    if (d <= BOT_TUNING.standOff || (!detour && clearWalk(this.map, "cat", body.pos, to))) {
       this.path = null;
       const input = steer(body, mouse, speed);
       return { ...input, yaw, swing: false };
     }
-    if ((!this.path || this.path.done || this.path.stuck || now - c.plannedAt > 700) && work.search()) {
+    if (!detour && (!this.path || this.path.done || this.path.stuck || now - c.plannedAt > 700) && work.search()) {
       this.path = planTo(this.map, "cat", body.pos, catViewPoint(this.map, mouse), null, now);
       c.plannedAt = now;
+      c.plannedFor = mouse;
     }
     const input = this.path && !this.path.done ? this.path.next(body, now, speed) : { vx: 0, vz: 0, jump: false };
     return { ...input, yaw, swing: false };
+  }
+
+  /** Whether the cat has been chasing on one spot for too long; only the time it chases counts. */
+  private stalled(pos: Vec3, now: number): boolean {
+    if (!this.stall || flat(this.stall.pos, pos) > BOT_TUNING.stallRadius) this.stall = { pos: [...pos] as Vec3, ms: 0, at: now };
+    this.stall.ms += Math.min(100, now - this.stall.at);
+    this.stall.at = now;
+    return this.stall.ms > BOT_TUNING.stallMs;
   }
 
   private search(p: Percept, body: Body, work: Work): Intent {
@@ -330,6 +360,9 @@ export interface SpotClaims {
 /** A fleeing mouse looks again whether its way is still good this often. */
 const RETHINK_MS = 700;
 
+/** A mouse tells how fast the cat comes nearer from this much watching. */
+const CLOSING_MS = 400;
+
 /**
  * A mouse bot. During hiding it goes to the spot the driver gave it (each mouse a different one),
  * after a moment of its own. While seeking it stays still, even with the cat walking by, until the
@@ -345,7 +378,7 @@ export class MouseBrain implements Brain {
   /** Start waypoints whose first leg got stuck, skipped on the next tries. */
   private avoid = new Set<string>();
   /** The cat's distance a moment ago, to tell an approach from a cat walking by. */
-  private catWas: { d: number; at: number } | null = null;
+  private catWas: { d: number; at: number }[] = [];
   private readonly delayMs: number;
   private startedAt: number | null = null;
 
@@ -367,7 +400,8 @@ export class MouseBrain implements Brain {
     if (p.phase === "hiding" && p.now - this.startedAt < this.delayMs) return { ...STILL, yaw };
     const cat = p.phase === "seeking" ? p.seen.find((o) => o.kind === "cat") : undefined;
     if (cat && this.threatened(p, body, cat.pos, cat.yaw) && p.now - this.fledAt > RETHINK_MS) this.flee(p, body, cat.pos, work);
-    if (!cat) this.catWas = null;
+    if (!cat) this.catWas = [];
+    if (p.phase === "hiding" && p.taken?.includes(this.spot.id) && this.at !== this.spot) this.goElsewhere(p, body);
     if (!this.path && !arrived(body, this.spot.pos)) {
       if (!work.search()) return { ...STILL, yaw };
       this.path = planTo(this.map, "mouse", body.pos, this.spot.near, this.spot.pos, p.now, this.at?.near ?? null, this.avoid);
@@ -396,14 +430,27 @@ export class MouseBrain implements Brain {
     return { ...input, yaw: moving ? Math.atan2(input.vx, input.vz) : yaw, swing: false };
   }
 
+  /** Somebody is already in its spot: it goes to the nearest one that is free. */
+  private goElsewhere(p: Percept, body: Body): void {
+    const free = this.map.hidingSpots.filter((s) => !p.taken?.includes(s.id) && !this.claims.takenBy(s.id));
+    const s = nearest(free, body.pos);
+    if (!s) return;
+    this.spot = s;
+    this.claims.claim(this.id, s.id);
+    this.path = null;
+    this.avoid.clear();
+  }
+
   /** Whether the cat is coming for this mouse, as far as the mouse can tell from looking at it. */
   private threatened(p: Percept, body: Body, cat: Vec3, catYaw: number): boolean {
     const d = Math.hypot(cat[0] - body.pos[0], cat[2] - body.pos[2]);
-    const was = this.catWas;
-    const closing = was ? ((was.d - d) * 1000) / Math.max(1, p.now - was.at) : 0;
-    if (!was || p.now - was.at >= 250) this.catWas = { d, at: p.now };
+    // Its speed over a whole window: a person's cat moves in steps of 100 ms.
+    this.catWas.push({ d, at: p.now });
+    while (this.catWas[1] && p.now - this.catWas[1].at >= CLOSING_MS) this.catWas.shift();
+    const was = this.catWas[0]!;
+    const closing = p.now - was.at >= CLOSING_MS ? ((was.d - d) * 1000) / (p.now - was.at) : 0;
     // On the way to a new spot it only turns back when it would run into the cat.
-    if (this.fleeing) return d < BOT_TUNING.tooClose && !!was && d < was.d;
+    if (this.fleeing) return d < BOT_TUNING.tooClose && d < was.d;
     const facing = Math.abs(angleDiff(catYaw, yawTo(cat[0], cat[2], body.pos[0], body.pos[2]))) < 0.6;
     if (!facing) return d < 0.8;
     return d < BOT_TUNING.tooClose || (d < BOT_LEVEL[p.difficulty].fleeDistance && closing > BOT_TUNING.chargeSpeed);
@@ -429,7 +476,7 @@ export class MouseBrain implements Brain {
     for (const s of this.map.hidingSpots) {
       if (s.id === this.spot.id) continue;
       const owner = this.claims.takenBy(s.id);
-      if (owner && owner !== this.id) continue;
+      if ((owner && owner !== this.id) || p.taken?.includes(s.id)) continue;
       if (Math.hypot(s.pos[0] - cat[0], s.pos[2] - cat[2]) < flee) continue;
       const way = routes.dist.get(s.near);
       if (way === undefined) continue;
@@ -464,6 +511,11 @@ export function assignSpots(map: MapDef, count: number, difficulty: keyof typeof
 
 function nearest<T extends { pos: Vec3 }>(xs: T[], from: Vec3): T | undefined {
   return xs.sort((a, b) => dist2(a.pos, from) - dist2(b.pos, from))[0];
+}
+
+/** Distance over the floor. */
+function flat(a: Vec3, b: Vec3): number {
+  return Math.hypot(a[0] - b[0], a[2] - b[2]);
 }
 
 function dist2(a: Vec3, b: Vec3): number {

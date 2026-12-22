@@ -22,6 +22,8 @@ export interface Percept {
   /** Mice left in play (the HUD counter everyone sees). */
   miceLeft: number;
   difficulty: Difficulty;
+  /** Hiding spots where a mouse bot can see another mouse, a person's, sitting. */
+  taken?: string[];
 }
 
 export interface Intent {
