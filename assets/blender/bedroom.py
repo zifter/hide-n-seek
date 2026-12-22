@@ -1,0 +1,192 @@
+"""Furniture of the bedroom: moonlight, deep blue, the four-poster.
+
+    blender -b --factory-startup --python-exit-code 1 -P assets/blender/bedroom.py -- [four-poster ...]
+
+Sizes and collision boxes: assets/HOUSE.md.
+"""
+import math
+import os
+import sys
+
+import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import kit  # noqa: E402
+from joinery import cushion, flat, knob, leg, mould, panelled, pillow, slab  # noqa: E402
+
+PI, TAU = math.pi, 2 * math.pi
+NIGHT, NIGHT_FIELD, INK = 0x34507E, 0x43639A, 0x22365A
+BLANKET, CREAM, LINEN, OAK = 0x3A5A94, 0xEADFC8, 0xE9EDF2, 0xB98F5E
+
+
+def star(m, key, x, y, r, z=0.0, tint=None, points=5):
+    """A raised star on a front facing +z."""
+    a = np.arange(points * 2) * PI / points + PI / 2
+    q = np.stack([x + np.cos(a) * np.where(np.arange(points * 2) % 2, r * 0.45, r), y + np.sin(a) * np.where(np.arange(points * 2) % 2, r * 0.45, r), np.full(points * 2, z)], -1)
+    P = np.concatenate([q, [[x, y, z + r * 0.12]]])
+    k = np.arange(points * 2)
+    m.add(key, P, np.stack([k, (k + 1) % (points * 2), np.full(points * 2, points * 2)], 1), P[:, :2], (0, 0, 1), tint)
+
+
+def crescent(m, key, x, y, r, z=0.0, tint=None, d=0.002):
+    """A flat crescent moon facing +z."""
+    n = 7 if m.low else 15
+    t = np.linspace(-1, 1, n)
+    a = t * 2.2 + PI
+    outer = np.stack([x + np.cos(a) * r, y + np.sin(a) * r], -1)
+    b = t * 1.88 + PI
+    k = r * math.sin(2.2) / math.sin(1.88)
+    inner = np.stack([outer[0, 0] - math.cos(1.88 + PI) * k + np.cos(b) * k, y + np.sin(b) * k], -1)
+    P = np.stack([np.c_[outer, np.full(n, z + d)], np.c_[inner, np.full(n, z + d)]])
+    m.grid(key, P, (0, 0, 1), P[..., :2], tint, (0, 0, 1))
+
+
+def four_poster(low):
+    """The landmark. A made bed with a flat blanket, and a sky of brass stars under the canopy."""
+    m = kit.Mesh(low)
+    X, Z = 0.96, 1.06
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            leg(m, "paint", sx * X, sz * Z, 0.42, 0.08, NIGHT, "brass")
+            m.box("paint", (sx * X, 0.515, sz * Z), (0.078, 0.19, 0.078), 0.004, 1, NIGHT, "-y")
+            h = 1.49
+            prof = [(0, 0.030), (0.02, 0.036), (0.04, 0.026), (0.06, 0.034), (0.10, 0.037), (0.42, 0.026), (0.45, 0.034), (0.48, 0.036), (0.51, 0.026), (0.55, 0.033), (1.2, 0.024), (1.24, 0.035), (1.27, 0.024), (h, 0.036)]
+            if low:
+                prof = [prof[i] for i in (0, 4, 5, 7, 9, 10, 13)]
+            m.lathe("paint", (sx * X, 0.61, sz * Z), prof, 10, 1, NIGHT, grain_up=True)
+    # Rails between the posts, and the boards one sees from below.
+    for sx in (-1, 1):
+        m.box("paint", (sx * 0.97, 0.475, 0), (0.036, 0.108, 2.04), 0.006, 2, NIGHT)
+    m.box("paint", (0, 0.475, 1.07), (1.84, 0.108, 0.036), 0.006, 0, NIGHT)
+    with m.at((0, 0.426, 0), pitch=PI / 2):
+        flat(m, "paint", -0.955, 0.955, -1.07, 1.055, 0, 1, INK)
+    # Bedding: a sheet over the edge, then the blanket, turned back at the pillows.
+    cushion(m, "wool", -0.945, 0.945, -0.52, 1.045, 0.53, 0.622, BLANKET, 0.022, 0.05, (12, 10), ("wool", CREAM), 0.005, [], 0.01, None, 0.0025)
+    cushion(m, "linen", -0.94, 0.94, -1.015, -0.44, 0.53, 0.628, LINEN, 0.018, 0.03, (11, 5), None, 0.004, [], 0.01, None, 0.004, 3)
+    for s in (-1, 1):
+        pillow(m, "linen", (s * 0.45, 0.688, -0.80), (0.345, 0.071, 0.195), 0xF2F0EA, 0.5, (10, 6), seed=5 + s, ripple=0.05)
+    # Head board with a moon between stars.
+    with m.at((0, 0.6, -1.028)):
+        panelled(m, "paint", 1.84, 0.62, [(-0.86, -0.42, 0.07, 0.56), (-0.38, 0.38, 0.07, 0.56), (0.42, 0.86, 0.07, 0.56)], NIGHT, NIGHT_FIELD, 0.012, raised=False)
+        crescent(m, "brass", 0.02, 0.34, 0.12, -0.011)
+        for x, y, r in ((0.17, 0.42, 0.026), (-0.2, 0.27, 0.02), (0.64, 0.38, 0.03), (-0.64, 0.38, 0.03), (0.73, 0.27, 0.018), (-0.54, 0.26, 0.018)):
+            star(m, "brass", x, y, r, -0.0115)
+    with m.at((0, 0.45, -1.092), yaw=PI):
+        flat(m, "paint", -0.94, 0.94, 0, 0.77, 0, 0, NIGHT)
+    m.box("paint", (0, 1.232, -1.06), (1.86, 0.036, 0.078), 0.008, 0, NIGHT)
+    # Canopy.
+    slab(m, "paint", -1, 1, -1.1, 1.1, 2.1, 2.16, NIGHT, 0.012, False)
+    with m.at((0, 2.1, 0), pitch=PI / 2):
+        flat(m, "paint", -1, 1, -1.1, 1.1, 0, 1, INK)
+        r = np.random.default_rng(12)
+        for i in range(9 if low else 20):
+            x, y = r.uniform(-0.82, 0.82), r.uniform(-0.95, 0.95)
+            if math.hypot(x - 0.3, y + 0.35) > 0.27:
+                star(m, "brass", x, y, r.uniform(0.018, 0.04), 0.0008)
+        crescent(m, "brass", 0.3, -0.35, 0.17, 0)
+    mould(m, "paint", -1, 1, -1.1, 1.1, [(0, 2.118), (0.006, 2.126), (0, 2.134)], 0xC9A34E)
+    return m
+
+
+def nightstand(low):
+    m = kit.Mesh(low)
+    x, z, y0, y1 = 0.225, 0.183, 0.06, 0.52
+    with m.at((0, y0, z)):
+        panelled(m, "paint", 2 * x, y1 - y0, [(-0.19, 0.19, 0.035, 0.27), (-0.19, 0.19, 0.30, 0.425)], NIGHT, NIGHT_FIELD, 0.011)
+        knob(m, "brass", 0, 0.3625, -0.004, 0.013, 0.02)
+        knob(m, "brass", 0.15, 0.16, -0.004, 0.011, 0.018)
+        crescent(m, "brass", 0.005, 0.155, 0.045, -0.0035)
+    for s in (-1, 1):
+        with m.at((s * x, y0, 0), yaw=s * PI / 2):
+            panelled(m, "paint", 2 * z, y1 - y0, [(-0.145, 0.145, 0.035, 0.425)], NIGHT, NIGHT_FIELD, 0.011)
+    with m.at((0, y0, -z), yaw=PI):
+        flat(m, "paint", -x, x, 0, y1 - y0, 0, 1, NIGHT)
+    mould(m, "paint", -x, x, -z, z, [(0.012, 0), (0.012, 0.04), (0.007, 0.052), (0, y0)], INK)
+    slab(m, "oak", -0.24, 0.24, -0.2, 0.2, y1, 0.55, OAK, 0.01)
+    return m
+
+
+def bed_chest(low):
+    """The step up to the bed, with a firm flat pad."""
+    m = kit.Mesh(low)
+    x, z, y0, y1 = 0.58, 0.2, 0.05, 0.3
+    for s in (-1, 1):
+        with m.at((0, y0, s * z), yaw=0 if s > 0 else PI):
+            panelled(m, "paint", 2 * x, y1 - y0, [(-0.545 + i * 0.37, -0.195 + i * 0.37, 0.035, 0.215) for i in range(3)], NIGHT, NIGHT_FIELD, 0.011)
+            star(m, "brass", 0, 0.125, 0.035, -0.0035)
+        with m.at((s * x, y0, 0), yaw=s * PI / 2):
+            panelled(m, "paint", 2 * z, y1 - y0, [(-0.16, 0.16, 0.035, 0.215)], NIGHT, NIGHT_FIELD, 0.011)
+    mould(m, "paint", -x, x, -z, z, [(0.014, 0), (0.014, 0.032), (0.008, 0.044), (0, y0)], INK)
+    slab(m, "paint", -0.6, 0.6, -0.22, 0.22, y1, 0.322, NIGHT, 0.006)
+    cushion(m, "wool", -0.588, 0.588, -0.208, 0.208, 0.322, 0.362, BLANKET, 0.012, 0.03, (16, 8), ("wool", CREAM), 0.004)
+    return m
+
+
+def screen(low):
+    """Three leaves of linen in painted frames; the phases of the moon in brass."""
+    m = kit.Mesh(low)
+    H, T = 1.5, 0.04
+
+    def leaf(w, moons):
+        """A leaf in the xy plane around x 0, seen from both sides."""
+        for s in (-1, 1):
+            m.box("paint", (s * (w / 2 - 0.024), H / 2, 0), (0.048, H, T), 0.005, 1, NIGHT)
+        for y0, y1 in ((0.0, 0.11), (0.98, 1.03), (H - 0.06, H)):
+            m.box("paint", (0, (y0 + y1) / 2, 0), (w - 0.096, y1 - y0, T - 0.004), 0.004, 0, NIGHT, "-x+x")
+        for s in (-1, 1):
+            with m.at((0, 0, 0), yaw=0 if s > 0 else PI):
+                n = max(2, round(w * 4))
+                for i in range(n):  # stretched cloth, a little hollow
+                    a, b = (-w / 2 + 0.046 + (w - 0.092) * (i + k) / n for k in (0, 1))
+                    for y0, y1 in ((0.108, 0.982), (1.028, H - 0.058)):
+                        flat(m, "linen", a, b, y0, y1, 0.006, 1, 0xDDE4EE if i % 2 else 0xD2DBE9)
+                for x, y, r, kind in moons:
+                    if kind == 0:
+                        m.lathe("brass", (x, y, 0.006), [(0, r), (0.003, r * 0.95), (0.004, r * 0.6), (0.004, 0)], 24, 2)
+                    else:
+                        with m.at((x, y, 0.006), yaw=0 if kind > 0 else 0, roll=0 if kind > 0 else PI):
+                            crescent(m, "brass", 0, 0, r)
+
+    with m.at((-0.28, 0, -0.18)):
+        leaf(1.16, [(-0.4, 1.235, 0.07, 1), (-0.2, 1.235, 0.08, 1), (0, 1.235, 0.09, 0), (0.2, 1.235, 0.08, -1), (0.4, 1.235, 0.07, -1)])
+    for x in (-0.88, 0.32):
+        with m.at((x, 0, 0.1), yaw=PI / 2):
+            leaf(0.6, [(0, 1.235, 0.085, 0)])
+    for x in (-0.857, 0.297):  # hinges in the inner corners
+        for y in (0.25, 1.2):
+            m.lathe("brass", (x, y, -0.157), [(0, 0.006), (0.09, 0.006)], 8, 1)
+    return m
+
+
+def vanity(low):
+    m = kit.Mesh(low)
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            leg(m, "paint", sx * 0.57, sz * 0.22, 0.712, 0.058, NIGHT, "brass")
+    slab(m, "paint", -0.6, 0.6, -0.25, 0.25, 0.71, 0.748, NIGHT, 0.004)
+    slab(m, "oak", -0.592, 0.592, -0.242, 0.242, 0.748, 0.76, OAK, 0.005, False)
+    for x in (-0.3, 0, 0.3):
+        with m.at((x, 0.729, 0.25)):
+            star(m, "brass", 0, 0, 0.014, 0.0005)
+    mould(m, "paint", -0.6, 0.6, -0.25, 0.25, [(0, 0.712), (0.003, 0.713), (0.003, 0.717), (0, 0.718)], INK)
+    return m
+
+
+def pouf(low):
+    m = kit.Mesh(low)
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            m.lathe("brass", (sx * 0.13, 0, sz * 0.13), [(0, 0), (0, 0.014), (0.03, 0.02), (0.062, 0.02)], 10, 1)
+    with m.at((0, 0.06, 0), pitch=PI / 2):
+        flat(m, "wool", -0.14, 0.14, -0.14, 0.14, 0, 0, INK)
+    cushion(m, "wool", -0.195, 0.195, -0.195, 0.195, 0.06, 0.24, BLANKET, 0.001, 0.1, (10, 10), ("wool", CREAM), 0.005)
+    cushion(m, "wool", -0.193, 0.193, -0.193, 0.193, 0.241, 0.422, BLANKET, 0.02, 0.1, (10, 10), ("wool", CREAM), 0.005, [(0, 0)], 0.012, ("wool", CREAM))
+    return m
+
+
+MODELS = {"four-poster": four_poster, "nightstand": nightstand, "bed-chest": bed_chest, "screen": screen, "vanity": vanity, "pouf": pouf}
+
+if __name__ == "__main__":
+    asked = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    for name in asked or MODELS:
+        kit.export("furniture/" + name, {name: MODELS[name]}, reach=0.03 if name == "screen" else 0.2)
