@@ -122,14 +122,14 @@ export function furniture(m: Kit, id: string) {
     }
     if (id === "chair") {
       for (const s of sides)
-        box(sea, s * 0.205, 0.682, -0.205, 0.04, 0.535, 0.04, 0.01);
-      box(oak, 0, 0.876, -0.205, 0.444, 0.146, 0.04, 0.015);
+        box(sea, s * 0.205, 0.705, -0.205, 0.04, 0.49, 0.04, 0.01);
+      box(oak, 0, 0.876, -0.205, 0.37, 0.146, 0.036, 0.015);
       for (let i = -2; i <= 2; i++)
         box(sea, i * 0.072, 0.633, -0.205, 0.024, 0.344, 0.022, 0.008);
     } else if (id === "stool") {
       for (const s of sides) {
-        box(t, 0, 0.23, s * 0.155, 0.31, 0.024, 0.024, 0.005);
-        box(t, s * 0.155, 0.23, 0, 0.024, 0.024, 0.31, 0.005);
+        box(t, 0, 0.23, s * 0.155, 0.26, 0.024, 0.024, 0.005);
+        box(t, s * 0.155, 0.23, 0, 0.024, 0.024, 0.26, 0.005);
       }
     } else if (lo) {
       for (const s of sides)
@@ -191,14 +191,14 @@ export function furniture(m: Kit, id: string) {
     for (const s of sides)
       box(walnut, s * (w / 2 - 0.023), h / 2, 0, 0.046, h, d, 0.01);
     for (let i = 0; i <= rows; i++)
-      box(oak, 0, i * step + 0.03, 0, w, 0.06, d, 0.009);
+      box(oak, 0, i * step + 0.03, 0, w - 0.092, 0.06, d, 0.009);
     if (books) {
       for (let j = 0; j < rows; j++) {
         const sign = j % 2 ? 1 : -1;
-        box(walnut, 0, 0.06 + (j + 0.5) * step, 0, 0.036, step, 0.47);
+        box(walnut, 0, 0.03 + (j + 0.5) * step, 0, 0.036, step - 0.06, 0.47);
         for (let k = 0; k < (lo ? 8 : 4); k++) {
           const bw = lo ? 0.084 : 0.165,
-            x = sign * (0.09 + k * bw),
+            x = sign * ((lo ? 0.09 : 0.11) + k * bw),
             bh = 0.21 + 0.022 * ((j * 7 + k * 3) % 5);
           box(
             [coral, cream, sea, gold, slate, clay][(j + k) % 6],
@@ -306,7 +306,7 @@ export function furniture(m: Kit, id: string) {
               x,
               cy + s * (ph / 2 - 0.11),
               d / 2 - 0.025,
-              0.422,
+              0.388,
               0.018,
               0.019,
               0.005,
@@ -328,7 +328,7 @@ export function furniture(m: Kit, id: string) {
       }
     }
   } else if (id === "fridge") {
-    box(cream, 0, 0.905, -0.078, 0.8, 1.79, 0.544, 0.046);
+    box(cream, 0, 0.902, -0.078, 0.8, 1.784, 0.544, 0.046);
     for (const [y, h] of [
       [0.622, 1.19],
       [1.511, 0.578],

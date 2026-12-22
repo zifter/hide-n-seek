@@ -21,6 +21,86 @@ function webpSize(data) {
   }
 }
 
+// Pairs of same-facing triangles compete in the depth buffer. Opposing
+// faces inside a joint and triangles sharing just an edge are harmless.
+function checkFaces(doc, bin, mesh) {
+  const sub = (a, b) => a.map((v, i) => v - b[i]);
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const cross = ([x, y, z], [u, v, w]) => [
+    y * w - z * v,
+    z * u - x * w,
+    x * v - y * u,
+  ];
+  const eps = 1e-6;
+  function separate(a, b) {
+    return a.points.some((v, i) => {
+      const axis = cross(a.normal, sub(a.points[(i + 1) % 3], v));
+      return b.points.every(
+        (p) => dot(axis, sub(p, v)) <= eps * Math.hypot(...axis),
+      );
+    });
+  }
+  function stream(id, type, width, Type) {
+    const a = doc.accessors[id],
+      v = doc.bufferViews[a.bufferView];
+    assert.equal(a.componentType, type);
+    const stride =
+      (v.byteStride ?? width * Type.BYTES_PER_ELEMENT) / Type.BYTES_PER_ELEMENT;
+    const values = new Type(
+      bin.buffer,
+      bin.byteOffset + (v.byteOffset ?? 0) + (a.byteOffset ?? 0),
+      (a.count - 1) * stride + width,
+    );
+    return Array.from({ length: a.count }, (_, i) =>
+      Array.from(values.subarray(i * stride, i * stride + width)),
+    );
+  }
+  const triangles = [];
+  for (const p of mesh.primitives) {
+    const pos = stream(p.attributes.POSITION, 5126, 3, Float32Array);
+    const indices = stream(p.indices, 5123, 1, Uint16Array).flat();
+    for (let i = 0; i < indices.length; i += 3) {
+      const points = indices.slice(i, i + 3).map((k) => pos[k]);
+      const [a, b, c] = points,
+        n = cross(sub(b, a), sub(c, a)),
+        length = Math.hypot(...n);
+      if (!length) continue;
+      triangles.push({
+        points,
+        normal: n.map((v) => v / length),
+        min: a.map((x, j) => Math.min(x, b[j], c[j])),
+        max: a.map((x, j) => Math.max(x, b[j], c[j])),
+      });
+    }
+  }
+  triangles.sort((a, b) => a.min[0] - b.min[0]);
+  for (let i = 0; i < triangles.length; i++) {
+    const a = triangles[i];
+    for (let j = i + 1; j < triangles.length; j++) {
+      const b = triangles[j];
+      if (b.min[0] > a.max[0] + eps) break;
+      if (
+        a.min[1] > b.max[1] + eps ||
+        b.min[1] > a.max[1] + eps ||
+        a.min[2] > b.max[2] + eps ||
+        b.min[2] > a.max[2] + eps
+      )
+        continue;
+      if (dot(a.normal, b.normal) < 0.9999999) continue;
+      if (
+        b.points.some((v) => Math.abs(dot(a.normal, sub(v, a.points[0]))) > eps)
+      )
+        continue;
+      assert(
+        separate(a, b) || separate(b, a),
+        mesh.name +
+          " overlapping coplanar faces near " +
+          a.min.map((v) => v.toFixed(4)).join(", "),
+      );
+    }
+  }
+}
+
 export function check(bytes, kind, id, hasReference = existsSync) {
   const budget = budgets[kind];
   assert(budget, "Unknown asset class");
@@ -36,6 +116,7 @@ export function check(bytes, kind, id, hasReference = existsSync) {
   const character = kind === "character";
   const counts = budget.triangles.map(() => 0);
   for (const mesh of doc.meshes) {
+    if (kind === "furniture" || kind === "prop") checkFaces(doc, bin, mesh);
     const level = Number(mesh.name.match(/_LOD(\d+)$/)?.[1]);
     assert(level < counts.length, "Unexpected LOD " + mesh.name);
     for (const p of mesh.primitives) {
