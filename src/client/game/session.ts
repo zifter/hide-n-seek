@@ -5,7 +5,7 @@ import { Matrix, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { MOVE, NET, PALETTE } from "../../shared/constants";
 import type { Vec3 } from "../../shared/geom";
 import type { ClientMsg, JoinError, PlayerView, Role, RoomView, ServerMsg } from "../../shared/protocol";
-import { emptyInput, type InputSource } from "../input/input";
+import { emptyInput, requestLock, type InputSource } from "../input/input";
 import type { TouchInput } from "../input/touch";
 import { ServerClock } from "../net/clock";
 import { RoomSocket, type ConnState, type JoinInfo } from "../net/socket";
@@ -92,8 +92,29 @@ export class GameSession {
   private wasBlocked = false;
   private obs: unknown;
   private onKey = (e: KeyboardEvent) => {
-    // Only the top layer takes Escape: an open settings sheet closes itself.
-    if (e.code === "Escape" && this.inRound() && !this.ctx.overlayOpen()) this.togglePause();
+    // Only the top layer takes Escape: an open settings sheet closes itself. An Escape that the
+    // browser also used to release pointer lock has already opened the pause sheet.
+    if (e.code !== "Escape" || !this.inRound() || this.ctx.overlayOpen()) return;
+    if (performance.now() - this.pausedByUnlockAt < 400) return;
+    if (this.pauseRoot.hidden) this.togglePause();
+    else this.resume();
+  };
+  private pausedByUnlockAt = -Infinity;
+  private lockedAt = -Infinity;
+  /**
+   * While the game view holds the pointer, the browser itself takes Esc to release it and the page
+   * may not see the key: losing the lock in a round opens the pause sheet (spec player-controls).
+   */
+  private onLockChange = () => {
+    if (document.pointerLockElement) {
+      this.lockedAt = performance.now();
+      return;
+    }
+    // A lock the browser takes back at once (an embedded or unfocused view) is not the player's Esc.
+    if (performance.now() - this.lockedAt < 300) return;
+    if (!this.inRound() || !this.pauseRoot.hidden || this.ctx.overlayOpen() || this.ctx.touch) return;
+    this.pausedByUnlockAt = performance.now();
+    this.togglePause();
   };
 
   constructor(
@@ -105,6 +126,7 @@ export class GameSession {
     this.socket = new RoomSocket(code, join, (m) => this.onMessage(m), (s) => this.onConn(s));
     this.obs = ctx.stage.scene.onBeforeRenderObservable.add(() => this.frame());
     window.addEventListener("keydown", this.onKey);
+    document.addEventListener("pointerlockchange", this.onLockChange);
     if (ctx.touchControls) ctx.touchControls.onPause = () => this.inRound() && this.togglePause();
   }
 
@@ -112,6 +134,7 @@ export class GameSession {
     this.socket.close();
     this.ctx.stage.scene.onBeforeRenderObservable.remove(this.obs as never);
     window.removeEventListener("keydown", this.onKey);
+    document.removeEventListener("pointerlockchange", this.onLockChange);
     this.releasePointer();
     this.stopPause?.();
     this.stopResults?.();
@@ -426,13 +449,20 @@ export class GameSession {
   private refreshPause(): void {
     this.stopPause?.();
     this.stopPause = renderPause(this.pauseRoot, {
-      resume: () => this.closePause(),
+      resume: () => this.resume(),
       settings: () => this.ctx.openSettings(),
       leave: () => this.ctx.leave(),
       secondsLeft: () => (this.room?.deadline ? this.clock.secondsTo(this.room.deadline) : null),
       role: () => this.myRole(),
       touch: this.ctx.touch,
     });
+  }
+
+  /** The player resumes (the button or Esc): the game view takes the pointer back on desktop. */
+  private resume(): void {
+    this.closePause();
+    const canvas = this.ctx.stage.engine.getRenderingCanvas();
+    if (!this.ctx.touch && canvas && this.inRound()) requestLock(canvas);
   }
 
   private closePause(): void {
