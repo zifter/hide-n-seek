@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DISGUISE, NET, ROUND } from "../../src/shared/constants";
-import { emptyInput } from "../../src/client/input/input";
+import { DesktopInput, emptyInput } from "../../src/client/input/input";
 import { loadSettings } from "../../src/client/settings";
 import { setLang, t } from "../../src/client/ui/i18n";
 import { renderPause } from "../../src/client/ui/screens/pause";
@@ -63,7 +63,7 @@ describe("a disguise in a session (spec hider-disguise)", () => {
     e.message(e.state.hostId!, { t: "start" }, T0);
     const me = e.players.find((p) => (role === "seeker" ? p.role === "seeker" : p.role === "hider"))!;
     const friend = e.players.find((p) => p.role === "hider" && p !== me)!;
-    h = startSession({ input: { read: () => ({ ...emptyInput(), ...press }), reset: () => undefined, dispose: () => undefined } });
+    h = startSession({ input: { read: () => ({ ...emptyInput(), ...press }), dropPresses: () => undefined, reset: () => undefined, dispose: () => undefined } });
     void ids;
     // This client is `me`, who has been here since the lobby.
     h.receive({ t: "welcome", you: me.id, token: "x", now: T0, room: e.view(), states: [] } as never);
@@ -282,7 +282,7 @@ describe("the first solo round can be played", () => {
       const e = newRoom({ role, bots: 2, difficulty: "normal" });
       const me = join(e, "c1", "Me", 1, T0, { ticket: "ticket" })!;
       const input = { ...emptyInput(), moveZ: 1, action: true };
-      h = startSession({ input: { read: () => ({ ...input }), reset: () => undefined, dispose: () => undefined } as never });
+      h = startSession({ input: { read: () => ({ ...input }), dropPresses: () => undefined, reset: () => undefined, dispose: () => undefined } as never });
       Object.defineProperty(h.scene.getEngine(), "getDeltaTime", { value: () => 50 });
       h.deliver(e, "c1");
       const sent = (kind: string) => h!.socket.sent.filter((m) => m.t === kind);
@@ -381,6 +381,11 @@ describe("the own catch", () => {
     expect(localRole()).toBe("mouse");
     run(400);
     expect(h!.scene.animationsEnabled).toBe(true);
+    // Nothing to press meanwhile: no key hints, no mask.
+    const hud = h!.session["hud"].el;
+    expect(hud.hidden).toBe(false);
+    expect(hud.querySelector(".act")).toBeNull();
+    expect(hud.textContent).not.toContain("WASD");
     // The mouse stands where it was drawn, the camera looks at it from beside.
     const me = h!.scene.getTransformNodeByName("me")!;
     expect([me.position.x, me.position.z]).toEqual([mouse.pos[0], mouse.pos[2]]);
@@ -461,12 +466,25 @@ describe("the own catch", () => {
   it("with reduced motion the last catch shows no ghost view before the results", () => {
     setReduceMotion("on");
     const roles: unknown[] = [];
-    chase(1, null, -1, () => roles.push(localRole()));
+    const huds: boolean[] = [];
+    chase(1, null, -1, () => (roles.push(localRole()), huds.push(!!h!.session["hud"].el.hidden)));
     // A frame after each message of the server: the catch, the caught mouse's new role, the results.
     expect(roles.length).toBeGreaterThan(2);
+    expect(huds.at(-1)).toBe(true);
     expect(roles).toContain("mouse");
     expect(roles).not.toContain("ghost");
     expect(h!.socket.sent.filter((m) => m.t === "move" && m.air)).toEqual([]);
+  });
+
+  it("after the last catch the timer and the counter are gone at once", () => {
+    const huds: boolean[] = [];
+    let caught = false;
+    chase(1, null, -1, () => {
+      caught ||= !!h!.session["moment"];
+      if (caught) huds.push(!!h!.session["hud"].el.hidden);
+    });
+    expect(huds.length).toBeGreaterThan(1);
+    expect(huds).not.toContain(false);
   });
 
   it("leaving during the last freeze leaves no line behind", () => {
@@ -507,6 +525,8 @@ describe("the own catch", () => {
       expect(results(), `${t} ms`).toBe(false);
     }
     expect(ghost).toBe(false);
+    // The round is over: no counter of it stays.
+    expect(h!.session["hud"].el.hidden).toBe(true);
     expect(document.querySelector('[data-moment="round-end"]')).not.toBeNull();
     run(160);
     expect(results()).toBe(true);
@@ -563,6 +583,74 @@ describe("coming back into another round", () => {
     welcome();
     expect(h.session["pauseRoot"].hidden).toBe(true);
     expect(sessionStorage.getItem("nooks:revealed")).toBe("ABCD:2");
+  });
+});
+
+describe("seeking starts", () => {
+  /** This client with the real keyboard and mouse in the hiding phase, as `role`; `go` starts seeking. */
+  const hiding = (role: "hider" | "seeker") => {
+    const e = newRoom();
+    const a = join(e, "c1", "Me", 1, T0, { ticket: "ticket" })!;
+    join(e, "c2", "Friend", 2);
+    e.message(a, { t: "start" }, T0);
+    const me = e.players.find((p) => p.role === role)!;
+    const canvas = document.createElement("canvas");
+    h = startSession({ input: new DesktopInput(canvas) });
+    h.receive({ t: "welcome", you: me.id, token: "t", now: T0, room: e.view(), states: [] });
+    h.receive({ t: "correct", pos: me.pos, yaw: 0 });
+    const frame = (ms = 1000 / 60) => {
+      h!.scene.getEngine().getDeltaTime = () => ms;
+      h!.frame();
+    };
+    const go = () => {
+      e.advance(T0 + ROUND.hidingMs);
+      h!.receive({ t: "room", now: T0 + ROUND.hidingMs, room: e.view() });
+    };
+    return { canvas, frame, go };
+  };
+  const key = (code: string) => window.dispatchEvent(new KeyboardEvent("keydown", { code }));
+
+  it("a jump that waits for the next step is dropped", () => {
+    const { frame, go } = hiding("hider");
+    frame();
+    key("Space");
+    // On a fast screen a frame may come without a step of the movement.
+    frame(1000 / 240);
+    go();
+    for (let i = 0; i < 8; i++) frame(1000 / 120);
+    expect(h!.session["local"]!.body.onGround).toBe(true);
+  });
+
+  it("a click begun before Go does not swing when the button comes up", () => {
+    const { canvas, frame, go } = hiding("seeker");
+    document.dispatchEvent(new Event("pointerlockerror"));
+    frame();
+    key("KeyW");
+    canvas.dispatchEvent(new PointerEvent("pointerdown", { pointerId: 1, button: 0, pointerType: "mouse", bubbles: true, cancelable: true }));
+    frame();
+    go();
+    window.dispatchEvent(new PointerEvent("pointerup", { pointerId: 1, button: 0, pointerType: "mouse" }));
+    for (let i = 0; i < 4; i++) frame();
+    expect(h!.socket.sent.filter((m) => m.t === "swing")).toEqual([]);
+    expect(h!.session["local"]!.speed).toBeGreaterThan(1);
+    // The next click swings.
+    canvas.dispatchEvent(new PointerEvent("pointerdown", { pointerId: 1, button: 0, pointerType: "mouse", bubbles: true, cancelable: true }));
+    window.dispatchEvent(new PointerEvent("pointerup", { pointerId: 1, button: 0, pointerType: "mouse" }));
+    frame();
+    expect(h!.socket.sent.filter((m) => m.t === "swing")).toHaveLength(1);
+  });
+
+  it("a mouse on the run runs on, and a jump pressed before is dropped", () => {
+    const { frame, go } = hiding("hider");
+    key("KeyW");
+    for (let i = 0; i < 20; i++) frame();
+    const local = h!.session["local"]!;
+    expect(local.speed).toBeGreaterThan(2.9);
+    key("Space");
+    go();
+    for (let i = 0; i < 4; i++) frame();
+    expect(local.speed).toBeGreaterThan(2.9);
+    expect(local.body.onGround).toBe(true);
   });
 });
 

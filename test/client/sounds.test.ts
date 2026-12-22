@@ -120,4 +120,21 @@ describe("the catch puff", () => {
     fx.dispose();
     expect(scene.meshes).toHaveLength(0);
   });
+
+  it("opens around a caught mouse and leaves it to see, but covers a change of shape", () => {
+    const scene = new Scene(new NullEngine());
+    const fx = createEffects(scene);
+    for (const cover of [false, true]) {
+      fx.poof([0, 0, 0], Color3.Red(), cover);
+      let nearest = 9;
+      for (let ms = 0; ms < POOF_MS - 20; ms += 20) {
+        for (const m of scene.meshes) if (m.isEnabled() && m.material!.name === "fx-dust" && m.scaling.x > 0.01) nearest = Math.min(nearest, Math.hypot(m.position.x, m.position.z) - m.scaling.x);
+        fx.update(0.02);
+      }
+      fx.clear();
+      if (cover) expect(nearest).toBeLessThan(0.02);
+      else expect(nearest).toBeGreaterThan(0.08);
+    }
+    fx.dispose();
+  });
 });

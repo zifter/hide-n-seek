@@ -69,6 +69,11 @@ export class LocalPlayer {
     this.ledges = { before: 0, last: 0, drawn: 0 };
   }
 
+  /** Forgets a jump that was pressed and has not begun. */
+  dropJump(): void {
+    this.jumpWait = 0;
+  }
+
   setRole(role: LocalRole): void {
     this.role = role;
     this.body = { ...this.body, vy: 0 };
