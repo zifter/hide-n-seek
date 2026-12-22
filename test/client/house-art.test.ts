@@ -34,9 +34,10 @@ describe("house art", () => {
         const boxes = map.boxes.filter((b) => b.slot === p.slot);
         const soft = SOFT[p.asset];
         const tol = TOL + (soft?.by ?? 0);
-        // A room shell has one level and shows only the faces inside its room.
+        // A room shell has one level and shows only the faces inside its room, so it may end a wall or a floor short of the boxes.
         const shell = p.class === "roomkit" && entry.file.startsWith("room/");
         for (const level of shell ? ["_LOD0"] : ["_LOD0", "_LOD1"]) {
+          const short = shell ? 0.4 : tol;
           const lo = [Infinity, Infinity, Infinity];
           const hi = [-Infinity, -Infinity, -Infinity];
           for (const m of meshes) {
@@ -51,10 +52,9 @@ describe("house art", () => {
               if (!boxes.some((b) => q.every((c, k) => c >= b.min[k]! - own && c <= b.max[k]! + own))) expect.fail(`${m.name} vertex ${q} is outside its boxes`);
             }
           }
-          expect(lo[0], level).toBeLessThan(Infinity);
-          for (let k = 0; k < (shell ? 0 : 3); k++) {
-            expect(Math.abs(lo[k]! - Math.min(...boxes.map((b) => b.min[k]!))), `${level} min ${"xyz"[k]}`).toBeLessThanOrEqual(tol);
-            expect(Math.abs(hi[k]! - Math.max(...boxes.map((b) => b.max[k]!))), `${level} max ${"xyz"[k]}`).toBeLessThanOrEqual(tol);
+          for (let k = 0; k < 3; k++) {
+            expect(Math.abs(lo[k]! - Math.min(...boxes.map((b) => b.min[k]!))), `${level} min ${"xyz"[k]}`).toBeLessThanOrEqual(short);
+            expect(Math.abs(hi[k]! - Math.max(...boxes.map((b) => b.max[k]!))), `${level} max ${"xyz"[k]}`).toBeLessThanOrEqual(short);
           }
         }
         scene.dispose();
