@@ -188,9 +188,9 @@ export const MESSAGE_RATE_LIMIT = 30;
  * seeing the cat before it dares to fetch cheese.
  */
 export const BOT_LEVEL = {
-  easy: { reactionMs: 520, viewRange: 7.5, aimErrorDeg: 58, fleeDistance: 2.5, memory: 5, swingRange: 1.3, searchSpeed: 0.6, chaseSpeed: 0.8, lookMs: 1200, swingDelayMs: 480, missPauseMs: 1100, patienceMs: 7_000, wobbleNotice: 0.15, tailNotice: 0.05, maskChance: 0.4, maskNerve: 1.6, cheeseCalmMs: 25_000 },
-  normal: { reactionMs: 480, viewRange: 8, aimErrorDeg: 65, fleeDistance: 3.5, memory: 6, swingRange: 1.5, searchSpeed: 0.55, chaseSpeed: 0.8, lookMs: 1100, swingDelayMs: 450, missPauseMs: 1000, patienceMs: 5_500, wobbleNotice: 0.35, tailNotice: 0.15, maskChance: 0.7, maskNerve: 1.0, cheeseCalmMs: 15_000 },
-  hard: { reactionMs: 370, viewRange: 12, aimErrorDeg: 52, fleeDistance: 4.5, memory: 9, swingRange: 1.6, searchSpeed: 0.6, chaseSpeed: 0.84, lookMs: 800, swingDelayMs: 350, missPauseMs: 900, patienceMs: 6_500, wobbleNotice: 0.6, tailNotice: 0.35, maskChance: 0.9, maskNerve: 0.7, cheeseCalmMs: 8_000 },
+  easy: { reactionMs: 460, viewRange: 8, aimErrorDeg: 58, fleeDistance: 2.5, memory: 6, swingRange: 1.3, searchSpeed: 0.6, chaseSpeed: 0.8, lookMs: 1200, swingDelayMs: 450, missPauseMs: 1100, patienceMs: 7_000, wobbleNotice: 0.15, tailNotice: 0.05, maskChance: 0.4, maskNerve: 1.6, cheeseCalmMs: 25_000 },
+  normal: { reactionMs: 450, viewRange: 8, aimErrorDeg: 58, fleeDistance: 3.5, memory: 6, swingRange: 1.5, searchSpeed: 0.55, chaseSpeed: 0.8, lookMs: 1100, swingDelayMs: 450, missPauseMs: 1000, patienceMs: 5_500, wobbleNotice: 0.35, tailNotice: 0.15, maskChance: 0.7, maskNerve: 1.0, cheeseCalmMs: 15_000 },
+  hard: { reactionMs: 430, viewRange: 12, aimErrorDeg: 56, fleeDistance: 4.5, memory: 9, swingRange: 1.6, searchSpeed: 0.53, chaseSpeed: 0.84, lookMs: 800, swingDelayMs: 350, missPauseMs: 900, patienceMs: 6_500, wobbleNotice: 0.6, tailNotice: 0.35, maskChance: 0.9, maskNerve: 0.7, cheeseCalmMs: 13_000 },
 } as const;
 
 /** The rest of the bots' tuning, the same for every difficulty. */
