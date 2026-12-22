@@ -20,6 +20,11 @@ describe("Квартира kit", () => {
       const entry = manifest.assets[p.asset];
       expect(entry, p.asset).toBeDefined();
       files.add(entry!.file);
+      const lightmap = (entry as {lightmap?: string}).lightmap;
+      if (lightmap) {
+        expect(statSync(`public/assets/${lightmap}`).size).toBeLessThanOrEqual(150000);
+        files.add(lightmap);
+      }
     }
     const bytes = [...files].reduce((n, f) => n + statSync(`public/assets/${f}`).size, 0);
     // The client bundle has its own 2 MB cap (scripts/client-size.ts).

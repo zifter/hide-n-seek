@@ -115,8 +115,99 @@ export function check(bytes, kind, id, hasReference = existsSync) {
   return counts.join("/") + " triangles, " + bytes.length + " bytes";
 }
 
+async function checkLightmap(bytes, file) {
+  // The locked worker toolchain includes sharp. Decode the shipped WebP, since
+  // lossy YUV conversion can push dark channels below the source multiplier.
+  const { default: sharp } = await import("sharp");
+  const { data, info } = await sharp(file)
+    .removeAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  assert(
+    info.width <= 1024 &&
+      info.height <= 1024 &&
+      readFileSync(file).length <= 150000,
+    file,
+  );
+  const min = data.reduce((a, b) => Math.min(a, b), 255);
+  const multiplier = 2 * ((min / 255 + 0.055) / 1.055) ** 2.4;
+  assert(multiplier >= 0.35, file + " decoded minimum " + multiplier);
+
+  const end = 20 + bytes.readUInt32LE(12);
+  const doc = JSON.parse(bytes.toString("utf8", 20, end));
+  const read = (id) => {
+    const a = doc.accessors[id],
+      v = doc.bufferViews[a.bufferView];
+    assert.equal(a.componentType, 5123);
+    return new Uint16Array(
+      bytes.buffer,
+      bytes.byteOffset + end + 8 + (v.byteOffset ?? 0) + (a.byteOffset ?? 0),
+      a.count * (a.type === "SCALAR" ? 1 : 2),
+    );
+  };
+  // UVs are unsigned 16-bit integers. Touching edges are legal. For each
+  // counterclockwise triangle, a separating edge rules out interior overlap.
+  const active = [],
+    triangles = [];
+  for (const mesh of doc.meshes)
+    for (const p of mesh.primitives) {
+      const uv = read(p.attributes.TEXCOORD_1),
+        indices = read(p.indices);
+      for (let i = 0; i < indices.length; i += 3) {
+        const t = Array.from(indices.subarray(i, i + 3), (k) => [
+          uv[2 * k],
+          uv[2 * k + 1],
+        ]);
+        const area = cross(...t);
+        assert(area !== 0, file + " collapsed UV2 triangle " + i / 3);
+        if (area < 0) t.reverse();
+        const xs = t.map((q) => q[0]),
+          ys = t.map((q) => q[1]);
+        triangles.push({
+          t,
+          x: Math.min(...xs),
+          right: Math.max(...xs),
+          y: Math.min(...ys),
+          top: Math.max(...ys),
+        });
+      }
+    }
+  function cross(a, b, c) {
+    return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+  }
+  function separate(a, b) {
+    return a.some((q, i) => b.every((v) => cross(q, a[(i + 1) % 3], v) <= 0));
+  }
+  for (const a of triangles.sort((a, b) => a.x - b.x)) {
+    for (let i = active.length - 1; i >= 0; i--) {
+      const b = active[i];
+      if (b.right <= a.x) {
+        active.splice(i, 1);
+        continue;
+      }
+      if (b.top <= a.y || a.top <= b.y) continue;
+      assert(
+        separate(a.t, b.t) || separate(b.t, a.t),
+        file + " overlapping UV2 triangles",
+      );
+    }
+    active.push(a);
+  }
+  console.log(file, "decoded minimum", multiplier.toFixed(3));
+}
+
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const root = "public/assets";
+  const manifest = JSON.parse(
+    readFileSync(join(root, "manifest.json"), "utf8"),
+  );
+  for (const entry of Object.values(manifest.assets)) {
+    if (entry.lightmap)
+      await checkLightmap(
+        readFileSync(join(root, entry.file)),
+        join(root, entry.lightmap),
+      );
+  }
   const files = readdirSync(root, { recursive: true }).filter((f) =>
     f.endsWith(".glb"),
   );

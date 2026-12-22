@@ -8,6 +8,8 @@ The workbench uses the placement and collision arrays from [map PR #34 at 3a2030
 
 ## Reproduce
 
+See [Blender sources and bake commands](blender/README.md) for the armchair and room kit. Rebuild them before refreshing their references.
+
 Run these commands from `assets/` with Node 22 or newer.
 
 ```sh

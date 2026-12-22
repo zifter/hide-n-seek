@@ -64,3 +64,68 @@ for (const p of layout.placements)
       }
     }
   });
+
+// Slice both faces of each wall beside the junctions, including outer corners.
+// Project exported triangles onto (distance along wall, height).
+test("plaster reaches every perpendicular wall below and above the doors", () => {
+  const data = read(
+    new URL("../public/assets/room/walls.glb", import.meta.url),
+  );
+  const end = 20 + data.readUInt32LE(12);
+  const doc = JSON.parse(data.toString("utf8", 20, end));
+  const primitive = doc.meshes[0].primitives[0];
+  function stream(i, Type, size) {
+    const a = doc.accessors[i],
+      v = doc.bufferViews[a.bufferView];
+    return new Type(
+      data.buffer,
+      data.byteOffset + end + 8 + (v.byteOffset ?? 0) + (a.byteOffset ?? 0),
+      a.count * size,
+    );
+  }
+  const pos = stream(primitive.attributes.POSITION, Float32Array, 3);
+  const idx = stream(primitive.indices, Uint16Array, 1);
+  const vertices = Array.from(idx, (i) => [
+    7 + pos[i * 3],
+    pos[i * 3 + 1],
+    5 - pos[i * 3 + 2],
+  ]);
+  const walls = layout.boxes.filter(
+    (b) => b.slot === "walls" && b.min[1] === 0,
+  );
+  for (const wall of walls) {
+    const axis = wall.max[0] - wall.min[0] > wall.max[2] - wall.min[2] ? 0 : 2;
+    const cross = 2 - axis;
+    for (const point of [wall.min, wall.max]) {
+      if (
+        !walls.some(
+          (b) =>
+            b !== wall &&
+            point[axis] >= b.min[axis] &&
+            point[axis] <= b.max[axis] &&
+            point[cross] >= b.min[cross] &&
+            point[cross] <= b.max[cross],
+        )
+      )
+        continue;
+      const at = point[axis] + (point === wall.min ? 0.001 : -0.001);
+      for (const plane of [wall.min[cross], wall.max[cross]]) {
+        for (const y of [1.15, 2.25]) {
+          const side = (a, b) =>
+            (b[axis] - a[axis]) * (y - a[1]) - (b[1] - a[1]) * (at - a[axis]);
+          let covered = false;
+          for (let i = 0; i < vertices.length; i += 3) {
+            const tri = vertices.slice(i, i + 3);
+            if (tri.some((v) => Math.abs(v[cross] - plane) > 1e-5)) continue;
+            const signs = tri.map((v, j) => side(v, tri[(j + 1) % 3]));
+            if (Math.min(...signs) >= 0 || Math.max(...signs) <= 0) {
+              covered = true;
+              break;
+            }
+          }
+          expect(covered, JSON.stringify({ axis, at, y, plane })).toBe(true);
+        }
+      }
+    }
+  }
+});
