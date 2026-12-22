@@ -1,9 +1,13 @@
-// Sound cues and haptics (redesign-game-ui D6, D9). Cues are synthesized with Web Audio (no files),
-// each under 700 ms; the audio context starts on the first user gesture. Haptics use the Vibration
-// API where it exists, on by default, controlled only by their own setting, at most one pattern
-// per 250 ms. Neither carries information that is not also shown on screen.
+// Sounds and haptics (redesign-game-ui D6, D9). Every sound is synthesized with Web Audio (no
+// files), each under 700 ms; the audio context starts on the first user gesture. Interface cues play
+// as they are; world sounds (steps, squeaks, the net) are placed by the caller with a loudness and a
+// side. Haptics use the Vibration API where it exists, on by default, controlled only by their own
+// setting, at most one pattern per 250 ms.
 
-export type Cue = "tap" | "toggle" | "tick" | "go" | "catch" | "caught" | "cheese" | "delivered" | "replay" | "applause" | "win" | "lose";
+export type Cue =
+  | "tap" | "toggle" | "tick" | "go" | "catch" | "caught" | "cheese" | "delivered" | "replay" | "applause" | "win" | "lose"
+  // World sounds.
+  | "stepMouse" | "stepCat" | "jump" | "land" | "swing" | "squeak" | "poof";
 
 /** Vibration patterns in ms (D6). */
 export const HAPTICS: Partial<Record<Cue, number | number[]>> = {
@@ -22,22 +26,42 @@ interface Tone {
   ms: number;
   gain: number;
   delay?: number;
+  /** Time to full loudness, ms (10 by default; soft sounds swell). */
+  attack?: number;
+  /** A filter sweeping between two frequencies (Hz): shapes noise into cloth, air or a footstep. */
+  filter?: { type: BiquadFilterType; from: number; to: number; q?: number };
+}
+
+/** Where and how loud a sound is played. */
+export interface CueAt {
+  /** Loudness factor, 1 by default. */
+  gain?: number;
+  /** -1 left … 1 right. */
+  pan?: number;
+  /** Pitch factor (small variations keep repeated sounds alive). */
+  pitch?: number;
 }
 
 /** The cue sheet: short envelopes, all under 700 ms. */
 export const CUES: Record<Cue, Tone[]> = {
   tap: [{ type: "square", from: 880, to: 660, ms: 40, gain: 0.08 }],
   toggle: [{ type: "triangle", from: 520, to: 780, ms: 70, gain: 0.1 }],
-  tick: [{ type: "square", from: 1200, to: 1200, ms: 50, gain: 0.08 }],
+  tick: [{ type: "triangle", from: 1180, to: 1120, ms: 70, gain: 0.16, attack: 2 }],
   go: [
-    { type: "sawtooth", from: 440, to: 880, ms: 180, gain: 0.12 },
-    { type: "square", from: 880, to: 880, ms: 160, gain: 0.1, delay: 180 },
+    { type: "triangle", from: 392, to: 392, ms: 150, gain: 0.16 },
+    { type: "triangle", from: 587, to: 587, ms: 320, gain: 0.18, delay: 140 },
+    { type: "sine", from: 1174, to: 1174, ms: 320, gain: 0.05, delay: 140 },
   ],
+  // The net drops over a mouse: a soft thump, then the cords settling.
   catch: [
-    { type: "sawtooth", from: 160, to: 120, ms: 260, gain: 0.16 },
-    { type: "noise", from: 0, to: 0, ms: 420, gain: 0.08, delay: 120 },
+    { type: "sine", from: 190, to: 62, ms: 190, gain: 0.4, attack: 3 },
+    { type: "noise", from: 0, to: 0, ms: 150, gain: 0.22, attack: 3, filter: { type: "bandpass", from: 1400, to: 500, q: 0.8 } },
+    { type: "noise", from: 0, to: 0, ms: 320, gain: 0.07, delay: 110, filter: { type: "highpass", from: 2400, to: 4200 } },
   ],
-  caught: [{ type: "square", from: 300, to: 90, ms: 380, gain: 0.14 }],
+  caught: [
+    { type: "triangle", from: 520, to: 392, ms: 170, gain: 0.18 },
+    { type: "triangle", from: 392, to: 262, ms: 360, gain: 0.18, delay: 150 },
+  ],
   cheese: [{ type: "triangle", from: 660, to: 990, ms: 120, gain: 0.1 }],
   delivered: [
     { type: "sine", from: 1320, to: 1320, ms: 160, gain: 0.14 },
@@ -46,11 +70,38 @@ export const CUES: Record<Cue, Tone[]> = {
   replay: [{ type: "noise", from: 0, to: 0, ms: 260, gain: 0.06 }],
   applause: [{ type: "noise", from: 0, to: 0, ms: 650, gain: 0.08 }],
   win: [
-    { type: "square", from: 523, to: 523, ms: 120, gain: 0.1 },
-    { type: "square", from: 659, to: 659, ms: 120, gain: 0.1, delay: 130 },
-    { type: "square", from: 784, to: 784, ms: 280, gain: 0.12, delay: 260 },
+    { type: "triangle", from: 523, to: 523, ms: 150, gain: 0.16 },
+    { type: "triangle", from: 659, to: 659, ms: 150, gain: 0.16, delay: 120 },
+    { type: "triangle", from: 784, to: 784, ms: 380, gain: 0.18, delay: 240 },
+    { type: "sine", from: 1568, to: 1568, ms: 380, gain: 0.05, delay: 240 },
   ],
-  lose: [{ type: "sawtooth", from: 330, to: 150, ms: 620, gain: 0.12 }],
+  lose: [
+    { type: "triangle", from: 392, to: 392, ms: 170, gain: 0.15 },
+    { type: "triangle", from: 330, to: 330, ms: 170, gain: 0.15, delay: 150 },
+    { type: "triangle", from: 262, to: 247, ms: 380, gain: 0.16, delay: 300 },
+  ],
+  // Tiny claws on a wooden floor.
+  stepMouse: [{ type: "noise", from: 0, to: 0, ms: 34, gain: 0.5, attack: 2, filter: { type: "bandpass", from: 2900, to: 1700, q: 1.6 } }],
+  // A soft paw: mostly weight, a little fur on wood.
+  stepCat: [
+    { type: "sine", from: 118, to: 58, ms: 85, gain: 0.34, attack: 4 },
+    { type: "noise", from: 0, to: 0, ms: 60, gain: 0.3, attack: 4, filter: { type: "lowpass", from: 900, to: 300 } },
+  ],
+  jump: [{ type: "noise", from: 0, to: 0, ms: 110, gain: 0.3, attack: 20, filter: { type: "bandpass", from: 500, to: 1500, q: 1 } }],
+  land: [
+    { type: "sine", from: 150, to: 70, ms: 80, gain: 0.2, attack: 3 },
+    { type: "noise", from: 0, to: 0, ms: 60, gain: 0.25, attack: 2, filter: { type: "lowpass", from: 1600, to: 500 } },
+  ],
+  // The net through the air: the sweep follows the wind-up (NET.windUpMs).
+  swing: [
+    { type: "noise", from: 0, to: 0, ms: 140, gain: 0.05, attack: 90, filter: { type: "bandpass", from: 300, to: 700, q: 1 } },
+    { type: "noise", from: 0, to: 0, ms: 250, gain: 0.34, delay: 150, attack: 90, filter: { type: "bandpass", from: 650, to: 2300, q: 1.1 } },
+  ],
+  squeak: [
+    { type: "sine", from: 1900, to: 2900, ms: 70, gain: 0.16, attack: 6 },
+    { type: "sine", from: 2700, to: 1700, ms: 150, gain: 0.18, delay: 75, attack: 8 },
+  ],
+  poof: [{ type: "noise", from: 0, to: 0, ms: 280, gain: 0.3, attack: 25, filter: { type: "lowpass", from: 1800, to: 300 } }],
 };
 
 export interface FeedbackSettings {
@@ -59,11 +110,23 @@ export interface FeedbackSettings {
   haptics: boolean;
 }
 
-type Ctx = Pick<AudioContext, "currentTime" | "destination" | "createOscillator" | "createGain" | "createBuffer" | "createBufferSource" | "sampleRate" | "resume" | "state">;
+type Ctx = Pick<AudioContext, "currentTime" | "destination" | "createOscillator" | "createGain" | "createBuffer" | "createBufferSource" | "createBiquadFilter" | "createDynamicsCompressor" | "createStereoPanner" | "sampleRate" | "resume" | "state">;
+
+/** Sounds playing at once at most: more world sounds than this are dropped, interface cues never. */
+const MAX_VOICES = 24;
+/** Fade to silence after a sound's own length, s. */
+const TAIL_S = 0.02;
+/** Level of the whole mix ahead of the limiter. */
+const MASTER = 2;
 
 export class Feedback {
   private ctx: Ctx | null = null;
   private lastVibrate = -1e9;
+  /** Everything goes through one limiter, so a crowd of sounds never clips. */
+  private out: AudioNode | null = null;
+  private world: AudioNode | null = null;
+  private noise: AudioBuffer | null = null;
+  private voices = 0;
 
   constructor(
     private readonly settings: () => FeedbackSettings,
@@ -82,45 +145,108 @@ export class Feedback {
     return this.vibrate !== null;
   }
 
-  cue(name: Cue): void {
+  cue(name: Cue, at: CueAt = {}): void {
     const s = this.settings();
     const pattern = HAPTICS[name];
     if (pattern !== undefined && s.haptics && this.vibrate && this.now() - this.lastVibrate >= 250) {
       this.lastVibrate = this.now();
       this.vibrate(pattern);
     }
-    if (s.muted || s.volume <= 0 || !this.ctx) return;
+    const loud = s.volume * (at.gain ?? 1);
+    if (s.muted || loud <= 0.001 || !this.ctx || this.ctx.state !== "running") return;
+    if (at.gain !== undefined && this.voices >= MAX_VOICES) return;
     const t0 = this.ctx.currentTime;
-    for (const tone of CUES[name]) this.tone(tone, t0, s.volume);
+    // Sounds of the world go through their own node, so that leaving a room can cut them.
+    let to = at.gain === undefined ? this.output() : this.worldOutput();
+    if (at.pan) {
+      const p = this.ctx.createStereoPanner();
+      p.pan.value = Math.max(-1, Math.min(1, at.pan));
+      p.connect(to);
+      to = p;
+    }
+    for (const tone of CUES[name]) this.tone(tone, t0, loud, at.pitch ?? 1, to);
   }
 
-  private tone(tn: Tone, t0: number, volume: number): void {
+  private output(): AudioNode {
+    if (!this.out) {
+      const c = this.ctx!.createDynamicsCompressor();
+      c.connect(this.ctx!.destination);
+      const g = this.ctx!.createGain();
+      g.gain.value = MASTER;
+      g.connect(c);
+      this.out = g;
+    }
+    return this.out;
+  }
+
+  private worldOutput(): AudioNode {
+    if (!this.world) {
+      this.world = this.ctx!.createGain();
+      this.world.connect(this.output());
+    }
+    return this.world;
+  }
+
+  /** Cuts the sounds of the world that are playing or about to: nothing sounds after leaving. */
+  hush(): void {
+    this.world?.disconnect();
+    this.world = null;
+  }
+
+  /** One second of noise, made once and read from a random place each time. */
+  private noiseBuffer(): AudioBuffer {
+    if (!this.noise) {
+      const ctx = this.ctx!;
+      this.noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+      const data = this.noise.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    }
+    return this.noise;
+  }
+
+  private tone(tn: Tone, t0: number, volume: number, pitch: number, to: AudioNode): void {
     const ctx = this.ctx!;
     const start = t0 + (tn.delay ?? 0) / 1000;
     const end = start + tn.ms / 1000;
     const g = ctx.createGain();
     g.gain.setValueAtTime(0.0001, start);
-    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, tn.gain * volume), start + 0.01);
-    g.gain.exponentialRampToValueAtTime(0.0001, end);
-    g.connect(ctx.destination);
-    if (tn.type === "noise") {
-      const len = Math.ceil((ctx.sampleRate * tn.ms) / 1000);
-      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-      const data = buf.getChannelData(0);
-      for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
-      const src = ctx.createBufferSource();
-      src.buffer = buf;
-      src.connect(g);
-      src.start(start);
-      src.stop(end);
-      return;
+    const peak = Math.max(0.0002, tn.gain * volume);
+    g.gain.exponentialRampToValueAtTime(peak, start + Math.min(tn.attack ?? 10, tn.ms * 0.6) / 1000);
+    // Down to a whisper by the end, then to nothing: no click, and the sound keeps its length.
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0001, peak * 0.05), end);
+    g.gain.linearRampToValueAtTime(0, end + TAIL_S);
+    g.connect(to);
+    let into: AudioNode = g;
+    if (tn.filter) {
+      const f = ctx.createBiquadFilter();
+      f.type = tn.filter.type;
+      f.Q.value = tn.filter.q ?? 0.7;
+      f.frequency.setValueAtTime(tn.filter.from * pitch, start);
+      f.frequency.exponentialRampToValueAtTime(tn.filter.to * pitch, end);
+      f.connect(g);
+      into = f;
     }
-    const o = ctx.createOscillator();
-    o.type = tn.type;
-    o.frequency.setValueAtTime(tn.from, start);
-    o.frequency.linearRampToValueAtTime(tn.to, end);
-    o.connect(g);
-    o.start(start);
-    o.stop(end);
+    let src: AudioScheduledSourceNode;
+    if (tn.type === "noise") {
+      const n = ctx.createBufferSource();
+      n.buffer = this.noiseBuffer();
+      n.connect(into);
+      n.start(start, Math.random() * Math.max(0, 1 - tn.ms / 1000));
+      src = n;
+    } else {
+      const o = ctx.createOscillator();
+      o.type = tn.type;
+      o.frequency.setValueAtTime(tn.from * pitch, start);
+      o.frequency.linearRampToValueAtTime(tn.to * pitch, end);
+      o.connect(into);
+      o.start(start);
+      src = o;
+    }
+    this.voices++;
+    src.onended = () => {
+      this.voices--;
+      g.disconnect();
+    };
+    src.stop(end + TAIL_S);
   }
 }

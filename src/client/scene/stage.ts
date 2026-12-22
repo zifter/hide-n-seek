@@ -39,8 +39,10 @@ export function createStage(canvas: HTMLCanvasElement, quality: Quality): Stage 
 
   const setQuality = (q: Quality, scale = 1) => engine.setHardwareScalingLevel(1 / (Math.min(window.devicePixelRatio || 1, pixelRatioCap(q)) * scale));
   setQuality(quality);
-  const onResize = () => engine.resize();
-  window.addEventListener("resize", onResize);
+  // The canvas is measured, not the window: a page opened in a background tab gets its size without
+  // a window resize (Safari drew it at 300 x 150 pixels until the window changed).
+  const watch = new ResizeObserver(() => engine.resize());
+  watch.observe(canvas);
   engine.runRenderLoop(() => scene.render());
   return {
     engine,
@@ -48,7 +50,7 @@ export function createStage(canvas: HTMLCanvasElement, quality: Quality): Stage 
     camera,
     setQuality,
     dispose() {
-      window.removeEventListener("resize", onResize);
+      watch.disconnect();
       engine.dispose();
     },
   };

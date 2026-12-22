@@ -7,7 +7,7 @@ import { h } from "../dom";
 import { icon } from "../icons";
 import { play } from "../motion";
 
-export const MOMENT_MS = { reveal: 1600, banner: 1200, catchLine: 2000 } as const;
+export const MOMENT_MS = { reveal: 1600, banner: 1200, catchLine: 2000, hitMark: 360 } as const;
 
 export class Moments {
   readonly el = h("div", { class: "moments" });
@@ -33,7 +33,7 @@ export class Moments {
     this.show(h("div", { class: "moment round-end", "data-moment": "round-end" }, h("div", { class: "shade" }), h("div", { class: "round-end-text", text: t(key) })), 1200, "bannerIn");
   }
 
-  private show(node: HTMLElement, ms: number, kind: "revealIn" | "bannerIn" | "plateIn"): void {
+  private show(node: HTMLElement, ms: number, kind: "revealIn" | "bannerIn" | "plateIn" | "hitMark"): void {
     this.el.append(node);
     void play(node, kind);
     this.timers.push(window.setTimeout(() => node.remove(), ms));
@@ -63,6 +63,11 @@ export class Moments {
     const title = names.length === 1 ? t("catch.one", { name: names[0]! }) : names.length === 2 ? t("catch.two", { a: names[0]!, b: names[1]! }) : t("catch.many", { n: names.length });
     const line = h("div", { class: "plate catch-line" }, icon("net"), h("div", {}, h("div", { class: "catch-title", text: title }), h("div", { class: "caption", text: t("catch.left", { n: left }) })));
     this.show(h("div", { class: "moment-catch", "data-moment": "catch" }, line), MOMENT_MS.catchLine, "plateIn");
+  }
+
+  /** The cat's own catch: a short mark at the centre of the screen (spec game-ui). */
+  hit(): void {
+    this.show(h("div", { class: "hit-mark", "data-moment": "hit" }), MOMENT_MS.hitMark, "hitMark");
   }
 
   /** Removes everything at once (results, leaving). */

@@ -12,6 +12,7 @@ import type { Stage } from "./scene/stage";
 import type { World } from "./scene/world";
 import { saveSettings, type Settings } from "./settings";
 import { h } from "./ui/dom";
+import type { Feedback } from "./ui/feedback";
 import { t } from "./ui/i18n";
 import { setReduceMotion } from "./ui/motion";
 import type { Router } from "./ui/router";
@@ -30,6 +31,7 @@ export interface AppDeps {
   mouseLook(): MouseLook;
   lockMouse(): void;
   settings: Settings;
+  feedback: Feedback;
   botsAvailable: boolean;
   touch: boolean;
   /** Builds the touch layer inside the session root (phones and tablets). */
@@ -274,6 +276,8 @@ export class App {
         input: this.d.input,
         mouseLook: () => this.d.mouseLook(),
         lockMouse: () => this.d.lockMouse(),
+        cue: (name, at) => this.d.feedback.cue(name, at),
+        hush: () => this.d.feedback.hush(),
         botsAvailable: this.d.botsAvailable,
         get touch() {
           return app.touchMode;

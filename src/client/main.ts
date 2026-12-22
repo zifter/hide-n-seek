@@ -14,6 +14,7 @@ import { createStage } from "./scene/stage";
 import { backdropCamera, createWorld } from "./scene/world";
 import { isTouchDevice, loadSettings } from "./settings";
 import { initDebug } from "./ui/debug";
+import { Feedback } from "./ui/feedback";
 import { initLang } from "./ui/i18n";
 import { injectSprite } from "./ui/icons";
 import { reducedMotion, setReduceMotion } from "./ui/motion";
@@ -25,6 +26,11 @@ injectSprite();
 const debug = initDebug();
 const settings = loadSettings();
 setReduceMotion(settings.reduceMotion);
+// Sound starts with the first press or key: browsers allow audio only from a gesture. Every button
+// answers with a tap.
+const feedback = new Feedback(() => settings);
+for (const type of ["pointerdown", "pointerup", "keydown"] as const) window.addEventListener(type, () => feedback.unlock(), { capture: true, passive: true });
+window.addEventListener("click", (e) => (e.target as Element | null)?.closest?.("button:not(.tbtn)") && feedback.cue("tap"), { capture: true, passive: true });
 const canvas = document.getElementById("stage") as HTMLCanvasElement;
 const touch = isTouchDevice();
 let graphics = settings.quality;
@@ -79,6 +85,7 @@ if (debug.enabled && (walk === "mouse" || walk === "cat" || walk === "ghost")) {
     mouseLook: () => desktop.mouseLook,
     lockMouse: () => desktop.lock(),
     settings,
+    feedback,
     botsAvailable: features.bots === true,
     touch,
     makeTouch: (root) => {
