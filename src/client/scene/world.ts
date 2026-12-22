@@ -2,10 +2,10 @@
 // setting (rebuild-on-babylon 3.2, 3.3).
 import type { MapDef } from "../../shared/maps/types";
 import { createAmbientShade } from "./ambient-shade";
-import { loadManifest } from "./assets";
 import { createPropModels, type PropModels } from "./disguise";
+import type { RoomFiles } from "./downloads";
 import { createDust } from "./dust";
-import { createLighting, loadEnvironment, type Lighting } from "./lights";
+import { createLighting, readEnvironment, type Lighting } from "./lights";
 import { createMapView, type MapView } from "./map-view";
 import { createTextureFiltering } from "./materials";
 import type { Quality } from "./quality";
@@ -23,13 +23,8 @@ export interface World {
   dispose(): void;
 }
 
-export async function createWorld(stage: Stage, map: MapDef, quality: Quality): Promise<World> {
-  // First of all, so that it does not queue behind the models. If it fails, Babylon asks again itself.
-  const code = import("./scene-code").then(
-    () => {},
-    (e: unknown) => console.warn("scene code not loaded ahead", e),
-  );
-  const downloads = Promise.all([loadManifest(), loadEnvironment(stage.scene)]);
+export async function createWorld(stage: Stage, map: MapDef, quality: Quality, files: RoomFiles): Promise<World> {
+  const downloads = Promise.all([files.manifest, files.environment.then((file) => readEnvironment(stage.scene, file))]);
   // Computed while the downloads run, and before any material is made.
   const removeShade = createAmbientShade(stage.scene, map);
   const [manifest, environment] = await downloads;
@@ -41,7 +36,7 @@ export async function createWorld(stage: Stage, map: MapDef, quality: Quality): 
   let calm = false;
   const updateDust = () => dust.setOn(level !== "low" && !calm);
   updateDust();
-  const view = createMapView(stage.scene, map, lighting, manifest, code);
+  const view = createMapView(stage.scene, map, lighting, manifest);
   const props = createPropModels(stage.scene, map, manifest);
   return {
     map,

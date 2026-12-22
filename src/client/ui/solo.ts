@@ -8,7 +8,8 @@ import { icon } from "./icons";
 type SoloDifficulty = Difficulty;
 
 export interface SoloHandlers {
-  start(s: SoloSettings): Promise<string | null>;
+  /** `progress` shows how much of the flat is in (0 to 1) while the round waits for it. */
+  start(s: SoloSettings, progress: (part: number) => void): Promise<string | null>;
   back(): void;
   /** "Change settings" on the results screen: the confirm button starts the next round. */
   change?: boolean;
@@ -44,7 +45,9 @@ export function saveSoloSettings(s: SoloSettings): void {
 export function soloPanel(root: HTMLElement, handlers: SoloHandlers): () => void {
   let { role, bots, difficulty } = loadSoloSettings();
   let busy = false;
+  let part: number | null = null;
   let error = handlers.error ?? "";
+  let showPart = () => {};
   const render = () => {
     clear(root);
     const choice = <T extends string>(cur: T, v: T, key: MessageKey, set: (v: T) => void) =>
@@ -60,6 +63,29 @@ export function soloPanel(root: HTMLElement, handlers: SoloHandlers): () => void
     const seg = (label: string, ...buttons: HTMLElement[]) => h("div", { class: "seg", role: "group", "aria-label": label }, ...buttons);
     const back = h("button", { type: "button", class: "icon-btn", "aria-label": t("solo.back"), title: t("solo.back"), onclick: handlers.back }) as HTMLButtonElement;
     back.append(icon("back"));
+    const goText = () => (busy && part !== null && part < 1 ? t("solo.loading", { p: Math.floor(part * 100) }) : handlers.change ? t("solo.applyNext") : t("solo.start"));
+    const go = h("button", {
+      type: "button",
+      class: "primary big block",
+      disabled: busy,
+      text: goText(),
+      onclick: async () => {
+        const s = { role, bots, difficulty };
+        saveSoloSettings(s);
+        busy = true;
+        part = handlers.change ? null : 0;
+        render();
+        const err = await handlers.start(s, (p) => {
+          part = p;
+          showPart();
+        });
+        busy = false;
+        part = null;
+        error = err ?? "";
+        if (err) render();
+      },
+    });
+    showPart = () => void (go.textContent = goText());
     root.append(
       h(
         "div",
@@ -73,22 +99,7 @@ export function soloPanel(root: HTMLElement, handlers: SoloHandlers): () => void
           h("div", { class: "setting" }, h("span", { text: t("solo.role") }), seg(t("solo.role"), choice(role, "mouse", "solo.roleMouse", setRole), choice(role, "seeker", "solo.roleSeeker", setRole), choice(role, "turns", "solo.roleTurns", setRole))),
           h("label", { class: "setting" }, label, slider),
           h("div", { class: "setting" }, h("span", { text: t("solo.difficulty") }), seg(t("solo.difficulty"), choice(difficulty, "easy", "bots.easy", setDiff), choice(difficulty, "normal", "bots.normal", setDiff), choice(difficulty, "hard", "bots.hard", setDiff))),
-          h("button", {
-            type: "button",
-            class: "primary big block",
-            disabled: busy,
-            text: handlers.change ? t("solo.applyNext") : t("solo.start"),
-            onclick: async () => {
-              const s = { role, bots, difficulty };
-              saveSoloSettings(s);
-              busy = true;
-              render();
-              const err = await handlers.start(s);
-              busy = false;
-              error = err ?? "";
-              if (err) render();
-            },
-          }),
+          go,
           error ? h("p", { class: "error", role: "alert", text: error }) : null,
         ),
       ),

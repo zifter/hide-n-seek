@@ -3,13 +3,12 @@
 import { PALETTE } from "../shared/constants";
 import type { ClientMsg, JoinError, RoomView, SoloSettings } from "../shared/protocol";
 import { DEEP_LINK_PATH, normalizeRoomCode } from "../shared/roomCode";
-import { GameSession } from "./game/session";
+import type { Game } from "./game/game";
+import type { GameSession } from "./game/session";
 import type { InputSource, MouseLook } from "./input/input";
 import type { TouchInput } from "./input/touch";
 import { createRoom, lookupRoom, type LookupResult } from "./net/api";
 import { storedToken } from "./net/socket";
-import type { Stage } from "./scene/stage";
-import type { World } from "./scene/world";
 import { saveSettings, type Settings } from "./settings";
 import { h } from "./ui/dom";
 import type { Feedback } from "./ui/feedback";
@@ -23,8 +22,8 @@ import { titleScreen } from "./ui/screens/title";
 import { soloPanel } from "./ui/solo";
 
 export interface AppDeps {
-  stage: Stage;
-  world: World;
+  /** The engine and the room, loading behind the menus; rejects if the code cannot be loaded (asking again retries). */
+  game(): Promise<Game>;
   router: Router;
   root: HTMLElement;
   input: InputSource;
@@ -32,7 +31,8 @@ export interface AppDeps {
   lockMouse(): void;
   settings: Settings;
   feedback: Feedback;
-  botsAvailable: boolean;
+  /** Assumed until the server says no. */
+  botsAvailable(): boolean;
   touch: boolean;
   /** Builds the touch layer inside the session root (phones and tablets). */
   makeTouch?: (root: HTMLElement) => TouchInput;
@@ -132,13 +132,33 @@ export class App {
     const code = m ? normalizeRoomCode(m[1]!) : null;
     if (code) {
       const token = storedToken(code);
-      if (token) return this.enter(code, { name: stored(NAME_KEY) || t("solo.defaultName"), color: Number(stored(COLOR_KEY)) || 0 });
+      const game = token ? await this.game() : null;
+      if (token && !game) {
+        history.replaceState(null, "", "/");
+        return this.title(t("error.network"));
+      }
+      if (game) return this.enter(game, code, { name: stored(NAME_KEY) || t("solo.defaultName"), color: Number(stored(COLOR_KEY)) || 0 });
       const lookup = await lookupRoom(code);
       if (lookup?.exists) return this.showJoin(code, lookup);
       history.replaceState(null, "", "/");
       return this.title(t("start.notFound"));
     }
     this.title();
+  }
+
+  /** The engine and the room's frame, or null when they cannot be loaded. */
+  private async game(): Promise<Game | null> {
+    try {
+      return await this.d.game();
+    } catch (e) {
+      console.warn("the game code did not load", e);
+      return null;
+    }
+  }
+
+  /** The server has no bots: the title, if it is up, loses its button. */
+  botsGone(): void {
+    if (this.d.router.screenName === "title" && !this.d.router.overlayNames.length) this.title();
   }
 
   title(error?: string): void {
@@ -148,7 +168,7 @@ export class App {
       titleScreen(
         {
           friends: () => this.friends(),
-          solo: this.d.botsAvailable ? () => this.solo() : undefined,
+          solo: this.d.botsAvailable() ? () => this.solo() : undefined,
           settings: () => this.openSettings(),
         },
         error,
@@ -185,6 +205,8 @@ export class App {
 
   private showJoin(code: string, lookup: LookupResult, ticket?: string, error?: { code: JoinError; taken?: number[] }): void {
     let form: ReturnType<typeof joinForm> | null = null;
+    let left = false;
+    this.stopBackdrop ??= this.d.backdrop();
     if (!error) this.push();
     this.d.router.show(
       "join",
@@ -195,7 +217,10 @@ export class App {
           lookup: error?.taken ? { ...lookup, takenColors: error.taken } : lookup,
           expired: error?.code === "expired",
           submit: async (name, color) => {
-            this.enter(code, { name, color, ...(ticket ? { ticket } : {}) });
+            const game = await this.game();
+            if (left) return null;
+            if (!game) return t("error.network");
+            this.enter(game, code, { name, color, ...(ticket ? { ticket } : {}) });
             return null;
           },
           back: () => {
@@ -205,7 +230,7 @@ export class App {
           refresh: () => lookupRoom(code),
         });
         if (error && error.code !== "expired") form.setError(joinErrorText(error.code), error.taken);
-        return { el, leave: () => form?.destroy() };
+        return { el, leave: () => ((left = true), form?.destroy()) };
       },
       { push: true },
     );
@@ -224,21 +249,30 @@ export class App {
   private solo(): void {
     this.push();
     let stop: (() => void) | null = null;
+    let left = false;
     this.d.router.show(
       "solo",
       () => {
         const el = h("div", { class: "screen-host" });
         stop = soloPanel(el, {
-          start: async (s: SoloSettings) => {
+          start: async (s: SoloSettings, progress) => {
+            // The server starts the round as soon as the room exists, so the flat comes first.
+            const game = await this.game();
+            if (!game) return t("error.network");
+            const timer = setInterval(() => progress(game.progress()), 200);
+            await game.complete;
+            clearInterval(timer);
+            if (left) return null;
             const res = await createRoom(s);
             if ("error" in res) return apiError(res.error);
+            if (left) return null;
             const color = Number(stored(COLOR_KEY));
-            this.enter(res.code, { name: stored(NAME_KEY) || t("solo.defaultName"), color: Number.isInteger(color) && color >= 0 && color < PALETTE.length ? color : 0, ticket: res.hostTicket });
+            this.enter(game, res.code, { name: stored(NAME_KEY) || t("solo.defaultName"), color: Number.isInteger(color) && color >= 0 && color < PALETTE.length ? color : 0, ticket: res.hostTicket });
             return null;
           },
           back: () => this.d.router.back() || this.title(),
         });
-        return { el, leave: () => stop?.() };
+        return { el, leave: () => ((left = true), stop?.()) };
       },
       { push: true },
     );
@@ -263,7 +297,7 @@ export class App {
     });
   }
 
-  private enter(code: string, join: { name: string; color: number; ticket?: string }): void {
+  private enter(game: Game, code: string, join: { name: string; color: number; ticket?: string }): void {
     this.d.uncover();
     this.stopBackdrop?.();
     this.stopBackdrop = null;
@@ -271,17 +305,15 @@ export class App {
     this.push(`/${code}`);
     this.leaveSession();
     const app = this;
-    this.session = new GameSession(
+    this.session = game.session(
       {
-        stage: this.d.stage,
-        world: this.d.world,
         root: this.sessionRoot,
         input: this.d.input,
         mouseLook: () => this.d.mouseLook(),
         lockMouse: () => this.d.lockMouse(),
         cue: (name, at) => this.d.feedback.cue(name, at),
         hush: () => this.d.feedback.hush(),
-        botsAvailable: this.d.botsAvailable,
+        botsAvailable: this.d.botsAvailable(),
         get touch() {
           return app.touchMode;
         },

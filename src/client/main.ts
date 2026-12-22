@@ -3,16 +3,14 @@ import "./ui/styles/base.css";
 import "./ui/styles/hud.css";
 import "./ui/styles/screens.css";
 import "./ui/styles/version.css";
-import { MAP } from "../shared/maps/active";
 import { App } from "./app";
-import { startWalkabout } from "./game/walkabout";
+import type { Game } from "./game/game";
 import type { LocalRole } from "./game/local-player";
 import { DesktopInput, MergedInput, type InputSource } from "./input/input";
 import { TouchInput } from "./input/touch";
 import { AutoQuality, type QualitySetting } from "./scene/quality";
-import { createStage } from "./scene/stage";
+import { fetchRoomFiles } from "./scene/downloads";
 import { createPoster } from "./scene/poster";
-import { backdropCamera, createWorld } from "./scene/world";
 import { isTouchDevice, loadSettings } from "./settings";
 import { initDebug } from "./ui/debug";
 import { Feedback } from "./ui/feedback";
@@ -20,7 +18,6 @@ import { initLang } from "./ui/i18n";
 import { injectSprite } from "./ui/icons";
 import { reducedMotion, setReduceMotion } from "./ui/motion";
 import { Router } from "./ui/router";
-import { statsOverlay } from "./ui/stats";
 
 initLang();
 injectSprite();
@@ -36,48 +33,62 @@ const canvas = document.getElementById("stage") as HTMLCanvasElement;
 const touch = isTouchDevice();
 let graphics = settings.quality;
 let auto = new AutoQuality(touch);
-const firstQuality = graphics === "auto" ? auto.step.quality : graphics;
-const stage = createStage(canvas, firstQuality);
+const step = () => (graphics === "auto" ? auto.step : { quality: graphics, scale: 1 });
 const root = document.getElementById("app")!;
 const router = new Router(root);
-const featuresAnswer = loadFeatures();
-const world = await createWorld(stage, MAP, firstQuality);
-world.setCalm(reducedMotion());
+const poster = createPoster();
+
+let loaded: Game | null = null;
+let loading: Promise<Game> | null = null;
+/** The engine and the room (improve-rendering D10): one large part that the menus do not wait for. */
+function game(): Promise<Game> {
+  if (loading) return loading;
+  const files = fetchRoomFiles();
+  loading = import("./game/game")
+    .then((m) => m.createGame(canvas, step().quality, files))
+    .then((g) => {
+      loaded = g;
+      applyGraphics();
+      g.world.setCalm(reducedMotion());
+      g.stage.scene.onBeforeRenderObservable.add(() => {
+        // Before drawing: a new resolution clears the canvas, which must not reach the screen empty.
+        // Frames count once the art is in: loading it is slow on any level.
+        if (graphics === "auto" && g.world.view.settled && auto.frame(g.stage.engine.getDeltaTime())) applyGraphics();
+      });
+      if (debug.enabled) g.stats();
+      void g.complete.then(() => poster.fade());
+      if (import.meta.env.DEV) (window as unknown as { __nooks: unknown }).__nooks = { stage: g.stage, router, world: g.world, app };
+      return g;
+    })
+    .catch((e: unknown) => {
+      // The next one who needs it tries again.
+      loading = null;
+      throw e;
+    });
+  return loading;
+}
+function applyGraphics(): void {
+  loaded?.world.setQuality(step().quality, step().scale);
+}
 /** Applies the graphics setting; choosing Auto again starts it afresh. */
 function setGraphics(setting: QualitySetting): void {
   if (setting === graphics) return;
   graphics = setting;
   if (setting === "auto") auto = new AutoQuality(touch);
-  const step = setting === "auto" ? auto.step : { quality: setting, scale: 1 };
-  world.setQuality(step.quality, step.scale);
+  applyGraphics();
 }
-stage.scene.onBeforeRenderObservable.add(() => {
-  // Before drawing: a new resolution clears the canvas, which must not reach the screen empty.
-  // Frames count once the art is in: loading it is slow on any level.
-  if (graphics !== "auto" || !world.view.settled) return;
-  const step = auto.frame(stage.engine.getDeltaTime());
-  if (step) world.setQuality(step.quality, step.scale);
-});
-if (debug.enabled) statsOverlay(stage.engine, stage.scene, () => (world.view.setBoxesVisible(!world.view.boxesVisible), world.view.boxesVisible));
 
 interface Features {
   bots?: boolean;
 }
-/** Asked while the world loads. */
-function loadFeatures(): Promise<Features> {
-  return fetch("/api/features")
-    .then((r) => (r.ok ? (r.json() as Promise<Features>) : {}))
-    .catch(() => ({}));
-}
-const features = await featuresAnswer;
-// Only now, so that it does not fade before the menu has placed the camera.
-const poster = createPoster(stage, world.view);
+/** The practice button is there at once and goes away only if the server says that it has no bots. */
+let bots = true;
 
 const walk = new URLSearchParams(location.search).get("walk");
 let app: App | null = null;
 if (debug.enabled && (walk === "mouse" || walk === "cat" || walk === "ghost")) {
   poster.remove();
-  startWalkabout(stage, world, walk as LocalRole);
+  (await game()).walkabout(walk as LocalRole);
 } else {
   const desktop = new DesktopInput(canvas, settings.mouseSensitivity, settings.invertY);
   let touchInput: TouchInput | null = null;
@@ -86,8 +97,7 @@ if (debug.enabled && (walk === "mouse" || walk === "cat" || walk === "ghost")) {
   // the device is in touch mode.
   const input: InputSource = new MergedInput([desktop, { read: () => touchInput!.read(), reset: () => touchInput?.reset(), dispose: () => touchInput?.dispose() }]);
   app = new App({
-    stage,
-    world,
+    game,
     router,
     root,
     input,
@@ -95,7 +105,7 @@ if (debug.enabled && (walk === "mouse" || walk === "cat" || walk === "ghost")) {
     lockMouse: () => desktop.lock(),
     settings,
     feedback,
-    botsAvailable: features.bots === true,
+    botsAvailable: () => bots,
     touch,
     makeTouch: (root) => {
       touchInput = new TouchInput(root);
@@ -103,11 +113,22 @@ if (debug.enabled && (walk === "mouse" || walk === "cat" || walk === "ghost")) {
       touchInput.invertY = settings.invertY;
       return touchInput;
     },
-    backdrop: () => backdropCamera(stage, () => poster.shown),
+    backdrop: () => {
+      let stop: (() => void) | null = null;
+      let over = false;
+      game().then(
+        (g) => over || (stop = g.backdrop(() => poster.shown)),
+        () => {}, // the picture stays
+      );
+      return () => {
+        over = true;
+        stop?.();
+      };
+    },
     uncover: () => poster.remove(),
     onSettings: (s) => {
       setGraphics(s.quality);
-      world.setCalm(reducedMotion());
+      loaded?.world.setCalm(reducedMotion());
       desktop.sensitivity = s.mouseSensitivity;
       desktop.invertY = s.invertY;
       if (touchInput) {
@@ -116,8 +137,20 @@ if (debug.enabled && (walk === "mouse" || walk === "cat" || walk === "ghost")) {
       }
     },
   });
-  await app.route();
+  const shell = app;
+  void fetch("/api/features")
+    .then((r) => (r.ok ? (r.json() as Promise<Features>) : null))
+    .catch(() => null)
+    .then((f) => {
+      // No answer is not a no: the server still refuses a solo room if it has no bots.
+      if (!f || f.bots) return;
+      bots = false;
+      shell.botsGone();
+    });
+  const first = app.route();
+  // A failure shows when somebody starts or joins a round, which asks again.
+  game().catch(() => {});
+  await first;
 }
 document.getElementById("boot")?.remove();
 
-if (import.meta.env.DEV) (window as unknown as { __nooks: unknown }).__nooks = { stage, router, world, app };
