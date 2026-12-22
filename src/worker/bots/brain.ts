@@ -610,14 +610,17 @@ function nearest<T extends { pos: Vec3 }>(xs: T[], from: Vec3): T | undefined {
 /** Hiding spots of the flat, the map the bot levels are tuned on. */
 const TUNED_SPOTS = 11;
 
-/** Farther up or down than this is another storey: the way there leads over the stairs. */
-const STOREY_GAP = 1.8;
+/**
+ * Farther up or down than this is another storey: the way there leads over the stairs. More than a
+ * mouse gets above the floor within one (a jump from the flat's shelf ends at 2.05 m).
+ */
+const STOREY_GAP = 2.4;
 
 /**
  * How far two places are for choosing between them: over the floor within a storey, and much farther
  * from storey to storey, where a place right above is a long way round.
  */
-function apart(a: Vec3, b: Vec3): number {
+export function apart(a: Vec3, b: Vec3): number {
   const dy = Math.abs(a[1] - b[1]);
   return flat(a, b) + (dy > STOREY_GAP ? dy * 4 : 0);
 }

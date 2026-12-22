@@ -3,7 +3,7 @@ import type { Vec3 } from "../../src/shared/geom";
 import { FLAT } from "../../src/shared/maps/flat";
 import type { HidingSpot, MapDef } from "../../src/shared/maps/types";
 import type { Body } from "../../src/shared/physics";
-import { assignSpots, catViewPoint, rng, SeekerBrain } from "../../src/worker/bots/brain";
+import { apart, assignSpots, catViewPoint, rng, SeekerBrain } from "../../src/worker/bots/brain";
 import type { Percept } from "../../src/worker/bots/types";
 
 /** Two bare rooms, one right above the other, 2.88 m apart, joined by a link that stands for the stairs. */
@@ -59,6 +59,12 @@ describe("bots on a map with storeys (spec bot-players)", () => {
     const random = rng(5);
     for (let i = 0; i < 400; i++) if (assignSpots(map, 1, "hard", random)[0]!.id === "above") first++;
     expect(first).toBeGreaterThan(300);
+  });
+
+  it("within the flat only the distance over the floor counts, even for a mouse jumping off the shelf", () => {
+    const peak = Math.max(...FLAT.hidingSpots.map((s) => s.pos[1])) + 0.7;
+    expect(apart([5, peak, 1], [2, 0, 5])).toBe(5);
+    expect(apart([5, UP, 1], [2, 0, 5])).toBeGreaterThan(10);
   });
 
   it("the cat remembers the same share of the spots on a bigger map, and as many as before in the flat", () => {
