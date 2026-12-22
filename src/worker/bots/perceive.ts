@@ -19,6 +19,8 @@ export interface Seeable {
   yaw?: number;
   /** How many reaction times it takes to notice it (1 if not given). */
   notice?: number;
+  /** It carries cheese. */
+  cheese?: boolean;
 }
 
 /** A real object of the map, or a disguised mouse with its flaws: the wobble it makes and its tail tip. */
@@ -80,6 +82,13 @@ export function objectOnScreen(pos: Vec3, yaw: number, o: SeeableObject, boxes: 
   return points.some((p) => lineOfSight(eye, p, others));
 }
 
+/** Whether the cat has a small thing at `at` on screen within `range`: a crumb, a cheese spot. */
+export function pointOnScreen(pos: Vec3, yaw: number, at: Vec3, range: number, boxes: readonly Box[]): boolean {
+  if (Math.hypot(at[0] - pos[0], at[2] - pos[2]) > range) return false;
+  const eye: Vec3 = [pos[0], pos[1] + EYE.cat, pos[2]];
+  return inFrame(eye, yaw, at) && lineOfSight(eye, at, boxes);
+}
+
 /** Whether the cat can make out the tail tip: near, in the frame, and not behind the object itself. */
 export function tailInView(pos: Vec3, yaw: number, o: SeeableObject, boxes: readonly Box[]): boolean {
   if (!o.tail || Math.hypot(o.tail[0] - pos[0], o.tail[2] - pos[2]) > DISGUISE.tailSight) return false;
@@ -107,7 +116,7 @@ export class Sight {
   private nextTrack = 1;
 
   update(now: number, visible: Seeable[], reactionMs: number): Observation[] {
-    return this.noticed(now, visible, reactionMs).map(({ v, track }) => ({ kind: v.kind, pos: [...v.pos] as Vec3, yaw: v.yaw ?? 0, track }));
+    return this.noticed(now, visible, reactionMs).map(({ v, track }) => ({ kind: v.kind, pos: [...v.pos] as Vec3, yaw: v.yaw ?? 0, track, ...(v.cheese ? { cheese: true } : {}) }));
   }
 
   /** The same for objects; `tail` says whether an object's tail tip shows. Keep a separate Sight for them. */

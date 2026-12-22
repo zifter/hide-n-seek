@@ -11,6 +11,7 @@ import { botControls, displayName } from "../panels";
 export const OUTCOME_KEY: Record<Outcome, MessageKey> = {
   seeker: "results.seeker",
   hiders: "results.hiders",
+  cheese: "results.cheese",
   aborted: "results.abandoned",
   empty: "results.none",
   cold: "results.cold",
@@ -32,6 +33,11 @@ const clock = (ms: number) => {
 };
 
 export function statusText(e: ResultLine): string {
+  const status = fateText(e);
+  return e.cheese > 0 ? `${status} · ${t("results.cheeseCount", { n: e.cheese })}` : status;
+}
+
+function fateText(e: ResultLine): string {
   if (e.role === "seeker") return t("role.seeker");
   if (e.forfeited) return t("results.forfeitedAt", { s: clock(e.caughtAt ?? 0) });
   if (e.caughtAt !== null) return t("results.caughtAt", { s: clock(e.caughtAt) });

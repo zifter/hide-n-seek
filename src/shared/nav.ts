@@ -167,23 +167,30 @@ export function routeTo(r: Routes, to: string): string[] | null {
 }
 
 /**
- * Whether a body can walk straight from one point to another at the same height: a corridor as wide
- * as the body, at the heights of its shins, middle and head.
+ * Whether a body can walk straight from one point to another at the same height: nothing solid
+ * between its shins and its head in a corridor as wide as the body.
  */
 export function clearWalk(map: MapDef, tag: BodyTag, from: Vec3, to: Vec3): boolean {
   const dims = dimsOf(tag);
-  const dx = to[0] - from[0];
-  const dz = to[2] - from[2];
-  const d = Math.hypot(dx, dz);
+  const d = Math.hypot(to[0] - from[0], to[2] - from[2]);
   if (d < 1e-3) return true;
-  const px = (-dz / d) * dims.radius * 0.95;
-  const pz = (dx / d) * dims.radius * 0.95;
-  for (const h of [MOVE.stepUp + 0.01, dims.height * 0.55, dims.height * 0.98]) {
-    for (const s of [-1, 1]) {
-      if (!lineOfSight([from[0] + px * s, from[1] + h, from[2] + pz * s], [to[0] + px * s, from[1] + h, to[2] + pz * s], map.boxes)) return false;
-    }
-  }
-  return true;
+  const ux = (to[0] - from[0]) / d;
+  const uz = (to[2] - from[2]) / d;
+  const half = dims.radius * 0.95;
+  const mx = (from[0] + to[0]) / 2;
+  const mz = (from[2] + to[2]) / 2;
+  // The corridor and a box are both rectangles from above: they overlap unless one of their four axes parts them.
+  const wide = (Math.abs(ux) * d) / 2 + Math.abs(uz) * half;
+  const deep = (Math.abs(uz) * d) / 2 + Math.abs(ux) * half;
+  return !map.boxes.some((b) => {
+    if (b.max[1] <= from[1] + MOVE.stepUp + 0.01 || b.min[1] >= from[1] + dims.height * 0.98) return false;
+    const hx = (b.max[0] - b.min[0]) / 2;
+    const hz = (b.max[2] - b.min[2]) / 2;
+    const cx = b.min[0] + hx - mx;
+    const cz = b.min[2] + hz - mz;
+    if (Math.abs(cx) >= hx + wide || Math.abs(cz) >= hz + deep) return false;
+    return Math.abs(cx * ux + cz * uz) < d / 2 + Math.abs(ux) * hx + Math.abs(uz) * hz && Math.abs(cx * uz - cz * ux) < half + Math.abs(uz) * hx + Math.abs(ux) * hz;
+  });
 }
 
 /** The nearest waypoint a body can walk straight to from where it stands; the plain nearest if none. */

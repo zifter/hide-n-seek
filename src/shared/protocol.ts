@@ -1,5 +1,6 @@
 // The room protocol: versioned JSON over one WebSocket per player (spec realtime-sync). Times are
 // server milliseconds; clients show deadlines relative to the server clock they learn from `now`.
+import type { CheeseView } from "./cheese";
 import type { PropState } from "./disguise";
 import type { Vec3 } from "./geom";
 
@@ -29,8 +30,8 @@ export interface PlayerView {
   score: number;
 }
 
-/** seeker / hiders win; aborted: the cat left; empty: nobody left in play; cold: lost to a restart. */
-export type Outcome = "seeker" | "hiders" | "aborted" | "empty" | "cold";
+/** seeker / hiders win (cheese: by the third piece); aborted: the cat left; empty: nobody left in play; cold: lost to a restart. */
+export type Outcome = "seeker" | "hiders" | "cheese" | "aborted" | "empty" | "cold";
 
 export interface ResultLine {
   id: string;
@@ -44,6 +45,8 @@ export interface ResultLine {
   caughtAt: number | null;
   forfeited: boolean;
   role: "seeker" | "hider";
+  /** Pieces of cheese it brought to a mouse hole. */
+  cheese: number;
 }
 
 export interface Results {
@@ -92,7 +95,7 @@ export interface PlayerState {
 }
 
 /** Why a transform was refused (spec hider-disguise). No charge is spent. */
-export type MaskError = "noCharge" | "nothingNear" | "noRoom" | "busy";
+export type MaskError = "noCharge" | "nothingNear" | "noRoom" | "busy" | "carrying";
 
 /** A mouse's own disguise and charges; nobody else gets them. */
 export interface MaskState {
@@ -102,6 +105,12 @@ export interface MaskState {
   /** The object I look like and since when, server ms. */
   prop: PropState | null;
   since: number;
+}
+
+/** What just happened to a piece of cheese. `by` is the mouse, where the receiver may know it. */
+export interface CheeseEvent {
+  kind: "taken" | "dropped" | "delivered" | "back";
+  by?: string;
 }
 
 // ---- Client → server -------------------------------------------------------------------------
@@ -114,6 +123,11 @@ export type ClientMsg =
   | { t: "mask"; on: boolean }
   /** This client has loaded the map. */
   | { t: "ready"; map: string }
+  /** Start taking a piece of cheese; the server finishes it after the hold time unless I let go. */
+  | { t: "take"; piece: string }
+  | { t: "letGo" }
+  /** Put the piece I carry down here. */
+  | { t: "drop" }
   | { t: "start" }
   | { t: "toLobby" }
   | { t: "settings"; bots?: number; difficulty?: Difficulty; botsSeek?: boolean; seekerMode?: SeekerMode }
@@ -127,10 +141,15 @@ export type ServerMsg =
   | { t: "snap"; now: number; states: PlayerState[] }
   /** A swing started at server time `at` (clients play it in step with the delayed pose). */
   | { t: "swing"; id: string; yaw: number; at: number }
-  | { t: "catch"; ids: string[]; by: string; left: number; pos?: Vec3 }
+  /** `cheese`: one of them had cheese, or had dropped it a moment before. */
+  | { t: "catch"; ids: string[]; by: string; left: number; pos?: Vec3; cheese?: true }
   | { t: "correct"; pos: Vec3; yaw?: number; turn?: number }
   /** My disguise and charges changed, or a transform was refused with `error`. */
   | { t: "mask"; mask: MaskState; error?: MaskError }
+  /** The cheese as I may know it; none until seeking starts. */
+  | { t: "cheese"; cheese: CheeseView; event?: CheeseEvent }
+  /** My take was refused or cancelled. */
+  | { t: "takeOff" }
   /** Send your current movement state now, even when standing still (after a rejoin or a wake). */
   | { t: "resync" }
   | { t: "error"; code: JoinError | "not_allowed" | "bad_request" | "rate_limited"; taken?: number[] }
@@ -174,6 +193,10 @@ export function parseClientMsg(raw: string): ClientMsg | null {
       return typeof o.on === "boolean" ? { t: "mask", on: o.on } : null;
     case "ready":
       return typeof o.map === "string" ? { t: "ready", map: o.map.slice(0, 64) } : null;
+    case "take":
+      return typeof o.piece === "string" ? { t: "take", piece: o.piece.slice(0, 16) } : null;
+    case "letGo":
+    case "drop":
     case "start":
     case "toLobby":
       return { t: o.t };

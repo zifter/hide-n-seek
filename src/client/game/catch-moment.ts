@@ -3,6 +3,7 @@
 // rendered poses; nothing is asked from the server.
 import type { Box, Vec3 } from "../../shared/geom";
 import { firstHitFraction } from "../../shared/los";
+import type { CheesePiece } from "../scene/cheese";
 import type { DisguiseLook } from "../scene/disguise";
 
 /** The parts of the moment, ms: ghost controls are live 1.45 s after the catch at the latest. */
@@ -25,6 +26,8 @@ export interface Shot {
   now: number;
   me: DrawnPose;
   others: ({ id: string } & DrawnPose)[];
+  /** The cheese lying about and carried. */
+  cheese: CheesePiece[];
 }
 
 /** Keeps the last second or so of rendered frames of one role in one round. */

@@ -73,7 +73,7 @@ describe("round sounds", () => {
 });
 
 describe("the round's end", () => {
-  const line = (id: string, role: "seeker" | "hider", caughtAt: number | null): ResultLine => ({ id, name: id, color: 0, round: 0, total: 0, caughtAt, forfeited: false, role });
+  const line = (id: string, role: "seeker" | "hider", caughtAt: number | null): ResultLine => ({ id, name: id, color: 0, round: 0, total: 0, caughtAt, forfeited: false, cheese: 0, role });
   const room = (outcome: "seeker" | "hiders" | "aborted"): RoomView => ({ code: "", phase: "results", round: 1, deadline: null, seekingMs: 1, players: [], settings: { bots: 0, difficulty: "normal", botsSeek: false, seekerMode: "turns", solo: false }, results: { round: 1, outcome, autoNextAt: null, lines: [line("cat", "seeker", null), line("free", "hider", null), line("caught", "hider", 5)] }, map: "flat", nextMap: "flat", starting: false });
   it("sounds won or lost for the player's own role", () => {
     expect(endCue(room("seeker"), "cat")).toBe("win");

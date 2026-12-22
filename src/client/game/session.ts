@@ -3,12 +3,12 @@
 // moments in a round, and the lobby and results screens between rounds. Caught mice fly as ghosts.
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Matrix, Vector3 } from "@babylonjs/core/Maths/math.vector";
-import { BODY, MOVE, NET, PALETTE } from "../../shared/constants";
+import { BODY, CHEESE, MOVE, NET, PALETTE } from "../../shared/constants";
 import { disguisedCollision, nearestSource, turnToward, type PropBody } from "../../shared/disguise";
 import type { Collision, Vec3 } from "../../shared/geom";
 import { lineOfSight } from "../../shared/los";
 import { bodyBlocked } from "../../shared/physics";
-import type { ClientMsg, JoinError, MaskError, MaskState, PlayerView, Role, RoomView, ServerMsg } from "../../shared/protocol";
+import type { CheeseEvent, ClientMsg, JoinError, MaskError, MaskState, PlayerView, Role, RoomView, ServerMsg } from "../../shared/protocol";
 import { emptyInput, LOCK_KEPT_MS, type InputSource, type MouseLook } from "../input/input";
 import type { TouchInput } from "../input/touch";
 import { ServerClock } from "../net/clock";
@@ -25,8 +25,9 @@ import { h } from "../ui/dom";
 import { reducedMotion } from "../ui/motion";
 import type { Cue, CueAt } from "../ui/feedback";
 import { Hud } from "../ui/hud/hud";
+import { Marks, type Mark } from "../ui/hud/marks";
 import { Moments } from "../ui/hud/moments";
-import { hudView, maskGauge, type MaskHud } from "../ui/hud/view";
+import { hudView, maskGauge, type HandsHud, type MaskHud } from "../ui/hud/view";
 import { t, tNotice } from "../ui/i18n";
 import { displayName, renderConn } from "../ui/panels";
 import { renderLobby } from "../ui/screens/lobby";
@@ -34,6 +35,8 @@ import { firstReveal, helped, startRound } from "../ui/newcomer";
 import { renderPause, type PauseView } from "../ui/screens/pause";
 import { renderResults } from "../ui/screens/results";
 import { CATCH_MOMENT, CATCH_MOMENT_MS, replayView, shotAt, ShotRecorder, type Shot } from "./catch-moment";
+import type { CheesePiece } from "../scene/cheese";
+import { CheeseHands } from "./cheese";
 import { INTERP_DELAY_MS, swingDue, Track } from "./interp";
 import { LocalPlayer, type LocalRole } from "./local-player";
 import { RoundSounds } from "./sounds";
@@ -119,6 +122,9 @@ export class GameSession {
   private maskError: { code: MaskError; until: number } | null = null;
   private maskUsed = remembered(MASK_USED_KEY);
   private readonly rig = new CameraRig();
+  private readonly hands: CheeseHands;
+  private takeFailedUntil = 0;
+  private readonly marks: Marks;
   private fpNet: FirstPersonNet | null = null;
   private remotes = new Map<string, Remote>();
   private readonly sounds: RoundSounds;
@@ -197,6 +203,8 @@ export class GameSession {
   ) {
     this.sounds = new RoundSounds((name, at) => ctx.cue(name, at), ctx.world.map.boxes);
     this.effects = createEffects(ctx.stage.scene);
+    this.hands = new CheeseHands(() => ctx.world.map.boxes, (m) => this.send(m));
+    this.marks = new Marks(this.labels);
     ctx.root.append(this.screen, this.labels, this.hud.el, this.moments.el, this.conn, this.pauseRoot);
     this.socket = new RoomSocket(code, join, (m) => this.onMessage(m), (s) => this.onConn(s));
     this.obs = ctx.stage.scene.onBeforeRenderObservable.add(() => this.frame());
@@ -313,7 +321,7 @@ export class GameSession {
         // A restricted spectator gets no notice of a catch at all (spec game-ui).
         const spectator = this.myRole() === "spectator" || this.myRole() === "none";
         const other = m.ids.find((id) => id !== this.me);
-        if (!spectator) this.moments.caught(names, m.left, m.ids.includes(this.me), other ? displayName(this.room?.players.find((p) => p.id === other)) : null);
+        if (!spectator) this.moments.caught(names, m.left, m.ids.includes(this.me), other ? displayName(this.room?.players.find((p) => p.id === other)) : null, m.cheese);
         if (m.ids.includes(this.me)) {
           this.lastCatch = m.left === 0;
           this.startMoment();
@@ -337,6 +345,13 @@ export class GameSession {
           remember(MASK_USED_KEY);
         }
         return;
+      case "cheese":
+        this.hands.set(m.cheese, this.me);
+        if (m.event) this.cheeseNews(m.event, m.cheese.delivered);
+        return;
+      case "takeOff":
+        if (this.hands.refused(this.clock.now())) this.takeFailedUntil = performance.now() + MASK_ERROR_MS;
+        return;
       case "resync":
         this.forceUpload = true;
         return;
@@ -354,6 +369,23 @@ export class GameSession {
         else if (m.code === "not_allowed") this.say(t("hint.notAllowed"));
         return;
     }
+  }
+
+  /** What happened to a piece: the mice hear of their friends' luck, everyone of a delivery. */
+  private cheeseNews(e: CheeseEvent, delivered: number): void {
+    const name = e.by === this.me ? t("lobby.you") : displayName(this.room?.players.find((p) => p.id === e.by));
+    const mine = e.by === this.me;
+    if (e.kind === "delivered") {
+      this.ctx.cue("delivered");
+      this.say(t(e.by ? "notice.delivered" : "notice.deliveredAnon", { name, n: delivered, of: CHEESE.pieces }));
+      return;
+    }
+    if (mine && e.kind === "taken") this.ctx.cue("cheese");
+    // The cat has to see for itself.
+    const role = this.myRole();
+    if (mine || (role !== "hider" && role !== "ghost")) return;
+    if (e.kind === "taken") this.say(t("notice.pickup", { name }));
+    if (e.kind === "dropped") this.say(t("notice.cheeseDropped"));
   }
 
   /** The puff, the thump and the squeak where a mouse went into the net. */
@@ -562,8 +594,12 @@ export class GameSession {
       this.effects.clear();
       const v = (m.view = replayView(last.me.pos, last.others.find((o) => o.id === cat?.[0])?.pos ?? null, this.ctx.world.map.boxes));
       placeCamera(this.ctx.stage.camera, v.eye, v.yaw, v.pitch);
+      this.marks.update([], this.ctx.stage.camera, 0, 0);
     }
     const over = into >= CATCH_MOMENT.replay;
+    this.ctx.world.cheese.update(shot.cheese, performance.now(), true);
+    const carries = (id: string) => shot.cheese.some((c) => c.carrier?.id === id);
+    this.myAvatar?.setCarrying(carries(this.me));
     this.myAvatar?.setVisible(true);
     this.myAvatar?.setPose(shot.me.pos, shot.me.yaw, over ? 0 : shot.me.speed, shot.me.air);
     // Whoever was an object then is one here.
@@ -571,6 +607,7 @@ export class GameSession {
     for (const [id, r] of this.remotes) {
       const o = shot.others.find((x) => x.id === id);
       r.avatar.setVisible(!!o);
+      r.avatar.setCarrying(carries(id));
       if (o) r.avatar.setPose(o.pos, o.yaw, over ? 0 : o.speed, o.air);
       if (o?.look) r.disguise?.show(o.look, { pos: o.pos, now: shot.now, visible: true, outline: OUTLINE });
       else r.disguise?.show({ prop: null, on: false, k: 1 }, { pos: [0, 0, 0], now: shot.now, visible: false, outline: OUTLINE });
@@ -646,6 +683,7 @@ export class GameSession {
     this.ctx.touchControls?.newRound();
     this.maskAsked = this.maskNext = this.maskError = null;
     void this.ctx.world.props.preload();
+    void this.ctx.world.cheese.preload();
     if (role !== "seeker" && role !== "hider") return;
     const first = firstReveal(this.code, this.room!.round);
     this.newcomer = first ? startRound(this.code, this.room!.round) : helped(this.code, this.room!.round);
@@ -733,6 +771,9 @@ export class GameSession {
     this.dropMyBody();
     this.local = null;
     this.mask = null;
+    this.hands.reset();
+    this.marks.update([], this.ctx.stage.camera, 0, 0);
+    this.ctx.world.cheese.clear();
     this.poseKnown = false;
     this.pendingPose = null;
     this.lastRole = "none";
@@ -826,6 +867,13 @@ export class GameSession {
       // as it accepts, and on the way back until it has let go.
       const slot = role === "hider" ? (this.mask?.prop?.slot ?? this.maskAsked?.slot ?? null) : null;
       local.disguised = slot !== null;
+      const pos = local.body.pos;
+      this.hands.update({ held: input.take, able: role === "hider" && room.phase === "seeking" && !this.mask?.prop && !this.maskAsked, pos, onGround: local.body.onGround, speed: local.speed, now }, this.me, () => {
+        // The server judges by where it last saw me.
+        this.forceUpload = true;
+        this.upload(local, now);
+      });
+      local.carrying = role === "hider" && this.hands.loaded(this.me, now);
       const prop = this.mask?.prop ?? null;
       if (prop && slot) {
         const me = { slot, pos: local.body.pos, turn: this.turner.turn };
@@ -840,6 +888,7 @@ export class GameSession {
       }
       this.fpNet?.update(dt);
       const p = local.drawPos();
+      this.myAvatar?.setCarrying(this.hands.carrying(this.me));
       this.myAvatar?.setPose(p, local.yaw, local.speed, !local.body.onGround);
       this.rig.update(stage.camera, local.role, { feet: p, yaw: local.yaw, pitch: local.pitch, stepped: local.stepped, landed: local.landed }, map.boxes, dt, reducedMotion());
       this.myAvatar?.setVisible(this.rig.showsBody);
@@ -876,6 +925,7 @@ export class GameSession {
       const visible = !!pose && !r.track.stale(now);
       r.avatar.setVisible(visible);
       if (pose && visible) {
+        r.avatar.setCarrying(this.hands.carrying(id));
         r.avatar.setPose(pose.pos, pose.yaw, pose.speed, pose.air);
         // Ghosts float: only bodies in play have feet.
         if (room.players.find((p) => p.id === id)?.role !== "ghost") this.sounds.body(id, pose.prop ? "object" : r.kind, pose.pos, pose.speed, pose.air);
@@ -885,7 +935,8 @@ export class GameSession {
       const friend = hiderView && visible && !!pose?.prop && lineOfSight([eye.x, eye.y, eye.z], [pose.pos[0], pose.pos[1] + 0.3, pose.pos[2]], map.boxes);
       this.placeLabel(id, r, pose && visible && (ghostView || friend) ? pose.pos : null);
     }
-    if (local && this.poseKnown && this.myRole() === "hider" && room.phase === "seeking") this.shoot(local, shown, now);
+    const cheese = this.drawCheese(shown);
+    if (local && this.poseKnown && this.myRole() === "hider" && room.phase === "seeking") this.shoot(local, shown, now, cheese);
     this.sounds.countdown(room.phase, this.myRole(), room.deadline ? this.clock.secondsTo(room.deadline) : 0);
     this.drawHud(room, this.myRole(), now);
   }
@@ -902,6 +953,8 @@ export class GameSession {
       const g = maskGauge(mask, now);
       this.ctx.touchControls?.setMask(mask.disguised, 1 - g.ring, g.ready, g.left);
     }
+    const hands = this.handsHud(now, tnow);
+    if (hands) this.ctx.touchControls?.setCheese(hands.carrying, hands.progress ?? 0, hands.carrying || hands.near);
     this.feed = this.feed.filter((f) => f.until > tnow);
     this.hud.update(
       hudView({
@@ -917,6 +970,8 @@ export class GameSession {
         newcomer: this.newcomer && !replay,
         mask,
         replay,
+        cheese: this.hands.view?.delivered ?? null,
+        hands,
       }),
     );
   }
@@ -927,6 +982,10 @@ export class GameSession {
   private askMask(local: LocalPlayer, now: number): void {
     if (!this.mask || (this.maskAsked && now - this.maskAsked.at < 1000)) return;
     const on = !this.mask.prop;
+    if (on && this.hands.loaded(this.me, now)) {
+      this.maskError = { code: "carrying", until: performance.now() + MASK_ERROR_MS };
+      return;
+    }
     const next = on ? this.nearby(local.body.pos) : null;
     const no: MaskError | null = !on ? null : next === "nothingNear" ? next : this.mask.charges < 1 ? "noCharge" : next === "noRoom" ? next : null;
     if (no) {
@@ -968,6 +1027,49 @@ export class GameSession {
     return { charges: this.mask.charges, nextAt: this.mask.nextAt, disguised: this.mask.prop !== null, since: this.mask.since, next: this.maskNext.next, error: this.maskError?.code ?? null, first: !this.maskUsed };
   }
 
+  // ---- Cheese (spec cheese-heist) --------------------------------------------------------------
+
+  /** The pieces, the crumbs and the marks for this frame; remote carriers as they are drawn, at `shown`. */
+  private drawCheese(shown: number): CheesePiece[] {
+    const view = this.hands.view;
+    const items: CheesePiece[] = [];
+    const local = this.local;
+    for (const p of view?.pieces ?? []) {
+      if (p.by === undefined) items.push({ id: p.id, pos: p.pos, yaw: 0.5 + p.pos[0], carrier: null });
+      else if (p.by === this.me) {
+        if (local) items.push({ id: p.id, pos: local.drawPos(), yaw: local.yaw, carrier: { id: p.by, ground: local.body.onGround } });
+      } else {
+        const r = this.remotes.get(p.by);
+        const pose = r && !r.track.stale(this.clock.now()) ? r.track.at(shown) : null;
+        if (pose) items.push({ id: p.id, pos: pose.pos, yaw: pose.yaw, carrier: { id: p.by, ground: !pose.air } });
+      }
+    }
+    this.ctx.world.cheese.update(items, performance.now());
+    const { engine, camera } = this.ctx.stage;
+    const scale = engine.getHardwareScalingLevel();
+    this.marks.update(this.cheeseMarks(), camera, engine.getRenderWidth() * scale, engine.getRenderHeight() * scale);
+    return items;
+  }
+
+  /** A mouse knows where the cheese lies, and with a piece in its paws where the holes are. */
+  private cheeseMarks(): Mark[] {
+    const view = this.hands.view;
+    const local = this.local;
+    if (!view || !local || this.myRole() !== "hider") return [];
+    const at = local.body.pos;
+    const far = (p: Vec3) => Math.hypot(p[0] - at[0], p[1] - at[1], p[2] - at[2]);
+    if (this.hands.carrying(this.me)) return this.ctx.world.map.mouseHoles.map((o) => ({ id: o.id, kind: "hole", at: [o.pos[0], o.pos[1] + 0.35, o.pos[2]], distance: far(o.pos), keep: true }));
+    // One in reach has the prompt instead. The nearest one shows which way to go also out of view.
+    const free = view.pieces.filter((p) => p.by === undefined).sort((a, b) => far(a.pos) - far(b.pos));
+    if (free[0] && far(free[0].pos) <= CHEESE.range) free.shift();
+    return free.map((p, i) => ({ id: p.id, kind: "cheese", at: [p.pos[0], p.pos[1] + 0.3, p.pos[2]], distance: far(p.pos), keep: i === 0 }));
+  }
+
+  private handsHud(now: number, tnow: number): HandsHud | null {
+    if (!this.hands.view || this.myRole() !== "hider") return null;
+    return { carrying: this.hands.carrying(this.me), near: this.hands.near !== null, progress: this.hands.progress(now), failed: tnow < this.takeFailedUntil };
+  }
+
   /** The player hears from where the camera is. */
   private listen(): void {
     const c = this.ctx.stage.camera;
@@ -998,13 +1100,13 @@ export class GameSession {
   }
 
   /** Remembers this frame as it was drawn. */
-  private shoot(local: LocalPlayer, shown: number, now: number): void {
+  private shoot(local: LocalPlayer, shown: number, now: number, cheese: CheesePiece[]): void {
     const others: Shot["others"] = [];
     for (const [id, r] of this.remotes) {
       const p = r.track.at(shown);
       if (p && !r.track.stale(now)) others.push({ id, pos: [...p.pos] as Vec3, yaw: p.yaw, speed: p.speed, air: p.air, look: r.disguise?.look ?? null });
     }
-    this.shots.add({ t: performance.now(), now, me: { pos: local.drawPos(), yaw: local.yaw, speed: local.speed, air: !local.body.onGround, look: this.myDisguise?.look ?? null }, others });
+    this.shots.add({ t: performance.now(), now, me: { pos: local.drawPos(), yaw: local.yaw, speed: local.speed, air: !local.body.onGround, look: this.myDisguise?.look ?? null }, others, cheese });
   }
 
   /** Sends my movement state when it changed, at most 10 times a second (spec realtime-sync). */
@@ -1030,8 +1132,8 @@ function phaseInRound(room: RoomView): boolean {
 export function endCue(room: RoomView, me: string): "win" | "lose" | null {
   const r = room.results;
   const mine = r?.lines.find((l) => l.id === me);
-  if (!r || !mine || (r.outcome !== "seeker" && r.outcome !== "hiders")) return null;
-  const won = mine.role === "seeker" ? r.outcome === "seeker" : r.outcome === "hiders" && mine.caughtAt === null && !mine.forfeited;
+  if (!r || !mine || (r.outcome !== "seeker" && r.outcome !== "hiders" && r.outcome !== "cheese")) return null;
+  const won = mine.role === "seeker" ? r.outcome === "seeker" : r.outcome !== "seeker" && mine.caughtAt === null && !mine.forfeited;
   return won ? "win" : "lose";
 }
 

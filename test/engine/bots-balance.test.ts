@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { BODY, BOT_LEVEL, MOVE, NET } from "../../src/shared/constants";
 import type { Vec3 } from "../../src/shared/geom";
 import { FLAT } from "../../src/shared/maps/flat";
-import { reachableWaypoint } from "../../src/shared/nav";
+import { clearWalk, reachableWaypoint } from "../../src/shared/nav";
 import { step, type Body } from "../../src/shared/physics";
 import type { Difficulty } from "../../src/shared/protocol";
 import { MouseBrain, rng, SeekerBrain, spotView, type SpotClaims } from "../../src/worker/bots/brain";
@@ -14,7 +14,7 @@ import { RoomEngine } from "../../src/worker/engine";
 import { join, T0 } from "./helpers";
 
 const spot = (id: string) => FLAT.hidingSpots.find((s) => s.id === id)!;
-const free: SpotClaims = { claim: () => undefined, takenBy: () => null };
+const free: SpotClaims = { claim: () => undefined, takenBy: () => null, run: () => true, home: () => undefined };
 const percept = (now: number, body: Body, yaw: number, seen: Observation[], difficulty: Difficulty = "normal"): Percept => ({ phase: "seeking", now, self: { pos: body.pos, yaw, onGround: body.onGround }, seen, objects: [], mask: { on: false, ready: false }, miceLeft: 3, difficulty });
 const at = (pos: Vec3): Body => ({ pos: [...pos] as Vec3, vy: 0, onGround: true });
 
@@ -118,6 +118,9 @@ describe("the bot cat as an opponent", () => {
     // Right behind the wall between the living room and the kitchen.
     expect(reachableWaypoint(FLAT, [8.4, 0, 2.6], "cat")!.id).toMatch(/^K-/);
     expect(reachableWaypoint(FLAT, [7.5, 0, 2.2], "cat")!.id).toMatch(/^L-/);
+    // Behind a chair, which is narrower than the cat: once it walked against it for the rest of the round.
+    expect(clearWalk(FLAT, "cat", [9.6, 0, 2.98], [9.6, 0, 1.8])).toBe(false);
+    expect(reachableWaypoint(FLAT, [9.6, 0, 2.98], "cat")!.id).toBe("K-w");
   });
 
   it("stops where the net reaches the mouse instead of running over it", () => {
@@ -216,7 +219,7 @@ describe("a bot mouse keeps its nerve", () => {
   it("goes to another spot when it sees a person sitting in its own", () => {
     const home = spot("under-kitchen-table");
     const claimed: string[] = [];
-    const b = new MouseBrain(FLAT, home, "m1", { claim: (_, s) => void claimed.push(s), takenBy: () => null }, rng(2));
+    const b = new MouseBrain(FLAT, home, "m1", { claim: (_, s) => void claimed.push(s), takenBy: () => null, run: () => true, home: () => undefined }, rng(2));
     const body = at(FLAT.mouseSpawns[0]!);
     // It waits its own moment first.
     for (let now = 0; now < 2600; now += 50) b.think({ ...percept(now, body, 0, []), phase: "hiding", taken: [home.id] }, body);
@@ -227,7 +230,7 @@ describe("a bot mouse keeps its nerve", () => {
   it("keeps its plan when the room's searches for this tick are used up", () => {
     const home = spot("under-kitchen-table");
     const claimed: string[] = [];
-    const b = new MouseBrain(FLAT, home, "m1", { claim: (_, s) => void claimed.push(s), takenBy: () => null }, rng(2));
+    const b = new MouseBrain(FLAT, home, "m1", { claim: (_, s) => void claimed.push(s), takenBy: () => null, run: () => true, home: () => undefined }, rng(2));
     const body = at(home.pos);
     const cat: Observation = { kind: "cat", pos: [10.8, 0, 3.6], yaw: Math.PI, track: 1 };
     for (let now = 0; now < 1000; now += 50) expect(b.think(percept(now, body, 0, [cat]), body, { search: () => false })).toMatchObject({ vx: 0, vz: 0 });

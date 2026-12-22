@@ -2,7 +2,7 @@
 // module). Times are in milliseconds, distances in meters, angles in degrees unless named *Rad.
 
 /** Wire protocol version; changes whenever messages or the shared movement change. */
-export const PROTOCOL_VERSION = 4;
+export const PROTOCOL_VERSION = 5;
 
 export const ROOM = {
   codeLength: 4,
@@ -83,6 +83,32 @@ export const SCORE = {
   survivalBonus: 2,
   perCatch: 3,
   allCaughtBonus: 2,
+  /** A delivered piece of cheese: for the mouse that brought it, and for every other mouse in play. */
+  courier: 3,
+  cheeseTeam: 1,
+  /** For the cat, per mouse caught with cheese. */
+  recovery: 1,
+} as const;
+
+/** The cheese heist (spec cheese-heist). */
+export const CHEESE = {
+  pieces: 3,
+  /** How far a mouse reaches for a piece, m, and how long it holds the control. */
+  range: 0.7,
+  holdMs: 1_000,
+  /** A take the room could not finish by then is void. */
+  takeExpiryMs: 1_500,
+  /** Moving farther than this cancels a take, m. */
+  stillness: 0.2,
+  /** A dropped piece nobody touches goes back to its spot after this long. */
+  returnMs: 20_000,
+  /** A mouse caught this soon after dropping a piece still counts as caught with cheese. */
+  dropGraceMs: 1_000,
+  /** Delivery zone around a mouse hole, m (sideways and in height). */
+  holeZone: 0.5,
+  /** Crumbs a carrier leaves: one per this distance, m, and how long each lies. */
+  crumbStep: 0.35,
+  crumbMs: 8_000,
 } as const;
 
 /** The net (spec seeker-tagging). */
@@ -158,12 +184,13 @@ export const MESSAGE_RATE_LIMIT = 30;
  * little slower than a mouse, so that running away in the open works. `wobbleNotice` is the chance
  * that the cat makes something of one wobble it saw, `tailNotice` the chance per second while a tail
  * tip shows. `maskChance` is how often a mouse uses a charge when it could; `maskNerve` is how close
- * the cat may come, m, before a disguised mouse runs.
+ * the cat may come, m, before a disguised mouse runs. `cheeseCalmMs` is how long a mouse has to go without
+ * seeing the cat before it dares to fetch cheese.
  */
 export const BOT_LEVEL = {
-  easy: { reactionMs: 650, viewRange: 7.5, aimErrorDeg: 70, fleeDistance: 2.5, memory: 5, swingRange: 1.3, searchSpeed: 0.5, chaseSpeed: 0.8, lookMs: 2400, swingDelayMs: 480, missPauseMs: 1100, patienceMs: 7_000, wobbleNotice: 0.15, tailNotice: 0.05, maskChance: 0.4, maskNerve: 1.6 },
-  normal: { reactionMs: 500, viewRange: 8, aimErrorDeg: 65, fleeDistance: 3.5, memory: 6, swingRange: 1.5, searchSpeed: 0.46, chaseSpeed: 0.8, lookMs: 2200, swingDelayMs: 450, missPauseMs: 1000, patienceMs: 5_500, wobbleNotice: 0.35, tailNotice: 0.15, maskChance: 0.7, maskNerve: 1.0 },
-  hard: { reactionMs: 400, viewRange: 12, aimErrorDeg: 55, fleeDistance: 4.5, memory: 9, swingRange: 1.6, searchSpeed: 0.54, chaseSpeed: 0.84, lookMs: 1700, swingDelayMs: 350, missPauseMs: 900, patienceMs: 6_500, wobbleNotice: 0.6, tailNotice: 0.35, maskChance: 0.9, maskNerve: 0.7 },
+  easy: { reactionMs: 650, viewRange: 7.5, aimErrorDeg: 70, fleeDistance: 2.5, memory: 5, swingRange: 1.3, searchSpeed: 0.5, chaseSpeed: 0.8, lookMs: 2400, swingDelayMs: 480, missPauseMs: 1100, patienceMs: 7_000, wobbleNotice: 0.15, tailNotice: 0.05, maskChance: 0.4, maskNerve: 1.6, cheeseCalmMs: 40_000 },
+  normal: { reactionMs: 500, viewRange: 8, aimErrorDeg: 65, fleeDistance: 3.5, memory: 6, swingRange: 1.5, searchSpeed: 0.46, chaseSpeed: 0.8, lookMs: 2200, swingDelayMs: 450, missPauseMs: 1000, patienceMs: 5_500, wobbleNotice: 0.35, tailNotice: 0.15, maskChance: 0.7, maskNerve: 1.0, cheeseCalmMs: 25_000 },
+  hard: { reactionMs: 400, viewRange: 12, aimErrorDeg: 55, fleeDistance: 4.5, memory: 9, swingRange: 1.6, searchSpeed: 0.54, chaseSpeed: 0.84, lookMs: 1700, swingDelayMs: 350, missPauseMs: 900, patienceMs: 6_500, wobbleNotice: 0.6, tailNotice: 0.35, maskChance: 0.9, maskNerve: 0.7, cheeseCalmMs: 12_000 },
 } as const;
 
 /** The rest of the bots' tuning, the same for every difficulty. */
@@ -209,6 +236,15 @@ export const BOT_TUNING = {
   heardWithin: 0.7,
   /** The cat notices an object in its view that has turned by more than this (rad). */
   turnedBy: 0.17,
+  /** Crumbs are small: the cat makes them out from this close (m), and looks for a new end this often. */
+  crumbSight: 5,
+  crumbMs: 700,
+  /** A mouse with cheese is worth this much more way to the cat, m. */
+  carrierBonus: 2,
+  /** A mouse fetching cheese turns back when it sees the cat this much farther off than it flees from, m. */
+  errandCare: 1,
+  /** Mouse bots wait up to this much longer than their calm time, each its own. */
+  cheeseJitterMs: 10_000,
 } as const;
 
 /** Route searches all bots of a room may make in one tick (spec bot-players, bounded bot work). */
