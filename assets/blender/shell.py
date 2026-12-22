@@ -703,10 +703,16 @@ class Room:
                 m = _resized(light[c] if not turned else light[c].transpose(1, 0, 2), w, h)
                 image[y - PAD:y + h + PAD, x - PAD:x + w + PAD] = np.pad(m, ((PAD, PAD), (PAD, PAD), (0, 0)), mode="edge")
             # The format loses colour detail, which can make the darkest texels darker than they went in.
-            for low in np.arange(self.low, 0.6, 0.02):
-                data = webp(255 * (1.055 * (np.clip(image, low, 2.0) / 2) ** (1 / 2.4) - 0.055), quality)
-                if 2 * ((_decoded(data).min() / 255 + 0.055) / 1.055) ** 2.4 >= 0.36:
+            for grey in (0, 0.3, 0.45, 0.6):  # next to a strong lamp paler colours are the only way
+                pale = np.maximum(image, grey * np.clip(image, 0, 2).max(-1, keepdims=True))
+                for low in np.arange(self.low, 0.6, 0.02):
+                    data = webp(255 * (1.055 * (np.clip(pale, low, 2.0) / 2) ** (1 / 2.4) - 0.055), quality)
+                    dark = 2 * ((_decoded(data).min() / 255 + 0.055) / 1.055) ** 2.4
+                    if dark >= 0.36:
+                        break
+                if dark >= 0.36:
                     break
+            assert dark >= 0.35, f"{piece.name}: the lightmap gets too dark ({dark:.2f})"
             if len(data) <= limit:
                 break
             density *= 0.85

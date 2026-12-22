@@ -18,7 +18,7 @@ HONEY = [0xC08A4C, 0xB67E42, 0xCB975A, 0xAD763C]
 POST, DARK, PLASTER, PLASTER_LOW = 0x9C6432, 0x6E4323, 0xF2DDB0, 0xE7C98F
 CLAY = [0xB67A54, 0xAB704B, 0xC1875F, 0xA26744, 0xB98059]
 BULB = np.array([-0.35, 2.17, 0.1])  # between the two racks
-AMBER = linear(0xFFB45C)
+AMBER = linear(0xFFBE74)
 DADO = 1.05
 
 
@@ -30,7 +30,7 @@ def make():
         # The bulb itself, lit from all round.
         dict(at=[b + np.array(d) * 0.35 for d in ((1, -0.4, 0), (-1, -0.4, 0), (0, -0.4, 1), (0, -0.4, -1))], color=AMBER * 1.6),
     ]
-    return shell.Room("pantry", mood=(0.84, 0.71, 0.56), lights=lights)
+    return shell.Room("pantry", mood=(0.84, 0.72, 0.60), lights=lights)
 
 
 def wear(P, N):
@@ -92,7 +92,18 @@ def walls(room):
         x, z = BULB[0], BULB[2]
         s.paint((x - 0.09, z - 0.62, x + 0.09, z + 0.62), "oak", POST, 0, 0.004, "v")
     lamp(p.extra)
+    # Inside the laundry chute, where the room itself does not look.
+    prism(p.extra, "oak", [(-4.95, 0), (-4.51, 0), (-4.51, 2.6), (-4.95, 2.6)], 0, 0, HONEY[0], 0, -1.95, 1, (0, 1))
+    shaft(p.extra, 2.6, 2.74)
     return p
+
+
+def shaft(m, y0, y1):
+    """The laundry falls through floor and ceiling: the lining of the slab between y0 and y1, seen from inside."""
+    x0, x1, z0, z1 = -1.95, -1.51, -4.95, -4.51
+    side = lambda a, b: [(a, y0), (b, y0), (b, y1), (a, y1)]
+    for axis, at, sign, q in ((0, x0, 1, side(z0, z1)), (0, x1, -1, side(z0, z1)), (2, z0, 1, side(x0, x1)), (2, z1, -1, side(x0, x1))):
+        prism(m, "oak", q, 0, 0, HONEY[1], axis, at, sign, (0, 1))
 
 
 def lamp(m):
@@ -103,7 +114,7 @@ def lamp(m):
     m.lathe("enamel", (x, y, z), [(0.0, 0.17), (0.004, 0.172), (0.05, 0.12), (0.09, 0.05), (0.13, 0.03), (0.135, 0.0)], 22, 1, 0x3F7358, 60)
     # Its inside, seen from below.
     a = np.linspace(0, 2 * math.pi, 23)
-    P = np.stack([np.stack([x + np.cos(a) * r, np.full(23, y + h), z + np.sin(a) * r], -1) for r, h in ((0.17, 0.0), (0.118, 0.046), (0.03, 0.084))])
+    P = np.stack([np.stack([x + np.cos(a) * r, np.full(23, y + h), z + np.sin(a) * r], -1) for r, h in ((0.17, 0.0), (0.118, 0.046), (0.012, 0.082))])
     mid = np.array([x, y - 0.1, z])
     m.grid("enamel", P, mid - P, None, 0xFFF3D0, mid - P)
     m.lathe("enamel", (x, y - 0.045, z), [(0, 0), (0.004, 0.018), (0.02, 0.036), (0.045, 0.043), (0.07, 0.034), (0.10, 0.018), (0.125, 0.016)], 14, 1, 0xFFE6A6, 80)
@@ -118,6 +129,7 @@ def floor(room):
         else:
             s.paint(None, "oak", POST)
             s.paint((-9, -0.05, 9, 0), "oak", HONEY[2], 0.008, 0.005)
+    shaft(p.extra, -0.14, 0)
     return p
 
 
