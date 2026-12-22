@@ -41,3 +41,10 @@
 - [x] 6.1 Materials listed in the manifest, one copy for all models that name them. Verify: unit tests for
   sharing, a missing key or file, a lightmap, disposal and disguises; the artist's test stool in the game in
   Chromium and WebKit.
+
+## 7. Rooms of the house (seventh PR)
+
+- [x] 7.1 Draw only the rooms seen through the openings. Verify: unit test with rays in every variant; the
+  picture with and without it; draw calls per view on Low.
+- [x] 7.2 One shadow mesh per room for still things. Verify: unit test; the picture with separate and with
+  merged casters; frame times when the map changes.

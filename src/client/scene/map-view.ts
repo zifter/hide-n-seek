@@ -9,13 +9,16 @@ import { CreatePlane } from "@babylonjs/core/Meshes/Builders/planeBuilder";
 import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Scene } from "@babylonjs/core/scene";
-import type { MapBox, MapDef, Placement } from "../../shared/maps/types";
+import type { Vec3 } from "../../shared/geom";
+import type { MapBox, MapDef, Placement, RoomId } from "../../shared/maps/types";
 import { fetchAsset, loadAsset, type AssetEntry, type Manifest } from "./assets";
 import { mergedBoxes } from "./boxes";
 import type { Lighting } from "./lights";
 import { applyLightmap, loadLightmap } from "./lightmap";
 import { matte } from "./materials";
+import { openings, RoomSight, shadowRooms } from "./rooms";
 import { SharedMaterials } from "./shared-materials";
+import { mergeCasters } from "./still-shadows";
 
 export interface MapView {
   /** Slots drawn from a GLB (the rest are placeholders). */
@@ -28,6 +31,8 @@ export interface MapView {
   load(map: MapDef): Promise<void>;
   /** Draws another map at once: what both have stays, the rest of the old one goes. */
   show(map: MapDef): void;
+  /** Draws only what is in the rooms seen from the eye, and the shadows that fall into them. */
+  look(eye: Vec3, viewProjection: ArrayLike<number>): void;
   setBoxesVisible(on: boolean): void;
   readonly boxesVisible: boolean;
   dispose(): void;
@@ -39,13 +44,32 @@ interface Piece {
   /** Its boxes while there is no art. */
   placeholder: Mesh | null;
   art: TransformNode | null;
+  /** It belongs to the map on screen. */
   shown: boolean;
+  /** One of its rooms is seen; always, on a map that does not say which rooms it is in. */
+  seen: boolean;
+  /** What casts its shadow by itself now: nothing once its room's shadows are one mesh. */
+  casting: AbstractMesh[];
   gone: boolean;
   pending: boolean;
   /** It has art to load. */
   asked: boolean;
   loaded: Promise<void>;
 }
+
+/** The shadows of the pieces of one room, in one mesh when all of them have loaded. */
+interface RoomShadows {
+  pieces: Piece[];
+  /** The rooms they fall into; null: any. */
+  rooms: ReadonlySet<RoomId> | null;
+  shown: boolean;
+  gone: boolean;
+  ready: boolean;
+  mesh: Mesh | null;
+  done: Promise<void>;
+}
+
+type Wanted = Map<string, { p: Placement; boxes: MapBox[] }>;
 
 /** Compiling ahead is given up after this long: the piece is then compiled when it is first drawn. */
 const COMPILE_MS = 5000;
@@ -94,7 +118,7 @@ export function createMapView(scene: Scene, map: MapDef, lighting: Lighting, man
   };
 
   /** The pieces of a map by what makes them the same in another map. */
-  const wanted = (m: MapDef): Map<string, { p: Placement; boxes: MapBox[] }> => {
+  const wanted = (m: MapDef): Wanted => {
     const bySlot = new Map<string, MapBox[]>();
     for (const b of m.boxes) if (b.slot) bySlot.set(b.slot, [...(bySlot.get(b.slot) ?? []), b]);
     return new Map(
@@ -111,11 +135,10 @@ export function createMapView(scene: Scene, map: MapDef, lighting: Lighting, man
       placeholder.material = matte(scene, `ph-${p.slot}`, colorOf(p.color));
       placeholder.receiveShadows = true;
       placeholder.setEnabled(false);
-      if (p.castsShadow) lighting.addCaster(placeholder);
       freeze(placeholder);
     }
     const entry = manifest.assets[p.asset];
-    const piece: Piece = { slot: p.slot, placeholder, art: null, shown: false, gone: false, pending: !!entry, asked: !!entry, loaded: Promise.resolve() };
+    const piece: Piece = { slot: p.slot, placeholder, art: null, shown: false, seen: true, casting: [], gone: false, pending: !!entry, asked: !!entry, loaded: Promise.resolve() };
     if (entry) piece.loaded = loadArt(piece, p, entry).finally(() => (piece.pending = false));
     return piece;
   };
@@ -136,41 +159,129 @@ export function createMapView(scene: Scene, map: MapDef, lighting: Lighting, man
     // Before the materials are frozen below.
     if (lightmap && !applyLightmap(loaded, lightmap)) lightmap.dispose();
     const art = (piece.art = attachToSlot(scene, p, loaded[0]!));
-    art.setEnabled(piece.shown);
-    for (const m of loaded) {
-      m.receiveShadows = true;
-      if (p.castsShadow && m.getTotalVertices() > 0) lighting.addCaster(m);
-    }
+    apply(piece);
+    for (const m of loaded) m.receiveShadows = true;
     art.computeWorldMatrix(true);
     for (const m of loaded) m.computeWorldMatrix(true);
-    if (!piece.shown) await compile(loaded);
+    if (!piece.shown || !piece.seen) await compile(loaded);
     if (piece.gone) return;
     for (const m of loaded) freeze(m);
     dropPlaceholder(piece);
+    cast();
   };
 
   const dropPlaceholder = (piece: Piece): void => {
     if (!piece.placeholder) return;
-    lighting.removeCaster(piece.placeholder);
+    castAlone(piece, []);
     piece.placeholder.dispose(false, true);
     piece.placeholder = null;
   };
 
-  const setShown = (piece: Piece, on: boolean): void => {
-    piece.shown = on;
+  /** Puts what a piece should show on its meshes. */
+  const apply = (piece: Piece): void => {
+    const on = piece.shown && piece.seen;
     piece.art?.setEnabled(on);
     piece.placeholder?.setEnabled(on && !piece.art);
+  };
+
+  // Shadows: each piece by itself while its room is loading, then the room's in one mesh.
+  const shadows = new Map<string, RoomShadows>();
+  const black = matte(scene, "still-shadows", Color3.Black());
+  black.backFaceCulling = false;
+
+  const meshesOf = (piece: Piece): AbstractMesh[] => (piece.art ? piece.art.getChildMeshes(false).filter((m) => m.getTotalVertices() > 0) : piece.placeholder ? [piece.placeholder] : []);
+  const castAlone = (piece: Piece, meshes: AbstractMesh[]): void => {
+    for (const m of piece.casting) if (!meshes.includes(m)) lighting.removeCaster(m);
+    for (const m of meshes) if (!piece.casting.includes(m)) lighting.addCaster(m);
+    piece.casting = meshes;
+  };
+  const cast = (): void => {
+    for (const s of shadows.values()) {
+      s.mesh?.setEnabled(s.shown && (!seen || !s.rooms || meets(s.rooms, seen)));
+      if (s.shown) for (const piece of s.pieces) castAlone(piece, s.ready ? [] : meshesOf(piece));
+    }
+  };
+
+  const syncShadows = (now: Wanted, coming: Wanted | null): void => {
+    const all = new Map<string, { map: MapDef; keys: string[]; shown: boolean }>();
+    for (const [map, list] of [[current, now], [next, coming]] as const) {
+      if (!map || !list) continue;
+      const byRoom = new Map<string, string[]>();
+      for (const [key, { p }] of list) if (p.castsShadow) byRoom.set(p.rooms?.[0] ?? "", [...(byRoom.get(p.rooms?.[0] ?? "") ?? []), key]);
+      // The rooms of the map are part of the key: they decide where the shadows fall.
+      const ids = map.rooms.map((r) => r.id).join();
+      for (const [room, keys] of byRoom) {
+        const key = [room, ids, ...keys].join("|");
+        if (!all.has(key)) all.set(key, { map, keys, shown: map === current });
+      }
+    }
+    for (const [key, s] of shadows)
+      if (!all.has(key)) {
+        dropShadows(s);
+        shadows.delete(key);
+      }
+    for (const [key, { map, keys, shown }] of all) {
+      let s = shadows.get(key);
+      if (!s) shadows.set(key, (s = makeShadows(map, keys, map === current ? now : coming!)));
+      s.shown = shown;
+    }
+    cast();
+  };
+
+  const makeShadows = (map: MapDef, keys: string[], list: Wanted): RoomShadows => {
+    const lights = [lighting.key, lighting.sun].map(({ direction: { x, y, z } }): Vec3 => [x, y, z]);
+    const parts = keys.map((key) => list.get(key)!);
+    const rooms = parts.every(({ p }) => p.rooms)
+      ? new Set(parts.flatMap(({ p, boxes }) => [...p.rooms!, ...lights.flatMap((l) => boxes.flatMap((b) => [...shadowRooms(b, l, map.rooms)]))]))
+      : null;
+    const s: RoomShadows = { pieces: keys.map((key) => pieces.get(key)!), rooms, shown: false, gone: false, ready: false, mesh: null, done: Promise.resolve() };
+    s.done = Promise.all(s.pieces.map((p) => p.loaded))
+      // Rooms that are complete at the same time are merged in turns, not all in one frame.
+      .then(() => new Promise((resolve) => setTimeout(resolve)))
+      .then(() => {
+        if (s.gone) return;
+        s.mesh = mergeCasters(scene, `shadows-${parts[0]!.p.rooms?.[0] ?? "map"}`, s.pieces.flatMap(meshesOf), black);
+        if (s.mesh) lighting.addCaster(s.mesh);
+        s.ready = true;
+        cast();
+      });
+    return s;
+  };
+
+  const dropShadows = (s: RoomShadows): void => {
+    s.gone = true;
+    if (!s.mesh) return;
+    lighting.removeCaster(s.mesh);
+    s.mesh.dispose();
+  };
+
+  /** Rooms and openings of the map on screen, and which rooms were seen last. */
+  let sight: RoomSight | null = null;
+  let seen: ReadonlySet<RoomId> | null = null;
+  /** The pieces on screen by their rooms. */
+  let placed: { piece: Piece; rooms: readonly RoomId[] }[] = [];
+  const setRooms = (now: Wanted): void => {
+    sight = current.placements.some((p) => p.rooms) ? new RoomSight(current.rooms, openings(current)) : null;
+    seen = null;
+    placed = [];
+    for (const [key, { p }] of now) {
+      const piece = pieces.get(key)!;
+      if (p.rooms) placed.push({ piece, rooms: p.rooms });
+      piece.seen = true;
+      apply(piece);
+    }
   };
 
   const drop = (piece: Piece): void => {
     piece.gone = true;
     dropPlaceholder(piece);
     if (!piece.art) return;
-    for (const m of piece.art.getChildMeshes(false)) lighting.removeCaster(m);
+    castAlone(piece, []);
     shared.disposeModel(piece.art);
     piece.art = null;
   };
 
+  let roomsFor: MapDef | null = null;
   /** Makes what is missing of the maps that are needed, and drops what neither of them has. */
   const sync = (): void => {
     const now = wanted(current);
@@ -183,8 +294,16 @@ export function createMapView(scene: Scene, map: MapDef, lighting: Lighting, man
     for (const [key, { p, boxes }] of all) {
       let piece = pieces.get(key);
       if (!piece) pieces.set(key, (piece = make(p, boxes)));
-      if (piece.shown !== now.has(key)) setShown(piece, now.has(key));
+      if (piece.shown !== now.has(key)) {
+        piece.shown = now.has(key);
+        apply(piece);
+      }
     }
+    if (current !== roomsFor) {
+      roomsFor = current;
+      setRooms(now);
+    }
+    syncShadows(now, next && wanted(next));
   };
 
   // The ceiling: drawn only from below, outside collision (the bounds top is the ceiling).
@@ -215,7 +334,7 @@ export function createMapView(scene: Scene, map: MapDef, lighting: Lighting, man
     async load(map) {
       next = map === current ? null : map;
       sync();
-      await Promise.all([...wanted(map).keys()].map((key) => pieces.get(key)!.loaded));
+      await Promise.all([...[...wanted(map).keys()].map((key) => pieces.get(key)!.loaded), ...[...shadows.values()].map((s) => s.done)]);
     },
     show(map) {
       if (map === current) return;
@@ -227,6 +346,19 @@ export function createMapView(scene: Scene, map: MapDef, lighting: Lighting, man
       debug?.dispose(false, true);
       debug = null;
       view.setBoxesVisible(boxes);
+    },
+    look(eye, viewProjection) {
+      if (!sight) return;
+      const now = sight.from(eye, viewProjection);
+      if (seen && now.size === seen.size && [...now].every((r) => seen!.has(r))) return;
+      seen = now;
+      for (const { piece, rooms } of placed) {
+        const on = rooms.some((r) => now.has(r));
+        if (on === piece.seen) continue;
+        piece.seen = on;
+        apply(piece);
+      }
+      cast();
     },
     get boxesVisible() {
       return !!debug?.isEnabled();
@@ -250,6 +382,9 @@ export function createMapView(scene: Scene, map: MapDef, lighting: Lighting, man
     dispose() {
       debug?.dispose(false, true);
       ceiling?.dispose(false, true);
+      for (const s of shadows.values()) dropShadows(s);
+      shadows.clear();
+      black.dispose();
       for (const piece of pieces.values()) drop(piece);
       pieces.clear();
     },
@@ -263,4 +398,8 @@ export function createMapView(scene: Scene, map: MapDef, lighting: Lighting, man
 async function compile(meshes: readonly AbstractMesh[]): Promise<void> {
   const all = meshes.filter((m) => m.material && m.getTotalVertices() > 0).map((m) => m.material!.forceCompilationAsync(m).catch(() => undefined));
   await Promise.race([Promise.all(all), new Promise((resolve) => setTimeout(resolve, COMPILE_MS))]);
+}
+
+function meets(a: ReadonlySet<RoomId>, b: ReadonlySet<RoomId>): boolean {
+  return [...a].some((r) => b.has(r));
 }

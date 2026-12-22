@@ -109,3 +109,19 @@ first model that needs them, and then every model uses the same material, also a
 colours and baked occlusion come from vertex colours, so one material serves many colours. A model with a
 lightmap gets its own material over the same textures. When the key is unknown or one of its files does not
 come, the model keeps the flat material from its GLB.
+
+## D12. Only the rooms that are seen
+
+In the house most furniture is behind walls, but the camera still drew all of it. The openings between rooms
+(doorways, mouse holes, stair wells) are found from the map's own walls and floors, on a 10 cm grid over each
+side that two rooms share, so the level needs no extra data. Every frame the view goes from the camera's room
+through the openings on the screen, each time through what is left of the one before; a piece is drawn when
+one of its `rooms` is reached. An opening counts as a little larger than it is, furniture never closes one, and
+an eye outside every room sees all of them: a mistake draws too much, not too little. The flat's pieces do not
+name rooms and are always drawn.
+
+## D13. The shadows of still things in one mesh
+
+Each piece was drawn once more for each of the two shadow maps, which was more than the picture itself. When a
+room has loaded, the shapes of its casters are copied into one mesh that only the shadow maps draw. It is drawn
+while a room its shadows can reach is seen. Characters move and still cast by themselves.
