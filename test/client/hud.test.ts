@@ -15,6 +15,9 @@ const room = (phase: RoomView["phase"]): RoomView => ({
   ],
   settings: { bots: 1, difficulty: "normal", botsSeek: false, seekerMode: "turns", solo: false },
   results: null,
+  map: "flat",
+  nextMap: "flat",
+  starting: false,
 });
 
 describe("HUD view", () => {
