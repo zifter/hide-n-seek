@@ -23,6 +23,7 @@ type Row = [number, number, number?];
 // Local metres in the map's left-handed frame. Positive Z faces the room.
 export interface Kit {
   readonly low: boolean;
+  windowLight(on: boolean): void;
   box(
     t: number,
     x: number,

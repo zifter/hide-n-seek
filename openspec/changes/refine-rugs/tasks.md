@@ -1,0 +1,4 @@
+- [x] 1.1 Repack, bake and validate the floor.
+- [x] 1.2 Inspect both camera views and measure the payload.
+- [x] 1.3 Keep the painted views bright and verify the decoded map.
+- [x] 1.4 Recreate the start poster with the published camera settings.

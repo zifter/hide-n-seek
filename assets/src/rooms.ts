@@ -194,6 +194,7 @@ export function room(m: Kit, id: string) {
   }
   // Painted view behind recessed muntins on the solid exterior wall.
   for (const x of [3.15, 10.92]) {
+    m.windowLight(true);
     box(walnut, x, 1.635, 0.045, 2.67, 1.45, 0.094);
     box(sky, x, 1.635, 0.099, 2.52, 1.307, 0.028);
     for (let i = 0; i < 11; i++) {
@@ -239,6 +240,7 @@ export function room(m: Kit, id: string) {
     box(milk, x, 1.746, 0.15, 2.54, 0.042, 0.065);
     box(oak, x, 0.912, 0.167, 2.95, 0.069, 0.334, 0.014);
     box(brass, x, 2.407, 0.202, 3.152, 0.047, 0.05, 0.009);
+    m.windowLight(false);
   }
   // Glazed backsplash, wall clock and a row of copper utensils.
   for (let i = 0; i < 5; i++)
