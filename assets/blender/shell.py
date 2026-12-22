@@ -263,6 +263,11 @@ class Surface:
         lines = []
         for k, L in enumerate((U, V)):
             L = np.unique(np.round(np.clip(L, self.box[k], self.box[k + 2]), 5))
+            # Lines that nearly meet would leave slivers too thin for the lightmap.
+            far = np.r_[True, np.diff(L) > 4e-4]
+            if not far[-1]:
+                far[np.flatnonzero(far)[-1]], far[-1] = len(L) == 1 or np.count_nonzero(far) == 1, True
+            L = L[far]
             more = [np.linspace(a, b, max(1, math.ceil((b - a) / step - 1e-6)) + 1)[:-1] for a, b in zip(L[:-1], L[1:])]
             lines.append(np.concatenate([*more, L[-1:]]))
         us, vs = lines
