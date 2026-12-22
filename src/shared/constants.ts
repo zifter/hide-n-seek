@@ -220,3 +220,5 @@ export const BOT_SEARCHES_PER_TICK = 4;
 
 /** Half the horizontal field of view of the cat's camera, degrees (the same for every difficulty). */
 export const BOT_VIEW_HALF_DEG = 48;
+/** The same vertically; it looks level while searching. */
+export const BOT_VIEW_HALF_V_DEG = 32;

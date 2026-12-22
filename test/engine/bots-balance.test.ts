@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import { BODY, BOT_LEVEL, MOVE, NET } from "../../src/shared/constants";
 import type { Vec3 } from "../../src/shared/geom";
 import { FLAT } from "../../src/shared/maps/flat";
+import { wholeHouse } from "../../src/shared/maps/house";
+import type { MapDef } from "../../src/shared/maps/types";
 import { reachableWaypoint } from "../../src/shared/nav";
 import { step, type Body } from "../../src/shared/physics";
 import type { Difficulty } from "../../src/shared/protocol";
@@ -84,6 +86,72 @@ describe("the bot cat as an opponent", () => {
     for (const s of still) expect(s).toBeLessThan(1 / 3);
   });
 
+  /** A cat that sees nobody, for `ms`: every decision, where it stood and which way it faced. */
+  function searches(map: MapDef, seed: number, difficulty: Difficulty, ms: number, each: (now: number, body: Body, yaw: number, brain: SeekerBrain) => void): void {
+    const brain = new SeekerBrain(map, rng(seed));
+    let body = at(map.catSpawn.pos);
+    let yaw = map.catSpawn.yaw;
+    for (let now = 0; now < ms; now += 50) {
+      const i = brain.think(percept(now, body, yaw, [], difficulty), body);
+      each(now, body, yaw, brain);
+      yaw = i.yaw;
+      for (let k = 0; k < 3; k++) body = step(body, { vx: i.vx, vz: i.vz, jump: k === 0 && i.jump }, MOVE.dt, map, BODY.cat);
+    }
+  }
+  const inside = (brain: SeekerBrain) => brain as unknown as { path: { stuck: boolean } | null; checked: string[] };
+
+  it("does not leave out a spot for a whole round because nearer ones come round again", () => {
+    // A mouse sat behind the TV stand for 100 s while the cat went three times round nine other spots.
+    let n = 0;
+    const e = new RoomEngine(RoomEngine.create("BFFC", "ticket", T0, FLAT, { role: "mouse", bots: 1, difficulty: "hard" }).state, FLAT, { botsEnabled: true, random: () => `tok${++n}` });
+    const me = join(e, "c1", "Me", 1, T0, { ticket: "ticket" });
+    const d = new BotDriver();
+    for (let now = T0; now < T0 + 300_000 && e.state.phase !== "results"; now += 50) {
+      e.advance(now);
+      const mine = e.players.find((p) => p.id === me)!;
+      if (e.state.phase === "hiding" || e.state.phase === "seeking") mine.pos = [0.3, 0, 4.25];
+      d.tick(e, now);
+      e.out = [];
+    }
+    expect(e.state.results!.lines.find((l) => l.id === me)!.caughtAt).not.toBeNull();
+    for (let seed = 1; seed <= 12; seed++) {
+      const seen = new Set<string>();
+      searches(FLAT, seed, (["easy", "normal", "hard"] as const)[seed % 3]!, 130_000, (_now, _body, _yaw, b) => inside(b).checked.forEach((id) => seen.add(id)));
+      expect(FLAT.hidingSpots.filter((s) => !seen.has(s.id)).map((s) => s.id), `seed ${seed}`).toEqual([]);
+    }
+  });
+
+  it("counts a spot as looked at only when a mouse there was on its screen, or it went there", { timeout: 20_000 }, () => {
+    const map = wholeHouse();
+    let beside = 0;
+    for (const [seed, difficulty] of [[6, "easy"], [7, "normal"], [38, "hard"]] as const) {
+      const shown = new Set<string>();
+      let had: string[] = [];
+      searches(map, seed, difficulty, 200_000, (_now, body, yaw, b) => {
+        for (const id of inside(b).checked) {
+          if (had.includes(id)) continue;
+          const s = map.hidingSpots.find((x) => x.id === id)!;
+          const w = map.waypoints.find((x) => x.id === spotView(map, s))!;
+          const went = Math.hypot(w.pos[0] - body.pos[0], w.pos[2] - body.pos[2]) < 0.2;
+          if (!went) beside++;
+          expect(went || shown.has(id), `${id}, seed ${seed}`).toBe(true);
+        }
+        had = [...inside(b).checked];
+        for (const s of map.hidingSpots) if (Math.hypot(s.pos[0] - body.pos[0], s.pos[2] - body.pos[2]) < 3.2 && onScreen("cat", body.pos, yaw, { id: "m", kind: "mouse", pos: s.pos }, map.boxes, difficulty)) shown.add(s.id);
+      });
+    }
+    expect(beside).toBeGreaterThan(0);
+  });
+
+  it("gets round every corner of the house it cuts short, without giving up on a way", { timeout: 20_000 }, () => {
+    const map = wholeHouse();
+    for (const [seed, difficulty] of [[38, "hard"], [7, "normal"], [3, "easy"], [11, "hard"], [23, "normal"]] as const) {
+      let stuck = 0;
+      searches(map, seed, difficulty, 200_000, (_now, _body, _yaw, b) => void (inside(b).path?.stuck && stuck++));
+      expect(stuck, `seed ${seed}`).toBe(0);
+    }
+  });
+
   it("only stops for a short look, and not at one place twice in a row", () => {
     for (let seed = 1; seed <= 21; seed++) {
       const difficulty = (["easy", "normal", "hard"] as const)[seed % 3]!;
@@ -103,6 +171,8 @@ describe("the bot cat as an opponent", () => {
           stands = 0;
         }
       }
+      if (stands > 300) looks.push({ pos: body.pos, ms: stands });
+      looks.slice(1).forEach((l, i) => expect(Math.hypot(l.pos[0] - looks[i]!.pos[0], l.pos[2] - looks[i]!.pos[2]), `seed ${seed}, stop ${i + 2}`).toBeGreaterThan(0.5));
       expect(looks.length, `seed ${seed}`).toBeGreaterThan(5);
       expect(Math.max(...looks.map((l) => l.ms)), `seed ${seed}`).toBeLessThanOrEqual(1500);
     }
