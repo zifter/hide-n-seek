@@ -20,5 +20,5 @@ house into the dark. The puff of a catch is a few large flat spots that hide the
 ## Impact
 
 `touch.ts`, `input.ts`, `effects.ts`, the shared `stepGhost` and the server's check of ghosts, a few lines
-of `session.ts`. The shared movement changes, so the protocol version goes to 3: a page that is open during
+of `session.ts`. The shared movement changes, so the protocol version goes to 4: a page that is open during
 the deploy is asked to reload. No downloads.
