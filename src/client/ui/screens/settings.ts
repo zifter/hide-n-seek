@@ -49,7 +49,10 @@ export function settingsSheet(initial: Settings, handlers: SettingsHandlers, opt
     handlers.change({ ...s });
     render();
   };
+  const nameOf = (b: Element | null) => b?.getAttribute("aria-label") ?? b?.textContent ?? "";
   const render = () => {
+    // The sheet is drawn anew after a change: the control in use keeps the keyboard focus.
+    const focused = el.contains(document.activeElement) ? nameOf(document.activeElement) : "";
     clear(el);
     const sensKey = touch ? "touchSensitivity" : "mouseSensitivity";
     const slider = h("input", { type: "range", min: 0.2, max: 3, step: 0.1, value: s[sensKey], "aria-label": t(touch ? "pause.touchSensitivity" : "pause.mouseSensitivity") }) as HTMLInputElement;
@@ -73,6 +76,7 @@ export function settingsSheet(initial: Settings, handlers: SettingsHandlers, opt
       section(t("settings.reduceMotion"), segmented(t("settings.reduceMotion"), [["system", t("settings.rm.system")], ["on", t("settings.rm.on")], ["off", t("settings.rm.off")]], s.reduceMotion, (v) => set({ reduceMotion: v }))),
     );
     el.append(panel);
+    if (focused) ([...el.querySelectorAll("button, input")].find((b) => nameOf(b) === focused) as HTMLElement | undefined)?.focus({ preventScroll: true });
   };
   const onKey = (e: KeyboardEvent) => {
     // The top sheet takes Escape; it does not reach the game's pause toggle.

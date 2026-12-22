@@ -1,0 +1,90 @@
+// The real GameSession against the real room engine, without a browser or a network: messages the
+// engine sends are delivered as they are, frames are Babylon's before-render callbacks.
+import { FreeCamera } from "@babylonjs/core/Cameras/freeCamera";
+import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { Scene } from "@babylonjs/core/scene";
+import { FLAT } from "../../src/shared/maps/flat";
+import type { ClientMsg, ServerMsg } from "../../src/shared/protocol";
+import { GameSession, type SessionContext } from "../../src/client/game/session";
+import { emptyInput } from "../../src/client/input/input";
+import type { RoomEngine } from "../../src/worker/engine";
+
+class FakeSocket extends EventTarget {
+  static OPEN = 1;
+  static last: FakeSocket;
+  readyState = 1;
+  sent: ClientMsg[] = [];
+  constructor() {
+    super();
+    FakeSocket.last = this;
+  }
+  send(s: string): void {
+    this.sent.push(JSON.parse(s) as ClientMsg);
+  }
+  close(): void {
+    this.readyState = 3;
+  }
+}
+
+export interface Harness {
+  session: GameSession;
+  scene: Scene;
+  cues: string[];
+  socket: FakeSocket;
+  /** Delivers what the engine has for this connection. */
+  deliver(e: RoomEngine, conn: string): void;
+  receive(m: ServerMsg): void;
+  frame(): void;
+  dispose(): void;
+}
+
+export function startSession(over: Partial<SessionContext> = {}): Harness {
+  const real = globalThis.WebSocket;
+  (globalThis as { WebSocket: unknown }).WebSocket = FakeSocket;
+  const scene = new Scene(new NullEngine());
+  const camera = new FreeCamera("camera", Vector3.Zero(), scene);
+  const cues: string[] = [];
+  const root = document.createElement("div");
+  document.body.append(root);
+  const nothing: object = new Proxy({}, { get: () => () => undefined });
+  const ctx: SessionContext = {
+    stage: { scene, camera, engine: scene.getEngine() } as unknown as SessionContext["stage"],
+    world: { map: FLAT, lighting: nothing } as unknown as SessionContext["world"],
+    root,
+    input: { read: () => emptyInput(), reset: () => undefined, dispose: () => undefined } as unknown as SessionContext["input"],
+    mouseLook: () => "locked",
+    lockMouse: () => undefined,
+    cue: (name) => void cues.push(name),
+    hush: () => undefined,
+    botsAvailable: true,
+    touch: false,
+    leave: () => undefined,
+    joinFailed: () => undefined,
+    closeResultsOverlays: () => undefined,
+    overlayOpen: () => false,
+    openSettings: () => undefined,
+    ...over,
+  };
+  const session = new GameSession(ctx, "ABCD", { name: "Me", color: 1 });
+  const socket = FakeSocket.last;
+  const receive = (m: ServerMsg) => void socket.dispatchEvent(new MessageEvent("message", { data: JSON.stringify(m) }));
+  socket.dispatchEvent(new Event("open"));
+  return {
+    session,
+    scene,
+    cues,
+    socket,
+    receive,
+    deliver: (e, conn) => {
+      for (const o of e.out) if ("msg" in o && (o.to === "all" || o.to.includes(conn))) receive(o.msg);
+      e.out = [];
+    },
+    frame: () => scene.onBeforeRenderObservable.notifyObservers(scene),
+    dispose: () => {
+      session.dispose();
+      root.remove();
+      (globalThis as { WebSocket: unknown }).WebSocket = real;
+    },
+  };
+}

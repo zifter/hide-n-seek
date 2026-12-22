@@ -277,6 +277,7 @@ export class App {
         mouseLook: () => this.d.mouseLook(),
         lockMouse: () => this.d.lockMouse(),
         cue: (name, at) => this.d.feedback.cue(name, at),
+        hush: () => this.d.feedback.hush(),
         botsAvailable: this.d.botsAvailable,
         get touch() {
           return app.touchMode;

@@ -42,6 +42,8 @@ export interface SessionContext {
   lockMouse(): void;
   /** Plays a sound or a vibration (ui/feedback.ts). */
   cue(name: Cue, at?: CueAt): void;
+  /** Cuts the world's sounds that are still playing (leaving the room). */
+  hush(): void;
   botsAvailable: boolean;
   touch: boolean;
   /** The touch layer on phones and tablets (it is also part of `input`). */
@@ -154,6 +156,7 @@ export class GameSession {
     this.moments.dispose();
     this.clearWorld();
     this.effects.dispose();
+    this.ctx.hush();
     this.ctx.input.reset();
     this.ctx.touchControls?.setRole("none", false);
     for (const el of [this.screen, this.labels, this.hud.el, this.moments.el, this.conn, this.pauseRoot]) el.remove();
@@ -316,6 +319,8 @@ export class GameSession {
     } else {
       if (wasInRound) {
         this.clearWorld();
+        // The puff of the catch that ended the round plays on under the round-end line.
+        if (phase !== "results") this.effects.clear();
         this.ctx.input.reset();
         this.releasePointer();
       }
@@ -395,6 +400,7 @@ export class GameSession {
 
   private enterRound(role: Role): void {
     this.clearWorld();
+    this.effects.clear();
     this.feed = [];
     this.nextSwingAt = 0;
     this.poseKnown = false;
@@ -470,7 +476,6 @@ export class GameSession {
     this.pendingPose = null;
     this.lastRole = "none";
     this.sounds.reset();
-    this.effects.clear();
   }
 
   // ---- Pause ---------------------------------------------------------------------------------
@@ -533,6 +538,7 @@ export class GameSession {
     const blackout = this.myRole() === "seeker" && room?.phase === "hiding";
     this.ctx.touchControls?.setRole(this.myRole(), this.ctx.touch && !!room && this.inRound() && !paused, !blackout && !portrait);
     this.ctx.touchControls?.setNetCooldown(Math.max(0, this.nextSwingAt - now) / NET.missCooldownMs);
+    this.effects.update(dt);
     if (!room || !this.inRound()) {
       this.hud.update(hudView({ room: room ?? emptyRoom(), role: "none", secondsLeft: 0, now, nextSwingAt: 0, feed: [], touch: this.ctx.touch, portrait: false, mouseLook: "locked" }));
       return;
@@ -544,7 +550,7 @@ export class GameSession {
       if (input.action && role === "seeker" && room.phase === "seeking" && now >= this.nextSwingAt) {
         this.send({ t: "swing", yaw: local.yaw });
         this.fpNet?.swing();
-        this.ctx.cue("swing");
+        this.ctx.cue("swing", { gain: 1 });
         this.nextSwingAt = now + NET.missCooldownMs;
       }
       this.fpNet?.update(dt);
@@ -585,7 +591,6 @@ export class GameSession {
       } else this.sounds.forget(id);
       this.placeLabel(id, r, ghostView && visible && pose ? pose.pos : null);
     }
-    this.effects.update(dt);
     const secondsLeft = room.deadline ? this.clock.secondsTo(room.deadline) : 0;
     this.sounds.countdown(room.phase, this.myRole(), secondsLeft);
     const tnow = performance.now();

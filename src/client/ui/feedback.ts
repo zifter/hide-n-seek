@@ -124,6 +124,7 @@ export class Feedback {
   private lastVibrate = -1e9;
   /** Everything goes through one limiter, so a crowd of sounds never clips. */
   private out: AudioNode | null = null;
+  private world: AudioNode | null = null;
   private noise: AudioBuffer | null = null;
   private voices = 0;
 
@@ -155,7 +156,8 @@ export class Feedback {
     if (s.muted || loud <= 0.001 || !this.ctx || this.ctx.state !== "running") return;
     if (at.gain !== undefined && this.voices >= MAX_VOICES) return;
     const t0 = this.ctx.currentTime;
-    let to = this.output();
+    // Sounds of the world go through their own node, so that leaving a room can cut them.
+    let to = at.gain === undefined ? this.output() : this.worldOutput();
     if (at.pan) {
       const p = this.ctx.createStereoPanner();
       p.pan.value = Math.max(-1, Math.min(1, at.pan));
@@ -175,6 +177,20 @@ export class Feedback {
       this.out = g;
     }
     return this.out;
+  }
+
+  private worldOutput(): AudioNode {
+    if (!this.world) {
+      this.world = this.ctx!.createGain();
+      this.world.connect(this.output());
+    }
+    return this.world;
+  }
+
+  /** Cuts the sounds of the world that are playing or about to: nothing sounds after leaving. */
+  hush(): void {
+    this.world?.disconnect();
+    this.world = null;
   }
 
   /** One second of noise, made once and read from a random place each time. */
