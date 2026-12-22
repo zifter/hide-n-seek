@@ -52,7 +52,8 @@ export function attachToSlot(scene: Scene, p: Pick<Placement, "slot" | "pos" | "
   return slot;
 }
 
-export function createMapView(scene: Scene, map: MapDef, lighting: Lighting, manifest: Manifest): MapView {
+/** `before`: what must be downloaded ahead of the models. */
+export function createMapView(scene: Scene, map: MapDef, lighting: Lighting, manifest: Manifest, before: Promise<void> = Promise.resolve()): MapView {
   const meshes: AbstractMesh[] = [];
   const roots: TransformNode[] = [];
   const art = new Set<string>();
@@ -75,9 +76,11 @@ export function createMapView(scene: Scene, map: MapDef, lighting: Lighting, man
     }
     const entry = manifest.assets[p.asset];
     if (!entry) continue;
-    if (!files.has(entry.file)) files.set(entry.file, fetchAsset(entry.file));
+    // The rooms themselves come first, then what stands in them.
+    const file = files.get(entry.file) ?? before.then(() => fetchAsset(entry.file, entry.lightmap ? "high" : "low"));
+    files.set(entry.file, file);
     pending++;
-    void Promise.all([files.get(entry.file)!, entry.lightmap ? loadLightmap(scene, entry.lightmap) : null]).then(async ([bytes, lightmap]) => {
+    void Promise.all([file, entry.lightmap ? before.then(() => (disposed ? null : loadLightmap(scene, entry.lightmap!))) : null]).then(async ([bytes, lightmap]) => {
       // Imported only now that the lightmap is in: an imported model is drawn at once, so waiting
       // after it would show it away from its slot.
       const loaded = bytes && !disposed ? await loadAsset(scene, entry, bytes) : null;

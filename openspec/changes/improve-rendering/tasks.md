@@ -24,3 +24,8 @@
 - [x] 3.1 Optional lightmap per asset on the second UV set. Verify: unit test on meshes with and
   without the second UV set; the artist's files in the game.
 - [x] 3.2 Dust in the window light. Verify: screenshots; off with reduced motion and on Low.
+
+## 4. First screen (fourth PR)
+
+- [x] 4.1 Scene code before the models, a still picture of the room that fades into the live one. Verify:
+  timed page loads at 5 and 20 Mbit/s before and after; a round started during loading.

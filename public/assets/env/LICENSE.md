@@ -5,3 +5,7 @@ https://polyhaven.com/a/lebombo (file `lebombo_1k.hdr`, md5 `eb75d6df7d824e83940
 
 Prefiltered to a 64 px cube with `scripts/bake-env.html`. It is used only as light and soft
 reflections; the photograph itself is never shown.
+
+# Still of the room
+
+`room-still.webp` is a screenshot of this game (`scripts/bake-poster.md`), our own work.

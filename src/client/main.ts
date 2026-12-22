@@ -11,6 +11,7 @@ import { DesktopInput, MergedInput, type InputSource } from "./input/input";
 import { TouchInput } from "./input/touch";
 import { AutoQuality, type QualitySetting } from "./scene/quality";
 import { createStage } from "./scene/stage";
+import { createPoster } from "./scene/poster";
 import { backdropCamera, createWorld } from "./scene/world";
 import { isTouchDevice, loadSettings } from "./settings";
 import { initDebug } from "./ui/debug";
@@ -39,7 +40,9 @@ const firstQuality = graphics === "auto" ? auto.step.quality : graphics;
 const stage = createStage(canvas, firstQuality);
 const root = document.getElementById("app")!;
 const router = new Router(root);
+const featuresAnswer = loadFeatures();
 const world = await createWorld(stage, FLAT, firstQuality);
+const poster = createPoster(stage, world.view);
 world.setCalm(reducedMotion());
 /** Applies the graphics setting; choosing Auto again starts it afresh. */
 function setGraphics(setting: QualitySetting): void {
@@ -61,13 +64,18 @@ if (debug.enabled) statsOverlay(stage.engine, stage.scene, () => (world.view.set
 interface Features {
   bots?: boolean;
 }
-const features: Features = await fetch("/api/features")
-  .then((r) => (r.ok ? (r.json() as Promise<Features>) : {}))
-  .catch(() => ({}));
+/** Asked while the world loads. */
+function loadFeatures(): Promise<Features> {
+  return fetch("/api/features")
+    .then((r) => (r.ok ? (r.json() as Promise<Features>) : {}))
+    .catch(() => ({}));
+}
+const features = await featuresAnswer;
 
 const walk = new URLSearchParams(location.search).get("walk");
 let app: App | null = null;
 if (debug.enabled && (walk === "mouse" || walk === "cat" || walk === "ghost")) {
+  poster.remove();
   startWalkabout(stage, world, walk as LocalRole);
 } else {
   const desktop = new DesktopInput(canvas, settings.mouseSensitivity, settings.invertY);
@@ -94,7 +102,13 @@ if (debug.enabled && (walk === "mouse" || walk === "cat" || walk === "ghost")) {
       touchInput.invertY = settings.invertY;
       return touchInput;
     },
-    backdrop: () => backdropCamera(stage),
+    backdrop: () => {
+      const stop = backdropCamera(stage, () => poster.shown);
+      return () => {
+        poster.remove();
+        stop();
+      };
+    },
     onSettings: (s) => {
       setGraphics(s.quality);
       world.setCalm(reducedMotion());

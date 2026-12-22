@@ -71,3 +71,12 @@ missing or broken lightmap leaves the asset as it is without one.
 
 About 140 slow specks, 1 to 2.4 cm, float only inside the sunlight between the windows and the floor. They
 are off on Low and for players who reduce motion.
+
+## D9. First screen
+
+At 5 Mbit/s the menu stood over black because Babylon asks for its shaders and its GLB loader in small
+parts when they are first needed, behind 4 MB of models. That code is now one part, asked for before the
+models; the floor and walls have a higher priority than furniture and props. Until every asset is in and
+compiled, a still picture of the same view (at most 60 KB) covers the canvas, then fades. The look
+around the room starts from the picture's view, so nothing jumps. A round that begins earlier removes the
+picture at once. The picture must be made again when the living room changes (scripts/bake-poster.md).

@@ -31,9 +31,9 @@ export async function loadManifest(url = "/assets/manifest.json"): Promise<Manif
 }
 
 /** Downloads one asset file; null if it failed (the placeholder stays). */
-export async function fetchAsset(file: string): Promise<Uint8Array | null> {
+export async function fetchAsset(file: string, priority: RequestPriority = "auto"): Promise<Uint8Array | null> {
   try {
-    const res = await fetch(`/assets/${file}`);
+    const res = await fetch(`/assets/${file}`, { priority });
     if (res.ok) return new Uint8Array(await res.arrayBuffer());
     console.warn(`asset ${file}: HTTP ${res.status}`);
     return null;

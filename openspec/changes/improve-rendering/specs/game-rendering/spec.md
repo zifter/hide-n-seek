@@ -65,3 +65,15 @@ player reduces motion.
 #### Scenario: Reduced motion
 - **WHEN** a player turns on reduced motion
 - **THEN** the dust disappears at once
+
+### Requirement: First screen
+While the room loads, the first screen SHALL show a still picture of it instead of an empty background,
+and the live room SHALL fade in when it is complete. The picture SHALL NOT cover a round.
+
+#### Scenario: Slow first visit
+- **WHEN** somebody opens the game for the first time on a slow connection
+- **THEN** the menu stands over the picture of the room until the live room replaces it
+
+#### Scenario: Round before the room is complete
+- **WHEN** a round begins while models are still loading
+- **THEN** the picture is gone and the live scene shows
