@@ -27,6 +27,16 @@ export interface InputSource {
   dispose(): void;
 }
 
+/** Asks for pointer lock on the game view; a refusal (too soon after Esc, no user gesture) is quiet. */
+export function requestLock(canvas: HTMLCanvasElement): void {
+  try {
+    const r = canvas.requestPointerLock?.() as Promise<void> | undefined;
+    r?.catch?.(() => {});
+  } catch {
+    // Older browsers throw instead of rejecting.
+  }
+}
+
 /** Radians per pixel of mouse movement at sensitivity 1. */
 export const MOUSE_RAD_PER_PX = 0.0024;
 
@@ -57,9 +67,13 @@ export class DesktopInput implements InputSource {
     });
     on(window, "keyup", (e) => this.keys.delete(e.code));
     on(window, "blur", () => this.keys.clear());
-    on(canvas, "mousedown", (e) => {
+    // Pointer events, not mouse events: a cancelled pointerdown (Babylon's scene input does that,
+    // and so may any other layer) suppresses the compatibility mousedown, and then the game view
+    // never takes the pointer.
+    on(canvas, "pointerdown", (e) => {
+      if (e.pointerType === "touch") return;
       if (document.pointerLockElement !== canvas) {
-        void canvas.requestPointerLock?.();
+        requestLock(canvas);
         return;
       }
       if (e.button === 0) this.action = true;

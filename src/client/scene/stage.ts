@@ -25,7 +25,10 @@ export function createStage(canvas: HTMLCanvasElement, quality: Quality): Stage 
   const engine = new Engine(canvas, true, { preserveDrawingBuffer: import.meta.env.DEV, stencil: true, disableWebGL2Support: false }, false);
   const scene = new Scene(engine);
   scene.clearColor = new Color4(0x17 / 255, 0x13 / 255, 0x0f / 255, 1);
-  scene.skipPointerMovePicking = true;
+  // The game reads its own input (input/input.ts) and never picks with the pointer. Babylon's scene
+  // input would cancel every pointerdown on the canvas, which suppresses the mouse events.
+  scene.detachControl();
+  scene.preventDefaultOnPointerDown = false;
   const camera = new UniversalCamera("camera", new Vector3(0, 1.2, -3), scene);
   camera.inputs.clear();
   camera.minZ = 0.03;
