@@ -23,7 +23,36 @@ the library's books, holes in the walls. Drops go one way, and the cat can wait 
 
 ## D3. Variants
 
-@@TABLE@@
+S is for 2-5 players (120 s), M for 6-8 (150 s), L for 9-10 (200 s). The last column is from bot rounds: 30 per cell for S, 16-20 for M,
+12 for L, with disguise and with storeys counted by the bots, without cheese carrying. The live flat gives 35-83% with 2
+players, 43-84% with 4 and 50-88% with 6.
+
+| Variant | Size | Open rooms | Cat starts | Mouse holes | Cheese places, way home | Mice caught by players, normal-hard cat |
+| --- | --- | --- | --- | --- | --- | --- |
+| `garden-flat` | S | living, kitchen, hall, garden | hall | hall, garden | 5, 12-16 m | 2: 40-87%; 4: 32-72%; 6: 52-75% |
+| `pantry-flat` | S | living, kitchen, hall, pantry | hall | hall, living | 6, 12-20 m | 2: 57-70%; 4: 46-77%; 6: 44-79% |
+| `garden-stairs` | S | living, hall, garden, stair hall | stair hall | hall, stair hall | 5, 10-16 m | 2: 23-47%; 4: 22-49%; 6: 33-60% |
+| `pantry-stairs` | S | kitchen, hall, pantry, stair hall | stair hall | hall, stair hall | 6, 11-16 m | 2: 23-40%; 4: 17-51%; 6: 36-55% |
+| `cellar` | S | hall, stair hall, pantry, boiler, vault | vault | hall, stair hall | 6, 11-24 m | 2: 27-37%; 4: 22-46%; 6: 29-52% |
+| `balcony` | S | hall, garden, stair hall, library, landing | gallery | hall, landing | 7, 10-21 m | 2: 27-57%; 4: 22-51%; 6: 23-45% |
+| `chimney` | S | living, hall, garden, library, bedroom | hall | hall, garden | 6, 12-17 m | 2: 30-57%; 4: 14-39%; 6: 24-55% |
+| `bedrooms` | S | bedroom, nursery, bathroom, landing, library | landing | landing, bathroom | 4, 13-17 m | 2: 37-63%; 4: 28-53%; 6: 33-64% |
+| `gallery` | S | stair hall, landing, library, bedroom, nursery | gallery | stair hall, landing | 8, 11-18 m | 2: 30-57%; 4: 22-53%; 6: 29-51% |
+| `attic` | S | attic, landing, library | landing | landing, attic | 4, 13-18 m | 2: 33-50%; 4: 33-50%; 6: 33-57% |
+| `ground` | M | living, kitchen, hall, garden, pantry, stair hall | stair hall | hall, stair hall | 9, 10-16 m | 6: 29-44%; 8: 26-46% |
+| `kitchen-cellar` | M | kitchen, hall, pantry, stair hall, boiler, vault | vault | hall, stair hall | 9, 11-24 m | 6: 32-46%; 8: 23-40% |
+| `garden-upper` | M | living, hall, garden, stair hall, library, landing, bedroom | gallery | hall, landing | 10, 10-21 m | 6: 28-44%; 8: 20-38% |
+| `attic-nursery` | M | attic, landing, library, bedroom, nursery | landing | landing, attic | 8, 12-18 m | 6: 28-61%; 8: 23-59% |
+| `long-chute` | M | nursery, bathroom, landing, stair hall, vault, boiler, pantry, hall | gallery | landing, vault | 8, 12-24 m | 6: 22-37%; 8: 22-35% |
+| `big-cellar` | L | living, kitchen, hall, garden, pantry, stair hall, boiler, vault | stair hall | hall, vault | 13, 10-21 m | 10: 19-44% |
+| `big-upper` | L | living, kitchen, hall, garden, stair hall, library, landing, bedroom, nursery, bathroom | gallery | hall, landing | 14, 10-21 m | 10: 22-57% |
+| `big-attic` | L | hall, garden, stair hall, library, landing, bedroom, nursery, bathroom, attic | gallery | hall, attic | 15, 10-21 m | 10: 18-40% |
+
+Dropped after bot rounds, because the mice were hardly ever caught: the attic with the stair hall (13-16% with a normal
+cat), the laundry chute for a small group (six rooms 0-17%, five rooms 13-27%; it stays in
+`long-chute`), the attic with the nursery for a small group (13-24%; it stays for 6-8), the whole ground floor with the cellar (5-12%), the
+upper floor with the attic and the stair hall (12-21%). With more than one mouse, the mice win most rounds, because one
+survivor is enough. That is a rule, not the layout: see D6.
 
 `src/shared/maps/house-variants.ts` holds the list and `nextHouse(players, round, seed)`, the pure choice shared by server and
 client. A variant with a room that has no art yet (`HOUSE_READY`) stays off, so the house goes live in steps.
