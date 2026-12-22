@@ -1,6 +1,6 @@
 # Character workbench
 
-From this directory run `npm ci`, then `npx playwright install chromium` and `npm run bake`. The development dependencies stay separate from the game. The baker runs a loopback-only server, builds both characters, validates each GLB with the Khronos validator and captures the reimported models under a directional key with PCF shadows, hemispheric fill and ACES. It replaces both GLBs and their ten WebP references.
+Install Blender 5.3 with `blender` on PATH. The baker samples the named Blender actions in [performance.py](blender/performance.py) before exporting the existing skinned geometry. From this directory run `npm ci`, then `npx playwright install chromium` and `npm run bake`. The development dependencies stay separate from the game. The baker runs a loopback-only server, builds both characters, validates each GLB with the Khronos validator and captures the reimported models under a directional key with PCF shadows, hemispheric fill and ACES. It replaces both GLBs and their ten WebP references.
 
 Use `npm run bake -- --serve` to inspect [mouse](http://127.0.0.1:4174/workbench.html?asset=mouse) or [cat](http://127.0.0.1:4174/workbench.html?asset=cat) locally. The selector switches poses, angle and LOD. The download link saves the generated GLB. Run `npm test` here for checker regression tests and `npm run assets:check` at the repository root for the shipped files.
 
