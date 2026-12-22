@@ -15,6 +15,7 @@ const SOFT: Record<string, { by: number; from: number; to: number; post?: true }
   "house/garland-beam": { by: 0.1, from: -1, to: 0.01 },
   // The posts at the ends of the railing, down to the gallery.
   "house/rail-stairs": { by: 0.42, from: -1, to: 3.3, post: true },
+  "house/rail-garden": { by: 0.42, from: -1, to: 3.3, post: true },
   "house/pantry-shelves": { by: 0.26, from: 1.9, to: 3 },
   "house/planting-table": { by: 0.16, from: 0.81, to: 2 },
   "house/planting-table-short": { by: 0.16, from: 0.81, to: 2 },

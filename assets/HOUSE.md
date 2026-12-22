@@ -423,7 +423,7 @@ house/pot-stack (pot-stack)
 | `house/floor-garden` | 4.5 x 3.02 x 10 | (-2.25, 0, 5) | The floor of the room and its gallery or balcony above, with the holes for stairs. |
 | `house/walls-garden` | 4.6 x 5.62 x 10.2 | (-2.25, 0, 5) | The room's side of every wall (0.05 m, outer walls 0.10 m) with all its doorways and mouse holes open, and its ceiling. A room with windows lists its panes below; they are made as in the flat. |
 | `house/stairs-iron` | 1 x 2.88 x 6 | (-4, 0, 5) | Every step 0.12 m, flat and full width: bodies walk on the boxes. |
-| `house/rail-garden` | 3.5 x 0.53 x 0.05 | (-2.25, 0, 5) | Mice slip under it: free up to 0.42 m. |
+| `house/rail-garden` | 3.5 x 0.53 x 0.05 | (-2.25, 0, 5) | Mice slip under it: free up to 0.42 m. Its end posts may reach the floor, 5 cm thick. |
 
 <details><summary>Collision boxes of the shell, from its origin</summary>
 

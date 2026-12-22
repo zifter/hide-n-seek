@@ -248,6 +248,22 @@
       "file": "room/cellar-shut.glb",
       "lightmap": "room/cellar-shut-light.webp"
     },
+    "house/floor-garden": {
+      "file": "room/floor-garden.glb",
+      "lightmap": "room/floor-garden-light.webp"
+    },
+    "house/walls-garden": {
+      "file": "room/walls-garden.glb",
+      "lightmap": "room/walls-garden-light.webp"
+    },
+    "house/stairs-iron": {
+      "file": "room/stairs-iron.glb",
+      "lightmap": "room/stairs-iron-light.webp"
+    },
+    "house/rail-garden": {
+      "file": "room/rail-garden.glb",
+      "lightmap": "room/rail-garden-light.webp"
+    },
     "house/floor-boiler": {
       "file": "room/floor-boiler.glb",
       "lightmap": "room/floor-boiler-light.webp"
