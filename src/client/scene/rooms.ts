@@ -13,11 +13,17 @@ const THICKEST = 0.35;
 /** Openings are looked for with this step, m: the smallest one, a mouse hole, is 0.42 m. */
 const STEP = 0.1;
 /** What closes the way between rooms. Furniture never counts: its art may be smaller than its boxes. */
-const SHELL = /^(?:floor|walls|lid|locked)/;
+export const SHELL = /^(?:floor|walls|lid|locked)/;
 /** Rooms this close to the eye count as the one it is in: it may stand in a doorway or in a stair well. */
 const NEAR = 0.45;
 
 const overlaps = (a: Box, b: Box, by = 0) => [0, 1, 2].every((i) => a.min[i]! < b.max[i]! + by && b.min[i]! < a.max[i]! + by);
+
+/** The heights people walk at, lowest first: the rooms' floors and the galleries inside high rooms. */
+export function storeys(map: Pick<MapDef, "rooms" | "boxes">): number[] {
+  const tops = map.boxes.filter((b) => b.slot?.startsWith("floor-")).map((b) => b.max[1]);
+  return [...new Set([...map.rooms.map((r) => r.min[1]), ...tops].map((y) => Math.round(y * 100) / 100))].sort((a, b) => a - b);
+}
 
 /** Every way between two rooms that light can take. */
 export function openings(map: Pick<MapDef, "rooms" | "boxes">): Opening[] {

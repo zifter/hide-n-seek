@@ -66,19 +66,27 @@ function distance(x: number, y: number, z: number, { min, max }: Box): number {
 }
 
 export function occlusionGrid(boxes: readonly Box[], bounds: Bounds, cell = OCCLUSION_CELL): OcclusionGrid {
-  const steps = occlusionSteps(boxes, bounds, cell);
+  return atOnce(occlusionSteps(boxes, bounds, cell));
+}
+
+/** Runs work that pauses often without a break. */
+export function atOnce<T>(steps: Generator<undefined, T>): T {
   for (;;) {
     const s = steps.next();
     if (s.done) return s.value;
   }
 }
 
-/** How long the grid may hold up a frame, ms. */
+/** How long such work may hold up a frame, ms. */
 const SLICE_MS = 5;
 
 /** The same between frames, for a browser that cannot do it in a worker. */
-export async function occlusionGridSlowly(boxes: readonly Box[], bounds: Bounds, stop: () => boolean = () => false): Promise<OcclusionGrid | null> {
-  const steps = occlusionSteps(boxes, bounds, OCCLUSION_CELL);
+export function occlusionGridSlowly(boxes: readonly Box[], bounds: Bounds, stop?: () => boolean): Promise<OcclusionGrid | null> {
+  return betweenFrames(occlusionSteps(boxes, bounds, OCCLUSION_CELL), stop);
+}
+
+/** Runs work that pauses often in short slices; null once `stop` says so. */
+export async function betweenFrames<T>(steps: Generator<undefined, T>, stop: () => boolean = () => false): Promise<T | null> {
   while (!stop()) {
     const until = performance.now() + SLICE_MS;
     do {

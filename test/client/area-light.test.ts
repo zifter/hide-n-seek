@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { lightGrid, PLAIN_LIGHT, ROOM_LIGHT, type LightGrid } from "../../src/client/scene/area-light";
+import { lightGrid, lightGridSlowly, PLAIN_LIGHT, ROOM_LIGHT, type LightGrid } from "../../src/client/scene/area-light";
 import { sunBlockers } from "../../src/client/scene/lights";
-import { openings } from "../../src/client/scene/rooms";
+import { openings, storeys } from "../../src/client/scene/rooms";
 import { FLAT } from "../../src/shared/maps/flat";
 import { houseById } from "../../src/shared/maps/house";
 
@@ -43,9 +43,23 @@ describe("light of each area", () => {
     a.forEach((v, i) => expect(Math.abs(v - b[i]!)).toBeLessThan(0.05));
   });
 
+  it("keeps the fire's glow out of the kitchen above it", () => {
+    ROOM_LIGHT.kitchen.soft.forEach((v, i) => expect(soft(12.7, 0.12, 2.5)[i]).toBeCloseTo(v, 1));
+    expect(soft(12.7, 0.12, 2.5)[0]! / soft(12.7, 0.12, 2.5)[2]!).toBeLessThan(1);
+  });
+
+  it("is the same when it is worked out between frames", async () => {
+    expect(await lightGridSlowly(map)).toEqual(grid);
+    expect(await lightGridSlowly(map, () => true)).toBeNull();
+  });
+
   it("keeps every room bright enough to see a player", () => {
     for (const [id, { soft }] of Object.entries(ROOM_LIGHT)) expect(bright([...soft]), id).toBeGreaterThan(0.6);
   });
+});
+
+it("counts the gallery of the stair hall as a storey, also when no room upstairs is open", () => {
+  expect(storeys(houseById("house-ground")!)).toEqual([0, 2.88]);
 });
 
 describe("the sun in the house", () => {

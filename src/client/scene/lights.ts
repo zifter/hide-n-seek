@@ -20,6 +20,7 @@ import type { MapDef } from "../../shared/maps/types";
 import { mergedBoxes } from "./boxes";
 import { matte, refreezeMaterials } from "./materials";
 import type { Quality } from "./quality";
+import { storeys } from "./rooms";
 
 /** Meshes on this layer are in shadow maps only: the game camera's mask does not include it. */
 export const SHADOW_ONLY_LAYER = 0x10000000;
@@ -198,8 +199,8 @@ export function createLighting(scene: Scene, map: MapDef, quality: Quality, envi
     scene.environmentIntensity = 1.0;
   }
 
-  /** The heights of the map's floors, and the first of them above the eye. */
-  let floors = [...new Set(map.rooms.map((r) => r.min[1]))].sort((a, b) => a - b);
+  /** The map's storeys, and the height of the first of them above the eye. */
+  let floors = storeys(map);
   let above = Infinity;
 
   const casters = new Set<AbstractMesh>();
@@ -253,10 +254,11 @@ export function createLighting(scene: Scene, map: MapDef, quality: Quality, envi
       refreezeMaterials(scene);
     },
     look(eyeY) {
-      above = (floors.find((y) => y > eyeY) ?? Infinity) - 0.05;
+      // Its pieces may reach a little into their floor; nothing below hangs this high.
+      above = (floors.find((y) => y > eyeY) ?? Infinity) - 0.2;
     },
     setMap(next) {
-      floors = [...new Set(next.rooms.map((r) => r.min[1]))].sort((a, b) => a - b);
+      floors = storeys(next);
       sunShadows.removeShadowCaster(blocker);
       blocker.dispose();
       blocker = fit(next);

@@ -11,7 +11,7 @@ import type { UniformBuffer } from "@babylonjs/core/Materials/uniformBuffer";
 import type { Material } from "@babylonjs/core/Materials/material";
 import type { Scene } from "@babylonjs/core/scene";
 import type { MapDef } from "../../shared/maps/types";
-import { lightGrid, PLAIN_LIGHT, type LightGrid } from "./area-light";
+import { lightGrid, lightGridSlowly, PLAIN_LIGHT, type LightGrid } from "./area-light";
 import { OCCLUSION_CELL, occlusionGrid, occlusionGridSlowly, type OcclusionGrid } from "./occlusion";
 
 const NAME = "NooksAmbientShade";
@@ -122,7 +122,11 @@ export function mapLight({ boxes, bounds, rooms, placements }: MapDef): Promise<
     const here = () => {
       if (asked) return;
       asked = true;
-      void occlusionGridSlowly(boxes, bounds, () => over).then((shade) => finish(shade && { shade, light: lightGrid({ boxes, bounds, rooms, placements }) }));
+      void (async () => {
+        const shade = await occlusionGridSlowly(boxes, bounds, () => over);
+        const light = await lightGridSlowly({ boxes, bounds, rooms, placements }, () => over);
+        finish(shade && light && { shade, light });
+      })();
     };
     const timer = setTimeout(here, WORKER_MS);
     try {

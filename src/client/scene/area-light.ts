@@ -3,7 +3,8 @@
 // a player never stands out by the light. A map whose pieces do not name rooms (the flat) keeps its light.
 import type { Box, Vec3 } from "../../shared/geom";
 import type { MapDef, MapRoom, RoomId } from "../../shared/maps/types";
-import { openings } from "./rooms";
+import { atOnce, betweenFrames } from "./occlusion";
+import { openings, SHELL } from "./rooms";
 
 export interface LightGrid {
   /** Cells along x, y and z; the values run x first, then y, then z, in RGBA. */
@@ -91,7 +92,12 @@ function blocked(a: Vec3, b: Vec3, boxes: readonly Box[]): boolean {
   });
 }
 
-export function lightGrid(map: LitMap): LightGrid {
+export const lightGrid = (map: LitMap): LightGrid => atOnce(lightSteps(map));
+/** The same between frames, for a browser that cannot do it in a worker. */
+export const lightGridSlowly = (map: LitMap, stop?: () => boolean) => betweenFrames(lightSteps(map), stop);
+
+/** Pauses after every row. */
+function* lightSteps(map: LitMap): Generator<undefined, LightGrid> {
   if (!map.placements.some((p) => p.rooms)) return PLAIN_LIGHT;
   const { min, max } = map.bounds;
   const size = [0, 1, 2].map((i) => Math.ceil((max[i]! - min[i]!) / CELL - 1e-6)) as Vec3;
@@ -104,13 +110,16 @@ export function lightGrid(map: LitMap): LightGrid {
     (GLOWS[p.asset] ?? []).map(({ at: [x, y, z], reach, color }) => {
       const [s, c] = [Math.sin(p.yaw), Math.cos(p.yaw)];
       const at: Vec3 = [p.pos[0] + x * c + z * s, p.pos[1] + y, p.pos[2] - x * s + z * c];
-      return { at, reach, color, near: map.boxes.filter((b) => gap(at, b) < reach) };
+      const near = map.boxes.filter((b) => gap(at, b) < reach);
+      const shell = near.filter((b) => b.kind === "wall" || (b.slot && SHELL.test(b.slot)));
+      return { at, reach, color, shell, rest: near.filter((b) => !shell.includes(b)) };
     }),
   );
   const put = (to: Uint8Array, i: number, c: readonly number[]) => c.forEach((v, k) => (to[i + k] = Math.min(255, Math.round(v * ONE))));
   let i = 0;
   for (let z = 0; z < nz; z++)
-    for (let y = 0; y < ny; y++)
+    for (let y = 0; y < ny; y++) {
+      yield;
       for (let x = 0; x < nx; x++, i += 4) {
         const p: Vec3 = [min[0] + (x + 0.5) * CELL, min[1] + (y + 0.5) * CELL, min[2] + (z + 0.5) * CELL];
         // In a floor or beside the house: as the nearest room. Of two that overlap, the later one, as on the plan.
@@ -132,11 +141,12 @@ export function lightGrid(map: LitMap): LightGrid {
         }
         for (const g of glows) {
           const far = Math.hypot(p[0] - g.at[0], p[1] - g.at[1], p[2] - g.at[2]) / g.reach;
-          // In its shadow a little still comes back from the walls.
-          if (far < 1) g.color.forEach((v, k) => (s[k]! += v * (1 - far) ** 2 * (blocked(p, g.at, g.near) ? 0.2 : 1)));
+          // Nothing through walls and floors; behind furniture a little still comes back from the walls.
+          if (far < 1 && !blocked(p, g.at, g.shell)) g.color.forEach((v, k) => (s[k]! += v * (1 - far) ** 2 * (blocked(p, g.at, g.rest) ? 0.2 : 1)));
         }
         put(soft, i, s);
         put(direct, i, d);
       }
+    }
   return { size, min: [...min] as Vec3, cell: CELL, soft, direct };
 }
