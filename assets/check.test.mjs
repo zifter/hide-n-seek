@@ -102,6 +102,40 @@ test("mouse trick clips keep their timing, scale and loop seams", () => {
   }
 });
 
+test("a glow is an emissive map over black and nothing else", () => {
+  const source = readFileSync(
+    new URL("../public/assets/furniture/boiler.glb", import.meta.url),
+  );
+  const { materials } = JSON.parse(
+    readFileSync(new URL("../public/assets/manifest.json", import.meta.url)),
+  );
+  const run = (edit) => {
+    const end = 20 + source.readUInt32LE(12);
+    const doc = JSON.parse(source.toString("utf8", 20, end));
+    edit(doc.materials.find((m) => m.emissiveTexture));
+    const json = Buffer.from(JSON.stringify(doc));
+    const padded = Buffer.concat([
+      json,
+      Buffer.alloc((4 - (json.length % 4)) % 4, 32),
+    ]);
+    const bytes = Buffer.concat([
+      source.subarray(0, 20),
+      padded,
+      source.subarray(end),
+    ]);
+    bytes.writeUInt32LE(bytes.length, 8);
+    bytes.writeUInt32LE(padded.length, 12);
+    return check(bytes, "furniture", "boiler", () => true, materials);
+  };
+  expect(run(() => {})).toMatch(/triangles/);
+  expect(() => run((m) => (m.normalTexture = { index: 0 }))).toThrow(
+    /no other textures/,
+  );
+  expect(() =>
+    run((m) => (m.pbrMetallicRoughness.baseColorFactor = [1, 1, 1, 1])),
+  ).toThrow();
+});
+
 test("shared materials are known, untextured, opaque and equal in both levels", () => {
   const source = readFileSync(
     new URL("../public/assets/furniture/door-locked.glb", import.meta.url),

@@ -50,9 +50,10 @@ export async function connect(code: string): Promise<Client> {
   return c;
 }
 
+/** Joins as a client that has the flat loaded, so that rounds start at once. */
 export async function joinAs(code: string, name: string, color: number, extra: { ticket?: string; token?: string } = {}): Promise<{ c: Client; id: string }> {
   const c = await connect(code);
-  c.send({ t: "join", v: PROTOCOL_VERSION, name, color, ...extra });
+  c.send({ t: "join", v: PROTOCOL_VERSION, name, color, ready: "flat", ...extra });
   const w = await c.waitFor((m) => m.t === "welcome" || m.t === "error");
   if (w.t !== "welcome") throw new Error(`join refused: ${JSON.stringify(w)}`);
   return { c, id: w.you };
