@@ -15,11 +15,12 @@ import { Matrix, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import type { Scene } from "@babylonjs/core/scene";
-import type { Bounds, Box } from "../../shared/geom";
+import type { Bounds, Box, Vec3 } from "../../shared/geom";
 import type { MapDef } from "../../shared/maps/types";
 import { mergedBoxes } from "./boxes";
 import { matte, refreezeMaterials } from "./materials";
 import type { Quality } from "./quality";
+import { storeys } from "./rooms";
 
 /** Meshes on this layer are in shadow maps only: the game camera's mask does not include it. */
 export const SHADOW_ONLY_LAYER = 0x10000000;
@@ -38,6 +39,8 @@ export interface Lighting {
   addCaster(mesh: AbstractMesh): void;
   removeCaster(mesh: AbstractMesh): void;
   setQuality(q: Quality): void;
+  /** The eye's height: the key light goes through floors, so what stands on a floor above it casts no shadow of that light. */
+  look(eyeY: number): void;
   /** Fits the lights, their shadows and what stops the sun to another map. */
   setMap(map: MapDef): void;
   dispose(): void;
@@ -66,12 +69,20 @@ export function fitToBounds(light: DirectionalLight, b: Bounds): void {
   light.shadowMaxZ = hi.z + 0.5;
 }
 
-/** What stops the sun: the map's walls with the window openings cut out, and a roof. */
+/** The floors, ceilings and closed holes of the house. The flat has nothing under its floor. */
+const FLOOR = /^(?:floor|walls|lid)-/;
+/** Floors reach this far into the walls, m: the shadow bias makes every blocker a little smaller, and light came in at the seams. */
+const SEAM = 0.03;
+const grown = (p: Vec3, by: number): Vec3 => [p[0] + by, p[1] + by, p[2] + by];
+
+/** What stops the sun: the map's walls with the window openings cut out, its floors, and a roof. */
 export function sunBlockers(map: MapDef): Box[] {
   const out: Box[] = [];
   for (const wall of map.boxes) {
-    if (wall.kind !== "wall") continue;
-    let rest: Box[] = [wall];
+    // A floor stops it below its surface: a blocker right in the surface would speckle it.
+    const floor = !!wall.slot && FLOOR.test(wall.slot) && wall.kind === "floor";
+    if (!floor && wall.kind !== "wall") continue;
+    let rest: Box[] = [floor ? { min: grown(wall.min, -SEAM), max: [wall.max[0] + SEAM, wall.max[1] - SEAM, wall.max[2] + SEAM] } : wall];
     for (const w of map.windows) rest = rest.flatMap((r) => cut(r, w));
     out.push(...rest);
   }
@@ -188,6 +199,10 @@ export function createLighting(scene: Scene, map: MapDef, quality: Quality, envi
     scene.environmentIntensity = 1.0;
   }
 
+  /** The map's storeys, and the height of the first of them above the eye. */
+  let floors = storeys(map);
+  let above = Infinity;
+
   const casters = new Set<AbstractMesh>();
   let level = quality;
   let shadows = makeKeyShadows(level);
@@ -203,7 +218,9 @@ export function createLighting(scene: Scene, map: MapDef, quality: Quality, envi
     return g;
   }
   function makeKeyShadows(q: Quality): ShadowGenerator {
-    return makeShadows(key, KEY_SHADOW_MAP, q === "high" ? ShadowGenerator.QUALITY_HIGH : ShadowGenerator.QUALITY_MEDIUM);
+    const g = makeShadows(key, KEY_SHADOW_MAP, q === "high" ? ShadowGenerator.QUALITY_HIGH : ShadowGenerator.QUALITY_MEDIUM);
+    g.customAllowRendering = (part) => part.getMesh().getBoundingInfo().boundingBox.minimumWorld.y < above;
+    return g;
   }
   function makeSunShadows(q: Quality): ShadowGenerator {
     const g = makeShadows(sun, shadowMapSize(q), q === "high" ? ShadowGenerator.QUALITY_MEDIUM : ShadowGenerator.QUALITY_LOW);
@@ -236,7 +253,12 @@ export function createLighting(scene: Scene, map: MapDef, quality: Quality, envi
       sunShadows = makeSunShadows(q);
       refreezeMaterials(scene);
     },
+    look(eyeY) {
+      // Its pieces may reach a little into their floor; nothing below hangs this high.
+      above = (floors.find((y) => y > eyeY) ?? Infinity) - 0.2;
+    },
     setMap(next) {
+      floors = storeys(next);
       sunShadows.removeShadowCaster(blocker);
       blocker.dispose();
       blocker = fit(next);

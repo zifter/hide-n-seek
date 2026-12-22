@@ -8,6 +8,7 @@ import { FLAT } from "../../src/shared/maps/flat";
 import type { ClientMsg, ServerMsg } from "../../src/shared/protocol";
 import { loadCharacter } from "../../src/client/scene/characters";
 import { GameSession, type SessionContext } from "../../src/client/game/session";
+import { createCheeseModels } from "../../src/client/scene/cheese";
 import { createPropModels } from "../../src/client/scene/disguise";
 import { emptyInput } from "../../src/client/input/input";
 import type { RoomEngine } from "../../src/worker/engine";
@@ -54,11 +55,11 @@ export function startSession(over: Partial<SessionContext> = {}): Harness {
   const nothing: object = new Proxy({}, { get: () => () => undefined });
   const ctx: SessionContext = {
     stage: { scene, camera, engine: scene.getEngine() } as unknown as SessionContext["stage"],
-    world: { map: FLAT, lighting: nothing, props: createPropModels(scene, FLAT, { assets: {} }) } as unknown as SessionContext["world"],
+    world: { map: FLAT, lighting: nothing, props: createPropModels(scene, FLAT, { assets: {} }), cheese: createCheeseModels(scene, { assets: {} }) } as unknown as SessionContext["world"],
     loadMap: () => Promise.resolve(true),
     showMap: () => true,
     root,
-    input: { read: () => emptyInput(), reset: () => undefined, dispose: () => undefined } as unknown as SessionContext["input"],
+    input: { read: () => emptyInput(), dropPresses: () => undefined, reset: () => undefined, dispose: () => undefined } as unknown as SessionContext["input"],
     mouseLook: () => "locked",
     lockMouse: () => undefined,
     cue: (name) => void cues.push(name),

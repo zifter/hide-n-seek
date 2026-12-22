@@ -13,7 +13,16 @@
 .hud[data-role="seeker"] .hud-tl .hud-mice { order: -1; }
 .stat { display: flex; align-items: center; gap: var(--s3); font: 600 var(--fs-17) / 1 var(--font); }
 .stat .lbl { width: 44px; font: 500 var(--fs-13) / 1 var(--font); color: var(--paper-2); }
-.stat svg.pip-cheese { width: 26px; height: 26px; }
+/* Over the scene: readable on a light wall too. */
+.stat svg.pip-cheese { width: 26px; height: 26px; filter: drop-shadow(0 0 1.5px rgba(23, 19, 15, 0.9)); }
+.stat svg.pip-cheese:not(.on) { color: var(--paper-2); }
+.hud-cheese[data-tone="warn"] .lbl, .hud-cheese[data-tone="warn"] svg.pip-cheese { color: var(--ginger); }
+/* Where the cheese and the mouse holes are: a mouse sees them through walls, over the scene. */
+.map-mark { position: absolute; left: 0; top: 0; display: inline-flex; align-items: center; gap: 4px; padding: 3px 7px 3px 5px; border-radius: var(--r-sm); background: var(--plate); color: var(--paper); font: 600 var(--fs-13) / 1 var(--font); font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
+.map-mark svg.i { width: 18px; height: 18px; color: var(--cheese); vertical-align: 0; }
+.map-mark[data-mark="cheese"] { opacity: 0.75; }
+.map-mark[data-mark="hole"] { border: 1px solid rgba(242, 181, 58, 0.75); }
+.map-mark[hidden] { display: none; }
 .pip-mouse { display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: var(--paper); box-shadow: 0 0 0 1.5px rgba(23, 19, 15, 0.5); }
 .pip-mouse.out { background: rgba(23, 19, 15, 0.25); box-shadow: inset 0 0 0 2px var(--paper-2); }
 .hud-feed { white-space: pre-line; font: 500 var(--fs-15) / 1.6 var(--font); margin-top: var(--s2); }
@@ -84,7 +93,7 @@
 .tbtn .tlabel { font: 500 10px / 1 var(--font); color: var(--paper-2); max-width: 60px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Colour only: a hover that sticks after a tap must not wipe the recharge shade. */
 .tbtn:hover:not(:disabled) { background-color: var(--glass); }
-.tbtn.pressed { transform: scale(0.95); background: var(--ink-600); }
+.tbtn.pressed { transform: scale(0.95); background-color: var(--ink-600); }
 .tbtn.disabled { color: var(--paper-3); }
 .tbtn.active, .tbtn.active:hover:not(:disabled) { background-color: var(--cheese); border-color: var(--cheese); color: var(--ink-900); }
 .tbtn.active .tlabel { color: var(--ink-900); }
@@ -99,6 +108,10 @@
 .tbtn-net svg.i, .tbtn-transform svg.i, .touch[data-role="ghost"] .tbtn-prank svg.i { width: 32px; height: 32px; }
 .touch[data-role="hider"] .tbtn-transform { width: 64px; height: 64px; right: max(108px, calc(var(--safe-r) + 104px)); }
 .touch[data-role="hider"] .tbtn-jump { right: max(var(--s4), calc(var(--safe-r) + 12px)); bottom: max(var(--s4), calc(var(--safe-b) + 10px)); width: 80px; height: 80px; }
+/* Turning the object: a small pair above the mask button, only while disguised. */
+.tbtn-turnLeft, .tbtn-turnRight { width: 52px; height: 52px; right: max(100px, calc(var(--safe-r) + 96px)); bottom: max(92px, calc(var(--safe-b) + 86px)); }
+.tbtn-turnLeft { right: max(160px, calc(var(--safe-r) + 156px)); }
+.tbtn-turnLeft .tlabel, .tbtn-turnRight .tlabel { display: none; }
 .touch[data-role="hider"] .tbtn-cheese { right: max(24px, calc(var(--safe-r) + 20px)); bottom: max(104px, calc(var(--safe-b) + 102px)); }
 .touch[data-role="seeker"] .tbtn-jump { right: max(108px, calc(var(--safe-r) + 104px)); bottom: max(var(--s4), calc(var(--safe-b) + 10px)); }
 .touch[data-role="seeker"] .tbtn-item { right: max(24px, calc(var(--safe-r) + 20px)); bottom: max(104px, calc(var(--safe-b) + 102px)); }

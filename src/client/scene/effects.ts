@@ -5,6 +5,7 @@
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { CreateIcoSphere } from "@babylonjs/core/Meshes/Builders/icoSphereBuilder";
+import { VertexBuffer } from "@babylonjs/core/Buffers/buffer";
 import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import type { Scene } from "@babylonjs/core/scene";
 import type { Vec3 } from "../../shared/geom";
@@ -16,8 +17,11 @@ const BURSTS = 4;
 export const POOF_MS = 520;
 
 export interface Effects {
-  /** A puff of dust with sparks in a colour (linear): the caught mouse's. */
-  poof(at: Vec3, color: Color3): void;
+  /**
+   * A puff of dust with sparks in a colour (linear): the caught mouse's. It opens around the place
+   * and leaves the middle to see, or covers it (`cover`: a change of shape happens under it).
+   */
+  poof(at: Vec3, color: Color3, cover?: boolean): void;
   update(dt: number): void;
   /** Hides everything at once (a new round, leaving). */
   clear(): void;
@@ -36,6 +40,7 @@ interface Burst {
   sparks: StandardMaterial;
   at: Vec3;
   t: number;
+  cover: boolean;
 }
 
 function flat(scene: Scene, name: string, color: Color3): StandardMaterial {
@@ -47,7 +52,15 @@ function flat(scene: Scene, name: string, color: Color3): StandardMaterial {
 
 export function createEffects(scene: Scene): Effects {
   const dust = flat(scene, "fx-dust", new Color3(0.93, 0.87, 0.74));
-  const shape = CreateIcoSphere("fx-bit", { radius: 1, subdivisions: 2 }, scene);
+  const shape = CreateIcoSphere("fx-bit", { radius: 1, subdivisions: 3, flat: false }, scene);
+  // Lighter on top than below, so a puff is a ball of dust and not a flat spot.
+  const normals = shape.getVerticesData(VertexBuffer.NormalKind)!;
+  const shade = new Float32Array((normals.length / 3) * 4);
+  for (let i = 0; i < normals.length / 3; i++) {
+    const k = 0.8 + 0.2 * normals[i * 3 + 1]!;
+    shade.set([k, k * (0.97 + 0.03 * k), k * (0.92 + 0.08 * k), 1], i * 4);
+  }
+  shape.setVerticesData(VertexBuffer.ColorKind, shade);
   shape.setEnabled(false);
   const bursts: Burst[] = [];
   for (let b = 0; b < BURSTS; b++) {
@@ -66,18 +79,19 @@ export function createEffects(scene: Scene): Effects {
       const up = spark ? 1.1 + (i % 3) * 0.4 : 0.4 + (i % 3) * 0.5;
       bits.push({ mesh, dir: [Math.cos(a), up, Math.sin(a)], size: spark ? 0.026 : 0.075 + (i % 3) * 0.02, spark });
     }
-    bursts.push({ bits, sparks, at: [0, 0, 0], t: -1 });
+    bursts.push({ bits, sparks, at: [0, 0, 0], t: -1, cover: false });
   }
   const hide = (b: Burst) => {
     b.t = -1;
     for (const x of b.bits) x.mesh.setEnabled(false);
   };
   return {
-    poof(at, color) {
+    poof(at, color, cover = false) {
       // The free burst, or the one that has played longest.
       const b = bursts.find((x) => x.t < 0) ?? bursts.reduce((p, c) => (c.t > p.t ? c : p));
       b.at = [at[0], at[1] + 0.16, at[2]];
       b.t = 0;
+      b.cover = cover;
       // A dark coat still sparks: lifted toward white.
       b.sparks.emissiveColor = Color3.Lerp(color, Color3.White(), 0.35);
       for (const x of b.bits) x.mesh.setEnabled(true);
@@ -97,8 +111,14 @@ export function createEffects(scene: Scene): Effects {
         for (const x of b.bits) {
           const r = way * (x.spark ? 0.34 : 0.32);
           const fall = x.spark ? 0.3 * k * k : 0;
-          x.mesh.position.set(b.at[0] + x.dir[0] * r, Math.max(0.01, b.at[1] + x.dir[1] * r - fall), b.at[2] + x.dir[2] * r);
-          x.mesh.scaling.setAll(x.size * Math.min(1, k / 0.15) * (1 - Math.max(0, k - 0.35) / 0.65));
+          const ring = !b.cover && !x.spark;
+          // Around the mouse: from its sides outward along the floor.
+          const side = ring ? 0.17 + way * 0.2 : r;
+          const up = ring ? x.dir[1] * r * 0.45 - 0.08 : x.dir[1] * r - fall;
+          x.mesh.position.set(b.at[0] + x.dir[0] * side, Math.max(0.01, b.at[1] + up), b.at[2] + x.dir[2] * side);
+          const fade = 1 - Math.max(0, k - 0.35) / 0.65;
+          x.mesh.scaling.setAll(x.size * (ring ? 0.62 : 1) * Math.min(1, k / 0.15) * (x.spark ? fade : 0.7 + 0.3 * fade));
+          x.mesh.visibility = x.spark ? 1 : fade * 0.92;
         }
       }
     },

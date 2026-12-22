@@ -14,15 +14,19 @@ import { fetchAsset, wireLods } from "./assets";
 import { LoadAssetContainerAsync } from "./gltf";
 
 export type CharacterKind = "mouse" | "cat";
-export type Clip = "idle" | "walk" | "run" | "jump" | "caught" | "catch" | "transform" | "revert";
+export type Clip = "idle" | "walk" | "run" | "jump" | "caught" | "catch" | "transform" | "revert" | "carry" | "carryIdle";
 /** One-shot clips. The cat's catch runs on the upper body, the others take the whole body. */
 export type Action = "catch" | "caught" | "transform" | "revert";
 
 /** Distance at which a character switches to LOD1, m. */
 export const CHARACTER_LOD_DISTANCE = 8;
 
-/** The clip for a moving character: idle, walk or run by speed (m/s), jump in the air. */
-export function locomotion(speed: number, airborne: boolean, kind: CharacterKind): Clip {
+/**
+ * The clip for a moving character: idle, walk or run by speed (m/s), jump in the air. With cheese
+ * overhead a mouse only stands or walks with it, also while it drops off an edge.
+ */
+export function locomotion(speed: number, airborne: boolean, kind: CharacterKind, carrying = false): Clip {
+  if (carrying) return speed < 0.15 && !airborne ? "carryIdle" : "carry";
   if (airborne) return "jump";
   if (speed < 0.15) return "idle";
   return speed < (kind === "cat" ? 2.2 : 2.0) ? "walk" : "run";

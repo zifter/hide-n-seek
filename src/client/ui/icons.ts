@@ -31,6 +31,12 @@ const WEDGE: Pt[] = [[3, 18], [21, 18], [21, 8], [3, 13.5]];
 const SPEAKER: Pt[] = [[3, 9], [7, 9], [13, 4], [13, 20], [7, 15], [3, 15]];
 const mouseHead = (dy = 0) => `<polygon points="${pts(HEAD.map(([x, y]) => [x, y + dy] as Pt))}" fill="var(--icon-cut, #17130f)"/>`;
 
+/** Three quarters of a turn seen from above, with an arrow head at the end. */
+const turnIcon = (left: boolean) => {
+  const m = ([x, y]: Pt): Pt => [left ? 24 - x : x, y];
+  const way = [-22.5, -67.5, -112.5, -157.5, -202.5, -247.5, -292.5].map((d) => [12 + 7.5 * Math.cos((d * Math.PI) / 180), 13 + 7.5 * Math.sin((d * Math.PI) / 180)] as Pt);
+  return poly(way.map(m)) + solid(([[22.6, 7], [21.6, 14.4], [15.4, 10.6]] as Pt[]).map(m));
+};
 const P = {
   // Game
   cheese: poly(WEDGE, true) + solid(ngon(15.5, 13.6, 1.5, 1.5, 6, 0)) + solid(ngon(9, 15.6, 1.2, 1.2, 6, 0)),
@@ -40,6 +46,8 @@ const P = {
   mask: poly(MASK, true) + diamond(8, 11, 1.9) + diamond(16, 11, 1.9),
   spare: `<g transform="translate(0 3) scale(.8)">${poly(MASK, true)}${diamond(8, 11, 1.9)}${diamond(16, 11, 1.9)}</g>` + line(19, 1.5, 19, 8.5) + line(15.5, 5, 22.5, 5),
   jump: line(2, 20, 9, 20) + poly([[5.5, 17], [7.5, 10.5], [11.5, 6.5], [15.5, 6.5], [18.5, 10]]) + solid([[21, 13.5], [16, 11.5], [20.5, 8.5]]),
+  turnRight: turnIcon(false),
+  turnLeft: turnIcon(true),
   take: poly([[5, 21], [19, 21], [19, 15], [5, 18.5]], true) + line(12, 12, 12, 3.5) + poly([[8, 7.5], [12, 3.5], [16, 7.5]]),
   drop: poly([[5, 9], [19, 9], [19, 3], [5, 6.5]], true) + line(12, 12, 12, 20.5) + poly([[8, 16.5], [12, 20.5], [16, 16.5]]),
   mouse: poly(ngon(6.5, 7.5, 3.6), true) + poly(ngon(17.5, 7.5, 3.6), true) + mouseHead() + diamond(10, 14, 1.2) + diamond(14, 14, 1.2),

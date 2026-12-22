@@ -1,14 +1,15 @@
 // Bot brains (spec bot-players, rebuild-on-babylon D8). They decide from the anonymous percept only:
 // this module must not import the room engine, the room or the perception code (a test checks).
 // Movement follows the map's waypoint links with the same steering the map test walks.
-import { BODY, BOT_LEVEL, BOT_TUNING, MOVE, NET } from "../../shared/constants";
+import { BODY, BOT_LEVEL, BOT_TUNING, BOT_VIEW_HALF_DEG, BOT_VIEW_HALF_V_DEG, MOVE, NET } from "../../shared/constants";
+import { reachable } from "../../shared/cheese";
 import { yawTo, type Box, type Vec3 } from "../../shared/geom";
 import type { BodyTag, HidingSpot, MapDef } from "../../shared/maps/types";
 import { lineOfSight } from "../../shared/los";
 import { arrived, clearWalk, findPath, linksFor, nearestWaypoint, reachableWaypoint, routesFrom, routeTo, speedOf, steer } from "../../shared/nav";
 import { swingCatches, swingCatchesBox } from "../../shared/net-check";
 import type { Body } from "../../shared/physics";
-import type { Intent, Percept } from "./types";
+import type { CheesePercept, Intent, Percept } from "./types";
 
 /** A small seeded random source (bots draw only from seeds of the room, round and bot). */
 export function rng(seed: number): () => number {
@@ -23,14 +24,26 @@ export function rng(seed: number): () => number {
 
 const STILL: Omit<Intent, "yaw"> = { vx: 0, vz: 0, jump: false, swing: false };
 
+const BOT_VIEW_HALF = (BOT_VIEW_HALF_DEG * Math.PI) / 180;
+const BOT_VIEW_HALF_V = (BOT_VIEW_HALF_V_DEG * Math.PI) / 180;
+
 /** Without progress for this long, a bot gives up on its path. */
 const STUCK_MS = 1500;
+/** Without progress for this long, it steps back to the middle of the last waypoint and tries the leg again. */
+const RETRY_MS = 400;
+/** How near to the middle that is, m: a leg is only sure to be clear from there. */
+const RETRY_WITHIN = 0.005;
+/** A decision holds for one turn of the room's loop, s: a last step longer than that would overshoot. */
+const DECISION_S = 0.05;
 
 /** Follows a waypoint path, then walks to a final point. Reports when stuck. */
 export class PathFollower {
   private i = 0;
   private jumpNext = false;
   private lastProgress = { at: 0, dist: Infinity };
+  /** The leg it has already tried again, and until when it steps back for that. */
+  private retried = -1;
+  private backUntil = 0;
   done = false;
   stuck = false;
 
@@ -56,6 +69,10 @@ export class PathFollower {
     return this.i === this.ids.length ? this.final : null;
   }
 
+  private jumps(from: string | undefined, to: string | undefined): boolean {
+    return !!(from && to && linksFor(this.map, this.tag).get(from)?.find((l) => l.to === to)?.jump);
+  }
+
   next(body: Body, now: number, speed = speedOf(this.tag)): { vx: number; vz: number; jump: boolean } {
     let t = this.target();
     while (t && arrived(body, t)) {
@@ -63,7 +80,7 @@ export class PathFollower {
       this.i++;
       const to = this.ids[this.i];
       // The link from the waypoint just reached decides whether the next leg starts with a jump.
-      this.jumpNext = !!(from && to && linksFor(this.map, this.tag).get(from)?.find((l) => l.to === to)?.jump);
+      this.jumpNext = this.jumps(from, to);
       this.lastProgress = { at: now, dist: Infinity };
       t = this.target();
     }
@@ -74,6 +91,19 @@ export class PathFollower {
     const d = Math.hypot(t[0] - body.pos[0], t[2] - body.pos[2]);
     if (d < this.lastProgress.dist - 0.05) this.lastProgress = { at: now, dist: d };
     else if (now - this.lastProgress.at > STUCK_MS) this.stuck = true;
+    // A corner cut a little short on arriving can catch the body on an edge beside the leg.
+    const last = this.i > 0 ? this.map.waypoints.find((w) => w.id === this.ids[this.i - 1])!.pos : null;
+    if (last && this.retried !== this.i && now - this.lastProgress.at > RETRY_MS && body.onGround && Math.abs(body.pos[1] - last[1]) < 0.02) {
+      this.retried = this.i;
+      this.backUntil = now + STUCK_MS;
+    }
+    if (last && now < this.backUntil) {
+      const back = Math.hypot(last[0] - body.pos[0], last[2] - body.pos[2]);
+      this.lastProgress = { at: now, dist: Infinity };
+      if (back > RETRY_WITHIN) return steer(body, last, speed, DECISION_S);
+      this.backUntil = 0;
+      this.jumpNext = this.jumps(this.ids[this.i - 1], this.ids[this.i]);
+    }
     const input = steer(body, t, speed);
     if (this.jumpNext && body.onGround) {
       input.jump = true;
@@ -149,12 +179,20 @@ interface Watched {
   /** The last wobble it had a chance to notice. */
   wobble: number | null;
   suspect: boolean;
-  /** Not suspicious before this: it swung at it and nothing happened. */
+  /** Not suspicious before this: it swung at it and nothing happened, or it could not get at it. */
   clearUntil: number;
+  /** Which way it faced, and where and how it was last seen. */
+  yaw: number;
+  last: { pos: Vec3; yaw: number };
+  /** Left because the net cannot get there: hopping on does not bring the cat back early. */
+  barred: boolean;
 }
 
 /** An object that comes into view this soon where a watched mouse was, is that mouse, ms. */
 const VANISHED_MS = 600;
+
+/** The cat goes to a place it heard hopping at most this often, ms. */
+const KNOCK_MS = 2500;
 
 /** The cat keeps facing where it swung until the net has landed: its aim error counts. */
 const SWING_HOLD_MS = NET.windUpMs + 100;
@@ -166,15 +204,24 @@ const SWING_HOLD_MS = NET.windUpMs + 100;
  * noticed, straight if the way is clear and by the waypoints if not, and swings once the mouse has
  * been in the net's way for a moment, with the aim error of its difficulty. It gives up on a mouse
  * the net cannot reach, and after its patience runs out. It also swings, once, at an object it got
- * suspicious of: one that moved, wobbled or showed a tail in its view, or that stands where a mouse
- * it was watching disappeared (spec bot-players, shared flaw schedule).
+ * suspicious of: one that moved, turned, wobbled or showed a tail in its view, or that stands where a mouse
+ * it was watching disappeared (spec bot-players, shared flaw schedule). A hop it hears brings it to
+ * the place, and an object standing there is suspicious too.
  */
 export class SeekerBrain implements Brain {
   private path: PathFollower | null = null;
   private goal: HidingSpot | null = null;
   private checked: string[] = [];
   /** Standing and looking around: from when until when, and what it looks at first. */
-  private look: { from: number; until: number; at: Vec3 } | null = null;
+  private look: { from: number; until: number; at: Vec3; tick: number; seen: Map<string, number> } | null = null;
+  /** Walking on from a look: it still turns its head far to both sides until then. */
+  private glanceUntil = 0;
+  /** Where it stood for its last look. */
+  private lookedFrom: Vec3 | null = null;
+  /** Spots it left out because it had just stood where it looks at them from: they come before any it goes back to. */
+  private later = new Set<string>();
+  /** Every spot it has looked at. */
+  private visited = new Set<string>();
   private lastSeen: { pos: Vec3; at: number } | null = null;
   /** Where the search goes on after a mouse was lost. */
   private focus: { pos: Vec3; until: number } | null = null;
@@ -186,10 +233,17 @@ export class SeekerBrain implements Brain {
   /** Where it last watched a mouse in the open. */
   private watched: { pos: Vec3; at: number } | null = null;
   private swung: { yaw: number; at: number } | null = null;
+  /** The last hop it heard: it goes there `from` then on, once. */
+  private knock: { pos: Vec3; from: number; went: boolean } | null = null;
   /** Chasing without getting anywhere, whichever mouse it is after: from where, for how long, ms. */
   private stall: { pos: Vec3; ms: number; at: number } | null = null;
   /** After such a chase it searches elsewhere until this time, whatever it sees. */
   private calmUntil = 0;
+  /** Cheese spots it has seen with their piece. */
+  private full = new Set<string>();
+  private delivered = 0;
+  /** Crumbs in its view: since when, when it last chose which way to go, and the end it has been to. */
+  private trail: { since: number; at: number; end: Vec3 | null } | null = null;
   private readonly sway: number;
 
   constructor(
@@ -203,6 +257,9 @@ export class SeekerBrain implements Brain {
     const lvl = BOT_LEVEL[p.difficulty];
     const yaw = p.self.yaw;
     if (p.phase !== "seeking") return { ...STILL, yaw };
+    const knock = p.knocks && nearest([...p.knocks].map((pos) => ({ pos })), body.pos);
+    // A mouse hopping on is one noise: the cat does not start over for every hop.
+    if (knock && !(this.knock && p.now < this.knock.from + KNOCK_MS && flat(this.knock.pos, knock.pos) < BOT_TUNING.heardWithin)) this.knock = { pos: knock.pos, from: p.now + lvl.reactionMs, went: false };
     const suspect = this.watchObjects(p, body.pos);
     if (this.swung) {
       const t = p.now - this.swung.at;
@@ -213,7 +270,8 @@ export class SeekerBrain implements Brain {
     }
     for (const [track, until] of this.ignore) if (until <= p.now) this.ignore.delete(track);
     const mice = p.now < this.calmUntil ? [] : p.seen.filter((o) => o.kind === "mouse" && !this.ignore.has(o.track));
-    const near = nearest(mice, body.pos);
+    // One with cheese is slow and shows from afar: it goes for that one from a little farther off.
+    const near = nearest(mice, body.pos, (o) => (o.cheese ? BOT_TUNING.carrierBonus : 0));
     // It stays after the mouse it chases unless another one is clearly nearer.
     const same = mice.find((o) => o.track === this.chase?.track);
     const mouse = near && same && flat(same.pos, body.pos) - flat(near.pos, body.pos) < BOT_TUNING.switchBy ? same : near;
@@ -222,6 +280,12 @@ export class SeekerBrain implements Brain {
     // A mouse that dropped below its view right at its feet is still there for a moment.
     const c = this.chase;
     if (c && this.lastSeen && p.now - this.lastSeen.at < BOT_TUNING.atFeetMs && Math.hypot(this.lastSeen.pos[0] - body.pos[0], this.lastSeen.pos[2] - body.pos[2]) < NET.reach) return this.pursue(p, body, { pos: this.lastSeen.pos, track: c.track, ...(c.box ? { box: c.box } : {}) }, work, false);
+    // Something hopped nearby: it goes to look, unless it is on its way to a mouse it lost.
+    if (this.knock && !this.knock.went && p.now >= this.knock.from && p.now >= this.calmUntil) {
+      this.knock.went = true;
+      if (!this.chase) this.lastSeen = { pos: this.knock.pos, at: p.now };
+    }
+    this.watchCheese(p, body.pos);
     return this.search(p, body, work);
   }
 
@@ -253,8 +317,9 @@ export class SeekerBrain implements Brain {
     if (c.inReachSince !== null && now - c.inReachSince >= lvl.swingDelayMs && Math.abs(angleDiff(want, yaw)) < 0.45) {
       const err = ((this.random() * 2 - 1) * lvl.aimErrorDeg * Math.PI) / 180;
       this.swung = { yaw: want + err, at: now };
-      // One swing settles it for an object: if it is still there, it was only an object.
-      if (box) this.leaveObject(track, now);
+      // One swing settles it for an object: if it is still there, it was only an object. One that
+      // moves on is not.
+      if (box) this.leaveObject(track, now, false);
       c.inReachSince = null;
       this.stall = null;
       return { ...STILL, yaw: want + err, swing: true };
@@ -300,6 +365,43 @@ export class SeekerBrain implements Brain {
     return { ...input, yaw, swing: false };
   }
 
+  /**
+   * The clues a person would have: a cheese spot that is empty and was not, the counter going up,
+   * and crumbs on the floor. Each sends it to look around there, as after losing a mouse.
+   */
+  private watchCheese(p: Percept, from: Vec3): void {
+    const c = p.cheese;
+    if (!c) return;
+    const go = (pos: Vec3) => {
+      this.chase = null;
+      this.lastSeen = { pos, at: p.now };
+    };
+    for (const s of c.spots) {
+      if (s.full) this.full.add(s.id);
+      else if (this.full.delete(s.id)) go(this.map.cheeseSpots.find((x) => x.id === s.id)!.pos);
+    }
+    if (c.delivered > this.delivered) {
+      // Somebody was at a hole just now; it does not know which one.
+      const holes = this.map.mouseHoles;
+      const hole = holes[Math.floor(this.random() * holes.length)];
+      if (hole) go(hole.pos);
+    }
+    this.delivered = c.delivered;
+    if (!c.crumbs.length) {
+      if (this.trail && p.now - this.trail.at > BOT_TUNING.focusMs) this.trail = null;
+      return;
+    }
+    this.trail ??= { since: p.now, at: p.now, end: null };
+    if (p.now - this.trail.since < BOT_LEVEL[p.difficulty].reactionMs || p.now - this.trail.at < BOT_TUNING.crumbMs) return;
+    this.trail.at = p.now;
+    // Cheese goes to a hole: it follows the crumbs to the end that is nearer to one.
+    const toHole = (x: Vec3) => Math.min(...this.map.mouseHoles.map((h) => flat(x, h.pos)));
+    const end = c.crumbs.reduce((a, b) => (toHole(b) < toHole(a) ? b : a));
+    if (this.trail.end && toHole(end) > toHole(this.trail.end) - 0.3) return;
+    this.trail.end = end;
+    if (flat(end, from) > 1) go(end);
+  }
+
   /** Whether the cat has been chasing on one spot for too long; only the time it chases counts. */
   private stalled(pos: Vec3, now: number): boolean {
     if (!this.stall || flat(this.stall.pos, pos) > BOT_TUNING.stallRadius) this.stall = { pos: [...pos] as Vec3, ms: 0, at: now };
@@ -316,17 +418,21 @@ export class SeekerBrain implements Brain {
     const mouse = nearest(p.seen.filter((o) => o.kind === "mouse"), from);
     if (mouse) this.watched = { pos: mouse.pos, at: p.now };
     const gone = !mouse && this.watched && p.now - this.watched.at < VANISHED_MS + lvl.reactionMs ? this.watched.pos : null;
+    const heard = this.knock && p.now >= this.knock.from && p.now < this.knock.from + BOT_TUNING.focusMs ? this.knock.pos : null;
     const inView = new Set(p.objects.map((o) => o.track));
     for (const track of [...this.objects.keys()]) if (!inView.has(track)) this.objects.delete(track);
     const worth: Target[] = [];
     for (const o of p.objects) {
       let w = this.objects.get(o.track);
       if (!w) {
-        this.objects.set(o.track, (w = { pos: o.pos, wobble: null, suspect: false, clearUntil: 0 }));
+        this.objects.set(o.track, (w = { pos: o.pos, wobble: null, suspect: false, clearUntil: 0, yaw: o.yaw, last: o, barred: false }));
         w.suspect = !!gone && Math.hypot(o.pos[0] - gone[0], o.pos[1] - gone[1], o.pos[2] - gone[2]) < 0.4;
       }
-      if (p.now < w.clearUntil) continue;
-      if (Math.hypot(o.pos[0] - w.pos[0], o.pos[1] - w.pos[1], o.pos[2] - w.pos[2]) > 0.05) w.suspect = true;
+      w.last = o;
+      const moved = Math.hypot(o.pos[0] - w.pos[0], o.pos[1] - w.pos[1], o.pos[2] - w.pos[2]) > 0.05 || Math.abs(angleDiff(o.yaw, w.yaw)) > BOT_TUNING.turnedBy;
+      if (p.now < w.clearUntil && (!moved || w.barred)) continue;
+      if (moved) w.suspect = true;
+      if (heard && flat(o.pos, heard) < BOT_TUNING.heardWithin) w.suspect = true;
       // Each wobble in view is one chance to notice, better from near.
       if (o.wobble !== null && o.wobble !== w.wobble) {
         w.wobble = o.wobble;
@@ -339,11 +445,11 @@ export class SeekerBrain implements Brain {
     return nearest(worth, from);
   }
 
-  private leaveObject(track: number, now: number): void {
+  private leaveObject(track: number, now: number, barred = true): void {
     const w = this.objects.get(-track);
-    if (w) (w.suspect = false), (w.clearUntil = now + BOT_TUNING.clearedMs);
+    if (w) Object.assign(w, { suspect: false, clearUntil: now + BOT_TUNING.clearedMs, pos: w.last.pos, yaw: w.last.yaw, barred });
     // What it saw vanish there is settled too.
-    this.chase = this.lastSeen = this.watched = null;
+    this.chase = this.lastSeen = this.watched = this.knock = null;
   }
 
   private search(p: Percept, body: Body, work: Work): Intent {
@@ -363,12 +469,16 @@ export class SeekerBrain implements Brain {
     }
     if (this.look) {
       if (now < this.look.until) {
-        // At the spot first, then a sweep to both sides of it.
+        this.lookAround(body.pos, yaw, now - this.look.tick, this.look.seen);
+        this.look.tick = now;
+        // Only a short stop, facing the spot: it looks around as it walks on.
         const at = yawTo(body.pos[0], body.pos[2], this.look.at[0], this.look.at[2]);
-        const k = (now - this.look.from) / (this.look.until - this.look.from);
-        const sweep = k < 0.4 ? 0 : Math.sin(((k - 0.4) / 0.6) * Math.PI * 2) * 1.2;
-        return { ...STILL, yaw: turnToward(yaw, at + sweep, 0.16) };
+        return { ...STILL, yaw: turnToward(yaw, at, 0.16) };
       }
+      // Spots beside it that were in view as long as it takes to notice something are looked at too.
+      for (const [id, ms] of this.look.seen) if (ms >= lvl.reactionMs && !this.checked.includes(id)) this.remember(id, lvl.memory);
+      this.glanceUntil = now + BOT_TUNING.glanceMs;
+      this.lookedFrom = [...body.pos] as Vec3;
       this.look = null;
     }
     if (this.path?.done) {
@@ -377,7 +487,7 @@ export class SeekerBrain implements Brain {
       this.path = null;
       this.goal = null;
       if (at) {
-        this.look = { from: now, until: now + lvl.lookMs * (0.8 + this.random() * 0.4), at };
+        this.look = { from: now, until: now + lvl.lookMs * (0.9 + this.random() * 0.2), at, tick: now, seen: new Map() };
         return { ...STILL, yaw };
       }
     }
@@ -397,20 +507,44 @@ export class SeekerBrain implements Brain {
     const input = this.path.next(body, now, MOVE.catSpeed * (running ? lvl.chaseSpeed : lvl.searchSpeed));
     const moving = Math.hypot(input.vx, input.vz) > 0.1;
     // Its head goes from side to side as it walks.
-    const glance = running ? 0 : Math.sin(now / 520 + this.sway) * 0.5;
+    const glance = running ? 0 : now < this.glanceUntil ? Math.sin(((this.glanceUntil - now) / BOT_TUNING.glanceMs) * Math.PI * 2) * 1.2 : Math.sin(now / 520 + this.sway) * 0.5;
     return { ...input, yaw: moving ? turnToward(yaw, Math.atan2(input.vx, input.vz) + glance, 0.2) : yaw, swing: false };
+  }
+
+  /** Counts the time each spot near it is inside its frame, which looks level, with a clear line to it. */
+  private lookAround(from: Vec3, yaw: number, ms: number, seen: Map<string, number>): void {
+    const eye: Vec3 = [from[0], from[1] + CAT_EYE, from[2]];
+    for (const s of this.map.hidingSpots) {
+      if (flat(s.pos, from) > BOT_TUNING.sameLook) continue;
+      const at: Vec3 = [s.pos[0], s.pos[1] + BODY.mouse.height / 2, s.pos[2]];
+      const off = angleDiff(yawTo(from[0], from[2], at[0], at[2]), yaw);
+      if (Math.abs(off) > BOT_VIEW_HALF || Math.abs(Math.atan2(at[1] - eye[1], flat(at, from) * Math.cos(off))) > BOT_VIEW_HALF_V) continue;
+      if (lineOfSight(eye, at, this.map.boxes)) seen.set(s.id, (seen.get(s.id) ?? 0) + ms);
+    }
   }
 
   private remember(id: string, memory: number): void {
     // The levels are tuned on the flat; on a map with more spots it keeps the same share of them.
     const kept = Math.max(memory, Math.round((memory / TUNED_SPOTS) * this.map.hidingSpots.length));
+    this.later.delete(id);
+    this.visited.add(id);
     this.checked = [...this.checked.filter((x) => x !== id), id].slice(-Math.max(1, kept));
   }
 
   private pickSpot(from: Vec3, now: number): HidingSpot | null {
     const open = this.map.hidingSpots.filter((s) => !this.checked.includes(s.id));
-    const pool = open.length ? open : this.map.hidingSpots;
-    const around = this.focus && now < this.focus.until ? this.focus.pos : from;
+    // Not one it would look at from the place it has just stood at: that one keeps for later.
+    const stood = this.lookedFrom && apart(this.lookedFrom, from) < BOT_TUNING.stallRadius;
+    const away = open.filter((s) => {
+      if (!stood) return true;
+      const view = this.map.waypoints.find((w) => w.id === spotView(this.map, s));
+      return !view || apart(view.pos, from) > BOT_TUNING.stallRadius;
+    });
+    const focused = this.focus !== null && now < this.focus.until;
+    if (away.length) for (const s of open) if (!away.includes(s)) this.later.add(s.id);
+    const owed = this.later.size && !focused ? away.filter((s) => this.later.has(s.id) || !this.visited.has(s.id)) : [];
+    const pool = owed.length ? owed : away.length ? away : open.length ? open : this.map.hidingSpots;
+    const around = focused ? this.focus!.pos : from;
     const room = this.roomOf(around);
     // Nearest first, the same room before the others, with some randomness so two rounds differ.
     const scored = pool.map((s) => ({ s, d: (apart(s.pos, around) + (s.room === room ? 0 : 5)) * (0.6 + this.random() * 0.8) }));
@@ -429,7 +563,15 @@ export class SeekerBrain implements Brain {
 export interface SpotClaims {
   claim(bot: string, spot: string): void;
   takenBy(spot: string): string | null;
+  /** One mouse bot at a time goes for cheese, `rest` ms after the last one: true when it may, and `home` when it is done. */
+  run(bot: string, now: number, rest: number): boolean;
+  home(bot: string, now: number): void;
 }
+
+/** A piece it could not get by then is left, ms after setting out. */
+const ERRAND_MS = 25_000;
+/** How long a mouse on its way for cheese steers clear of where it last saw the cat, ms. */
+const CAT_MEMORY_MS = 15_000;
 
 /** A fleeing mouse looks again whether its way is still good this often. */
 const RETHINK_MS = 700;
@@ -443,6 +585,8 @@ const CLOSING_MS = 400;
  * cat runs at it from closer than its flee distance, or stands over it. Then it runs to a free spot
  * that is far from the cat, by a way that keeps clear of the cat. At its spot it may turn into an
  * object nearby while no cat is close; then it lets the cat come much closer before it runs.
+ * When it has not seen the cat for its calm time it fetches a piece of cheese, one bot at a time,
+ * carries it to a mouse hole without a jump, and hides again. With the cat near it lets go and runs.
  */
 export class MouseBrain implements Brain {
   private path: PathFollower | null = null;
@@ -458,6 +602,15 @@ export class MouseBrain implements Brain {
   /** When to put the disguise on at this spot; null until decided, Infinity for not here. */
   private maskAt: number | null = null;
   private startedAt: number | null = null;
+  /** The cheese it went for, by id, and since when; its way there or to the hole. */
+  private errand: { piece: string; pos: Vec3; since: number } | null = null;
+  private way: PathFollower | null = null;
+  private wayFails = 0;
+  /** When it last saw the cat (or the search began), and how much longer than others it waits. */
+  private calmFrom: number | null = null;
+  private patience: number;
+  /** Where it last saw the cat. */
+  private catAt: { pos: Vec3; at: number } | null = null;
 
   constructor(
     private readonly map: MapDef,
@@ -468,6 +621,7 @@ export class MouseBrain implements Brain {
   ) {
     claims.claim(id, spot.id);
     this.delayMs = random() * 2500;
+    this.patience = random() * BOT_TUNING.cheeseJitterMs;
   }
 
   think(p: Percept, body: Body, work: Work = UNLIMITED): Intent {
@@ -476,10 +630,19 @@ export class MouseBrain implements Brain {
     this.startedAt ??= p.now;
     if (p.phase === "hiding" && p.now - this.startedAt < this.delayMs) return { ...STILL, yaw };
     const cat = p.phase === "seeking" ? p.seen.find((o) => o.kind === "cat") : undefined;
-    if (cat && this.threatened(p, body, cat.pos, cat.yaw) && p.now - this.fledAt > RETHINK_MS) this.flee(p, body, cat.pos, work);
+    if (p.phase === "seeking" && (cat || this.calmFrom === null)) this.calmFrom = p.now;
+    if (cat) this.catAt = { pos: cat.pos, at: p.now };
+    const scared = !!cat && !this.nearlyHome(p, body, cat.pos) && (this.threatened(p, body, cat.pos, cat.yaw) || this.caughtOut(p, body, cat.pos, cat.yaw));
+    if (scared && p.now - this.fledAt > RETHINK_MS) this.flee(p, body, cat!.pos, work);
+    // It needs its paws to run.
+    if (p.cheese?.carrying && this.fleeing) return { ...STILL, yaw, drop: true };
     // Out of the disguise first: an object is too slow to run.
     if (p.mask.on && this.fleeing) return { ...STILL, yaw, mask: false };
     if (!cat) this.catWas = [];
+    if (p.cheese && p.phase === "seeking" && !this.fleeing) {
+      const going = this.fetch(p, p.cheese, body, work);
+      if (going) return going;
+    }
     if (p.phase === "hiding" && p.taken?.includes(this.spot.id) && this.at !== this.spot) this.goElsewhere(p, body);
     if (!this.path && !arrived(body, this.spot.pos)) {
       if (!work.search()) return { ...STILL, yaw };
@@ -495,7 +658,7 @@ export class MouseBrain implements Brain {
       this.path = null;
       this.fleeing = false;
       const catDistance = cat ? Math.hypot(cat.pos[0] - body.pos[0], cat.pos[2] - body.pos[2]) : Infinity;
-      return { ...STILL, yaw, ...(this.wantsMask(p, catDistance) ? { mask: true } : {}) };
+      return { ...STILL, yaw, ...(this.wantsMask(p, catDistance) ? { mask: true, turn: this.naturalTurn() } : {}) };
     }
     if (this.path.stuck) {
       // Retry from another waypoint than the one whose first leg failed.
@@ -510,6 +673,97 @@ export class MouseBrain implements Brain {
     return { ...input, yaw: moving ? Math.atan2(input.vx, input.vz) : yaw, swing: false };
   }
 
+  /** On its way with or for cheese it does not wait for the cat to come at it: looking its way is enough. */
+  private caughtOut(p: Percept, body: Body, cat: Vec3, catYaw: number): boolean {
+    if (!this.errand && !p.cheese?.carrying) return false;
+    const d = flat(cat, body.pos);
+    if (d > BOT_LEVEL[p.difficulty].fleeDistance + BOT_TUNING.errandCare) return false;
+    return d <= BOT_TUNING.tooClose || Math.abs(angleDiff(catYaw, yawTo(cat[0], cat[2], body.pos[0], body.pos[2]))) <= 1;
+  }
+
+  /** Nearly there with a piece: whatever the cat does, it makes a run for the hole. */
+  private nearlyHome(p: Percept, body: Body, cat: Vec3): boolean {
+    return !!p.cheese?.carrying && this.map.mouseHoles.some((h) => apart(h.pos, body.pos) < flat(cat, body.pos) * 0.5);
+  }
+
+  /** The cheese run: what to do now, or null to stay with hiding. */
+  private fetch(p: Percept, c: CheesePercept, body: Body, work: Work): Intent | null {
+    const yaw = p.self.yaw;
+    const walk = (tag: BodyTag): Intent => {
+      const input = this.way!.next(body, p.now, speedOf(tag));
+      return { ...input, yaw: Math.hypot(input.vx, input.vz) > 0.1 ? Math.atan2(input.vx, input.vz) : yaw, swing: false };
+    };
+    if (c.carrying) {
+      if (this.errand) this.errand = this.way = null;
+      if (this.way?.stuck) (this.way = null), this.wayFails++;
+      if (this.wayFails > 2) {
+        this.stopErrand(p.now);
+        return { ...STILL, yaw, drop: true };
+      }
+      if (!this.way || this.way.done) {
+        if (!work.search()) return { ...STILL, yaw };
+        const from = reachableWaypoint(this.map, body.pos, "carrier");
+        const routes = from && routesFrom(this.map, "carrier", from.id, this.shy(p.now));
+        const hole = routes && [...this.map.mouseHoles].sort((a, b) => (routes.dist.get(a.near) ?? Infinity) - (routes.dist.get(b.near) ?? Infinity))[0];
+        const ids = hole ? routeTo(routes, hole.near) : null;
+        if (!ids) {
+          this.wayFails++;
+          return { ...STILL, yaw };
+        }
+        this.way = new PathFollower(this.map, "carrier", ids, hole!.pos, p.now);
+      }
+      return walk("carrier");
+    }
+    if (!this.errand) {
+      // Delivered, or dropped: back to hiding.
+      if (this.way) {
+        this.stopErrand(p.now);
+        return null;
+      }
+      const calm = this.calmFrom !== null && p.now - this.calmFrom >= BOT_LEVEL[p.difficulty].cheeseCalmMs + this.patience;
+      if (!calm || this.path || !c.pieces.length || !this.claims.run(this.id, p.now, BOT_LEVEL[p.difficulty].cheeseCalmMs * BOT_TUNING.cheeseRest)) return null;
+      // Out of the disguise first: an object cannot take anything.
+      if (p.mask.on) return { ...STILL, yaw, mask: false };
+      if (!work.search()) return null;
+      const start = this.at?.near ?? reachableWaypoint(this.map, body.pos, "mouse")?.id;
+      const routes = start ? routesFrom(this.map, "mouse", start, this.shy(p.now)) : null;
+      const near = (pos: Vec3) => this.map.cheeseSpots.find((s) => flat(s.pos, pos) < 0.01)?.near ?? reachableWaypoint(this.map, pos, "mouse")?.id ?? "";
+      const best = c.pieces.map((x) => ({ x, near: near(x.pos) })).map((x) => ({ ...x, d: routes?.dist.get(x.near) ?? Infinity })).sort((a, b) => a.d - b.d)[0]!;
+      const ids = routes && best.d < Infinity ? routeTo(routes, best.near) : null;
+      if (!ids) {
+        this.stopErrand(p.now);
+        return null;
+      }
+      this.errand = { piece: best.x.id, pos: best.x.pos, since: p.now };
+      this.way = new PathFollower(this.map, "mouse", ids, best.x.pos, p.now);
+      this.at = null;
+      this.maskAt = null;
+    }
+    const e = this.errand!;
+    const still = c.pieces.find((x) => x.id === e.piece);
+    if (!still || flat(still.pos, e.pos) > 0.1 || p.now - e.since > ERRAND_MS || this.way!.stuck) {
+      // Somebody else has it, or there is no getting to it.
+      this.stopErrand(p.now);
+      return null;
+    }
+    if (body.onGround && flat(body.pos, e.pos) < 0.55 && reachable(this.map.boxes, body.pos, e.pos)) return { ...STILL, yaw: yawTo(body.pos[0], body.pos[2], e.pos[0], e.pos[2]), take: e.piece };
+    return walk("mouse");
+  }
+
+  /** Ways past where it saw the cat lately are longer to it. */
+  private shy(now: number): ((at: Vec3) => number) | undefined {
+    const c = this.catAt;
+    if (!c || now - c.at > CAT_MEMORY_MS) return undefined;
+    return (at) => (flat(at, c.pos) < 3 ? 8 : 0);
+  }
+
+  private stopErrand(now: number): void {
+    this.errand = this.way = null;
+    this.wayFails = 0;
+    this.calmFrom = now;
+    this.claims.home(this.id, now);
+  }
+
   /** Somebody is already in its spot: it goes to the nearest one that is free. */
   private goElsewhere(p: Percept, body: Body): void {
     const free = this.map.hidingSpots.filter((s) => !p.taken?.includes(s.id) && !this.claims.takenBy(s.id));
@@ -519,6 +773,11 @@ export class MouseBrain implements Brain {
     this.claims.claim(this.id, s.id);
     this.path = null;
     this.avoid.clear();
+  }
+
+  /** Things in a home stand along the furniture, one way or another, and hardly ever quite straight. */
+  private naturalTurn(): number {
+    return (Math.floor(this.random() * 4) * Math.PI) / 2 + (this.random() - 0.5) * 0.35;
   }
 
   /** Whether to turn into an object now: at the spot, once the cat is about, and not under its eyes. */
@@ -585,6 +844,7 @@ export class MouseBrain implements Brain {
     this.at = null;
     this.fleeing = true;
     this.maskAt = null;
+    this.stopErrand(p.now);
   }
 }
 
@@ -603,8 +863,10 @@ export function assignSpots(map: MapDef, count: number, difficulty: keyof typeof
 
 // ---- Helpers ------------------------------------------------------------------------------------
 
-function nearest<T extends { pos: Vec3 }>(xs: T[], from: Vec3): T | undefined {
-  return xs.sort((a, b) => dist2(a.pos, from) - dist2(b.pos, from))[0];
+/** The nearest thing; `bonus` brings one closer by that many metres. */
+function nearest<T extends { pos: Vec3 }>(xs: T[], from: Vec3, bonus: (x: T) => number = () => 0): T | undefined {
+  const d = (x: T) => flat(x.pos, from) - bonus(x);
+  return xs.sort((a, b) => d(a) - d(b))[0];
 }
 
 /** Hiding spots of the flat, the map the bot levels are tuned on. */
@@ -628,10 +890,6 @@ export function apart(a: Vec3, b: Vec3): number {
 /** Distance over the floor. */
 function flat(a: Vec3, b: Vec3): number {
   return Math.hypot(a[0] - b[0], a[2] - b[2]);
-}
-
-function dist2(a: Vec3, b: Vec3): number {
-  return (a[0] - b[0]) ** 2 + (a[2] - b[2]) ** 2;
 }
 
 export function angleDiff(a: number, b: number): number {

@@ -2,7 +2,7 @@
 // module). Times are in milliseconds, distances in meters, angles in degrees unless named *Rad.
 
 /** Wire protocol version; changes whenever messages or the shared movement change. */
-export const PROTOCOL_VERSION = 3;
+export const PROTOCOL_VERSION = 5;
 
 export const ROOM = {
   codeLength: 4,
@@ -83,6 +83,32 @@ export const SCORE = {
   survivalBonus: 2,
   perCatch: 3,
   allCaughtBonus: 2,
+  /** A delivered piece of cheese: for the mouse that brought it, and for every other mouse in play. */
+  courier: 3,
+  cheeseTeam: 1,
+  /** For the cat, per mouse caught with cheese. */
+  recovery: 1,
+} as const;
+
+/** The cheese heist (spec cheese-heist). */
+export const CHEESE = {
+  pieces: 3,
+  /** How far a mouse reaches for a piece, m, and how long it holds the control. */
+  range: 0.7,
+  holdMs: 1_000,
+  /** A take the room could not finish by then is void. */
+  takeExpiryMs: 1_500,
+  /** Moving farther than this cancels a take, m. */
+  stillness: 0.2,
+  /** A dropped piece nobody touches goes back to its spot after this long. */
+  returnMs: 20_000,
+  /** A mouse caught this soon after dropping a piece still counts as caught with cheese. */
+  dropGraceMs: 1_000,
+  /** Delivery zone around a mouse hole, m (sideways and in height). */
+  holeZone: 0.5,
+  /** Crumbs a carrier leaves: one per this distance, m, and how long each lies. */
+  crumbStep: 0.35,
+  crumbMs: 8_000,
 } as const;
 
 /** The net (spec seeker-tagging). */
@@ -113,7 +139,16 @@ export const DISGUISE = {
   maxMs: 45_000,
   /** How far away the copied object may be, m. */
   range: 3,
+  /** Speed on the ground, as a part of the mouse's. */
   speedFactor: 0.4,
+  /** Speed in the air, as a part of the mouse's: enough to steer a hop onto a chair or a shelf. */
+  airFactor: 0.7,
+  /** That speed counts from this high above (or below) the ground it left, m: a hop under a low shelf has none. */
+  airFrom: 0.1,
+  /** How fast an object turns on the spot, rad/s: half a turn in a second and a half. */
+  turnSpeed: 2.1,
+  /** A turn by one notch of the mouse wheel, rad (15°). */
+  turnNotch: Math.PI / 12,
   /** A second request this soon after a change is refused. */
   changeMs: 300,
   /** The flaw: a wobble this long, once in every slot, at a random time of the slot's middle part. */
@@ -125,6 +160,9 @@ export const DISGUISE = {
   tailLength: 0.09,
   tailSight: 3,
 } as const;
+
+/** How far the take-off and the landing of a jump are heard, m; a cat bot hears no farther than a person. */
+export const HOP_SOUND = { jump: 5, land: 6 } as const;
 
 export const BOTS = {
   maxBots: 9,
@@ -146,12 +184,13 @@ export const MESSAGE_RATE_LIMIT = 30;
  * little slower than a mouse, so that running away in the open works. `wobbleNotice` is the chance
  * that the cat makes something of one wobble it saw, `tailNotice` the chance per second while a tail
  * tip shows. `maskChance` is how often a mouse uses a charge when it could; `maskNerve` is how close
- * the cat may come, m, before a disguised mouse runs.
+ * the cat may come, m, before a disguised mouse runs. `cheeseCalmMs` is how long a mouse has to go without
+ * seeing the cat before it dares to fetch cheese.
  */
 export const BOT_LEVEL = {
-  easy: { reactionMs: 650, viewRange: 7.5, aimErrorDeg: 70, fleeDistance: 2.5, memory: 5, swingRange: 1.3, searchSpeed: 0.5, chaseSpeed: 0.8, lookMs: 2400, swingDelayMs: 480, missPauseMs: 1100, patienceMs: 7_000, wobbleNotice: 0.15, tailNotice: 0.05, maskChance: 0.4, maskNerve: 1.6 },
-  normal: { reactionMs: 500, viewRange: 8, aimErrorDeg: 65, fleeDistance: 3.5, memory: 6, swingRange: 1.5, searchSpeed: 0.46, chaseSpeed: 0.8, lookMs: 2200, swingDelayMs: 450, missPauseMs: 1000, patienceMs: 5_500, wobbleNotice: 0.35, tailNotice: 0.15, maskChance: 0.7, maskNerve: 1.0 },
-  hard: { reactionMs: 400, viewRange: 12, aimErrorDeg: 55, fleeDistance: 4.5, memory: 9, swingRange: 1.6, searchSpeed: 0.54, chaseSpeed: 0.84, lookMs: 1700, swingDelayMs: 350, missPauseMs: 900, patienceMs: 6_500, wobbleNotice: 0.6, tailNotice: 0.35, maskChance: 0.9, maskNerve: 0.7 },
+  easy: { reactionMs: 520, viewRange: 7.5, aimErrorDeg: 58, fleeDistance: 2.5, memory: 5, swingRange: 1.3, searchSpeed: 0.6, chaseSpeed: 0.8, lookMs: 1200, swingDelayMs: 480, missPauseMs: 1100, patienceMs: 7_000, wobbleNotice: 0.15, tailNotice: 0.05, maskChance: 0.4, maskNerve: 1.6, cheeseCalmMs: 25_000 },
+  normal: { reactionMs: 480, viewRange: 8, aimErrorDeg: 65, fleeDistance: 3.5, memory: 6, swingRange: 1.5, searchSpeed: 0.55, chaseSpeed: 0.8, lookMs: 1100, swingDelayMs: 450, missPauseMs: 1000, patienceMs: 5_500, wobbleNotice: 0.35, tailNotice: 0.15, maskChance: 0.7, maskNerve: 1.0, cheeseCalmMs: 15_000 },
+  hard: { reactionMs: 370, viewRange: 12, aimErrorDeg: 52, fleeDistance: 4.5, memory: 9, swingRange: 1.6, searchSpeed: 0.6, chaseSpeed: 0.84, lookMs: 800, swingDelayMs: 350, missPauseMs: 900, patienceMs: 6_500, wobbleNotice: 0.6, tailNotice: 0.35, maskChance: 0.9, maskNerve: 0.7, cheeseCalmMs: 8_000 },
 } as const;
 
 /** The rest of the bots' tuning, the same for every difficulty. */
@@ -165,6 +204,10 @@ export const BOT_TUNING = {
   stillPeek: 5,
   /** The cat looks at a hiding spot from at least this far (m): closer, a mouse is below its view. */
   lookFrom: 1.3,
+  /** After a look at a spot it walks on and keeps looking to both sides for this long, */
+  glanceMs: 1600,
+  /** and a spot within this distance (m) that it had in view from there needs no look of its own. */
+  sameLook: 3,
   /** The cat stops this far (m) from a mouse the net can reach, for the same reason. */
   standOff: 1.15,
   /** It remembers a mouse that did drop below its view for this long. */
@@ -191,6 +234,23 @@ export const BOT_TUNING = {
   objectStandOff: 1.4,
   /** An object it swung at that was only an object is left alone for this long. */
   clearedMs: 15_000,
+  /** An object hopping behind something solid is heard over this part of the distance only. */
+  muffled: 0.5,
+  /** An object this close (m) to where a hop was heard is worth a swing. */
+  heardWithin: 0.7,
+  /** The cat notices an object in its view that has turned by more than this (rad). */
+  turnedBy: 0.17,
+  /** Crumbs are small: the cat makes them out from this close (m), and looks for a new end this often. */
+  crumbSight: 5,
+  crumbMs: 700,
+  /** A mouse with cheese is worth this much more way to the cat, m. */
+  carrierBonus: 2,
+  /** A mouse fetching cheese turns back when it sees the cat this much farther off than it flees from, m. */
+  errandCare: 1,
+  /** Mouse bots wait up to this much longer than their calm time, each its own. */
+  cheeseJitterMs: 10_000,
+  /** After one run nobody sets out for this many calm times. */
+  cheeseRest: 1.5,
 } as const;
 
 /** Route searches all bots of a room may make in one tick (spec bot-players, bounded bot work). */
@@ -198,3 +258,5 @@ export const BOT_SEARCHES_PER_TICK = 4;
 
 /** Half the horizontal field of view of the cat's camera, degrees (the same for every difficulty). */
 export const BOT_VIEW_HALF_DEG = 48;
+/** The same vertically; it looks level while searching. */
+export const BOT_VIEW_HALF_V_DEG = 32;

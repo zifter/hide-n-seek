@@ -1,0 +1,97 @@
+import { Matrix, Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { describe, expect, it } from "vitest";
+import { openings, RoomSight, shadowRooms } from "../../src/client/scene/rooms";
+import type { Vec3 } from "../../src/shared/geom";
+import { houseById, houseNamed, houseRoomAt } from "../../src/shared/maps/house";
+import { HOUSE_VARIANTS } from "../../src/shared/maps/house-variants";
+import type { MapDef } from "../../src/shared/maps/types";
+
+const variants = HOUSE_VARIANTS.map((v) => houseById(`house-${v.id}`)!);
+const cellar = houseById("house-big-cellar")!;
+
+/** The game camera's matrix for an eye and a point it looks at. */
+function camera(eye: Vec3, to: Vec3, aspect = 1.8): ArrayLike<number> {
+  return Matrix.LookAtLH(new Vector3(...eye), new Vector3(...to), Vector3.Up()).multiply(Matrix.PerspectiveFovLH(1.1, aspect, 0.03, 60)).m;
+}
+const see = (map: MapDef, eye: Vec3, to: Vec3) => [...new RoomSight(map.rooms, openings(map)).from(eye, camera(eye, to))].sort();
+
+describe("openings between rooms", () => {
+  it("are the doorways, mouse holes and stair wells of the plan", () => {
+    const between = (a: string, b: string) => openings(cellar).filter((o) => o.rooms.includes(a as never) && o.rooms.includes(b as never));
+    expect(between("living", "kitchen")).toHaveLength(2);
+    expect(between("stairs", "vault")).toHaveLength(1);
+    // No way from the kitchen to the garden, and none through a wall.
+    expect(between("kitchen", "garden")).toHaveLength(0);
+    expect(between("living", "stairs")).toHaveLength(0);
+  });
+
+  it("join all rooms of every variant", () => {
+    for (const map of variants) {
+      const reached = new Set([map.rooms[0]!.id]);
+      const open = openings(map);
+      for (let i = 0; i < map.rooms.length; i++) for (const { rooms: [a, b] } of open) if (reached.has(a) || reached.has(b)) reached.add(a).add(b);
+      expect([map.id, reached.size]).toEqual([map.id, map.rooms.length]);
+    }
+  });
+});
+
+describe("rooms on the screen", () => {
+  it("leaves out what is behind walls and behind the player", () => {
+    const seen = see(cellar, [12, -1.4, 2], [12, -1.5, 0]);
+    expect(seen).toEqual(["boiler"]);
+  });
+
+  it("keeps every room when the eye is outside the house", () => {
+    expect(see(cellar, [-30, 5, -30], [0, 0, 0])).toHaveLength(cellar.rooms.length);
+    // A ghost right outside the stair hall, looking at the hall.
+    const ground = houseById("house-ground")!;
+    expect(see(ground, [4.6, 1, 11], [2, 1, 9])).toHaveLength(ground.rooms.length);
+  });
+
+  it("stays with the two rooms of a stair well between their floors", () => {
+    expect(see(cellar, [17.5, -0.2, 5], [17.5, -2, 5.5]).length).toBeLessThan(cellar.rooms.length);
+  });
+
+  it("never leaves out a room that a ray through the doorways reaches", () => {
+    let s = 7;
+    const rnd = () => (s = (s * 48271) % 2147483647) / 2147483647;
+    let through = 0;
+    for (const map of variants) {
+      const sight = new RoomSight(map.rooms, openings(map));
+      const solid = map.boxes.filter((b) => b.slot && /^(?:floor|walls|lid|locked)/.test(b.slot));
+      const roomAt = (p: Vec3) => map.rooms.find((r) => r.id === houseRoomAt(p))?.id;
+      const inside = (p: Vec3) => solid.some((b) => p.every((v, i) => v >= b.min[i]! && v <= b.max[i]!));
+      for (let n = 0; n < 60; n++) {
+        const r = map.rooms[Math.floor(rnd() * map.rooms.length)]!;
+        const eye = r.min.map((v, i) => v + rnd() * (r.max[i]! - v)) as Vec3;
+        if (inside(eye) || roomAt(eye) !== r.id) continue;
+        const at = [eye[0] + rnd() - 0.5, eye[1] + rnd() * 0.8 - 0.4, eye[2] + rnd() - 0.5] as Vec3;
+        const m = camera(eye, at);
+        const seen = sight.from(eye, m);
+        const back = Matrix.Invert(Matrix.FromArray(m));
+        for (let k = 0; k < 12; k++) {
+          const far = Vector3.TransformCoordinates(new Vector3(rnd() * 2 - 1, rnd() * 2 - 1, 1), back);
+          const d = far.subtract(new Vector3(...eye)).normalize();
+          for (let t = 0; t < 20; t += 0.04) {
+            const p: Vec3 = [eye[0] + d.x * t, eye[1] + d.y * t, eye[2] + d.z * t];
+            if (inside(p)) break;
+            const room = roomAt(p);
+            if (!room) continue;
+            if (room !== r.id) through++;
+            if (!seen.has(room)) expect.fail(`${map.id}: ${room} is seen from ${r.id} at ${eye} towards ${at}`);
+          }
+        }
+      }
+    }
+    expect(through).toBeGreaterThan(1000);
+  });
+});
+
+describe("the shadow of a piece", () => {
+  it("falls into the next room, not through the floor", () => {
+    const rooms = houseNamed("all").rooms;
+    // By the living room's far wall: the light goes towards the hall.
+    expect([...shadowRooms({ min: [2, 0, 5.4], max: [3, 2, 5.8] }, [-0.35, -1, 0.45], rooms)].sort()).toEqual(["hall", "living"]);
+    expect([...shadowRooms({ min: [2, 0, 2], max: [3, 1, 3] }, [-0.35, -1, 0.45], rooms)]).toEqual(["living"]);
+  });
+});
