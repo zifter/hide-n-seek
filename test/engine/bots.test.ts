@@ -4,7 +4,7 @@ import { BOT_LEVEL, ROOM, ROUND } from "../../src/shared/constants";
 import type { Vec3 } from "../../src/shared/geom";
 import { FLAT } from "../../src/shared/maps/flat";
 import { BotDriver } from "../../src/worker/bots/driver";
-import { rng, SeekerBrain } from "../../src/worker/bots/brain";
+import { MouseBrain, rng, SeekerBrain } from "../../src/worker/bots/brain";
 import { objectOnScreen, onScreen, Sight, tailInView } from "../../src/worker/bots/perceive";
 import type { Percept } from "../../src/worker/bots/types";
 import type { Body } from "../../src/shared/physics";
@@ -148,6 +148,34 @@ describe("bots and disguises (spec bot-players)", () => {
     // The same fields as the real ones, and nothing that names a player.
     for (const o of objects) expect(Object.keys(o).sort()).toEqual(["box", "pos", "tail", "track", "wobble"]);
     expect(JSON.stringify(seen)).not.toContain(`"${me.id}"`);
+  });
+
+  it("does not see a tail through another disguised mouse", () => {
+    const e = newRoom({ role: "mouse", bots: 2, difficulty: "hard" });
+    join(e, "c1", "Me", 1, T0, { ticket: "ticket" });
+    const now = T0 + ROUND.hidingMs;
+    e.advance(now);
+    const cat = e.seeker()!;
+    const still = vi.spyOn(MouseBrain.prototype, "think").mockImplementation((p) => ({ vx: 0, vz: 0, jump: false, yaw: p.self.yaw, swing: false }));
+    const [front, back] = e.hidersInPlay();
+    cat.pos = [8.5, 0, 3];
+    cat.yaw = Math.PI;
+    const jar = (z: number, tail: number) => ({ slot: "floor-jar", seed: 1, tail, since: now, flying: false, z });
+    back!.pos = [8.5, 0, 1];
+    back!.mask = jar(1, 0);
+    const look = (hidden: boolean) => {
+      front!.pos = hidden ? [8.5, 0, 1.5] : [13, 0, 9];
+      front!.mask = jar(1.5, Math.PI);
+      const seen: Percept[] = [];
+      const spy = vi.spyOn(SeekerBrain.prototype, "think").mockImplementation((p) => (seen.push(p), { vx: 0, vz: 0, jump: false, yaw: p.self.yaw, swing: false }));
+      const d = new BotDriver();
+      for (let t = now; t < now + 1500; t += 50) d.tick(e, t);
+      spy.mockRestore();
+      return seen.some((p) => p.objects.some((o) => o.tail && Math.abs(o.pos[2] - 1) < 0.01));
+    };
+    expect(look(false)).toBe(true);
+    expect(look(true)).toBe(false);
+    still.mockRestore();
   });
 
   it("sees a tail only from near, in its view, and not through the object", () => {

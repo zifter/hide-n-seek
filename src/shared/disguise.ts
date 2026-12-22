@@ -89,8 +89,10 @@ const INSET = BODY.mouse.radius / Math.SQRT2;
 export function disguisedCollision(map: MapDef, slot: string, others: readonly PropBody[]): Collision {
   const own = propSources(map).get(slot)?.box;
   if (!own) return map;
+  // The body that walks among them is as high as a mouse: what the object is higher, they reach down.
+  const over = Math.max(0, own.max[1] - BODY.mouse.height);
   const grown = (b: Box): Box => ({
-    min: [b.min[0] - own.max[0] + INSET, b.min[1], b.min[2] - own.max[2] + INSET],
+    min: [b.min[0] - own.max[0] + INSET, b.min[1] - over, b.min[2] - own.max[2] + INSET],
     max: [b.max[0] - own.min[0] - INSET, b.max[1], b.max[2] - own.min[2] - INSET],
   });
   const boxes: Box[] = [...map.boxes];

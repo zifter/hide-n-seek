@@ -37,6 +37,28 @@ describe("disguise models", () => {
   });
 });
 
+describe("an object seen before its model is here", () => {
+  it("is a box only until the model arrives", async () => {
+    let go = () => {};
+    const gate = new Promise<void>((res) => (go = res));
+    vi.stubGlobal("fetch", async (url: string) => (await gate, new Response(new Uint8Array(readFileSync(`public${url}`)))));
+    const scene = new Scene(new NullEngine());
+    const models = createPropModels(scene, FLAT, manifest);
+    const loading = models.preload();
+    const boxes = () => scene.meshes.filter((x) => x.name === "disguise-box").length;
+    const m = models.create({ slot: "floor-mug", seed: 1, tail: 0 });
+    const gone = models.create({ slot: "floor-mug", seed: 2, tail: 0 });
+    gone.dispose();
+    expect(boxes()).toBe(1);
+    go();
+    await loading;
+    expect(boxes()).toBe(0);
+    expect(scene.meshes.length).toBeGreaterThan(1);
+    m.dispose();
+    expect(scene.meshes).toHaveLength(0);
+  });
+});
+
 describe("the change of shape", () => {
   function setup(clips: boolean) {
     let t = 0;

@@ -50,8 +50,8 @@ export interface Player {
   /** A swing in wind-up, resolved at `at` with the latest accepted facing. */
   swing: { at: number } | null;
   nextSwingAt: number;
-  /** The object a disguised mouse looks like, and since when; null as a mouse. */
-  mask: (PropState & { since: number }) | null;
+  /** The object a disguised mouse looks like, since when, and whether it is still in the jump it changed in; null as a mouse. */
+  mask: (PropState & { since: number; flying: boolean }) | null;
   /** Disguise charges left, and when the next one arrives (null at the cap). */
   charges: number;
   nextChargeAt: number | null;
@@ -641,9 +641,10 @@ export class RoomEngine {
         inBounds &&
         pos[1] + dims.height <= b.max[1] + 1e-6 &&
         dist <= refill + 1e-6 &&
-        // An object steps up like a mouse but never jumps (one that was in the air when it changed
-        // still finishes that flight).
-        rise <= (p.mask && !p.air ? (air ? 0 : MOVE.stepUp) + 1e-3 : MOVE.maxRise) &&
+        // An object steps up like a mouse but never jumps: in the air it only comes down (one that was
+        // in a jump when it changed still finishes that flight).
+        rise <= (p.mask && !p.mask.flying && !air ? MOVE.stepUp + 1e-3 : MOVE.maxRise) &&
+        (!p.mask || p.mask.flying || !air || fall >= -1e-3) &&
         fall <= MOVE.maxFallSpeed * Math.max(elapsed, 0.05) + MOVE.tolerance &&
         this.airborneOk(p, pos, air, elapsed, now) &&
         this.sweptClear(from, pos, dims, solid) &&
@@ -661,6 +662,7 @@ export class RoomEngine {
       p.groundY = pos[1];
       p.groundAt = now;
       p.landedByServer = false;
+      if (p.mask) p.mask.flying = false;
     } else if (p.role !== "ghost" && !p.air) p.groundAt = takeoffTime(p.lastMoveAt, now, pos[1], p.groundY);
     p.pos = [pos[0], pos[1], pos[2]];
     p.yaw = yaw;
@@ -706,6 +708,7 @@ export class RoomEngine {
       p.groundAt = now;
       p.lastMoveAt = now;
       p.landedByServer = true;
+      if (p.mask) p.mask.flying = false;
       this.toPlayer(p, { t: "correct", pos: p.pos });
     }
   }
@@ -761,7 +764,7 @@ export class RoomEngine {
     p.charges--;
     p.nextChargeAt = now + DISGUISE.rechargeMs;
     p.changeUntil = now + DISGUISE.changeMs;
-    p.mask = { slot, seed: hash(`${this.state.code}:${this.state.round}:${p.id}:${now}`), tail: pickTail(this.map, slot, p.pos, p.yaw), since: now };
+    p.mask = { slot, seed: hash(`${this.state.code}:${this.state.round}:${p.id}:${now}`), tail: pickTail(this.map, slot, p.pos, p.yaw), since: now, flying: p.air };
     this.dirty = true;
     this.sendMask(p);
   }

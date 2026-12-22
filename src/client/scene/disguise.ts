@@ -43,6 +43,8 @@ export interface PropModels {
 export function createPropModels(scene: Scene, map: MapDef, manifest: Manifest): PropModels {
   const sources = propSources(map);
   const ready = new Map<string, AssetContainer>();
+  /** Objects drawn as plain boxes until this model is here. */
+  const waiting = new Map<() => void, string>();
   let loading: Promise<void> | null = null;
   let disposed = false;
   let tailMat: PBRMaterial | null = null;
@@ -56,6 +58,7 @@ export function createPropModels(scene: Scene, map: MapDef, manifest: Manifest):
       const c = await LoadAssetContainerAsync(bytes, scene, { pluginExtension: ".glb" });
       if (disposed) return c.dispose();
       ready.set(asset, c);
+      for (const [draw, wants] of [...waiting]) if (wants === asset) draw();
     } catch (e) {
       console.warn(`disguise ${asset} failed to load`, e);
     }
@@ -88,32 +91,44 @@ export function createPropModels(scene: Scene, map: MapDef, manifest: Manifest):
       const tilt = new TransformNode("disguise-tilt", scene);
       tilt.parent = root;
       const source = sources.get(prop.slot);
-      const container = source && ready.get(source.placement.asset);
       const own: PBRMaterial[] = [];
-      if (container && source) {
-        const copy = container.instantiateModelsToScene((n) => n, true);
-        const meshes = copy.rootNodes.flatMap((r) => [r as AbstractMesh, ...r.getChildMeshes(false)]).filter((m) => "getTotalVertices" in m);
-        for (const m of meshes) {
-          // No shadow of its own: small objects of the map cast none, so one would give it away.
-          m.receiveShadows = true;
-          m.isPickable = false;
-          if (m.material instanceof PBRMaterial && !own.includes(m.material)) own.push(m.material);
+      const clear = () => {
+        // The copies of the textures go too; the pictures themselves belong to the loaded file.
+        for (const m of own.splice(0)) m.dispose(false, true);
+        for (const c of tilt.getChildren()) c.dispose();
+      };
+      // The object as it can be drawn now; again when its model arrives after it (a reload in a round).
+      const draw = () => {
+        const container = source && ready.get(source.placement.asset);
+        waiting.delete(draw);
+        if (source && !container) waiting.set(draw, source.placement.asset);
+        clear();
+        if (container && source) {
+          const copy = container.instantiateModelsToScene((n) => n, true);
+          const meshes = copy.rootNodes.flatMap((r) => [r as AbstractMesh, ...r.getChildMeshes(false)]).filter((m) => "getTotalVertices" in m);
+          for (const m of meshes) {
+            // No shadow of its own: small objects of the map cast none, so one would give it away.
+            m.receiveShadows = true;
+            m.isPickable = false;
+            if (m.material instanceof PBRMaterial && !own.includes(m.material)) own.push(m.material);
+          }
+          for (const m of own) m.albedoColor = m.albedoColor.multiply(TINT);
+          wireLods(meshes, manifest.assets[source.placement.asset]?.lodDistance ?? 6);
+          attachToSlot(scene, { slot: "disguise", pos: [0, 0, 0], yaw: source.placement.yaw }, copy.rootNodes[0] as AbstractMesh).parent = tilt;
+        } else if (source) {
+          // Without its GLB the real object is a plain box too.
+          const box = mergedBoxes(scene, "disguise-box", [source.box]);
+          if (box) {
+            const mat = matte(scene, "disguise-box", Color3.FromHexString(`#${source.placement.color.toString(16).padStart(6, "0")}`).toLinearSpace().multiply(TINT));
+            own.push(mat);
+            box.material = mat;
+            box.receiveShadows = true;
+            box.isPickable = false;
+            box.parent = tilt;
+          }
         }
-        for (const m of own) m.albedoColor = m.albedoColor.multiply(TINT);
-        wireLods(meshes, manifest.assets[source.placement.asset]?.lodDistance ?? 6);
-        attachToSlot(scene, { slot: "disguise", pos: [0, 0, 0], yaw: source.placement.yaw }, copy.rootNodes[0] as AbstractMesh).parent = tilt;
-      } else if (source) {
-        // Without its GLB the real object is a plain box too.
-        const box = mergedBoxes(scene, "disguise-box", [source.box]);
-        if (box) {
-          const mat = matte(scene, "disguise-box", Color3.FromHexString(`#${source.placement.color.toString(16).padStart(6, "0")}`).toLinearSpace().multiply(TINT));
-          own.push(mat);
-          box.material = mat;
-          box.receiveShadows = true;
-          box.isPickable = false;
-          box.parent = tilt;
-        }
-      }
+      };
+      draw();
       const tip = tail(root, prop);
       return {
         setPose(pos, now) {
@@ -133,8 +148,8 @@ export function createPropModels(scene: Scene, map: MapDef, manifest: Manifest):
           root.setEnabled(on);
         },
         dispose() {
-          // The copies of the textures go too; the pictures themselves belong to the loaded file.
-          for (const m of own) m.dispose(false, true);
+          waiting.delete(draw);
+          clear();
           root.dispose();
         },
       };

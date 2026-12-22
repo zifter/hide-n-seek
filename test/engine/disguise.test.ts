@@ -125,6 +125,18 @@ describe("overlap (spec hider-disguise)", () => {
     expect(masks(e, m[1]!.conn!).at(-1)!.error).toBe("noRoom");
   });
 
+  it("counts the whole height of an object: no cactus under a cactus in the air", () => {
+    const { e, m } = round();
+    place(m[0]!, [7, 0.38, 2.6]);
+    m[0]!.air = true;
+    place(m[1]!, [7, 0, 2.6]);
+    e.setMask(m[0]!, true, T0 + 100);
+    expect(propSources(FLAT).get(slotOf(m[0]!)!)!.kind).toBe("cactus");
+    e.setMask(m[1]!, true, T0 + 100);
+    expect(m[1]!.mask).toBeNull();
+    expect(m[1]!.charges).toBe(1);
+  });
+
   it("two objects sliding at each other stop side by side, on the client's step and the server's check", () => {
     const { e, m } = round();
     place(m[0]!, NEAR_BOOK);
@@ -180,6 +192,29 @@ describe("body and movement (spec hider-disguise)", () => {
     e.message(p.id, { t: "move", pos: [p.pos[0], 0.2, p.pos[2]], yaw: 0, air: true }, T0 + 1100);
     expect(p.pos[1]).toBe(0);
     expect(corrected(e, p)).toBe(true);
+  });
+
+  it("does not jump by reporting the air at ground height first, and still falls", () => {
+    const { e, p } = masked();
+    e.message(p.id, { t: "move", pos: [...p.pos], yaw: 0, air: true }, T0 + 1100);
+    e.message(p.id, { t: "move", pos: [p.pos[0], 0.4, p.pos[2]], yaw: 0, air: true }, T0 + 1200);
+    expect(p.pos[1]).toBe(0);
+    expect(corrected(e, p)).toBe(true);
+  });
+
+  it("finishes the jump it changed shape in, once", () => {
+    const { e, m } = round();
+    const p = m[0]!;
+    place(p, NEAR_BOOK);
+    e.message(p.id, { t: "move", pos: [3.4, 0.2, 2.6], yaw: 0, air: true }, T0 + 100);
+    e.message(p.id, { t: "mask", on: true }, T0 + 110);
+    expect(slotOf(p)).toBe("novel");
+    e.message(p.id, { t: "move", pos: [3.4, 0.4, 2.6], yaw: 0, air: true }, T0 + 200);
+    expect(p.pos[1]).toBe(0.4);
+    e.message(p.id, { t: "move", pos: [3.4, 0, 2.6], yaw: 0, air: false }, T0 + 600);
+    expect(p.pos[1]).toBe(0);
+    e.message(p.id, { t: "move", pos: [3.4, 0.2, 2.6], yaw: 0, air: true }, T0 + 700);
+    expect(p.pos[1]).toBe(0);
   });
 
   it("returns by choice at the same place, and a double tap changes shape once", () => {

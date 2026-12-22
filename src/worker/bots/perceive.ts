@@ -26,7 +26,7 @@ export interface SeeableObject {
   id: string;
   pos: Vec3;
   box: Box;
-  /** The map slot of a real object: its own box in the map does not hide it. */
+  /** The slot of its own box among the boxes that hide things: that one does not hide it. */
   own?: string;
   wobble: number | null;
   tail: Vec3 | null;

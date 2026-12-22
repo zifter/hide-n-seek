@@ -65,6 +65,8 @@ export class BotDriver {
     }
     this.searchesLeft = BOT_SEARCHES_PER_TICK;
     const lvl = BOT_LEVEL[s.settings.difficulty];
+    // A disguised mouse hides what is behind it, as a real object does.
+    const solid = [...e.map.boxes, ...e.hidersInPlay().flatMap((h) => (h.mask ? [{ ...propBox(e.map, { slot: h.mask.slot, pos: h.pos })!, slot: `mouse:${h.id}` }] : []))];
     const objects = s.phase === "seeking" && e.bots().some((b) => b.role === "seeker") ? this.objectsIn(e, now) : [];
     const miceLeft = e.hidersInPlay().length;
     for (const bot of e.bots()) {
@@ -84,9 +86,10 @@ export class BotDriver {
       if (bot.pos.some((v, i) => Math.abs(v - st.body.pos[i]!) > 1e-6)) st.body = { pos: [...bot.pos] as Vec3, vy: 0, onGround: !bot.air };
       const kind = bot.role === "seeker" ? "cat" : "mouse";
       const visible: Seeable[] = [];
+      const cover = bot.mask ? solid.filter((x) => x.slot !== `mouse:${bot.id}`) : solid;
       for (const o of lookable(bot.role, s.phase, others)) {
         if (o.id === bot.id) continue;
-        const points = pointsOnScreen(kind, bot.pos, bot.yaw, o, e.map.boxes, s.settings.difficulty);
+        const points = pointsOnScreen(kind, bot.pos, bot.yaw, o, cover, s.settings.difficulty);
         if (!points) continue;
         // Humans report their place every 100 ms: a mouse counts as moving for a little longer.
         const moving = now - this.seenAt.get(o.id)!.movedAt < 250;
@@ -96,17 +99,17 @@ export class BotDriver {
       const taken = kind === "mouse" ? this.takenSpots(e, bot) : [];
       const things =
         bot.role === "seeker"
-          ? st.objects.objects(now, objects.filter((o) => objectOnScreen(bot.pos, bot.yaw, o, e.map.boxes, s.settings.difficulty)), lvl.reactionMs, (o) => tailInView(bot.pos, bot.yaw, o, e.map.boxes))
+          ? st.objects.objects(now, objects.filter((o) => objectOnScreen(bot.pos, bot.yaw, o, cover, s.settings.difficulty)), lvl.reactionMs, (o) => tailInView(bot.pos, bot.yaw, o, cover))
           : [];
       const mask = { on: !!bot.mask, ready: bot.role === "hider" && !bot.mask && bot.charges > 0 && now >= bot.changeUntil && typeof e.maskFor(bot) === "string" };
       const intent = st.brain.think({ taken, phase: s.phase, now, self: { pos: bot.pos, yaw: bot.yaw, onGround: st.body.onGround }, seen, objects: things, mask, miceLeft, difficulty: s.settings.difficulty }, st.body, this.work);
       if (intent.mask !== undefined && intent.mask !== !!bot.mask) e.setMask(bot, intent.mask, now);
       // An object slides slowly and does not jump, for bots too.
       const slow = bot.mask ? DISGUISE.speedFactor : 1;
-      const solid = e.collisionFor(bot);
+      const walls = e.collisionFor(bot);
       const dims = bot.role === "seeker" ? BODY.cat : BODY.mouse;
       let body = st.body;
-      for (let i = 0; i < steps; i++) body = step(body, { vx: intent.vx * slow, vz: intent.vz * slow, jump: i === 0 && intent.jump && !bot.mask }, MOVE.dt, solid, dims);
+      for (let i = 0; i < steps; i++) body = step(body, { vx: intent.vx * slow, vz: intent.vz * slow, jump: i === 0 && intent.jump && !bot.mask }, MOVE.dt, walls, dims);
       st.body = body;
       e.move(bot, body.pos, intent.yaw, !body.onGround, now);
       if (intent.swing) e.startSwing(bot, intent.yaw, now);
@@ -131,7 +134,7 @@ export class BotDriver {
     for (const h of e.hidersInPlay()) {
       if (!h.mask) continue;
       const { slot, seed, tail } = h.mask;
-      out.push({ id: `mouse:${h.id}`, pos: h.pos, box: propBox(e.map, { slot, pos: h.pos })!, wobble: wobbleAt(seed, now)?.id ?? null, tail: tailTip(e.map, slot, h.pos, tail) });
+      out.push({ id: `mouse:${h.id}`, own: `mouse:${h.id}`, pos: h.pos, box: propBox(e.map, { slot, pos: h.pos })!, wobble: wobbleAt(seed, now)?.id ?? null, tail: tailTip(e.map, slot, h.pos, tail) });
     }
     return out;
   }

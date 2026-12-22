@@ -87,6 +87,18 @@ describe("a disguise in a session (spec hider-disguise)", () => {
     expect(document.querySelector('.act[data-act="mask"]')!.getAttribute("data-state")).toBe("on");
   });
 
+  it("asks for nothing that cannot work, and says why", () => {
+    const { me, press } = threeOf("hider");
+    h!.receive({ t: "correct", pos: [5.5, 0, 5] });
+    h!.receive({ t: "mask", mask: { charges: 0, nextAt: T0 + 60_000, prop: null, since: 0 } });
+    me.pos = [3.4, 0, 2.6];
+    h!.receive({ t: "correct", pos: me.pos });
+    press.mask = true;
+    h!.frame();
+    expect(asked()).toEqual([]);
+    expect(document.querySelector(".hud-prompt")!.textContent).toBe(t("hint.noCharge"));
+  });
+
   it("says why it was refused", () => {
     const { e, me } = threeOf("hider");
     me.charges = 0;

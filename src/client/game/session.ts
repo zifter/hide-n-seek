@@ -701,15 +701,20 @@ export class GameSession {
 
   // ---- Disguise (spec hider-disguise) ----------------------------------------------------------
 
-  /** Asks the server to turn me into the object nearby, or back. It decides; this only asks once. */
+  /** Asks the server to turn me into the object nearby, or back. It decides; this only asks what could work, once. */
   private askMask(local: LocalPlayer, now: number): void {
     if (!this.mask || (this.maskAsked && now - this.maskAsked.at < 1000)) return;
     const on = !this.mask.prop;
+    const next = on ? this.nearby(local.body.pos) : null;
+    const no: MaskError | null = !on ? null : next === "nothingNear" ? next : this.mask.charges < 1 ? "noCharge" : next === "noRoom" ? next : null;
+    if (no) {
+      this.maskError = { code: no, until: performance.now() + MASK_ERROR_MS };
+      return;
+    }
     // The server judges by where it last saw me.
     this.forceUpload = true;
     this.upload(local, now);
-    const free = on && this.mask.charges > 0 && this.nearby(local.body.pos) !== "noRoom";
-    this.maskAsked = { at: now, slot: free ? (nearestSource(this.ctx.world.map, local.body.pos)?.placement.slot ?? null) : null };
+    this.maskAsked = { at: now, slot: on ? (nearestSource(this.ctx.world.map, local.body.pos)?.placement.slot ?? null) : null };
     this.send({ t: "mask", on });
   }
 
