@@ -1,7 +1,8 @@
 // Settings sheet (redesign-game-ui D4.19, interface v3: one sheet, captions over rows), from the
-// title gear and from pause: graphics (High or Low), controls, language and reduce motion. Changes
+// title gear and from pause: graphics (Auto, Low, Medium or High), controls, language and reduce motion. Changes
 // apply at once and are remembered. Sound and haptics come with milestone 5.
 import { getLang, LANGS, onLangChange, setLang, t, type MessageKey } from "../i18n";
+import { QUALITY_SETTINGS } from "../../scene/quality";
 import type { Settings } from "../../settings";
 import { clear, h } from "../dom";
 import { icon } from "../icons";
@@ -57,7 +58,7 @@ export function settingsSheet(initial: Settings, handlers: SettingsHandlers, opt
       "div",
       { class: "panel sheet settings" },
       h("div", { class: "sheet-head" }, h("h2", { text: t("settings.title") }), roundButton("close", t("settings.close"), handlers.close)),
-      section(t("settings.quality"), segmented(t("settings.quality"), (["low", "high"] as const).map((q) => [q, t(`settings.quality.${q}` as MessageKey)] as [typeof q, string]), s.quality, (q) => set({ quality: q }))),
+      section(t("settings.quality"), segmented(t("settings.quality"), QUALITY_SETTINGS.map((q) => [q, t(`settings.quality.${q}` as MessageKey)] as [typeof q, string]), s.quality, (q) => set({ quality: q }))),
       section(t("settings.controls"), h("div", { class: "setting" }, h("span", { text: t(touch ? "pause.touchSensitivity" : "pause.mouseSensitivity") }), slider, h("span", { class: "value", text: `${s[sensKey].toFixed(1)}×` })), toggle(t("pause.invertY"), s.invertY, (v) => set({ invertY: v }))),
       section(t("pause.language"), segmented(t("pause.language"), LANGS.map((l) => [l, t(`lang.${l}` as MessageKey)] as [typeof l, string]), getLang(), (l) => setLang(l))),
       section(t("settings.reduceMotion"), segmented(t("settings.reduceMotion"), [["system", t("settings.rm.system")], ["on", t("settings.rm.on")], ["off", t("settings.rm.off")]], s.reduceMotion, (v) => set({ reduceMotion: v }))),

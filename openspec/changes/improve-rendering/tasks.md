@@ -12,11 +12,11 @@
 
 ## 2. Ambient occlusion and quality levels (second PR)
 
-- [ ] 2.1 Ambient occlusion with capped strength. Verify: screenshots; mean brightness under the tables
+- [x] 2.1 Ambient occlusion with capped strength. Verify: screenshots; mean brightness under the tables
   differs little between levels.
-- [ ] 2.2 Auto, Low, Medium and High, Auto by default, stepping down when frames are slow. Verify: unit
+- [x] 2.2 Auto, Low, Medium and High, Auto by default, stepping down when frames are slow. Verify: unit
   tests of the step rule; the setting in RU and EN.
-- [ ] 2.3 Frame time before and after on a desktop and in an emulated phone. Verify: numbers in the PR,
+- [x] 2.3 Frame time before and after on a desktop and in an emulated phone. Verify: numbers in the PR,
   stating that emulation is not a real phone.
 
 ## 3. Baked light and air (third PR)

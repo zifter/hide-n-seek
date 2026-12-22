@@ -5,20 +5,21 @@ import { Scene } from "@babylonjs/core/scene";
 import { Color4 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { UniversalCamera } from "@babylonjs/core/Cameras/universalCamera";
+import type { Quality } from "./quality";
 
-export type Quality = "low" | "high";
 
 export interface Stage {
   engine: Engine;
   scene: Scene;
   camera: UniversalCamera;
-  setQuality(q: Quality): void;
+  /** `scale` multiplies the level's resolution. */
+  setQuality(q: Quality, scale?: number): void;
   dispose(): void;
 }
 
-/** Render resolution cap by quality: device pixel ratio 2 on High, 1.5 on Low. */
+/** Render resolution cap by quality, as a device pixel ratio. */
 export function pixelRatioCap(q: Quality): number {
-  return q === "high" ? 2 : 1.5;
+  return q === "high" ? 2 : q === "medium" ? 1.5 : 1.25;
 }
 
 export function createStage(canvas: HTMLCanvasElement, quality: Quality): Stage {
@@ -36,7 +37,7 @@ export function createStage(canvas: HTMLCanvasElement, quality: Quality): Stage 
   camera.fov = 1.1;
   camera.setTarget(new Vector3(0, 0.3, 0));
 
-  const setQuality = (q: Quality) => engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio || 1, pixelRatioCap(q)));
+  const setQuality = (q: Quality, scale = 1) => engine.setHardwareScalingLevel(1 / (Math.min(window.devicePixelRatio || 1, pixelRatioCap(q)) * scale));
   setQuality(quality);
   const onResize = () => engine.resize();
   window.addEventListener("resize", onResize);

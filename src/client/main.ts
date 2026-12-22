@@ -9,6 +9,7 @@ import { startWalkabout } from "./game/walkabout";
 import type { LocalRole } from "./game/local-player";
 import { DesktopInput, MergedInput, type InputSource } from "./input/input";
 import { TouchInput } from "./input/touch";
+import { AutoQuality, type QualitySetting } from "./scene/quality";
 import { createStage } from "./scene/stage";
 import { backdropCamera, createWorld } from "./scene/world";
 import { isTouchDevice, loadSettings } from "./settings";
@@ -25,10 +26,29 @@ const debug = initDebug();
 const settings = loadSettings();
 setReduceMotion(settings.reduceMotion);
 const canvas = document.getElementById("stage") as HTMLCanvasElement;
-const stage = createStage(canvas, settings.quality);
+const touch = isTouchDevice();
+let graphics = settings.quality;
+let auto = new AutoQuality(touch);
+const firstQuality = graphics === "auto" ? auto.step.quality : graphics;
+const stage = createStage(canvas, firstQuality);
 const root = document.getElementById("app")!;
 const router = new Router(root);
-const world = await createWorld(stage, FLAT, settings.quality);
+const world = await createWorld(stage, FLAT, firstQuality);
+/** Applies the graphics setting; choosing Auto again starts it afresh. */
+function setGraphics(setting: QualitySetting): void {
+  if (setting === graphics) return;
+  graphics = setting;
+  if (setting === "auto") auto = new AutoQuality(touch);
+  const step = setting === "auto" ? auto.step : { quality: setting, scale: 1 };
+  world.setQuality(step.quality, step.scale);
+}
+stage.scene.onBeforeRenderObservable.add(() => {
+  // Before drawing: a new resolution clears the canvas, which must not reach the screen empty.
+  // Frames count once the art is in: loading it is slow on any level.
+  if (graphics !== "auto" || !world.view.settled) return;
+  const step = auto.frame(stage.engine.getDeltaTime());
+  if (step) world.setQuality(step.quality, step.scale);
+});
 if (debug.enabled) statsOverlay(stage.engine, stage.scene, () => (world.view.setBoxesVisible(!world.view.boxesVisible), world.view.boxesVisible));
 
 interface Features {
@@ -44,7 +64,6 @@ if (debug.enabled && (walk === "mouse" || walk === "cat" || walk === "ghost")) {
   startWalkabout(stage, world, walk as LocalRole);
 } else {
   const desktop = new DesktopInput(canvas, settings.mouseSensitivity, settings.invertY);
-  const touch = isTouchDevice();
   let touchInput: TouchInput | null = null;
   // The touch layer is built by the app inside its session root; input reads both.
   // The touch layer always exists (a tablet may switch to fingers mid-game); it stays hidden until
@@ -69,6 +88,7 @@ if (debug.enabled && (walk === "mouse" || walk === "cat" || walk === "ghost")) {
     },
     backdrop: () => backdropCamera(stage),
     onSettings: (s) => {
+      setGraphics(s.quality);
       desktop.sensitivity = s.mouseSensitivity;
       desktop.invertY = s.invertY;
       if (touchInput) {

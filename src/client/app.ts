@@ -36,7 +36,7 @@ export interface AppDeps {
   makeTouch?: (root: HTMLElement) => TouchInput;
   /** Resumes the slow look around behind the menus; returns its stop. */
   backdrop(): () => void;
-  /** Called when the input sensitivity changes. */
+  /** Called when a setting changes. */
   onSettings?(s: Settings): void;
 }
 
@@ -306,7 +306,6 @@ export class App {
           Object.assign(this.d.settings, s);
           saveSettings(s);
           setReduceMotion(s.reduceMotion);
-          this.d.world.setQuality(s.quality);
           this.d.onSettings?.(s);
         },
         close: () => this.closeOverlay("settings"),

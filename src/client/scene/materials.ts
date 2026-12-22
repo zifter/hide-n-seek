@@ -4,7 +4,7 @@ import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import type { Color3 } from "@babylonjs/core/Maths/math.color";
 import type { Scene } from "@babylonjs/core/scene";
-import type { Quality } from "./stage";
+import type { Quality } from "./quality";
 
 /** A plain non-metal; `color` is linear. */
 export function matte(scene: Scene, name: string, color: Color3, roughness = 0.85): PBRMaterial {
@@ -25,7 +25,7 @@ export function refreezeMaterials(scene: Scene): void {
 }
 
 export function anisotropy(q: Quality): number {
-  return q === "high" ? 16 : 4;
+  return q === "high" ? 16 : q === "medium" ? 8 : 4;
 }
 
 /** Keeps every surface texture, loaded now or later, at the level's anisotropic filtering. */

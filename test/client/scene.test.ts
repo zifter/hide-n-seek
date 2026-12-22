@@ -71,11 +71,12 @@ describe("GLB LODs", () => {
 });
 
 describe("quality", () => {
-  it("uses a 2048 shadow map and DPR 2 on High, 1024 and DPR 1.5 on Low", () => {
+  it("lowers the resolution and the sun's shadow map level by level", () => {
     expect(shadowMapSize("high")).toBe(2048);
     expect(shadowMapSize("low")).toBe(1024);
     expect(pixelRatioCap("high")).toBe(2);
-    expect(pixelRatioCap("low")).toBe(1.5);
+    expect(pixelRatioCap("medium")).toBe(1.5);
+    expect(pixelRatioCap("low")).toBe(1.25);
   });
 });
 
