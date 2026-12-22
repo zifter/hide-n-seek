@@ -1,0 +1,3 @@
+- [x] 1.1 Model and bake the four pieces.
+- [x] 1.2 Test them against the collision boxes and with rays from inside the room.
+- [x] 2.1 Look at the room in the game from the mouse and the cat camera.

@@ -543,7 +543,7 @@ house/step-stool (ladder)
 | `house/floor-pantry` | 4 x 0.14 x 10 | (16, 0, 5) | The floor of the room, with its holes for stairs and shafts. |
 | `house/walls-pantry` | 4.1 x 2.88 x 10.2 | (16, 0, 5) | The room's side of every wall (0.05 m, outer walls 0.10 m) with all its doorways and mouse holes open, and its ceiling. A room with windows lists its panes below; they are made as in the flat. |
 | `house/chute-pantry` | 0.49 x 2.6 x 0.54 | (16, 0, 5) | The laundry chute. |
-| `house/rail-pantry` | 1.05 x 0.53 x 5.95 | (16, 0, 5) | Mice slip under it: free up to 0.42 m. |
+| `house/rail-pantry` | 1.05 x 0.53 x 5.95 | (16, 0, 5) | Mice slip under it: free up to 0.42 m. Its end posts may reach the floor, 5 cm thick. |
 
 <details><summary>Collision boxes of the shell, from its origin</summary>
 
