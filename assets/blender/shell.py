@@ -163,6 +163,7 @@ class Surface:
         self.u_axis, self.v_axis = {0: (2, 1), 1: (0, 2), 2: (0, 1)}[axis]
         self.normal = np.zeros(3)
         self.normal[axis] = sign
+        self.along = np.eye(3)[[self.u_axis, self.v_axis]]
         m = np.array(mask)
         self.box = (*m[:, :2].min(0), *m[:, 2:].max(0))
         self.openings = [r for r in subtract([self.box], mask)] if kind == "wall" else []
@@ -313,8 +314,7 @@ class Surface:
                 h[4:] += np.abs((u[4:] - c[0]) * k[0] + (v[4:] - c[1]) * k[1]) * -1
             N = np.tile(self.normal, (8, 1))
             s = np.array([-1, 1, 1, -1]) * [sunk[a] for a in side_u], np.array([-1, -1, 1, 1]) * [sunk[a] for a in side_v]
-            N[:4, self.u_axis] += 0.55 * s[0]
-            N[:4, self.v_axis] += 0.55 * s[1]
+            N[:4] += 0.55 * (s[0][:, None] * self.along[0] + s[1][:, None] * self.along[1])
             F = [[4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]]
             colour = tint(r, rng) if callable(tint) else tint[rng.integers(len(tint))]
             shift = rng.random(2) * 3 if f["loose"] else (0, 0)
@@ -346,6 +346,22 @@ class Surface:
         a, b = (u - us[i]) / (us[i + 1] - us[i]), (v - vs[j]) / (vs[j + 1] - vs[j])
         h = (1 - a) * ((1 - b) * H[i, j] + b * H[i, j + 1]) + a * ((1 - b) * H[i + 1, j] + b * H[i + 1, j + 1])
         return self.point(u, v, h), inside([(r[0] - 1e-3, r[1] - 1e-3, r[2] + 1e-3, r[3] + 1e-3) for r in self.mask], u, v)
+
+
+class Slope(Surface):
+    """The underside of a roof along x: u runs along x, v up the slope from `low` to `high`, both (y, z)."""
+
+    def __init__(self, x0, x1, low, high):
+        low, high = np.array([0, *low], float), np.array([0, *high], float)
+        super().__init__(1, -1, 0.0, [(x0, 0.0, x1, float(np.linalg.norm(high - low)))], "slope")
+        self.foot, up = low, unit(high - low)
+        self.along = np.stack([[1.0, 0, 0], up])
+        n = np.cross(self.along[0], up)
+        self.normal = n if n[1] < 0 else -n
+
+    def point(self, u, v, h):
+        u, v, h = (np.asarray(a, float)[..., None] for a in (u, v, h))
+        return self.foot + u * self.along[0] + v * self.along[1] + h * self.normal
 
 
 class _Patch:
@@ -530,6 +546,7 @@ class Room:
 
     mood: the colour of the ambient light, 1 as in the flat. lights: dicts with `at` (points in house
     coordinates), `color` (linear, at one metre) and optionally `normal`, the way the light faces.
+    Sunlight has `sun`, the way to the sun, and `through` instead: windows as (corner, side, side).
     """
 
     def __init__(self, name, mood=(1, 1, 1), lights=(), reach=2.4, bounce=0.35, low=0.38):
@@ -574,7 +591,8 @@ class Room:
         """Light over each chart on a coarse grid: {chart: (values, us, vs)}."""
         from mathutils import Vector
         R = kit._rays(rays)
-        lights = [(Vector(np.asarray(p, float) - piece.pos), np.asarray(light["color"], float) / len(light["at"]), light.get("normal")) for light in self.lights for p in light["at"]]
+        lights = [(Vector(np.asarray(p, float) - piece.pos), np.asarray(light["color"], float) / len(light["at"]), light.get("normal")) for light in self.lights for p in light.get("at", ())]
+        suns = [(unit(np.array(light["sun"], float)), np.array(light["color"], float), np.asarray(w[0], float) - piece.pos, *np.array(w[1:], float)) for light in self.lights for w in light.get("through", ())]
         out, direct, weight = {}, np.zeros(3), 0.0
         for c in charts:
             n = c.normal
@@ -613,6 +631,13 @@ class Room:
                     if cos * colour.max() / (far * far + 0.09) < 0.002 or tree.ray_cast(start, d, far - 0.01)[2] is not None:
                         continue
                     glow[i] += colour * cos / (far * far + 0.09)
+                for way, colour, corner, a, b in suns:
+                    if n @ way <= 0:
+                        continue
+                    t, i1, i2 = np.linalg.solve(np.stack([-way, a, b], 1), P[i] - corner)
+                    # Bars divide the window in four.
+                    if t > 0 and 0 < i1 < 1 and 0 < i2 < 1 and min(abs(i1 - 0.5) * np.linalg.norm(a), abs(i2 - 0.5) * np.linalg.norm(b)) > 0.025 and tree.ray_cast(start, Vector(way), t - 0.03)[2] is None:
+                        glow[i] += colour * (n @ way)
             area = (c.box[2] - c.box[0]) * (c.box[3] - c.box[1])
             if ok.any():
                 direct += glow[ok].mean(0) * area
@@ -628,7 +653,7 @@ class Room:
 
     # ---- writing
 
-    def export(self, piece, step=0.07, rays=64, size=1024, quality=92, density=60, limit=150000):
+    def export(self, piece, step=0.07, rays=64, size=1024, quality=92, density=60, limit=150000, glow=None):
         parts = piece.parts()
         tree, albedo = self._scene(piece, parts)
         charts = list(dict.fromkeys(p["chart"] for p in parts if p["chart"] is not None))
@@ -667,7 +692,7 @@ class Room:
             mesh.parts.setdefault(p["key"], []).append((p["P"], p["N"], p["uv"], p["col"], p["F"]))
             mesh.uv1.setdefault(p["key"], []).append(uv1)
         assert spare[0] * 3 < size
-        kit.export("room/" + piece.name, {piece.name: (mesh,)})
+        kit.export("room/" + piece.name, {piece.name: (mesh,)}, glow=glow)
         with open(os.path.join(kit.ASSETS, "room", piece.name + "-light.webp"), "wb") as f:
             f.write(data)
         print(piece.name, len(charts), "charts,", round(density), "texels/m,", f"{size}x{height},", len(data), "bytes of light", flush=True)

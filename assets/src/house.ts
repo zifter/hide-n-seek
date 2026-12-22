@@ -39,6 +39,7 @@ const map = {
   bounds: { min: [-4, -0.2, -4], max: [4, 5, 4] },
   windows: [],
   placements: [],
+  rooms: [],
 } as unknown as MapDef;
 createAmbientShade(scene, map);
 const lighting = createLighting(

@@ -61,7 +61,8 @@ def walls(room):
     for s in p.of("wall"):
         s.paint(None, "brick", (0.58, 0.56, 0.60), cell=0.9)
         # An oak rail under the joists.
-        s.paint((s.box[0] - 1, 2.46, s.box[2] + 1, 3), "oak", OAK_DARK, 0.009, cell=2)
+        # Beside the stairs it ends flush, or a gap would show from above.
+        s.paint((s.box[0] - 1, 2.46, s.box[2] + 1, s.box[3] + (s.box[3] < 2.7)), "oak", OAK_DARK, 0.009, cell=2)
         for o in s.doors():
             s.frame(o, 0.11, "oak", OAK)
         for o in s.holes():
@@ -89,7 +90,18 @@ def walls(room):
         # Brick where the flue goes through.
         x, z = BOILER[0], BOILER[2]
         s.paint((x - 0.42, z - 0.42, x + 0.42, z + 0.42), "brick", (0.5, 0.48, 0.5), 0, 0.004)
+    lining(p.extra)
     return p
+
+
+def lining(m):
+    """The laundry falls through the ceiling: the sides of that hole, which only the chute sees."""
+    x0, x1, z0, z1, y0, y1 = 0.05, 0.49, -4.45, -4.01, 2.6, 2.74
+    for a, b, out in (((x0, z0), (x0, z1), (1, 0, 0)), ((x1, z0), (x1, z1), (-1, 0, 0)), ((x0, z0), (x1, z0), (0, 0, 1)), ((x0, z1), (x1, z1), (0, 0, -1))):
+        P = [(a[0], y0, a[1]), (b[0], y0, b[1]), (b[0], y1, b[1]), (a[0], y1, a[1])]
+        m.add("oak", P, [[0, 1, 2, 3]], [(y0, 0), (y0, 0.44), (y1, 0.44), (y1, 0)], out)
+        p, n, uv, col, f = m.parts["oak"][-1]
+        m.parts["oak"][-1] = (p, n, uv, np.broadcast_to(np.array(OAK), p.shape), f)
 
 
 def chute(room):
