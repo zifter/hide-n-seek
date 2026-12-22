@@ -111,12 +111,11 @@ def cabinetry(m):
 
 
 def finishes(m):
-    # Three shallow opaline shades with brass rims, stepped collars and finials.
+    # Single-sided flush lights. Each ring is in the same plane, 2 mm below
+    # the ceiling. No caps, stems or volume for the chase camera to enter.
     for x,z in [(-3,-2),(3.7,-.5),(1.4,3)]:
-        m.lathe(2,x,2.597,z,[(-.036,0),(-.035,.328),(-.022,.376),(0,.39),(0,0)],16)
-        m.lathe(4,x,2.55,z,[(-.066,0),(-.06,.237),(-.042,.239),(-.034,.135),(.016,.11),(.016,0)],16)
-        m.lathe(10,x,2.492,z,[(-.129,0),(-.113,.119),(-.084,.178),(-.044,.214),(0,.22),(0,0)],16)
-        m.ball(4,x,2.364,z,.035,.027,8)
+        for tile,inner,outer in [(10,0,.225),(4,.225,.245),(2,.245,.31),(1,.31,.327)]:
+            m.lathe(tile,x,2.598,z,[(0,inner),(0,outer)],32)
     # Interior stepped cornice. Keep exterior faces within the shell tolerance.
     for lo,hi,z in [(0,14,0),(0,14,6.05),(0,14,10),(0,14,5.95)]:
         sign=1 if z in (0,6.05) else -1
