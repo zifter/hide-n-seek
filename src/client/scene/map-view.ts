@@ -21,6 +21,8 @@ export interface MapView {
   readonly artSlots: ReadonlySet<string>;
   /** Every asset has loaded or failed. */
   readonly settled: boolean;
+  /** The part of the assets that has loaded or failed, 0 to 1. */
+  readonly progress: number;
   setBoxesVisible(on: boolean): void;
   readonly boxesVisible: boolean;
   dispose(): void;
@@ -52,13 +54,13 @@ export function attachToSlot(scene: Scene, p: Pick<Placement, "slot" | "pos" | "
   return slot;
 }
 
-/** `before`: what must be downloaded ahead of the models. */
-export function createMapView(scene: Scene, map: MapDef, lighting: Lighting, manifest: Manifest, before: Promise<void> = Promise.resolve()): MapView {
+export function createMapView(scene: Scene, map: MapDef, lighting: Lighting, manifest: Manifest): MapView {
   const meshes: AbstractMesh[] = [];
   const roots: TransformNode[] = [];
   const art = new Set<string>();
   let disposed = false;
   let pending = 0;
+  let asked = 0;
   const bySlot = new Map<string, MapBox[]>();
   for (const b of map.boxes) if (b.slot) bySlot.set(b.slot, [...(bySlot.get(b.slot) ?? []), b]);
 
@@ -77,10 +79,11 @@ export function createMapView(scene: Scene, map: MapDef, lighting: Lighting, man
     const entry = manifest.assets[p.asset];
     if (!entry) continue;
     // The rooms themselves come first, then what stands in them.
-    const file = files.get(entry.file) ?? before.then(() => fetchAsset(entry.file, entry.lightmap ? "high" : "low"));
+    const file = files.get(entry.file) ?? fetchAsset(entry.file, entry.lightmap ? "high" : "low");
     files.set(entry.file, file);
     pending++;
-    void Promise.all([file, entry.lightmap ? before.then(() => (disposed ? null : loadLightmap(scene, entry.lightmap!))) : null]).then(async ([bytes, lightmap]) => {
+    asked++;
+    void Promise.all([file, entry.lightmap ? loadLightmap(scene, entry.lightmap) : null]).then(async ([bytes, lightmap]) => {
       // Imported only now that the lightmap is in: an imported model is drawn at once, so waiting
       // after it would show it away from its slot.
       const loaded = bytes && !disposed ? await loadAsset(scene, entry, bytes) : null;
@@ -129,6 +132,9 @@ export function createMapView(scene: Scene, map: MapDef, lighting: Lighting, man
     artSlots: art,
     get settled() {
       return pending === 0;
+    },
+    get progress() {
+      return asked ? 1 - pending / asked : 1;
     },
     get boxesVisible() {
       return !!debug?.isEnabled();

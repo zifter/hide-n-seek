@@ -112,7 +112,7 @@ export function joinForm(root: HTMLElement, opts: JoinFormOptions): { setError(m
         h("label", { class: "caption", text: t("join.color") }),
         swatches,
         running ? h("p", { class: "note info", text: t("join.running") }) : null,
-        h("button", { type: "submit", class: "primary big", disabled: busy || color < 0, text: t("join.submit") }),
+        h("button", { type: "submit", class: "primary big", disabled: busy || color < 0, text: busy ? t("lobby.art") : t("join.submit") }),
         error ? h("p", { class: "error", role: "alert", text: error }) : null,
       ),
     );

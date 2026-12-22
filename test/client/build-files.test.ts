@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // @ts-expect-error plain ESM script without type declarations
 import { filesToKeep, keep, KEEP_MS, wait } from "../../scripts/build-files.mjs";
-import { fetchPatiently } from "../../src/client/scene/assets";
+import { fetchPatiently } from "../../src/client/scene/downloads";
 
 let dir: string;
 let server: Server;

@@ -77,3 +77,20 @@ and the live room SHALL fade in when it is complete. The picture SHALL NOT cover
 #### Scenario: Round before the room is complete
 - **WHEN** a round begins while models are still loading
 - **THEN** the picture is gone and the live scene shows
+
+### Requirement: Menu before the room
+The menu SHALL appear and work as soon as the interface code is loaded, whatever the state of the engine,
+the room and the server's answer about bots. A practice round SHALL begin only when the room is complete
+or has taken 30 seconds, and SHALL show the progress until then.
+
+#### Scenario: First visit after a deploy
+- **WHEN** the engine and the models are still downloading
+- **THEN** the menu, the settings and the join form work over the picture of the room
+
+#### Scenario: Practice before the room is complete
+- **WHEN** a player presses Start while models are still loading
+- **THEN** the button shows how much is loaded, and the round begins with its full hiding time afterwards
+
+#### Scenario: Game code not loaded
+- **WHEN** the game code fails to download and the player starts or joins a round
+- **THEN** the player sees an error and can try again
