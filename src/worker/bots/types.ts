@@ -18,6 +18,8 @@ export interface Observation {
  */
 export interface ObjectObservation {
   pos: Vec3;
+  /** Where it faces. */
+  yaw: number;
   box: Box;
   track: number;
   /** The wobble it is making now, by number; null when it stands still. */
@@ -40,6 +42,8 @@ export interface Percept {
   /** Mice left in play (the HUD counter everyone sees). */
   miceLeft: number;
   difficulty: Difficulty;
+  /** Where objects took off or landed near enough for a seeker bot to hear: real ones never hop. */
+  knocks?: Vec3[];
   /** Hiding spots where a mouse bot can see another mouse, a person's, sitting. */
   taken?: string[];
 }
@@ -52,4 +56,6 @@ export interface Intent {
   swing: boolean;
   /** Put the disguise on or take it off. */
   mask?: boolean;
+  /** The angle of the object it becomes, from the way the real one faces; not taken where it does not fit. */
+  turn?: number;
 }

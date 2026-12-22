@@ -1,8 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { FLAT } from "../../src/shared/maps/flat";
 import { emptyInput } from "../../src/client/input/input";
+import { Turner } from "../../src/client/game/turner";
 import { ACCEL, JUMP_BUFFER_S, LocalPlayer } from "../../src/client/game/local-player";
 import { DISGUISE, MOVE, ROUND } from "../../src/shared/constants";
+import { disguisedCollision, propBox, propSources, turnFits } from "../../src/shared/disguise";
+import type { Box, Vec3 } from "../../src/shared/geom";
+import { rng } from "../../src/worker/bots/brain";
+import type { Player } from "../../src/worker/engine";
 import { join, newRoom, sent, T0 } from "../engine/helpers";
 
 describe("local player", () => {
@@ -48,16 +53,35 @@ describe("walking has weight (OpenSpec movement-feel)", () => {
     }
   });
 
-  it("slows down at once when the mouse turns into an object, and does not jump then", () => {
+  it("slows down at once when the mouse turns into an object", () => {
     const p = new LocalPlayer("mouse", [4, 0, 8], Math.PI / 2);
     run(p, 0.3, { moveZ: 1 });
     p.disguised = true;
-    run(p, 1 / 60, { moveZ: 1, jump: true });
+    run(p, 1 / 60, { moveZ: 1 });
     expect(p.speed).toBeLessThanOrEqual(MOVE.mouseSpeed * DISGUISE.speedFactor + 1e-6);
-    expect(p.body.onGround).toBe(true);
-    p.disguised = false;
-    run(p, 1 / 60, {});
-    expect(p.body.onGround).toBe(true);
+  });
+
+  it("an object jumps as high as a mouse, with a little more speed in the air than on the ground", () => {
+    const top = (disguised: boolean) => {
+      const p = new LocalPlayer("mouse", [4, 0, 8], Math.PI / 2);
+      p.disguised = disguised;
+      run(p, 0.3, { moveZ: 1 });
+      const ground = p.speed;
+      let [high, air] = [0, 0];
+      run(p, 1 / 60, { moveZ: 1, jump: true });
+      while (!p.body.onGround) {
+        high = Math.max(high, p.body.pos[1]);
+        air = Math.max(air, p.speed);
+        run(p, 1 / 60, { moveZ: 1 });
+      }
+      run(p, 1 / 60, { moveZ: 1 });
+      return { high, ground, air, after: p.speed };
+    };
+    const it = top(true);
+    expect(it.high).toBe(top(false).high);
+    expect(it.ground).toBeCloseTo(MOVE.mouseSpeed * DISGUISE.speedFactor, 5);
+    expect(it.air).toBeCloseTo(MOVE.mouseSpeed * DISGUISE.airFactor, 5);
+    expect(it.after).toBeCloseTo(it.ground, 5);
   });
 
   it("a jump pressed just before landing counts, an earlier one in the air does nothing", () => {
@@ -127,6 +151,61 @@ describe("the server accepts what the player feels", () => {
         expect(hops).toBeGreaterThan(6);
       }
     });
+
+  it("every object hopping and turning about among the others: no correction, never inside one, and up on the furniture", () => {
+    const spots: Vec3[] = [[3.4, 0, 2.6], [7, 0, 2.6], [8.5, 0, 3], [5, 0, 8]];
+    const boxes = [...propSources(FLAT)].map(([slot, s]) => propBox(FLAT, { slot, pos: s.placement.pos, turn: 0 })!);
+    const overlap = (a: Box, b: Box) => [0, 1, 2].every((i) => a.min[i]! < b.max[i]! - 1e-6 && a.max[i]! > b.min[i]! + 1e-6);
+    let hops = 0;
+    let highest = 0;
+    const angles = new Set<number>();
+    const kinds = new Map([...propSources(FLAT)].map(([slot, s]) => [s.kind, slot]));
+    for (const slot of kinds.values())
+      for (const [n, spot] of spots.entries()) {
+        const e = newRoom();
+        for (let i = 0; i < 3; i++) join(e, `c${i}`, `P${i}`, i, T0, i === 0 ? { ticket: "ticket" } : {});
+        e.message(e.players[0]!.id, { t: "start" }, T0);
+        const start = T0 + ROUND.hidingMs;
+        e.advance(start);
+        const [me, other] = e.hidersInPlay() as [Player, Player];
+        const put = (p: Player, pos: Vec3) => Object.assign(p, { pos: [...pos], groundY: pos[1], groundAt: start, lastMoveAt: start, air: false, budget: 0, mask: { slot, seed: 1, tail: 0, turn: 0, since: start } });
+        const rival: Vec3 = [spot[0] + 0.7, 0, spot[2]];
+        put(me, spot);
+        put(other, rival);
+        const others = [{ slot, pos: rival, turn: 0 }];
+        const turner = new Turner();
+        const all = [...boxes, propBox(FLAT, { slot, pos: rival, turn: 0 })!];
+        const p = new LocalPlayer("mouse", spot, Math.PI / 2);
+        p.disguised = true;
+        const random = rng(n * 31 + slot.length);
+        e.out = [];
+        let last = start;
+        let turn = 0;
+        for (let i = 1; i < 60 * 40; i++) {
+          const now = start + (i * 1000) / 60;
+          if (i % 40 === 0) turn = (random() - 0.5) * 0.12;
+          const was = p.body.onGround;
+          // Held for a while one way or the other, with a spin of the wheel now and then.
+          const held = [0, 1, 0, -1][Math.floor(i / 50) % 4]!;
+          turner.update(1 / 60, held, random() < 0.02 ? (random() - 0.5) * 3 : 0, (to) => turnFits(FLAT, { slot, pos: p.body.pos, turn: turner.turn }, to, others));
+          angles.add(Math.round(turner.turn * 4));
+          const map = disguisedCollision(FLAT, { slot, turn: turner.turn }, others);
+          p.update(1 / 60, { ...emptyInput(), moveZ: 1, lookYaw: turn, jump: random() < 0.05 }, map);
+          if (was && !p.body.onGround) hops++;
+          if (p.body.onGround) highest = Math.max(highest, p.body.pos[1]);
+          const mine = propBox(FLAT, { slot, pos: p.body.pos, turn: turner.turn })!;
+          expect(all.some((b) => overlap(mine, b)), `${slot} at ${p.body.pos}`).toBe(false);
+          if (now - last < MOVE.uploadIntervalMs && p.landed === null) continue;
+          last = now;
+          e.message(me.id, { t: "move", pos: [...p.body.pos], yaw: p.yaw, air: !p.body.onGround, turn: turner.turn }, now);
+          expect(sent(e, me.conn!).filter((m) => m.t === "correct"), `${slot} at ${p.body.pos}, ${(now - start) / 1000} s`).toEqual([]);
+        }
+        expect(me.mask).not.toBeNull();
+      }
+    expect(angles.size).toBeGreaterThan(20);
+    expect(hops).toBeGreaterThan(300);
+    expect(highest).toBeGreaterThan(0.4);
+  });
 });
 
 describe("late uploads", () => {
@@ -236,7 +315,7 @@ describe("late uploads", () => {
     expect(answers[5]).toBe(2);
   });
 
-  it("an object that slides off a ledge falls", () => {
+  it("an object that hangs in the air beside a ledge is told to fall, like a mouse", () => {
     const { e, me, start } = match();
     me.pos = [4.4, 0.65, 0.6];
     me.groundY = 0.65;
@@ -245,11 +324,11 @@ describe("late uploads", () => {
     expect(me.mask).not.toBeNull();
     e.out = [];
     let refused: number | null = null;
-    for (let i = 1; i <= 9 && refused === null; i++) {
+    for (let i = 1; i <= 14 && refused === null; i++) {
       e.message(me.id, { t: "move", pos: [4.4 + 0.12 * i, i < 2 ? 0.65 : 0.64, 0.6], yaw: 0, air: i >= 2 }, start + 1000 + i * 100);
       if (sent(e, me.conn!).some((m) => m.t === "correct")) refused = i * 100;
     }
     expect(refused).not.toBeNull();
-    expect(refused!).toBeLessThanOrEqual(600);
+    expect(refused!).toBeLessThanOrEqual(1100);
   });
 });

@@ -102,7 +102,7 @@ export interface MaskState {
 
 export type ClientMsg =
   | { t: "join"; v: number; name: string; color: number; token?: string; ticket?: string }
-  | { t: "move"; pos: Vec3; yaw: number; air: boolean }
+  | { t: "move"; pos: Vec3; yaw: number; air: boolean; /** The angle of my disguise (PropState). */ turn?: number }
   | { t: "swing"; yaw: number }
   /** Turn into the nearest object (on), or back into a mouse. */
   | { t: "mask"; on: boolean }
@@ -120,7 +120,7 @@ export type ServerMsg =
   /** A swing started at server time `at` (clients play it in step with the delayed pose). */
   | { t: "swing"; id: string; yaw: number; at: number }
   | { t: "catch"; ids: string[]; by: string; left: number; pos?: Vec3 }
-  | { t: "correct"; pos: Vec3; yaw?: number }
+  | { t: "correct"; pos: Vec3; yaw?: number; turn?: number }
   /** My disguise and charges changed, or a transform was refused with `error`. */
   | { t: "mask"; mask: MaskState; error?: MaskError }
   /** Send your current movement state now, even when standing still (after a rejoin or a wake). */
@@ -159,7 +159,7 @@ export function parseClientMsg(raw: string): ClientMsg | null {
       if (!num(o.v) || typeof o.name !== "string" || !num(o.color)) return null;
       return { t: "join", v: o.v, name: o.name.slice(0, 64), color: o.color, ...(typeof o.token === "string" ? { token: o.token.slice(0, 64) } : {}), ...(typeof o.ticket === "string" ? { ticket: o.ticket.slice(0, 64) } : {}) };
     case "move":
-      return vec(o.pos) && num(o.yaw) ? { t: "move", pos: o.pos, yaw: o.yaw, air: o.air === true } : null;
+      return vec(o.pos) && num(o.yaw) ? { t: "move", pos: o.pos, yaw: o.yaw, air: o.air === true, ...(num(o.turn) ? { turn: o.turn } : {}) } : null;
     case "swing":
       return num(o.yaw) ? { t: "swing", yaw: o.yaw } : null;
     case "mask":

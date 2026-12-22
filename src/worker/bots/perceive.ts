@@ -25,6 +25,8 @@ export interface Seeable {
 export interface SeeableObject {
   id: string;
   pos: Vec3;
+  /** Where it faces. */
+  yaw: number;
   box: Box;
   /** The slot of its own box among the boxes that hide things: that one does not hide it. */
   own?: string;
@@ -110,7 +112,7 @@ export class Sight {
 
   /** The same for objects; `tail` says whether an object's tail tip shows. Keep a separate Sight for them. */
   objects(now: number, visible: SeeableObject[], reactionMs: number, tail: (o: SeeableObject) => boolean): ObjectObservation[] {
-    return this.noticed(now, visible, reactionMs).map(({ v, track }) => ({ pos: [...v.pos] as Vec3, box: v.box, track, wobble: v.wobble, tail: tail(v) }));
+    return this.noticed(now, visible, reactionMs).map(({ v, track }) => ({ pos: [...v.pos] as Vec3, yaw: v.yaw, box: v.box, track, wobble: v.wobble, tail: tail(v) }));
   }
 
   private noticed<T extends { id: string; notice?: number }>(now: number, visible: T[], reactionMs: number): { v: T; track: number }[] {

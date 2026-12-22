@@ -2,7 +2,7 @@
 // module). Times are in milliseconds, distances in meters, angles in degrees unless named *Rad.
 
 /** Wire protocol version; changes whenever messages or the shared movement change. */
-export const PROTOCOL_VERSION = 2;
+export const PROTOCOL_VERSION = 3;
 
 export const ROOM = {
   codeLength: 4,
@@ -111,7 +111,14 @@ export const DISGUISE = {
   maxMs: 45_000,
   /** How far away the copied object may be, m. */
   range: 3,
+  /** Speed on the ground, as a part of the mouse's. */
   speedFactor: 0.4,
+  /** Speed in the air, as a part of the mouse's: enough to steer a hop onto a chair or a shelf. */
+  airFactor: 0.7,
+  /** How fast an object turns on the spot, rad/s: half a turn in a second and a half. */
+  turnSpeed: 2.1,
+  /** A turn by one notch of the mouse wheel, rad (15°). */
+  turnNotch: Math.PI / 12,
   /** A second request this soon after a change is refused. */
   changeMs: 300,
   /** The flaw: a wobble this long, once in every slot, at a random time of the slot's middle part. */
@@ -123,6 +130,9 @@ export const DISGUISE = {
   tailLength: 0.09,
   tailSight: 3,
 } as const;
+
+/** How far the take-off and the landing of a jump are heard, m; a cat bot hears no farther than a person. */
+export const HOP_SOUND = { jump: 5, land: 6 } as const;
 
 export const BOTS = {
   maxBots: 9,
@@ -189,6 +199,12 @@ export const BOT_TUNING = {
   objectStandOff: 1.4,
   /** An object it swung at that was only an object is left alone for this long. */
   clearedMs: 15_000,
+  /** An object hopping behind something solid is heard over this part of the distance only. */
+  muffled: 0.5,
+  /** An object this close (m) to where a hop was heard is worth a swing. */
+  heardWithin: 0.7,
+  /** The cat notices an object in its view that has turned by more than this (rad). */
+  turnedBy: 0.17,
 } as const;
 
 /** Route searches all bots of a room may make in one tick (spec bot-players, bounded bot work). */

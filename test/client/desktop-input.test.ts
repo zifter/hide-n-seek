@@ -2,6 +2,7 @@
 // Desktop mouse (fix-desktop-mouse): the game view takes the pointer on pointerdown, which still
 // arrives when another layer cancelled it (a cancelled pointerdown suppresses mousedown).
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { DISGUISE } from "../../src/shared/constants";
 import { DesktopInput, MOUSE_RAD_PER_PX } from "../../src/client/input/input";
 
 /** happy-dom has no pointer lock: a settable stand-in for document.pointerLockElement. */
@@ -38,6 +39,32 @@ describe("DesktopInput", () => {
     pointer(canvas, { pointerType: "mouse" });
     expect(lock).toHaveBeenCalledTimes(1);
     expect(input.read().action).toBe(false);
+  });
+
+  it("Z, C and the wheel turn the object, not the view; Ctrl and the wheel still zoom the page", () => {
+    const canvas = document.createElement("canvas");
+    document.body.append(canvas);
+    input = new DesktopInput(canvas);
+    const key = (type: string, code: string) => window.dispatchEvent(new KeyboardEvent(type, { code }));
+    key("keydown", "KeyC");
+    expect([input.read().turn, input.read().turn]).toEqual([1, 1]);
+    key("keyup", "KeyC");
+    key("keydown", "KeyZ");
+    expect(input.read()).toMatchObject({ turn: -1, lookYaw: 0, moveX: 0, moveZ: 0 });
+    key("keyup", "KeyZ");
+    const wheel = (deltaY: number, ctrlKey = false) => {
+      const e = new WheelEvent("wheel", { deltaY, cancelable: true, bubbles: true });
+      Object.defineProperty(e, "ctrlKey", { value: ctrlKey });
+      canvas.dispatchEvent(e);
+      return e.defaultPrevented;
+    };
+    expect(wheel(100)).toBe(true);
+    expect(wheel(100)).toBe(true);
+    expect(wheel(100, true)).toBe(false);
+    const s = input.read();
+    expect(s.turnBy).toBeCloseTo(2 * DISGUISE.turnNotch, 6);
+    expect(s.lookYaw).toBe(0);
+    expect(input.read().turnBy).toBe(0);
   });
 
   it("with the pointer locked, the left button is the action (the cat's net)", () => {

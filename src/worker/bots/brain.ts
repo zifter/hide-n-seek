@@ -149,12 +149,20 @@ interface Watched {
   /** The last wobble it had a chance to notice. */
   wobble: number | null;
   suspect: boolean;
-  /** Not suspicious before this: it swung at it and nothing happened. */
+  /** Not suspicious before this: it swung at it and nothing happened, or it could not get at it. */
   clearUntil: number;
+  /** Which way it faced, and where and how it was last seen. */
+  yaw: number;
+  last: { pos: Vec3; yaw: number };
+  /** Left because the net cannot get there: hopping on does not bring the cat back early. */
+  barred: boolean;
 }
 
 /** An object that comes into view this soon where a watched mouse was, is that mouse, ms. */
 const VANISHED_MS = 600;
+
+/** The cat goes to a place it heard hopping at most this often, ms. */
+const KNOCK_MS = 2500;
 
 /** The cat keeps facing where it swung until the net has landed: its aim error counts. */
 const SWING_HOLD_MS = NET.windUpMs + 100;
@@ -166,8 +174,9 @@ const SWING_HOLD_MS = NET.windUpMs + 100;
  * noticed, straight if the way is clear and by the waypoints if not, and swings once the mouse has
  * been in the net's way for a moment, with the aim error of its difficulty. It gives up on a mouse
  * the net cannot reach, and after its patience runs out. It also swings, once, at an object it got
- * suspicious of: one that moved, wobbled or showed a tail in its view, or that stands where a mouse
- * it was watching disappeared (spec bot-players, shared flaw schedule).
+ * suspicious of: one that moved, turned, wobbled or showed a tail in its view, or that stands where a mouse
+ * it was watching disappeared (spec bot-players, shared flaw schedule). A hop it hears brings it to
+ * the place, and an object standing there is suspicious too.
  */
 export class SeekerBrain implements Brain {
   private path: PathFollower | null = null;
@@ -186,6 +195,8 @@ export class SeekerBrain implements Brain {
   /** Where it last watched a mouse in the open. */
   private watched: { pos: Vec3; at: number } | null = null;
   private swung: { yaw: number; at: number } | null = null;
+  /** The last hop it heard: it goes there `from` then on, once. */
+  private knock: { pos: Vec3; from: number; went: boolean } | null = null;
   /** Chasing without getting anywhere, whichever mouse it is after: from where, for how long, ms. */
   private stall: { pos: Vec3; ms: number; at: number } | null = null;
   /** After such a chase it searches elsewhere until this time, whatever it sees. */
@@ -203,6 +214,9 @@ export class SeekerBrain implements Brain {
     const lvl = BOT_LEVEL[p.difficulty];
     const yaw = p.self.yaw;
     if (p.phase !== "seeking") return { ...STILL, yaw };
+    const knock = p.knocks && nearest([...p.knocks].map((pos) => ({ pos })), body.pos);
+    // A mouse hopping on is one noise: the cat does not start over for every hop.
+    if (knock && !(this.knock && p.now < this.knock.from + KNOCK_MS && flat(this.knock.pos, knock.pos) < BOT_TUNING.heardWithin)) this.knock = { pos: knock.pos, from: p.now + lvl.reactionMs, went: false };
     const suspect = this.watchObjects(p, body.pos);
     if (this.swung) {
       const t = p.now - this.swung.at;
@@ -222,6 +236,11 @@ export class SeekerBrain implements Brain {
     // A mouse that dropped below its view right at its feet is still there for a moment.
     const c = this.chase;
     if (c && this.lastSeen && p.now - this.lastSeen.at < BOT_TUNING.atFeetMs && Math.hypot(this.lastSeen.pos[0] - body.pos[0], this.lastSeen.pos[2] - body.pos[2]) < NET.reach) return this.pursue(p, body, { pos: this.lastSeen.pos, track: c.track, ...(c.box ? { box: c.box } : {}) }, work, false);
+    // Something hopped nearby: it goes to look, unless it is on its way to a mouse it lost.
+    if (this.knock && !this.knock.went && p.now >= this.knock.from && p.now >= this.calmUntil) {
+      this.knock.went = true;
+      if (!this.chase) this.lastSeen = { pos: this.knock.pos, at: p.now };
+    }
     return this.search(p, body, work);
   }
 
@@ -253,8 +272,9 @@ export class SeekerBrain implements Brain {
     if (c.inReachSince !== null && now - c.inReachSince >= lvl.swingDelayMs && Math.abs(angleDiff(want, yaw)) < 0.45) {
       const err = ((this.random() * 2 - 1) * lvl.aimErrorDeg * Math.PI) / 180;
       this.swung = { yaw: want + err, at: now };
-      // One swing settles it for an object: if it is still there, it was only an object.
-      if (box) this.leaveObject(track, now);
+      // One swing settles it for an object: if it is still there, it was only an object. One that
+      // moves on is not.
+      if (box) this.leaveObject(track, now, false);
       c.inReachSince = null;
       this.stall = null;
       return { ...STILL, yaw: want + err, swing: true };
@@ -316,17 +336,21 @@ export class SeekerBrain implements Brain {
     const mouse = nearest(p.seen.filter((o) => o.kind === "mouse"), from);
     if (mouse) this.watched = { pos: mouse.pos, at: p.now };
     const gone = !mouse && this.watched && p.now - this.watched.at < VANISHED_MS + lvl.reactionMs ? this.watched.pos : null;
+    const heard = this.knock && p.now >= this.knock.from && p.now < this.knock.from + BOT_TUNING.focusMs ? this.knock.pos : null;
     const inView = new Set(p.objects.map((o) => o.track));
     for (const track of [...this.objects.keys()]) if (!inView.has(track)) this.objects.delete(track);
     const worth: Target[] = [];
     for (const o of p.objects) {
       let w = this.objects.get(o.track);
       if (!w) {
-        this.objects.set(o.track, (w = { pos: o.pos, wobble: null, suspect: false, clearUntil: 0 }));
+        this.objects.set(o.track, (w = { pos: o.pos, wobble: null, suspect: false, clearUntil: 0, yaw: o.yaw, last: o, barred: false }));
         w.suspect = !!gone && Math.hypot(o.pos[0] - gone[0], o.pos[1] - gone[1], o.pos[2] - gone[2]) < 0.4;
       }
-      if (p.now < w.clearUntil) continue;
-      if (Math.hypot(o.pos[0] - w.pos[0], o.pos[1] - w.pos[1], o.pos[2] - w.pos[2]) > 0.05) w.suspect = true;
+      w.last = o;
+      const moved = Math.hypot(o.pos[0] - w.pos[0], o.pos[1] - w.pos[1], o.pos[2] - w.pos[2]) > 0.05 || Math.abs(angleDiff(o.yaw, w.yaw)) > BOT_TUNING.turnedBy;
+      if (p.now < w.clearUntil && (!moved || w.barred)) continue;
+      if (moved) w.suspect = true;
+      if (heard && flat(o.pos, heard) < BOT_TUNING.heardWithin) w.suspect = true;
       // Each wobble in view is one chance to notice, better from near.
       if (o.wobble !== null && o.wobble !== w.wobble) {
         w.wobble = o.wobble;
@@ -339,11 +363,11 @@ export class SeekerBrain implements Brain {
     return nearest(worth, from);
   }
 
-  private leaveObject(track: number, now: number): void {
+  private leaveObject(track: number, now: number, barred = true): void {
     const w = this.objects.get(-track);
-    if (w) (w.suspect = false), (w.clearUntil = now + BOT_TUNING.clearedMs);
+    if (w) Object.assign(w, { suspect: false, clearUntil: now + BOT_TUNING.clearedMs, pos: w.last.pos, yaw: w.last.yaw, barred });
     // What it saw vanish there is settled too.
-    this.chase = this.lastSeen = this.watched = null;
+    this.chase = this.lastSeen = this.watched = this.knock = null;
   }
 
   private search(p: Percept, body: Body, work: Work): Intent {
@@ -493,7 +517,7 @@ export class MouseBrain implements Brain {
       this.path = null;
       this.fleeing = false;
       const catDistance = cat ? Math.hypot(cat.pos[0] - body.pos[0], cat.pos[2] - body.pos[2]) : Infinity;
-      return { ...STILL, yaw, ...(this.wantsMask(p, catDistance) ? { mask: true } : {}) };
+      return { ...STILL, yaw, ...(this.wantsMask(p, catDistance) ? { mask: true, turn: this.naturalTurn() } : {}) };
     }
     if (this.path.stuck) {
       // Retry from another waypoint than the one whose first leg failed.
@@ -517,6 +541,11 @@ export class MouseBrain implements Brain {
     this.claims.claim(this.id, s.id);
     this.path = null;
     this.avoid.clear();
+  }
+
+  /** Things in a home stand along the furniture, one way or another, and hardly ever quite straight. */
+  private naturalTurn(): number {
+    return (Math.floor(this.random() * 4) * Math.PI) / 2 + (this.random() - 0.5) * 0.35;
   }
 
   /** Whether to turn into an object now: at the spot, once the cat is about, and not under its eyes. */

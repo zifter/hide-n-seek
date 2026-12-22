@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { NET, ROUND } from "../../src/shared/constants";
+import { DISGUISE, NET, ROUND } from "../../src/shared/constants";
 import { emptyInput } from "../../src/client/input/input";
 import { loadSettings } from "../../src/client/settings";
 import { setLang, t } from "../../src/client/ui/i18n";
@@ -59,11 +59,11 @@ describe("a disguise in a session (spec hider-disguise)", () => {
   function threeOf(role: "hider" | "seeker") {
     const e = newRoom();
     const ids = [1, 2, 3].map((n) => join(e, `c${n}`, `P${n}`, n, T0, n === 1 ? { ticket: "ticket" } : {})!);
-    const press = { mask: false };
+    const press = { mask: false, turn: 0, turnBy: 0 };
     e.message(e.state.hostId!, { t: "start" }, T0);
     const me = e.players.find((p) => (role === "seeker" ? p.role === "seeker" : p.role === "hider"))!;
     const friend = e.players.find((p) => p.role === "hider" && p !== me)!;
-    h = startSession({ input: { read: () => ({ ...emptyInput(), mask: press.mask }), reset: () => undefined, dispose: () => undefined } });
+    h = startSession({ input: { read: () => ({ ...emptyInput(), ...press }), reset: () => undefined, dispose: () => undefined } });
     void ids;
     // This client is `me`, who has been here since the lobby.
     h.receive({ t: "welcome", you: me.id, token: "x", now: T0, room: e.view(), states: [] } as never);
@@ -93,6 +93,41 @@ describe("a disguise in a session (spec hider-disguise)", () => {
     expect(h!.cues).toContain("mask");
     expect(document.querySelector(".hud-prompt")!.textContent).toContain(t("hint.unmask").slice(2));
     expect(document.querySelector('.act[data-act="mask"]')!.getAttribute("data-state")).toBe("on");
+  });
+
+  it("I turn the object, not the camera; the angle stays, goes to the server, and its word counts", () => {
+    const { e, me, press } = threeOf("hider");
+    me.pos = [3.4, 0, 2.6];
+    h!.receive({ t: "correct", pos: me.pos });
+    Object.defineProperty(h!.scene.getEngine(), "getDeltaTime", { value: () => 16 });
+    // Nothing turns before there is an object.
+    press.turn = 1;
+    h!.frame();
+    e.setMask(me, true, T0 + 500);
+    h!.deliver(e, me.conn!);
+    press.turn = 0;
+    h!.frame();
+    const angle = () => h!.scene.getTransformNodeByName("disguise-turn")!.rotation.y;
+    const yaw = h!.session["local"]!.yaw;
+    expect(angle()).toBe(0);
+    press.turn = 1;
+    for (let i = 0; i < 20; i++) h!.frame();
+    press.turn = 0;
+    const held = angle();
+    expect(held).toBeGreaterThan(0.2);
+    press.turnBy = -DISGUISE.turnNotch;
+    h!.frame();
+    press.turnBy = 0;
+    for (let i = 0; i < 40; i++) h!.frame();
+    expect(angle()).toBeCloseTo(held - DISGUISE.turnNotch, 2);
+    expect(h!.session["local"]!.yaw).toBe(yaw);
+    h!.session["forceUpload"] = true;
+    h!.frame();
+    const move = h!.socket.sent.filter((m) => m.t === "move").at(-1) as { turn?: number };
+    expect(move.turn).toBeCloseTo(angle(), 2);
+    h!.receive({ t: "correct", pos: me.pos, turn: 0.1 });
+    h!.frame();
+    expect(angle()).toBeCloseTo(0.1, 6);
   });
 
   it("asks for nothing that cannot work, and says why", () => {
@@ -365,7 +400,7 @@ describe("the own catch", () => {
 
   it("shows a mouse that was an object as that object", () => {
     const slot = nearestSource(FLAT, FLAT.hidingSpots[0]!.pos)!.placement.slot;
-    chase(2, { slot, seed: 5, tail: 0 });
+    chase(2, { slot, seed: 5, tail: 0, turn: 0 });
     // The server takes the disguise off with the catch.
     h!.receive({ t: "mask", mask: { charges: 0, nextAt: null, prop: null, since: 0 } });
     for (const ms of [CATCH_MOMENT.freeze + 48, 700]) {
@@ -379,7 +414,7 @@ describe("the own catch", () => {
 
   it("a mouse that let go of its disguise in that second is drawn as it was, both ways of it", () => {
     const slot = nearestSource(FLAT, FLAT.hidingSpots[0]!.pos)!.placement.slot;
-    chase(2, { slot, seed: 5, tail: 0 }, 28);
+    chase(2, { slot, seed: 5, tail: 0, turn: 0 }, 28);
     const cues = h!.cues.length;
     const meshOf = () => h!.scene.meshes.find((m) => m.name.startsWith("me") && m.getTotalVertices() > 0)!;
     const thing = () => h!.scene.getTransformNodeByName("disguise");

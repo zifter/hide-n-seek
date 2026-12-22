@@ -26,9 +26,61 @@ const TINT = new Color3(1, 0.9, 0.86);
 /** The mouse's own tail colour (linear). */
 const TAIL = new Color3(0.93, 0.62, 0.62).toLinearSpace();
 
+export interface HopPose {
+  stretch: number;
+  lean: number;
+  /** The way it leans to, a yaw in radians. */
+  toward: number;
+}
+
+const AT_REST: HopPose = { stretch: 1, lean: 0, toward: 0 };
+
+/** A landing squash lasts this long, s. */
+const SQUASH_S = 0.22;
+/** The most a hop leans an object, radians (10°), and stretches or squashes it. */
+const HOP = { lean: 0.175, stretch: 0.12, squash: 0.2 } as const;
+
+/**
+ * The life in a disguised mouse's hop: it stretches as it goes up, leans back on the way up and
+ * forward on the way down, and squashes for a moment when it lands. Only for the eye.
+ */
+export class Hop {
+  private last: { pos: Vec3; t: number } | null = null;
+  private vy = 0;
+  private landedAt = -Infinity;
+  private hit = 0;
+  private air = false;
+  private readonly pose: HopPose = { ...AT_REST };
+
+  /** After each frame's position; `t` in seconds. */
+  update(pos: Vec3, air: boolean, t: number): HopPose {
+    const was = this.last;
+    this.last = { pos: [pos[0], pos[1], pos[2]], t };
+    const dt = was ? t - was.t : 0;
+    if (!was || dt <= 0) return this.pose;
+    const [dx, dy, dz] = [pos[0] - was.pos[0], pos[1] - was.pos[1], pos[2] - was.pos[2]];
+    if (!air && this.air) {
+      this.landedAt = t;
+      this.hit = clamp01(-this.vy / 4);
+    }
+    this.air = air;
+    const ease = 1 - Math.exp(-dt * 22);
+    this.vy += ((air ? dy / dt : 0) - this.vy) * ease;
+    if (air && Math.hypot(dx, dz) > dt * 0.3) this.pose.toward = Math.atan2(dx, dz);
+    const k = (t - this.landedAt) / SQUASH_S;
+    const squash = !air && k < 1 ? Math.sin(Math.PI * Math.sqrt(k)) * HOP.squash * this.hit : 0;
+    const up = Math.max(-1, Math.min(1, this.vy / 4));
+    this.pose.stretch = 1 + Math.abs(up) * HOP.stretch * (air ? 1 : 0) - squash;
+    this.pose.lean = -up * HOP.lean;
+    return this.pose;
+  }
+}
+
 export interface PropModel {
-  /** Puts the object with its bottom at `pos` and wobbles it at server time `now`. */
-  setPose(pos: Vec3, now: number): void;
+  /** Puts the object with its bottom at `pos`, turned by `turn` (PropState), and wobbles it at server time `now`. */
+  setPose(pos: Vec3, now: number, turn: number): void;
+  /** How a hop bends it: height over its own, and a lean (radians) toward a direction. */
+  setHop(h: HopPose): void;
   /** Size while it appears or goes, 1 at rest. */
   setSize(k: number): void;
   setVisible(on: boolean): void;
@@ -93,7 +145,12 @@ export function createPropModels(scene: Scene, map: MapDef, manifest: Manifest, 
     create(prop) {
       const root = new TransformNode("disguise", scene);
       const tilt = new TransformNode("disguise-tilt", scene);
-      tilt.parent = root;
+      // The hop bends the object with its tail; the wobble moves the object on its own.
+      const body = new TransformNode("disguise-hop", scene);
+      body.parent = root;
+      const turned = new TransformNode("disguise-turn", scene);
+      turned.parent = body;
+      tilt.parent = turned;
       const source = sources.get(prop.slot);
       const own: PBRMaterial[] = [];
       const clear = () => {
@@ -137,10 +194,11 @@ export function createPropModels(scene: Scene, map: MapDef, manifest: Manifest, 
         }
       };
       draw();
-      const tip = tail(root, prop);
+      const tip = tail(turned, prop);
       return {
-        setPose(pos, now) {
+        setPose(pos, now, turn) {
           root.position.set(pos[0], pos[1], pos[2]);
+          turned.rotation.y = turn;
           const w = wobbleAt(prop.seed, now);
           const swing = w ? Math.sin(w.k * Math.PI * 2) : 0;
           const angle = (swing * DISGUISE.wobbleTiltDeg * Math.PI) / 180;
@@ -148,6 +206,12 @@ export function createPropModels(scene: Scene, map: MapDef, manifest: Manifest, 
           const lean = w ? w.id * 2.4 : 0;
           tilt.rotation.set(angle * Math.cos(lean), 0, angle * Math.sin(lean));
           tip.rotation.y = prop.tail + swing * 0.35;
+        },
+        setHop({ stretch, lean, toward }) {
+          // As much wider as it is lower, so it keeps its bulk.
+          const wide = 1 / Math.sqrt(stretch);
+          body.scaling.set(wide, stretch, wide);
+          body.rotation.set(lean * Math.cos(toward), 0, -lean * Math.sin(toward));
         },
         setSize(k) {
           root.scaling.setAll(Math.max(0.001, k));
@@ -178,6 +242,8 @@ const clamp01 = (k: number) => Math.max(0, Math.min(1, k));
 export interface DisguiseFrame {
   prop: PropState | null;
   pos: Vec3;
+  /** In a jump or a fall. */
+  air: boolean;
   /** Server time, for the wobble. */
   now: number;
   /** The player is drawn at all. */
@@ -193,6 +259,8 @@ export interface DisguiseLook {
   on: boolean;
   /** 1 at rest. */
   k: number;
+  /** How a hop bends the object; at rest without it. */
+  hop?: HopPose;
 }
 
 /** One player's change between the mouse and the object. */
@@ -204,6 +272,7 @@ export class DisguiseView {
   private byClip = false;
   private known = false;
   private wasVisible = false;
+  private hop = new Hop();
   /** As drawn last; `prop` is the object whose model is there. */
   private drawn: DisguiseLook = { prop: null, on: false, k: 1 };
 
@@ -224,17 +293,17 @@ export class DisguiseView {
   }
 
   /** Draws a moment of the past again, without a clip or an effect. The next `update` starts afresh. */
-  show(look: DisguiseLook, f: Omit<DisguiseFrame, "prop">): void {
+  show(look: DisguiseLook, f: Omit<DisguiseFrame, "prop" | "air">): void {
     this.known = this.wasVisible = this.byClip = false;
     this.prop = null;
     this.since = null;
     this.setModel(look.prop);
-    this.draw(look.on, look.k, f);
+    this.draw(look.on, look.k, look.hop ?? AT_REST, f);
   }
 
   private setModel(prop: PropState | null): void {
     const has = this.drawn.prop;
-    if (this.model && prop && has?.slot === prop.slot && has.seed === prop.seed) return;
+    if (this.model && prop && has?.slot === prop.slot && has.seed === prop.seed) return void (this.drawn.prop = prop);
     this.model?.dispose();
     this.model = prop ? this.models.create(prop) : null;
     this.drawn.prop = prop;
@@ -246,7 +315,10 @@ export class DisguiseView {
     if (f.prop?.slot !== this.prop?.slot || f.prop?.seed !== this.prop?.seed) {
       // Only a change in front of the player plays; one first seen as an object just is one.
       const live = this.known && this.wasVisible && f.visible;
-      if (f.prop) this.setModel(f.prop);
+      if (f.prop) {
+        this.setModel(f.prop);
+        this.hop = new Hop();
+      }
       this.prop = f.prop;
       // A change cut short goes back from where it got to.
       const got = this.since === null ? 1 : clamp01((t - this.since) / DISGUISE.changeMs);
@@ -254,15 +326,17 @@ export class DisguiseView {
       this.byClip = live && this.avatar.change(!!f.prop);
       if (live) this.onChange(f.pos, !!f.prop);
     }
+    // The object turns as its player turns it; one that goes keeps its last angle.
+    if (f.prop) this.drawn.prop = f.prop;
     this.known = true;
     this.wasVisible = f.visible;
     const k = this.since === null ? 1 : clamp01((t - this.since) / DISGUISE.changeMs);
     if (k >= 1) this.since = null;
-    this.draw(this.prop !== null, k, f);
+    this.draw(this.prop !== null, k, { ...this.hop.update(f.pos, f.air, t / 1000) }, f);
   }
 
-  private draw(on: boolean, k: number, f: Omit<DisguiseFrame, "prop">): void {
-    this.drawn = { ...this.drawn, on, k };
+  private draw(on: boolean, k: number, hop: HopPose, f: Omit<DisguiseFrame, "prop" | "air">): void {
+    this.drawn = { ...this.drawn, on, k, hop };
     if (k >= 1) this.avatar.setShape(1, on ? f.outline : 1);
     else {
       // The one that goes shrinks away in the first half, under the puff; the other pops up after it.
@@ -278,7 +352,8 @@ export class DisguiseView {
     if (!on && k >= 1) return this.setModel(null);
     if (k >= 1) this.model.setSize(1);
     this.model.setVisible(f.visible);
-    this.model.setPose(f.pos, f.now);
+    this.model.setPose(f.pos, f.now, this.drawn.prop?.turn ?? 0);
+    this.model.setHop(hop);
   }
 
   dispose(): void {

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { BODY, DISGUISE, MOVE, NET, ROUND } from "../../src/shared/constants";
-import { disguisedCollision, propBox, propSources, tailTip, wobbleAt } from "../../src/shared/disguise";
+import { disguisedCollision, turnFits, propBox, propSources, tailTip, wobbleAt } from "../../src/shared/disguise";
 import type { Box, Vec3 } from "../../src/shared/geom";
+import type { MapBox } from "../../src/shared/maps/types";
 import { FLAT } from "../../src/shared/maps/flat";
 import { step, type Body } from "../../src/shared/physics";
 import type { MaskState, ServerMsg } from "../../src/shared/protocol";
@@ -145,17 +146,17 @@ describe("overlap (spec hider-disguise)", () => {
     e.message(m[1]!.id, { t: "mask", on: true }, T0 + 1000);
     const a = m[0]!;
     const b = m[1]!;
-    const solid = disguisedCollision(FLAT, b.mask!.slot, [{ slot: a.mask!.slot, pos: a.pos }]);
+    const solid = disguisedCollision(FLAT, b.mask!, [{ ...a.mask!, pos: a.pos }]);
     let body: Body = { pos: [...b.pos] as Vec3, vy: 0, onGround: true };
     drain(e);
     for (let i = 0, now = T0 + 1100; i < 30; i++, now += 100) {
       for (let k = 0; k < 6; k++) body = step(body, { vx: 0.1, vz: -MOVE.mouseSpeed * DISGUISE.speedFactor, jump: false }, MOVE.dt, solid, BODY.mouse);
       e.message(b.id, { t: "move", pos: body.pos, yaw: 0, air: !body.onGround }, now);
-      expect(overlap(propBox(FLAT, { slot: a.mask!.slot, pos: a.pos })!, propBox(FLAT, { slot: b.mask!.slot, pos: b.pos })!)).toBe(false);
+      expect(overlap(propBox(FLAT, { ...a.mask!, pos: a.pos })!, propBox(FLAT, { ...b.mask!, pos: b.pos })!)).toBe(false);
     }
     expect(sent(e, b.conn!).some((x) => x.t === "correct")).toBe(false);
     // Close to it, not stopped somewhere on the way.
-    const [pa, pb] = [propBox(FLAT, { slot: a.mask!.slot, pos: a.pos })!, propBox(FLAT, { slot: b.mask!.slot, pos: b.pos })!];
+    const [pa, pb] = [propBox(FLAT, { ...a.mask!, pos: a.pos })!, propBox(FLAT, { ...b.mask!, pos: b.pos })!];
     const gap = Math.max(pb.min[2] - pa.max[2], pb.min[0] - pa.max[0], pa.min[0] - pb.max[0]);
     expect(gap).toBeLessThan(0.06);
     // A client that pushes on is corrected.
@@ -187,34 +188,45 @@ describe("body and movement (spec hider-disguise)", () => {
     expect(corrected(e, p)).toBe(true);
   });
 
-  it("does not jump", () => {
+  it("jumps as a mouse does, stays an object, and lands on furniture", () => {
     const { e, p } = masked();
-    e.message(p.id, { t: "move", pos: [p.pos[0], 0.2, p.pos[2]], yaw: 0, air: true }, T0 + 1100);
-    expect(p.pos[1]).toBe(0);
-    expect(corrected(e, p)).toBe(true);
-  });
-
-  it("does not jump by reporting the air at ground height first, and still falls", () => {
-    const { e, p } = masked();
-    e.message(p.id, { t: "move", pos: [...p.pos], yaw: 0, air: true }, T0 + 1100);
-    e.message(p.id, { t: "move", pos: [p.pos[0], 0.4, p.pos[2]], yaw: 0, air: true }, T0 + 1200);
-    expect(p.pos[1]).toBe(0);
-    expect(corrected(e, p)).toBe(true);
-  });
-
-  it("finishes the jump it changed shape in, once", () => {
-    const { e, m } = round();
-    const p = m[0]!;
-    place(p, NEAR_BOOK);
-    e.message(p.id, { t: "move", pos: [3.4, 0.2, 2.6], yaw: 0, air: true }, T0 + 100);
-    e.message(p.id, { t: "mask", on: true }, T0 + 110);
+    const jump = (from: Vec3, to: Vec3, at: number) => {
+      place(p, from, at);
+      const flight = [0.15, 0.3, 0.45].map((t) => [t, from[1] + MOVE.jumpSpeed * t - (MOVE.gravity * t * t) / 2] as const);
+      for (const [t, y] of flight) e.message(p.id, { t: "move", pos: [from[0] + (to[0] - from[0]) * (t / 0.5), y, from[2] + (to[2] - from[2]) * (t / 0.5)], yaw: 0, air: true }, at + t * 1000);
+      e.message(p.id, { t: "move", pos: to, yaw: 0, air: false }, at + 500);
+    };
+    jump(NEAR_BOOK, [NEAR_BOOK[0] + 0.3, 0, NEAR_BOOK[2]], T0 + 1100);
+    expect(corrected(e, p)).toBe(false);
+    expect(p.pos[0]).toBeCloseTo(NEAR_BOOK[0] + 0.3, 5);
+    // Up on the kitchen chair.
+    const [front, chair] = ["K-chair-front", "K-chair"].map((id) => FLAT.waypoints.find((w) => w.id === id)!.pos) as [Vec3, Vec3];
+    jump(front, chair, T0 + 3000);
+    expect(corrected(e, p)).toBe(false);
+    expect(p.pos).toEqual(chair);
     expect(slotOf(p)).toBe("novel");
-    e.message(p.id, { t: "move", pos: [3.4, 0.4, 2.6], yaw: 0, air: true }, T0 + 200);
-    expect(p.pos[1]).toBe(0.4);
-    e.message(p.id, { t: "move", pos: [3.4, 0, 2.6], yaw: 0, air: false }, T0 + 600);
-    expect(p.pos[1]).toBe(0);
-    e.message(p.id, { t: "move", pos: [3.4, 0.2, 2.6], yaw: 0, air: true }, T0 + 700);
-    expect(p.pos[1]).toBe(0);
+  });
+
+  it("jumps no higher than a mouse, and flies no faster than an object in the air", () => {
+    const { e, p } = masked();
+    e.message(p.id, { t: "move", pos: [p.pos[0], MOVE.maxRise + 0.05, p.pos[2]], yaw: 0, air: true }, T0 + 1200);
+    expect(corrected(e, p)).toBe(true);
+    const far = (speed: number) => {
+      const r = masked();
+      place(r.p, [4, 0, 8], T0 + 1000);
+      let ok = true;
+      for (let hop = 0; hop < 6; hop++)
+        for (let i = 1; i <= 6; i++) {
+          const t = i * 0.1;
+          // To and fro over the open floor.
+          const x = r.p.pos[0] + (hop % 2 ? -1 : 1) * speed * 0.1;
+          r.e.message(r.p.id, { t: "move", pos: [x, i < 6 ? MOVE.jumpSpeed * t - (MOVE.gravity * t * t) / 2 : 0, 8], yaw: 0, air: i < 6 }, T0 + 1000 + hop * 600 + i * 100);
+          ok &&= !corrected(r.e, r.p);
+        }
+      return ok;
+    };
+    expect(far(MOVE.mouseSpeed * DISGUISE.airFactor * 0.98)).toBe(true);
+    expect(far(MOVE.mouseSpeed)).toBe(false);
   });
 
   it("returns by choice at the same place, and a double tap changes shape once", () => {
@@ -367,10 +379,98 @@ describe("the flaw (spec hider-disguise, the disguise is slightly wrong)", () =>
     m[0]!.yaw = Math.PI;
     e.message(m[0]!.id, { t: "mask", on: true }, T0 + 1000);
     const mask = m[0]!.mask!;
-    const tip = tailTip(FLAT, mask.slot, m[0]!.pos, mask.tail);
-    const b = propBox(FLAT, { slot: mask.slot, pos: m[0]!.pos })!;
+    const tip = tailTip(FLAT, { ...mask, pos: m[0]!.pos }, mask.tail);
+    const b = propBox(FLAT, { ...mask, pos: m[0]!.pos })!;
     expect(tip[0] < b.min[0] || tip[0] > b.max[0] || tip[2] < b.min[2] || tip[2] > b.max[2]).toBe(true);
     expect(FLAT.boxes.some((x) => tip.every((v, i) => v > x.min[i]! && v < x.max[i]!))).toBe(false);
     expect(tip[2]).toBeLessThan(FLAT.bounds.max[2]);
+  });
+});
+
+describe("turning the object (spec hider-disguise)", () => {
+  const slot = (kind: string) => [...propSources(FLAT)].find(([, s]) => s.kind === kind)![0];
+  const size = (kind: string, turn: number) => {
+    const b = propBox(FLAT, { slot: slot(kind), pos: [0, 0, 0], turn })!;
+    return [b.max[0] - b.min[0], b.max[2] - b.min[2]] as const;
+  };
+  const turnTo = (e: RoomEngine, p: Player, turn: number, now: number) => e.message(p.id, { t: "move", pos: [...p.pos] as Vec3, yaw: p.yaw, air: false, turn }, now);
+
+  it("the body turns with the object, and a round one stays as wide as it is", () => {
+    for (const kind of ["mug", "slipper", "cactus", "book", "jar"]) {
+      const [x, z] = size(kind, 0);
+      const [qx, qz] = size(kind, Math.PI / 2);
+      expect([qx, qz].map((v) => +v.toFixed(6)), kind).toEqual([+z.toFixed(6), +x.toFixed(6)]);
+    }
+    expect(size("jar", 0.7)[0]).toBeLessThan(size("jar", 0)[0] + 0.01);
+    expect(size("book", 0.7)[0]).toBeGreaterThan(size("book", 0)[0] + 0.05);
+    // The mug's handle comes round with it.
+    expect(propBox(FLAT, { slot: slot("mug"), pos: [0, 0, 0], turn: Math.PI })!.min[0]).toBeLessThan(-0.15);
+  });
+
+  it("everyone gets the angle, it stays through a jump and a restart, and the camera does not move it", () => {
+    const { e, cat, m } = round();
+    const p = m[0]!;
+    place(p, NEAR_BOOK);
+    e.message(p.id, { t: "mask", on: true }, T0 + 1000);
+    expect(p.mask!.turn).toBe(0);
+    turnTo(e, p, 0.8, T0 + 1500);
+    e.message(p.id, { t: "move", pos: [...p.pos], yaw: 2, air: false }, T0 + 1600);
+    expect(p.mask!.turn).toBeCloseTo(0.8, 6);
+    e.message(p.id, { t: "move", pos: [p.pos[0], 0.39, p.pos[2]], yaw: 2, air: true, turn: 0.9 }, T0 + 1700);
+    expect(p.pos[1]).toBe(0.39);
+    e.advance(SEEK);
+    expect(e.statesFor(cat).find((s) => s.id === p.id)!.prop!.turn).toBeCloseTo(0.9, 6);
+    e.state.checkpointAt = SEEK;
+    const back = RoomEngine.restore(JSON.stringify(e.state), FLAT, SEEK + 100, new Set(e.players.map((x) => x.conn!)));
+    expect(back.player(p.id)!.mask!.turn).toBeCloseTo(0.9, 6);
+  });
+
+  it("does not turn into another object: the server says no and gives the angle back", () => {
+    const { e, m } = round();
+    const [a, b] = m as [Player, Player];
+    place(a, NEAR_BOOK);
+    // Side by side along the books' short sides.
+    place(b, [NEAR_BOOK[0] + 0.31, 0, NEAR_BOOK[2]]);
+    for (const p of [a, b]) e.message(p.id, { t: "mask", on: true }, T0 + 1000);
+    expect([slotOf(a), slotOf(b)]).toEqual(["novel", "novel"]);
+    drain(e);
+    const others = [{ ...b.mask!, pos: b.pos }];
+    expect(turnFits(FLAT, { ...a.mask!, pos: a.pos }, Math.PI / 2, others)).toBe(false);
+    expect(turnFits(FLAT, { ...a.mask!, pos: a.pos }, Math.PI / 2, [])).toBe(true);
+    turnTo(e, a, Math.PI / 2, T0 + 1500);
+    expect(a.mask!.turn).toBe(0);
+    expect(sent(e, a.conn!).find((x) => x.t === "correct")).toMatchObject({ turn: 0 });
+  });
+
+  it("an object with a friend on top of it can still slide away and turn", () => {
+    const { e, m } = round();
+    const [under, top] = m as [Player, Player];
+    place(under, NEAR_BOOK);
+    e.message(under.id, { t: "mask", on: true }, T0 + 1000);
+    const high = propBox(FLAT, { ...under.mask!, pos: under.pos })!.max[1];
+    place(top, [NEAR_BOOK[0], high, NEAR_BOOK[2]]);
+    e.message(top.id, { t: "mask", on: true }, T0 + 1000);
+    expect([slotOf(under), slotOf(top)]).toEqual(["novel", "novel"]);
+    drain(e);
+    const others = [{ ...top.mask!, pos: top.pos }];
+    expect(turnFits(FLAT, { ...under.mask!, pos: under.pos }, 0.5, others)).toBe(true);
+    let body: Body = { pos: [...under.pos] as Vec3, vy: 0, onGround: true };
+    for (let i = 1; i <= 10; i++) {
+      for (let k = 0; k < 6; k++) body = step(body, { vx: MOVE.mouseSpeed * DISGUISE.speedFactor, vz: 0, jump: false }, MOVE.dt, disguisedCollision(FLAT, under.mask!, others), BODY.mouse);
+      e.message(under.id, { t: "move", pos: body.pos, yaw: 0, air: false, turn: i * 0.05 }, T0 + 1500 + i * 100);
+    }
+    expect(sent(e, under.conn!).some((x) => x.t === "correct")).toBe(false);
+    expect(under.pos[0] - NEAR_BOOK[0]).toBeGreaterThan(1);
+  });
+
+  it("does not turn deeper into a wall, and always turns back out", () => {
+    const at: Vec3 = [3, 0, 8];
+    const wall: MapBox = { kind: "floor", min: [0, 0, at[2] + 0.17] as Vec3, max: [14, 2, at[2] + 0.4] as Vec3 };
+    const map = { ...FLAT, boxes: [wall, ...FLAT.boxes.filter((b) => b.kind === "prop")], placements: FLAT.placements };
+    const s = slot("book");
+    const along = propBox(map, { slot: s, pos: at, turn: 0 })!;
+    const flat = along.max[2] - at[2] < 0.17 ? 0 : Math.PI / 2;
+    expect(turnFits(map, { slot: s, pos: at, turn: flat }, flat + Math.PI / 2, [])).toBe(false);
+    expect(turnFits(map, { slot: s, pos: at, turn: flat + Math.PI / 2 }, flat, [])).toBe(true);
   });
 });
