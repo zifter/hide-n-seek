@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NET, ROUND } from "../../src/shared/constants";
 import { emptyInput } from "../../src/client/input/input";
 import { loadSettings } from "../../src/client/settings";
@@ -7,6 +7,11 @@ import { setLang, t } from "../../src/client/ui/i18n";
 import { renderPause } from "../../src/client/ui/screens/pause";
 import { loadSoloSettings } from "../../src/client/ui/solo";
 import { settingsSheet } from "../../src/client/ui/screens/settings";
+import { CATCH_MOMENT, CATCH_MOMENT_MS, replayView, shotAt, ShotRecorder } from "../../src/client/game/catch-moment";
+import { setReduceMotion } from "../../src/client/ui/motion";
+import { firstHitFraction } from "../../src/shared/los";
+import { FLAT } from "../../src/shared/maps/flat";
+import { nearestSource, type PropState } from "../../src/shared/disguise";
 import { join, newRoom, T0 } from "../engine/helpers";
 import { startSession, type Harness } from "./session-harness";
 
@@ -40,6 +45,9 @@ describe("a catch in a session", () => {
     h.deliver(e, "c1");
     h.frame();
     expect(bits()).toBeGreaterThan(8);
+    // The cat's net stays for its hit, up to the results.
+    expect(cat.id).toBe(a);
+    expect(h.session["fpNet"]).not.toBeNull();
     e.message(e.state.hostId!, { t: "start" }, at + 1000);
     h.deliver(e, "c1");
     expect(bits()).toBe(0);
@@ -196,6 +204,9 @@ describe("the first round of a new player", () => {
     h!.dispose();
     start({ touch: true });
     expect(card()).toBeNull();
+    // The guiding line stays for the rest of that round.
+    h!.frame();
+    expect(document.querySelector(".hud-phase")!.textContent).toBe(t("hud.first.hide"));
   });
 
   it("the help ends after the first rounds", () => {
@@ -213,6 +224,11 @@ describe("the first round of a new player", () => {
     const { me } = start();
     h!.receive({ t: "catch", ids: [me], by: "b1", left: 1, pos: [1, 0, 1] });
     expect(document.querySelector(".catch-title")!.textContent).toBe(t("notice.caughtYou"));
+    h!.dispose();
+    const two = start();
+    const other = two.e.players.find((p) => p.id !== two.me)!;
+    h!.receive({ t: "catch", ids: [two.me, other.id], by: "b1", left: 1, pos: [1, 0, 1] });
+    expect(document.querySelector(".catch-title")!.textContent).toMatch(/^You and \S.* are in the net$/);
     h!.dispose();
     const { e } = start();
     const v = e.view();
@@ -265,5 +281,252 @@ describe("pause", () => {
     p.close();
     setLang("en");
     expect(root.textContent).toContain(t("rules.tip.ghost", undefined, "ru"));
+  });
+});
+
+describe("the own catch", () => {
+  beforeEach(() => vi.useFakeTimers({ toFake: ["performance", "setTimeout", "clearTimeout", "Date"], now: T0 }));
+  afterEach(() => {
+    vi.useRealTimers();
+    setReduceMotion("system");
+  });
+
+  /** A round with `mice` human mice in which the first one is about to be caught; the client has drawn a second of it. */
+  const chase = (mice: number, prop: PropState | null = null, unmaskAt = -1, afterEach: (() => void) | null = null) => {
+    const e = newRoom();
+    const ids = Array.from({ length: mice + 1 }, (_, i) => join(e, `c${i + 1}`, `P${i}`, i + 1, T0, i ? {} : { ticket: "ticket" })!);
+    e.message(ids[0]!, { t: "start" }, T0);
+    const seeking = T0 + ROUND.hidingMs;
+    e.advance(seeking);
+    const mouse = e.hidersInPlay()[0]!;
+    const cat = e.seeker()!;
+    e.hidersInPlay().forEach((m, i) => (m.pos = i ? [1, 0, 1] : [7, 0, 7.2]));
+    e.out = [];
+    vi.setSystemTime(seeking);
+    h = startSession();
+    h.receive({ t: "welcome", you: mouse.id, token: "t", now: seeking, room: e.view(), states: e.statesFor(mouse) });
+    h.receive({ t: "correct", pos: mouse.pos, yaw: 0 });
+    if (prop) h.receive({ t: "mask", mask: { charges: 0, nextAt: null, prop, since: seeking } });
+    for (let i = 0; i < 60; i++) {
+      vi.advanceTimersByTime(16);
+      cat.pos = [7, 0, 9 - i / 60];
+      if (i % 6 === 0) h.receive({ t: "snap", now: Date.now(), states: e.statesFor(mouse) });
+      if (i === unmaskAt) h.receive({ t: "mask", mask: { charges: 0, nextAt: null, prop: null, since: 0 } });
+      h.frame();
+    }
+    const at = Date.now();
+    e.startSwing(cat, Math.PI, at);
+    e.advance(at + NET.windUpMs);
+    expect(mouse.role === "ghost" || e.state.phase === "results").toBe(true);
+    if (afterEach) {
+      for (const o of e.out.splice(0)) {
+        if (!("msg" in o) || (o.to !== "all" && !o.to.includes(mouse.conn!))) continue;
+        h.receive(o.msg);
+        h.frame();
+        afterEach();
+      }
+    }
+    h.deliver(e, mouse.conn!);
+    return { e, mouse };
+  };
+  const run = (ms: number) => {
+    for (let t = 0; t < ms; t += 16) {
+      vi.advanceTimersByTime(16);
+      h!.frame();
+    }
+  };
+  const localRole = () => h!.session["local"]?.role;
+  const results = () => !h!.session["screen"].hidden;
+
+  it("freezes, replays what was drawn, and is a ghost within 1.6 s", () => {
+    const { e, mouse } = chase(2);
+    expect(CATCH_MOMENT_MS).toBeLessThanOrEqual(1600);
+    run(CATCH_MOMENT.freeze - 32);
+    expect(h!.scene.animationsEnabled).toBe(false);
+    expect(localRole()).toBe("mouse");
+    run(400);
+    expect(h!.scene.animationsEnabled).toBe(true);
+    // The mouse stands where it was drawn, the camera looks at it from beside.
+    const me = h!.scene.getTransformNodeByName("me")!;
+    expect([me.position.x, me.position.z]).toEqual([mouse.pos[0], mouse.pos[2]]);
+    expect(localRole()).toBe("mouse");
+    run(CATCH_MOMENT_MS - 600);
+    expect(localRole()).toBe("ghost");
+    expect(h!.scene.getTransformNodeByName("me")).toBeNull();
+    // It starts beside the scene, not in it, and the server lets it.
+    const at = h!.session["local"]!.body.pos;
+    expect(Math.hypot(at[0] - mouse.pos[0], at[2] - mouse.pos[2])).toBeGreaterThan(1);
+    run(200);
+    const move = h!.socket.sent.filter((m) => m.t === "move").at(-1)!;
+    e.out = [];
+    e.message(mouse.id, move, Date.now());
+    expect(e.out.some((o) => "msg" in o && o.msg.t === "correct")).toBe(false);
+  });
+
+  it("shows a mouse that was an object as that object", () => {
+    const slot = nearestSource(FLAT, FLAT.hidingSpots[0]!.pos)!.placement.slot;
+    chase(2, { slot, seed: 5, tail: 0 });
+    // The server takes the disguise off with the catch.
+    h!.receive({ t: "mask", mask: { charges: 0, nextAt: null, prop: null, since: 0 } });
+    for (const ms of [CATCH_MOMENT.freeze + 48, 700]) {
+      run(ms);
+      expect(h!.scene.getTransformNodeByName("disguise")!.isEnabled()).toBe(true);
+      expect(h!.session["myDisguise"]!.look).toMatchObject({ prop: { slot }, on: true, k: 1 });
+    }
+    run(CATCH_MOMENT_MS);
+    expect(h!.scene.getTransformNodeByName("disguise")).toBeNull();
+  });
+
+  it("a mouse that let go of its disguise in that second is drawn as it was, both ways of it", () => {
+    const slot = nearestSource(FLAT, FLAT.hidingSpots[0]!.pos)!.placement.slot;
+    chase(2, { slot, seed: 5, tail: 0 }, 28);
+    const cues = h!.cues.length;
+    const meshOf = () => h!.scene.meshes.find((m) => m.name.startsWith("me") && m.getTotalVertices() > 0)!;
+    const thing = () => h!.scene.getTransformNodeByName("disguise");
+    run(CATCH_MOMENT.freeze + 32);
+    // The first replayed frame: at rest as the object, no mouse, no new puff or sound.
+    expect(thing()!.scaling.x).toBe(1);
+    expect(meshOf().isEnabled()).toBe(false);
+    expect(bits()).toBe(0);
+    run(700);
+    expect(thing()).toBeNull();
+    expect(meshOf().isEnabled()).toBe(true);
+    expect(h!.cues.slice(cues)).not.toContain("mask");
+  });
+
+  it("the host goes to the lobby during the last replay: nothing of the round stays", () => {
+    const { e } = chase(1);
+    run(700);
+    e.message(e.state.hostId!, { t: "toLobby" }, Date.now());
+    h!.receive({ t: "room", now: Date.now(), room: e.view() });
+    expect(e.state.phase).toBe("lobby");
+    run(3000);
+    expect(h!.session["moment"]).toBeNull();
+    expect(h!.scene.getTransformNodeByName("me")).toBeNull();
+    expect(document.querySelector('[data-moment="round-end"]')).toBeNull();
+    expect(results()).toBe(true);
+    expect(h!.scene.animationsEnabled).toBe(true);
+  });
+
+  it("a seat that comes back during the replay is a ghost where the server has it", () => {
+    const { e, mouse } = chase(2);
+    run(550);
+    h!.socket.sent.length = 0;
+    h!.receive({ t: "welcome", you: mouse.id, token: "t", now: Date.now(), room: e.view(), states: e.statesFor(mouse) });
+    h!.receive({ t: "correct", pos: mouse.pos });
+    h!.receive({ t: "resync" } as never);
+    run(16);
+    expect(localRole()).toBe("ghost");
+    expect(h!.scene.getTransformNodeByName("me")).toBeNull();
+    expect(h!.socket.sent.filter((m) => m.t === "move")[0]).toMatchObject({ pos: mouse.pos });
+    run(CATCH_MOMENT_MS);
+    expect(h!.session["local"]!.body.pos).toEqual(mouse.pos);
+  });
+
+  it("with reduced motion the last catch shows no ghost view before the results", () => {
+    setReduceMotion("on");
+    const roles: unknown[] = [];
+    chase(1, null, -1, () => roles.push(localRole()));
+    // A frame after each message of the server: the catch, the caught mouse's new role, the results.
+    expect(roles.length).toBeGreaterThan(2);
+    expect(roles).toContain("mouse");
+    expect(roles).not.toContain("ghost");
+    expect(h!.socket.sent.filter((m) => m.t === "move" && m.air)).toEqual([]);
+  });
+
+  it("leaving during the last freeze leaves no line behind", () => {
+    chase(1);
+    run(100);
+    const el = h!.session["moments"].el;
+    h!.session.dispose();
+    vi.advanceTimersByTime(400);
+    expect(el.childElementCount).toBe(0);
+  });
+
+  it("a tap goes to the ghost view, not during the freeze", () => {
+    chase(2);
+    run(100);
+    window.dispatchEvent(new Event("pointerdown"));
+    expect(localRole()).toBe("mouse");
+    run(200);
+    window.dispatchEvent(new Event("pointerdown"));
+    expect(localRole()).toBe("ghost");
+  });
+
+  it("with reduced motion the ghost view comes at once", () => {
+    setReduceMotion("on");
+    chase(2);
+    h!.frame();
+    expect(localRole()).toBe("ghost");
+  });
+
+  it("the last catch replays under the round-end line and never opens the ghost view", () => {
+    const { e, mouse } = chase(1);
+    expect(e.state.phase).toBe("results");
+    let ghost = false;
+    for (let t = 0; t < CATCH_MOMENT_MS - 64; t += 16) {
+      run(16);
+      ghost ||= localRole() === "ghost";
+      // Somebody joins meanwhile: the results do not jump in.
+      if (t === 800) h!.receive({ t: "room", now: Date.now(), room: e.view() });
+      expect(results(), `${t} ms`).toBe(false);
+    }
+    expect(ghost).toBe(false);
+    expect(document.querySelector('[data-moment="round-end"]')).not.toBeNull();
+    run(160);
+    expect(results()).toBe(true);
+    expect(localRole()).toBeUndefined();
+    expect(mouse.id).toBeTruthy();
+  });
+
+  it("a tap opens the results", () => {
+    chase(1);
+    run(200);
+    window.dispatchEvent(new Event("pointerdown"));
+    expect(results()).toBe(false);
+    run(300);
+    window.dispatchEvent(new Event("pointerdown"));
+    expect(results()).toBe(true);
+  });
+
+  it("shows frames as they were drawn, of the last second only", () => {
+    const r = new ShotRecorder();
+    const pose = (x: number) => ({ pos: [x, 0, 0] as [number, number, number], yaw: 0, speed: 0, air: false, look: null });
+    for (let t = 0; t <= 5000; t += 50) if (t < 4300 || t > 4700) r.add({ t, now: t, me: pose(t), others: [] });
+    const shots = r.take();
+    expect(shots[0]!.t).toBeGreaterThan(3500);
+    expect(shotAt(shots, CATCH_MOMENT.replay).t).toBe(5000);
+    // In the gap the last frame before it holds.
+    expect(shotAt(shots, 500).t).toBe(4250);
+    expect(r.take()).toEqual([]);
+  });
+
+  it("the replay sees the mouse at every hiding spot", () => {
+    for (const s of FLAT.hidingSpots) {
+      const v = replayView(s.pos, null, FLAT.boxes);
+      expect(firstHitFraction(v.eye, [s.pos[0], s.pos[1] + 0.2, s.pos[2]], FLAT.boxes), s.id).toBe(1);
+      expect(Math.hypot(v.eye[0] - s.pos[0], v.eye[2] - s.pos[2]), s.id).toBeGreaterThan(0.6);
+    }
+  });
+});
+
+describe("coming back into another round", () => {
+  it("starts it afresh: pause closed, old players gone", () => {
+    const e = newRoom();
+    const a = join(e, "c1", "Me", 1, T0, { ticket: "ticket" })!;
+    join(e, "c2", "Friend", 2);
+    e.message(a, { t: "start" }, T0);
+    e.advance(T0 + ROUND.hidingMs);
+    e.out = [];
+    h = startSession();
+    const welcome = () => h!.receive({ t: "welcome", you: a, token: "t", now: T0, room: e.view(), states: e.statesFor(e.player(a)!) });
+    welcome();
+    h.session["togglePause"]();
+    expect(h.session["pauseRoot"].hidden).toBe(false);
+    e.advance(T0 + ROUND.hidingMs + e.state.seekingMs);
+    e.message(e.state.hostId!, { t: "start" }, T0 + 200_000);
+    welcome();
+    expect(h.session["pauseRoot"].hidden).toBe(true);
+    expect(sessionStorage.getItem("nooks:revealed")).toBe("ABCD:2");
   });
 });

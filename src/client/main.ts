@@ -3,7 +3,7 @@ import "./ui/styles/base.css";
 import "./ui/styles/hud.css";
 import "./ui/styles/screens.css";
 import "./ui/styles/version.css";
-import { FLAT } from "../shared/maps/flat";
+import { MAP } from "../shared/maps/active";
 import { App } from "./app";
 import { startWalkabout } from "./game/walkabout";
 import type { LocalRole } from "./game/local-player";
@@ -41,7 +41,7 @@ const stage = createStage(canvas, firstQuality);
 const root = document.getElementById("app")!;
 const router = new Router(root);
 const featuresAnswer = loadFeatures();
-const world = await createWorld(stage, FLAT, firstQuality);
+const world = await createWorld(stage, MAP, firstQuality);
 world.setCalm(reducedMotion());
 /** Applies the graphics setting; choosing Auto again starts it afresh. */
 function setGraphics(setting: QualitySetting): void {

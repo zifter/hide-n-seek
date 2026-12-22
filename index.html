@@ -6,6 +6,75 @@
     <meta name="theme-color" content="#17130f" />
     <title>Норки · Nooks</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <!-- Recovery (OpenSpec deploy-recovery). Inline, because it is for when the bundle does not load: for
+         a short time after a deploy Cloudflare may answer 404 for files of the new build. A failed script
+         or stylesheet, a start that hangs, or a part of the code that fails later reloads the page after
+         1, 2, 4, 8 and 15 s; after five reloads within five minutes a message with a button remains. -->
+    <script id="recovery">
+      (function () {
+        var KEY = "nooks:reloads", WAITS = [1, 2, 4, 8, 15], WINDOW = 300000, STALL = 20000, SLOWEST = 90000, busy = false;
+        function read() {
+          var now = Date.now();
+          return JSON.parse(sessionStorage.getItem(KEY) || "[]").filter(function (t) { return now - t < WINDOW; });
+        }
+        function lang() {
+          var l = null;
+          try { l = localStorage.getItem("nooks:lang"); } catch (e) {}
+          if (l === "ru" || l === "en") return l;
+          var list = navigator.languages || [navigator.language || "en"];
+          for (var i = 0; i < list.length; i++) {
+            var base = String(list[i]).toLowerCase().split("-")[0];
+            if (base === "ru" || base === "en") return base;
+          }
+          return "en";
+        }
+        function message() {
+          if (!document.body) return void document.addEventListener("DOMContentLoaded", message);
+          var ru = lang() === "ru", el = document.createElement("div"), p = document.createElement("p"), b = document.createElement("button");
+          el.id = "recovery-message";
+          // Over a game that already runs it is a bar at the top, not the whole screen.
+          if (!document.getElementById("boot")) el.className = "recovery-late";
+          el.setAttribute("role", "alert");
+          p.textContent = ru ? "Игра не загрузилась полностью. Возможно, сейчас выходит новая версия. Обнови страницу через минуту" : "The game did not load completely. A new version may be coming out right now. Reload the page in a minute";
+          b.type = "button";
+          b.textContent = ru ? "Обновить" : "Reload";
+          b.onclick = function () {
+            try { sessionStorage.removeItem(KEY); } catch (e) {}
+            location.reload();
+          };
+          el.append(p, b);
+          document.body.append(el);
+        }
+        function recover(why) {
+          if (busy) return;
+          busy = true;
+          var past;
+          try { past = read(); } catch (e) { past = WAITS; } // without a count the page could reload for ever
+          console.warn("recovery:", why, past.length);
+          if (past.length >= WAITS.length) return message();
+          setTimeout(function () {
+            try {
+              sessionStorage.setItem(KEY, JSON.stringify(past.concat(Date.now())));
+            } catch (e) { return message(); }
+            location.reload();
+          }, WAITS[past.length] * 1000);
+        }
+        window.addEventListener("error", function (e) {
+          var t = e.target;
+          if (t && (t.tagName === "SCRIPT" || (t.tagName === "LINK" && t.rel === "stylesheet"))) recover(t.src || t.href);
+        }, true);
+        // Vite reports a part of the code that failed to load later on.
+        window.addEventListener("vite:preloadError", function (e) { recover(e.payload); });
+        // A start that hangs: the page is complete, but nothing new has arrived for a while. Before that a
+        // slow connection may need long for one file, and a file that fails reports itself.
+        var files = 0, since = Date.now(), timer = setInterval(function () {
+          if (busy || (document.body && document.readyState !== "loading" && !document.getElementById("boot"))) return clearInterval(timer);
+          var n = performance.getEntriesByType("resource").length;
+          if (n !== files || document.hidden) { files = n; since = Date.now(); }
+          else if (Date.now() - since > (document.readyState === "complete" ? STALL : SLOWEST)) recover("no start");
+        }, 1000);
+      })();
+    </script>
     <!-- Boot splash, painted before any script; main.ts removes it once the first screen is up. -->
     <style>
       #boot{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;background:rgba(23,19,15,.8);color:#f3eadb;font:500 15px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;z-index:100}
@@ -18,6 +87,10 @@
       /* The still room under the menus until the live one is complete (scene/poster.ts). */
       #poster{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;transition:opacity .5s ease-out}
       #poster.gone{opacity:0}
+      #recovery-message{position:fixed;inset:0;z-index:200;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:24px;background:#17130f;color:#f3eadb;font:500 17px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;text-align:center}
+      #recovery-message p{margin:0;max-width:440px}
+      #recovery-message button{min-height:48px;padding:0 28px;border:0;border-radius:8px;background:#f2b53a;color:#17130f;font:600 17px/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;cursor:pointer}
+      #recovery-message.recovery-late{bottom:auto;flex-direction:row;gap:16px;padding:max(10px,env(safe-area-inset-top)) 16px 10px;font-size:14px;text-align:left}
       @media (prefers-reduced-motion:reduce){#boot .l i{animation:none;width:60%}}
     </style>
   </head>

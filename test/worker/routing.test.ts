@@ -14,6 +14,14 @@ describe("Worker routing", () => {
     expect(res.status).toBe(404);
   });
 
+  it("lets nobody keep a 404 for a file of a build that is still being rolled out", async () => {
+    for (const path of ["/build/index-abc.js", "/assets/room/floor.glb"]) {
+      const res = await SELF.fetch(`https://nooks.zifter.dev${path}`);
+      expect(res.status).toBe(404);
+      expect(res.headers.get("Cache-Control")).toBe("no-store");
+    }
+  });
+
   it("serves the client entry for a room deep link", async () => {
     // The test runtime has no built client, so the assets binding is a stand-in that echoes the path.
     const ASSETS = { fetch: async (r: Request) => new Response(new URL(r.url).pathname, { headers: { "Cache-Control": "max-age=60" } }) } as unknown as Fetcher;

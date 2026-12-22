@@ -10,7 +10,7 @@ import type { Color3 } from "@babylonjs/core/Maths/math.color";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { Scene } from "@babylonjs/core/scene";
 import { NET } from "../../shared/constants";
-import { wireLods } from "./assets";
+import { fetchAsset, wireLods } from "./assets";
 
 export type CharacterKind = "mouse" | "cat";
 export type Clip = "idle" | "walk" | "run" | "jump" | "caught" | "catch" | "transform" | "revert";
@@ -45,13 +45,16 @@ const containers = new WeakMap<Scene, Map<CharacterKind, Promise<AssetContainer 
  * Loads (once per scene and kind) the character container, with no animation started on the
  * template; null if it failed. The cache is keyed by the scene, so a disposed scene is released.
  */
-export function loadCharacter(scene: Scene, kind: CharacterKind, source: string | Uint8Array = `/assets/character/${kind}.glb`): Promise<AssetContainer | null> {
+export function loadCharacter(scene: Scene, kind: CharacterKind, bytes?: Uint8Array): Promise<AssetContainer | null> {
   let byKind = containers.get(scene);
   if (!byKind) containers.set(scene, (byKind = new Map()));
   let p = byKind.get(kind);
   if (!p) {
-    p = import("./gltf")
-      .then(({ LoadAssetContainerAsync }) => LoadAssetContainerAsync(source, scene, { pluginExtension: ".glb", pluginOptions: { gltf: { animationStartMode: 0 } } }))
+    p = Promise.all([import("./gltf"), bytes ?? fetchAsset(`character/${kind}.glb`)])
+      .then(([{ LoadAssetContainerAsync }, file]) => {
+        if (!file) throw new Error("not downloaded");
+        return LoadAssetContainerAsync(file, scene, { pluginExtension: ".glb", pluginOptions: { gltf: { animationStartMode: 0 } } });
+      })
       .then((c) => {
         for (const g of c.animationGroups) g.stop();
         return c;
@@ -166,8 +169,9 @@ export function instantiateCharacter(container: AssetContainer, name: string, co
     for (const g of playing) if (!next.has(g)) g.stop();
     if (w.gait && !playing.has(w.gait)) w.gait.start(gait !== "jump", speed, w.gait.from, w.gait.to, false);
     if (w.act && (restartAct || !playing.has(w.act))) {
-      w.act.stop();
+      // The old swing's end must not be heard: it would put the full gait back over the new swing.
       w.act.onAnimationGroupEndObservable.clear();
+      w.act.stop();
       const from = Math.min(w.act.to, w.act.from + (offsetMs / 1000) * fps(w.act));
       w.act.start(false, 1, from, w.act.to, false);
       const act = w.act;

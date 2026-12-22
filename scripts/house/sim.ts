@@ -1,0 +1,95 @@
+// Bot rounds in the house: node scripts/run-ts.mjs scripts/house/sim.ts <players> <rounds> <difficulty> [seed] [--map flat] [--seconds n]
+// Prints one JSON line with the round results, who was caught where, and where bodies went.
+import { RoomEngine } from "../../src/worker/engine";
+import { BotDriver } from "../../src/worker/bots/driver";
+import { PROTOCOL_VERSION } from "../../src/shared/constants";
+import type { Vec3 } from "../../src/shared/geom";
+import { FLAT } from "../../src/shared/maps/flat";
+import { house, houseSizeFor, houseWith, type HouseSize, type Wing } from "../../src/shared/maps/house";
+import type { Difficulty } from "../../src/shared/protocol";
+
+const [players, rounds, difficulty, seed] = [Number(process.argv[2]), Number(process.argv[3]), process.argv[4] as Difficulty, Number(process.argv[5] ?? 1)];
+const flag = (n: string) => (process.argv.includes(n) ? process.argv[process.argv.indexOf(n) + 1]! : null);
+const which = flag("--map") ?? houseSizeFor(players);
+const map = which === "flat" ? FLAT : /^[SML]$/.test(which) ? house(which as HouseSize) : houseWith(which.split("+").filter((w) => w !== "core") as Wing[]);
+const seconds = Number(flag("--seconds") ?? (players <= 5 ? 120 : players <= 8 ? 150 : 200));
+
+// Storeys are 0.28 m apart: a tolerance upwards would count the bedroom as the living room.
+const roomAt = (p: Vec3) => map.rooms.find((r) => p.every((v, i) => (i === 1 ? v >= r.min[1] - 0.2 && v < r.max[1] : v >= r.min[i]! - 0.3 && v <= r.max[i]! + 0.3)))?.id ?? "?";
+const bump = (o: Record<string, number>, k: string, n = 1) => (o[k] = (o[k] ?? 0) + n);
+const out = { map: map.id, players, difficulty, seconds, rounds, miceWin: 0, catWins: 0, mice: 0, caught: 0, caughtAt: [] as number[], firstCatch: [] as number[], stuck: [] as { who: string; at: string; s: number }[], catRoom: {} as Record<string, number>, catchRoom: {} as Record<string, number>, spotTime: {} as Record<string, number>, spotCaught: {} as Record<string, number>, waypoints: {} as Record<string, number>, ms: 0 };
+const t0 = Date.now();
+
+for (let r = 0; r < rounds; r++) {
+  let n = 0;
+  const T0 = 1_000_000;
+  const code = `S${seed}R${r}`;
+  const e0 = RoomEngine.create(code, "ticket", T0, map, null);
+  const e = new RoomEngine(e0.state, map, { botsEnabled: true, random: () => `tok${++n}` });
+  e.join("c1", { t: "join", v: PROTOCOL_VERSION, name: "Host", color: 0, ticket: "ticket" } as never, T0);
+  e.state.settings.difficulty = difficulty;
+  e.state.settings.botsSeek = true;
+  e.setBotCount(players, T0);
+  // The connected human only watches: the round is bots against bots.
+  const human = e.players.find((p) => !p.bot)!;
+  human.seeks = 99;
+  if (!e.startRound(T0)) throw new Error("no round");
+  human.role = "spectator";
+  e.state.hidersAtStart = players - 1;
+  e.state.seekingMs = seconds * 1000;
+  const driver = new BotDriver();
+  const last = new Map<string, { pos: Vec3; since: number }>();
+  let now = T0;
+  while (e.inRound() && now < T0 + 400_000) {
+    now += 50;
+    const before = new Map(e.players.map((p) => [p.id, p.role]));
+    const where = new Map(e.players.map((p) => [p.id, [...p.pos] as Vec3]));
+    e.advance(now);
+    if (!e.inRound()) break;
+    driver.tick(e, now);
+    e.out = [];
+    for (const p of e.players) {
+      if (!p.bot) continue;
+      if (before.get(p.id) === "hider" && p.role === "ghost") {
+        const at = where.get(p.id)!;
+        out.caughtAt.push(Math.round(p.caughtAt! / 1000));
+        bump(out.catchRoom, roomAt(at));
+        const s = map.hidingSpots.find((x) => Math.hypot(x.pos[0] - at[0], x.pos[1] - at[1], x.pos[2] - at[2]) < 0.35);
+        bump(out.spotCaught, s?.id ?? "on the run");
+        last.delete(p.id);
+      }
+    }
+    if ((now - T0) % 500 === 0)
+      for (const p of e.players) {
+        if (!p.bot || (p.role !== "seeker" && p.role !== "hider")) continue;
+        const w = [...map.waypoints].find((x) => Math.hypot(x.pos[0] - p.pos[0], x.pos[2] - p.pos[2]) < 0.6 && Math.abs(x.pos[1] - p.pos[1]) < 0.35);
+        const spot = map.hidingSpots.find((x) => Math.hypot(x.pos[0] - p.pos[0], x.pos[1] - p.pos[1], x.pos[2] - p.pos[2]) < 0.3);
+        if (w && !spot) bump(out.waypoints, `${p.role === "seeker" ? "cat" : "mouse"}:${w.id}`);
+        if (p.role === "seeker" && e.state.phase === "seeking") bump(out.catRoom, roomAt(p.pos), 0.5);
+        if (p.role === "hider" && spot && e.state.phase === "seeking") bump(out.spotTime, spot.id, 0.5);
+        // Standing still for long away from any hiding spot (a cat: anywhere) is a bot that is stuck.
+        const l = last.get(p.id);
+        const idle = p.role === "seeker" ? e.state.phase !== "seeking" : !!spot;
+        if (!l || idle || Math.hypot(l.pos[0] - p.pos[0], l.pos[2] - p.pos[2]) > 0.25) {
+          if (l && now - l.since > 6000 && !idle) out.stuck.push({ who: p.role, at: l.pos.map((v) => v.toFixed(1)).join(","), s: Math.round((now - l.since) / 1000) });
+          last.set(p.id, { pos: [...p.pos] as Vec3, since: now });
+        }
+      }
+  }
+  for (const [id, l] of last) if (now - l.since > 6000) {
+    const p = e.players.find((x) => x.id === id);
+    const spot = map.hidingSpots.some((x) => Math.hypot(x.pos[0] - l.pos[0], x.pos[1] - l.pos[1], x.pos[2] - l.pos[2]) < 0.3);
+    if (!spot && p) out.stuck.push({ who: "end", at: l.pos.map((v) => v.toFixed(1)).join(","), s: Math.round((now - l.since) / 1000) });
+  }
+  const res = e.state.results!;
+  const mice = res.lines.filter((l) => l.role === "hider" && l.id !== human.id);
+  out.mice += mice.length;
+  const c = mice.filter((l) => l.caughtAt !== null).length;
+  out.caught += c;
+  if (res.outcome === "hiders") out.miceWin++;
+  else out.catWins++;
+  const times = mice.filter((l) => l.caughtAt !== null).map((l) => l.caughtAt! / 1000);
+  if (times.length) out.firstCatch.push(Math.round(Math.min(...times)));
+}
+out.ms = Date.now() - t0;
+console.log(JSON.stringify(out));

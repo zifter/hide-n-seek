@@ -12,6 +12,17 @@ import { bodyBlocked, step, supportBelow, type Body } from "../shared/physics";
 import type { ClientMsg, MaskError, Outcome, Phase, PlayerState, PlayerView, ResultLine, Results, Role, RoomSettings, RoomView, ServerMsg, SoloSettings } from "../shared/protocol";
 import { CLOSE } from "../shared/protocol";
 
+/** What the server knows of a jump or a fall. */
+export interface Flight {
+  /** Height it began at, m, and when, ms. */
+  from: number;
+  at: number;
+  /** Only down from the start: an object, a body that walked off a ledge, or one after a correction. */
+  falls: boolean;
+  /** Seen coming down: it does not rise again before it lands. */
+  down: boolean;
+}
+
 export interface Player {
   id: string;
   name: string;
@@ -47,6 +58,8 @@ export interface Player {
   groundAt: number;
   /** The server landed this body: airborne uploads are refused until it reports standing. */
   landedByServer?: boolean;
+  /** The flight this walker is in, null on the ground. */
+  flight?: Flight | null;
   /** A swing in wind-up, resolved at `at` with the latest accepted facing. */
   swing: { at: number } | null;
   nextSwingAt: number;
@@ -160,8 +173,16 @@ export function takeoffTime(lastMoveAt: number, now: number, y: number, groundY:
  */
 const MAX_FLIGHT_MS = 1500;
 
-/** How long a jump may still rise, s (it peaks at jumpSpeed / gravity = 0.31 s), with slack. */
-const AIR_RISE_S = 0.4;
+/** How late an upload may come and still be judged by the moment it was sent, s. */
+const LATE_S = 0.25;
+/** How far over its curve a flight may be, m. */
+const FLIGHT_SLACK = 0.02;
+
+/** The highest a body can be above the ground it left, `t` s after the takeoff: a jump's own curve. */
+export function jumpHeight(t: number): number {
+  const top = Math.max(t, MOVE.jumpSpeed / MOVE.gravity);
+  return MOVE.jumpSpeed * top - (MOVE.gravity * top * top) / 2;
+}
 
 export class RoomEngine {
   out: Out[] = [];
@@ -621,6 +642,7 @@ export class RoomEngine {
     const from = p.pos;
     const dist = Math.hypot(pos[0] - from[0], pos[2] - from[2]);
     let ok: boolean;
+    let flight: Flight | null = null;
     let refill: number;
     let cost: number;
     if (p.role === "ghost") {
@@ -635,18 +657,18 @@ export class RoomEngine {
       const cap = speed * (MOVE.maxCreditMs / 1000) + MOVE.tolerance;
       refill = Math.min(cap, p.budget + speed * elapsed);
       cost = dist;
-      const rise = pos[1] - p.groundY;
+      flight = p.air && p.flight ? p.flight : air || p.air ? this.takeoff(p, pos, now, dims, solid) : null;
+      const rise = pos[1] - (flight?.from ?? p.groundY);
       const fall = from[1] - pos[1];
       ok =
         inBounds &&
         pos[1] + dims.height <= b.max[1] + 1e-6 &&
         dist <= refill + 1e-6 &&
-        // An object steps up like a mouse but never jumps: in the air it only comes down (one that was
-        // in a jump when it changed still finishes that flight).
+        // An object steps up like a mouse but never jumps (one that was in a jump when it changed
+        // still finishes that flight).
         rise <= (p.mask && !p.mask.flying && !air ? MOVE.stepUp + 1e-3 : MOVE.maxRise) &&
-        (!p.mask || p.mask.flying || !air || fall >= -1e-3) &&
         fall <= MOVE.maxFallSpeed * Math.max(elapsed, 0.05) + MOVE.tolerance &&
-        this.airborneOk(p, pos, air, elapsed, now) &&
+        this.flightOk(p, pos, air, now, flight) &&
         this.sweptClear(from, pos, dims, solid) &&
         (air || this.standing(pos, dims, solid));
     }
@@ -654,6 +676,8 @@ export class RoomEngine {
       // A refused move keeps the refilled budget; only accepted moves spend it.
       p.lastMoveAt = now;
       p.budget = Math.max(0, refill);
+      // The correction puts a body in the air at rest: from there it falls, and staying is no answer.
+      if (p.air && p.role !== "ghost") p.flight = { from: from[1] - FLIGHT_SLACK - 1e-3, at: now, falls: true, down: true };
       correct();
       return;
     }
@@ -662,8 +686,14 @@ export class RoomEngine {
       p.groundY = pos[1];
       p.groundAt = now;
       p.landedByServer = false;
+      p.flight = null;
       if (p.mask) p.mask.flying = false;
-    } else if (p.role !== "ghost" && !p.air) p.groundAt = takeoffTime(p.lastMoveAt, now, pos[1], p.groundY);
+    } else if (flight) {
+      if (!p.air) p.groundAt = flight.at;
+      const sinks = p.air && pos[1] < from[1] - 1e-3;
+      // One that has only sunk since the last ground walked off a ledge.
+      p.flight = { ...flight, falls: flight.falls || (sinks && !flight.down && from[1] <= p.groundY + 1e-3), down: flight.down || sinks };
+    }
     p.pos = [pos[0], pos[1], pos[2]];
     p.yaw = yaw;
     p.air = air;
@@ -671,21 +701,39 @@ export class RoomEngine {
   }
 
   /**
-   * Airborne moves follow a jump: rising only in the first part of the flight (a jump peaks after
-   * 0.31 s), and after that every update has to come down at least as gravity would from rest
-   * (half of it, for slack), so nobody hovers.
+   * The flight that the first airborne position `pos` belongs to. The body may have walked onto a
+   * ledge since its last upload and left the ground there, so the flight begins at the highest ground
+   * it could step onto on the way.
    */
-  private airborneOk(p: Player, pos: Vec3, air: boolean, elapsed: number, now: number): boolean {
-    if (!air) return true;
-    // The first airborne sample: the takeoff was at most two upload intervals ago (standing still
-    // sends nothing, so the last accepted move may be much older).
+  private takeoff(p: Player, pos: Vec3, now: number, dims: { radius: number }, solid: Collision): Flight {
+    let from = p.groundY;
+    const n = Math.max(1, Math.ceil(Math.hypot(pos[0] - p.pos[0], pos[2] - p.pos[2]) / SWEEP_STEP));
+    for (let i = 0; i <= n; i++) {
+      const x = p.pos[0] + ((pos[0] - p.pos[0]) * i) / n;
+      const z = p.pos[2] + ((pos[2] - p.pos[2]) * i) / n;
+      // A little wider than the body: its real path was not quite straight.
+      from = Math.max(from, supportBelow(solid.boxes, x, z, dims.radius + 0.05, from + MOVE.stepUp) ?? from);
+    }
+    const falls = (!!p.mask && !p.mask.flying) || pos[1] < p.groundY - MOVE.stepUp;
+    // Standing still sends nothing, so the last accepted move may be much older than the takeoff.
+    return { from, at: takeoffTime(p.lastMoveAt, now, falls ? pos[1] : Math.max(from, pos[1]), from), falls, down: falls };
+  }
+
+  /**
+   * A flight goes up at most once and then only down, and at every moment the body is no higher than
+   * a jump (or a fall) from where it began would have it: nobody hovers or bounces in the air. The
+   * height counts, not the fall since the last upload: one that came late, or two at once, tell the
+   * truth too.
+   */
+  private flightOk(p: Player, pos: Vec3, air: boolean, now: number, flight: Flight | null): boolean {
+    if (!flight) return true;
     // A body the server landed must report the ground before it may fly again.
-    if (p.landedByServer) return false;
-    const airStart = p.air ? p.groundAt : takeoffTime(p.lastMoveAt, now, pos[1], p.groundY);
-    const t = (now - airStart) / 1000;
-    const dy = pos[1] - p.pos[1];
-    if (t <= AIR_RISE_S) return true;
-    return dy <= -0.25 * MOVE.gravity * elapsed * elapsed + 1e-3;
+    if (air && p.landedByServer) return false;
+    // It may have landed and taken a step up since the last upload.
+    if (p.air && flight.down && pos[1] > p.pos[1] + (air ? 0 : MOVE.stepUp) + 1e-3) return false;
+    if (!air) return true;
+    const t = Math.max(0, (now - flight.at) / 1000 - LATE_S);
+    return pos[1] <= flight.from + (flight.falls ? (-MOVE.gravity * t * t) / 2 : jumpHeight(t)) + FLIGHT_SLACK;
   }
 
   /**
@@ -708,6 +756,7 @@ export class RoomEngine {
       p.groundAt = now;
       p.lastMoveAt = now;
       p.landedByServer = true;
+      p.flight = null;
       if (p.mask) p.mask.flying = false;
       this.toPlayer(p, { t: "correct", pos: p.pos });
     }
@@ -875,7 +924,7 @@ export class RoomEngine {
     s.round++;
     s.phase = "hiding";
     s.deadline = now + ROUND.hidingMs;
-    s.seekingMs = seekingMsFor(participants.length);
+    s.seekingMs = (this.map.seekingMs ?? seekingMsFor)(participants.length);
     s.seekingStartedAt = null;
     s.results = null;
     s.checkpointAt = now;
@@ -902,6 +951,7 @@ export class RoomEngine {
       p.groundY = p.pos[1];
       p.groundAt = now;
       p.landedByServer = false;
+      p.flight = null;
       dropMask(p);
       if (p.role === "hider") p.charges = DISGUISE.charges;
     }
