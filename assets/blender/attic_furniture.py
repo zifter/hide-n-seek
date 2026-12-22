@@ -160,7 +160,8 @@ def wing(m, s):
     o[..., 2] *= 6
     m.grid("canvas", P[:split], ln[None], X[:split, None], o[:split], tint[:split], (False, True))
     m.grid("canvas", P[split:], ln[None], X[split:, None], o[split:], RED, (False, True))
-    m.fan("canvas", P[-1, :-1] if len(P[-1, :-1]) % 2 == 0 else P[-1, :-1][:-1], (s, 0, 0), RED, np.array([0, 1.0, 0]), UP)
+    tip = P[-1, :-1]
+    m.fan("canvas", np.vstack([tip, tip[-1:]]) if len(tip) % 2 else tip, (s, 0, 0), RED, np.array([0, 1.0, 0]), UP)
     t = np.linspace(0, 2 * pi, m.pick(24, 12) + 1)
     for r0, r1, col in ((0.135, 0.20, TEAL), (0.07, 0.135, CREAM), (0.0, 0.07, MUSTARD)):
         for z, d in ((0.5835, 1),):
@@ -335,10 +336,9 @@ def carpets(m):
             tint = band[i]
             m.grid("wool", P, t[None] * w, xs[:, None], P - [0, y, zc], tint, shift=False)
         # The step at the free edge.
-        if not m.low:
-            c, s = np.cos(t[0]), np.sin(t[0])
-            P = np.array([[(x, y + (a - o) * c, zc + (b - o) * s) for o in (0, 0.016)] for x in (-0.990, 0.990)])
-            m.grid("wool", P, np.array([[0, 0.016]]), P[..., 0], (0, s, -c), np.array(main) * 0.6)
+        c, s = np.cos(t[0]), np.sin(t[0])
+        P = np.array([[(x, y + (a - o) * c, zc + (b - o) * s) for o in (0, 0.016)] for x in (-0.990, 0.990)])
+        m.grid("wool", P, np.array([[0, 0.016]]), P[..., 0], (0, s, -c), np.array(main) * 0.6)
         # Ends: the turns of the roll.
         k = m.pick(4, 2)
         rr = np.linspace(1, 0.12, k * 2)
@@ -427,7 +427,7 @@ def dummy(m):
         tint[:, 5] *= 0.88
     ln = np.r_[0, np.cumsum(np.hypot(*np.diff(prof, axis=0).T))]
     m.grid("linen", P, t[:, None] * 0.18, ln[None], ring[:, None] + 0 * P, tint, (True, False))
-    m.disc("oak", (0, 0, 0.804), (0, 0, -1), 0.11, 12, OAK_DARK)
+    m.lathe("oak", [(0.0, 0.8035), (0.151, 0.803)], n, tint=OAK_DARK, squash=(1, 0.74), low_n=10)
     m.lathe("oak", [(0.060, 1.472), (0.062, 1.480), (0.050, 1.486), (0.020, 1.488), (0.016, 1.492), (0.0, 1.499)], 16, tint=OAK, low_n=8)
     m.lathe("copper", [(0.186, 0.806), (0.1895, 0.812), (0.1925, 0.826), (0.1905, 0.830)], 24, squash=(1, 0.755), low_n=10)
 

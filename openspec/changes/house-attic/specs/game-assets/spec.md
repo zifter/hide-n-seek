@@ -16,4 +16,4 @@ The attic SHALL be warm and dusty, with patches of sun on the floor where the li
 #### Scenario: A player crosses the attic
 
 - **WHEN** a player looks along the attic
-- **THEN** the roof windows glow, the patches of sun lie on the floor beside them, and the model aeroplane stands in the light of the widest window
+- **THEN** the roof windows glow, the patches of sun lie on the floor beside them, and the model aeroplane stands below the pair of windows
