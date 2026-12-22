@@ -274,7 +274,7 @@ house/settle (gallery-sofa)
 | `house/floor-stairs` | 9 x 3.02 x 5 | (9.5, 0, 12.5) | The floor of the room and its gallery or balcony above, with the holes for stairs. |
 | `house/walls-stairs` | 9.1 x 5.76 x 5.1 | (9.5, 0, 12.5) | The room's side of every wall (0.05 m, outer walls 0.10 m) with all its doorways and mouse holes open, and its ceiling. A room with windows lists its panes below; they are made as in the flat. |
 | `house/stairs-main` | 6 x 2.88 x 1.4 | (9.5, 0, 14.3) | Every step 0.12 m, flat and full width: bodies walk on the boxes. |
-| `house/rail-stairs` | 7.55 x 0.53 x 2.15 | (9.5, 0, 12.5) | Mice slip under it: free up to 0.42 m. |
+| `house/rail-stairs` | 7.55 x 0.53 x 2.15 | (9.5, 0, 12.5) | Mice slip under it: free up to 0.42 m. Its end posts may reach the floor, 5 cm thick. |
 | `house/cellar-shut` | 0.1 x 2.64 x 1.35 | (12.45, 0, 14.33) | Stands there instead of the stairs when the storey behind them is not part of the round. A locked door goes into its doorway. |
 
 <details><summary>Collision boxes of the shell, from its origin</summary>

@@ -77,4 +77,6 @@ npm --prefix assets run house -- room/walls-boiler room/floor-boiler
 - `piece.wear(points, normals)` darkens the colour, for damp and soot.
 - `Room(mood, lights)` sets the light. `mood` scales the ambient light of the whole room and `lights` add glow, for a fire or a lamp. Furniture and neighbouring rooms cast shade as their collision boxes. The bake never goes below 0.35, so no corner hides a mouse.
 
+The closed ways (`cellar-shut`, lids, locked doors) stand only in some variants; `room.piece()` finds them too.
+
 A shell has one level of detail. List it in `manifest.json` with its `lightmap`.

@@ -13,6 +13,8 @@ const manifest = JSON.parse(readFileSync("public/assets/manifest.json", "utf8"))
 /** Soft parts that may leave the boxes by `by` metres, where assets/HOUSE.md allows it: those between these heights over the model's foot. */
 const SOFT: Record<string, { by: number; from: number; to: number }> = {
   "house/garland-beam": { by: 0.1, from: -1, to: 0.01 },
+  // The posts at the ends of the railing, down to the gallery.
+  "house/rail-stairs": { by: 0.42, from: -1, to: 3.3 },
   "house/pantry-shelves": { by: 0.26, from: 1.9, to: 3 },
   "house/planting-table": { by: 0.16, from: 0.81, to: 2 },
   "house/planting-table-short": { by: 0.16, from: 0.81, to: 2 },
@@ -37,7 +39,7 @@ describe("house art", () => {
         // A room shell has one level and shows only the faces inside its room, so it may end a wall or a floor short of the boxes.
         const shell = p.class === "roomkit" && entry.file.startsWith("room/");
         for (const level of shell ? ["_LOD0"] : ["_LOD0", "_LOD1"]) {
-          const short = shell ? 0.4 : tol;
+          const short = Math.max(shell ? 0.4 : 0, tol);
           const lo = [Infinity, Infinity, Infinity];
           const hi = [-Infinity, -Infinity, -Infinity];
           for (const m of meshes) {

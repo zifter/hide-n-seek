@@ -228,6 +228,26 @@
       "file": "furniture/root-bin.glb",
       "lodDistance": 6
     },
+    "house/floor-stairs": {
+      "file": "room/floor-stairs.glb",
+      "lightmap": "room/floor-stairs-light.webp"
+    },
+    "house/walls-stairs": {
+      "file": "room/walls-stairs.glb",
+      "lightmap": "room/walls-stairs-light.webp"
+    },
+    "house/stairs-main": {
+      "file": "room/stairs-main.glb",
+      "lightmap": "room/stairs-main-light.webp"
+    },
+    "house/rail-stairs": {
+      "file": "room/rail-stairs.glb",
+      "lightmap": "room/rail-stairs-light.webp"
+    },
+    "house/cellar-shut": {
+      "file": "room/cellar-shut.glb",
+      "lightmap": "room/cellar-shut-light.webp"
+    },
     "house/floor-boiler": {
       "file": "room/floor-boiler.glb",
       "lightmap": "room/floor-boiler-light.webp"

@@ -103,6 +103,7 @@ const SHELL_NOTE: [RegExp, string][] = [
   [/^floor-/, "The floor of the room, with its holes for stairs and shafts."],
   [/^walls-/, "The room's side of every wall (0.05 m, outer walls 0.10 m) with all its doorways and mouse holes open, and its ceiling. A room with windows lists its panes below; they are made as in the flat."],
   [/^rail-attic/, "A solid parapet around the stairs: nobody gets under or through."],
+  [/^rail-stairs/, "Mice slip under it: free up to 0.42 m. Its end posts may reach the floor, 5 cm thick."],
   [/^rail-/, "Mice slip under it: free up to 0.42 m."],
   [/^stairs-(main|cellar|pantry|garden|attic-[ew])$/, "Every step 0.12 m, flat and full width: bodies walk on the boxes."],
   [/^chimney-/, "The chimney breast; its mouth at the foot is 0.42 m high."],

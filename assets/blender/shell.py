@@ -270,7 +270,8 @@ class Surface:
             I = np.stack([sel[:, 0], sel[:, 0] + 1, sel[:, 0] + 1, sel[:, 0]], 1).ravel()
             J = np.stack([sel[:, 1], sel[:, 1], sel[:, 1] + 1, sel[:, 1] + 1], 1).ravel()
             N = corner[sel[:, 0], sel[:, 1]].reshape(-1, 3)
-            self._emit(parts, r["key"], r["tint"], u[I, J], v[I, J], H[I, J], N, r["grain"], r["shift"], wear)
+            soft = isinstance(r["h"], (int, float)) and 0 < abs(r["h"]) <= r["bevel"]
+            self._emit(parts, r["key"], r["tint"], u[I, J], v[I, J], H[I, J], N, r["grain"], r["shift"], wear, soft=soft)
 
     def _tiles(self, parts, f, wear):
         rng = np.random.default_rng(f["seed"])
@@ -304,14 +305,16 @@ class Surface:
             u, v = np.array([a[0], a[2], a[2], a[0]]), np.array([a[1], a[1], a[3], a[3]])
             self._emit(parts, f["key"], f["joint"] or (0.25, 0.25, 0.25), u, v, np.full(4, -f["depth"] - 0.004), np.tile(self.normal, (4, 1)), "u", (0, 0), wear, dark=True)
 
-    def _emit(self, parts, key, tint, u, v, h, N, grain, shift, wear, F=None, dark=False):
+    def _emit(self, parts, key, tint, u, v, h, N, grain, shift, wear, F=None, dark=False, soft=False):
         P = self.point(u, v, h)
         F = np.arange(len(u)).reshape(-1, 4) if F is None else np.array(F)
         # Two triangles each, facing out.
         a = P[F]
         flip = (np.cross(a[:, 2] - a[:, 0], a[:, 3] - a[:, 1]) @ self.normal) < 0
         F[flip] = F[flip][:, ::-1]
-        # The height goes into the texture coordinate, so the side of a beam is not smeared.
+        # The height goes into the texture coordinate, so the side of a beam is not smeared. On a soft
+        # slope it would only bend the grain.
+        h = np.zeros_like(h) if soft else h
         uv = np.stack([u, v + h], -1) if grain == "u" else np.stack([v, u + h], -1)
         col = np.clip(factor(key, tint) * wear(P, N), 0, 1)
         parts.append(dict(key=key, P=P, N=N, uv=uv + np.asarray(shift), col=np.broadcast_to(col, P.shape),
@@ -357,9 +360,10 @@ class Piece:
     def __init__(self, house, asset, room=None, hide=()):
         self.asset, self.name = asset, asset.split("/")[1]
         self.house, self.room = house, room
-        self.place = next(p for p in house["placements"] if p["asset"] == asset)
+        # The closed ways stand only in some variants.
+        self.place = next(p for p in house["placements"] + house["shut"]["placements"] if p["asset"] == asset)
         self.pos = np.array(self.place["pos"], float)
-        self.boxes = self._local([b for b in house["boxes"] if b.get("slot") == self.place["slot"]])
+        self.boxes = self._local([b for b in house["boxes"] + house["shut"]["boxes"] if b.get("slot") == self.place["slot"]])
         self.extra = kit.Mesh()
         self.is_room = self.name.startswith(("walls-", "floor-"))
         self.surfaces = self._surfaces(hide)

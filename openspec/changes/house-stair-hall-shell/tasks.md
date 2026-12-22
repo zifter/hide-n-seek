@@ -1,0 +1,3 @@
+- [x] 1.1 Model and bake the five pieces.
+- [x] 1.2 Test them against the collision boxes and with rays from inside the hall.
+- [x] 2.1 Look at the hall in the game from the mouse and the cat camera.
