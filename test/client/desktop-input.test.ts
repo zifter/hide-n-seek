@@ -2,7 +2,7 @@
 // Desktop mouse (fix-desktop-mouse): the game view takes the pointer on pointerdown, which still
 // arrives when another layer cancelled it (a cancelled pointerdown suppresses mousedown).
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DesktopInput } from "../../src/client/input/input";
+import { DesktopInput, MOUSE_RAD_PER_PX } from "../../src/client/input/input";
 
 /** happy-dom has no pointer lock: a settable stand-in for document.pointerLockElement. */
 function lockedTo(el: Element | null): (el: Element | null) => void {
@@ -11,8 +11,8 @@ function lockedTo(el: Element | null): (el: Element | null) => void {
   return (next) => (current = next);
 }
 
-function pointer(target: EventTarget, init: { pointerType: string; button?: number }): PointerEvent {
-  const e = new PointerEvent("pointerdown", { bubbles: true, cancelable: true, button: init.button ?? 0, pointerType: init.pointerType });
+function pointer(target: EventTarget, init: { pointerType: string; button?: number; type?: string; x?: number; y?: number }): PointerEvent {
+  const e = new PointerEvent(init.type ?? "pointerdown", { bubbles: true, cancelable: true, button: init.button ?? 0, pointerType: init.pointerType, pointerId: 1, clientX: init.x ?? 0, clientY: init.y ?? 0 });
   target.dispatchEvent(e);
   return e;
 }
@@ -71,5 +71,69 @@ describe("DesktopInput", () => {
     input = new DesktopInput(canvas);
     pointer(canvas, { pointerType: "touch" });
     expect(lock).not.toHaveBeenCalled();
+  });
+
+  describe("when the browser refuses pointer lock", () => {
+    const refusing = () => {
+      lockedTo(null);
+      const canvas = document.createElement("canvas");
+      document.body.append(canvas);
+      const lock = vi.fn(() => Promise.reject(new DOMException("no focus", "WrongDocumentError")));
+      canvas.requestPointerLock = lock as never;
+      input = new DesktopInput(canvas);
+      const at = (type: string, x: number, y = 0) => pointer(type === "pointerdown" ? canvas : window, { pointerType: "mouse", type, x, y });
+      return { canvas, lock, at, input };
+    };
+
+    it("dragging turns the view, and moving without the button does not", async () => {
+      const { at, input } = refusing();
+      expect(input.mouseLook).toBe("click");
+      at("pointerdown", 100);
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(input.mouseLook).toBe("drag");
+      at("pointermove", 150, 20);
+      const s = input.read();
+      expect(s.lookYaw).toBeCloseTo(50 * MOUSE_RAD_PER_PX);
+      expect(s.lookPitch).toBeCloseTo(20 * MOUSE_RAD_PER_PX);
+      at("pointerup", 150);
+      // A drag is not a click: the net stays still.
+      expect(input.read().action).toBe(false);
+      at("pointermove", 300);
+      expect(input.read().lookYaw).toBe(0);
+    });
+
+    it("the next click asks for the lock again and is also the action", async () => {
+      const { at, lock, input } = refusing();
+      at("pointerdown", 100);
+      at("pointerup", 100);
+      await Promise.resolve();
+      await Promise.resolve();
+      // The first click only asked for the lock.
+      expect(input.read().action).toBe(false);
+      at("pointerdown", 100);
+      at("pointerup", 101);
+      expect(lock).toHaveBeenCalledTimes(2);
+      expect(input.read().action).toBe(true);
+    });
+
+    it("a lock the browser takes back at once counts as refused; a kept one does not", () => {
+      const { canvas, input } = refusing();
+      const setLock = lockedTo(canvas);
+      const change = () => document.dispatchEvent(new Event("pointerlockchange"));
+      const now = vi.spyOn(performance, "now").mockReturnValue(1000);
+      change();
+      expect(input.mouseLook).toBe("locked");
+      now.mockReturnValue(1100);
+      setLock(null);
+      change();
+      expect(input.mouseLook).toBe("drag");
+      setLock(canvas);
+      change();
+      now.mockReturnValue(5000);
+      setLock(null);
+      change();
+      expect(input.mouseLook).toBe("click");
+    });
   });
 });

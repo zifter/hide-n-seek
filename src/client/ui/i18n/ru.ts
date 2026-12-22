@@ -144,7 +144,9 @@ export const ru: Record<MessageKey, string> = {
   "hint.drop": "E Положить сыр",
   "hint.takeFailed": "Не вышло. Ещё раз",
   "hint.notAllowed": "Сейчас нельзя",
-  "hint.keysSeeker": "WASD — ходить · мышь — смотреть · клик — сачок · Esc — меню",
+  "hint.lookClick": "Кликни, чтобы осматриваться мышью",
+  "hint.lookDrag": "Зажми кнопку мыши и веди, чтобы осматриваться",
+  "hint.keysSeeker": "WASD — ходить · клик — сачок · Esc — меню",
   "hint.keysHider": "WASD — ходить · Space — прыжок · Esc — меню",
   "hint.keysGhost": "WASD — лететь · Space — вверх · Shift — вниз · Esc — меню",
 

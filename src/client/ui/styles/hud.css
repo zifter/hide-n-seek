@@ -31,7 +31,7 @@
 .hud-coins svg.i { width: 20px; height: 20px; color: var(--cheese); vertical-align: 0; }
 
 /* The action prompt: one plate above the tiles */
-.hud-hint { position: absolute; left: max(var(--edge), var(--safe-l)); bottom: 150px; display: inline-flex; align-items: center; gap: var(--s2); height: 40px; padding: 0 var(--s4) 0 var(--s2); background: var(--plate); border: 1px solid var(--line); border-radius: var(--r); font: 500 var(--fs-15) / 1 var(--font); text-shadow: none; max-width: min(520px, 80vw); }
+.hud-hint { position: absolute; left: max(var(--edge), var(--safe-l)); bottom: 150px; display: inline-flex; align-items: center; gap: var(--s2); height: 40px; padding: 0 var(--s4) 0 var(--s2); background: var(--plate); border: 1px solid var(--line); border-radius: var(--r); font: 500 var(--fs-15) / 1 var(--font); text-shadow: none; max-width: min(760px, 80vw); }
 .hud-hint .key { color: var(--paper); }
 .hud-hint > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hud-hint:not(:has(.key:not([hidden]))) { padding-left: var(--s4); }

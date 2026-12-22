@@ -5,7 +5,7 @@ import { Matrix, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { MOVE, NET, PALETTE } from "../../shared/constants";
 import type { Vec3 } from "../../shared/geom";
 import type { ClientMsg, JoinError, PlayerView, Role, RoomView, ServerMsg } from "../../shared/protocol";
-import { emptyInput, requestLock, type InputSource } from "../input/input";
+import { emptyInput, LOCK_KEPT_MS, requestLock, type InputSource, type MouseLook } from "../input/input";
 import type { TouchInput } from "../input/touch";
 import { ServerClock } from "../net/clock";
 import { RoomSocket, type ConnState, type JoinInfo } from "../net/socket";
@@ -33,6 +33,8 @@ export interface SessionContext {
   /** The overlay root for this session's screens. */
   root: HTMLElement;
   input: InputSource;
+  /** How the desktop mouse turns the view now, for the controls hint. */
+  mouseLook(): MouseLook;
   botsAvailable: boolean;
   touch: boolean;
   /** The touch layer on phones and tablets (it is also part of `input`). */
@@ -111,7 +113,7 @@ export class GameSession {
       return;
     }
     // A lock the browser takes back at once (an embedded or unfocused view) is not the player's Esc.
-    if (performance.now() - this.lockedAt < 300) return;
+    if (performance.now() - this.lockedAt < LOCK_KEPT_MS) return;
     if (!this.inRound() || !this.pauseRoot.hidden || this.ctx.overlayOpen() || this.ctx.touch) return;
     this.pausedByUnlockAt = performance.now();
     this.togglePause();
@@ -498,7 +500,7 @@ export class GameSession {
     this.ctx.touchControls?.setRole(this.myRole(), this.ctx.touch && !!room && this.inRound() && !paused, !blackout && !portrait);
     this.ctx.touchControls?.setNetCooldown(Math.max(0, this.nextSwingAt - now) / NET.missCooldownMs);
     if (!room || !this.inRound()) {
-      this.hud.update(hudView({ room: room ?? emptyRoom(), role: "none", secondsLeft: 0, now, nextSwingAt: 0, feed: [], touch: this.ctx.touch, portrait: false }));
+      this.hud.update(hudView({ room: room ?? emptyRoom(), role: "none", secondsLeft: 0, now, nextSwingAt: 0, feed: [], touch: this.ctx.touch, portrait: false, mouseLook: "locked" }));
       return;
     }
     const local = this.local;
@@ -549,6 +551,7 @@ export class GameSession {
         feed: this.feed.map((f) => f.text),
         touch: this.ctx.touch,
         portrait: this.ctx.touch && innerHeight > innerWidth,
+        mouseLook: this.ctx.mouseLook(),
       }),
     );
   }

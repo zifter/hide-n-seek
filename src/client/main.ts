@@ -56,6 +56,7 @@ if (debug.enabled && (walk === "mouse" || walk === "cat" || walk === "ghost")) {
     router,
     root,
     input,
+    mouseLook: () => desktop.mouseLook,
     settings,
     botsAvailable: features.bots === true,
     touch,

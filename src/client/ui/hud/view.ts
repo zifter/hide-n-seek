@@ -2,6 +2,7 @@
 // interface v3). Milestone 1 has no cheese, masks or coins, so those parts stay hidden.
 import { NET } from "../../../shared/constants";
 import type { Role, RoomView } from "../../../shared/protocol";
+import type { MouseLook } from "../../input/input";
 import { t, type MessageKey } from "../i18n";
 import type { IconName } from "../icons";
 
@@ -48,6 +49,8 @@ export interface HudInput {
   feed: string[];
   touch: boolean;
   portrait: boolean;
+  /** How the desktop mouse turns the view now. */
+  mouseLook: MouseLook;
 }
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
@@ -65,7 +68,10 @@ export function hudView(i: HudInput): HudView {
     const cd = Math.max(0, i.nextSwingAt - i.now);
     actions.push({ id: "net", key: t("key.lmb"), icon: "net", label: cd > 0 ? t("hud.netCooldown", { s: (cd / 1000).toFixed(1) }) : t("hud.net"), tone: "accent", ring: Math.min(1, cd / NET.missCooldownMs), disabled: cd > 0, active: false });
   }
-  const hint = i.touch ? "" : role === "seeker" ? t("hint.keysSeeker") : role === "ghost" ? t("hint.keysGhost") : role === "hider" ? t("hint.keysHider") : "";
+  const keys = role === "seeker" ? t("hint.keysSeeker") : role === "ghost" ? t("hint.keysGhost") : role === "hider" ? t("hint.keysHider") : "";
+  // Until the game view holds the mouse, the hint starts with how to look around.
+  const look = i.mouseLook === "locked" ? "" : `${t(i.mouseLook === "drag" ? "hint.lookDrag" : "hint.lookClick")} · `;
+  const hint = i.touch || !keys ? "" : look + keys;
   return {
     visible: inRound,
     role,

@@ -27,15 +27,31 @@ export interface InputSource {
   dispose(): void;
 }
 
-/** Asks for pointer lock on the game view; a refusal (too soon after Esc, no user gesture) is quiet. */
-export function requestLock(canvas: HTMLCanvasElement): void {
+/**
+ * Asks for pointer lock on the game view. A refusal (the window has no focus, too soon after Esc, no
+ * user gesture, no support) throws nothing; `refused` is told.
+ */
+export function requestLock(canvas: HTMLCanvasElement, refused: () => void = () => {}): void {
+  if (typeof canvas.requestPointerLock !== "function") return refused();
   try {
-    const r = canvas.requestPointerLock?.() as Promise<void> | undefined;
-    r?.catch?.(() => {});
+    const r = canvas.requestPointerLock() as Promise<void> | undefined;
+    r?.catch?.(refused);
   } catch {
     // Older browsers throw instead of rejecting.
+    refused();
   }
 }
+
+/**
+ * How the mouse turns the view now: the pointer is locked, a click on the game view will ask for the
+ * lock, or the browser refused it and the view turns by dragging.
+ */
+export type MouseLook = "locked" | "click" | "drag";
+
+/** A lock taken back this soon after it was granted counts as refused (embedded, unfocused views), ms. */
+export const LOCK_KEPT_MS = 300;
+/** A press that moved less than this, px, is a click, not a drag. */
+const CLICK_SLOP_PX = 5;
 
 /** Radians per pixel of mouse movement at sensitivity 1. */
 export const MOUSE_RAD_PER_PX = 0.0024;
@@ -46,6 +62,10 @@ export class DesktopInput implements InputSource {
   private pitch = 0;
   private jump = false;
   private action = false;
+  private refused = false;
+  private lockedAt = -Infinity;
+  /** The mouse button held on the game view without a lock: moving it turns the view. */
+  private drag: { id: number; x: number; y: number; travel: number; retry: boolean } | null = null;
   private readonly off: (() => void)[] = [];
 
   constructor(
@@ -66,23 +86,63 @@ export class DesktopInput implements InputSource {
       if (e.code === "KeyE") this.action = true;
     });
     on(window, "keyup", (e) => this.keys.delete(e.code));
-    on(window, "blur", () => this.keys.clear());
+    on(window, "blur", () => {
+      this.keys.clear();
+      this.drag = null;
+    });
     // Pointer events, not mouse events: a cancelled pointerdown (Babylon's scene input does that,
     // and so may any other layer) suppresses the compatibility mousedown, and then the game view
     // never takes the pointer.
     on(canvas, "pointerdown", (e) => {
       if (e.pointerType === "touch") return;
       if (document.pointerLockElement !== canvas) {
-        requestLock(canvas);
+        // Every press asks again; until a lock is held, dragging turns the view.
+        if (e.button === 0) this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, travel: 0, retry: this.refused };
+        requestLock(canvas, () => (this.refused = true));
         return;
       }
       if (e.button === 0) this.action = true;
     });
     on(window, "mousemove", (e) => {
-      if (document.pointerLockElement !== canvas) return;
-      this.yaw += e.movementX * MOUSE_RAD_PER_PX * this.sensitivity;
-      this.pitch += e.movementY * MOUSE_RAD_PER_PX * this.sensitivity * (this.invertY ? -1 : 1);
+      if (document.pointerLockElement === canvas) this.look(e.movementX, e.movementY);
     });
+    on(window, "pointermove", (e) => {
+      const d = this.drag;
+      if (!d || e.pointerId !== d.id) return;
+      const dx = e.clientX - d.x;
+      const dy = e.clientY - d.y;
+      d.x = e.clientX;
+      d.y = e.clientY;
+      if (document.pointerLockElement === canvas) return;
+      d.travel += Math.hypot(dx, dy);
+      this.look(dx, dy);
+    });
+    on(window, "pointerup", (e) => {
+      const d = this.drag;
+      if (!d || e.pointerId !== d.id) return;
+      this.drag = null;
+      // Where the browser is known to refuse the lock, a click that did not drag is the action, so
+      // the cat can still swing with the mouse.
+      if (d.retry && d.travel < CLICK_SLOP_PX) this.action = true;
+    });
+    on(window, "pointercancel", () => (this.drag = null));
+    on(document, "pointerlockerror" as keyof WindowEventMap, () => (this.refused = true));
+    on(document, "pointerlockchange" as keyof WindowEventMap, () => {
+      if (document.pointerLockElement === canvas) {
+        this.lockedAt = performance.now();
+        this.refused = false;
+      } else if (performance.now() - this.lockedAt < LOCK_KEPT_MS) this.refused = true;
+    });
+  }
+
+  private look(dx: number, dy: number): void {
+    this.yaw += dx * MOUSE_RAD_PER_PX * this.sensitivity;
+    this.pitch += dy * MOUSE_RAD_PER_PX * this.sensitivity * (this.invertY ? -1 : 1);
+  }
+
+  /** How the mouse turns the view now (the HUD hint says it). */
+  get mouseLook(): MouseLook {
+    return document.pointerLockElement === this.canvas ? "locked" : this.refused ? "drag" : "click";
   }
 
   read(): InputState {
@@ -98,6 +158,7 @@ export class DesktopInput implements InputSource {
 
   reset(): void {
     this.keys.clear();
+    this.drag = null;
     this.yaw = this.pitch = 0;
     this.jump = this.action = false;
   }
