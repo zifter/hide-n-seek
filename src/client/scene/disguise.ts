@@ -19,6 +19,7 @@ import type { Avatar } from "./avatar";
 import { mergedBoxes } from "./boxes";
 import { attachToSlot } from "./map-view";
 import { matte } from "./materials";
+import { SharedMaterials } from "./shared-materials";
 
 /** The tint of a disguise over the real object's colours (linear): a touch warmer and darker. */
 const TINT = new Color3(1, 0.9, 0.86);
@@ -41,7 +42,7 @@ export interface PropModels {
   dispose(): void;
 }
 
-export function createPropModels(scene: Scene, map: MapDef, manifest: Manifest): PropModels {
+export function createPropModels(scene: Scene, map: MapDef, manifest: Manifest, shared = new SharedMaterials(scene, manifest.materials)): PropModels {
   const sources = propSources(map);
   const ready = new Map<string, AssetContainer>();
   /** Objects drawn as plain boxes until this model is here. */
@@ -55,8 +56,11 @@ export function createPropModels(scene: Scene, map: MapDef, manifest: Manifest):
     const bytes = entry ? await fetchAsset(entry.file) : null;
     if (!bytes || disposed) return;
     try {
+      await shared.prepare(bytes);
+      if (disposed) return;
       const c = await LoadAssetContainerAsync(bytes, scene, { pluginExtension: ".glb" });
       if (disposed) return c.dispose();
+      shared.apply(c.meshes);
       ready.set(asset, c);
       for (const [draw, wants] of [...waiting]) if (wants === asset) draw();
     } catch (e) {
@@ -112,7 +116,11 @@ export function createPropModels(scene: Scene, map: MapDef, manifest: Manifest):
             m.isPickable = false;
             if (m.material instanceof PBRMaterial && !own.includes(m.material)) own.push(m.material);
           }
-          for (const m of own) m.albedoColor = m.albedoColor.multiply(TINT);
+          for (const m of own) {
+            // A copy of a shared material in the room is frozen like it.
+            m.unfreeze();
+            m.albedoColor = m.albedoColor.multiply(TINT);
+          }
           wireLods(meshes, manifest.assets[source.placement.asset]?.lodDistance ?? 6);
           attachToSlot(scene, { slot: "disguise", pos: [0, 0, 0], yaw: source.placement.yaw }, copy.rootNodes[0] as AbstractMesh).parent = tilt;
         } else if (source) {

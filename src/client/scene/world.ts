@@ -9,6 +9,7 @@ import { createLighting, readEnvironment, type Lighting } from "./lights";
 import { createMapView, type MapView } from "./map-view";
 import { createTextureFiltering } from "./materials";
 import type { Quality } from "./quality";
+import { SharedMaterials } from "./shared-materials";
 import type { Stage } from "./stage";
 
 export interface World {
@@ -36,8 +37,9 @@ export async function createWorld(stage: Stage, map: MapDef, quality: Quality, f
   let calm = false;
   const updateDust = () => dust.setOn(level !== "low" && !calm);
   updateDust();
-  const view = createMapView(stage.scene, map, lighting, manifest);
-  const props = createPropModels(stage.scene, map, manifest);
+  const shared = new SharedMaterials(stage.scene, manifest.materials);
+  const view = createMapView(stage.scene, map, lighting, manifest, shared);
+  const props = createPropModels(stage.scene, map, manifest, shared);
   return {
     map,
     lighting,

@@ -94,3 +94,19 @@ or has taken 30 seconds, and SHALL show the progress until then.
 #### Scenario: Game code not loaded
 - **WHEN** the game code fails to download and the player starts or joins a round
 - **THEN** the player sees an error and can try again
+
+### Requirement: Shared materials
+
+Models that name the same shared material SHALL use one download and one copy of its textures. A model SHALL
+NOT be drawn before the textures it shares have loaded or failed, and one that cannot get them SHALL be drawn
+in its own plain colours.
+
+#### Scenario: Two pieces of oak furniture
+
+- **WHEN** two models in the room name the oak material
+- **THEN** each oak texture is downloaded once and both models show it
+
+#### Scenario: Texture missing
+
+- **WHEN** a texture of a shared material cannot be downloaded
+- **THEN** the models that name it appear in their plain colours and the rest of the room is unchanged
