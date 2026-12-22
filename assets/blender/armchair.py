@@ -144,7 +144,7 @@ RC = 0.05  # corner at the front of the arm
 L1 = YF + XO - R
 LARC = R * math.pi / 2
 LTOT = L1 + LARC + XO - R  # arm front to the centre of the back
-SA, SB = L1 - 0.093, L1 + LARC + 0.045  # where the arm sweeps up into the back
+SA, SB = L1 - 0.082, L1 + LARC + 0.045  # where the arm sweeps up into the back
 BULGE = 0.0085
 
 
@@ -677,7 +677,7 @@ def seat_world(P):
     drop = 0.0075 * np.abs(u) ** 5 * np.abs(v) ** 5 * np.clip(z / 0.092, 0, 1)
     sag = 0.0024 * np.sin(u * 3.6 + 0.6) * np.clip(z / 0.092, 0, 1) * np.abs(v) ** 6 * (1 - u**4)
     bow = 0.0060 * (1 - u**2) * np.clip(v, 0, 1) ** 3
-    return np.stack([x * (1 - 0.006 * (1 - v**2)), y + 0.0610 + bow, z + 0.2985 - drop + sag], -1)
+    return np.stack([x * (1 - 0.006 * (1 - v**2)), y + 0.0610 + bow, np.minimum(z + 0.2985 - drop + sag, 0.4594)], -1)
 
 
 def back_world(P):
@@ -686,7 +686,7 @@ def back_world(P):
     u, v = x / 0.36, z / 0.233
     crown = 0.0070 * (1 - u**2) * np.clip(v, 0, 1) ** 3 + 0.0022 * np.sin(u * 5 + 1) * np.clip(v, 0, 1) ** 4 * (1 - u**4)
     lean = 0.0060 * np.abs(u) ** 4 * np.abs(v) ** 4 * np.clip(y / 0.066, 0, 1)
-    return np.stack([-x * (1 - 0.008 * (1 - v**2)), y - 0.3605 - lean, z + 0.6650 + crown], -1)
+    return np.stack([-x * (1 - 0.008 * (1 - v**2)), np.minimum(y - 0.3605 - lean, -0.2408), z + 0.6650 + crown], -1)
 
 
 BUTTONS = [(-0.21, 0.035, -0.006), (0.0, 0.035, -0.006), (0.21, 0.035, -0.006)]

@@ -33,9 +33,6 @@ const bundle = await build({
   // The alias hides which modules Babylon lists as having side effects.
   ignoreAnnotations: true,
 });
-const { materials = {} } = JSON.parse(
-  await readFile("../public/assets/manifest.json"),
-);
 const page =
   '<!doctype html><style>*{margin:0}canvas{display:block;width:960px;height:720px}</style><canvas></canvas><script type="module" src="/house.js"></script>';
 const server = createServer(async (req, res) => {
@@ -72,10 +69,7 @@ try {
     const id = basename(model),
       dir = out ?? "../design/assets/" + id;
     await mkdir(dir, { recursive: true });
-    await tab.evaluate(
-      ([f, m]) => window.show(f, m),
-      [model + ".glb", materials],
-    );
+    await tab.evaluate((f) => window.show(f), model + ".glb");
     for (const [i, view] of (views.length
       ? views
       : ["front", "three-quarter", "close-up", "lod1"]

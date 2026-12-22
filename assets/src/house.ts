@@ -2,16 +2,17 @@
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
-import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
-import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { ImportMeshAsync } from "../../src/client/scene/gltf";
 import "@babylonjs/core/Materials/Textures/Loaders/envTextureLoader";
 import "@babylonjs/core/Culling/ray";
 import { createAmbientShade } from "../../src/client/scene/ambient-shade";
 import { mergedBoxes } from "../../src/client/scene/boxes";
-import { createLighting, loadEnvironment } from "../../src/client/scene/lights";
+import type { Manifest } from "../../src/client/scene/assets";
+import { ENVIRONMENT_URL } from "../../src/client/scene/downloads";
+import { createLighting, readEnvironment } from "../../src/client/scene/lights";
 import { attachToSlot } from "../../src/client/scene/map-view";
 import { matte } from "../../src/client/scene/materials";
+import { SharedMaterials } from "../../src/client/scene/shared-materials";
 import { createStage } from "../../src/client/scene/stage";
 import type { MapDef } from "../../src/shared/maps/types";
 
@@ -20,7 +21,6 @@ declare global {
     env: { DEV: boolean };
   }
 }
-type Files = { base: string; normal?: string; orm?: string };
 const canvas = document.querySelector("canvas")!;
 const stage = createStage(canvas, "high");
 const { scene, camera } = stage;
@@ -44,7 +44,7 @@ const lighting = createLighting(
   scene,
   map,
   "high",
-  await loadEnvironment(scene),
+  await readEnvironment(scene, await (await fetch(ENVIRONMENT_URL)).blob()),
 );
 lighting.sun.setEnabled(false);
 map.boxes.forEach((b, i) => {
@@ -57,54 +57,27 @@ map.boxes.forEach((b, i) => {
   m.receiveShadows = true;
 });
 
-const shared = new Map<string, PBRMaterial>();
-function material(key: string, files: Files, like: PBRMaterial): PBRMaterial {
-  let m = shared.get(key);
-  if (m) return m;
-  const load = (file?: string, srgb = false) =>
-    file
-      ? new Texture("/assets/" + file, scene, {
-          invertY: false,
-          useSRGBBuffer: srgb,
-        })
-      : null;
-  m = new PBRMaterial("nooks/" + key, scene);
-  m.albedoTexture = load(files.base, true);
-  m.bumpTexture = load(files.normal);
-  m.metallicTexture = load(files.orm);
-  m.metallic = m.roughness = 1;
-  m.useRoughnessFromMetallicTextureAlpha = false;
-  m.useRoughnessFromMetallicTextureGreen =
-    m.useMetallnessFromMetallicTextureBlue = true;
-  m.useAmbientOcclusionFromMetallicTextureRed = true;
-  // As the importer sets them for a right-handed file with opaque materials.
-  m.transparencyMode = PBRMaterial.PBRMATERIAL_OPAQUE;
-  m.invertNormalMapX = like.invertNormalMapX;
-  m.invertNormalMapY = like.invertNormalMapY;
-  shared.set(key, m);
-  return m;
-}
+const manifest = (await (
+  await fetch("/assets/manifest.json")
+).json()) as Manifest;
+const shared = new SharedMaterials(scene, manifest.materials);
 
 let meshes: AbstractMesh[] = [];
 let lo = Vector3.Zero(),
   hi = Vector3.Zero();
-async function show(
-  file: string,
-  materials: Record<string, Files>,
-): Promise<void> {
+async function show(file: string): Promise<void> {
   meshes[0]?.dispose();
   meshes.forEach((m) => lighting.removeCaster(m));
   const bytes = new Uint8Array(
     await (await fetch("/assets/" + file)).arrayBuffer(),
   );
+  await shared.prepare(bytes);
   meshes = (await ImportMeshAsync(bytes, scene, { pluginExtension: ".glb" }))
     .meshes;
+  shared.apply(meshes);
   // The front looks at the key light, which shines towards +z.
   attachToSlot(scene, { slot: file, pos: [0, 0, 0], yaw: Math.PI }, meshes[0]!);
   for (const m of meshes) {
-    const key = m.material?.name.replace(/^nooks\//, "") ?? "";
-    if (m.material?.name.startsWith("nooks/") && materials[key])
-      m.material = material(key, materials[key]!, m.material as PBRMaterial);
     m.receiveShadows = true;
     lighting.addCaster(m);
   }

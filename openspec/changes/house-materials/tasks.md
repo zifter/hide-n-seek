@@ -3,4 +3,4 @@
 - [x] 1.3 Extend the asset check.
 - [x] 2.1 Rebuild the armchair on the shared materials within its collision boxes.
 - [x] 2.2 Build the locked door and the locked gate.
-- [ ] 3.1 Check the models in the game with the material loader, from the mouse and the cat camera.
+- [x] 3.1 Check the models in the game with the material loader, from the mouse and the cat camera.
