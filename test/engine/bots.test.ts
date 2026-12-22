@@ -1,10 +1,13 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { BOT_LEVEL, ROOM, ROUND } from "../../src/shared/constants";
 import type { Vec3 } from "../../src/shared/geom";
 import { FLAT } from "../../src/shared/maps/flat";
 import { BotDriver } from "../../src/worker/bots/driver";
-import { onScreen, Sight } from "../../src/worker/bots/perceive";
+import { MouseBrain, rng, SeekerBrain } from "../../src/worker/bots/brain";
+import { objectOnScreen, onScreen, Sight, tailInView } from "../../src/worker/bots/perceive";
+import type { Percept } from "../../src/worker/bots/types";
+import type { Body } from "../../src/shared/physics";
 import type { RoomEngine } from "../../src/worker/engine";
 import { join, newRoom, T0 } from "./helpers";
 
@@ -113,5 +116,151 @@ describe("bots in a room", () => {
     run(e, d, T0 + 2050, T0 + 6000);
     expect(e.bots().map((b) => [...b.pos])).toEqual(before);
     void ROOM;
+  });
+});
+
+describe("bots and disguises (spec bot-players)", () => {
+  const box = (p: Vec3) => ({ min: [p[0] - 0.06, p[1], p[2] - 0.06] as Vec3, max: [p[0] + 0.06, p[1] + 0.13, p[2] + 0.06] as Vec3 });
+  const thing = (id: string, pos: Vec3, wobble: number | null = null, tail: Vec3 | null = null) => ({ id, pos, box: box(pos), wobble, tail });
+  const body = (pos: Vec3): Body => ({ pos: [...pos] as Vec3, vy: 0, onGround: true });
+
+  it("a disguised mouse is observed exactly like a real object", () => {
+    const e = newRoom({ role: "mouse", bots: 1, difficulty: "hard" });
+    const me = e.player(join(e, "c1", "Me", 1, T0, { ticket: "ticket" })!)!;
+    e.advance(T0 + ROUND.hidingMs);
+    const cat = e.seeker()!;
+    cat.pos = [3.4, 0, 4.5];
+    cat.yaw = Math.PI;
+    me.pos = [3.4, 0, 2.6];
+    e.setMask(me, true, T0 + ROUND.hidingMs);
+    expect(me.mask).not.toBeNull();
+    const d = new BotDriver();
+    const seen: Percept[] = [];
+    const spy = vi.spyOn(SeekerBrain.prototype, "think").mockImplementation((p) => (seen.push(p), { vx: 0, vz: 0, jump: false, yaw: p.self.yaw + 0.05, swing: false }));
+    // One look all around the room.
+    for (let now = T0 + ROUND.hidingMs; now < T0 + ROUND.hidingMs + 6500; now += 50) d.tick(e, now);
+    spy.mockRestore();
+    expect(seen.every((p) => p.seen.length === 0)).toBe(true);
+    const objects = seen.flatMap((p) => p.objects);
+    const isMine = (o: Percept["objects"][number]) => Math.hypot(o.pos[0] - 3.4, o.pos[2] - 2.6) < 0.01;
+    expect(objects.some(isMine)).toBe(true);
+    expect(objects.some((o) => !isMine(o))).toBe(true);
+    // The same fields as the real ones, and nothing that names a player.
+    for (const o of objects) expect(Object.keys(o).sort()).toEqual(["box", "pos", "tail", "track", "wobble"]);
+    expect(JSON.stringify(seen)).not.toContain(`"${me.id}"`);
+  });
+
+  it("does not see a tail through another disguised mouse", () => {
+    const e = newRoom({ role: "mouse", bots: 2, difficulty: "hard" });
+    join(e, "c1", "Me", 1, T0, { ticket: "ticket" });
+    const now = T0 + ROUND.hidingMs;
+    e.advance(now);
+    const cat = e.seeker()!;
+    const still = vi.spyOn(MouseBrain.prototype, "think").mockImplementation((p) => ({ vx: 0, vz: 0, jump: false, yaw: p.self.yaw, swing: false }));
+    const [front, back] = e.hidersInPlay();
+    cat.pos = [8.5, 0, 3];
+    cat.yaw = Math.PI;
+    const jar = (z: number, tail: number) => ({ slot: "floor-jar", seed: 1, tail, since: now, flying: false, z });
+    back!.pos = [8.5, 0, 1];
+    back!.mask = jar(1, 0);
+    const look = (hidden: boolean) => {
+      front!.pos = hidden ? [8.5, 0, 1.5] : [13, 0, 9];
+      front!.mask = jar(1.5, Math.PI);
+      const seen: Percept[] = [];
+      const spy = vi.spyOn(SeekerBrain.prototype, "think").mockImplementation((p) => (seen.push(p), { vx: 0, vz: 0, jump: false, yaw: p.self.yaw, swing: false }));
+      const d = new BotDriver();
+      for (let t = now; t < now + 1500; t += 50) d.tick(e, t);
+      spy.mockRestore();
+      return seen.some((p) => p.objects.some((o) => o.tail && Math.abs(o.pos[2] - 1) < 0.01));
+    };
+    expect(look(false)).toBe(true);
+    expect(look(true)).toBe(false);
+    still.mockRestore();
+  });
+
+  it("sees a tail only from near, in its view, and not through the object", () => {
+    const at: Vec3 = [8, 0, 8];
+    const tail: Vec3 = [7.8, 0.03, 8];
+    const o = thing("x", at, null, tail);
+    expect(tailInView([5.5, 0, 8], Math.PI / 2, o, FLAT.boxes)).toBe(true);
+    expect(tailInView([4, 0, 8], Math.PI / 2, o, FLAT.boxes)).toBe(false);
+    expect(tailInView([5.5, 0, 8], -Math.PI / 2, o, FLAT.boxes)).toBe(false);
+    expect(tailInView([5.5, 0, 8], Math.PI / 2, thing("y", at, null, null), FLAT.boxes)).toBe(false);
+  });
+
+  it("a wobble out of view is no event; objects need the reaction time like mice", () => {
+    expect(objectOnScreen([5, 0, 8], Math.PI / 2, thing("x", [3, 0, 8], 5), FLAT.boxes, "hard")).toBe(false);
+    const s = new Sight();
+    const o = thing("x", [8, 0, 8], 5);
+    expect(s.objects(0, [o], 300, () => false)).toHaveLength(0);
+    expect(s.objects(300, [o], 300, () => false)[0]!.wobble).toBe(5);
+  });
+
+  /** The cat 1.2 m from an object that behaves as told; how many of 200 seeds swing at it. */
+  function swings(clue: (k: number) => Partial<{ wobble: number; tail: boolean; pos: Vec3 }>, ms: number): number {
+    let n = 0;
+    for (let seed = 1; seed <= 200; seed++) {
+      const brain = new SeekerBrain(FLAT, rng(seed * 7919));
+      const cat = body([5, 0, 8]);
+      for (let k = 0; k * 50 < ms; k++) {
+        const pos: Vec3 = clue(k).pos ?? [6.2, 0, 8];
+        const i = brain.think({ phase: "seeking", now: T0 + k * 50, self: { pos: cat.pos, yaw: Math.PI / 2, onGround: true }, seen: [], objects: [{ box: box(pos), track: 1, wobble: null, tail: false, ...clue(k), pos }], mask: { on: false, ready: false }, miceLeft: 1, difficulty: "normal" }, cat);
+        if (i.swing) {
+          n++;
+          break;
+        }
+      }
+    }
+    return n;
+  }
+
+  it("the cat leaves an object alone that shows nothing", () => {
+    expect(swings(() => ({}), 10_000)).toBe(0);
+  });
+  it("one wobble is one chance, however many ticks it lasts", () => {
+    const one = swings((k) => (k >= 10 && k < 14 ? { wobble: 3 } : {}), 2000);
+    const chance = BOT_LEVEL.normal.wobbleNotice * (1 - 1.2 / BOT_LEVEL.normal.viewRange);
+    expect(one / 200).toBeGreaterThan(chance * 0.6);
+    expect(one / 200).toBeLessThan(chance * 1.4);
+  });
+  it("a tail is noticed sooner or later, an object that moves at once", () => {
+    const tail = swings(() => ({ tail: true }), 3000);
+    expect(tail).toBeGreaterThan(40);
+    expect(tail).toBeLessThan(130);
+    expect(swings((k) => ({ pos: [6.2, 0, k < 10 ? 8 : 8.1] }), 2000)).toBe(200);
+  });
+  it("swings once at an object that is only an object, then leaves it", () => {
+    const brain = new SeekerBrain(FLAT, rng(5));
+    const cat = body([5, 0, 8]);
+    let n = 0;
+    for (let k = 0; k < 200; k++) {
+      const pos: Vec3 = [6.2, 0, k < 10 ? 8 : 8.1];
+      if (brain.think({ phase: "seeking", now: T0 + k * 50, self: { pos: cat.pos, yaw: Math.PI / 2, onGround: true }, seen: [], objects: [{ pos, box: box(pos), track: 1, wobble: null, tail: false }], mask: { on: false, ready: false }, miceLeft: 1, difficulty: "normal" }, cat).swing) n++;
+    }
+    expect(n).toBe(1);
+  });
+
+  it("mouse bots use the disguise while seeking, hold still in it, and break no rule", () => {
+    const e = newRoom({ role: "seeker", bots: 7, difficulty: "normal" });
+    join(e, "c1", "Me", 1, T0, { ticket: "ticket" });
+    const d = new BotDriver();
+    let refused = 0;
+    let moved = 0;
+    const used = new Set<string>();
+    const move = e.move.bind(e);
+    e.move = (p, pos, yaw, air, now) => {
+      const before = [...p.pos];
+      move(p, pos, yaw, air, now);
+      if (p.bot && pos.some((v, i) => Math.abs(v - before[i]!) > 1e-6)) {
+        if (p.pos.every((v, i) => v === before[i])) refused++;
+        if (p.mask) moved++;
+      }
+    };
+    run(e, d, T0, T0 + ROUND.hidingMs - 50, () => void e.bots().forEach((b) => b.mask && used.add(b.id)));
+    expect(used.size).toBe(0);
+    run(e, d, T0 + ROUND.hidingMs, T0 + ROUND.hidingMs + 60_000, () => void e.bots().forEach((b) => b.mask && used.add(b.id)));
+    expect(used.size).toBeGreaterThanOrEqual(2);
+    expect(refused).toBe(0);
+    expect(moved).toBe(0);
   });
 });

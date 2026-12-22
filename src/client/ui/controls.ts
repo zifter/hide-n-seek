@@ -20,7 +20,7 @@ const JUMP: Control = { key: "key.space", icon: "jump", label: "rules.jump" };
 
 const CONTROLS: Record<ControlRole, Control[]> = {
   seeker: [MOVE, LOOK, { key: "key.lmb", icon: "net", label: "rules.net" }, JUMP],
-  hider: [MOVE, LOOK, JUMP],
+  hider: [MOVE, LOOK, JUMP, { key: "Q", icon: "mask", label: "reveal.maskKey" }],
   ghost: [{ ...MOVE, label: "rules.fly" }, LOOK, { key: "key.space", icon: "up", label: "rules.up" }, { key: "Shift", icon: "down", label: "rules.down" }],
 };
 

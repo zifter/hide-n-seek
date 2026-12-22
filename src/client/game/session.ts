@@ -1,10 +1,14 @@
 // One room on the client (rebuild-on-babylon 5.3, 5.4; spec realtime-sync): the socket, the local
 // player predicted with the shared `step()`, remote players interpolated from snapshots, the HUD and
 // moments in a round, and the lobby and results screens between rounds. Caught mice fly as ghosts.
+import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Matrix, Vector3 } from "@babylonjs/core/Maths/math.vector";
-import { MOVE, NET, PALETTE } from "../../shared/constants";
-import type { Vec3 } from "../../shared/geom";
-import type { ClientMsg, JoinError, PlayerView, Role, RoomView, ServerMsg } from "../../shared/protocol";
+import { BODY, MOVE, NET, PALETTE } from "../../shared/constants";
+import { disguisedCollision, nearestSource, type PropBody } from "../../shared/disguise";
+import type { Collision, Vec3 } from "../../shared/geom";
+import { lineOfSight } from "../../shared/los";
+import { bodyBlocked } from "../../shared/physics";
+import type { ClientMsg, JoinError, MaskError, MaskState, PlayerView, Role, RoomView, ServerMsg } from "../../shared/protocol";
 import { emptyInput, LOCK_KEPT_MS, type InputSource, type MouseLook } from "../input/input";
 import type { TouchInput } from "../input/touch";
 import { ServerClock } from "../net/clock";
@@ -12,6 +16,7 @@ import { RoomSocket, type ConnState, type JoinInfo } from "../net/socket";
 import { createAvatar, hexColor, type Avatar } from "../scene/avatar";
 import { CATCH_CLIP_MS } from "../scene/characters";
 import { placeCamera } from "../scene/camera";
+import { DisguiseView } from "../scene/disguise";
 import { createEffects, type Effects } from "../scene/effects";
 import { createFirstPersonNet, type FirstPersonNet } from "../scene/fp-net";
 import type { Stage } from "../scene/stage";
@@ -20,7 +25,7 @@ import { h } from "../ui/dom";
 import type { Cue, CueAt } from "../ui/feedback";
 import { Hud } from "../ui/hud/hud";
 import { Moments } from "../ui/hud/moments";
-import { hudView } from "../ui/hud/view";
+import { hudView, maskGauge, type MaskHud } from "../ui/hud/view";
 import { t, tNotice } from "../ui/i18n";
 import { displayName, renderConn } from "../ui/panels";
 import { renderLobby } from "../ui/screens/lobby";
@@ -65,6 +70,8 @@ export interface SessionContext {
 
 interface Remote {
   avatar: Avatar;
+  /** Its disguise (mice). */
+  disguise: DisguiseView | null;
   track: Track;
   kind: "mouse" | "cat";
   label: HTMLElement | null;
@@ -73,6 +80,14 @@ interface Remote {
 }
 
 const FEED_MS = 4000;
+/** How much of a disguised friend's own body shows around the object. */
+const OUTLINE = 0.22;
+/** How long a refused disguise says why, ms. */
+const MASK_ERROR_MS = 1600;
+/** How often the object nearby is looked up for the prompt, ms. */
+const MASK_LOOK_MS = 150;
+/** Set once this device has used the disguise: the prompt then gets short. */
+const MASK_USED_KEY = "nooks:mask-used";
 
 export class GameSession {
   readonly socket: RoomSocket;
@@ -84,6 +99,14 @@ export class GameSession {
   private poseKnown = false;
   private pendingPose: { pos: Vec3; yaw?: number } | null = null;
   private myAvatar: Avatar | null = null;
+  private myDisguise: DisguiseView | null = null;
+  /** My disguise and charges, from the server (a mouse in play). */
+  private mask: MaskState | null = null;
+  /** A change asked for and not answered yet, by server time; the object it should give. */
+  private maskAsked: { at: number; slot: string | null } | null = null;
+  private maskNext: { at: number; next: MaskHud["next"] } | null = null;
+  private maskError: { code: MaskError; until: number } | null = null;
+  private maskUsed = remembered(MASK_USED_KEY);
   private fpNet: FirstPersonNet | null = null;
   private remotes = new Map<string, Remote>();
   private readonly sounds: RoundSounds;
@@ -200,14 +223,17 @@ export class GameSession {
       case "welcome": {
         this.me = m.you;
         this.clock.sample(m.now);
-        // A solo start sends the start position before the welcome: entering the round must not drop it.
+        // A solo start sends the start position and the mask before the welcome: entering the round must
+        // not drop them.
         const start = this.pendingPose;
+        const mask = this.mask;
         this.applyRoom(m.room);
         if (start && !this.poseKnown) {
           this.pendingPose = start;
+          this.mask = mask;
           this.applyPose();
         }
-        for (const s of m.states) this.remote(s.id)?.track.reset(m.now, s.pos, s.yaw);
+        for (const s of m.states) this.remote(s.id)?.track.reset(m.now, s.pos, s.yaw, s.prop ?? null);
         return;
       }
       case "room":
@@ -218,7 +244,7 @@ export class GameSession {
         return;
       case "snap": {
         this.clock.sample(m.now);
-        for (const s of m.states) this.remote(s.id)?.track.push(m.now, s.pos, s.yaw, s.air);
+        for (const s of m.states) this.remote(s.id)?.track.push(m.now, s.pos, s.yaw, s.air, s.prop ?? null);
         return;
       }
       case "swing": {
@@ -245,6 +271,16 @@ export class GameSession {
       case "correct":
         this.pendingPose = { pos: m.pos, ...(m.yaw !== undefined ? { yaw: m.yaw } : {}) };
         this.applyPose();
+        return;
+      case "mask":
+        this.mask = m.mask;
+        this.maskAsked = null;
+        this.maskNext = null;
+        if (m.error) this.maskError = { code: m.error, until: performance.now() + MASK_ERROR_MS };
+        else if (m.mask.prop && !this.maskUsed) {
+          this.maskUsed = true;
+          remember(MASK_USED_KEY);
+        }
         return;
       case "resync":
         this.forceUpload = true;
@@ -417,6 +453,8 @@ export class GameSession {
     this.poseKnown = false;
     this.ctx.input.reset();
     this.ctx.touchControls?.newRound();
+    this.maskAsked = this.maskNext = this.maskError = null;
+    void this.ctx.world.props.preload();
     if (role !== "seeker" && role !== "hider") return;
     const first = firstReveal(this.code, this.room!.round);
     if (first) this.newcomer = startRound();
@@ -428,10 +466,8 @@ export class GameSession {
   private setLocalRole(role: Role): void {
     const map = this.ctx.world.map;
     const lr: LocalRole | null = role === "seeker" ? "cat" : role === "hider" ? "mouse" : role === "ghost" ? "ghost" : null;
-    this.myAvatar?.dispose();
-    this.myAvatar = null;
-    this.fpNet?.dispose();
-    this.fpNet = null;
+    this.dropMyBody();
+    if (role !== "hider") this.mask = null;
     this.ctx.input.reset();
     if (!lr) {
       this.local = null;
@@ -447,10 +483,29 @@ export class GameSession {
       if (lr === "ghost") this.local.teleport([from[0], from[1] + 0.4, from[2]]);
     }
     const color = this.myView()?.color ?? 0;
-    if (lr === "mouse") this.myAvatar = createAvatar(this.ctx.stage.scene, "mouse", paletteOf(color), this.ctx.world.lighting, "me");
+    if (lr === "mouse") {
+      this.myAvatar = createAvatar(this.ctx.stage.scene, "mouse", paletteOf(color), this.ctx.world.lighting, "me");
+      this.myDisguise = this.disguiseOf(this.myAvatar);
+    }
     if (lr === "cat") this.fpNet = createFirstPersonNet(this.ctx.stage.scene, this.ctx.stage.camera);
     this.forceUpload = true;
     this.lastRole = role;
+  }
+
+  private dropMyBody(): void {
+    this.myDisguise?.dispose();
+    this.myDisguise = null;
+    this.myAvatar?.dispose();
+    this.myAvatar = null;
+    this.fpNet?.dispose();
+    this.fpNet = null;
+  }
+
+  private disguiseOf(avatar: Avatar): DisguiseView {
+    return new DisguiseView(this.ctx.world.props, avatar, (pos) => {
+      this.effects.poof(pos, MASK_SPARKS);
+      this.sounds.at("mask", pos);
+    });
   }
 
   private remote(id: string): Remote | null {
@@ -464,7 +519,8 @@ export class GameSession {
       r = undefined;
     }
     if (!r) {
-      r = { avatar: createAvatar(this.ctx.stage.scene, kind, paletteOf(p.color), this.ctx.world.lighting, `p-${id}`), track: new Track(), kind, label: null, pendingSwing: null };
+      const avatar = createAvatar(this.ctx.stage.scene, kind, paletteOf(p.color), this.ctx.world.lighting, `p-${id}`);
+      r = { avatar, disguise: kind === "mouse" ? this.disguiseOf(avatar) : null, track: new Track(), kind, label: null, pendingSwing: null };
       r.avatar.setGhost(p.role === "ghost");
       this.remotes.set(id, r);
     }
@@ -474,6 +530,7 @@ export class GameSession {
   private dropRemote(id: string): void {
     const r = this.remotes.get(id);
     if (!r) return;
+    r.disguise?.dispose();
     r.avatar.dispose();
     r.label?.remove();
     this.remotes.delete(id);
@@ -482,11 +539,9 @@ export class GameSession {
 
   private clearWorld(): void {
     for (const id of [...this.remotes.keys()]) this.dropRemote(id);
-    this.myAvatar?.dispose();
-    this.myAvatar = null;
-    this.fpNet?.dispose();
-    this.fpNet = null;
+    this.dropMyBody();
     this.local = null;
+    this.mask = null;
     this.poseKnown = false;
     this.pendingPose = null;
     this.lastRole = "none";
@@ -560,8 +615,13 @@ export class GameSession {
     }
     const local = this.local;
     if (local && this.poseKnown) {
-      local.update(dt, input, map);
       const role = this.myRole();
+      if (input.mask && role === "hider") this.askMask(local, now);
+      // Slow from the moment the change is asked for: the server counts the disguised speed as soon
+      // as it accepts, and on the way back until it has let go.
+      const slot = role === "hider" ? (this.mask?.prop?.slot ?? this.maskAsked?.slot ?? null) : null;
+      local.disguised = slot !== null;
+      local.update(dt, input, slot === null ? map : this.disguisedMap(slot));
       if (input.action && role === "seeker" && room.phase === "seeking" && now >= this.nextSwingAt) {
         this.send({ t: "swing", yaw: local.yaw });
         this.fpNet?.swing();
@@ -571,9 +631,10 @@ export class GameSession {
       this.fpNet?.update(dt);
       const p = local.drawPos();
       this.myAvatar?.setPose(p, local.yaw, local.speed, !local.body.onGround);
+      this.myDisguise?.update({ prop: this.mask?.prop ?? null, pos: p, now, visible: true, outline: 0 });
       placeCamera(stage.camera, local.role, p, local.yaw, local.pitch, map.boxes);
       this.listen();
-      if (local.role !== "ghost") this.sounds.body(this.me, local.role, p, local.speed, !local.body.onGround, true);
+      if (local.role !== "ghost") this.sounds.body(this.me, local.role, p, local.disguised ? 0 : local.speed, !local.body.onGround, true);
       this.upload(local, now);
     } else if (!local) {
       // Watching: follow the cat from above its shoulder.
@@ -583,6 +644,8 @@ export class GameSession {
       this.listen();
     }
     const ghostView = this.myRole() === "ghost";
+    const hiderView = this.myRole() === "hider";
+    const eye = stage.camera.position;
     const shown = now - INTERP_DELAY_MS;
     for (const [id, r] of this.remotes) {
       if (r.pendingSwing !== null) {
@@ -602,13 +665,22 @@ export class GameSession {
       if (pose && visible) {
         r.avatar.setPose(pose.pos, pose.yaw, pose.speed, pose.air);
         // Ghosts float: only bodies in play have feet.
-        if (room.players.find((p) => p.id === id)?.role !== "ghost") this.sounds.body(id, r.kind, pose.pos, pose.speed, pose.air);
+        // An object slides without a sound.
+        if (room.players.find((p) => p.id === id)?.role !== "ghost") this.sounds.body(id, r.kind, pose.pos, pose.prop ? 0 : pose.speed, pose.air);
       } else this.sounds.forget(id);
-      this.placeLabel(id, r, ghostView && visible && pose ? pose.pos : null);
+      r.disguise?.update({ prop: pose?.prop ?? null, pos: pose?.pos ?? [0, 0, 0], now, visible, outline: ghostView || hiderView ? OUTLINE : 0 });
+      // Mice know a disguised friend by name, but not through walls.
+      const friend = hiderView && visible && !!pose?.prop && lineOfSight([eye.x, eye.y, eye.z], [pose.pos[0], pose.pos[1] + 0.3, pose.pos[2]], map.boxes);
+      this.placeLabel(id, r, pose && visible && (ghostView || friend) ? pose.pos : null);
     }
     const secondsLeft = room.deadline ? this.clock.secondsTo(room.deadline) : 0;
     this.sounds.countdown(room.phase, this.myRole(), secondsLeft);
     const tnow = performance.now();
+    const mask = this.maskHud(now, tnow);
+    if (mask) {
+      const g = maskGauge(mask, now);
+      this.ctx.touchControls?.setMask(mask.disguised, 1 - g.ring, g.ready, g.left);
+    }
     this.feed = this.feed.filter((f) => f.until > tnow);
     this.hud.update(
       hudView({
@@ -622,8 +694,56 @@ export class GameSession {
         portrait: this.ctx.touch && innerHeight > innerWidth,
         mouseLook: this.ctx.mouseLook(),
         newcomer: this.newcomer,
+        mask,
       }),
     );
+  }
+
+  // ---- Disguise (spec hider-disguise) ----------------------------------------------------------
+
+  /** Asks the server to turn me into the object nearby, or back. It decides; this only asks what could work, once. */
+  private askMask(local: LocalPlayer, now: number): void {
+    if (!this.mask || (this.maskAsked && now - this.maskAsked.at < 1000)) return;
+    const on = !this.mask.prop;
+    const next = on ? this.nearby(local.body.pos) : null;
+    const no: MaskError | null = !on ? null : next === "nothingNear" ? next : this.mask.charges < 1 ? "noCharge" : next === "noRoom" ? next : null;
+    if (no) {
+      this.maskError = { code: no, until: performance.now() + MASK_ERROR_MS };
+      return;
+    }
+    // The server judges by where it last saw me.
+    this.forceUpload = true;
+    this.upload(local, now);
+    this.maskAsked = { at: now, slot: on ? (nearestSource(this.ctx.world.map, local.body.pos)?.placement.slot ?? null) : null };
+    this.send({ t: "mask", on });
+  }
+
+  private others(): PropBody[] {
+    const out: PropBody[] = [];
+    for (const r of this.remotes.values()) {
+      const s = r.track.latest();
+      if (s?.prop) out.push({ slot: s.prop.slot, pos: s.pos });
+    }
+    return out;
+  }
+
+  private disguisedMap(slot: string): Collision {
+    return disguisedCollision(this.ctx.world.map, slot, this.others());
+  }
+
+  /** What a disguise at `pos` would give. */
+  private nearby(pos: Vec3): MaskHud["next"] {
+    const s = nearestSource(this.ctx.world.map, pos);
+    if (!s) return "nothingNear";
+    return bodyBlocked(this.disguisedMap(s.placement.slot).boxes, pos, BODY.mouse) ? "noRoom" : s.kind;
+  }
+
+  private maskHud(now: number, tnow: number): MaskHud | null {
+    if (!this.mask || !this.local || this.myRole() !== "hider") return null;
+    if (!this.maskNext || tnow - this.maskNext.at > MASK_LOOK_MS) this.maskNext = { at: tnow, next: this.nearby(this.local.body.pos) };
+    if (this.maskError && tnow > this.maskError.until) this.maskError = null;
+    // Up to the server's word a disguise that has run out still counts as one.
+    return { charges: this.mask.charges, nextAt: this.mask.nextAt, disguised: this.mask.prop !== null, since: this.mask.since, next: this.maskNext.next, error: this.maskError?.code ?? null, first: !this.maskUsed };
   }
 
   /** The player hears from where the camera is. */
@@ -676,6 +796,25 @@ export function endCue(room: RoomView, me: string): "win" | "lose" | null {
   if (!r || !mine || (r.outcome !== "seeker" && r.outcome !== "hiders")) return null;
   const won = mine.role === "seeker" ? r.outcome === "seeker" : r.outcome === "hiders" && mine.caughtAt === null && !mine.forfeited;
   return won ? "win" : "lose";
+}
+
+/** The sparks of a change of shape: warm paper, not a player's colour. */
+const MASK_SPARKS = new Color3(0.9, 0.62, 0.2);
+
+function remembered(key: string): boolean {
+  try {
+    return localStorage.getItem(key) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function remember(key: string): void {
+  try {
+    localStorage.setItem(key, "1");
+  } catch {
+    // No storage: the longer prompt shows again next time.
+  }
 }
 
 function paletteOf(color: number): number {

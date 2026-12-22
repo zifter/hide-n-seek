@@ -15,7 +15,7 @@ import { join, T0 } from "./helpers";
 
 const spot = (id: string) => FLAT.hidingSpots.find((s) => s.id === id)!;
 const free: SpotClaims = { claim: () => undefined, takenBy: () => null };
-const percept = (now: number, body: Body, yaw: number, seen: Observation[], difficulty: Difficulty = "normal"): Percept => ({ phase: "seeking", now, self: { pos: body.pos, yaw, onGround: body.onGround }, seen, miceLeft: 3, difficulty });
+const percept = (now: number, body: Body, yaw: number, seen: Observation[], difficulty: Difficulty = "normal"): Percept => ({ phase: "seeking", now, self: { pos: body.pos, yaw, onGround: body.onGround }, seen, objects: [], mask: { on: false, ready: false }, miceLeft: 3, difficulty });
 const at = (pos: Vec3): Body => ({ pos: [...pos] as Vec3, vy: 0, onGround: true });
 
 /** The longest the cat stayed within 0.5 m of a place, s. */

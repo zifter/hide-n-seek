@@ -7,6 +7,7 @@ import { Scene } from "@babylonjs/core/scene";
 import { FLAT } from "../../src/shared/maps/flat";
 import type { ClientMsg, ServerMsg } from "../../src/shared/protocol";
 import { GameSession, type SessionContext } from "../../src/client/game/session";
+import { createPropModels } from "../../src/client/scene/disguise";
 import { emptyInput } from "../../src/client/input/input";
 import type { RoomEngine } from "../../src/worker/engine";
 
@@ -50,7 +51,7 @@ export function startSession(over: Partial<SessionContext> = {}): Harness {
   const nothing: object = new Proxy({}, { get: () => () => undefined });
   const ctx: SessionContext = {
     stage: { scene, camera, engine: scene.getEngine() } as unknown as SessionContext["stage"],
-    world: { map: FLAT, lighting: nothing } as unknown as SessionContext["world"],
+    world: { map: FLAT, lighting: nothing, props: createPropModels(scene, FLAT, { assets: {} }) } as unknown as SessionContext["world"],
     root,
     input: { read: () => emptyInput(), reset: () => undefined, dispose: () => undefined } as unknown as SessionContext["input"],
     mouseLook: () => "locked",

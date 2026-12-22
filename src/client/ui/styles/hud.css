@@ -31,10 +31,14 @@
 .hud-coins { display: inline-flex; align-items: center; gap: 6px; font: 600 var(--fs-17) / 1 var(--font); }
 .hud-coins svg.i { width: 20px; height: 20px; color: var(--cheese); vertical-align: 0; }
 
-/* The action prompt: one plate above the tiles */
-.hud-hint { position: absolute; left: max(var(--edge), var(--safe-l)); bottom: 150px; display: inline-flex; align-items: center; gap: var(--s2); min-height: 40px; padding: 8px var(--s4) 8px var(--s2); background: var(--plate); border: 1px solid var(--line); border-radius: var(--r); font: 500 var(--fs-15) / 1.4 var(--font); text-shadow: none; max-width: min(760px, 80vw); }
+/* The action prompt and the controls: plates above the tiles */
+.hud-hints { position: absolute; left: max(var(--edge), var(--safe-l)); bottom: 150px; display: flex; flex-direction: column; align-items: flex-start; gap: var(--s2); }
+.hud-hint { display: inline-flex; align-items: center; gap: var(--s2); min-height: 40px; padding: 8px var(--s4) 8px var(--s2); background: var(--plate); border: 1px solid var(--line); border-radius: var(--r); font: 500 var(--fs-15) / 1.4 var(--font); text-shadow: none; max-width: min(880px, 80vw); }
 .hud-hint .key { color: var(--paper); }
 .hud-hint > span { min-width: 0; }
+.hud-prompt[data-tone="accent"] { border-color: rgba(242, 181, 58, 0.75); color: var(--paper); }
+.hud-prompt[data-tone="accent"] .key { color: var(--ink-900); background: var(--cheese); border-color: var(--cheese); }
+.hud-prompt[data-tone="off"] { color: var(--paper-2); }
 .hud-hint:not(:has(.key:not([hidden]))) { padding-left: var(--s4); }
 
 /* Bottom left: action tiles */
@@ -43,12 +47,13 @@
 .act-tile { position: relative; width: 64px; height: 64px; border-radius: var(--r); background: var(--glass); border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; overflow: hidden; }
 .act-tile svg.i { width: 30px; height: 30px; position: relative; }
 .act-key { position: absolute; left: 5px; top: 5px; min-width: 18px; height: 18px; padding: 0 4px; font-size: 10px; border-color: var(--line); color: var(--paper-2); z-index: 1; }
-.act-cool { position: absolute; left: 0; right: 0; top: 0; height: calc(100% - var(--ring, 100%)); background: rgba(23, 19, 15, 0.55); }
+.act-cool { position: absolute; left: 0; right: 0; top: 0; height: var(--ring, 0%); background: rgba(23, 19, 15, 0.55); }
 .act-badge { position: absolute; right: 6px; bottom: 4px; font: 600 14px / 1 var(--font); color: var(--cheese); }
 .act-label { font: 500 var(--fs-13) / 1 var(--font); color: var(--paper-2); max-width: 76px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .act[data-state="ready"].tone-accent .act-tile { border-color: rgba(242, 181, 58, 0.75); box-shadow: inset 0 0 0 1px rgba(242, 181, 58, 0.75); }
 .act[data-state="on"] .act-tile { background: var(--cheese); color: var(--ink-900); border-color: var(--cheese); }
 .act[data-state="on"] .act-key { color: rgba(23, 19, 15, 0.7); border-color: rgba(23, 19, 15, 0.35); }
+.act[data-state="on"] .act-badge { color: var(--ink-900); }
 .act[data-state="off"] .act-tile { color: var(--paper-3); }
 .act[data-state="off"] .act-badge { color: var(--paper-3); }
 
@@ -57,6 +62,8 @@
 .backstage-title { font: 600 var(--fs-28) / 1.2 var(--font); }
 .backstage-secs { font: 600 clamp(72px, 16vw, 140px) / 1 var(--font); letter-spacing: -0.03em; }
 .backstage-hint { color: var(--paper-2); font-size: var(--fs-15); text-align: center; padding: 0 var(--s5); }
+.backstage-tip { display: flex; align-items: center; gap: var(--s2); margin-top: var(--s4); max-width: min(520px, calc(100% - 48px)); font-size: var(--fs-15); line-height: 1.4; }
+.backstage-tip svg.i { flex: none; width: 24px; height: 24px; color: var(--cheese); }
 .hud-spectator { position: absolute; left: 50%; bottom: max(var(--s5), var(--safe-b)); transform: translateX(-50%); padding: var(--s3) var(--s5); font-size: var(--fs-15); text-shadow: none; max-width: 90vw; }
 .hud-center { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); padding: var(--s3) var(--s5); font: 500 var(--fs-17) / 1.2 var(--font); text-shadow: none; }
 .hud-rotate { position: absolute; inset: 0; z-index: 3; background: var(--ink-900); display: flex; flex-direction: column; gap: var(--s4); align-items: center; justify-content: center; font: 500 var(--fs-17) / 1.3 var(--font); text-align: center; padding: var(--s5); text-shadow: none; }
@@ -75,10 +82,11 @@
 .tbtn { position: absolute; width: 64px; height: 64px; min-height: 0; padding: 0; border-radius: 10px; background: var(--glass); border: 1px solid var(--line); color: var(--paper); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; touch-action: none; }
 .tbtn svg.i { width: 26px; height: 26px; vertical-align: 0; }
 .tbtn .tlabel { font: 500 10px / 1 var(--font); color: var(--paper-2); max-width: 60px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tbtn:hover:not(:disabled) { background: var(--glass); }
+/* Colour only: a hover that sticks after a tap must not wipe the recharge shade. */
+.tbtn:hover:not(:disabled) { background-color: var(--glass); }
 .tbtn.pressed { transform: scale(0.95); background: var(--ink-600); }
 .tbtn.disabled { color: var(--paper-3); }
-.tbtn.active { background: var(--cheese); border-color: var(--cheese); color: var(--ink-900); }
+.tbtn.active, .tbtn.active:hover:not(:disabled) { background-color: var(--cheese); border-color: var(--cheese); color: var(--ink-900); }
 .tbtn.active .tlabel { color: var(--ink-900); }
 /* Recharge: the tile darkens from the top and clears as the action gets ready. */
 .tbtn-net, .tbtn-transform, .tbtn-cheese { background-image: linear-gradient(rgba(23, 19, 15, 0.55), rgba(23, 19, 15, 0.55)); background-repeat: no-repeat; background-size: 100% calc((1 - var(--progress, 1)) * 100%); }
@@ -101,7 +109,8 @@
 .room:has(.touch:not([hidden])) .hud-tr { right: max(76px, calc(var(--safe-r) + 64px)); top: max(var(--s4), calc(var(--safe-t) + 12px)); }
 /* Touch: the prompt lives in the band between the stick and the action cluster (both 12 px clear),
    centred there, and wraps to two lines rather than reaching a control. */
-.room:has(.touch:not([hidden])) .hud-hint { left: calc(max(36px, calc(var(--safe-l) + 24px)) + 132px); right: calc(max(108px, calc(var(--safe-r) + 104px)) + 76px); bottom: max(var(--s4), calc(var(--safe-b) + 14px)); width: fit-content; max-width: none; margin: 0 auto; height: auto; min-height: 36px; padding: 6px var(--s3); font-size: var(--fs-13); line-height: 1.3; }
+.room:has(.touch:not([hidden])) .hud-hints { align-items: center; left: calc(max(36px, calc(var(--safe-l) + 24px)) + 132px); right: calc(max(108px, calc(var(--safe-r) + 104px)) + 76px); bottom: max(var(--s4), calc(var(--safe-b) + 14px)); }
+.room:has(.touch:not([hidden])) .hud-hint { max-width: 100%; min-height: 36px; padding: 6px var(--s3); font-size: var(--fs-13); line-height: 1.3; }
 .room:has(.touch:not([hidden])) .hud-hint > span { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 @media (max-height: 500px) {
   .hud-tl { top: max(10px, var(--safe-t)); left: max(var(--s4), calc(var(--safe-l) + 8px)); gap: 6px; }

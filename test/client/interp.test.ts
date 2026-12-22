@@ -20,6 +20,16 @@ describe("remote interpolation", () => {
     expect(tr.stale(100 + 120 + 300)).toBe(true);
   });
 
+  it("shows a disguise on the delayed clock, where the body is drawn", () => {
+    const tr = new Track();
+    const prop = { slot: "floor-mug", seed: 1, tail: 0 };
+    tr.push(0, [0, 0, 0], 0, false);
+    tr.push(100, [0, 0, 0], 0, false, prop);
+    expect(tr.at(99)!.prop).toBeNull();
+    expect(tr.at(100)!.prop).toEqual(prop);
+    expect(tr.latest()!.prop).toEqual(prop);
+  });
+
   it("turns the short way round", () => {
     const tr = new Track();
     tr.push(0, [0, 0, 0], 3.0, false);

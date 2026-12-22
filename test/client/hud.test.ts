@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { RoomView } from "../../src/shared/protocol";
-import { hudView } from "../../src/client/ui/hud/view";
+import { hudView, type MaskHud } from "../../src/client/ui/hud/view";
 
 const room = (phase: RoomView["phase"]): RoomView => ({
   code: "ABCD",
@@ -49,5 +49,37 @@ describe("HUD view", () => {
   it("hides between rounds and asks phones to turn sideways", () => {
     expect(hudView({ ...base, room: room("results"), role: "none" }).visible).toBe(false);
     expect(hudView({ ...base, room: room("seeking"), role: "hider", touch: true, portrait: true }).rotate).toBe(true);
+  });
+
+  describe("the disguise (spec hider-disguise, game-ui mouse HUD)", () => {
+    const mask = { charges: 1, nextAt: null, disguised: false, since: 0, next: "mug" as const, error: null, first: false };
+    const view = (m: Partial<MaskHud>, over: { now?: number; touch?: boolean } = {}) => hudView({ ...base, room: room("seeking"), role: "hider", mask: { ...mask, ...m }, ...over });
+    it("names the object it would become, and says what it is for until it was used once", () => {
+      expect(view({}).prompt).toEqual({ text: "Q Become a mug", tone: "accent", touch: false });
+      expect(view({ first: true }).prompt!.text).toMatch(/^Q Become a mug: /);
+      expect(view({}).actions[0]).toMatchObject({ id: "mask", key: "Q", disabled: false, ring: 0 });
+    });
+    it("is off with a reason when nothing is near or there is no room", () => {
+      expect(view({ next: "nothingNear" }).prompt).toMatchObject({ text: "Nothing to become here", tone: "off" });
+      expect(view({ next: "nothingNear" }).actions[0]!.disabled).toBe(true);
+      expect(view({ next: "noRoom" }).prompt!.text).toBe("Not enough room");
+    });
+    it("counts down to the next charge", () => {
+      const v = view({ charges: 0, nextAt: 31_000 }, { now: 1000 });
+      expect(v.actions[0]).toMatchObject({ disabled: true, badge: "30", ring: 0.5 });
+      expect(v.prompt).toBeNull();
+      expect(view({ charges: 0, nextAt: 31_000, error: "noCharge" }).prompt!.text).toBe("The mask isn’t ready");
+    });
+    it("drains while disguised, offers the way back, and warns before it ends", () => {
+      const v = view({ charges: 0, disguised: true, since: 0, nextAt: 60_000 }, { now: 22_500 });
+      expect(v.actions[0]).toMatchObject({ icon: "mouse", active: true, disabled: false, ring: 0.5, badge: "23" });
+      expect(v.prompt!.text).toBe("Q Be a mouse again");
+      expect(view({ charges: 0, disguised: true, since: 0 }, { now: 40_000 }).prompt!.text).toBe("The mask comes off in 5");
+    });
+    it("has no tile on touch (the button is there), and nothing for the cat", () => {
+      expect(view({}, { touch: true }).actions).toHaveLength(0);
+      expect(view({}, { touch: true }).prompt!.touch).toBe(true);
+      expect(hudView({ ...base, room: room("seeking"), role: "seeker", mask }).prompt).toBeNull();
+    });
   });
 });
