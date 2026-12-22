@@ -15,13 +15,14 @@ import { ServerClock } from "../net/clock";
 import { RoomSocket, type ConnState, type JoinInfo } from "../net/socket";
 import { createAvatar, hexColor, type Avatar } from "../scene/avatar";
 import { CATCH_CLIP_MS } from "../scene/characters";
-import { placeCamera } from "../scene/camera";
+import { CameraRig } from "../scene/camera";
 import { DisguiseView } from "../scene/disguise";
 import { createEffects, type Effects } from "../scene/effects";
 import { createFirstPersonNet, type FirstPersonNet } from "../scene/fp-net";
 import type { Stage } from "../scene/stage";
 import type { World } from "../scene/world";
 import { h } from "../ui/dom";
+import { reducedMotion } from "../ui/motion";
 import type { Cue, CueAt } from "../ui/feedback";
 import { Hud } from "../ui/hud/hud";
 import { Moments } from "../ui/hud/moments";
@@ -107,6 +108,7 @@ export class GameSession {
   private maskNext: { at: number; next: MaskHud["next"] } | null = null;
   private maskError: { code: MaskError; until: number } | null = null;
   private maskUsed = remembered(MASK_USED_KEY);
+  private readonly rig = new CameraRig();
   private fpNet: FirstPersonNet | null = null;
   private remotes = new Map<string, Remote>();
   private readonly sounds: RoundSounds;
@@ -258,6 +260,7 @@ export class GameSession {
         if (m.by === this.me) {
           this.nextSwingAt = this.clock.now() + NET.swingMs;
           this.moments.hit();
+          this.fpNet?.hit();
         }
         this.catchEffects(m.ids, m.pos);
         // A caught mouse leaves the living players' view at once; ghosts see it react.
@@ -318,6 +321,7 @@ export class GameSession {
   private applyPose(): void {
     if (!this.local || !this.pendingPose) return;
     this.local.teleport(this.pendingPose.pos, this.pendingPose.yaw);
+    this.rig.reset();
     this.lastSent = { at: 0, pos: [...this.pendingPose.pos] as Vec3, yaw: this.pendingPose.yaw ?? this.local.yaw };
     this.pendingPose = null;
     this.poseKnown = true;
@@ -631,8 +635,11 @@ export class GameSession {
       this.fpNet?.update(dt);
       const p = local.drawPos();
       this.myAvatar?.setPose(p, local.yaw, local.speed, !local.body.onGround);
+      this.rig.update(stage.camera, local.role, { feet: p, yaw: local.yaw, pitch: local.pitch, stepped: local.stepped, landed: local.landed }, map.boxes, dt, reducedMotion());
+      this.myAvatar?.setVisible(this.rig.showsBody);
+      // The server has to see every landing: the next jump may start before the next regular upload.
+      if (local.landed !== null) this.forceUpload = true;
       this.myDisguise?.update({ prop: this.mask?.prop ?? null, pos: p, now, visible: true, outline: 0 });
-      placeCamera(stage.camera, local.role, p, local.yaw, local.pitch, map.boxes);
       this.listen();
       if (local.role !== "ghost") this.sounds.body(this.me, local.role, p, local.disguised ? 0 : local.speed, !local.body.onGround, true);
       this.upload(local, now);
@@ -640,7 +647,7 @@ export class GameSession {
       // Watching: follow the cat from above its shoulder.
       const cat = [...this.remotes.values()].find((r) => r.kind === "cat");
       const pose = cat?.track.at(now - INTERP_DELAY_MS);
-      if (pose) placeCamera(stage.camera, "mouse", [pose.pos[0], pose.pos[1] + 0.6, pose.pos[2]], pose.yaw, 0.35, map.boxes);
+      if (pose) this.rig.update(stage.camera, "mouse", { feet: [pose.pos[0], pose.pos[1] + 0.6, pose.pos[2]], yaw: pose.yaw, pitch: 0.35 }, map.boxes, dt);
       this.listen();
     }
     const ghostView = this.myRole() === "ghost";

@@ -56,7 +56,7 @@ export function hexColor(hex: number): Color3 {
   return Color3.FromHexString(`#${hex.toString(16).padStart(6, "0")}`).toLinearSpace();
 }
 
-/** A net for the cat: a handle and a hoop with a see-through bag (also used in first person). */
+/** A net for the cat: a handle and a hoop with a see-through bag. */
 export function createNet(scene: Scene, name: string): TransformNode {
   const net = new TransformNode(name, scene);
   const handle = CreateCylinder(`${name}-handle`, { height: 0.7, diameter: 0.03, tessellation: 8 }, scene);
