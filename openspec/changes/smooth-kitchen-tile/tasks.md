@@ -1,0 +1,1 @@
+- [x] 1.1 Bake and verify tile edges and download cost.

@@ -32,10 +32,29 @@ def webp(rgb,quality):
     return data
 
 
+def tile_maps(out):
+    # One square per UV island. Integrate the four quarter circles and grout
+    # at 4x4 samples per pixel, including the bevel under the glaze.
+    n=256
+    axis=np.clip((np.arange(4*n,dtype=np.float32)+.5)/(4*n)-.048,0,.904)/.904
+    distance=np.minimum(axis,1-axis)
+    x,y=np.meshgrid(distance,distance)
+    edge=np.minimum(x,y)
+    def coverage(a):
+        return a.reshape(n,4,n,4).mean(axis=(1,3))
+    grout=coverage(edge<.026)
+    inlay=coverage((x*x+y*y<.19**2)&(edge>=.026))
+    glaze=1-grout-inlay
+    colors=np.array([[247,235,201],[45,116,123],[162,212,199]],float)
+    out[0][:n,768:]=np.sqrt(np.stack([grout,inlay,glaze],axis=-1)@(colors**2))
+    dy,dx=np.gradient(coverage(.55*np.clip((edge-.022)/.015,0,1)))
+    normal=np.stack([-dx,-dy,np.ones_like(dx)],axis=-1)
+    out[1][:n,768:]=127.5+127.5*normal/np.linalg.norm(normal,axis=-1,keepdims=True)
+    out[2][:n,768:]=np.stack([255-grout*12,82+grout*78,0*grout],axis=-1)
+
+
 def rug_maps(out):
-    """Reuse the fourth column for tile and the lower three rows for one kilim."""
-    for atlas in out:
-        atlas[:256,768:] = atlas[768:,512:768]
+    """Use the lower three rows for one kilim."""
     # Supersample in strips and average with gamma 2. The 16 px gutters
     # repeat the outside colour so the wood and tile cannot bleed into a rug.
     for start in range(0,768,32):
@@ -73,6 +92,40 @@ def rug_maps(out):
         weave=np.sin((u+v)*pi/2)
         out[1][band]=np.stack([127+8*weave,127+8*weave,254+0*weave],axis=-1)
         out[2][band]=[255,204,0]
+
+
+def tiled_floor(source,light_uv):
+    # Subdivide only the flat upper quads, after the room bake. UV0 repeats
+    # per tile while UV1 stays continuous across the original 1.5 m panel.
+    m=Model('floor',False)
+    for attr in ('p','uv','tiles','normals'):
+        setattr(m,attr,getattr(source,attr).copy())
+    baked=light_uv.copy()
+    for i in range(0,len(source.faces),2):
+        a,b,c=source.faces[i]
+        if source.tiles[a]!=14 or source.normals[a][2]<.99:
+            m.faces.extend(source.faces[i:i+2])
+            continue
+        d=source.faces[i+1][1]
+        assert source.faces[i+1]==(b,d,c)
+        def patch(values,x,y):
+            start=Vector(values[a])
+            return tuple(start+x*(Vector(values[b])-start)+y*(Vector(values[c])-start))
+        for row in range(4):
+            for col in range(4):
+                first=len(m.p)
+                for k,corner in enumerate((a,b,c,d)):
+                    x,y=(col+k%2)/4,(row+k//2)/4
+                    if row==col==0:
+                        # Reuse the four original vertices for the first tile.
+                        m.p[corner]=patch(source.p,x,y)
+                        baked[corner]=patch(light_uv,x,y)
+                    else:
+                        m.vertex(14,patch(source.p,x,y),(0,0,1),k%2,k//2)
+                        baked.append(patch(light_uv,x,y))
+                m.quad(d if row==col==0 else first+3,2)
+    m.finish()
+    return m,baked
 
 
 def surface_uv(m):
@@ -145,7 +198,9 @@ def maps(size, floor=False):
         orm=np.stack([244+11*np.minimum(1,edge*26),rough+u*0,(158 if i==4 else 0)+u*0],-1)
         for dest,part in zip(out,(rgb*tone[...,None],127.5+127.5*normal,orm)):
             dest[(i//4)*n:(i//4+1)*n,(i%4)*n:(i%4+1)*n]=part
-    if floor: rug_maps(out)
+    if floor:
+        tile_maps(out)
+        rug_maps(out)
     return [webp(m,q) for m,q in zip(out,(87,67,80))]
 
 
@@ -321,6 +376,9 @@ def export(path,models,textures,light_uv=None):
         doc['accessors'].append(dict(bufferView=view(a.tobytes(),**stride),componentType=component,type=kind,
                                      count=len(a),normalized=normalized,**extras))
         return len(doc['accessors'])-1
+    if models[0].name=="floor":
+        floor,light_uv=tiled_floor(models[0],light_uv)
+        models=[floor]
     for i,m in enumerate(models):
         def xyz(p):return (p[0],p[2],-p[1])
         p=[xyz(v.co) for v in m.mesh.vertices]
