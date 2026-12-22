@@ -53,3 +53,51 @@ test("rejects coplanar furniture faces at either level of detail", () => {
     );
   }
 });
+
+test("mouse trick clips keep their timing, scale and loop seams", () => {
+  const bytes = readFileSync(
+    new URL("../public/assets/character/mouse.glb", import.meta.url),
+  );
+  const end = 20 + bytes.readUInt32LE(12);
+  const doc = JSON.parse(bytes.toString("utf8", 20, end));
+  function samples(id) {
+    const a = doc.accessors[id],
+      v = doc.bufferViews[a.bufferView];
+    const width = { SCALAR: 1, VEC3: 3, VEC4: 4 }[a.type];
+    const start = end + 8 + (v.byteOffset ?? 0) + (a.byteOffset ?? 0);
+    return Array.from({ length: a.count }, (_, i) =>
+      Array.from({ length: width }, (_, j) =>
+        bytes.readFloatLE(start + i * (v.byteStride ?? 4 * width) + 4 * j),
+      ),
+    );
+  }
+  for (const [name, seconds] of Object.entries({
+    transform: 0.3,
+    revert: 0.3,
+    carry: 0.5,
+    carryIdle: 2,
+  })) {
+    const clip = doc.animations.find((a) => a.name === name);
+    expect(clip, name).toBeDefined();
+    const times = samples(clip.samplers[0].input);
+    expect(times.at(-1)[0]).toBeCloseTo(seconds, 5);
+    if (name.startsWith("carry")) {
+      for (const sampler of clip.samplers) {
+        const values = samples(sampler.output);
+        values[0].forEach((value, i) =>
+          expect(values.at(-1)[i]).toBeCloseTo(value, 5),
+        );
+      }
+    } else {
+      const scale = clip.channels.find(
+        (c) =>
+          doc.nodes[c.target.node].name === "pose" && c.target.path === "scale",
+      );
+      const values = samples(clip.samplers[scale.sampler].output);
+      if (name === "revert") values.reverse();
+      expect(values[0]).toEqual([1, 1, 1]);
+      expect(Math.min(...values.flat())).toBeGreaterThan(0);
+      expect(Math.max(...values.at(-1))).toBeLessThan(0.1);
+    }
+  }
+});

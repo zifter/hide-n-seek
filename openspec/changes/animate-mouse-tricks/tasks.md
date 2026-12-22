@@ -1,0 +1,2 @@
+- [x] 1.1 Bake and reimport the transitions and loops.
+- [x] 1.2 Verify silhouettes, continuity, timings and budget.

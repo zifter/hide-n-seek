@@ -6,7 +6,12 @@ import { cat } from "./cat";
 import { mouse } from "./mouse";
 import { Model } from "./model";
 import { atlas } from "./atlas";
-import { clips } from "./clips";
+
+declare const BLENDER_ACTIONS: {
+  name: string;
+  times: number[];
+  tracks: Record<string, number[]>;
+}[][];
 
 export async function build(engine: Engine, isCat: boolean) {
   const scene = new Scene(engine);
@@ -136,23 +141,30 @@ export async function build(engine: Engine, isCat: boolean) {
       { ...p, indices: second, material: 1 },
     ];
   });
-  doc.animations = clips(m).map(({ name, times, tracks }) => {
-    const input = accessor(times, "SCALAR", 5126, {
-      min: [0],
-      max: [times.at(-1)],
-    });
-    const samplers: { input: number; output: number }[] = [];
-    const channels = Array.from(tracks, ([id, values]) => {
-      const [target, path] = id.split(":");
-      const output = accessor(values, path === "rotation" ? "VEC4" : "VEC3");
-      if (path !== "rotation") doc.accessors[output].count = times.length;
-      return {
-        sampler: samplers.push({ input, output }) - 1,
-        target: { node: bone(target), path },
-      };
-    });
-    return { name, samplers, channels };
-  });
+  doc.animations = BLENDER_ACTIONS[Number(isCat)].map(
+    ({ name, times, tracks }) => {
+      const input = accessor(times, "SCALAR", 5126, {
+        min: [0],
+        max: [times.at(-1)],
+      });
+      const samplers: { input: number; output: number }[] = [];
+      const channels = Object.entries(tracks).map(([id, values]) => {
+        const [target, path] = id.split(":");
+        if (
+          !m.bones.some((b) => b.name === target) ||
+          values.length !== times.length * (path === "rotation" ? 4 : 3)
+        )
+          throw Error("Invalid Blender track " + id);
+        const output = accessor(values, path === "rotation" ? "VEC4" : "VEC3");
+        if (path !== "rotation") doc.accessors[output].count = times.length;
+        return {
+          sampler: samplers.push({ input, output }) - 1,
+          target: { node: bone(target), path },
+        };
+      });
+      return { name, samplers, channels };
+    },
+  );
   doc.buffers[0].byteLength = offset;
   const json = new TextEncoder().encode(JSON.stringify(doc)),
     padding = new Uint8Array((4 - (json.length % 4)) % 4).fill(32);

@@ -3,7 +3,25 @@ import validator from "gltf-validator";
 import { chromium } from "playwright";
 import { createServer } from "node:http";
 import { readFile, mkdir, writeFile } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
+const clips = execFileSync(
+  "blender",
+  [
+    "-b",
+    "--factory-startup",
+    "--python-exit-code",
+    "1",
+    "-P",
+    "blender/performance.py",
+  ],
+  { encoding: "utf8" },
+)
+  .split("\n")
+  .filter((line) => line.startsWith("CLIPS "))
+  .map((line) => JSON.parse(line.slice(6)));
+if (clips.length !== 2) throw Error("Missing Blender actions");
 const bundle = await build({
+  define: { BLENDER_ACTIONS: JSON.stringify(clips) },
   entryPoints: ["src/stage.ts"],
   bundle: true,
   write: false,
@@ -65,6 +83,9 @@ server.listen(serve ? 4174 : 0, "127.0.0.1", async () => {
         "walk",
         "jump",
         "action",
+        ...(id === "mouse"
+          ? ["transform", "revert", "carry", "carryIdle"]
+          : []),
       ]) {
         const bytes = await page.evaluate(async (v) => {
           await window.pose(v);
