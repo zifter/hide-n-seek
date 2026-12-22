@@ -229,7 +229,6 @@ export const HOUSE_LINKS: WaypointLink[] = [
   {"a":"R-foot","b":"R-east","bodies":["mouse","carrier","cat"]},
   {"a":"R-library","b":"I-bedroom","bodies":["mouse","carrier","cat"]},
   {"a":"R-library","b":"I-desk","bodies":["mouse","carrier","cat"]},
-  {"a":"R-library","b":"I-globe","bodies":["cat"]},
   {"a":"R-library","b":"I-landing","bodies":["mouse"]},
   {"a":"R-library","b":"I-secret","bodies":["mouse","carrier"]},
   {"a":"R-library","b":"R-bed-w","bodies":["mouse","carrier","cat"]},

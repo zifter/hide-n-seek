@@ -514,7 +514,7 @@ function build(open: ReadonlySet<RoomId>): HouseBuilder {
   big("wc", "house/wc", [16.4, U, 0.35], 0, 0xf4f1ea, [[-0.2, 0, -0.3, 0.2, 0.42, 0.3], [-0.2, 0.42, -0.3, 0.2, 0.85, -0.1]]);
 
   // Library: a row of bookcases with a secret walk behind it, the globe, the desk.
-  big("books-1", "flat/bookcase", [3.6, U, 6.76], 0, DARK, [[-0.9, 0, -0.25, 0.9, 1.9, 0.25]]);
+  big("books-1", "flat/bookcase", [3.48, U, 6.76], 0, DARK, [[-0.9, 0, -0.25, 0.9, 1.9, 0.25]]);
   big("books-2", "flat/bookcase", [5.42, U, 6.76], 0, DARK, [[-0.9, 0, -0.25, 0.9, 1.9, 0.25]]);
   big("globe", "house/globe", [3.2, U, 8.0], 0, 0x3f7f9a, HOUSE.globe);
   big("desk", "house/desk", [0.45, U, 7.2], 1, 0x6e3f2c, tableBoxes(1.5, 0.7, 0.77));
