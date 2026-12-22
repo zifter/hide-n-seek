@@ -220,7 +220,7 @@ Fire light, the rest in shade, brick. Landmark: the glowing boiler. **Furniture 
 | `house/pipe` (large) | 2.4 x 1.02 x 0.34 | `pipe` (12.3, -2.88, 0.25), 0° | Mice walk along its top (1.02 m), cheese lies on it: flat walkway 0.34 m wide. |
 | `house/laundry-heap` (small) | 1.1 x 0.1 x 1 | `laundry` (14.45, -2.88, 0.55), 0° | Mice land here from the laundry chute. Soft look, 0.10 m high. |
 | `house/sheet` (large) | 1.9 x 1.85 x 0.06 | `sheet-1` (15.3, -2.88, 3.4), 90° | A mouse runs under it (free up to 0.45 m) and only its feet are seen. Not see-through. |
-| `house/sheet` (large) | 1.7 x 1.85 x 0.06 | `sheet-2` (16.1, -2.88, 4.6), 90° | A mouse runs under it (free up to 0.45 m) and only its feet are seen. Not see-through. |
+| `house/sheet-short` (large) | 1.7 x 1.85 x 0.06 | `sheet-2` (16.1, -2.88, 4.6), 90° | A mouse runs under it (free up to 0.45 m) and only its feet are seen. Not see-through. |
 | `house/workbench` (large) | 1.8 x 0.82 x 0.6 | `workbench` (14.8, -2.88, 6.6), 180° | Hiding spot under it, open all round. |
 | `house/wood-pile` (large) | 1.8 x 0.86 x 0.7 | `wood-pile` (10.4, -2.88, 5.4), 90° | Solid. Hiding spot beside it. |
 | `house/jam-shelves` (large) | 1.8 x 1.8 x 0.42 | `jam-shelf` (10.3, -2.88, 8.7), 90° | Closed back (-z). Jars on the lowest board are real props: leave room for them. |
@@ -251,7 +251,7 @@ house/sheet (sheet-1)
   x -0.9..0.9  y 0.45..1.75  z -0.02..0.02
   x -0.95..-0.9  y 0..1.85  z -0.03..0.03
   x 0.9..0.95  y 0..1.85  z -0.03..0.03
-house/sheet (sheet-2)
+house/sheet-short (sheet-2)
   x -0.8..0.8  y 0.45..1.75  z -0.02..0.02
   x -0.85..-0.8  y 0..1.85  z -0.03..0.03
   x 0.8..0.85  y 0..1.85  z -0.03..0.03
@@ -448,7 +448,7 @@ Cold white and pale blue, no shade to hide in. Landmark: the bath. Not frozen ye
 | Asset | Size x, y, z (m) | Places: position, yaw | Mouse access |
 | --- | --- | --- | --- |
 | `house/bath` (large) | 1.8 x 0.55 x 0.84 | `bath` (16, 2.88, 2.9), 0° | A mouse lies low inside it: inner floor at 0.12 m, rim at 0.55 m. Keep the inside empty. |
-| `house/step-stool` (small) | 0.5 x 0.28 x 0.35 | `bath-step` (14.75, 2.88, 2.9), 270° | Solid steps, flat treads. |
+| `house/step-low` (small) | 0.5 x 0.28 x 0.35 | `bath-step` (14.75, 2.88, 2.9), 270° | Solid steps, flat treads. |
 | `house/washstand` (large) | 1 x 0.8 x 0.5 | `basin` (17.7, 2.88, 4.9), 270° | Hiding spot under it, open at the front and sides. |
 | `house/hamper` (small) | 0.56 x 0.6 x 0.56 | `hamper` (17.6, 2.88, 0.4), 0° | Solid. Hiding spot beside it. |
 | `house/towel-rack` (large) | 1.2 x 1.85 x 0.06 | `towels` (13.9, 2.88, 5), 90° | A mouse runs under the towel (free up to 0.45 m). Not see-through. |
@@ -465,7 +465,7 @@ house/bath (bath)
   x -0.9..0.9  y 0.12..0.55  z 0.34..0.42
   x -0.9..-0.82  y 0.12..0.55  z -0.34..0.34
   x 0.82..0.9  y 0.12..0.55  z -0.34..0.34
-house/step-stool (bath-step)
+house/step-low (bath-step)
   x -0.25..0.25  y 0..0.28  z -0.18..0.18
 house/washstand (basin)
   x -0.5..0.5  y 0.42..0.8  z -0.25..0.25

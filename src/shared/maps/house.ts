@@ -363,7 +363,7 @@ function build(open: ReadonlySet<RoomId>): HouseBuilder {
     small("laundry", "house/laundry-heap", [14.45, C, 0.55], 0, 0xf3eadb, [[-0.55, 0, -0.5, 0.55, 0.1, 0.5]]);
     big("washer", "flat/washer", [16.2, C, 0.35], 0, 0xdedede, [[-0.3, 0, -0.3, 0.3, 0.85, 0.3]]);
     big("sheet-1", "house/sheet", [15.3, C, 3.4], 1, 0xf3eadb, sheet(1.8));
-    big("sheet-2", "house/sheet", [16.1, C, 4.6], 1, 0xd9e4ea, sheet(1.6));
+    big("sheet-2", "house/sheet-short", [16.1, C, 4.6], 1, 0xd9e4ea, sheet(1.6));
     big("workbench", "house/workbench", [14.8, C, 6.6], 2, WOOD, raised(1.8, 0.6, 0.82));
     big("wood-pile", "house/wood-pile", [10.4, C, 5.4], 1, 0x9a6b45, [[-0.9, 0, -0.35, 0.9, 0.46, 0.35], [-0.5, 0.46, -0.35, 0.5, 0.86, 0.35]]);
 
@@ -410,7 +410,7 @@ function build(open: ReadonlySet<RoomId>): HouseBuilder {
 
     // Bathroom: tiles, steam, the claw-foot bath one can lie low in, the laundry chute.
     big("bath", "house/bath", [16.0, U, 2.9], 0, 0xf4f1ea, HOUSE.bath);
-    small("bath-step", "house/step-stool", [14.75, U, 2.9], 3, WOOD, steps(0.5, 1, 0.28, 0.35));
+    small("bath-step", "house/step-low", [14.75, U, 2.9], 3, WOOD, steps(0.5, 1, 0.28, 0.35));
     big("basin", "house/washstand", [17.7, U, 4.9], 3, 0xe9f1f2, raised(1.0, 0.5, 0.8, 0.07));
     small("hamper", "house/hamper", [17.6, U, 0.4], 0, 0xc9a56a, [[-0.28, 0, -0.28, 0.28, 0.6, 0.28]]);
     big("towels", "house/towel-rack", [13.9, U, 5.0], 1, 0xe47c2c, sheet(1.1));

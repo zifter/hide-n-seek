@@ -75,11 +75,13 @@ const NOTE: Record<string, string> = {
   "house/flour-sacks": "A step to the cheese safe: flat enough to stand on at 0.46 m.",
   "house/crate": "Solid, flat lid. A step for mice.",
   "house/step-stool": "Solid steps, flat treads.",
+  "house/step-low": "Solid steps, flat treads.",
   "house/boiler": "Hiding spot under it: 0.42 m high at least, open all round between the legs, lit by the embers. The fire door is on -z.",
   "house/coal-bin": "A step on the way to the pipe: coal roughly flat at 0.60 m.",
   "house/pipe": "Mice walk along its top (1.02 m), cheese lies on it: flat walkway 0.34 m wide.",
   "house/laundry-heap": "Mice land here from the laundry chute. Soft look, 0.10 m high.",
   "house/sheet": "A mouse runs under it (free up to 0.45 m) and only its feet are seen. Not see-through.",
+  "house/sheet-short": "A mouse runs under it (free up to 0.45 m) and only its feet are seen. Not see-through.",
   "house/workbench": "Hiding spot under it, open all round.",
   "house/wood-pile": "Solid. Hiding spot beside it.",
   "house/giant-cask": "Hiding spot under it, 0.42 m high at least, open all round between the cradle's feet.",
@@ -121,6 +123,7 @@ const out: string[] = [
   "- **Frozen** areas do not change without a message to their artist. Room shells (walls, floors, stairs, railings) are not frozen yet and are not listed.",
   "",
 ];
+const shapeOf = new Map<string, string>();
 for (const room of ORDER) {
   const list = map.placements.filter((p) => p.class !== "roomkit" && !PROPS.test(p.asset) && roomOf(p.pos) === room);
   out.push(`## ${TITLE[room]}`, "", `${LOOK[room]} ${FROZEN[room] ? `**Furniture frozen ${FROZEN[room]}.**` : "Not frozen yet."}`, "");
@@ -131,6 +134,9 @@ for (const room of ORDER) {
   const groups = new Map<string, typeof fresh>();
   for (const p of fresh) {
     const shape = JSON.stringify(local(p.slot, p.pos, p.yaw).map((b) => b.map(n)));
+    // One name is one model file, so it can have only one shape in the whole house.
+    if ((shapeOf.get(p.asset) ?? shape) !== shape) throw new Error(`${p.asset} has two shapes: give ${p.slot} its own asset name`);
+    shapeOf.set(p.asset, shape);
     groups.set(`${p.asset} ${shape}`, [...(groups.get(`${p.asset} ${shape}`) ?? []), p]);
   }
   for (const g of groups.values()) {
