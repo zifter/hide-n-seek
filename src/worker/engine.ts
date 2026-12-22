@@ -358,7 +358,7 @@ export class RoomEngine {
   }
 
   private sendRoom(now: number): void {
-    this.chooseMap();
+    this.chooseMap(now);
     const watching = this.players.filter((p) => !p.bot && p.conn && this.restricted(p)).map((p) => p.conn!);
     if (!watching.length) {
       this.out.push({ to: "all", msg: { t: "room", now, room: this.view() } });
@@ -507,6 +507,7 @@ export class RoomEngine {
   }
 
   private welcome(p: Player, conn: string, now: number): void {
+    this.chooseMap(now);
     this.out.push({ to: [conn], msg: { t: "welcome", you: p.id, token: p.token, now, room: this.view(this.restricted(p)), states: this.statesFor(p) } });
   }
 
@@ -945,11 +946,13 @@ export class RoomEngine {
   }
 
   /** The map of the next round, by who would play it now. */
-  private chooseMap(): void {
+  private chooseMap(now: number): void {
     const s = this.state;
     if (this.inRound()) return;
-    const players = this.players.filter((p) => !p.left && !p.reservedFor && (p.bot || p.conn !== null)).length;
-    s.nextMap = this.maps.next(Math.max(ROOM.minPlayersToStart, players), s.round + 1, hash(s.code));
+    // The bots as the start will top them up: an empty room loses them but keeps their number.
+    const seats = ROOM.maxPlayers - this.humans().length - (this.ticketLive(now) ? 1 : 0);
+    const bots = this.botsEnabled ? Math.max(0, Math.min(s.settings.bots, seats)) : 0;
+    s.nextMap = this.maps.next(Math.max(ROOM.minPlayersToStart, this.connectedHumans().length + bots), s.round + 1, hash(s.code));
   }
 
   private allLoaded(): boolean {
@@ -962,7 +965,10 @@ export class RoomEngine {
    */
   start(now: number): boolean {
     const s = this.state;
-    this.chooseMap();
+    // Everybody who will play is seated first: the map depends on how many they are.
+    for (const p of this.players.filter((x) => x.left || x.reservedFor)) this.removePlayer(p);
+    if (this.connectedHumans().length) this.setBotCount(s.settings.bots, now);
+    this.chooseMap(now);
     if (!this.loadWaitMs || this.allLoaded()) return this.startRound(now);
     const ready = this.players.filter((p) => !p.left && !p.reservedFor && (p.bot || (p.conn !== null && p.graceUntil === null)));
     if (ready.length < ROOM.minPlayersToStart || !this.chooseSeeker(ready)) return this.startRound(now);
@@ -976,8 +982,9 @@ export class RoomEngine {
 
   /** A waiting start goes ahead once the last player has the map (or has gone). */
   private startIfLoaded(now: number): void {
-    if (!this.state.starting) return;
-    this.chooseMap();
+    // With nobody connected there is nobody to start for yet: the deadline decides.
+    if (!this.state.starting || !this.connectedHumans().length) return;
+    this.chooseMap(now);
     if (this.allLoaded() && !this.startRound(now)) this.toLobby(now);
   }
 
@@ -1293,6 +1300,8 @@ export class RoomEngine {
     const cold = e.inRound() && ((lastMap !== undefined && lastMap !== s.map) || !(typeof s.checkpointAt === "number" && now - s.checkpointAt <= ROUND.checkpointMaxAgeMs));
     if (cold) e.endRound("cold", now);
     e.advance(now);
+    // The restart may have lost the only player who was still loading.
+    e.startIfLoaded(now);
     if (!cold && e.inRound()) for (const p of s.players) if (!p.bot && p.conn && p.role !== "spectator") {
       e.toPlayer(p, { t: "resync" });
       if (p.role === "hider") e.sendMask(p);

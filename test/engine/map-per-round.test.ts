@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PROTOCOL_VERSION, ROUND } from "../../src/shared/constants";
+import { PROTOCOL_VERSION, ROOM, ROUND } from "../../src/shared/constants";
 import type { Maps } from "../../src/shared/maps/active";
 import { FLAT } from "../../src/shared/maps/flat";
 import type { MapDef } from "../../src/shared/maps/types";
@@ -84,6 +84,32 @@ describe("a start while somebody is still loading", () => {
     // Two are left: their map is another one, and both have it.
     e.disconnect("c2", T0 + 10);
     expect(view(e)).toMatchObject({ phase: "hiding", map: "a" });
+  });
+
+  it("counts the bots that come back with the first player of an empty room", () => {
+    const e = room();
+    const host = join(e, "c1", "Ann", 0, T0, { ticket: "ticket" })!;
+    e.message(host, { t: "settings", bots: 3 }, T0 + 5000);
+    e.disconnect("c1", T0 + 6000);
+    e.advance(T0 + 6000 + ROOM.graceMs);
+    expect(e.bots()).toHaveLength(0);
+    const back = join(e, "c2", "Ann", 0, T0 + 7000 + ROOM.graceMs)!;
+    // Already the welcome names the map for four.
+    expect(sent(e, "c2").find((m) => m.t === "welcome")).toMatchObject({ room: { nextMap: "c" } });
+    e.message(back, { t: "start" }, T0 + 8000 + ROOM.graceMs);
+    expect(view(e)).toMatchObject({ phase: "lobby", starting: true, nextMap: "c" });
+    e.message(back, { t: "ready", map: "c" }, T0 + 8100 + ROOM.graceMs);
+    expect(view(e)).toMatchObject({ phase: "hiding", map: "c" });
+  });
+
+  it("goes on after a restart that lost the loading player", () => {
+    const e = room();
+    const ids = ["Ann", "Bob", "Cid"].map((n, i) => join(e, `c${i}`, n, i, T0, i ? {} : { ticket: "ticket" })!);
+    e.message(ids[0]!, { t: "ready", map: "a" }, T0);
+    e.message(ids[1]!, { t: "ready", map: "a" }, T0);
+    e.message(ids[0]!, { t: "start" }, T0);
+    const back = RoomEngine.restore(e.serialize(), maps, T0 + 100, new Set(["c0", "c1"]), opts);
+    expect(view(back)).toMatchObject({ phase: "hiding", map: "a" });
   });
 
   it("goes back to the lobby when too few are left", () => {

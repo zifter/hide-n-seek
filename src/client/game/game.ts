@@ -29,11 +29,11 @@ export interface Game {
 const LONGEST_MS = 30_000;
 const CHECK_MS = 100;
 
-/** Resolves when the room looks finished, or LONGEST_MS after `since`, the beginning of the load. */
-export function whenComplete(scene: { isReady(): boolean }, view: { readonly settled: boolean }, since = performance.now()): Promise<void> {
+/** Resolves when the room looks finished, or `longest` ms after `since`, the beginning of the load. */
+export function whenComplete(scene: { isReady(): boolean }, view: { readonly settled: boolean }, since = performance.now(), longest = LONGEST_MS): Promise<void> {
   return new Promise((resolve) => {
     const timer = setInterval(() => {
-      if (!(view.settled && scene.isReady()) && performance.now() - since < LONGEST_MS) return;
+      if (!(view.settled && scene.isReady()) && performance.now() - since < longest) return;
       clearInterval(timer);
       resolve();
     }, CHECK_MS);
@@ -49,6 +49,8 @@ export async function createGame(canvas: HTMLCanvasElement, quality: Quality, fi
     throw e;
   });
   const complete = whenComplete(stage.scene, world.view, since);
+  // The server is told only what is true: it has its own limit for a slow player.
+  const loaded = whenComplete(stage.scene, world.view, since, Infinity);
   return {
     stage,
     world,
@@ -57,7 +59,7 @@ export async function createGame(canvas: HTMLCanvasElement, quality: Quality, fi
     backdrop: (still) => backdropCamera(stage, still),
     session: (ctx, code, join) => {
       // Not a spread: `touch` is a getter that changes when a finger touches the screen.
-      const full = Object.create(ctx, { stage: { value: stage }, world: { value: world }, loadMap: { value: () => complete } }) as SessionContext;
+      const full = Object.create(ctx, { stage: { value: stage }, world: { value: world }, loadMap: { value: () => loaded } }) as SessionContext;
       return new GameSession(full, code, join);
     },
     walkabout: (role) => void startWalkabout(stage, world, role),
