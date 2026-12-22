@@ -21,6 +21,6 @@
 
 ## 3. Baked light and air (third PR)
 
-- [ ] 3.1 Optional lightmap per asset on the second UV set. Verify: unit test with a manifest entry with
-  and without a lightmap.
-- [ ] 3.2 Dust in the window light. Verify: screenshots; off with reduced motion and on Low.
+- [x] 3.1 Optional lightmap per asset on the second UV set. Verify: unit test on meshes with and
+  without the second UV set; the artist's files in the game.
+- [x] 3.2 Dust in the window light. Verify: screenshots; off with reduced motion and on Low.

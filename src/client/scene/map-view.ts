@@ -13,6 +13,7 @@ import type { MapBox, MapDef, Placement } from "../../shared/maps/types";
 import { fetchAsset, loadAsset, type Manifest } from "./assets";
 import { mergedBoxes } from "./boxes";
 import type { Lighting } from "./lights";
+import { applyLightmap, loadLightmap } from "./lightmap";
 import { matte } from "./materials";
 
 export interface MapView {
@@ -76,13 +77,16 @@ export function createMapView(scene: Scene, map: MapDef, lighting: Lighting, man
     if (!entry) continue;
     if (!files.has(entry.file)) files.set(entry.file, fetchAsset(entry.file));
     pending++;
-    void files.get(entry.file)!.then((bytes) => (bytes && !disposed ? loadAsset(scene, entry, bytes) : null)).then((loaded) => {
-      if (!loaded) return;
-      if (disposed) {
-        // The view went away while the GLB was loading: drop it with its resources.
-        loaded[0]!.dispose(false, true);
+    const model = files.get(entry.file)!.then((bytes) => (bytes && !disposed ? loadAsset(scene, entry, bytes) : null));
+    void Promise.all([model, entry.lightmap ? loadLightmap(scene, entry.lightmap) : null]).then(([loaded, lightmap]) => {
+      if (disposed || !loaded) {
+        // The view went away while it was loading, or the GLB failed: drop what did load.
+        loaded?.[0]!.dispose(false, true);
+        lightmap?.dispose();
         return;
       }
+      // Before the materials are frozen below.
+      if (lightmap && !applyLightmap(loaded, lightmap)) lightmap.dispose();
       const slot = attachToSlot(scene, p, loaded[0]!);
       for (const m of loaded) {
         m.receiveShadows = true;

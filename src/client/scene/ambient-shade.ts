@@ -18,6 +18,9 @@ const NAME = "NooksAmbientShade";
 export const SHADE_FLOOR = 0.35;
 
 class AmbientShadePlugin extends MaterialPluginBase {
+  /** How strongly this shade applies to the environment light: less where a lightmap also does it. */
+  ambient = 1;
+
   constructor(
     material: Material,
     private readonly texture: RawTexture3D,
@@ -33,15 +36,16 @@ class AmbientShadePlugin extends MaterialPluginBase {
   }
   override getUniforms() {
     return {
-      ubo: [{ name: "shadeMin", size: 3, type: "vec3" }, { name: "shadeScale", size: 3, type: "vec3" }],
+      ubo: [{ name: "shadeMin", size: 3, type: "vec3" }, { name: "shadeScale", size: 3, type: "vec3" }, { name: "shadeAmbient", size: 1, type: "float" }],
       // For the materials that are compiled without uniform buffers.
-      fragment: "uniform vec3 shadeMin;\nuniform vec3 shadeScale;",
+      fragment: "uniform vec3 shadeMin;\nuniform vec3 shadeScale;\nuniform float shadeAmbient;",
     };
   }
   override bindForSubMesh(ubo: UniformBuffer): void {
     const { min, size, cell } = this.grid;
     ubo.updateFloat3("shadeMin", min[0], min[1], min[2]);
     ubo.updateFloat3("shadeScale", 1 / (size[0] * cell), 1 / (size[1] * cell), 1 / (size[2] * cell));
+    ubo.updateFloat("shadeAmbient", this.ambient);
     ubo.setTexture("shadeGrid", this.texture);
   }
   override getCustomCode(shaderType: string): Record<string, string> | null {
@@ -54,8 +58,9 @@ class AmbientShadePlugin extends MaterialPluginBase {
   float open = texture(shadeGrid, (vPositionW + normalW * ${(OCCLUSION_CELL * 0.6).toFixed(3)} - shadeMin) * shadeScale).r;
   float shade = mix(${SHADE_FLOOR.toFixed(2)}, 1.0, open * open * open);
 #ifdef REFLECTION
-  finalIrradiance *= shade;
-  finalRadianceScaled *= shade;
+  float ambientShade = mix(1.0, shade, shadeAmbient);
+  finalIrradiance *= ambientShade;
+  finalRadianceScaled *= ambientShade;
 #endif
   // The key light stands for a wide soft source, so close surroundings take part of it too.
   finalDiffuse *= mix(1.0, shade, 0.65);
@@ -64,6 +69,12 @@ class AmbientShadePlugin extends MaterialPluginBase {
 `,
     };
   }
+}
+
+/** With a baked lightmap half of this shade stays: the bake is coarser than the grid in corners. */
+export function shareAmbientWithLightmap(material: Material): void {
+  const plugin = material.pluginManager?.getPlugin<AmbientShadePlugin>(NAME);
+  if (plugin) plugin.ambient = 0.5;
 }
 
 /** Shades every PBR material made in `scene` from now on; returns its removal. */
