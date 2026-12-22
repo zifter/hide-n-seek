@@ -1,0 +1,4 @@
+- [x] 1.1 Shells of the vault: floor, walls with ceiling and mouse duct, stairs.
+- [x] 1.2 Shell kit: stones stay whole around openings; boiler room floor rebuilt.
+- [x] 2.1 Test the shells against the collision boxes and with rays from inside the room.
+- [x] 2.2 Look at the room in the game from the mouse and the cat camera.
