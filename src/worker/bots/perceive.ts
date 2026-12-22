@@ -5,7 +5,7 @@
 // below the frame. Milestone 1 simplifications (design D8):
 // the 6 px size test is replaced by the view range; a mouse bot sees the cat all around (its
 // third-person camera turns freely) within its view range.
-import { BOT_LEVEL, BOT_VIEW_HALF_DEG, BODY } from "../../shared/constants";
+import { BOT_LEVEL, BOT_TUNING, BOT_VIEW_HALF_DEG, BODY } from "../../shared/constants";
 import type { Box, Vec3 } from "../../shared/geom";
 import { lineOfSight } from "../../shared/los";
 import { mouseSamples } from "../../shared/net-check";
@@ -16,6 +16,9 @@ export interface Seeable {
   id: string;
   kind: "mouse" | "cat";
   pos: Vec3;
+  yaw?: number;
+  /** How many reaction times it takes to notice it (1 if not given). */
+  notice?: number;
 }
 
 /** Eye heights above the feet. */
@@ -30,8 +33,13 @@ export const BOT_VIEW_HALF_V_DEG = 32;
  * within the view range, with a clear line from the eye.
  */
 export function onScreen(kind: "mouse" | "cat", pos: Vec3, yaw: number, target: Seeable, boxes: readonly Box[], difficulty: Difficulty): boolean {
+  return pointsOnScreen(kind, pos, yaw, target, boxes, difficulty) > 0;
+}
+
+/** How many of the target's sample points are on screen. */
+export function pointsOnScreen(kind: "mouse" | "cat", pos: Vec3, yaw: number, target: Seeable, boxes: readonly Box[], difficulty: Difficulty): number {
   const range = BOT_LEVEL[difficulty].viewRange;
-  if (Math.hypot(target.pos[0] - pos[0], target.pos[2] - pos[2]) > range) return false;
+  if (Math.hypot(target.pos[0] - pos[0], target.pos[2] - pos[2]) > range) return 0;
   const eye: Vec3 = [pos[0], pos[1] + EYE[kind], pos[2]];
   const points: Vec3[] = target.kind === "mouse" ? mouseSamples(target.pos, pos) : [[target.pos[0], target.pos[1] + BODY.cat.height * 0.5, target.pos[2]], [target.pos[0], target.pos[1] + BODY.cat.height * 0.9, target.pos[2]]];
   const halfH = (BOT_VIEW_HALF_DEG * Math.PI) / 180;
@@ -47,16 +55,26 @@ export function onScreen(kind: "mouse" | "cat", pos: Vec3, yaw: number, target: 
     // Both angles against the camera's forward depth, as a perspective projection does.
     return Math.abs(Math.atan2(side, fwd)) <= halfH && Math.abs(Math.atan2(dy, fwd)) <= halfV;
   };
-  return points.some((p) => inView(p) && lineOfSight(eye, p, boxes));
+  return points.filter((p) => inView(p) && lineOfSight(eye, p, boxes)).length;
+}
+
+/**
+ * How many reaction times a cat bot needs to notice a mouse: one if it moves; more for one that sits
+ * still, the farther away and the less of it shows.
+ */
+export function noticeTimes(distance: number, viewRange: number, moving: boolean, points: number): number {
+  if (moving) return 1;
+  return 1 + BOT_TUNING.stillFar * Math.min(1, distance / viewRange) + (points <= 2 ? BOT_TUNING.stillPeek : 0);
 }
 
 /**
  * Keeps, per bot, how long each thing has been on screen, and turns that into anonymous
- * observations: a thing enters the percept after the reaction time, keeps a local track number
+ * observations: a thing enters the percept after the reaction time (longer for a mouse that sits
+ * still, `notice`), keeps a local track number
  * while it stays in view, and gets a new one after it was lost.
  */
 export class Sight {
-  private since = new Map<string, { at: number; track: number }>();
+  private since = new Map<string, { at: number; track: number; noticed: boolean }>();
   private nextTrack = 1;
 
   update(now: number, visible: Seeable[], reactionMs: number): Observation[] {
@@ -65,8 +83,10 @@ export class Sight {
     const out: Observation[] = [];
     for (const v of visible) {
       let s = this.since.get(v.id);
-      if (!s) this.since.set(v.id, (s = { at: now, track: this.nextTrack++ }));
-      if (now - s.at >= reactionMs) out.push({ kind: v.kind, pos: [...v.pos] as Vec3, track: s.track });
+      if (!s) this.since.set(v.id, (s = { at: now, track: this.nextTrack++, noticed: false }));
+      // Once noticed, it stays noticed while it is in view.
+      s.noticed ||= now - s.at >= reactionMs * (v.notice ?? 1);
+      if (s.noticed) out.push({ kind: v.kind, pos: [...v.pos] as Vec3, yaw: v.yaw ?? 0, track: s.track });
     }
     return out;
   }

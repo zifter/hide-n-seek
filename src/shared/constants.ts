@@ -113,12 +113,54 @@ export const BOTS = {
 /** Incoming WebSocket messages per connection per second before it is closed (spec game-hosting). */
 export const MESSAGE_RATE_LIMIT = 30;
 
-/** Bot difficulty (spec bot-players): reaction, sight, aim, memory and nerve. */
+/**
+ * Bot difficulty (spec bot-players): reaction, sight, aim, memory and nerve. The cat's speeds are
+ * fractions of the cat's own speed: it walks while it searches and runs when it chases, always a
+ * little slower than a mouse, so that running away in the open works.
+ */
 export const BOT_LEVEL = {
-  easy: { reactionMs: 900, viewRange: 6, aimErrorDeg: 22, fleeDistance: 2.5, memory: 2, swingRange: 1.3 },
-  normal: { reactionMs: 500, viewRange: 9, aimErrorDeg: 12, fleeDistance: 3.5, memory: 5, swingRange: 1.5 },
-  hard: { reactionMs: 300, viewRange: 12, aimErrorDeg: 5, fleeDistance: 4.5, memory: 9, swingRange: 1.6 },
+  easy: { reactionMs: 650, viewRange: 7.5, aimErrorDeg: 70, fleeDistance: 2.5, memory: 5, swingRange: 1.3, searchSpeed: 0.5, chaseSpeed: 0.8, lookMs: 2400, swingDelayMs: 480, missPauseMs: 1100, patienceMs: 7_000 },
+  normal: { reactionMs: 500, viewRange: 8, aimErrorDeg: 65, fleeDistance: 3.5, memory: 6, swingRange: 1.5, searchSpeed: 0.46, chaseSpeed: 0.8, lookMs: 2200, swingDelayMs: 450, missPauseMs: 1000, patienceMs: 5_500 },
+  hard: { reactionMs: 400, viewRange: 12, aimErrorDeg: 55, fleeDistance: 4.5, memory: 9, swingRange: 1.6, searchSpeed: 0.54, chaseSpeed: 0.84, lookMs: 1700, swingDelayMs: 350, missPauseMs: 900, patienceMs: 6_500 },
 } as const;
+
+/** The rest of the bots' tuning, the same for every difficulty. */
+export const BOT_TUNING = {
+  /**
+   * How many more reaction times a cat bot needs to notice a mouse that sits still: up to `stillFar`
+   * at the end of its view range, and `stillPeek` on top when only one or two of the mouse's five
+   * sample points show.
+   */
+  stillFar: 6,
+  stillPeek: 5,
+  /** The cat looks at a hiding spot from at least this far (m): closer, a mouse is below its view. */
+  lookFrom: 1.3,
+  /** The cat stops this far (m) from a mouse the net can reach, for the same reason. */
+  standOff: 1.15,
+  /** It remembers a mouse that did drop below its view for this long. */
+  atFeetMs: 900,
+  /** A mouse within the net's distance but out of its way (a high shelf) is left after this long, */
+  barredMs: 1500,
+  /** and a mouse it gave up on is left alone for this long. */
+  ignoreMs: 8000,
+  /** It leaves the mouse it chases for another one only when that is nearer by this much (m), */
+  switchBy: 1,
+  /** walks its way around an obstacle until the mouse has moved this far (m), */
+  replanAfter: 0.8,
+  /** and after chasing within `stallRadius` (m) for `stallMs` it searches elsewhere for `calmMs`. */
+  stallRadius: 0.6,
+  stallMs: 3000,
+  calmMs: 5000,
+  /** After losing a mouse the cat searches near that place for this long. */
+  focusMs: 12_000,
+  /** A mouse runs from a cat this close (m) and facing it, whatever the cat does, */
+  tooClose: 1.5,
+  /** and from one within its flee distance that gets nearer faster than this (m/s): it runs. */
+  chargeSpeed: 2.2,
+} as const;
+
+/** Route searches all bots of a room may make in one tick (spec bot-players, bounded bot work). */
+export const BOT_SEARCHES_PER_TICK = 4;
 
 /** Half the horizontal field of view of the cat's camera, degrees (the same for every difficulty). */
 export const BOT_VIEW_HALF_DEG = 48;
