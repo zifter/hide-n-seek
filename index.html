@@ -12,7 +12,7 @@
          1, 2, 4, 8 and 15 s; after five reloads within five minutes a message with a button remains. -->
     <script id="recovery">
       (function () {
-        var KEY = "nooks:reloads", WAITS = [1, 2, 4, 8, 15], WINDOW = 300000, STALL = 20000, busy = false;
+        var KEY = "nooks:reloads", WAITS = [1, 2, 4, 8, 15], WINDOW = 300000, STALL = 20000, SLOWEST = 90000, busy = false;
         function read() {
           var now = Date.now();
           return JSON.parse(sessionStorage.getItem(KEY) || "[]").filter(function (t) { return now - t < WINDOW; });
@@ -65,12 +65,13 @@
         }, true);
         // Vite reports a part of the code that failed to load later on.
         window.addEventListener("vite:preloadError", function (e) { recover(e.payload); });
-        // A start that hangs: nothing new has arrived for a while. A slow connection keeps bringing files.
+        // A start that hangs: the page is complete, but nothing new has arrived for a while. Before that a
+        // slow connection may need long for one file, and a file that fails reports itself.
         var files = 0, since = Date.now(), timer = setInterval(function () {
           if (busy || (document.body && document.readyState !== "loading" && !document.getElementById("boot"))) return clearInterval(timer);
           var n = performance.getEntriesByType("resource").length;
           if (n !== files || document.hidden) { files = n; since = Date.now(); }
-          else if (Date.now() - since > STALL) recover("no start");
+          else if (Date.now() - since > (document.readyState === "complete" ? STALL : SLOWEST)) recover("no start");
         }, 1000);
       })();
     </script>

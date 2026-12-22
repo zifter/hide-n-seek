@@ -19,8 +19,7 @@ const TIMEOUT_MS = 10_000;
 export async function loadLightmap(scene: Scene, file: string): Promise<Texture | null> {
   // WebGL1 cannot decode sRGB with mipmaps: the bake would come out too bright.
   if (scene.getEngine().version < 2) return null;
-  const late = new Promise<null>((resolve) => setTimeout(() => resolve(null), TIMEOUT_MS));
-  const bytes = await Promise.race([fetchAsset(file, "high"), late]);
+  const bytes = await fetchAsset(file, "high", AbortSignal.timeout(TIMEOUT_MS));
   if (!bytes) return null;
   // Kept as long as the texture: Babylon reads it again when a lost WebGL context comes back.
   const url = URL.createObjectURL(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: "image/webp" }));

@@ -117,8 +117,8 @@ export async function loadEnvironment(scene: Scene, timeoutMs = 5000): Promise<C
   let env: CubeTexture | null = null;
   try {
     const signal = AbortSignal.timeout(timeoutMs);
-    const res = await fetchPatiently(ENVIRONMENT_URL, { signal });
-    const url = URL.createObjectURL(await res.blob());
+    const file = await fetchPatiently(ENVIRONMENT_URL, (res) => res.blob(), { signal });
+    const url = URL.createObjectURL(file);
     await new Promise<void>((resolve, reject) => {
       signal.addEventListener("abort", () => reject(new Error("timed out")));
       env = new CubeTexture(url, scene, {

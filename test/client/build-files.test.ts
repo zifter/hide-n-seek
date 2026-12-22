@@ -44,20 +44,35 @@ describe("build files around a deploy", () => {
 
   it("adds the live build's files to the new one", async () => {
     site = (p) => ({ "/build-files.json": '{"index-old.js":null,"gone-old.js":null}', "/build/index-old.js": "old" })[p] ?? null;
-    expect(await keep(url, dir, 5)).toEqual({ own: 1, kept: 1, lost: 1 });
+    expect(await keep(url, dir, { now: 5, pauseMs: 1 })).toEqual({ own: 1, kept: 1, lost: 1 });
     expect(readFileSync(join(dir, "build/index-old.js"), "utf8")).toBe("old");
     expect(JSON.parse(readFileSync(join(dir, "build-files.json"), "utf8"))).toEqual({ "index-new.js": null, "index-old.js": 5 });
   });
 
+  it("stops the deploy when the live site cannot be read, so that no file is lost by accident", async () => {
+    server.close();
+    server.closeAllConnections();
+    await expect(keep(url, dir, { pauseMs: 1 })).rejects.toThrow("build-files.json");
+  });
+
+  it("does not take an old model for the new one", async () => {
+    site = () => null;
+    await keep(url, dir, { pauseMs: 1 });
+    mkdirSync(join(dir, "assets/room"), { recursive: true });
+    writeFileSync(join(dir, "assets/room/floor.glb"), "new floor");
+    site = (p) => (p === "/" ? "new page" : p.startsWith("/assets/") ? "old floor" : "new");
+    await expect(wait(url, dir, { pauseMs: 1, timeoutMs: 20 })).rejects.toThrow("/assets/room/floor.glb is an old version");
+  });
+
   it("waits for the new page and all its files, and fails if they do not come", async () => {
     site = () => null;
-    await keep(url, dir);
+    await keep(url, dir, { pauseMs: 1 });
     let asked = 0;
     site = (p) => (p === "/" ? "new page" : ++asked > 2 ? "new" : null);
     await wait(url, dir, { pauseMs: 1 });
     expect(asked).toBe(5); // two misses, then three good rounds
     site = (p) => (p === "/" ? "old page" : "new");
-    await expect(wait(url, dir, { pauseMs: 1, timeoutMs: 20 })).rejects.toThrow("/ is the old page");
+    await expect(wait(url, dir, { pauseMs: 1, timeoutMs: 20 })).rejects.toThrow("/ is an old version");
   });
 });
 
@@ -65,8 +80,9 @@ describe("asking again for a model", () => {
   it("gets a file that was missing at first, and gives up in the end", async () => {
     let n = 0;
     site = () => (++n > 2 ? "model" : null);
-    expect(await (await fetchPatiently(url, {}, [1, 1, 1])).text()).toBe("model");
+    const text = (r: Response) => r.text();
+    expect(await fetchPatiently(url, text, {}, [1, 1, 1])).toBe("model");
     site = () => null;
-    await expect(fetchPatiently(url, {}, [1, 1])).rejects.toThrow("HTTP 404");
+    await expect(fetchPatiently(url, text, {}, [1, 1])).rejects.toThrow("HTTP 404");
   });
 });

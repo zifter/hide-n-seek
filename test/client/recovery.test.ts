@@ -80,6 +80,13 @@ describe("recovery of a page that did not load", () => {
   });
 
   it("reloads a start that hangs, but not a slow one or a finished one", () => {
+    const state = vi.spyOn(document, "readyState", "get").mockReturnValue("interactive");
+    const oneBigFile = load({ storage: new Map() });
+    vi.advanceTimersByTime(80_000);
+    expect(oneBigFile.reloads).toBe(0);
+    document.getElementById("boot")!.remove(); // it started after all
+    vi.advanceTimersByTime(2000);
+    state.mockReturnValue("complete");
     let n = 0;
     const slow = load({ storage: new Map(), files: () => n });
     for (let i = 0; i < 6; i++) {
