@@ -112,7 +112,7 @@ def cabinetry(m):
 
 def finishes(m):
     # Three shallow opaline shades with brass rims, stepped collars and finials.
-    for x,z in [(-3,-2),(4,-2),(0,3)]:
+    for x,z in [(-3,-2),(3.7,-.5),(1.4,3)]:
         m.lathe(2,x,2.597,z,[(-.036,0),(-.035,.328),(-.022,.376),(0,.39),(0,0)],16)
         m.lathe(4,x,2.55,z,[(-.066,0),(-.06,.237),(-.042,.239),(-.034,.135),(.016,.11),(.016,0)],16)
         m.lathe(10,x,2.492,z,[(-.129,0),(-.113,.119),(-.084,.178),(-.044,.214),(0,.22),(0,0)],16)
@@ -124,17 +124,17 @@ def finishes(m):
     for x,z,d in [(0,5,10),(14,5,10),(7.95,3,6),(8.05,3,6)]:
         sign=1 if x in (0,8.05) else -1
         m.box(10,x-7+.064*sign,2.573,z-5,.077,.052,d-.008)
-    # Round hall mirror, pale sky glass with twin highlights and brass bead.
-    for tile,r,d in [(1,.509,.071),(4,.478,.094),(12,.452,.105)]:
-        m.lathe(tile,-.32,1.58,1+d,[(-.018,0),(-.018,r),(.008,r),(.008,0)],24,(0,0,1))
+    # Keep the mirror and sconces in a thin relief against the hall wall.
+    # A camera behind them only sees culled backs. There is no rear cap.
+    for tile,r,d in [(1,.509,.007),(4,.478,.011),(12,.452,.015)]:
+        m.lathe(tile,-.32,1.58,1.05+d,[(-.003,r),(.001,r-.004),(.001,0)],24,(0,0,1))
     for x,h in [(-.54,.48),(-.442,.38)]:
-        m.box(10,x,1.617,1.117,.039,h,.005,0,-.52)
-    # Two parchment wall shades with a walnut rosette.
+        m.box(10,x,1.617,1.069,.039,h,.002,0,-.52)
+    # Half-moon opal glass, with a brass lip and walnut mounting ring.
     for x in (-1.28,.65):
-        m.cylinder(1,x,1.605,1.084,.112,.066,10,(0,0,1))
-        m.box(4,x,1.61,1.161,.031,.034,.117)
-        m.lathe(2,x,1.73,1.208,[(-.116,0),(-.116,.123),(.113,.079),(.113,0)],12)
-        m.cylinder(4,x,1.617,1.208,.126,.015,10)
+        for tile,r,d in [(1,.158,.005),(4,.135,.009),(10,.116,.013)]:
+            m.lathe(tile,x,2.1,1.05+d,[(-.003,r),(.001,r-.007),(.002,0)],20,(0,0,1))
+        m.box(4,x,2.026,1.067,.229,.026,.004)
     # Diptych above the television, layered cut-paper harbours and a sail.
     for sign in (-1,1):
         z=-2+.526*sign
