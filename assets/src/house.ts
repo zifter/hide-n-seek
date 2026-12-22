@@ -15,6 +15,11 @@ import { matte } from "../../src/client/scene/materials";
 import { createStage } from "../../src/client/scene/stage";
 import type { MapDef } from "../../src/shared/maps/types";
 
+declare global {
+  interface ImportMeta {
+    env: { DEV: boolean };
+  }
+}
 type Files = { base: string; normal?: string; orm?: string };
 const canvas = document.querySelector("canvas")!;
 const stage = createStage(canvas, "high");
