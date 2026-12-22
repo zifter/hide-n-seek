@@ -11,6 +11,10 @@ export interface Settings {
   touchSensitivity: number;
   invertY: boolean;
   reduceMotion: ReduceMotion;
+  /** Sound volume 0..1, mute and vibration (spec game-ui, settings). */
+  volume: number;
+  muted: boolean;
+  haptics: boolean;
 }
 
 /** Phones and tablets: coarse pointer, or `?touch=1` to try the touch controls on a desktop. */
@@ -34,6 +38,9 @@ export function loadSettings(): Settings {
     touchSensitivity: clamp(saved.touchSensitivity, 0.2, 3, 1),
     invertY: saved.invertY === true,
     reduceMotion: saved.reduceMotion === "on" || saved.reduceMotion === "off" ? saved.reduceMotion : "system",
+    volume: clamp(saved.volume, 0, 1, 0.7),
+    muted: saved.muted === true,
+    haptics: saved.haptics !== false,
   };
 }
 

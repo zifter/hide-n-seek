@@ -1,6 +1,6 @@
 // Settings sheet (redesign-game-ui D4.19, interface v3: one sheet, captions over rows), from the
-// title gear and from pause: graphics (Auto, Low, Medium or High), controls, language and reduce motion. Changes
-// apply at once and are remembered. Sound and haptics come with milestone 5.
+// title gear and from pause: graphics (Auto, Low, Medium or High), sound and haptics, controls,
+// language and reduce motion. Changes apply at once and are remembered.
 import { getLang, LANGS, onLangChange, setLang, t, type MessageKey } from "../i18n";
 import { QUALITY_SETTINGS } from "../../scene/quality";
 import type { Settings } from "../../settings";
@@ -54,11 +54,20 @@ export function settingsSheet(initial: Settings, handlers: SettingsHandlers, opt
     const sensKey = touch ? "touchSensitivity" : "mouseSensitivity";
     const slider = h("input", { type: "range", min: 0.2, max: 3, step: 0.1, value: s[sensKey], "aria-label": t(touch ? "pause.touchSensitivity" : "pause.mouseSensitivity") }) as HTMLInputElement;
     slider.addEventListener("change", () => set({ [sensKey]: Number(slider.value) } as Partial<Settings>));
+    const volume = h("input", { type: "range", min: 0, max: 1, step: 0.05, value: s.volume, "aria-label": t("settings.volume") }) as HTMLInputElement;
+    // Moving the slider also unmutes: a silent slider would look broken.
+    volume.addEventListener("change", () => set({ volume: Number(volume.value), muted: false }));
     const panel = h(
       "div",
       { class: "panel sheet settings" },
       h("div", { class: "sheet-head" }, h("h2", { text: t("settings.title") }), roundButton("close", t("settings.close"), handlers.close)),
       section(t("settings.quality"), segmented(t("settings.quality"), QUALITY_SETTINGS.map((q) => [q, t(`settings.quality.${q}` as MessageKey)] as [typeof q, string]), s.quality, (q) => set({ quality: q }))),
+      section(
+        t("settings.sound"),
+        h("div", { class: "setting" }, h("span", { text: t("settings.volume") }), volume, h("span", { class: "value", text: `${Math.round(s.volume * 100)}%` })),
+        toggle(t("settings.mute"), s.muted, (v) => set({ muted: v })),
+        canVibrate() ? toggle(t("settings.haptics"), s.haptics, (v) => set({ haptics: v })) : null,
+      ),
       section(t("settings.controls"), h("div", { class: "setting" }, h("span", { text: t(touch ? "pause.touchSensitivity" : "pause.mouseSensitivity") }), slider, h("span", { class: "value", text: `${s[sensKey].toFixed(1)}×` })), toggle(t("pause.invertY"), s.invertY, (v) => set({ invertY: v }))),
       section(t("pause.language"), segmented(t("pause.language"), LANGS.map((l) => [l, t(`lang.${l}` as MessageKey)] as [typeof l, string]), getLang(), (l) => setLang(l))),
       section(t("settings.reduceMotion"), segmented(t("settings.reduceMotion"), [["system", t("settings.rm.system")], ["on", t("settings.rm.on")], ["off", t("settings.rm.off")]], s.reduceMotion, (v) => set({ reduceMotion: v }))),

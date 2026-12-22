@@ -76,7 +76,7 @@ export function hudView(i: HudInput): HudView {
     visible: inRound,
     role,
     feed: i.feed,
-    timer: { text: clock(i.secondsLeft), tone: room.phase === "seeking" && i.secondsLeft <= 10 ? "warn" : "plain" },
+    timer: { text: clock(i.secondsLeft), tone: i.secondsLeft <= (room.phase === "seeking" ? 10 : 5) ? "warn" : "plain" },
     phase: t(phaseKey),
     cheese: null,
     // A late joiner watches the cat and the timer only (spec realtime-sync, restricted spectator).

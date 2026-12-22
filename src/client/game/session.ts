@@ -9,13 +9,15 @@ import { emptyInput, LOCK_KEPT_MS, type InputSource, type MouseLook } from "../i
 import type { TouchInput } from "../input/touch";
 import { ServerClock } from "../net/clock";
 import { RoomSocket, type ConnState, type JoinInfo } from "../net/socket";
-import { createAvatar, type Avatar } from "../scene/avatar";
+import { createAvatar, hexColor, type Avatar } from "../scene/avatar";
 import { CATCH_CLIP_MS } from "../scene/characters";
 import { placeCamera } from "../scene/camera";
+import { createEffects, type Effects } from "../scene/effects";
 import { createFirstPersonNet, type FirstPersonNet } from "../scene/fp-net";
 import type { Stage } from "../scene/stage";
 import type { World } from "../scene/world";
 import { h } from "../ui/dom";
+import type { Cue, CueAt } from "../ui/feedback";
 import { Hud } from "../ui/hud/hud";
 import { Moments } from "../ui/hud/moments";
 import { hudView } from "../ui/hud/view";
@@ -26,6 +28,7 @@ import { renderPause } from "../ui/screens/pause";
 import { renderResults } from "../ui/screens/results";
 import { INTERP_DELAY_MS, swingDue, Track } from "./interp";
 import { LocalPlayer, type LocalRole } from "./local-player";
+import { RoundSounds } from "./sounds";
 
 export interface SessionContext {
   stage: Stage;
@@ -37,6 +40,8 @@ export interface SessionContext {
   mouseLook(): MouseLook;
   /** Asks the browser for the pointer (Resume). */
   lockMouse(): void;
+  /** Plays a sound or a vibration (ui/feedback.ts). */
+  cue(name: Cue, at?: CueAt): void;
   botsAvailable: boolean;
   touch: boolean;
   /** The touch layer on phones and tablets (it is also part of `input`). */
@@ -78,6 +83,8 @@ export class GameSession {
   private myAvatar: Avatar | null = null;
   private fpNet: FirstPersonNet | null = null;
   private remotes = new Map<string, Remote>();
+  private readonly sounds: RoundSounds;
+  private readonly effects: Effects;
   private hud = new Hud();
   private moments = new Moments();
   private labels = h("div", { class: "name-labels", "aria-hidden": "true" });
@@ -126,6 +133,8 @@ export class GameSession {
     readonly code: string,
     join: JoinInfo,
   ) {
+    this.sounds = new RoundSounds((name, at) => ctx.cue(name, at), ctx.world.map.boxes);
+    this.effects = createEffects(ctx.stage.scene);
     ctx.root.append(this.screen, this.labels, this.hud.el, this.moments.el, this.conn, this.pauseRoot);
     this.socket = new RoomSocket(code, join, (m) => this.onMessage(m), (s) => this.onConn(s));
     this.obs = ctx.stage.scene.onBeforeRenderObservable.add(() => this.frame());
@@ -144,6 +153,7 @@ export class GameSession {
     this.stopResults?.();
     this.moments.dispose();
     this.clearWorld();
+    this.effects.dispose();
     this.ctx.input.reset();
     this.ctx.touchControls?.setRole("none", false);
     for (const el of [this.screen, this.labels, this.hud.el, this.moments.el, this.conn, this.pauseRoot]) el.remove();
@@ -203,7 +213,11 @@ export class GameSession {
       }
       case "catch": {
         const names = m.ids.map((id) => (id === this.me ? t("lobby.you") : displayName(this.room?.players.find((p) => p.id === id))));
-        if (m.by === this.me) this.nextSwingAt = this.clock.now() + NET.swingMs;
+        if (m.by === this.me) {
+          this.nextSwingAt = this.clock.now() + NET.swingMs;
+          this.moments.hit();
+        }
+        this.catchEffects(m.ids, m.pos);
         // A caught mouse leaves the living players' view at once; ghosts see it react.
         if (this.myRole() !== "ghost") for (const id of m.ids) this.dropRemote(id);
         else for (const id of m.ids) this.remotes.get(id)?.avatar.caught();
@@ -235,6 +249,19 @@ export class GameSession {
         else if (m.code === "not_allowed") this.say(t("hint.notAllowed"));
         return;
     }
+  }
+
+  /** The puff, the thump and the squeak where a mouse went into the net. */
+  private catchEffects(ids: string[], pos: Vec3 | undefined): void {
+    const mine = ids.includes(this.me);
+    if (mine) this.ctx.cue("caught");
+    // A restricted spectator gets no position, so nothing happens in the world for them.
+    if (!pos) return;
+    const color = this.room?.players.find((p) => p.id === ids[0])?.color ?? 0;
+    this.effects.poof(pos, hexColor(paletteOf(color)));
+    this.sounds.at("catch", pos);
+    this.sounds.at("squeak", pos, mine ? 0.7 : 1);
+    this.sounds.at("poof", pos);
   }
 
   /** Puts the local player at the server's pose once both exist. */
@@ -279,6 +306,7 @@ export class GameSession {
       if (role !== this.lastRole) this.setLocalRole(role);
       if (prevPhase === "hiding" && phase === "seeking") {
         this.moments.seek(role === "seeker" ? "seeker" : role === "hider" ? "hider" : "other");
+        this.ctx.cue("go");
         // Held controls do not carry over into seeking (spec game-ui).
         this.ctx.input.reset();
       }
@@ -296,6 +324,8 @@ export class GameSession {
       if (wasInRound && phase === "results" && room.results) {
         // The round-end line over the scene for a moment, then the results (at most 1.6 s).
         this.moments.roundEnd(room.results.outcome);
+        const end = endCue(room, this.me);
+        if (end) this.ctx.cue(end);
         this.screen.hidden = true;
         window.setTimeout(() => {
           if (this.room?.phase !== "results") return;
@@ -426,6 +456,7 @@ export class GameSession {
     r.avatar.dispose();
     r.label?.remove();
     this.remotes.delete(id);
+    this.sounds.forget(id);
   }
 
   private clearWorld(): void {
@@ -438,6 +469,8 @@ export class GameSession {
     this.poseKnown = false;
     this.pendingPose = null;
     this.lastRole = "none";
+    this.sounds.reset();
+    this.effects.clear();
   }
 
   // ---- Pause ---------------------------------------------------------------------------------
@@ -511,18 +544,22 @@ export class GameSession {
       if (input.action && role === "seeker" && room.phase === "seeking" && now >= this.nextSwingAt) {
         this.send({ t: "swing", yaw: local.yaw });
         this.fpNet?.swing();
+        this.ctx.cue("swing");
         this.nextSwingAt = now + NET.missCooldownMs;
       }
       this.fpNet?.update(dt);
       const p = local.drawPos();
       this.myAvatar?.setPose(p, local.yaw, local.speed, !local.body.onGround);
       placeCamera(stage.camera, local.role, p, local.yaw, local.pitch, map.boxes);
+      this.listen();
+      if (local.role !== "ghost") this.sounds.body(this.me, local.role, p, local.speed, !local.body.onGround, true);
       this.upload(local, now);
     } else if (!local) {
       // Watching: follow the cat from above its shoulder.
       const cat = [...this.remotes.values()].find((r) => r.kind === "cat");
       const pose = cat?.track.at(now - INTERP_DELAY_MS);
       if (pose) placeCamera(stage.camera, "mouse", [pose.pos[0], pose.pos[1] + 0.6, pose.pos[2]], pose.yaw, 0.35, map.boxes);
+      this.listen();
     }
     const ghostView = this.myRole() === "ghost";
     const shown = now - INTERP_DELAY_MS;
@@ -531,22 +568,33 @@ export class GameSession {
         // The remote cat is drawn on the delayed clock: the swing starts that far in, or is skipped
         // if it is already over.
         const due = swingDue(r.pendingSwing, shown, CATCH_CLIP_MS);
-        if (typeof due === "number") r.avatar.swing(due);
+        if (typeof due === "number") {
+          r.avatar.swing(due);
+          const from = r.track.at(shown);
+          if (from) this.sounds.at("swing", from.pos);
+        }
         if (due !== null) r.pendingSwing = null;
       }
       const pose = r.track.at(shown);
       const visible = !!pose && !r.track.stale(now);
       r.avatar.setVisible(visible);
-      if (pose && visible) r.avatar.setPose(pose.pos, pose.yaw, pose.speed, pose.air);
+      if (pose && visible) {
+        r.avatar.setPose(pose.pos, pose.yaw, pose.speed, pose.air);
+        // Ghosts float: only bodies in play have feet.
+        if (room.players.find((p) => p.id === id)?.role !== "ghost") this.sounds.body(id, r.kind, pose.pos, pose.speed, pose.air);
+      } else this.sounds.forget(id);
       this.placeLabel(id, r, ghostView && visible && pose ? pose.pos : null);
     }
+    this.effects.update(dt);
+    const secondsLeft = room.deadline ? this.clock.secondsTo(room.deadline) : 0;
+    this.sounds.countdown(room.phase, this.myRole(), secondsLeft);
     const tnow = performance.now();
     this.feed = this.feed.filter((f) => f.until > tnow);
     this.hud.update(
       hudView({
         room,
         role: this.myRole(),
-        secondsLeft: room.deadline ? this.clock.secondsTo(room.deadline) : 0,
+        secondsLeft,
         now,
         nextSwingAt: this.nextSwingAt,
         feed: this.feed.map((f) => f.text),
@@ -555,6 +603,12 @@ export class GameSession {
         mouseLook: this.ctx.mouseLook(),
       }),
     );
+  }
+
+  /** The player hears from where the camera is. */
+  private listen(): void {
+    const c = this.ctx.stage.camera;
+    this.sounds.ear = { pos: [c.position.x, c.position.y, c.position.z], yaw: c.rotation.y };
   }
 
   /** Ghosts see every player's name above the avatar, through walls (spec ghost-spectators). */
@@ -592,6 +646,15 @@ export class GameSession {
     this.lastSent = { at: now, pos: [pos[0], pos[1], pos[2]], yaw: local.yaw };
     this.send({ t: "move", pos: [pos[0], pos[1], pos[2]], yaw: local.yaw, air: !local.body.onGround });
   }
+}
+
+/** The sound of the round's end for this player: won, lost, or nothing for a watcher or a cut round. */
+export function endCue(room: RoomView, me: string): "win" | "lose" | null {
+  const r = room.results;
+  const mine = r?.lines.find((l) => l.id === me);
+  if (!r || !mine || (r.outcome !== "seeker" && r.outcome !== "hiders")) return null;
+  const won = mine.role === "seeker" ? r.outcome === "seeker" : r.outcome === "hiders" && mine.caughtAt === null && !mine.forfeited;
+  return won ? "win" : "lose";
 }
 
 function paletteOf(color: number): number {
