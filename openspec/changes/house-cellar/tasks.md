@@ -1,0 +1,2 @@
+- [x] 1.1 Model the four pieces with LOD0 and LOD1 within their budgets.
+- [x] 1.2 Look at every piece in the game with the material loader, from the mouse and the cat camera.

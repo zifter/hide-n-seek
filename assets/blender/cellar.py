@@ -282,6 +282,133 @@ def front(m, y):
                             [(0.03, 1.56), (0.03, 1.66), (0, 1.67)]), 12, (0.40, 0.30, 0))
 
 
+def cask(m):
+    """The giant oval cask on its cradle: staves, hoops, a carved head at each end and a brass tap."""
+    L, zc = 0.95, 1.035
+    a0, b0 = 0.600, 0.570  # half axes of the ends, across and up
+    bulge = 0.043
+    n = m.pick(20, 16)
+
+    def ring(t, x, off=0.0):
+        k = 1 - (x / L) ** 2
+        a, b = a0 + bulge * k + off, b0 + bulge * k + off
+        return np.stack([np.broadcast_to(x, np.broadcast(t, x).shape), a * np.cos(t), zc + b * np.sin(t)], -1)
+
+    def norm(t):
+        return np.stack([0 * t, np.cos(t) / a0, np.sin(t) / b0], -1)
+
+    xs = np.linspace(-L, L, m.pick(9, 4))
+    for i in range(n):
+        t0, t1 = 2 * pi * i / n, 2 * pi * (i + 1) / n
+        g = 0.006 / a0
+        t = np.array(m.pick([t0, t0 + g, t1 - g, t1], [t0, t1]))
+        off = np.array(m.pick([-0.007, 0, 0, -0.007], [0, 0])) + (0 if m.low else m.rng.normal(0, 0.0012))
+        P = ring(t[None], xs[:, None], off[None])
+        tint = np.array([0.78, 0.62, 0.5]) * (1 + m.rng.normal(0, 0.07))
+        m.grid("oak", P, (t - t0)[None] * a0, xs[:, None], norm(t)[None], tint)
+    # Stave ends, and the croze behind which the heads sit.
+    t = np.linspace(0, 2 * pi, m.pick(40, 16) + 1)
+    for s in (1, -1):
+        rows = [ring(t, np.float64(s * L), o) for o in (0.0, -0.045)] + [ring(t, np.float64(s * (L - 0.075)), -0.05)]
+        P = np.stack(rows, 1)
+        m.grid("oak", P[:, :2], np.array([[0, 0.045]]), t[:, None] * a0, (s, 0, 0), (0.6, 0.47, 0.38), (True, False))
+        m.grid("oak", P[:, 1:], np.array([[0, 0.075]]), t[:, None] * a0, -norm(t)[:, None], (0.5, 0.4, 0.33), (True, False))
+        head(m, s, L - 0.075, zc, a0 - 0.049, b0 - 0.049)
+    for x, w in ((-0.86, 0.075), (-0.52, 0.06), (0.52, 0.06), (0.86, 0.075), (-0.20, 0.05), (0.20, 0.05)):
+        h = m.pick([(-w / 2, -0.002), (-w / 2 + 0.002, 0.007), (w / 2 - 0.002, 0.007), (w / 2, -0.002)], [(-w / 2, 0.001), (-w / 2, 0.007), (w / 2, 0.007), (w / 2, 0.001)])
+        P = np.stack([ring(t, np.float64(x + dx), o) for dx, o in h], 1)
+        m.grid("iron", P, np.array([[q[0] for q in h]]), t[:, None] * a0, norm(t)[:, None], (0.85, 0.8, 0.8), (True, False))
+        tt = pi / 2 + 0.55
+        p = ring(np.array([tt, tt + 0.05]), np.float64(x), 0.007)
+        m.rivets("iron", np.concatenate([p + [0.014, 0, 0], p - [0.014, 0, 0]]), norm(np.array([tt] * 4)), 0.009, 0.007, SOOT)
+    # Cradle: two saddles on corner posts, tied by rails. A mouse runs under it.
+    for s in (1, -1):
+        x = s * 0.84
+        for sy in (1, -1):
+            m.block("oak", (x - 0.095, sy * 0.45 - 0.0 if sy > 0 else -0.65, 0), (x + 0.095, 0.65 if sy > 0 else -0.45, 0.425), 0.012, (0.52, 0.4, 0.33), "z", jitter=0.04)
+        # The saddle's top follows the belly.
+        y = np.linspace(-0.645, 0.645, m.pick(15, 7))
+        c = zc - (b0 + 0.012) * np.sqrt(np.clip(1 - (y / (a0 + 0.045)) ** 2, 0, 1))
+        top = np.minimum(np.maximum(c, 0.49), 0.86)
+        lo = 0 * y + 0.423
+        for d in (1, -1):
+            P = np.stack([np.stack([0 * y + x + d * 0.085, y, q], -1) for q in (lo, top)], 1)
+            m.grid("oak", P, P[..., 2], P[..., 1], (d, 0, 0), (0.52, 0.4, 0.33))
+        P = np.stack([np.stack([0 * y + x + d * 0.085, y, top], -1) for d in (1, -1)], 1)
+        m.grid("oak", P, P[..., 0], P[..., 1], (0, 0, 1), (0.55, 0.43, 0.35))
+        P[..., 2] = 0.423
+        m.grid("oak", P, P[..., 0], P[..., 1], (0, 0, -1), (0.4, 0.31, 0.26))
+        for sy in (1, -1):
+            P = np.array([[(x - 0.085, sy * 0.645, 0.423), (x - 0.085, sy * 0.645, top[0])], [(x + 0.085, sy * 0.645, 0.423), (x + 0.085, sy * 0.645, top[0])]])
+            m.grid("oak", P, P[..., 0], P[..., 2], (0, sy, 0), (0.52, 0.4, 0.33))
+            m.rivets("iron", [(x - 0.05, sy * 0.646, 0.47), (x + 0.05, sy * 0.646, 0.47)], (0, sy, 0), 0.014, 0.008, SOOT)
+    for sy in (1, -1):
+        m.block("oak", (-0.76, sy * 0.55 - 0.05, 0.428), (0.76, sy * 0.55 + 0.05, 0.50), 0.008, (0.52, 0.4, 0.33), "x", under=True)
+
+
+def head(m, s, x, zc, a, b):
+    """The flat end: boards, a cross rail, and a carved cheese with a brass tap under it."""
+    # Boards as strips of the oval, upright, each with a groove beside it.
+    n = m.pick(9, 1)
+    k = m.pick(8, 14)
+    for i in range(n):
+        y0, y1 = -a + 2 * a * i / n, -a + 2 * a * (i + 1) / n
+        y = np.linspace(y0, y1, k + 1 if m.low else 5)
+        h = b * np.sqrt(np.clip(1 - (y / a) ** 2, 0, 1))
+        P = np.stack([np.stack([0 * y + s * x, y, zc + f * h], -1) for f in np.linspace(-1, 1, 5)], 1)
+        if not m.low:
+            for e, q in ((0, 0.004), (-1, -0.004)):
+                P[e, :, 0] -= s * 0.007
+            P[1, :, 1], P[-2, :, 1] = y0 + 0.007, y1 - 0.007
+            hh = b * np.sqrt(np.clip(1 - (P[:, 0, 1] / a) ** 2, 0, 1))
+            P[..., 2] = zc + np.linspace(-1, 1, 5)[None] * hh[:, None]
+        m.grid("oak", P, P[..., 1], P[..., 2], (s, 0, 0), np.array([0.92, 0.74, 0.58]) * (1 + m.rng.normal(0, 0.05)))
+    # Cross rail with pegs.
+    z = zc - 0.17
+    w = a * (1 - (0.17 / b) ** 2) ** 0.5 - 0.01
+    m.board("oak", (s * (x + 0.012), -w, z), (s * (x + 0.012), w, z), 0.12, 0.05, (s, 0, 0), 0.008, (0.6, 0.46, 0.36), under=False)
+    m.rivets("oak", [(s * (x + 0.036), q * w, z) for q in (-0.85, -0.55, 0.55, 0.85)], (s, 0, 0), 0.017, 0.008, (0.45, 0.34, 0.28))
+    # The carved sign: a wedge of cheese in a rope oval.
+    R = np.array([[0, 0, s], [s, 0, 0], [0, 1, 0]], float)  # local X -> y, local Y -> z, local Z -> outwards
+    sign(m, (s * (x + 0.002), 0, zc + 0.155), R)
+    # Tap.
+    if not m.low:
+        c = np.array([s * (x + 0.036), 0, z])
+        m.lathe("brass", [(0.042, 0), (0.042, 0.006), (0.024, 0.012), (0.024, 0.02)], 14, c, R)
+        m.tube("brass", bend([c, c + [s * 0.0, 0, 0] + np.array([s * 0.031, 0, 0]), c + np.array([s * 0.031, 0, -0.075])], 0.025, 4)[1:], 0.018, 10, caps=True)
+
+
+def sign(m, at, R):
+    m.place(at, R)
+    a, b = 0.27, 0.185
+    t = np.linspace(0, 2 * pi, m.pick(32, 12) + 1)
+    e = np.stack([a * np.cos(t), b * np.sin(t), 0 * t], -1)
+    rows = m.pick([(1.0, 0), (1.0, 0.014), (0.965, 0.022), (0.90, 0.022), (0.87, 0.012), (0.0, 0.012)], [(1.0, 0), (1.0, 0.02), (0.9, 0.02), (0.87, 0.012), (0, 0.012)])
+    P = np.stack([e * [r, r, 1] + [0, 0, z] for r, z in rows], 1)
+    o = np.stack([np.broadcast_to(unit(e)[:, :], P.shape[:1] + (3,)) * (0.3 if i < 1 else 0.0) + UP for i in range(len(rows))], 1)
+    tint = np.ones((len(t), len(rows), 3)) * [0.62, 0.45, 0.33]
+    tint[:, 4 if not m.low else 3:] = [0.16, 0.30, 0.27]
+    m.grid("oak", P, P[..., 1], P[..., 0], o, tint, (True, False), shift=False)
+    # Cheese: a wedge with its rind, in gold.
+    if m.low:
+        q = np.array([(-0.15, -0.065), (0.14, -0.065), (0.14, 0.03), (0.05, 0.085), (-0.15, -0.005)])
+    else:
+        q = np.array([(-0.15, -0.065), (0.0, -0.068), (0.145, -0.06), (0.15, 0.0), (0.14, 0.045), (0.05, 0.095), (-0.05, 0.05), (-0.15, -0.005)])
+    d = [(0, 0.012), (0, 0.024), (0.006, 0.030)]
+    rings = [np.vstack([p, p[:1]]) for p in (inset(q, i) for i, _ in d)]
+    P = np.stack([np.concatenate([r, np.full((len(r), 1), z)], 1) for r, (_, z) in zip(rings, d)], 1)
+    c = np.array([0.02, 0.0, 0.031])
+    P = np.concatenate([P, np.broadcast_to(c, (len(P), 1, 3))], 1)
+    m.grid("brass", P, P[..., 0], P[..., 1], P - [0.02, 0, 0], (1, 0.85, 0.5), (True, False))
+    if not m.low:
+        for x, y, r in ((0.08, -0.02, 0.022), (0.0, 0.012, 0.016), (-0.055, -0.03, 0.013), (0.085, 0.04, 0.012)):
+            m.disc("oak", (x, y, 0.0318), (0, 0, 1), r, 12, (0.25, 0.17, 0.10))
+        line = [((-0.147, -0.008, 0.032), (0.14, 0.004, 0.032))]
+        for p0, p1 in line:
+            m.board("oak", p0, p1, 0.005, 0.002, (0, 0, 1), 0.0005, (0.3, 0.2, 0.12), (False, False), under=False)
+    m.place()
+
+
 OAK = np.array([0.62, 0.47, 0.37])  # shared oak, aged
 OAK_DARK = np.array([0.42, 0.32, 0.26])
 OAK_PALE = np.array([0.95, 0.80, 0.66])
@@ -693,6 +820,97 @@ def jam_shelves(m):
             m.grid("linen", P, P[..., 0], P[..., 2], (0, s, 0), t)
 
 
+def wine_rack(m):
+    rack(m, 1.0, 0.21, 1.8, [(-1, 1, 0.46), (-0.4, 1, 0.92), (-1, 0.4, 1.38), (-1, 1, 1.8)], 9)
+    # Bottles lie in the wall behind: their ends look out of round holes.
+    y = -0.2095
+    for row, z in enumerate((0.565, 0.69, 0.815, 1.025, 1.15, 1.275, 1.49, 1.615, 1.725)):
+        for i in range(13 - row % 2):
+            x = -0.84 + 0.14 * i + 0.07 * (row % 2)
+            if m.rng.uniform() < 0.16:
+                if not m.low:
+                    m.disc("oak", (x, y, z), (0, 1, 0), 0.043, 7, (0.06, 0.05, 0.045))
+                continue
+            if m.low:
+                m.disc("enamel", (x, y + 0.004, z), (0, 1, 0), 0.04, 4, (0.13, 0.15, 0.11))
+                continue
+            G = turn("x", -pi / 2)
+            tint = [(0.10, 0.22, 0.12), (0.16, 0.09, 0.06), (0.08, 0.17, 0.17), (0.34, 0.06, 0.06)][m.rng.integers(4)]
+            # A rim that catches the light round a deep punt.
+            m.lathe("enamel", [(0.046, 0.0), (0.036, 0.009), (0.018, 0.005), (0.0, 0.003)], 7, (x, y, z), G,
+                    np.asarray(tint) * np.array([0.25, 1.9, 0.8, 0.12])[None, :, None])
+
+
+def barrel(m):
+    n = m.pick(16, 12)
+    r = lambda z: 0.292 + 0.064 * (1 - ((z - 0.42) / 0.43) ** 2)
+    zs = np.linspace(0, 0.848, m.pick(8, 4))
+    for i in range(n):
+        t0, t1 = 2 * pi * i / n, 2 * pi * (i + 1) / n
+        t = np.array(m.pick([t0, t0 + 0.016, t1 - 0.016, t1], [t0, t1]))
+        off = np.array(m.pick([-0.006, 0, 0, -0.006], [0, 0]))
+        R = r(zs)[None] + off[:, None]
+        P = np.stack([R * np.cos(t)[:, None], R * np.sin(t)[:, None], np.broadcast_to(zs, R.shape)], -1)
+        o = np.stack([np.cos(t), np.sin(t), 0 * t], -1)[:, None]
+        m.grid("oak", P, (t - t0)[:, None] * 0.35, zs[None], o, np.array([0.70, 0.55, 0.44]) * (1 + m.rng.normal(0, 0.08)))
+    e = float(r(0.848))
+    m.lathe("oak", [(e, 0.848), (e - 0.03, 0.848)], 20, low_n=12, tint=OAK * 0.9)
+    m.lathe("oak", [(e - 0.03, 0.848), (e - 0.032, 0.838)], 20, low_n=12, tint=OAK * 0.6)
+    k, a = m.pick(5, 1), e - 0.028
+    for i in range(k):
+        x = np.linspace(-a + 2 * a * i / k + 0.0015, -a + 2 * a * (i + 1) / k - 0.0015, m.pick(3, 8) + 1)
+        h = np.sqrt(np.clip(a * a - x * x, 0, None))
+        P = np.stack([np.stack([x, s * h, 0 * x + 0.840], -1) for s in (-1, 1)], 1)
+        m.grid("oak", P, P[..., 0], P[..., 1], UP, np.array([0.82, 0.66, 0.53]) * (1 + m.rng.normal(0, 0.05)))
+    t = np.linspace(0, 2 * pi, m.pick(24, 12) + 1)
+    for z, w in ((0.075, 0.06), (0.25, 0.045), (0.60, 0.045), (0.775, 0.06)):
+        rows = m.pick([(-w / 2, -0.001), (-w / 2 + 0.002, 0.006), (w / 2 - 0.002, 0.006), (w / 2, -0.001)], [(-w / 2, 0.004), (w / 2, 0.004)])
+        P = np.stack([np.stack([(r(z + dz) + o) * np.cos(t), (r(z + dz) + o) * np.sin(t), 0 * t + z + dz], -1) for dz, o in rows], 1)
+        m.grid("iron", P, np.array([[q[0] for q in rows]]), t[:, None] * 0.35, np.stack([np.cos(t), np.sin(t), 0 * t], -1)[:, None], (0.85, 0.8, 0.8), (True, False))
+    # A bung in the belly.
+    if not m.low:
+        m.lathe("oak", [(0.034, 0), (0.032, 0.007), (0, 0.009)], 10, (0, float(r(0.425)) - 0.004, 0.425), turn("x", -pi / 2), OAK_DARK)
+
+
+def root_bin(m):
+    """Slatted bin with a burlap lining, full of potatoes, beets and carrots."""
+    w, d, h = 0.595, 0.295, 0.47
+    rows = m.pick(3, 1)
+    dz = h / rows
+    for i in range(rows):
+        z = dz * (i + 0.5)
+        for s in (1, -1):
+            m.board("oak", (-w, s * (d - 0.014), z), (w, s * (d - 0.014), z), dz - m.pick(0.018, 0), 0.022, (0, s, 0), 0.005, OAK * 1.05, (False, False), jitter=0.07, under=False)
+            m.board("oak", (s * (w - 0.014), -d + 0.026, z), (s * (w - 0.014), d - 0.026, z), dz - m.pick(0.018, 0), 0.022, (s, 0, 0), 0.005, OAK * 1.05, (False, False), jitter=0.07, under=False)
+    for sx in (1, -1):
+        for sy in (1, -1):
+            m.block("oak", (sx * (w - 0.022) - 0.026, sy * (d - 0.022) - 0.026, 0), (sx * (w - 0.022) + 0.026, sy * (d - 0.022) + 0.026, 0.482), 0.006, OAK * 0.85, "z")
+    # Burlap shows between the slats and rolls over the rim.
+    q, e = w - 0.026, d - 0.026
+    P, N = rounded(q, 0.03, 2, hy=e, mids=m.pick(9, 0))
+    s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]
+    wob = ripple(s, 4, 0.16) * smooth(np.minimum(s, s[-1] - s), 0, 0.1)
+    rows = [(0.0, 0.01, 0), (0.0, 0.462, 0), (0.028, 0.474, 0.3), (0.034, 0.488, 0.5), (0.020, 0.498, 0.4), (-0.025, 0.492, 0.3), (-0.05, 0.44, 0)]
+    Q = np.stack([np.concatenate([P + N * (o + 0.004 * k * wob)[:, None], (z + 0.004 * k * wob)[:, None]], 1) for o, z, k in rows], 1)
+    rr = np.array([r[:2] for r in rows])
+    dr = np.gradient(rr, axis=0)
+    o = np.concatenate([N[:, None] * dr[None, :, 1:], np.broadcast_to(-dr[None, :, :1], (len(P), len(rows), 1))], -1)
+    m.grid("canvas", Q, s[:, None], np.r_[0, np.cumsum(np.hypot(*np.diff(rr, axis=0).T))][None], o, (0.82, 0.68, 0.50), (True, False))
+    P = np.array([[(x, y, 0.45) for x in (-q, q)] for y in (-e, e)])
+    m.grid("canvas", P, P[..., 0], P[..., 1], UP, (0.10, 0.075, 0.06))
+    KINDS = (((0.72, 0.52, 0.32), (0.055, 0.042, 0.036)), ((0.34, 0.06, 0.11), (0.048, 0.048, 0.044)), ((0.95, 0.36, 0.08), (0.095, 0.026, 0.026)))
+    nx, ny = m.pick((9, 5), (5, 3))
+    for i in range(nx):
+        for j in range(ny):
+            f = (i + 0.5) / nx + m.rng.uniform(-0.05, 0.05)
+            k = 0 if f < 0.42 else 1 if f < 0.70 else 2
+            tint, r = KINDS[k]
+            r = np.array(r) * m.rng.uniform(0.92, 1.18) * m.pick(1, 1.5)
+            x, y = -q + 0.07 + (2 * q - 0.14) * (i + m.rng.uniform(-0.2, 0.2)) / (nx - 1), -e + 0.06 + (2 * e - 0.12) * (j + m.rng.uniform(-0.2, 0.2)) / (ny - 1)
+            x = np.clip(x, -q + r[0] * 0.8, q - r[0] * 0.8)
+            m.lump("canvas", (x, np.clip(y, -e + 0.05, e - 0.05), m.rng.uniform(0.488, 0.502) - r[2]), r, 6, 4, turn("z", m.rng.uniform(-0.5, 0.5) if k == 2 else m.rng.uniform(0, 6)), np.array(tint) * m.rng.uniform(0.8, 1.15), 0.05, low_n=4)
+
+
 PIECES = {
     # Boiler room.
     "boiler": (boiler, "furniture"),
@@ -705,6 +923,11 @@ PIECES = {
     "workbench": (workbench, "furniture"),
     "wood-pile": (wood_pile, "furniture"),
     "jam-shelves": (jam_shelves, "furniture"),
+    # Cellar.
+    "giant-cask": (cask, "furniture"),
+    "barrel": (barrel, "furniture"),
+    "wine-rack": (wine_rack, "furniture"),
+    "root-bin": (root_bin, "furniture"),
 }
 
 

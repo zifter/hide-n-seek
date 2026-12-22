@@ -211,6 +211,22 @@
     "house/jam-shelves": {
       "file": "furniture/jam-shelves.glb",
       "lodDistance": 6
+    },
+    "house/giant-cask": {
+      "file": "furniture/giant-cask.glb",
+      "lodDistance": 6
+    },
+    "house/barrel": {
+      "file": "furniture/barrel.glb",
+      "lodDistance": 6
+    },
+    "house/wine-rack": {
+      "file": "furniture/wine-rack.glb",
+      "lodDistance": 6
+    },
+    "house/root-bin": {
+      "file": "furniture/root-bin.glb",
+      "lodDistance": 6
     }
   },
   "materials": {
