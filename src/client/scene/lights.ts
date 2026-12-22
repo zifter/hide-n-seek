@@ -19,7 +19,7 @@ import type { Bounds, Box } from "../../shared/geom";
 import type { MapDef } from "../../shared/maps/types";
 import { mergedBoxes } from "./boxes";
 import { matte, refreezeMaterials } from "./materials";
-import type { Quality } from "./stage";
+import type { Quality } from "./quality";
 
 /** The room HDRI (Poly Haven "Lebombo", CC0; see public/assets/env/LICENSE.md). */
 export const ENVIRONMENT_URL = "/assets/env/room.env";
@@ -96,8 +96,8 @@ function cut(b: Box, hole: Box): Box[] {
 function grade(ip: ImageProcessingConfiguration): void {
   ip.toneMappingEnabled = true;
   ip.toneMappingType = ImageProcessingConfiguration.TONEMAPPING_KHR_PBR_NEUTRAL;
-  ip.exposure = 1.0;
-  ip.contrast = 1.12;
+  ip.exposure = 0.9;
+  ip.contrast = 1.25;
   const c = new ColorCurves();
   c.globalSaturation = -6;
   c.shadowsHue = 260;

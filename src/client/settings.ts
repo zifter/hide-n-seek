@@ -1,12 +1,12 @@
 // Device settings kept in localStorage.
-import type { Quality } from "./scene/stage";
+import { QUALITY_SETTINGS, type QualitySetting } from "./scene/quality";
 
 const KEY = "nooks:settings";
 
 export type ReduceMotion = "system" | "on" | "off";
 
 export interface Settings {
-  quality: Quality;
+  quality: QualitySetting;
   mouseSensitivity: number;
   touchSensitivity: number;
   invertY: boolean;
@@ -29,7 +29,7 @@ export function loadSettings(): Settings {
     // ignore
   }
   return {
-    quality: saved.quality === "high" || saved.quality === "low" ? saved.quality : isTouchDevice() ? "low" : "high",
+    quality: QUALITY_SETTINGS.includes(saved.quality as QualitySetting) ? saved.quality! : "auto",
     mouseSensitivity: clamp(saved.mouseSensitivity, 0.2, 3, 1),
     touchSensitivity: clamp(saved.touchSensitivity, 0.2, 3, 1),
     invertY: saved.invertY === true,

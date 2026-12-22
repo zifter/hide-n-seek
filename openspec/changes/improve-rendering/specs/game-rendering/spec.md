@@ -27,3 +27,25 @@ SHALL make a hiding place clearly darker than another level does.
 #### Scenario: Two levels side by side
 - **WHEN** a mouse under the kitchen table is seen from the same spot on the lowest and the highest level
 - **THEN** it is about equally bright and equally easy to see on both
+
+### Requirement: Shade in closed places
+Corners and the space under and between furniture SHALL be softly darker than open floor, for the map
+and for characters in them, on every graphics level. Characters there SHALL stay easy to see.
+
+#### Scenario: Mouse under the coffee table
+- **WHEN** a mouse sits under the coffee table
+- **THEN** the floor and the mouse are a little darker than outside and its player colour is still clear
+
+### Requirement: Graphics levels
+The game SHALL offer Auto, Low, Medium and High graphics and SHALL default to Auto. Auto SHALL start at a
+level that suits the device and SHALL lower it while frames stay slow, aiming for 60 fps and for no less
+than 30 fps. It SHALL NOT raise the level again during a session unless the player chooses Auto again or
+lowering it did not help.
+
+#### Scenario: Slow phone
+- **WHEN** a phone on Auto draws frames slower than about 50 fps for several seconds
+- **THEN** the graphics step down one level without interrupting the round
+
+#### Scenario: Player's choice
+- **WHEN** a player chooses High
+- **THEN** the game stays on High however fast the frames are

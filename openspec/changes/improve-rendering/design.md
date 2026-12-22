@@ -31,4 +31,29 @@ hider is not harder to see on one level than on another.
 
 Materials made in code are physically based like the GLBs, with linear colours. Image processing runs in
 the materials: Khronos neutral tone mapping (keeps the player colours recognisable, where ACES dulled
-them), contrast 1.12 and a slight cool-shadow, warm-highlight grade.
+them), contrast 1.25, exposure 0.9 and a slight cool-shadow, warm-highlight grade.
+
+## D5. Ambient occlusion from the map, not from the screen
+
+At load the client computes a coarse 3D grid (0.125 m cells, about 190 000 values) of how open the air is
+around each point, from the collision boxes. Every physically based material, moving characters
+included, reads it once and dims its environment light, down to 0.35 at most, and its direct light about
+two thirds as much. Screen-space AO was the alternative; it needs an extra geometry pass and a blur, so it would run
+on High only and make hiding places darker there than on Low. The grid is one texture read, the same on
+every level, and has no noise. It costs about 0.1 s once at load on an M5 Max and 0.4 s with the CPU
+slowed four times, while the downloads run. It does not see details smaller than a cell; the artist's lightmaps will add those.
+
+## D6. Quality levels
+
+| | Low | Medium | High |
+|---|---|---|---|
+| Device pixel ratio, at most | 1.25 | 1.5 | 2 |
+| Sun shadow map | 1024 | 1024 | 2048 |
+| Shadow filter (key / sun) | medium / low | medium / low | wide / medium |
+| Anisotropic filtering | 4x | 8x | 16x |
+
+Auto is the default. It starts at High on a desktop and at Medium on a phone, and steps down after two
+1.5 s windows in a row with a median frame over 20 ms: to Low, then to 80 % and 65 % of Low's
+resolution, which aims to keep weak phones above 30 fps. It never steps up during a session. If the last
+step is no faster than the start, the graphics were not the cause (for example a 30 Hz power-saving
+mode) and Auto returns to its start. Antialiasing is the canvas's own multisampling on every level.

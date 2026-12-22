@@ -18,6 +18,8 @@ import { matte } from "./materials";
 export interface MapView {
   /** Slots drawn from a GLB (the rest are placeholders). */
   readonly artSlots: ReadonlySet<string>;
+  /** Every asset has loaded or failed. */
+  readonly settled: boolean;
   setBoxesVisible(on: boolean): void;
   readonly boxesVisible: boolean;
   dispose(): void;
@@ -54,6 +56,7 @@ export function createMapView(scene: Scene, map: MapDef, lighting: Lighting, man
   const roots: TransformNode[] = [];
   const art = new Set<string>();
   let disposed = false;
+  let pending = 0;
   const bySlot = new Map<string, MapBox[]>();
   for (const b of map.boxes) if (b.slot) bySlot.set(b.slot, [...(bySlot.get(b.slot) ?? []), b]);
 
@@ -72,6 +75,7 @@ export function createMapView(scene: Scene, map: MapDef, lighting: Lighting, man
     const entry = manifest.assets[p.asset];
     if (!entry) continue;
     if (!files.has(entry.file)) files.set(entry.file, fetchAsset(entry.file));
+    pending++;
     void files.get(entry.file)!.then((bytes) => (bytes && !disposed ? loadAsset(scene, entry, bytes) : null)).then((loaded) => {
       if (!loaded) return;
       if (disposed) {
@@ -96,7 +100,7 @@ export function createMapView(scene: Scene, map: MapDef, lighting: Lighting, man
       }
       art.add(p.slot);
       roots.push(slot);
-    });
+    }).finally(() => pending--);
   }
 
   // The ceiling: drawn only from below, outside collision (the bounds top is the ceiling).
@@ -112,6 +116,9 @@ export function createMapView(scene: Scene, map: MapDef, lighting: Lighting, man
   let debug: Mesh | null = null;
   const view: MapView = {
     artSlots: art,
+    get settled() {
+      return pending === 0;
+    },
     get boxesVisible() {
       return !!debug?.isEnabled();
     },
