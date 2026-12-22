@@ -1,6 +1,6 @@
 // Bots and the cheese (specs cheese-heist, bot-players): runs by mouse bots, clues for the bot cat.
 import { describe, expect, it } from "vitest";
-import { BOT_LEVEL, CHEESE, MOVE, ROUND } from "../../src/shared/constants";
+import { BOT_LEVEL, BOT_TUNING, CHEESE, MOVE, ROUND } from "../../src/shared/constants";
 import { piecesAt } from "../../src/shared/cheese";
 import type { Vec3 } from "../../src/shared/geom";
 import { lineOfSight } from "../../src/shared/los";
@@ -76,7 +76,7 @@ describe("mouse bots and the cheese", () => {
       const n = e.state.cheese.filter((c) => c.state === "delivered").length;
       if (n > done) homeAt = now;
       done = Math.max(done, n);
-      if (homeAt && now - homeAt < BOT_LEVEL.hard.cheeseCalmMs && e.state.phase === "seeking") expect(e.state.cheese.some((c) => c.state === "carried")).toBe(false);
+      if (homeAt && now - homeAt < BOT_LEVEL.hard.cheeseCalmMs * BOT_TUNING.cheeseRest && e.state.phase === "seeking") expect(e.state.cheese.some((c) => c.state === "carried")).toBe(false);
       e.out = [];
     }
     expect(done).toBeGreaterThan(1);

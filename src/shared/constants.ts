@@ -188,9 +188,9 @@ export const MESSAGE_RATE_LIMIT = 30;
  * seeing the cat before it dares to fetch cheese.
  */
 export const BOT_LEVEL = {
-  easy: { reactionMs: 650, viewRange: 7.5, aimErrorDeg: 70, fleeDistance: 2.5, memory: 5, swingRange: 1.3, searchSpeed: 0.5, chaseSpeed: 0.8, lookMs: 2400, swingDelayMs: 480, missPauseMs: 1100, patienceMs: 7_000, wobbleNotice: 0.15, tailNotice: 0.05, maskChance: 0.4, maskNerve: 1.6, cheeseCalmMs: 40_000 },
-  normal: { reactionMs: 500, viewRange: 8, aimErrorDeg: 65, fleeDistance: 3.5, memory: 6, swingRange: 1.5, searchSpeed: 0.46, chaseSpeed: 0.8, lookMs: 2200, swingDelayMs: 450, missPauseMs: 1000, patienceMs: 5_500, wobbleNotice: 0.35, tailNotice: 0.15, maskChance: 0.7, maskNerve: 1.0, cheeseCalmMs: 25_000 },
-  hard: { reactionMs: 400, viewRange: 12, aimErrorDeg: 55, fleeDistance: 4.5, memory: 9, swingRange: 1.6, searchSpeed: 0.54, chaseSpeed: 0.84, lookMs: 1700, swingDelayMs: 350, missPauseMs: 900, patienceMs: 6_500, wobbleNotice: 0.6, tailNotice: 0.35, maskChance: 0.9, maskNerve: 0.7, cheeseCalmMs: 12_000 },
+  easy: { reactionMs: 520, viewRange: 7.5, aimErrorDeg: 58, fleeDistance: 2.5, memory: 5, swingRange: 1.3, searchSpeed: 0.6, chaseSpeed: 0.8, lookMs: 1200, swingDelayMs: 480, missPauseMs: 1100, patienceMs: 7_000, wobbleNotice: 0.15, tailNotice: 0.05, maskChance: 0.4, maskNerve: 1.6, cheeseCalmMs: 25_000 },
+  normal: { reactionMs: 480, viewRange: 8, aimErrorDeg: 65, fleeDistance: 3.5, memory: 6, swingRange: 1.5, searchSpeed: 0.55, chaseSpeed: 0.8, lookMs: 1100, swingDelayMs: 450, missPauseMs: 1000, patienceMs: 5_500, wobbleNotice: 0.35, tailNotice: 0.15, maskChance: 0.7, maskNerve: 1.0, cheeseCalmMs: 15_000 },
+  hard: { reactionMs: 370, viewRange: 12, aimErrorDeg: 52, fleeDistance: 4.5, memory: 9, swingRange: 1.6, searchSpeed: 0.6, chaseSpeed: 0.84, lookMs: 800, swingDelayMs: 350, missPauseMs: 900, patienceMs: 6_500, wobbleNotice: 0.6, tailNotice: 0.35, maskChance: 0.9, maskNerve: 0.7, cheeseCalmMs: 8_000 },
 } as const;
 
 /** The rest of the bots' tuning, the same for every difficulty. */
@@ -204,6 +204,10 @@ export const BOT_TUNING = {
   stillPeek: 5,
   /** The cat looks at a hiding spot from at least this far (m): closer, a mouse is below its view. */
   lookFrom: 1.3,
+  /** After a look at a spot it walks on and keeps looking to both sides for this long, */
+  glanceMs: 1600,
+  /** and a spot within this distance (m) that it had in view from there needs no look of its own. */
+  sameLook: 3,
   /** The cat stops this far (m) from a mouse the net can reach, for the same reason. */
   standOff: 1.15,
   /** It remembers a mouse that did drop below its view for this long. */
@@ -245,6 +249,8 @@ export const BOT_TUNING = {
   errandCare: 1,
   /** Mouse bots wait up to this much longer than their calm time, each its own. */
   cheeseJitterMs: 10_000,
+  /** After one run nobody sets out for this many calm times. */
+  cheeseRest: 1.5,
 } as const;
 
 /** Route searches all bots of a room may make in one tick (spec bot-players, bounded bot work). */
@@ -252,3 +258,5 @@ export const BOT_SEARCHES_PER_TICK = 4;
 
 /** Half the horizontal field of view of the cat's camera, degrees (the same for every difficulty). */
 export const BOT_VIEW_HALF_DEG = 48;
+/** The same vertically; it looks level while searching. */
+export const BOT_VIEW_HALF_V_DEG = 32;

@@ -5,7 +5,7 @@
 // below the frame. Milestone 1 simplifications (design D8):
 // the 6 px size test is replaced by the view range; a mouse bot sees the cat all around (its
 // third-person camera turns freely) within its view range.
-import { BOT_LEVEL, BOT_TUNING, BOT_VIEW_HALF_DEG, BODY, DISGUISE } from "../../shared/constants";
+import { BOT_LEVEL, BOT_TUNING, BOT_VIEW_HALF_DEG, BOT_VIEW_HALF_V_DEG, BODY, DISGUISE } from "../../shared/constants";
 import type { Box, Vec3 } from "../../shared/geom";
 import { lineOfSight } from "../../shared/los";
 import { boxSamples, mouseSamples } from "../../shared/net-check";
@@ -38,9 +38,6 @@ export interface SeeableObject {
 
 /** Eye heights above the feet. */
 export const EYE = { cat: 0.88, mouse: 0.3 } as const;
-
-/** Half the vertical field of view of the cat's camera, degrees (it looks level while searching). */
-export const BOT_VIEW_HALF_V_DEG = 32;
 
 /**
  * Whether `viewer` (of `kind`, facing `yaw`, looking level) has `target` on screen now: some sample
