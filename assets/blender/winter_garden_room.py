@@ -189,6 +189,7 @@ def floor(room):
 def stairs(room):
     """Iron steps between two green strings."""
     p = room.piece("house/stairs-iron")
+    p.surfaces = [s for s in p.surfaces if s.kind != "head" or s.at > 0.01]  # the first step stands on the floor
     for s in p.surfaces:
         if s.kind == "floor":
             s.paint(None, "paint", GREEN, grain="u")
@@ -223,7 +224,7 @@ def rail(room):
     t = np.linspace(0, 2 * PI, 10, endpoint=False)
     for i in range(n):
         x = a + size * (i + 0.5) / n
-        m.tube("paint", np.stack([x + np.cos(t) * 0.034, 3.753 + np.sin(t) * 0.034, 0 * t + z], -1), 0.0055, 4, (0, 0, 1), GREEN, closed=True)
+        m.tube("paint", np.stack([x + np.cos(t) * 0.038, 3.752 + np.sin(t) * 0.038, 0 * t + z], -1), 0.0055, 4, (0, 0, 1), GREEN, closed=True)
     m.box("paint", (a + 0.0245, 3.36, z), (0.049, 0.96, 0.049), 0.005, 1, GREEN, "-y")
     return p
 
