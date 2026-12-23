@@ -868,6 +868,10 @@ def spilled(m):
             d = 0 if out > 0 else -0.004
             n = (0, 1, 0) if flat else (0, 0, out)
             m.grid("paint", [[(x - w / 2, y0, z0 + d), (x + w / 2, y0, z0 + d)], [(x - w / 2, y1, z1 + d), (x + w / 2, y1, z1 + d)]], n, None, tint, n)
+        for side in () if flat else (-1, 1):
+            q = x + side * w / 2
+            m.grid("paint", [[(q, y0, z0 - 0.004), (q, y0, z0)], [(q, y1, z1 - 0.004), (q, y1, z1)]], (side, 0, 0), None, tint, (side, 0, 0))
+    m.grid("paint", [[(x - w / 2, hem, edge + 0.010), (x + w / 2, hem, edge + 0.010)], [(x - w / 2, hem, edge + 0.014), (x + w / 2, hem, edge + 0.014)]], (0, -1, 0), None, milk, (0, -1, 0))
     with m.at((x, 0, edge + 0.0155)):  # milk has climbed higher in the middle
         plate(m, "paint", [(-0.17, 0.609), (0.18, 0.609), (0.12, 0.642), (0.03, 0.668), (-0.06, 0.660), (-0.13, 0.633)], 0.0, milk)
     for px, pz, a, b, turn, i in ((x, 3.19, 0.33, 0.165, 0.1, 1), (x + 0.36, 3.33, 0.10, 0.055, -0.5, 2)):
