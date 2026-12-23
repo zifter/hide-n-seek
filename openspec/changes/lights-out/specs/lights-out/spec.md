@@ -79,3 +79,17 @@ never with a flash or a flicker, and with reduced motion nothing in it moves.
 #### Scenario: Turning up the screen
 - **WHEN** a cat player raises the brightness while a mouse sits at the far end of a dark room
 - **THEN** there is nothing to see, because the client does not know of the mouse
+
+### Requirement: The look of an evening round
+In an evening round it SHALL be dusk outside the windows and the lamps SHALL light the rooms. When a light goes out, the room
+SHALL darken softly within half a second, without a flash, and light from lit rooms SHALL still come in through the openings,
+never through walls or floors. In a dark room, walls and things SHALL stay readable for everybody. A lantern on the cat's net
+SHALL light up in a dark room and close to one, at least as far as the cat is sent mice. A round by day SHALL look as before.
+
+#### Scenario: The light in the living room goes out
+- **WHEN** a mouse pulls the cord in the living room and the hall is lit
+- **THEN** the living room turns dark and blue within half a second, and warm light falls in through its door
+
+#### Scenario: The cat in a dark room
+- **WHEN** the cat stands in a dark room with a mouse three metres in front of it
+- **THEN** its lantern is lit, everybody can see that, and the cat can make out the mouse
