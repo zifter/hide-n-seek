@@ -98,6 +98,8 @@ def trellis(m, x, z0, z1, y0, y1):
 def walls(room):
     p = room.piece("house/walls-garden")
     p.wear = wear
+    # In the doorway of the gallery the floor lies over the wall.
+    p.surfaces = [s for s in p.surfaces if s.kind != "sill" or abs(s.at - UP) > 0.01]
     for whole in p.of("wall"):
         a, bottom, b, top = whole.box
         ways = whole.ways()
