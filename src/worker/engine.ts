@@ -207,7 +207,6 @@ function dropMask(p: Player): void {
   p.changeUntil = 0;
 }
 
-const NO_ITEMS = JSON.stringify({ traps: [], poppers: [], held: [] });
 
 /** How much an object that turns where it stands may touch what is beside it, m. */
 const TURN_SLACK = 0.005;
@@ -806,6 +805,8 @@ export class RoomEngine {
       // Held time earns no way afterwards.
       p.lastMoveAt = Math.max(p.lastMoveAt, p.heldUntil);
       p.heldUntil = null;
+      // It has stood there all the time: it may jump at once.
+      p.landedByServer = false;
     }
     const elapsed = Math.max(0, now - p.lastMoveAt) / 1000;
     const b = this.map.bounds;
@@ -943,6 +944,7 @@ export class RoomEngine {
     for (const p of this.players) {
       if ((p.bot && botsFrozen) || !p.air || (p.role !== "hider" && p.role !== "seeker") || now - p.groundAt < MAX_FLIGHT_MS) continue;
       const dims = p.role === "seeker" ? BODY.cat : BODY.mouse;
+      const from = p.pos;
       let body: Body = { pos: [...p.pos] as Vec3, vy: 0, onGround: false };
       for (let i = 0; i < 600 && !body.onGround; i++) body = step(body, { vx: 0, vz: 0, jump: false }, MOVE.dt, this.collisionFor(p), dims);
       p.pos = body.pos;
@@ -953,6 +955,7 @@ export class RoomEngine {
       p.landedByServer = true;
       p.flight = null;
       this.toPlayer(p, { t: "correct", pos: p.pos });
+      this.checkTraps(p, from, now);
     }
   }
 
@@ -1274,7 +1277,7 @@ export class RoomEngine {
       const json = JSON.stringify(items);
       told.set(p.conn, json);
       const heard = event ? eventFor(this, p, event) : null;
-      if (heard || (this.itemsSent.get(p.conn) ?? NO_ITEMS) !== json) this.toPlayer(p, { t: "items", items, ...(heard ? { event: heard } : {}) });
+      if (heard || this.itemsSent.get(p.conn) !== json) this.toPlayer(p, { t: "items", items, ...(heard ? { event: heard } : {}) });
     }
     this.itemsSent = told;
   }

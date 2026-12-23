@@ -85,6 +85,8 @@ describe("in a session", () => {
     expect(i.holds("me", [0, 0, 0.45], 20)).toBe(false);
     expect(i.holds("me", [0, 0, 0.65], 40)).toBe(true);
     i.set(view({ held: [{ id: "me", until: 4100 }] }), undefined, 120);
+    // The mark goes by the clock, also when the server's word does not come.
+    expect([i.held(4000).length, i.held(4101).length]).toEqual([1, 0]);
     expect([i.holds("me", [0, 0, 0.65], 4000), i.holds("me", [0, 0, 0.65], 4101)]).toEqual([true, false]);
     // A guess the server does not confirm is soon over.
     const j = new RoundItems();

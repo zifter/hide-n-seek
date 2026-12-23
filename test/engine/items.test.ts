@@ -1,12 +1,13 @@
 // The mousetrap and the popper (spec room-economy, OpenSpec coins-and-shop).
 import { describe, expect, it } from "vitest";
-import { ECONOMY, LIGHTS, ROUND } from "../../src/shared/constants";
+import { BODY, ECONOMY, LIGHTS, ROUND } from "../../src/shared/constants";
 import { propSources } from "../../src/shared/disguise";
 import { forward, type Vec3 } from "../../src/shared/geom";
 import { crossesTrap, popperPath, trapPlace, type ItemEvent, type ItemsView, type UsableItem } from "../../src/shared/items";
 import type { Light } from "../../src/shared/lights";
 import { houseById, houseNamed } from "../../src/shared/maps/house";
 import { HOUSE_VARIANTS, houseId } from "../../src/shared/maps/house-variants";
+import { bodyBlocked } from "../../src/shared/physics";
 import { EYE } from "../../src/worker/bots/perceive";
 import { RoomEngine, type Player } from "../../src/worker/engine";
 import { drain, join, sent, T0 } from "./helpers";
@@ -112,6 +113,56 @@ describe("a mousetrap", () => {
     expect(Math.hypot(mouse.pos[0] - SPOT[0], mouse.pos[2] - SPOT[2])).toBeLessThan(0.05);
     expect([mouse.pos[1], mouse.air]).toEqual([SPOT[1], false]);
     expect(sent(e, "c2").filter((m) => m.t === "correct").at(-1)).toMatchObject({ pos: mouse.pos });
+  });
+
+  it("catches a jump that is over it and low enough only for a part of the way", () => {
+    // Over the middle too high, low enough at the edge (R 0.41 m, 0.5 m high).
+    expect(crossesTrap([0, 0.35, 0.45], [0, 0.65, 0], [0, 0, 0])).not.toBeNull();
+    expect(crossesTrap([0, 0.65, 0], [0, 0.35, -0.45], [0, 0, 0])).not.toBeNull();
+    // Low enough only before it is near, then high all the way.
+    expect(crossesTrap([0, 0.3, 1.2], [0, 0.7, 0.5], [0, 0, 0])).toBeNull();
+    expect(crossesTrap([0, 0.6, 0.6], [0, 0.6, -0.6], [0, 0, 0])).toBeNull();
+  });
+
+  it("holds a mouse that the server brings down onto it", () => {
+    const { e, mouse, start, use } = seeking();
+    use("mousetrap");
+    mouse.pos = [SPOT[0], SPOT[1] + 0.67, SPOT[2]];
+    mouse.air = true;
+    mouse.groundAt = start + 1500;
+    e.advance(start + 1600);
+    expect(mouse.heldUntil ?? null).toBeNull();
+    e.advance(start + 6000);
+    expect(mouse.heldUntil).toBe(start + 6000 + ECONOMY.trapHoldMs);
+    expect(e.state.items!.traps).toEqual([]);
+  });
+
+  it("lets a mouse jump as soon as it is free", () => {
+    const { e, mouse, start, use, walk } = seeking();
+    use("mousetrap");
+    walk(mouse, ahead(0.7), start + 2000);
+    const at = [...mouse.pos] as Vec3;
+    const until = mouse.heldUntil!;
+    e.message(mouse.id, { t: "move", pos: at, yaw: 0, air: false }, until - 100);
+    e.message(mouse.id, { t: "move", pos: [at[0], at[1] + 0.0725, at[2]], yaw: 0, air: true }, until + 17);
+    expect([mouse.air, mouse.pos[1]]).toEqual([true, at[1] + 0.0725]);
+  });
+
+  it("a cat that comes back after the hold is told that nothing holds a mouse", () => {
+    const { e, cat, mouse, start, use, told, walk } = seeking();
+    use("mousetrap");
+    walk(mouse, ahead(0.7), start + 2000);
+    e.disconnect("c1", start + 3500);
+    const until = mouse.heldUntil!;
+    join(e, "c9", "Cat", 1, until + 100, { token: cat.token } as never);
+    e.advance(until + 200);
+    expect(told("c9").at(-1)).toMatchObject({ items: { traps: [], held: [] } });
+  });
+
+  it("is not put where the cat could not stand, like under a table", () => {
+    const table = MAP.waypoints.flatMap((w) => Array.from({ length: 16 }, (_, i) => trapPlace(MAP, w.pos, (i * Math.PI) / 8))).filter((x) => typeof x !== "string") as Vec3[];
+    for (const at of table) expect(bodyBlocked(MAP.boxes, at, BODY.cat)).toBe(false);
+    expect(trapPlace(MAP, [3.2, 0, 1.3], 0)).toBe("no_place");
   });
 
   it("ends a disguise, and does nothing to the cat, a ghost, or a mouse a storey above", () => {
@@ -265,6 +316,12 @@ describe("items in the dark", () => {
     expect(told("c4").at(-1)).toMatchObject({ items: { traps: [{ id: "mousetrap1" }] } });
     drain(e);
     walk(mouse, ahead(0.7), start + 2000);
-    for (const m of told("c4")) expect([m.event, m.items.held]).toEqual([undefined, []]);
+    // Not by the trap going either: that would tell it when and where.
+    e.advance(start + 5000);
+    expect(mouse.heldUntil).toBeTruthy();
+    expect(told("c4")).toEqual([]);
+    join(e, "c5", "Later", 5, start + 5100);
+    e.advance(start + 5100);
+    expect(told("c5").at(-1)).toMatchObject({ items: { traps: [{ id: "mousetrap1" }], held: [] } });
   });
 });

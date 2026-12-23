@@ -106,6 +106,11 @@ describe("touch layer", () => {
     ev("pointerup", 2, 600, 200, item);
     expect(t.read()).toMatchObject({ item: false, cycle: -1, lookYaw: 0 });
     expect(t.read().cycle).toBe(0);
+    // A quick one: only its end is far enough.
+    ev("pointerdown", 4, 700, 200, item);
+    ev("pointermove", 4, 715, 200, item);
+    ev("pointerup", 4, 740, 200, item);
+    expect(t.read()).toMatchObject({ item: false, cycle: 1 });
     // A cancelled touch uses nothing.
     ev("pointerdown", 3, 700, 200, item);
     ev("pointercancel", 3, 700, 200, item);

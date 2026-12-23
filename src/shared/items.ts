@@ -47,8 +47,8 @@ export interface ItemEvent {
 
 export type ItemError = "none_left" | "near_hole" | "no_place" | "not_allowed";
 
-/** The body a trap needs room for. */
-const TRAP_BODY = { radius: 0.22, height: 0.12 };
+/** A trap lies where a cat could stand: never under a table. */
+const TRAP_BODY = BODY.cat;
 /** How much lower or higher than the cat's feet a trap can lie, m. */
 const TRAP_STEP = 0.3;
 
@@ -87,14 +87,23 @@ export function popperPath(map: Pick<MapDef, "boxes" | "bounds">, eye: Vec3, yaw
 const POPPER_SIZE = 0.15;
 
 /**
- * Where on the way from `a` to `b` a mouse comes closest to the middle of a trap, if its paws are in reach there, or null.
+ * Where on the way from `a` to `b` a mouse comes closest to the middle of a trap with its paws in reach of it, or null.
  * The way counts, not only its ends: a fast one is not over the trap in any upload.
  */
 export function crossesTrap(a: Vec3, b: Vec3, trap: Vec3): Vec3 | null {
   const dx = b[0] - a[0];
   const dz = b[2] - a[2];
   const len2 = dx * dx + dz * dz;
-  const k = len2 < 1e-9 ? 1 : Math.max(0, Math.min(1, ((trap[0] - a[0]) * dx + (trap[2] - a[2]) * dz) / len2));
-  const at: Vec3 = [a[0] + dx * k, a[1] + (b[1] - a[1]) * k, a[2] + dz * k];
-  return Math.hypot(at[0] - trap[0], at[2] - trap[2]) <= ECONOMY.trapRadius + BODY.mouse.radius && Math.abs(at[1] - trap[1]) <= ECONOMY.trapHeight ? at : null;
+  // The part of the way that is near enough from above, and the part that is low enough: they have to meet.
+  const mid = len2 < 1e-9 ? 1 : ((trap[0] - a[0]) * dx + (trap[2] - a[2]) * dz) / len2;
+  const off = Math.hypot(a[0] + dx * mid - trap[0], a[2] + dz * mid - trap[2]);
+  const reach = ECONOMY.trapRadius + BODY.mouse.radius;
+  if (off > reach) return null;
+  const half = len2 < 1e-9 ? Infinity : Math.sqrt((reach * reach - off * off) / len2);
+  const [below, rise] = [trap[1] - a[1], b[1] - a[1]];
+  const [h0, h1] = Math.abs(rise) < 1e-9 ? (Math.abs(below) <= ECONOMY.trapHeight ? [0, 1] : [1, 0]) : [(below - ECONOMY.trapHeight) / rise, (below + ECONOMY.trapHeight) / rise].sort((x, y) => x - y);
+  const [from, to] = [Math.max(0, mid - half, h0!), Math.min(1, mid + half, h1!)];
+  if (from > to) return null;
+  const k = Math.max(from, Math.min(to, mid));
+  return [a[0] + dx * k, a[1] + rise * k, a[2] + dz * k];
 }
