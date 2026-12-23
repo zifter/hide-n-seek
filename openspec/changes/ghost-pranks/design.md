@@ -3,7 +3,8 @@
 ## D1 What is stored
 `RoomState.pranks` has the pranked objects, each with what happens to it and since when, the time of the room's last prank and
 when each ghost may prank again. Nothing is scheduled: how long a wobble, a fall or a dimming lasts is in `PRANK`, so server
-and clients work out from the start time where an object is now, and a late joiner sees it lying in the same place.
+and clients work out from the start time where an object is now, and a late joiner sees it lying in the same place. A prank
+causes no storage write of its own: it is saved with the next checkpoint, at most 5 s later, like where everybody is.
 
 ## D2 Targets
 `src/shared/pranks.ts` lists the targets of a map: every object a mouse could copy, and one per room with its lamps. The

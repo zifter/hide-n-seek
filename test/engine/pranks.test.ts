@@ -44,7 +44,10 @@ function seeking(light: Light = "day", pranks = true) {
 describe("ghost pranks", () => {
   it("everybody is told of the object, and only the ghost of its own time", () => {
     const { e, ghost, start, views, own, prank } = seeking();
+    e.dirty = false;
     prank(ghost, start + 1000);
+    // It waits for the next checkpoint: many ghosts write no more than none.
+    expect(e.dirty).toBe(false);
     for (const c of ["c1", "c2", "c3", "c4"]) {
       expect(views(c)).toHaveLength(1);
       expect(views(c)[0]).toEqual([{ id: alone.slot, how: expect.stringMatching(/wobble|fall/), at: start + 1000 }]);

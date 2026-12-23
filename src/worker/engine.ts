@@ -1195,8 +1195,8 @@ export class RoomEngine {
     if (!near.length) return refuse("nothing");
     if (roomRests(s, now)) return refuse("room");
     prankOne(s, this.map, near, hash(this.random()), now);
+    // Saved with the next checkpoint, like where everybody is: a prank alone writes nothing.
     s.ready[p.id] = now + PRANK.ghostMs;
-    this.dirty = true;
     this.toPlayer(p, { t: "prank", readyAt: s.ready[p.id]! });
     const cat = this.seeker();
     this.out.push({ to: this.players.filter((x) => x !== cat && !x.bot && x.conn).map((x) => x.conn!), msg: { t: "pranks", objects: s.objects.map((o) => ({ ...o })) } });
