@@ -364,6 +364,16 @@ describe("the own catch", () => {
     h.deliver(e, mouse.conn!);
     return { e, mouse };
   };
+
+  it("a connection that comes back during it keeps the picture of the light of the round", () => {
+    const { e, mouse } = chase(2);
+    expect(h!.session["moment"]).not.toBeNull();
+    const { world } = h!.session["ctx"];
+    const round = vi.spyOn(world.evening, "round");
+    h!.receive({ t: "welcome", you: mouse.id, token: "t", now: Date.now(), room: { ...e.view(), light: "evening" }, states: e.statesFor(mouse) });
+    expect(h!.session["moment"]).toBeNull();
+    expect(round).toHaveBeenLastCalledWith(world.map, "evening");
+  });
   const run = (ms: number) => {
     for (let t = 0; t < ms; t += 16) {
       vi.advanceTimersByTime(16);
