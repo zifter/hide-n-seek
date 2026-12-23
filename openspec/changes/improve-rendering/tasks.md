@@ -57,3 +57,11 @@
   unit tests; the flat's pictures unchanged; players in all 14 rooms.
 - [x] 8.2 No key shadows from the storeys above the eye. Verify: the picture of the hall with and without a cat
   upstairs, in Chromium and WebKit.
+
+## 9. The whole house within its limits (ninth PR)
+
+- [x] 9.1 Exact openings and pieces seen through them; the sun's shadow map without what the sun cannot reach. Verify:
+  unit tests with rays; the picture with and without it at random places in all variants; draw calls and triangles
+  in every room of all 18 variants, also with 6 players.
+- [x] 9.2 Packed models. Verify: unit tests for a missing, broken and already unpacked file; the start of a round at 10 Mbit/s before and after.
+- [x] 9.3 Memory over 30 rounds and frame times with 6 players. Verify: numbers in the PR, stating that it is not a real phone.
