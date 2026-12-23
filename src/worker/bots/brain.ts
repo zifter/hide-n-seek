@@ -9,7 +9,7 @@ import { lineOfSight } from "../../shared/los";
 import { arrived, clearWalk, findPath, linksFor, nearestWaypoint, reachableWaypoint, routesFrom, routeTo, speedOf, steer } from "../../shared/nav";
 import { swingCatches, swingCatchesBox } from "../../shared/net-check";
 import type { Body } from "../../shared/physics";
-import type { CheesePercept, Intent, Percept } from "./types";
+import type { BotLevel, CheesePercept, Intent, Percept } from "./types";
 
 /** A small seeded random source (bots draw only from seeds of the room, round and bot). */
 export function rng(seed: number): () => number {
@@ -21,6 +21,9 @@ export function rng(seed: number): () => number {
     return (x >>> 0) / 4294967296;
   };
 }
+
+/** The level this bot plays at. */
+const levelOf = (p: Percept): BotLevel => p.level ?? BOT_LEVEL[p.difficulty];
 
 const STILL: Omit<Intent, "yaw"> = { vx: 0, vz: 0, jump: false, swing: false };
 
@@ -254,7 +257,7 @@ export class SeekerBrain implements Brain {
   }
 
   think(p: Percept, body: Body, work: Work = UNLIMITED): Intent {
-    const lvl = BOT_LEVEL[p.difficulty];
+    const lvl = levelOf(p);
     const yaw = p.self.yaw;
     if (p.phase !== "seeking") return { ...STILL, yaw };
     const knock = p.knocks && nearest([...p.knocks].map((pos) => ({ pos })), body.pos);
@@ -291,7 +294,7 @@ export class SeekerBrain implements Brain {
 
   private pursue(p: Percept, body: Body, target: Target, work: Work, inView = true): Intent {
     const { pos: mouse, track, box } = target;
-    const lvl = BOT_LEVEL[p.difficulty];
+    const lvl = levelOf(p);
     const { now } = p;
     this.look = null;
     this.goal = null;
@@ -392,7 +395,7 @@ export class SeekerBrain implements Brain {
       return;
     }
     this.trail ??= { since: p.now, at: p.now, end: null };
-    if (p.now - this.trail.since < BOT_LEVEL[p.difficulty].reactionMs || p.now - this.trail.at < BOT_TUNING.crumbMs) return;
+    if (p.now - this.trail.since < levelOf(p).reactionMs || p.now - this.trail.at < BOT_TUNING.crumbMs) return;
     this.trail.at = p.now;
     // Cheese goes to a hole: it follows the crumbs to the end that is nearer to one.
     const toHole = (x: Vec3) => Math.min(...this.map.mouseHoles.map((h) => flat(x, h.pos)));
@@ -412,7 +415,7 @@ export class SeekerBrain implements Brain {
 
   /** Follows the objects in view and returns the nearest one worth a swing. */
   private watchObjects(p: Percept, from: Vec3): Target | undefined {
-    const lvl = BOT_LEVEL[p.difficulty];
+    const lvl = levelOf(p);
     const dt = Math.min(200, Math.max(0, p.now - this.objectsAt)) / 1000;
     this.objectsAt = p.now;
     const mouse = nearest(p.seen.filter((o) => o.kind === "mouse"), from);
@@ -453,7 +456,7 @@ export class SeekerBrain implements Brain {
   }
 
   private search(p: Percept, body: Body, work: Work): Intent {
-    const lvl = BOT_LEVEL[p.difficulty];
+    const lvl = levelOf(p);
     const { now } = p;
     const yaw = p.self.yaw;
     if (this.chase && now - this.chase.seenAt > 1500) this.chase = null;
@@ -677,7 +680,7 @@ export class MouseBrain implements Brain {
   private caughtOut(p: Percept, body: Body, cat: Vec3, catYaw: number): boolean {
     if (!this.errand && !p.cheese?.carrying) return false;
     const d = flat(cat, body.pos);
-    if (d > BOT_LEVEL[p.difficulty].fleeDistance + BOT_TUNING.errandCare) return false;
+    if (d > levelOf(p).fleeDistance + BOT_TUNING.errandCare) return false;
     return d <= BOT_TUNING.tooClose || Math.abs(angleDiff(catYaw, yawTo(cat[0], cat[2], body.pos[0], body.pos[2]))) <= 1;
   }
 
@@ -720,8 +723,8 @@ export class MouseBrain implements Brain {
         this.stopErrand(p.now);
         return null;
       }
-      const calm = this.calmFrom !== null && p.now - this.calmFrom >= BOT_LEVEL[p.difficulty].cheeseCalmMs + this.patience;
-      if (!calm || this.path || !c.pieces.length || !this.claims.run(this.id, p.now, BOT_LEVEL[p.difficulty].cheeseCalmMs * BOT_TUNING.cheeseRest)) return null;
+      const calm = this.calmFrom !== null && p.now - this.calmFrom >= levelOf(p).cheeseCalmMs + this.patience;
+      if (!calm || this.path || !c.pieces.length || !this.claims.run(this.id, p.now, levelOf(p).cheeseCalmMs * BOT_TUNING.cheeseRest)) return null;
       // Out of the disguise first: an object cannot take anything.
       if (p.mask.on) return { ...STILL, yaw, mask: false };
       if (!work.search()) return null;
@@ -782,7 +785,7 @@ export class MouseBrain implements Brain {
 
   /** Whether to turn into an object now: at the spot, once the cat is about, and not under its eyes. */
   private wantsMask(p: Percept, catDistance: number): boolean {
-    const lvl = BOT_LEVEL[p.difficulty];
+    const lvl = levelOf(p);
     if (p.phase !== "seeking" || !p.mask.ready) return false;
     // Each charge at a spot is one decision, a few seconds in, so the mice do not all change at once.
     if (this.maskAt === null) this.maskAt = this.random() < lvl.maskChance ? p.now + this.random() * 6000 : Infinity;
@@ -800,12 +803,12 @@ export class MouseBrain implements Brain {
     const was = this.catWas[0]!;
     const closing = p.now - was.at >= CLOSING_MS ? ((was.d - d) * 1000) / (p.now - was.at) : 0;
     // In a disguise it trusts it until the cat is nearly on top of it.
-    if (p.mask.on) return d < BOT_LEVEL[p.difficulty].maskNerve;
+    if (p.mask.on) return d < levelOf(p).maskNerve;
     // On the way to a new spot it only turns back when it would run into the cat.
     if (this.fleeing) return d < BOT_TUNING.tooClose && d < was.d;
     const facing = Math.abs(angleDiff(catYaw, yawTo(cat[0], cat[2], body.pos[0], body.pos[2]))) < 0.6;
     if (!facing) return d < 0.8;
-    return d < BOT_TUNING.tooClose || (d < BOT_LEVEL[p.difficulty].fleeDistance && closing > BOT_TUNING.chargeSpeed);
+    return d < BOT_TUNING.tooClose || (d < levelOf(p).fleeDistance && closing > BOT_TUNING.chargeSpeed);
   }
 
   /**
@@ -814,7 +817,7 @@ export class MouseBrain implements Brain {
    * fleeing mice spread out. Two searches of the tick's allowance; without them it keeps its plan.
    */
   private flee(p: Percept, body: Body, cat: Vec3, work: Work): void {
-    const flee = BOT_LEVEL[p.difficulty].fleeDistance;
+    const flee = levelOf(p).fleeDistance;
     const catStart = nearestWaypoint(this.map, cat, "cat");
     const start = this.at?.near ?? reachableWaypoint(this.map, body.pos, "mouse")?.id;
     if (!catStart || !start || !work.search(2)) return;
