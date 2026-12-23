@@ -13,7 +13,7 @@ import { createMapView } from "../../src/client/scene/map-view";
 import { angleAt, createPrankView, dimAt, wobbled, type PrankView } from "../../src/client/scene/pranks";
 import { ALL_LIT, createRoomLamps } from "../../src/client/scene/room-lamps";
 import { setLang } from "../../src/client/ui/i18n";
-import { PRANK, ROUND } from "../../src/shared/constants";
+import { PRANK, PROTOCOL_VERSION, ROUND } from "../../src/shared/constants";
 import { leanAt, propSources, UPRIGHT, wobbleAt } from "../../src/shared/disguise";
 import type { Vec3 } from "../../src/shared/geom";
 import { FLAT } from "../../src/shared/maps/flat";
@@ -187,7 +187,7 @@ describe("a ghost's control", () => {
   /** Me as a ghost beside an object that can fall, with a cat and a mouse in play. */
   function haunting() {
     let n = 0;
-    const e = new RoomEngine(RoomEngine.create("ABCD", "ticket", T0, MAP, null).state, MAP, { botsEnabled: true, random: () => `tok${++n}`, light: () => "day", pranks: true });
+    const e = new RoomEngine(RoomEngine.create("ABCD", "ticket", T0, MAP, null).state, MAP, { botsEnabled: true, random: () => `tok${++n}`, light: () => "day", pranks: true, economy: true });
     const cat = join(e, "c9", "Cat", 5, T0, { ticket: "ticket" })!;
     const me = join(e, "c1", "Me", 1)!;
     join(e, "c2", "Friend", 2);
@@ -208,7 +208,7 @@ describe("a ghost's control", () => {
     ghost.pos = [...AT] as Vec3;
     e.out = [];
     // The page comes (back) to the round as a ghost.
-    e.join("c1", { t: "join", v: 10, name: "Me", color: 1, token: ghost.token } as never, start);
+    e.join("c1", { t: "join", v: PROTOCOL_VERSION, name: "Me", color: 1, token: ghost.token } as never, start);
     h.deliver(e, "c1");
     let now = start;
     const frame = (ms = 0) => {
@@ -265,7 +265,7 @@ describe("a ghost's control", () => {
     press();
     const objects: PrankedObject[] = [{ id: SLOT, how: "fall", at: e.state.pranks!.objects[0]!.at }];
     e.state.pranks!.objects = objects;
-    e.join("c1", { t: "join", v: 10, name: "Me", color: 1, token: ghost.token } as never, e.state.pranks!.last! + 3000);
+    e.join("c1", { t: "join", v: PROTOCOL_VERSION, name: "Me", color: 1, token: ghost.token } as never, e.state.pranks!.last! + 3000);
     h!.deliver(e, "c1");
     const sets = vi.mocked(told.set).mock.calls;
     expect(sets.at(-2)![0]).toEqual([]);
@@ -273,6 +273,32 @@ describe("a ghost's control", () => {
     frame();
     frame();
     expect(tile().textContent).toMatch(/7.*Prank$/);
+  });
+
+  it("an armed trap is something to prank too, once a round, also after a reload", () => {
+    const { e, ghost, frame, asked, prompt, press } = haunting();
+    const bare = MAP.waypoints.map((w) => w.pos).find((p) => prankTargets(MAP).every((t) => t.kind === "lamps" || Math.hypot(...t.at[0]!.map((v, i) => v - p[i]!)) > PRANK.range + 0.3))!;
+    const lay = (id: string) => e.state.items!.traps.push({ id, pos: [...bare] as Vec3, yaw: 0 });
+    ghost.pos = [...bare] as Vec3;
+    h!.receive({ t: "correct", pos: bare, yaw: 0 });
+    frame(200);
+    expect(prompt()).not.toContain("Prank something here");
+    lay("t1");
+    frame(200);
+    frame(200);
+    expect(prompt()).toContain("Prank something here");
+    press();
+    expect([asked(), e.state.items!.traps.length]).toEqual([1, 0]);
+    lay("t2");
+    frame(PRANK.ghostMs + 200);
+    press(200);
+    expect(asked()).toBe(1);
+    expect(prompt()).toContain("Nothing to knock over here");
+    e.join("c1", { t: "join", v: PROTOCOL_VERSION, name: "Me", color: 1, token: ghost.token } as never, Date.now());
+    h!.deliver(e, "c1");
+    frame(200);
+    press(200);
+    expect([asked(), e.state.items!.traps.length]).toEqual([1, 1]);
   });
 
   it("a mouse and the cat have no such control", () => {

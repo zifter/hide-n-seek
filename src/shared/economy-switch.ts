@@ -2,7 +2,7 @@
 // it is sent a purse.
 
 /** Coins and the shop in the live game. */
-export const ECONOMY_ON = false;
+export const ECONOMY_ON = true;
 
 /** For a development server: `DEV_SHOP=1` (on) or `0` (off) (.dev.vars or the environment). */
 declare const __DEV_SHOP__: string | undefined;

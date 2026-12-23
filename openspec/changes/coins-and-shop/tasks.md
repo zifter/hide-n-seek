@@ -19,4 +19,4 @@
 - [x] 4.2 Numbers with and without for small, medium and large. Verify: `scripts/house/sim.ts`, in the PR.
 
 ## 5. On
-- [ ] 5.1 `ECONOMY_ON` and the protocol version. Verify: played as a mouse and as the cat, on desktop and on a phone-sized screen.
+- [x] 5.1 `ECONOMY_ON` and the protocol version. Verify: played as a mouse and as the cat, on desktop and on a phone-sized screen.

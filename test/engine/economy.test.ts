@@ -350,6 +350,30 @@ describe("the pause alone with bots", () => {
       expect(phaseAt(5.9)).toBe("results");
     }
   });
+  it("waits for a shop that is open when the last friend goes", () => {
+    const { e, shop, phaseAt, at } = alone();
+    join(e, "c2", "Friend", 2, at(0.5));
+    shop(true, 2);
+    expect(e.state.results!.autoNextAt).toBe(at(6));
+    e.disconnect("c2", at(3));
+    expect(e.state.results!.autoNextAt).toBe(at(30));
+    expect(phaseAt(6)).toBe("results");
+    shop(false, 7);
+    expect(e.state.phase).toBe("hiding");
+    // Closed before the friend goes: nothing to wait for.
+    const r = alone();
+    join(r.e, "c2", "Friend", 2, r.at(0.5));
+    r.shop(true, 1);
+    r.shop(false, 2);
+    r.e.disconnect("c2", r.at(3));
+    expect(r.phaseAt(6)).toBe("hiding");
+  });
+  it("a page that comes back late does not stretch the thirty seconds", () => {
+    const { e, me, shop, phaseAt, at } = alone();
+    shop(true, 2);
+    join(e, "c9", "Me", 1, at(29.5), { token: e.player(me)!.token });
+    expect(phaseAt(30)).toBe("hiding");
+  });
   it("a new page has to say again that the shop is open", () => {
     const back = (at: number, says: boolean) => {
       const r = alone();

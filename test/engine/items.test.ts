@@ -137,6 +137,19 @@ describe("a mousetrap", () => {
     expect(e.state.items!.traps).toEqual([]);
   });
 
+  it("holds a mouse under a table there, not on top of it", () => {
+    const { e, cat, mouse, start, put } = seeking();
+    cat.pos = [3, 0, 3.06];
+    e.message(cat.id, { t: "use", item: "mousetrap", yaw: Math.PI, pitch: 0 }, start + 1000);
+    expect(e.state.items!.traps[0]!.pos[2]).toBeCloseTo(2.46);
+    put(mouse, [3, 0, 1.8]);
+    mouse.lastMoveAt = start + 1000;
+    [1.95, 2.1].forEach((z, i) => e.message(mouse.id, { t: "move", pos: [3, 0, z], yaw: 0, air: false }, start + 1100 + i * 100));
+    expect(mouse.heldUntil).toBeTruthy();
+    expect(mouse.pos[1]).toBe(0);
+    expect(bodyBlocked(MAP.boxes, mouse.pos, BODY.mouse)).toBe(false);
+  });
+
   it("lets a mouse jump as soon as it is free", () => {
     const { e, mouse, start, use, walk } = seeking();
     use("mousetrap");

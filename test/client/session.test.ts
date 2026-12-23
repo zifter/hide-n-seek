@@ -210,8 +210,8 @@ describe("the first round of a new player", () => {
     const e = newRoom(solo);
     const me = join(e, "c1", "Me", 1, T0, { ticket: "ticket" })!;
     h = startSession(over);
-    // In the room's own order: the round's room and start position go out before the welcome.
-    expect(e.out.map((o) => ("msg" in o ? o.msg.t : "close"))).toEqual(["room", "correct", "mask", "welcome"]);
+    // In the room's own order: the wallet, the round's room and start position go out before the welcome.
+    expect(e.out.map((o) => ("msg" in o ? o.msg.t : "close"))).toEqual(["purse", "room", "correct", "mask", "welcome"]);
     h.deliver(e, "c1");
     return { e, me };
   };
