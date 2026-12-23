@@ -1,8 +1,9 @@
 // What the HUD shows, computed from the room and the local player each frame (redesign-game-ui D5,
 // interface v3).
-import { CHEESE, DISGUISE, ECONOMY, NET, type PropKind } from "../../../shared/constants";
+import { CHEESE, DISGUISE, ECONOMY, NET, PRANK, type PropKind } from "../../../shared/constants";
 import { USABLE, type UsableItem } from "../../../shared/items";
 import type { MaskError, Role, RoomView } from "../../../shared/protocol";
+import type { PrankHud } from "../../game/pranks";
 import type { MouseLook } from "../../input/input";
 import { t, type MessageKey } from "../i18n";
 import type { IconName } from "../icons";
@@ -77,6 +78,8 @@ export interface HudInput {
   heldMs?: number | null;
   /** What E does at the light cord in reach. */
   lamp?: LampHud;
+  /** My pranks (a ghost). */
+  prank?: PrankHud | null;
 }
 
 /** Put a room's light out, on again, or the whole house out. */
@@ -129,6 +132,16 @@ export function maskGauge(m: MaskHud, now: number): { ready: boolean; left: numb
   return { ready: m.next !== "nothingNear" && m.next !== "noRoom", left: 0, ring: 0 };
 }
 
+/** How far the prank control is, for the tile and the touch button. */
+export const prankGauge = (p: PrankHud): { ready: boolean; left: number; ring: number } => ({ ready: p.near && p.left === 0, left: Math.ceil(p.left / 1000), ring: p.left / PRANK.ghostMs });
+
+/** Why a prank did not work, or that one would work here. */
+function prankPrompt(p: PrankHud): { text: string; tone: "accent" | "off" } | null {
+  if (p.error === "cooldown") return p.left > 0 ? { text: t("hint.prankCooldown", { s: prankGauge(p).left }), tone: "off" } : null;
+  if (p.error) return { text: t(p.error === "room" ? "hint.prankRoom" : "hint.prankNothing"), tone: "off" };
+  return p.near && p.left === 0 ? { text: t("hint.prank"), tone: "accent" } : null;
+}
+
 /** The last seconds of a disguise are said out loud. */
 const MASK_ENDS_S = 10;
 
@@ -175,8 +188,13 @@ export function hudView(i: HudInput): HudView {
   if (hands && lamp && !i.touch) actions.push({ id: "cheese", key: "E", icon: "lamp", label: t(lampLabel(lamp)), tone: "accent", ring: 0, disabled: false, active: false });
   else if (hands && !i.touch)
     actions.push({ id: "cheese", key: "E", icon: hands.carrying ? "cheese-fill" : "cheese", label: t(hands.carrying ? "touch.drop" : "touch.cheese"), tone: "accent", ring: hands.progress === null ? 0 : 1 - hands.progress, disabled: !hands.carrying && !hands.near, active: hands.carrying || hands.progress !== null });
+  const prank = role === "ghost" && inRound && !i.replay ? (i.prank ?? null) : null;
+  if (prank && !i.touch) {
+    const g = prankGauge(prank);
+    actions.push({ id: "prank", key: "E", icon: "prank", label: g.left > 0 ? t("hud.prankIn", { s: g.left }) : t("touch.prank"), tone: "accent", ring: g.ring, disabled: !g.ready, active: false });
+  }
   // A refused disguise says why first; then the cheese, which is only sometimes in reach.
-  const said = (held ? { text: t("hint.held", { s: Math.ceil(held / 1000) }), tone: "accent" as const } : null) ?? (mask?.error ? maskPrompt(mask, i.now, i.touch) : null) ?? (hands ? cheesePrompt(hands, mask?.disguised ?? false) : null) ?? (lamp ? { text: t(lamp === "fuse" ? "hint.fuse" : lamp === "off" ? "hint.lightOff" : "hint.lightOn"), tone: "accent" as const } : null) ?? (mask ? maskPrompt(mask, i.now, i.touch) : null);
+  const said = (held ? { text: t("hint.held", { s: Math.ceil(held / 1000) }), tone: "accent" as const } : null) ?? (mask?.error ? maskPrompt(mask, i.now, i.touch) : null) ?? (hands ? cheesePrompt(hands, mask?.disguised ?? false) : null) ?? (lamp ? { text: t(lamp === "fuse" ? "hint.fuse" : lamp === "off" ? "hint.lightOff" : "hint.lightOn"), tone: "accent" as const } : null) ?? (mask ? maskPrompt(mask, i.now, i.touch) : null) ?? (prank ? prankPrompt(prank) : null);
   const prompt = i.touch && i.portrait ? null : said;
   const inHand = i.items?.find((x) => x.selected);
   const keys = role === "seeker" ? `${inHand ? `${t("hint.useItem", { item: t(`item.${inHand.kind}`) })} · ` : ""}${t("hint.keysSeeker")}` : role === "ghost" ? t("hint.keysGhost") : role === "hider" ? t("hint.keysHider") : "";

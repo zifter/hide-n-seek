@@ -98,7 +98,7 @@
 .tbtn.active, .tbtn.active:hover:not(:disabled) { background-color: var(--cheese); border-color: var(--cheese); color: var(--ink-900); }
 .tbtn.active .tlabel { color: var(--ink-900); }
 /* Recharge: the tile darkens from the top and clears as the action gets ready. */
-.tbtn-net, .tbtn-transform, .tbtn-cheese { background-image: linear-gradient(rgba(23, 19, 15, 0.55), rgba(23, 19, 15, 0.55)); background-repeat: no-repeat; background-size: 100% calc((1 - var(--progress, 1)) * 100%); }
+.tbtn-net, .tbtn-transform, .tbtn-prank, .tbtn-cheese { background-image: linear-gradient(rgba(23, 19, 15, 0.55), rgba(23, 19, 15, 0.55)); background-repeat: no-repeat; background-size: 100% calc((1 - var(--progress, 1)) * 100%); }
 .tbtn-cheese { background-image: linear-gradient(0deg, rgba(242, 181, 58, 0.45), rgba(242, 181, 58, 0.45)); background-position: bottom; background-size: 100% calc(var(--progress, 0) * 100%); }
 .tbtn-pause { top: max(var(--s2), var(--safe-t)); right: max(var(--s3), var(--safe-r)); width: var(--target); height: var(--target); }
 .tbtn-pause .tlabel { display: none; }

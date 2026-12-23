@@ -1,16 +1,17 @@
 // Touch controls (rebuild-on-babylon D4, spec game-ui touch controls per role): an HTML layer in the
 // UI v3 style with Pointer Events and touch-action: none. A floating joystick where the left thumb
 // lands, drag to look with the right thumb, and the role's buttons under the right thumb: the net
-// and jump for the cat, the disguise, the cheese and jump for a mouse, up and down for a ghost, and pause for everyone. Every
+// and jump for the cat, the disguise, the cheese and jump for a mouse, up, down and the prank for a ghost, and pause for everyone. Every
 // interruption (pointercancel, blur, a hidden page) lets go of everything.
 import { CHEESE, DISGUISE } from "../../shared/constants";
+import { pranksOn } from "../../shared/pranks-switch";
 import type { Role } from "../../shared/protocol";
 import { h } from "../ui/dom";
 import { onLangChange, t, type MessageKey } from "../ui/i18n";
 import { icon, type IconName } from "../ui/icons";
 import { emptyInput, TURN_HOLD_MS, type InputSource, type InputState } from "./input";
 
-type Act = "pause" | "jump" | "net" | "transform" | "turnLeft" | "turnRight" | "cheese" | "lamp" | "item" | "up" | "down";
+type Act = "pause" | "jump" | "net" | "transform" | "turnLeft" | "turnRight" | "cheese" | "lamp" | "item" | "up" | "down" | "prank";
 /** Shown only while I am an object. */
 const TURNS: ReadonlySet<Act> = new Set(["turnLeft", "turnRight"]);
 
@@ -26,6 +27,7 @@ const BUTTONS: { act: Act; icon: IconName; label: MessageKey; roles: Role[] }[] 
   { act: "jump", icon: "jump", label: "touch.jump", roles: ["seeker", "hider"] },
   { act: "up", icon: "up", label: "touch.up", roles: ["ghost"] },
   { act: "down", icon: "down", label: "touch.down", roles: ["ghost"] },
+  { act: "prank", icon: "prank", label: "touch.prank", roles: ["ghost"] },
 ];
 
 /** Buttons that act while they are held, and how long a click-only (assistive) activation holds them, ms. */
@@ -83,6 +85,7 @@ export class TouchInput implements InputSource {
   private turnAt = 0;
   private disguised = false;
   private maskSeconds = 0;
+  private prankSeconds = 0;
   private carrying = false;
   /** At a light cord that would work now: the cat gets a button for it, the mouse has the cheese button. */
   private lamp: "off" | "on" | "fuse" | null = null;
@@ -166,7 +169,7 @@ export class TouchInput implements InputSource {
     this.playable = playable;
     this.el.dataset.role = role;
     this.el.hidden = !visible;
-    for (const b of BUTTONS) this.buttons.get(b.act)!.hidden = b.act === "pause" ? false : !playable || !b.roles.includes(role) || (TURNS.has(b.act) && !this.disguised) || (b.act === "lamp" && !this.lamp) || (b.act === "item" && !this.inHand);
+    for (const b of BUTTONS) this.buttons.get(b.act)!.hidden = b.act === "pause" ? false : !playable || !b.roles.includes(role) || (TURNS.has(b.act) && !this.disguised) || (b.act === "lamp" && !this.lamp) || (b.act === "item" && !this.inHand) || (b.act === "prank" && !pranksOn());
     this.base.hidden = !playable || !(role === "seeker" || role === "hider" || role === "ghost");
     if (!visible) this.reset();
     // Thumbs that were put down before the controls came work from now on (the cat before "Go").
@@ -184,7 +187,7 @@ export class TouchInput implements InputSource {
         continue;
       }
       btn.setAttribute("aria-label", label);
-      btn.querySelector(".tlabel")!.textContent = b.act === "transform" && this.maskSeconds > 0 ? `${label} ${this.maskSeconds}` : label;
+      btn.querySelector(".tlabel")!.textContent = b.act === "transform" && this.maskSeconds > 0 ? `${label} ${this.maskSeconds}` : b.act === "prank" && this.prankSeconds > 0 ? `${label} ${this.prankSeconds}` : label;
     }
   }
 
@@ -192,7 +195,7 @@ export class TouchInput implements InputSource {
     if (act === "pause") return this.onPause?.();
     if (!this.playable) return;
     if (act === "jump") this.jump = true;
-    if (act === "net") this.action = true;
+    if (act === "net" || act === "prank") this.action = true;
     if (act === "transform") this.mask = true;
     if (act === "cheese") this.take = this.use = true;
     if (act === "lamp") this.use = true;
@@ -237,6 +240,16 @@ export class TouchInput implements InputSource {
     this.disguised = disguised;
     this.maskSeconds = seconds;
     b.querySelector("use")!.setAttribute("href", `#i-${disguised ? "mouse" : "mask"}`);
+    this.relabel();
+  }
+
+  /** The prank button: how much of my rest is left (1 just pranked), whether a press does something, and the seconds. */
+  setPrank({ ready, ring, left }: { ready: boolean; ring: number; left: number }): void {
+    const b = this.buttons.get("prank")!;
+    b.style.setProperty("--progress", (1 - ring).toFixed(2));
+    b.classList.toggle("disabled", !ready);
+    if (left === this.prankSeconds) return;
+    this.prankSeconds = left;
     this.relabel();
   }
 

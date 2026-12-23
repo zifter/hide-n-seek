@@ -9,6 +9,8 @@ import type { Collision, Vec3 } from "../../shared/geom";
 import type { Light, LightsEvent, LightsView } from "../../shared/lights";
 import { lineOfSight } from "../../shared/los";
 import { bodyBlocked, ghostStart } from "../../shared/physics";
+import { pranksOn } from "../../shared/pranks-switch";
+import type { PrankedObject } from "../../shared/pranks";
 import type { BuyError, Purse } from "../../shared/economy";
 import type { CheeseEvent, ClientMsg, JoinError, MaskError, MaskState, PlayerView, Role, RoomView, ServerMsg } from "../../shared/protocol";
 import { emptyInput, LOCK_KEPT_MS, type InputSource, type MouseLook } from "../input/input";
@@ -29,7 +31,7 @@ import type { Cue, CueAt } from "../ui/feedback";
 import { Hud } from "../ui/hud/hud";
 import { Marks, type Mark } from "../ui/hud/marks";
 import { Moments } from "../ui/hud/moments";
-import { hudView, maskGauge, type HandsHud, type MaskHud } from "../ui/hud/view";
+import { hudView, maskGauge, prankGauge, type HandsHud, type MaskHud } from "../ui/hud/view";
 import { t, tNotice } from "../ui/i18n";
 import { displayName, renderConn } from "../ui/panels";
 import { RoomTone, type Speaker } from "../ui/room-tone";
@@ -46,6 +48,7 @@ import type { CheesePiece } from "../scene/cheese";
 import { CheeseHands } from "./cheese";
 import { INTERP_DELAY_MS, swingDue, Track } from "./interp";
 import { LampHands } from "./lamps";
+import { PrankHands } from "./pranks";
 import { LocalPlayer, type LocalRole } from "./local-player";
 import { RoundSounds } from "./sounds";
 import { Turner } from "./turner";
@@ -106,6 +109,8 @@ const OUTLINE = 0.22;
 const TONE_MS = 100;
 /** How long a refused disguise says why, ms. */
 const MASK_ERROR_MS = 1600;
+/** The nod of a ghost that pranked: how long, ms, and how far down, rad. */
+const NOD = { ms: 320, rad: 0.06 } as const;
 /** How often the object nearby is looked up for the prompt, ms. */
 const MASK_LOOK_MS = 150;
 /** Set once this device has used the disguise: the prompt then gets short. */
@@ -140,8 +145,13 @@ export class GameSession {
   private readonly rig = new CameraRig();
   private readonly hands: CheeseHands;
   private readonly lamps: LampHands;
+  private readonly pranks: PrankHands;
+  /** When my last prank worked, for the ghost's nod. */
+  private prankedAt = -Infinity;
   /** The line about the cords was said in this evening round. */
   private eveningTold = false;
+  /** What a ghost can do was said in this round. */
+  private ghostTold = false;
   private takeFailedUntil = 0;
   /** Mousetraps and poppers, and what the cat has of them. */
   private readonly items = new RoundItems();
@@ -235,6 +245,7 @@ export class GameSession {
     this.effects = createEffects(ctx.stage.scene);
     this.hands = new CheeseHands(() => ctx.world.map.boxes, (m) => this.send(m));
     this.lamps = new LampHands(() => ctx.world.map, (m) => this.send(m));
+    this.pranks = new PrankHands(() => ctx.world.map, (m) => this.send(m));
     this.marks = new Marks(this.labels);
     ctx.root.append(this.screen, this.labels, this.hud.el, this.moments.el, this.hidingBlock, this.hidingShop, this.conn, this.pauseRoot);
     this.socket = new RoomSocket(code, join, (m) => this.onMessage(m), (s) => this.onConn(s));
@@ -317,6 +328,9 @@ export class GameSession {
           // Still the same round for `applyRoom`, which does not enter it again: its light stays.
           if (phaseInRound(m.room) && m.room.round === this.lastRound) this.ctx.world.evening.round(this.ctx.world.map, m.room.light);
         }
+        // What is pranked now follows, if anything is.
+        this.pranks.reset();
+        this.ctx.world.pranks.set([]);
         this.applyRoom(m.room);
         // The server does not know what this connection has, also after a short drop.
         if (this.map.loaded) this.send({ t: "ready", map: this.map.id });
@@ -393,6 +407,12 @@ export class GameSession {
         // Before the welcome this page is not in the round yet: the welcome brings them again.
         if (this.me && this.inRound()) this.lightsNews(m.lights, m.event);
         return;
+      case "pranks":
+        if (this.me && this.inRound()) this.setPranks(m.objects);
+        return;
+      case "prank":
+        if (this.pranks.answer(m, this.clock.now())) this.prankedAt = performance.now();
+        return;
       case "purse":
         this.purse = m.purse;
         this.items.setHave(m.purse.items);
@@ -445,6 +465,11 @@ export class GameSession {
     if (mine || (role !== "hider" && role !== "ghost")) return;
     if (e.kind === "taken") this.say(t("notice.pickup", { name }));
     if (e.kind === "dropped") this.say(t("notice.cheeseDropped"));
+  }
+
+  private setPranks(objects: readonly PrankedObject[]): void {
+    this.pranks.set(objects);
+    this.ctx.world.pranks.set(objects);
   }
 
   /** Which rooms are dark, and what just happened to a lamp. */
@@ -802,7 +827,7 @@ export class GameSession {
     this.clearWorld();
     this.effects.clear();
     this.feed = [];
-    this.eveningTold = false;
+    this.eveningTold = this.ghostTold = false;
     this.nextSwingAt = 0;
     this.poseKnown = false;
     this.ctx.input.reset();
@@ -904,6 +929,9 @@ export class GameSession {
     this.mask = null;
     this.hands.reset();
     this.lamps.reset();
+    this.pranks.reset();
+    this.prankedAt = -Infinity;
+    this.ctx.world.pranks.clear();
     this.ctx.world.evening.round(null, "day");
     this.marks.update([], this.ctx.stage.camera, 0, 0);
     this.ctx.world.cheese.clear();
@@ -1039,6 +1067,11 @@ export class GameSession {
         this.forceUpload = true;
         this.upload(local, now);
       });
+      if (role === "ghost" && pranksOn())
+        this.pranks.update({ pressed: input.action, pos: local.body.pos, dark: this.lamps.view?.dark ?? null, now }, () => {
+          this.forceUpload = true;
+          this.upload(local, now);
+        });
       // E is also the net: at a cord it pulls that.
       if (input.action && !pulled && role === "seeker" && room.phase === "seeking" && now >= this.nextSwingAt) {
         this.send({ t: "swing", yaw: local.yaw });
@@ -1050,7 +1083,7 @@ export class GameSession {
       const p = local.drawPos();
       this.myAvatar?.setCarrying(this.hands.carrying(this.me));
       this.myAvatar?.setPose(p, local.yaw, local.speed, !local.body.onGround);
-      this.rig.update(stage.camera, local.role, { feet: p, yaw: local.yaw, pitch: local.pitch, stepped: local.stepped, landed: local.landed }, map.boxes, dt, reducedMotion());
+      this.rig.update(stage.camera, local.role, { feet: p, yaw: local.yaw, pitch: local.pitch + this.nod(), stepped: local.stepped, landed: local.landed }, map.boxes, dt, reducedMotion());
       this.myAvatar?.setVisible(this.rig.showsBody);
       // The server has to see every landing: the next jump may start before the next regular upload.
       if (local.landed !== null) this.forceUpload = true;
@@ -1099,12 +1132,23 @@ export class GameSession {
       this.eveningTold = true;
       this.say(t(this.myRole() === "hider" ? "notice.eveningMouse" : "notice.eveningCat"));
     }
+    if (this.myRole() === "ghost" && !this.ghostTold && pranksOn()) {
+      this.ghostTold = true;
+      this.say(t("hud.ghost"));
+    }
     const cheese = this.drawCheese(shown);
+    this.ctx.world.pranks.frame(now, reducedMotion());
     this.drawItems(shown, now);
     if (room.light === "evening") this.ctx.world.evening.frame({ serverNow: now, role: this.myRole(), eye: [eye.x, eye.y, eye.z], cat: this.catPose(shown, now) });
     if (local && this.poseKnown && this.myRole() === "hider" && room.phase === "seeking") this.shoot(local, shown, now, cheese);
     this.sounds.countdown(room.phase, this.myRole(), room.deadline ? this.clock.secondsTo(room.deadline) : 0);
     this.drawHud(room, this.myRole(), now);
+  }
+
+  /** A ghost sees through its own eyes: its prank is a short nod of the view. */
+  private nod(): number {
+    const k = (performance.now() - this.prankedAt) / NOD.ms;
+    return k >= 0 && k < 1 && !reducedMotion() ? Math.sin(k * Math.PI) * NOD.rad : 0;
   }
 
   /** Where the cat is drawn: my own body, or the remote one. */
@@ -1130,6 +1174,8 @@ export class GameSession {
     const hands = this.handsHud(now, tnow);
     const lamp = !this.lamps.near ? null : role === "seeker" ? "on" : role === "hider" ? (this.lamps.near === this.ctx.world.map.fuseBox ? "fuse" : "off") : null;
     this.ctx.touchControls?.setCheese(hands?.carrying ?? false, hands?.progress ?? 0, !!hands && (hands.carrying || hands.near), lamp);
+    const prank = role === "ghost" && pranksOn() ? this.pranks.hud(now) : null;
+    if (prank) this.ctx.touchControls?.setPrank(prankGauge(prank));
     const kinds = role === "seeker" ? this.items.kinds : [];
     const inHand = this.items.selected;
     this.ctx.touchControls?.setItem(role === "seeker" && inHand ? { icon: ITEM_ICON[inHand], label: `item.${inHand}`, left: this.items.have[inHand]!, more: kinds.length > 1 } : null);
@@ -1152,6 +1198,7 @@ export class GameSession {
         cheese: this.hands.view?.delivered ?? null,
         hands,
         lamp,
+        prank,
         items: kinds.map((kind) => ({ kind, left: this.items.have[kind]!, selected: kind === inHand })),
         heldMs: heldUntil && heldUntil - now,
         coins: this.purse?.coins ?? null,
