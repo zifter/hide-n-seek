@@ -647,6 +647,10 @@
     "house/life-library": {
       "file": "life/life-library.glb",
       "lodDistance": 9
+    },
+    "house/life-bedroom": {
+      "file": "life/life-bedroom.glb",
+      "lodDistance": 9
     }
   },
   "materials": {

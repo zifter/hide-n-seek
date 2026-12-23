@@ -16,6 +16,7 @@ from joinery import cushion, flat, knob, leg, mould, panelled, pillow, slab  # n
 
 PI, TAU = math.pi, 2 * math.pi
 NIGHT, NIGHT_FIELD, INK = 0x34507E, 0x43639A, 0x22365A
+WARM, CORAL = 0xF0DDB4, 0xD9654A
 BLANKET, CREAM, LINEN, OAK = 0x3A5A94, 0xEADFC8, 0xE9EDF2, 0xB98F5E
 
 
@@ -41,8 +42,38 @@ def crescent(m, key, x, y, r, z=0.0, tint=None, d=0.002):
     m.grid(key, P, (0, 0, 1), P[..., :2], tint, (0, 0, 1))
 
 
+def turned_back(m):
+    """The blanket thrown open at one corner, lining up, and a knitted throw over the foot: no higher than a crease,
+    because mice walk here."""
+    k = 3 if m.low else 9
+    a, b, c = np.array([-0.944, 0, -0.50]), np.array([0.30, 0, -0.50]), np.array([-0.944, 0, 0.42])
+    u, v = np.meshgrid(np.linspace(0, 1, k), np.linspace(0, 1, k))
+    sheet = a + (b - a) * u[..., None] * (1 - v[..., None]) + (c - a) * v[..., None]
+    crease = lambda P, s: 0.0022 * np.sin(P[..., 0] * 31 + 2 * np.sin(P[..., 2] * 9)) * s
+    sheet[..., 1] = 0.6255 + crease(sheet, 1)
+    m.grid("linen", sheet, (0, 1, 0), None, 0xF4F1E8)
+    # The flap lies mirrored along the fold.
+    along, w = np.linspace(0, 1, 4 if m.low else 12), np.linspace(0, 1, 3 if m.low else 6)
+    fold = b + (c - b) * along[:, None]
+    way = kit.unit(np.array([(c - b)[2] * -1, 0, (c - b)[0]]))
+    way = way if way[2] > 0 else -way
+    wide = 0.05 + 0.30 * np.sin(along * PI) ** 0.7
+    P = fold[:, None] + way * (wide[:, None] * w)[..., None]
+    P[..., 0] = np.maximum(P[..., 0], -0.944)
+    P[..., 1] = 0.6275 + 0.0035 * np.sin(w * PI * 0.9 + 0.3) + 0.0012 * np.sin(along * 23)[:, None]
+    m.grid("wool", P[:, :-1], (0, 1, 0), None, WARM)
+    m.grid("wool", P[:, -2:], (0, 1, 0), None, CORAL)
+    # The throw: over the foot of the bed and down its side.
+    prof = [(0.34, 0.6265), (-0.20, 0.6285), (-0.62, 0.6275), (-0.90, 0.6270), (-0.985, 0.6240), (-1.0045, 0.606), (-1.0055, 0.53), (-1.006, 0.44)]
+    prof = prof if not m.low else [prof[i] for i in (0, 4, 5, 7)]
+    edges = np.linspace(0.50, 0.96, 8)
+    for i, (z0, z1) in enumerate(zip(edges, edges[1:])):
+        Q = np.array([[(x, y + (0.0014 * math.sin(z * 40 + x * 6) if y > 0.62 else 0), z + 0.02 * math.sin(x * 3)) for z in (z0, z1)] for x, y in prof])
+        m.grid("wool", Q, np.array([[(-0.3 if y < 0.62 else 0, 1 if y > 0.61 else 0, 0)] * 2 for x, y in prof]) + [-0.01, 0.01, 0], None, (CORAL, WARM, CORAL, 0xE0A13A, CORAL, WARM, CORAL)[i])
+
+
 def four_poster(low):
-    """The landmark. A made bed with a flat blanket, and a sky of brass stars under the canopy."""
+    """The landmark. A bed somebody has just left, and a sky of brass stars under the canopy."""
     m = kit.Mesh(low)
     X, Z = 0.96, 1.06
     for sx in (-1, 1):
@@ -63,10 +94,17 @@ def four_poster(low):
     with m.at((0, 0.597, 0), pitch=-PI / 2):  # the mattress, seen only in the seams of the bedding
         flat(m, "linen", -0.955, 0.955, -1.055, 1.035, 0, 1, LINEN)
     # Bedding: a sheet over the edge, then the blanket, turned back at the pillows.
-    cushion(m, "wool", -0.945, 0.945, -0.52, 1.045, 0.53, 0.622, BLANKET, 0.022, 0.05, (12, 10), ("wool", CREAM), 0.005, [], 0.01, None, 0.0025)
+    cushion(m, "wool", -0.945, 0.945, -0.52, 1.045, 0.53, 0.622, BLANKET, 0.022, 0.05, (10, 8), ("wool", CREAM), 0.005, [], 0.01, None, 0.0025)
     cushion(m, "linen", -0.94, 0.94, -1.015, -0.44, 0.53, 0.628, LINEN, 0.018, 0.03, (11, 5), None, 0.004, [], 0.01, None, 0.004, 3)
     for s in (-1, 1):
         pillow(m, "linen", (s * 0.45, 0.688, -0.80), (0.345, 0.071, 0.195), 0xF2F0EA, 0.5, (10, 6), seed=5 + s, ripple=0.05)
+        if s < 0:  # somebody's head was here a moment ago
+            p, n, uv, tint, f = m.parts["linen"][-1]
+            d = (p - [s * 0.45 + 0.03, 0, -0.79]) / [0.17, 1, 0.12]
+            dent = np.exp(-(d[:, 0] ** 2 + d[:, 2] ** 2)) * (p[:, 1] > 0.69)
+            p[:, 1] -= 0.062 * dent
+            n[:] = kit.unit(n - np.stack([0.75 * d[:, 0] * dent, 0 * dent, 0.75 * d[:, 2] * dent], -1))
+    turned_back(m)
     # Head board with a moon between stars.
     with m.at((0, 0.6, -1.028)):
         panelled(m, "paint", 1.84, 0.62, [(-0.86, -0.42, 0.07, 0.56), (-0.38, 0.38, 0.07, 0.56), (0.42, 0.86, 0.07, 0.56)], NIGHT, NIGHT_FIELD, 0.012, raised=False)
@@ -81,7 +119,7 @@ def four_poster(low):
     with m.at((0, 2.1, 0), pitch=PI / 2):
         flat(m, "paint", -1, 1, -1.1, 1.1, 0, 1, INK)
         r = np.random.default_rng(12)
-        for i in range(9 if low else 20):
+        for i in range(8 if low else 12):
             x, y = r.uniform(-0.82, 0.82), r.uniform(-0.95, 0.95)
             if math.hypot(x - 0.3, y + 0.35) > 0.27:
                 star(m, "brass", x, y, r.uniform(0.018, 0.04), 0.0008)
@@ -116,6 +154,10 @@ def bed_chest(low):
         with m.at((0, y0, s * z), yaw=0 if s > 0 else PI):
             panelled(m, "paint", 2 * x, y1 - y0, [(-0.545 + i * 0.37, -0.195 + i * 0.37, 0.035, 0.215) for i in range(3)], NIGHT, NIGHT_FIELD, 0.011)
             star(m, "brass", 0, 0.125, 0.035, -0.0035)
+            for i in (-1, 1):  # sprigs in warm paint beside the star
+                for k in range(5):
+                    with m.at((i * (0.37 + 0.055 * (k - 2)), 0.125 + 0.03 * math.sin(k * 1.6), -0.0030), roll=0.5 * (-1) ** k):
+                        m.box("paint", (0, 0, 0), (0.040, 0.016, 0.0012), 0, 0, (CORAL, WARM)[k % 2], "-z")
         with m.at((s * x, y0, 0), yaw=s * PI / 2):
             panelled(m, "paint", 2 * z, y1 - y0, [(-0.16, 0.16, 0.035, 0.215)], NIGHT, NIGHT_FIELD, 0.011)
     mould(m, "paint", -x, x, -z, z, [(0.014, 0), (0.014, 0.032), (0.008, 0.044), (0, y0)], INK)

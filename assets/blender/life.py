@@ -136,10 +136,6 @@ def folded(m, x, y, z, w, d, sheets, key="linen", seed=0):
     return y
 
 
-def export(room, model, sheet, reach=0.1, **more):
-    kit.export("life/life-" + room, {"life-" + room: model}, reach=reach, prints={"prints": sheet.webp()}, snap=True, **more)
-
-
 def flat_page(m, page, x, z, w, h, turn=0.0, y=0.004, tint=None):
     """A page lying on a floor or a table, its upper edge away from a reader at +z when turn is 0."""
     with m.at((x, y, z), yaw=turn):
@@ -165,3 +161,66 @@ def roll(m, a, b, r, tint=0xEFE0BC, band=None, key="paint"):
     if band is not None:
         c = (a + b) / 2
         m.tube(key, [c - d * 0.008, c + d * 0.008], r * 1.08, 8, up, band)
+
+
+def cutout(m, page, w, h, outline, z=0.0, dome=0.03):
+    """A shape cut from a page (outline in page pixels, seen from its middle), bulging towards the viewer."""
+    q = np.asarray(outline, float)
+    c = np.array([page.w / 2, page.h / 2])
+    n = len(q)
+    u0, v0, u1, v1 = page.uv
+    P, uv = [], []
+    for k, lift in ((1.0, 0.0), (0.8, 0.62), (0.4, 0.93), (0.0, 1.0)):
+        s = c + (q - c) * k
+        P.append(np.stack([(0.5 - s[:, 0] / page.w) * w, (s[:, 1] / page.h - 0.5) * h, np.full(n, z + dome * lift)], -1))
+        uv.append(np.stack([u0 + (u1 - u0) * s[:, 0] / page.w, v1 - (v1 - v0) * s[:, 1] / page.h], -1))
+    if m.low:
+        P, uv = [P[0], P[3]], [uv[0], uv[3]]
+    P, uv = np.array(P), np.array(uv)
+    m.grid("prints", np.concatenate([P, P[:, :1]], 1), (0, 0, 1), np.concatenate([uv, uv[:, :1]], 1), None, None, shift=False)
+
+
+def beads(m, path, r, tint, key="paint", sides=6):
+    """A string of beads along a path."""
+    p = np.asarray(path, float)
+    ln = np.r_[0, np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))]
+    n = max(3, int(ln[-1] / (r * 2.1)) // (3 if m.low else 1))
+    t = np.linspace(0, ln[-1], 2 * n + 1)
+    q = np.stack([np.interp(t, ln, p[:, k]) for k in range(3)], -1)
+    m.tube(key, q, np.where(np.arange(2 * n + 1) % 2, r, r * 0.35), sides, (0, 0, 1), tint)
+
+
+GLOW = [0xFF9A3C, 0xF2694A, 0xFFE2A8, 0xFFC46A]
+
+
+def glow_sheet():
+    """The colours of lit paper, side by side."""
+    from prints import rgb
+    from static_mesh import webp
+    y = np.linspace(0, 1, 32)[:, None, None]
+    c = np.concatenate([np.repeat(rgb(t)[None, None], 16, 1) * (0.62 + 0.5 * np.sin(np.pi * (0.12 + 0.8 * y))) for t in GLOW], 1)
+    return webp(c, 90)
+
+
+kit.MATERIALS["glow"] = {"size": [1, 1], "color": [0, 0, 0], "metallic": 0, "roughness": 1}
+
+
+def lit(m, centre, profile, colour, sides=12, ribs=0.0):
+    """Something that shines, turned about a standing axis: profile [(height, radius), ...]."""
+    prof = np.asarray(profile, float)
+    n = 7 if m.low else sides
+    if m.low:
+        prof = prof[np.unique(np.linspace(0, len(prof) - 1, 4).astype(int))]
+    a = np.linspace(0, TAU, n + 1)
+    k = 1 + ribs * np.cos(a * 6)
+    P = np.stack([np.stack([np.cos(a) * r * k, np.full(n + 1, h), np.sin(a) * r * k], -1) for h, r in prof])
+    v = 1 - (prof[:, 0] - prof[0, 0]) / np.ptp(prof[:, 0])
+    uv = np.stack([np.full((len(prof), n + 1), (GLOW.index(colour) + 0.5) / len(GLOW)), np.repeat(v[:, None], n + 1, 1)], -1)
+    m.grid("glow", P + np.asarray(centre), P * [1, 0, 1] + [0, 1e-6, 0], uv, None, None, shift=False)
+
+
+def export(room, model, sheet, reach=0.1, shine=0.0, **more):
+    """shine: how strongly the parts made with lit() glow; 0 if there are none."""
+    if shine:
+        more["glow"] = {"glow": {"image": glow_sheet(), "strength": shine}}
+    kit.export("life/life-" + room, {"life-" + room: model}, reach=reach, prints={"prints": sheet.webp()}, snap=True, **more)
