@@ -35,6 +35,8 @@ export interface MapView {
   show(map: MapDef): void;
   /** Draws only what is in the rooms seen from the eye, and the shadows that fall into them. */
   look(eye: Vec3, viewProjection: ArrayLike<number>): void;
+  /** The rooms seen at the last look; null on a map that does not say which rooms things are in. */
+  readonly rooms: ReadonlySet<RoomId> | null;
   setBoxesVisible(on: boolean): void;
   readonly boxesVisible: boolean;
   dispose(): void;
@@ -367,6 +369,9 @@ export function createMapView(scene: Scene, map: MapDef, lighting: Lighting, man
       if (before && view.rooms.size === before.size && [...view.rooms].every((r) => before.has(r))) return;
       seen = view.rooms;
       cast();
+    },
+    get rooms() {
+      return seen;
     },
     get boxesVisible() {
       return !!debug?.isEnabled();

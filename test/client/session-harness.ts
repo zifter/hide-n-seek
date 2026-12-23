@@ -10,6 +10,7 @@ import { loadCharacter } from "../../src/client/scene/characters";
 import { GameSession, type SessionContext } from "../../src/client/game/session";
 import { createCheeseModels } from "../../src/client/scene/cheese";
 import { createPropModels } from "../../src/client/scene/disguise";
+import { createEveningView } from "../../src/client/scene/evening";
 import { emptyInput } from "../../src/client/input/input";
 import type { RoomEngine } from "../../src/worker/engine";
 
@@ -55,7 +56,7 @@ export function startSession(over: Partial<SessionContext> = {}): Harness {
   const nothing: object = new Proxy({}, { get: () => () => undefined });
   const ctx: SessionContext = {
     stage: { scene, camera, engine: scene.getEngine() } as unknown as SessionContext["stage"],
-    world: { map: FLAT, lighting: nothing, props: createPropModels(scene, FLAT, { assets: {} }), cheese: createCheeseModels(scene, { assets: {} }) } as unknown as SessionContext["world"],
+    world: { map: FLAT, lighting: nothing, props: createPropModels(scene, FLAT, { assets: {} }), cheese: createCheeseModels(scene, { assets: {} }), evening: createEveningView(() => {}, { preload: async () => {}, setMap() {}, pull() {}, setFuse() {}, look() {}, dispose() {} }) } as unknown as SessionContext["world"],
     loadMap: () => Promise.resolve(true),
     showMap: () => true,
     root,

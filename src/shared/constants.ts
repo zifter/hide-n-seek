@@ -2,7 +2,7 @@
 // module). Times are in milliseconds, distances in meters, angles in degrees unless named *Rad.
 
 /** Wire protocol version; changes whenever messages, the shared movement or the maps change. */
-export const PROTOCOL_VERSION = 7;
+export const PROTOCOL_VERSION = 8;
 
 export const ROOM = {
   codeLength: 4,
@@ -127,6 +127,23 @@ export const NET = {
   angleToleranceDeg: 10,
   /** Net origin height as a fraction of the cat's height (chest). */
   chestFraction: 0.7,
+} as const;
+
+/** Switching off the light in an evening round (spec lights-out). */
+export const LIGHTS = {
+  /** A room stays dark this long after a mouse pulled its cord, */
+  darkMs: 20_000,
+  /** and its cord does nothing for this long after the light is back. */
+  restMs: 15_000,
+  /** How far from the cord a body can stand to pull it, m, over the floor and in height. */
+  range: 0.9,
+  rangeUp: 0.5,
+  /** How far the cat sees mice in a dark room, by its lantern, m. The server sends none beyond it. */
+  lantern: 3.5,
+  /** A mouse it sees stays in sight this much farther, m, so that nobody comes and goes at the edge. */
+  lanternEdge: 0.4,
+  /** How far mice see in a dark room, m: only the picture. */
+  mouseSight: 7,
 } as const;
 
 /** Objects a mouse can turn into (spec hider-disguise, allowed objects). */

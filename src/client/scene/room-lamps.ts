@@ -12,7 +12,7 @@ export interface Darkness {
   rooms: ReadonlySet<RoomId>;
   /** Whose eyes these are; null for a ghost or a watcher, who sees all of a dark room. */
   viewer: { role: "cat" | "mouse"; pos: Vec3; sight: number } | null;
-  /** The lantern of the cat: where it hangs and how far it shines. It is lit in a dark room only. */
+  /** The lantern of the cat: where it hangs and how far it shines. It is lit in a dark room and close to one. */
   lantern: { pos: Vec3; reach: number } | null;
 }
 
@@ -30,12 +30,15 @@ const FIRE = [0.62, 0.2, 0.04] as const;
 export function roomIndex(rooms: MapDef["rooms"], p: Vec3): number {
   let best = 0;
   let near = Infinity;
-  rooms.forEach(({ min, max }, i) => {
-    const far = Math.hypot(...p.map((v, k) => Math.max(min[k]! - v, 0, v - max[k]!)));
+  rooms.forEach((r, i) => {
+    const far = apart(r, p);
     if (far <= near) [best, near] = [i, far];
   });
   return best;
 }
+
+/** How far a place is from a room, m. */
+const apart = ({ min, max }: MapDef["rooms"][number], p: Vec3): number => Math.hypot(...p.map((v, k) => Math.max(min[k]! - v, 0, v - max[k]!)));
 
 export interface RoomLamps {
   readonly texture: RawTexture;
@@ -50,12 +53,14 @@ export interface RoomLamps {
 }
 
 /** `send` puts the light that goes from room to room into the grid (ambient-shade.ts); called only when it changes. */
-export function createRoomLamps(scene: Scene, first: MapDef, send: (colors: readonly (readonly number[])[], lantern: number) => void): RoomLamps {
+export function createRoomLamps(scene: Scene, first: MapDef, send: (colors: readonly (readonly number[])[], lantern: readonly number[]) => void): RoomLamps {
   const data = new Float32Array(WIDTH * ROWS * 4);
   const texture = new RawTexture(data, WIDTH, ROWS, Constants.TEXTUREFORMAT_RGBA, scene, false, false, Constants.TEXTURE_NEAREST_SAMPLINGMODE, Constants.TEXTURETYPE_FLOAT);
   let rooms = first.rooms;
   let levels: number[] = [];
   let lantern = 0;
+  /** The room the lantern is in, the one it came from, and how far it is from that to this, 0 to 1. */
+  let [at, from, moved] = [-1, -1, 1];
   let fresh = true;
   /** What the grid has now. */
   let sent = "";
@@ -63,6 +68,7 @@ export function createRoomLamps(scene: Scene, first: MapDef, send: (colors: read
     rooms = map.rooms;
     levels = rooms.map(() => 1);
     lantern = 0;
+    [at, from, moved] = [-1, -1, 1];
     fresh = true;
     sent = "";
     rooms.forEach((r, i) => {
@@ -81,36 +87,42 @@ export function createRoomLamps(scene: Scene, first: MapDef, send: (colors: read
     setMap,
     refresh: () => void (sent = ""),
     update(dark, dt) {
-      let moved = fresh || !sent;
+      let changed = fresh || !sent;
       rooms.forEach((r, i) => {
         const to = dark.rooms.has(r.id) ? 0 : 1;
         if (levels[i] === to && !fresh) return;
         levels[i] = step(levels[i]!, to, dt);
         data[i * 4] = smooth(levels[i]!);
-        moved = true;
+        changed = true;
       });
-      const at = dark.lantern && roomIndex(rooms, dark.lantern.pos);
-      const lit = at !== null && dark.rooms.has(rooms[at]!.id) ? 1 : 0;
+      const now = dark.lantern ? roomIndex(rooms, dark.lantern.pos) : at;
+      if (now !== at) {
+        // Back through the same door: from where it is.
+        [at, from, moved] = at < 0 ? [now, now, 1] : [now, at, now === from ? 1 - moved : 0];
+      }
+      moved = step(moved, 1, dt);
+      const lit = dark.lantern && rooms.some((r) => dark.rooms.has(r.id) && apart(r, dark.lantern!.pos) < dark.lantern!.reach / 2) ? 1 : 0;
       const was = lantern;
       lantern = step(lantern, lit, dt);
       // Nothing dark anywhere: nobody needs to know where the player stands.
-      if (!moved && lantern === was && lantern === 0 && levels.every((l) => l === 1)) return;
+      if (!changed && lantern === was && lantern === 0 && levels.every((l) => l === 1)) return;
       fresh = false;
       const v = dark.viewer;
       const cat = v?.role === "cat";
       const row = WIDTH * 2 * 4;
       data.set(v ? [...v.pos, v.sight] : [0, 0, 0, 1000], row);
       // Light close by and far away for these eyes, and how grey it is.
-      data.set(!v ? [0.3, 0.3, 0.45, 0] : cat ? [0.2, 0.055, 0.7, 0] : [0.3, 0.1, 0.8, 0], row + 4);
+      data.set(!v ? [0.3, 0.3, 0.45, 0] : cat ? [0.24, 0.085, 0.7, 0] : [0.3, 0.1, 0.8, 0], row + 4);
       if (dark.lantern) data.set([...dark.lantern.pos, smooth(lantern)], row + 8);
-      data.set([at ?? 0, dark.lantern?.reach ?? 1, 0, 0], row + 12);
+      data.set([Math.max(0, at), dark.lantern?.reach ?? 1, Math.max(0, from), moved], row + 12);
       texture.update(data);
       // In a few steps while a lamp goes out: the grid is large.
-      const now = levels.map((l) => Math.round(smooth(l) * 8) / 8);
-      const key = [...now, at].join();
+      const on = levels.map((l) => Math.round(smooth(l) * 8) / 8);
+      const into = Math.round(moved * 8) / 8;
+      const key = [...on, at, from, into].join();
       if (key === sent) return;
       sent = key;
-      send(rooms.map((r, i) => EVENING_SOFT[r.id].map((c) => c * now[i]!)), at ?? -1);
+      send(rooms.map((r, i) => EVENING_SOFT[r.id].map((c) => c * on[i]!)), rooms.map((_, i) => (i === at ? into : 0) + (i === from ? 1 - into : 0)));
     },
     dispose: () => texture.dispose(),
   };

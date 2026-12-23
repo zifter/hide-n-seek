@@ -49,7 +49,7 @@ const EVENING = `
     float dark = 1.0 - lampHere.x;
     vec3 spill = guest.rgb * dark;
     // Not through walls: only in its own room, and through the openings of it.
-    float reach = lampRoom == int(lanternIn.x + 0.5) ? 1.0 : guest.a;
+    float reach = min(1.0, guest.a + (lampRoom == int(lanternIn.x + 0.5) ? lanternIn.w : 0.0) + (lampRoom == int(lanternIn.z + 0.5) ? 1.0 - lanternIn.w : 0.0));
     vec3 toLantern = lantern.xyz - vPositionW;
     float lanternFar = length(toLantern);
     float shine = max(0.0, 1.0 - lanternFar / lanternIn.y);
@@ -59,7 +59,7 @@ const EVENING = `
     // The baked light is that of the lamp: half of it stays, for the corners.
     finalIrradiance *= mix(vec3(1.0), pow(max(aoOut.ambientOcclusionColor, vec3(0.08)), vec3(-0.5)), dark);
 #endif
-    softLight = softLight * lampHere.x + spill * 0.85 + duskHere * directHere.a * (0.35 + 0.65 * dark) + vec3(0.72, 0.88, 1.2) * mix(night.y, night.x, near) * dark + vec3(1.9, 1.25, 0.62) * shine;
+    softLight = softLight * lampHere.x + spill * 0.85 + duskHere * directHere.a * (0.35 + 0.65 * dark) + vec3(0.72, 0.88, 1.2) * mix(night.y, night.x, near) * dark + vec3(2.4, 1.55, 0.76) * shine;
     directLight = directLight * lampHere.x + spill * 0.3 + vec3(0.03, 0.04, 0.06) * dark;
     nooksGrey = night.z * dark * (1.0 - min(1.0, shine * 3.0)) * (1.0 - min(0.8, spill.r));
     if (lampsNow.y > 0.5) finalEmissive += step(0.6, surfaceAlbedo.r) * surfaceAlbedo * 1.5 * (lampsNow.y > 1.5 ? lantern.w : lampHere.x);
@@ -205,8 +205,8 @@ export function mapLight({ boxes, bounds, rooms, placements, windows }: MapDef, 
 export interface AmbientShade {
   /** From now on the shade and the light are those of another map. Frozen materials show it once they are frozen again. */
   setLight(light: MapLight): void;
-  /** The light that comes in from next rooms: `colors` are what each room's lamps send out now, and `lantern` is the room it is in. */
-  setGuests(colors: readonly (readonly number[])[], lantern: number): void;
+  /** The light that comes in from next rooms: `colors` are what each room's lamps send out now, and `lantern` how much the lantern is in each room. */
+  setGuests(colors: readonly (readonly number[])[], lantern: readonly number[]): void;
   dispose(): void;
 }
 
@@ -250,7 +250,7 @@ export function createAmbientShade(scene: Scene, map: MapDef, lamps: BaseTexture
         const share = spill.shares[i]!;
         const color = colors[spill.rooms[i]!]!;
         for (let k = 0; k < 3; k++) guests[at + k] = Math.min(255, guests[at + k]! + color[k]! * share);
-        if (spill.rooms[i] === lantern) guests[at + 3] = share;
+        guests[at + 3] = Math.min(255, guests[at + 3]! + lantern[spill.rooms[i]!]! * share);
       }
       shade.guestMap.update(guests);
     },
