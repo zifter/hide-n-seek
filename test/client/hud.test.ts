@@ -83,6 +83,17 @@ describe("HUD view", () => {
       expect(view({ charges: 0, disguised: true, since: 0 }, { now: 1000, touch: true }).prompt!.text).toBe("Q Be a mouse again");
       expect(view({ charges: 0, disguised: true, since: 0 }, { now: 40_000 }).prompt!.text).toBe("The mask comes off in 5");
     });
+    it("the key E says what it does at a light cord; cheese in reach comes first", () => {
+      const at = (over: object) => hudView({ ...base, room: room("seeking"), role: "hider", mask: { ...mask }, hands: { carrying: false, near: false, progress: null, failed: false }, lamp: "off", ...over });
+      expect(at({}).prompt!.text).toBe("E Turn off the light");
+      expect(at({}).actions.filter((a) => a.key === "E")).toMatchObject([{ icon: "lamp", label: "Lights out", disabled: false }]);
+      expect(at({ hands: { carrying: false, near: true, progress: null, failed: false } }).prompt!.text).toBe("E Hold to take the cheese");
+      const cat = at({ role: "seeker", mask: null, hands: null, lamp: "on" });
+      expect(cat.prompt!.text).toBe("E Turn on the light");
+      expect(cat.actions.map((a) => [a.key, a.icon])).toEqual([["E", "lamp"], ["LMB", "net"]]);
+      expect(at({ touch: true }).actions).toHaveLength(0);
+      expect(at({ replay: true }).prompt).toBeNull();
+    });
     it("has no tile on touch (the button is there), and nothing for the cat", () => {
       expect(view({}, { touch: true }).actions).toHaveLength(0);
       expect(view({}, { touch: true }).prompt!.touch).toBe(true);

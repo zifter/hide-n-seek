@@ -10,7 +10,7 @@ import { onLangChange, t, type MessageKey } from "../ui/i18n";
 import { icon, type IconName } from "../ui/icons";
 import { emptyInput, TURN_HOLD_MS, type InputSource, type InputState } from "./input";
 
-type Act = "pause" | "jump" | "net" | "transform" | "turnLeft" | "turnRight" | "cheese" | "up" | "down";
+type Act = "pause" | "jump" | "net" | "transform" | "turnLeft" | "turnRight" | "cheese" | "lamp" | "up" | "down";
 /** Shown only while I am an object. */
 const TURNS: ReadonlySet<Act> = new Set(["turnLeft", "turnRight"]);
 
@@ -21,6 +21,7 @@ const BUTTONS: { act: Act; icon: IconName; label: MessageKey; roles: Role[] }[] 
   { act: "turnLeft", icon: "turnLeft", label: "touch.turnLeft", roles: ["hider"] },
   { act: "turnRight", icon: "turnRight", label: "touch.turnRight", roles: ["hider"] },
   { act: "cheese", icon: "cheese", label: "touch.cheese", roles: ["hider"] },
+  { act: "lamp", icon: "lamp", label: "touch.lightOn", roles: ["seeker"] },
   { act: "jump", icon: "jump", label: "touch.jump", roles: ["seeker", "hider"] },
   { act: "up", icon: "up", label: "touch.up", roles: ["ghost"] },
   { act: "down", icon: "down", label: "touch.down", roles: ["ghost"] },
@@ -73,6 +74,8 @@ export class TouchInput implements InputSource {
   private disguised = false;
   private maskSeconds = 0;
   private carrying = false;
+  /** At a light cord that would work now: the cat gets a button for it, the mouse has the cheese button. */
+  private lamp = false;
   private off: (() => void)[] = [];
   /** Up, down and cheese held from the keyboard on a focused button, by key. */
   private held = new Map<string, Act>();
@@ -153,7 +156,7 @@ export class TouchInput implements InputSource {
     this.playable = playable;
     this.el.dataset.role = role;
     this.el.hidden = !visible;
-    for (const b of BUTTONS) this.buttons.get(b.act)!.hidden = b.act === "pause" ? false : !playable || !b.roles.includes(role) || (TURNS.has(b.act) && !this.disguised);
+    for (const b of BUTTONS) this.buttons.get(b.act)!.hidden = b.act === "pause" ? false : !playable || !b.roles.includes(role) || (TURNS.has(b.act) && !this.disguised) || (b.act === "lamp" && !this.lamp);
     this.base.hidden = !playable || !(role === "seeker" || role === "hider" || role === "ghost");
     if (!visible) this.reset();
     // Thumbs that were put down before the controls came work from now on (the cat before "Go").
@@ -163,7 +166,7 @@ export class TouchInput implements InputSource {
   private relabel(): void {
     for (const b of BUTTONS) {
       const btn = this.buttons.get(b.act)!;
-      const label = t(b.act === "transform" && this.disguised ? "touch.back" : b.act === "cheese" && this.carrying ? "touch.drop" : b.label);
+      const label = t(b.act === "transform" && this.disguised ? "touch.back" : b.act === "cheese" && this.carrying ? "touch.drop" : b.act === "cheese" && this.lamp ? "touch.lightOff" : b.label);
       btn.setAttribute("aria-label", label);
       btn.querySelector(".tlabel")!.textContent = b.act === "transform" && this.maskSeconds > 0 ? `${label} ${this.maskSeconds}` : label;
     }
@@ -176,6 +179,7 @@ export class TouchInput implements InputSource {
     if (act === "net") this.action = true;
     if (act === "transform") this.mask = true;
     if (act === "cheese") this.take = this.use = true;
+    if (act === "lamp") this.use = true;
     if (TURNS.has(act)) {
       this.turnBy += act === "turnRight" ? DISGUISE.turnNotch : -DISGUISE.turnNotch;
       this.turnAt = performance.now();
@@ -219,15 +223,19 @@ export class TouchInput implements InputSource {
     this.relabel();
   }
 
-  /** The cheese button: how far a take is (0..1), `ready` when it does something, or put down what I carry. */
-  setCheese(carrying: boolean, progress: number, ready: boolean): void {
+  /**
+   * The cheese button: how far a take is (0..1), `ready` when it does something, or put down what I carry. `lamp`: a
+   * light cord is in reach, and the button (the cat's own one) pulls that.
+   */
+  setCheese(carrying: boolean, progress: number, ready: boolean, lamp = false): void {
     const b = this.buttons.get("cheese")!;
     b.style.setProperty("--progress", progress.toFixed(2));
-    b.classList.toggle("disabled", !ready);
+    b.classList.toggle("disabled", !ready && !lamp);
     b.classList.toggle("active", carrying);
-    if (carrying === this.carrying) return;
+    if (carrying === this.carrying && lamp === this.lamp) return;
     this.carrying = carrying;
-    b.querySelector("use")!.setAttribute("href", `#i-${carrying ? "cheese-fill" : "cheese"}`);
+    this.lamp = lamp;
+    b.querySelector("use")!.setAttribute("href", `#i-${carrying ? "cheese-fill" : lamp ? "lamp" : "cheese"}`);
     this.relabel();
   }
 

@@ -285,6 +285,15 @@ export const BOT_TUNING = {
   cheeseJitterMs: 10_000,
   /** After one run nobody sets out for this many calm times. */
   cheeseRest: 1.5,
+  /** The cat goes to a cord it heard when the way there is at most this long (m), */
+  lampWay: 16,
+  /** and leaves it when the light would be back this soon after its arrival anyway, ms. */
+  lampLeft: 4000,
+  /** How likely a mouse bot pulls a cord: before a cheese run, when the cat comes into its room, and passing by on the run. */
+  lampChance: { cheese: 0.35, cat: 0.35, passing: 0.5 },
+  /** Mouse bots go this far (m) to a cord, and after one of them pulled, the others wait this long, ms. */
+  lampDetour: 6,
+  lampRestMs: 12_000,
 } as const;
 
 /** Route searches all bots of a room may make in one tick (spec bot-players, bounded bot work). */

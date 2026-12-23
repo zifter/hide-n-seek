@@ -17,10 +17,6 @@ export function lampsView(l: Lamps): LightsView {
   return { dark: l.dark.map((d) => ({ ...d })), resting: l.resting.map((r) => ({ ...r })), fuse: null };
 }
 
-export function isResting(l: Lamps, id: string, now: number): boolean {
-  return l.resting.some((r) => r.id === id && r.until > now);
-}
-
 /** The light in the cord's room goes out at `now`. */
 export function lightOut(l: Lamps, cord: LightSwitch, now: number): void {
   l.dark.push({ room: cord.room, since: now, until: now + LIGHTS.darkMs });

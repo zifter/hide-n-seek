@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ROUND } from "../../src/shared/constants";
 import type { Vec3 } from "../../src/shared/geom";
 import { houseNamed } from "../../src/shared/maps/house";
+import { setLang } from "../../src/client/ui/i18n";
 import { emptyInput, type InputState } from "../../src/client/input/input";
 import type { EveningView } from "../../src/client/scene/evening";
 import { RoomEngine } from "../../src/worker/engine";
@@ -15,7 +16,10 @@ const CORD = MAP.cords.find((c) => c.room === "living")!;
 const AT: Vec3 = [CORD.pos[0], 0, CORD.pos[2] - 0.4];
 
 let h: Harness | null = null;
-beforeEach(() => void vi.useFakeTimers({ now: T0, toFake: ["Date", "performance", "setTimeout", "clearTimeout"] }));
+beforeEach(() => {
+  setLang("en", null);
+  vi.useFakeTimers({ now: T0, toFake: ["Date", "performance", "setTimeout", "clearTimeout"] });
+});
 afterEach(() => {
   h?.dispose();
   h = null;
@@ -59,6 +63,8 @@ describe("a light cord", () => {
     const { e, input, told, frame, pulls } = evening("hider");
     expect(told.round).toHaveBeenLastCalledWith(MAP, "evening");
     frame();
+    expect(document.querySelector(".hud-feed")!.textContent).toContain("Evening round");
+    expect(document.querySelector(".hud-prompt")!.textContent).toBe("ETurn off the light");
     expect(told.frame).toHaveBeenCalled();
     input.take = input.use = true;
     frame();
@@ -68,6 +74,9 @@ describe("a light cord", () => {
     expect(e.state.lamps!.dark.map((d) => d.room)).toEqual(["living"]);
     expect(told.set.mock.calls.at(-1)![0]).toMatchObject({ dark: [{ room: "living" }] });
     expect(told.set.mock.calls.at(-1)![1]).toMatchObject({ kind: "off", id: "cord-living" });
+    // Heard, and said for those without sound.
+    expect(h!.cues.filter((c) => c === "cord")).toHaveLength(1);
+    expect(document.querySelector(".hud-feed")!.textContent).toContain("Light out: living room");
     // Pressing again at a dark room's cord asks for nothing.
     input.use = true;
     frame();

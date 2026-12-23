@@ -10,15 +10,18 @@ piece of cheese that goes back, so it is in time order with catches.
 changes in the middle of the wall. On stairs it is the nearer storey.
 
 ## D3 What the cat is sent
-In a dark room a mouse is in the cat's snapshots only within the lantern's reach, measured over the floor. A mouse that is
+In a dark room a mouse is in the cat's snapshots only within the lantern's reach, in a straight line. A mouse that is
 in them stays until 0.4 m beyond it, so nobody flickers at the edge. The room of the mouse counts, not that of the cat: from
 a lit hall the cat does not see into a dark kitchen either. Mice, ghosts and the restricted spectator are sent what they are
 sent by day. Things that give a mouse away go by the same rule: the place where a piece of cheese was dropped, steps, crumbs
 and the hops of an object. The net reaches 2.4 m at most, so a swing never catches a mouse the cat was not sent.
 
+A disguised mouse is withheld like any other. So that it does not appear out of nothing where a real mug would have been
+seen from afar, the picture shows the cat real objects in a dark room only within the same distance, with the same fade.
+
 ## D4 The click
 Everybody gets the event with the id of the cord, and the client plays it at the cord, quieter with distance. It carries
-through the whole house: whoever is told which room is dark may as well hear it.
+through the whole house: whoever is told which room is dark may as well hear it. A line in the feed names the room.
 
 ## D5 Bots
 The cat bot's percept has only mice it would be sent, and the dark limits its own view to the same distance for objects,

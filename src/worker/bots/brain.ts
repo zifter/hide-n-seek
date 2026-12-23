@@ -1,10 +1,11 @@
 // Bot brains (spec bot-players, rebuild-on-babylon D8). They decide from the anonymous percept only:
 // this module must not import the room engine, the room or the perception code (a test checks).
 // Movement follows the map's waypoint links with the same steering the map test walks.
-import { BODY, BOT_LEVEL, BOT_TUNING, BOT_VIEW_HALF_DEG, BOT_VIEW_HALF_V_DEG, MOVE, NET } from "../../shared/constants";
+import { BODY, BOT_LEVEL, BOT_TUNING, BOT_VIEW_HALF_DEG, BOT_VIEW_HALF_V_DEG, LIGHTS, MOVE, NET } from "../../shared/constants";
 import { reachable } from "../../shared/cheese";
 import { yawTo, type Box, type Vec3 } from "../../shared/geom";
-import type { BodyTag, HidingSpot, MapDef } from "../../shared/maps/types";
+import type { BodyTag, HidingSpot, LightSwitch, MapDef } from "../../shared/maps/types";
+import { roomAt, standAt } from "../../shared/lights";
 import { lineOfSight } from "../../shared/los";
 import { arrived, clearWalk, findPath, linksFor, nearestWaypoint, reachableWaypoint, routesFrom, routeTo, speedOf, steer } from "../../shared/nav";
 import { swingCatches, swingCatchesBox } from "../../shared/net-check";
@@ -209,7 +210,8 @@ const SWING_HOLD_MS = NET.windUpMs + 100;
  * the net cannot reach, and after its patience runs out. It also swings, once, at an object it got
  * suspicious of: one that moved, turned, wobbled or showed a tail in its view, or that stands where a mouse
  * it was watching disappeared (spec bot-players, shared flaw schedule). A hop it hears brings it to
- * the place, and an object standing there is suspicious too.
+ * the place, and an object standing there is suspicious too. In an evening round it hears a cord, goes there
+ * unless it is after a mouse, switches the light on and searches that room (spec lights-out).
  */
 export class SeekerBrain implements Brain {
   private path: PathFollower | null = null;
@@ -247,6 +249,9 @@ export class SeekerBrain implements Brain {
   private delivered = 0;
   /** Crumbs in its view: since when, when it last chose which way to go, and the end it has been to. */
   private trail: { since: number; at: number; end: Vec3 | null } | null = null;
+  /** The cord it goes to, to switch the light on, and the dark rooms it has made up its mind about. */
+  private lamp: { cord: LightSwitch; path: PathFollower } | null = null;
+  private darkKnown = new Map<string, { from: number; inside: boolean }>();
   private readonly sway: number;
 
   constructor(
@@ -289,7 +294,52 @@ export class SeekerBrain implements Brain {
       if (!this.chase) this.lastSeen = { pos: this.knock.pos, at: p.now };
     }
     this.watchCheese(p, body.pos);
-    return this.search(p, body, work);
+    return this.switchOn(p, body, work) ?? this.search(p, body, work);
+  }
+
+  /** Goes to the cord of a dark room and pulls it; null when there is none to go to, or something better to do. */
+  private switchOn(p: Percept, body: Body, work: Work): Intent | null {
+    const l = p.lights;
+    if (!l) return null;
+    const { now } = p;
+    const yaw = p.self.yaw;
+    if (l.cord) {
+      const cord = this.map.cords.find((c) => c.id === l.cord)!;
+      // Whoever pulled it may still be near, also where it looked a moment ago.
+      const here = new Set(this.map.hidingSpots.filter((s) => s.room === cord.room).map((s) => s.id));
+      this.checked = this.checked.filter((id) => !here.has(id));
+      this.focus = { pos: cord.pos, until: now + BOT_TUNING.focusMs };
+      this.lamp = this.path = this.goal = this.look = this.lastSeen = null;
+      return { ...STILL, yaw, pull: l.cord };
+    }
+    if (this.lamp && (this.lamp.path.stuck || this.lamp.path.done || !l.dark.some((d) => d.room === this.lamp!.cord.room))) this.lamp = null;
+    // First to where it lost a mouse, and a look around there.
+    if (this.lastSeen || this.look || (this.path && !this.goal)) return null;
+    const mine = l.dark.length ? roomAt(this.map, body.pos) : null;
+    for (const d of l.dark) {
+      const key = `${d.room}:${d.since}`;
+      let known = this.darkKnown.get(key);
+      if (!known) this.darkKnown.set(key, (known = { from: now + levelOf(p).reactionMs, inside: false }));
+      // It thinks about it once when it hears the click, and again when it comes into the dark.
+      const inside = d.room === mine;
+      if (this.lamp || now < known.from || (known.inside && known.from !== Infinity) || (known.from === Infinity && !(inside && !known.inside))) continue;
+      const cord = this.map.cords.find((c) => c.room === d.room);
+      const start = cord && reachableWaypoint(this.map, body.pos, "cat");
+      if (!cord || !start) continue;
+      if (!work.search()) return { ...STILL, yaw };
+      known.from = Infinity;
+      known.inside ||= inside;
+      const routes = routesFrom(this.map, "cat", start.id);
+      const way = (routes.dist.get(cord.near) ?? Infinity) + apart(start.pos, body.pos);
+      if (way > BOT_TUNING.lampWay || now + (way / (MOVE.catSpeed * levelOf(p).chaseSpeed)) * 1000 > d.until - BOT_TUNING.lampLeft) continue;
+      this.lamp = { cord, path: new PathFollower(this.map, "cat", routeTo(routes, cord.near)!, standAt(cord, "cat"), now) };
+    }
+    if (!this.lamp) return null;
+    // What it was on its way to look at waits.
+    this.path = this.goal = null;
+    const input = this.lamp.path.next(body, now, MOVE.catSpeed * levelOf(p).chaseSpeed);
+    const moving = Math.hypot(input.vx, input.vz) > 0.1;
+    return { ...input, yaw: moving ? turnToward(yaw, Math.atan2(input.vx, input.vz), 0.2) : yaw, swing: false };
   }
 
   private pursue(p: Percept, body: Body, target: Target, work: Work, inView = true): Intent {
@@ -472,7 +522,7 @@ export class SeekerBrain implements Brain {
     }
     if (this.look) {
       if (now < this.look.until) {
-        this.lookAround(body.pos, yaw, now - this.look.tick, this.look.seen);
+        this.lookAround(body.pos, yaw, now - this.look.tick, this.look.seen, p.lights?.dark);
         this.look.tick = now;
         // Only a short stop, facing the spot: it looks around as it walks on.
         const at = yawTo(body.pos[0], body.pos[2], this.look.at[0], this.look.at[2]);
@@ -515,10 +565,10 @@ export class SeekerBrain implements Brain {
   }
 
   /** Counts the time each spot near it is inside its frame, which looks level, with a clear line to it. */
-  private lookAround(from: Vec3, yaw: number, ms: number, seen: Map<string, number>): void {
+  private lookAround(from: Vec3, yaw: number, ms: number, seen: Map<string, number>, dark: { room: string }[] = []): void {
     const eye: Vec3 = [from[0], from[1] + CAT_EYE, from[2]];
     for (const s of this.map.hidingSpots) {
-      if (flat(s.pos, from) > BOT_TUNING.sameLook) continue;
+      if (flat(s.pos, from) > BOT_TUNING.sameLook || (dark.some((d) => d.room === s.room) && flat(s.pos, from) > LIGHTS.lantern)) continue;
       const at: Vec3 = [s.pos[0], s.pos[1] + BODY.mouse.height / 2, s.pos[2]];
       const off = angleDiff(yawTo(from[0], from[2], at[0], at[2]), yaw);
       if (Math.abs(off) > BOT_VIEW_HALF || Math.abs(Math.atan2(at[1] - eye[1], flat(at, from) * Math.cos(off))) > BOT_VIEW_HALF_V) continue;
@@ -569,10 +619,14 @@ export interface SpotClaims {
   /** One mouse bot at a time goes for cheese, `rest` ms after the last one: true when it may, and `home` when it is done. */
   run(bot: string, now: number, rest: number): boolean;
   home(bot: string, now: number): void;
+  /** Whether a mouse bot may go for a light cord now, or (`pulls`) pull one: not soon after another one did. */
+  light(now: number, pulls?: boolean): boolean;
 }
 
 /** A piece it could not get by then is left, ms after setting out. */
 const ERRAND_MS = 25_000;
+/** A cord it did not get to by then is left, ms. */
+const LAMP_MS = 10_000;
 /** How long a mouse on its way for cheese steers clear of where it last saw the cat, ms. */
 const CAT_MEMORY_MS = 15_000;
 
@@ -590,6 +644,8 @@ const CLOSING_MS = 400;
  * object nearby while no cat is close; then it lets the cat come much closer before it runs.
  * When it has not seen the cat for its calm time it fetches a piece of cheese, one bot at a time,
  * carries it to a mouse hole without a jump, and hides again. With the cat near it lets go and runs.
+ * In an evening round it sometimes puts the light out: before a cheese run, when the cat comes into its
+ * room, or when it runs past a cord (spec lights-out).
  */
 export class MouseBrain implements Brain {
   private path: PathFollower | null = null;
@@ -612,6 +668,12 @@ export class MouseBrain implements Brain {
   /** When it last saw the cat (or the search began), and how much longer than others it waits. */
   private calmFrom: number | null = null;
   private patience: number;
+  /** The cord it goes to, and whether it has thought of one for this cheese run. */
+  private lamp: { cord: LightSwitch; way: PathFollower; since: number } | null = null;
+  private litOnce = false;
+  /** The last cord it passed, and the room it last saw the cat in. */
+  private passed: string | null = null;
+  private catRoom: string | null = null;
   /** Where it last saw the cat. */
   private catAt: { pos: Vec3; at: number } | null = null;
 
@@ -628,6 +690,13 @@ export class MouseBrain implements Brain {
   }
 
   think(p: Percept, body: Body, work: Work = UNLIMITED): Intent {
+    const cord = p.lights?.cord ?? null;
+    const pull = cord && this.pullsNow(p, cord) ? cord : null;
+    const next = this.act(p, body, work);
+    return pull ? { ...next, pull } : next;
+  }
+
+  private act(p: Percept, body: Body, work: Work): Intent {
     const yaw = p.self.yaw;
     if (p.phase !== "hiding" && p.phase !== "seeking") return { ...STILL, yaw };
     this.startedAt ??= p.now;
@@ -642,6 +711,8 @@ export class MouseBrain implements Brain {
     // Out of the disguise first: an object is too slow to run.
     if (p.mask.on && this.fleeing) return { ...STILL, yaw, mask: false };
     if (!cat) this.catWas = [];
+    const lamp = p.lights && this.toLamp(p, p.lights, body, work, cat?.pos ?? null);
+    if (lamp) return lamp;
     if (p.cheese && p.phase === "seeking" && !this.fleeing) {
       const going = this.fetch(p, p.cheese, body, work);
       if (going) return going;
@@ -678,7 +749,7 @@ export class MouseBrain implements Brain {
 
   /** On its way with or for cheese it does not wait for the cat to come at it: looking its way is enough. */
   private caughtOut(p: Percept, body: Body, cat: Vec3, catYaw: number): boolean {
-    if (!this.errand && !p.cheese?.carrying) return false;
+    if (!this.errand && !this.lamp && !p.cheese?.carrying) return false;
     const d = flat(cat, body.pos);
     if (d > levelOf(p).fleeDistance + BOT_TUNING.errandCare) return false;
     return d <= BOT_TUNING.tooClose || Math.abs(angleDiff(catYaw, yawTo(cat[0], cat[2], body.pos[0], body.pos[2]))) <= 1;
@@ -687,6 +758,51 @@ export class MouseBrain implements Brain {
   /** Nearly there with a piece: whatever the cat does, it makes a run for the hole. */
   private nearlyHome(p: Percept, body: Body, cat: Vec3): boolean {
     return !!p.cheese?.carrying && this.map.mouseHoles.some((h) => apart(h.pos, body.pos) < flat(cat, body.pos) * 0.5);
+  }
+
+  /** At a cord that would work now: the one it went for, or one on its way, once, if it feels like it. */
+  private pullsNow(p: Percept, cord: string): boolean {
+    if (this.lamp?.cord.id === cord) {
+      this.lamp = null;
+      // Another one was quicker: one dark room will do.
+      return this.claims.light(p.now, true);
+    }
+    if (this.passed === cord || !(this.fleeing || this.errand)) return false;
+    this.passed = cord;
+    return this.random() < BOT_TUNING.lampChance.passing && this.claims.light(p.now, true);
+  }
+
+  /** On the way to a cord, or setting out for one because the cat has come into its room; else null. */
+  private toLamp(p: Percept, l: NonNullable<Percept["lights"]>, body: Body, work: Work, cat: Vec3 | null): Intent | null {
+    if (this.lamp) {
+      const { cord, way, since } = this.lamp;
+      if (this.fleeing || way.stuck || way.done || p.now - since > LAMP_MS || l.dark.some((d) => d.room === cord.room) || !this.claims.light(p.now)) this.lamp = null;
+      else {
+        const input = way.next(body, p.now);
+        return { ...input, yaw: Math.hypot(input.vx, input.vz) > 0.1 ? Math.atan2(input.vx, input.vz) : p.self.yaw, swing: false };
+      }
+    }
+    const was = this.catRoom;
+    this.catRoom = cat && roomAt(this.map, cat);
+    if (!cat || this.catRoom === was || !this.at || this.path || this.errand || p.mask.on || p.cheese?.carrying) return null;
+    if (this.catRoom !== roomAt(this.map, body.pos) || flat(cat, body.pos) < levelOf(p).fleeDistance + BOT_TUNING.errandCare) return null;
+    if (this.random() >= BOT_TUNING.lampChance.cat || !this.setOut(p, l, body, work, cat)) return null;
+    return { ...STILL, yaw: p.self.yaw };
+  }
+
+  /** Sets out for the nearest cord that works and is not beside the cat. */
+  private setOut(p: Percept, l: NonNullable<Percept["lights"]>, body: Body, work: Work, cat: Vec3 | null): boolean {
+    if (!this.claims.light(p.now) || !work.search()) return false;
+    const start = this.at?.near ?? reachableWaypoint(this.map, body.pos, "mouse")?.id;
+    const routes = start ? routesFrom(this.map, "mouse", start, this.shy(p.now)) : null;
+    const works = this.map.cords.filter((c) => !l.dark.some((d) => d.room === c.room) && !l.resting.some((r) => r.id === c.id && r.until > p.now) && (!cat || flat(cat, c.pos) > levelOf(p).fleeDistance));
+    const far = (c: LightSwitch) => routes?.dist.get(c.near) ?? Infinity;
+    const cord = works.sort((a, b) => far(a) - far(b))[0];
+    if (!routes || !cord || far(cord) > BOT_TUNING.lampDetour) return false;
+    this.lamp = { cord, way: new PathFollower(this.map, "mouse", routeTo(routes, cord.near)!, standAt(cord, "mouse"), p.now), since: p.now };
+    this.at = null;
+    this.maskAt = null;
+    return true;
   }
 
   /** The cheese run: what to do now, or null to stay with hiding. */
@@ -727,6 +843,10 @@ export class MouseBrain implements Brain {
       if (!calm || this.path || !c.pieces.length || !this.claims.run(this.id, p.now, levelOf(p).cheeseCalmMs * BOT_TUNING.cheeseRest)) return null;
       // Out of the disguise first: an object cannot take anything.
       if (p.mask.on) return { ...STILL, yaw, mask: false };
+      if (p.lights && !this.litOnce) {
+        this.litOnce = true;
+        if (this.random() < BOT_TUNING.lampChance.cheese && this.setOut(p, p.lights, body, work, null)) return { ...STILL, yaw };
+      }
       if (!work.search()) return null;
       const start = this.at?.near ?? reachableWaypoint(this.map, body.pos, "mouse")?.id;
       const routes = start ? routesFrom(this.map, "mouse", start, this.shy(p.now)) : null;
@@ -763,6 +883,7 @@ export class MouseBrain implements Brain {
   private stopErrand(now: number): void {
     this.errand = this.way = null;
     this.wayFails = 0;
+    this.litOnce = false;
     this.calmFrom = now;
     this.claims.home(this.id, now);
   }

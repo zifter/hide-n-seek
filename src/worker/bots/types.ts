@@ -2,6 +2,7 @@
 // poses and local track numbers, never player ids, roles beyond what shows, or room state.
 import type { Box, Vec3 } from "../../shared/geom";
 import type { BOT_LEVEL } from "../../shared/constants";
+import type { DarkRoom } from "../../shared/lights";
 import type { Difficulty, Phase } from "../../shared/protocol";
 
 export interface Observation {
@@ -69,6 +70,8 @@ export interface Percept {
   /** Hiding spots where a mouse bot can see another mouse, a person's, sitting. */
   taken?: string[];
   cheese?: CheesePercept;
+  /** An evening round: the rooms that are dark, which every client is told, and the cord it could pull where it stands. */
+  lights?: { dark: DarkRoom[]; resting: { id: string; until: number }[]; cord: string | null };
 }
 
 export interface Intent {
@@ -84,4 +87,6 @@ export interface Intent {
   /** Take this piece of cheese (every tick until it is taken), or put down the one it carries. */
   take?: string;
   drop?: boolean;
+  /** Pull this light cord. */
+  pull?: string;
 }

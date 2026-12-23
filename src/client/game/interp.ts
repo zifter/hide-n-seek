@@ -35,6 +35,8 @@ export class Track {
   push(t: number, pos: Vec3, yaw: number, air: boolean, prop: PropState | null = null): void {
     const last = this.samples[this.samples.length - 1];
     if (last && t <= last.t) return;
+    // Out of sight for a while (far off in a dark room): it comes back where it is now, not gliding there.
+    if (last && t - last.t > HOLD_MS + INTERP_DELAY_MS) this.samples = [];
     this.samples.push({ t, pos, yaw, air, prop });
     if (this.samples.length > 20) this.samples.shift();
     this.lastSeen = t;

@@ -28,6 +28,19 @@ describe("hearing", () => {
   });
 });
 
+describe("a light cord", () => {
+  it("is heard faintly from the far end of the house, behind walls too", () => {
+    const played: CueAt[] = [];
+    const s = new RoundSounds((_, at) => played.push(at!), [wall], () => 0.5);
+    s.ear = { pos: [0, 0.5, 0], yaw: 0 };
+    s.at("cord", [0, 0.8, 0.8]);
+    s.at("cord", [0, 0.8, 20]);
+    expect(played).toHaveLength(2);
+    expect(played[1]!.gain).toBeGreaterThan(0.03);
+    expect(played[0]!.gain).toBeGreaterThan(played[1]!.gain! * 10);
+  });
+});
+
 describe("round sounds", () => {
   const make = () => {
     const played: { name: Cue; at?: CueAt }[] = [];

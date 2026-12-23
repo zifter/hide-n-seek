@@ -61,6 +61,28 @@ describe("touch layer", () => {
     expect(t.read().moveZ).toBe(0);
   });
 
+  it("at a light cord the cat gets a button for it, and the mouse's cheese button pulls it", () => {
+    setLang("en", null);
+    const { t, ev } = layer();
+    const [cheese, lamp] = ["cheese", "lamp"].map((s) => t.el.querySelector<HTMLButtonElement>(`.tbtn-${s}`)!) as [HTMLButtonElement, HTMLButtonElement];
+    t.setCheese(false, 0, false, true);
+    t.setRole("hider", true, true);
+    expect([lamp.hidden, cheese.classList.contains("disabled"), cheese.getAttribute("aria-label")]).toEqual([true, false, "Lights out"]);
+    ev("pointerdown", 3, 700, 200, cheese);
+    expect(t.read().use).toBe(true);
+    expect(t.read()).toMatchObject({ use: false, take: true });
+    ev("pointerup", 3, 700, 200, cheese);
+    t.setRole("seeker", true, true);
+    expect(lamp.hidden).toBe(false);
+    ev("pointerdown", 4, 700, 200, lamp);
+    // It never swings the net.
+    expect(t.read()).toMatchObject({ use: true, action: false, take: false });
+    t.setCheese(false, 0, false, false);
+    t.setRole("seeker", true, true);
+    expect(lamp.hidden).toBe(true);
+    expect(cheese.getAttribute("aria-label")).toBe("Cheese");
+  });
+
   it("two turn buttons show only while I am an object, and turn while they are held", () => {
     const { t, ev } = layer();
     const [left, right] = ["Left", "Right"].map((s) => t.el.querySelector<HTMLButtonElement>(`.tbtn-turn${s}`)!) as [HTMLButtonElement, HTMLButtonElement];

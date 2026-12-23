@@ -21,6 +21,7 @@ function claims(): SpotClaims {
     takenBy: (spot) => owners.get(spot) ?? null,
     run: () => true,
     home: () => undefined,
+    light: () => true,
   };
 }
 
