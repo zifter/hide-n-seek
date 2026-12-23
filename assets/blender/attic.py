@@ -193,10 +193,11 @@ def chimney(room):
             s.paint(None, "stone", (0.42, 0.43, 0.46))
             continue
         s.paint(None, "brick", (0.72, 0.70, 0.70))
-        if s.kind in ("wall", "reveal") and s.box[3] > 0.99:  # a stone slab on top
-            s.paint((s.box[0] - 1, 0.93, s.box[2] + 1, 1.0), "stone", (0.42, 0.43, 0.46), 0.009, 0.004)
+        # A stone slab on top and a board over the mouth; their edges stand free, so they slope back to the brick.
+        if s.kind in ("wall", "reveal") and s.box[3] > 0.99:
+            s.paint((s.box[0], 0.93, s.box[2], 1.0), "stone", (0.42, 0.43, 0.46), 0.009, 0.004)
         if s.kind == "wall" and s.box[1] > 0.4:
-            s.paint((s.box[0] - 1, s.box[1] - 1, s.box[2] + 1, s.box[1] + 0.06), "oak", PALE, 0.006, 0.005)
+            s.paint((s.box[0], s.box[1], s.box[2], s.box[1] + 0.06), "oak", PALE, 0.006, 0.005)
     return p
 
 
