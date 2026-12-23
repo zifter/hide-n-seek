@@ -913,7 +913,8 @@ export class GameSession {
       }
       local.update(dt, input, slot === null ? map : this.disguisedMap(slot, prop ? this.turner.turn : 0));
       const free = role === "hider" && !this.mask?.prop && !this.maskAsked && !this.hands.near && !this.hands.loaded(this.me, now);
-      const pulled = this.lamps.update({ held: input.take, as: room.phase !== "seeking" ? null : role === "seeker" ? "cat" : free ? "mouse" : null, pos, now }, () => {
+      // From where this frame's step ended: that is the place the server is told.
+      const pulled = this.lamps.update({ pressed: input.use, as: room.phase !== "seeking" ? null : role === "seeker" ? "cat" : free ? "mouse" : null, pos: local.body.pos, now }, () => {
         this.forceUpload = true;
         this.upload(local, now);
       });

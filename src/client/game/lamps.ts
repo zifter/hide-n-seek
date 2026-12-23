@@ -9,7 +9,8 @@ import type { ClientMsg } from "../../shared/protocol";
 const ANSWER_MS = 1000;
 
 export interface LampsFrame {
-  held: boolean;
+  /** The control went down since the last frame. */
+  pressed: boolean;
   /** Who may pull now: a mouse with free paws, the cat while it seeks, or nobody. */
   as: "mouse" | "cat" | null;
   pos: Vec3;
@@ -22,7 +23,6 @@ export class LampHands {
   view: LightsView | null = null;
   /** The cord a press would pull now. */
   near: LightSwitch | null = null;
-  private wasHeld = false;
   private askedAt = -Infinity;
 
   constructor(
@@ -35,12 +35,12 @@ export class LampHands {
     this.askedAt = -Infinity;
   }
 
-  /** One frame of the control; true when this press pulled a cord. `beforePull` tells the server where I stand. */
+  /** One frame of the control; true when a press was for a cord. `beforePull` tells the server where I stand. */
   update(f: LampsFrame, beforePull: () => void): boolean {
-    const pressed = f.held && !this.wasHeld;
-    this.wasHeld = f.held;
     this.near = this.cord(f);
-    if (!pressed || !this.near || f.now - this.askedAt < ANSWER_MS) return false;
+    if (!f.pressed || !this.near) return false;
+    // Pulled already, and the answer is on its way.
+    if (f.now - this.askedAt < ANSWER_MS) return true;
     beforePull();
     this.askedAt = f.now;
     this.send({ t: "pull", id: this.near.id });
