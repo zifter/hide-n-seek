@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { loadAsset, type Manifest } from "../../src/client/scene/assets";
 import { LOOP_S, MOVING, type Move } from "../../src/client/scene/moves";
 import { isTint, setMoving, swayAt } from "../../src/client/scene/moving";
+import type { Vec3 } from "../../src/shared/geom";
 
 const manifest = JSON.parse(readFileSync("public/assets/manifest.json", "utf8")) as Manifest;
 const load = async (scene: Scene, asset: string) => (await loadAsset(scene, manifest.assets[asset]!, new Uint8Array(readFileSync(`public/assets/${manifest.assets[asset]!.file}`))))!;
@@ -66,6 +67,47 @@ describe("the table of what moves", () => {
         expect(new Set(w).size, m.name).toBe(1);
       }
     }
+    scene.dispose();
+  });
+});
+
+describe("what hangs in a dressed room", () => {
+  // A box that cuts through a thing would bend it: a hatbox beside a lantern, the end of a pole beside a flag.
+  it.each(all.filter(([asset]) => /\/life-/.test(asset)))("moves whole pieces of %s", async (asset, { moves = [] }) => {
+    const scene = new Scene(engine);
+    const cut: string[] = [];
+    for (const mesh of await load(scene, asset)) {
+      const at = mesh.getVerticesData("position");
+      if (!at || /_LOD1/.test(mesh.name)) continue;
+      const mine = moves.filter((m) => m.on === mesh.material?.name.replace(/^nooks\//, "") && !m.tints);
+      const root = new Map<string, string>();
+      const find = (k: string): string => {
+        while (root.get(k) !== k) root.set(k, root.get(root.get(k)!)!), (k = root.get(k)!);
+        return k;
+      };
+      const keys = Array.from({ length: at.length / 3 }, (_, i) => [0, 1, 2].map((k) => at[i * 3 + k]!.toFixed(4)).join());
+      for (const k of keys) root.set(k, k);
+      const index = mesh.getIndices()!;
+      for (let i = 0; i < index.length; i += 3) for (const j of [1, 2]) root.set(find(keys[index[i]!]!), find(keys[index[i + j]!]!));
+      for (const m of mine) {
+        const pieces = new Map<string, { in: Vec3[]; out: Vec3[] }>();
+        keys.forEach((key, i) => {
+          const p: Vec3 = [at[i * 3]!, at[i * 3 + 1]!, -at[i * 3 + 2]!];
+          const piece = pieces.get(find(key)) ?? { in: [], out: [] };
+          const sways = (q: Vec3) => Math.hypot(...(swayAt({ ...m, except: [] }, q)?.slice(0, 3) ?? [0])) > 0.001;
+          if (swayAt(m, p)) piece.in.push(p);
+          // Not where the box ends at what holds the thing: there nothing moves.
+          else if (sways(p.map((v, k) => Math.min(m.box[1][k]!, Math.max(m.box[0][k]!, v))) as Vec3)) piece.out.push(p);
+          pieces.set(find(key), piece);
+        });
+        for (const q of pieces.values())
+          if (q.in.length && q.out.length) {
+            const w = [...q.in, ...q.out];
+            cut.push(`${m.how} ${JSON.stringify(m.box)}: ${[Math.min, Math.max].map((f) => [0, 1, 2].map((k) => f(...w.map((p) => p[k]!)).toFixed(3))).join(" to ")}`);
+          }
+      }
+    }
+    expect([...new Set(cut)]).toEqual([]);
     scene.dispose();
   });
 });
