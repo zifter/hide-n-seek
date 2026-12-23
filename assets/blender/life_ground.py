@@ -107,7 +107,7 @@ def goods(m, row, x, z, seed):
 
 def pantry(low):
     """Jam day: the shelves are filling up, plums lie on the scales, herbs dry on the beams and flour ran out of a sack."""
-    m = kit.Mesh(low)
+    m = L.Room(low)
     caps = (RED, WHITE, BLUE)
     jams = lambda n, tint, h=0.12: [("jam", 0.066, tint, caps[i % 3] if tint != BERRY else (WHITE, BLUE)[i % 2], h * 1.3) for i in range(n)]
     bottles = lambda n, tints, h: [("bottle", 0.057, tints[i % len(tints)], h * 1.22 + 0.03 * (i % 2), CREAM) for i in range(n)]
@@ -407,7 +407,7 @@ def satchel(m):
 
 def hall(low):
     """Somebody has just come in from the rain with the post."""
-    m = kit.Mesh(low)
+    m = L.Room(low, "wool")
     # The coat stand in the corner.
     with m.at((0.35, 1.66, 0.40), yaw=PI * 0.27):
         with m.at((0, 0, 0.045)):
@@ -566,7 +566,7 @@ def throw(m, path, z0, z1, tints, n):
 
 def living(low):
     """An afternoon of needlework: dyed wool dries over the room, the big hoop is half done, its thread runs across the floor."""
-    m = kit.Mesh(low)
+    m = L.Room(low, "wool")
     # The cord across the room.
     a, b = np.array([4.62, 2.50, 5.94]), np.array([5.86, 2.50, 0.02])
     cord = lambda t: a + (b - a) * t - np.array([0, 0.07 * math.sin(PI * t), 0])
@@ -753,7 +753,7 @@ def list_of(tints):
 
 def kitchen(low):
     """A real morning: breakfast is left half eaten, milk ran over the floor, the washing-up hangs overhead."""
-    m = kit.Mesh(low)
+    m = L.Room(low, "enamel", ("enamel",))
     with m.at((-8, 0, 0)):  # written in the coordinates of the house
         breakfast(m, low)
     return m

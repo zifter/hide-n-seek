@@ -11,11 +11,28 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from joinery import leaves, pillow, rings  # noqa: E402
+import kit  # noqa: E402
 from kit import unit  # noqa: E402
 
 PI, TAU = math.pi, 2 * math.pi
 YAW = {"s": 0.0, "n": PI, "w": PI / 2, "e": -PI / 2}
 CORK, STRING, TWIG = 0xB98A55, 0xD8C29A, 0x7A5A34
+
+
+class Room(kit.Mesh):
+    """The things of one room in two materials: every material of a room is a draw call in each view of it."""
+
+    def __init__(self, low, cloth="canvas", soft=("canvas", "linen", "wool")):
+        super().__init__(low)
+        self.cloth, self.soft = cloth, soft
+
+    def add(self, key, points, faces, uv, out, tint=None, normals=None, shift=True):
+        to = self.cloth if key in self.soft else "paint"
+        if tint is None and to != key:  # the colour of the material itself
+            c = np.array(kit.MATERIALS[key]["color"])
+            s = np.round(255 * np.where(c <= 0.0031308, 12.92 * c, 1.055 * c ** (1 / 2.4) - 0.055)).astype(int)
+            tint = int(s[0]) << 16 | int(s[1]) << 8 | int(s[2])
+        super().add(to, points, faces, uv, out, tint, normals, shift)
 
 
 def on_wall(m, side, along, y, face, off=0.0):
