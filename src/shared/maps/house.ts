@@ -768,7 +768,7 @@ export const HOUSE_WAYPOINTS: (Waypoint & { room: RoomId })[] = (() => {
     ["V-pass-s", 11.0, 7.6], ["V-pass-n", 12.1, 9.4], ["V-drain-n", 13.26, 10.5], ["V-door", 12.1, 11.0], ["V-barrels", 8.6, 10.4], ["V-barrel-e", 9.35, 10.85], ["V-cask-n", 8.6, 13.05], ["V-cask-e", 10.3, 12.0], ["V-roots", 9.5, 12.9], ["V-nook", 13.4, 13.9], ["V-stair-foot", 5.8, 14.2], ["V-rack-0", 6.0, 10.9], ["V-rack-1", 5.32, 11.0, 0.46],
   ]);
   add("landing", U, [
-    ["Y-landing-w", 8.6, 8.8], ["Y-library", 7.8, 7.9], ["Y-nursery", 9.9, 7.0], ["Y-linen", 12.7, 7.2], ["Y-bath", 14.6, 7.4], ["Y-bath-door", 16.0, 7.0], ["Y-far", 17.4, 7.95], ["Y-attic-foot", 11.9, 9.4],
+    ["Y-landing-w", 8.6, 8.8], ["Y-library", 7.8, 7.9], ["Y-nursery", 9.9, 7.0], ["Y-linen", 12.7, 7.2], ["Y-bath", 14.6, 7.4], ["Y-bath-door", 16.0, 7.0], ["Y-far", 17.4, 7.95], ["Y-plant", 17.66, 7.9], ["Y-behind", 17.66, 9.4], ["Y-attic-foot", 11.9, 9.4],
   ]);
   add("bedroom", U, [
     ["R-library", 2.1, 5.3], ["R-nursery", 6.4, 4.9], ["R-west", 1.4, 2.5], ["R-screen", 2.0, 0.55], ["R-screen-e", 2.35, 0.8], ["R-foot", 4.0, 3.3], ["R-bed-w", 2.55, 1.6], ["R-east", 5.6, 2.0], ["R-chimney", 0.27, 5.1], ["R-step", 4.0, 2.65, 0.36], ["R-bed", 4.0, 1.7, 0.62],

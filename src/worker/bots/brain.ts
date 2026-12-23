@@ -8,7 +8,7 @@ import type { BodyTag, HidingSpot, LightSwitch, MapDef } from "../../shared/maps
 import { crossesTrap, popperPath, trapPlace } from "../../shared/items";
 import { roomAt, standAt, type LightsView } from "../../shared/lights";
 import { lineOfSight } from "../../shared/los";
-import { arrived, clearWalk, findPath, linksFor, nearestWaypoint, reachableWaypoint, routesFrom, routeTo, speedOf, steer } from "../../shared/nav";
+import { arrived, clearWalk, findPath, linksFor, nearestWaypoint, reachableWaypoint, routesFrom, routeTo, speedOf, steer, wayOut } from "../../shared/nav";
 import { swingCatches, swingCatchesBox } from "../../shared/net-check";
 import type { Body } from "../../shared/physics";
 import { busyPlaces } from "./busy";
@@ -139,6 +139,17 @@ export interface Work {
 const UNLIMITED: Work = { search: () => true };
 
 /**
+ * Makes the first leg to a waypoint the body did not get to dearer than any way round, m; the later it was tried, the dearer.
+ * Without such waypoints nothing.
+ */
+const notFirst = (map: MapDef, start: string, avoid?: ReadonlySet<string>): ((at: Vec3, from: Vec3) => number) | undefined => {
+  if (!avoid?.size) return undefined;
+  const from0 = map.waypoints.find((w) => w.id === start)!.pos;
+  const bad = [...avoid].map((id) => map.waypoints.find((w) => w.id === id)!.pos);
+  return (at, from) => (from === from0 ? 100 * (bad.indexOf(at) + 1) : 0);
+};
+
+/**
  * A path from where the body stands to a point near `goal`, via the waypoint graph. `startNear`
  * leaves from a known waypoint (the tested leg out of a hiding spot) instead of the nearest one the
  * body can walk straight to. `penalty` makes some legs dearer, as in `routesFrom`.
@@ -146,7 +157,12 @@ const UNLIMITED: Work = { search: () => true };
 export function planTo(map: MapDef, tag: BodyTag, from: Vec3, goalNear: string | null, final: Vec3 | null, now: number, startNear: string | null = null, avoid?: ReadonlySet<string>, penalty?: (at: Vec3, from: Vec3) => number): PathFollower | null {
   const start = (startNear && !avoid?.has(startNear) ? startNear : null) ?? reachableWaypoint(map, from, tag, avoid)?.id ?? null;
   if (!start || !goalNear) return null;
+  // The cat may stand on the first waypoint: then the second is what its way begins with.
+  penalty ??= tag === "cat" ? notFirst(map, start, avoid) : undefined;
   const ids = penalty ? routeTo(routesFrom(map, tag, start, penalty), goalNear) : findPath(map, tag, start, goalNear);
+  // A cat that is past the first waypoint already does not turn back to it: it would lose the mouse it sees.
+  const [first, second] = (tag === "cat" && ids ? ids : []).map((id) => map.waypoints.find((w) => w.id === id)!.pos);
+  if (first && second && !avoid?.has(ids![1]!) && Math.abs(second[1] - from[1]) < 0.02 && clearWalk(map, tag, from, second)) ids!.shift();
   return ids && new PathFollower(map, tag, ids, final, now);
 }
 
@@ -255,6 +271,11 @@ export class SeekerBrain implements Brain {
   private knock: { pos: Vec3; from: number; went: boolean } | null = null;
   /** Chasing without getting anywhere, whichever mouse it is after: from where, for how long, ms. */
   private stall: { pos: Vec3; ms: number; at: number } | null = null;
+  /** Where it was lately while it was trying to get on. */
+  private tries: { pos: Vec3; at: number }[] = [];
+  /** Waypoints it did not get to from where it stands, the last one last: its next way does not begin with them, until it has got away from there. */
+  private avoid = new Set<string>();
+  private avoidAt: Vec3 | null = null;
   /** After such a chase it searches elsewhere until this time, whatever it sees. */
   private calmUntil = 0;
   /** Cheese spots it has seen with their piece. */
@@ -285,6 +306,29 @@ export class SeekerBrain implements Brain {
   }
 
   think(p: Percept, body: Body, work: Work = UNLIMITED): Intent {
+    if (this.getsNowhere(body.pos, p.now)) {
+      const to = this.lamp?.path.nextId() ?? this.path?.nextId();
+      if (to) {
+        this.avoid.delete(to);
+        this.avoid.add(to);
+      }
+      // No way out is left: what it could not get to earlier may do now.
+      if (to && !wayOut(this.map, body.pos, "cat", this.avoid)) this.avoid = new Set([to]);
+      if (this.goal) this.remember(this.goal.id, levelOf(p).memory);
+      this.avoidAt = [...body.pos] as Vec3;
+      this.lamp = null;
+      this.goElsewhere(p.now);
+    } else if (this.avoidAt && apart(this.avoidAt, body.pos) > BOT_TUNING.headwayWithin) {
+      this.avoid.clear();
+      this.avoidAt = null;
+    }
+    const next = this.act(p, body, work);
+    // A look around and a swing are why it stands: what comes after them is a new try.
+    if (p.phase !== "seeking" || this.look || this.swung) this.tries = [];
+    return next;
+  }
+
+  private act(p: Percept, body: Body, work: Work): Intent {
     const lvl = levelOf(p);
     const yaw = p.self.yaw;
     if (p.phase !== "seeking") return { ...STILL, yaw };
@@ -407,12 +451,12 @@ export class SeekerBrain implements Brain {
       const inside = d.room === mine;
       if (this.lamp || now < known.from || (known.inside && known.from !== Infinity) || (known.from === Infinity && !(inside && !known.inside))) continue;
       const cord = this.map.cords.find((c) => c.room === d.room);
-      const start = cord && reachableWaypoint(this.map, body.pos, "cat");
+      const start = cord && reachableWaypoint(this.map, body.pos, "cat", this.avoid);
       if (!cord || !start) continue;
       if (!work.search()) return { ...STILL, yaw };
       known.from = Infinity;
       known.inside ||= inside;
-      const routes = routesFrom(this.map, "cat", start.id);
+      const routes = routesFrom(this.map, "cat", start.id, notFirst(this.map, start.id, this.avoid));
       const way = (routes.dist.get(cord.near) ?? Infinity) + apart(start.pos, body.pos);
       if (way > BOT_TUNING.lampWay || now + (way / (MOVE.catSpeed * levelOf(p).chaseSpeed)) * 1000 > d.until - BOT_TUNING.lampLeft) continue;
       this.lamp = { cord, path: new PathFollower(this.map, "cat", routeTo(routes, cord.near)!, standAt(cord, "cat"), now) };
@@ -433,9 +477,11 @@ export class SeekerBrain implements Brain {
     this.goal = null;
     if (!this.chase || this.chase.track !== track) {
       // A mouse that was out of view for a moment is the same chase: its patience runs on.
-      const same = this.chase && now - this.chase.seenAt < 1500;
-      this.path = null;
-      this.chase = { track, since: same ? this.chase!.since : now, seenAt: now, inReachSince: null, barredSince: null, plannedAt: 0, plannedFor: mouse, box: box ?? null };
+      const was = this.chase && now - this.chase.seenAt < 1500 ? this.chase : null;
+      // Its way there too, while the mouse is where it was.
+      const goes = was && this.path && flat(was.plannedFor, mouse) < BOT_TUNING.replanAfter ? was : null;
+      if (!goes) this.path = null;
+      this.chase = { track, since: was?.since ?? now, seenAt: now, inReachSince: null, barredSince: null, plannedAt: goes?.plannedAt ?? 0, plannedFor: goes?.plannedFor ?? mouse, box: box ?? null };
     }
     const c = this.chase;
     if (inView) {
@@ -462,12 +508,7 @@ export class SeekerBrain implements Brain {
     }
     if (this.stalled(body.pos, now)) {
       if (box) this.leaveObject(track, now);
-      this.calmUntil = now + BOT_TUNING.calmMs;
-      this.stall = null;
-      this.chase = null;
-      this.lastSeen = null;
-      this.focus = null;
-      this.path = null;
+      this.goElsewhere(now);
       return { ...STILL, yaw: p.self.yaw };
     }
     if ((c.barredSince !== null && now - c.barredSince > BOT_TUNING.barredMs) || now - c.since > lvl.patienceMs) {
@@ -493,7 +534,7 @@ export class SeekerBrain implements Brain {
       return { ...input, yaw, swing: false };
     }
     if (!detour && (!this.path || this.path.done || this.path.stuck || now - c.plannedAt > 700) && work.search()) {
-      this.path = planTo(this.map, "cat", body.pos, catViewPoint(this.map, mouse), null, now);
+      this.path = planTo(this.map, "cat", body.pos, catViewPoint(this.map, mouse), null, now, null, this.avoid);
       c.plannedAt = now;
       c.plannedFor = mouse;
     }
@@ -536,6 +577,23 @@ export class SeekerBrain implements Brain {
     if (this.trail.end && toHole(end) > toHole(this.trail.end) - 0.3) return;
     this.trail.end = end;
     if (flat(end, from) > 1) go(end);
+  }
+
+  /** Whether it has been trying to get on for a while and is still about where it was, standing or going to and fro. */
+  private getsNowhere(pos: Vec3, now: number): boolean {
+    const t = this.tries;
+    t.push({ pos: [...pos] as Vec3, at: now });
+    while (now - t[0]!.at > BOT_TUNING.headwayMs) t.shift();
+    if (now - t[0]!.at < BOT_TUNING.headwayMs - 100) return false;
+    const size = [0, 1, 2].map((i) => Math.max(...t.map((x) => x.pos[i]!)) - Math.min(...t.map((x) => x.pos[i]!)));
+    return Math.hypot(size[0]!, size[1]!, size[2]!) < BOT_TUNING.headwayWithin;
+  }
+
+  /** Lets go of everything it was after and searches on, for a while whatever it sees. */
+  private goElsewhere(now: number): void {
+    this.calmUntil = now + BOT_TUNING.calmMs;
+    this.stall = this.chase = this.lastSeen = this.focus = this.path = this.goal = this.knock = null;
+    this.tries = [];
   }
 
   /** Whether the cat has been chasing on one spot for too long; only the time it chases counts. */
@@ -612,7 +670,7 @@ export class SeekerBrain implements Brain {
       this.goal = null;
       this.look = null;
       this.focus = { pos: seen, until: now + BOT_TUNING.focusMs };
-      this.path = planTo(this.map, "cat", body.pos, catViewPoint(this.map, seen), null, now);
+      this.path = planTo(this.map, "cat", body.pos, catViewPoint(this.map, seen), null, now, null, this.avoid);
     }
     if (this.look) {
       if (now < this.look.until) {
@@ -644,7 +702,7 @@ export class SeekerBrain implements Brain {
       if (this.goal) this.remember(this.goal.id, lvl.memory);
       if (!work.search()) return { ...STILL, yaw };
       this.goal = this.pickSpot(body.pos, now);
-      this.path = this.goal && planTo(this.map, "cat", body.pos, spotView(this.map, this.goal), null, now);
+      this.path = this.goal && planTo(this.map, "cat", body.pos, spotView(this.map, this.goal), null, now, null, this.avoid);
       if (!this.path) {
         // No way there: skip it and try another one next tick.
         if (this.goal) this.remember(this.goal.id, this.map.hidingSpots.length);

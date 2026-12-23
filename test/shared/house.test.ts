@@ -7,7 +7,7 @@ import { choose, MAPS } from "../../src/shared/maps/active";
 import { ALL_ROOMS, cheeseRoute, HOUSE_LEAPS, HOUSE_SPOTS, HOUSE_WAYPOINTS, houseById, houseNamed, houseOf, wholeHouse } from "../../src/shared/maps/house";
 import { HOUSE_READY, HOUSE_VARIANTS, houseId, houseSizeFor, nextHouse, readyVariants } from "../../src/shared/maps/house-variants";
 import type { BodyTag, MapDef } from "../../src/shared/maps/types";
-import { dimsOf, findPath, walkLink } from "../../src/shared/nav";
+import { clearWalk, dimsOf, findPath, reachableWaypoint, speedOf, walkLink } from "../../src/shared/nav";
 import { swingCatches } from "../../src/shared/net-check";
 import { bodyBlocked, simulate, supportBelow } from "../../src/shared/physics";
 import { catViewPoint } from "../../src/worker/bots/brain";
@@ -211,6 +211,50 @@ describe.each(LAYOUTS)("the house, layout %s", (_name, map) => {
         if (!walkLink(map, tag, at(map, l.a), at(map, l.b), l.jump === true).ok) bad.push(`${tag} ${l.a}>${l.b}`);
         if (!l.jump && !l.drop && !walkLink(map, tag, at(map, l.b), at(map, l.a), false).ok) bad.push(`${tag} ${l.b}>${l.a}`);
       }
+    expect(bad).toEqual([]);
+  });
+
+  it("no walk scrapes along something, also from beside the waypoint", () => {
+    const bad: string[] = [];
+    for (const l of map.links.filter((x) => !x.jump && !x.drop))
+      for (const tag of l.bodies)
+        for (const [a, b] of [[l.a, l.b], [l.b, l.a]] as const) {
+          const [from, to] = [at(map, a), at(map, b)];
+          const most = (Math.hypot(from[0] - to[0], from[2] - to[2]) / speedOf(tag)) * 1.35 + 0.1;
+          for (const [x, z] of [[0, 0], [0.1, 0], [-0.1, 0], [0, 0.1], [0, -0.1]] as const) {
+            const p: Vec3 = [from[0] + x, from[1], from[2] + z];
+            if ((x || z) && bodyBlocked(map.boxes, p, dimsOf(tag))) continue;
+            const r = walkLink(map, tag, p, to, false);
+            if (!r.ok || r.seconds > most) bad.push(`${tag} ${a}>${b} from ${x},${z}: ${r.seconds.toFixed(1)} s`);
+          }
+        }
+    expect(bad).toEqual([]);
+  });
+
+  it("a cat gets from every place it can stand on to the waypoint its next way begins with", () => {
+    const grid = 0.25;
+    const dims = dimsOf("cat");
+    const used = new Set(map.links.filter((l) => l.bodies.includes("cat")).flatMap((l) => [l.a, l.b]));
+    const floors = map.boxes.filter((b) => b.kind === "floor");
+    const seen = new Set<string>();
+    const open: Vec3[] = [];
+    const visit = (p: Vec3) => {
+      const key = p.map((v) => v.toFixed(2)).join();
+      if (seen.has(key)) return;
+      seen.add(key);
+      const onFloor = Math.abs(p[1]) < 0.02 || floors.some((b) => Math.abs(b.max[1] - p[1]) < 0.02 && [0, 2].every((i) => b.min[i]! <= p[i]! && b.max[i]! >= p[i]!));
+      if (onFloor && [0, 2].every((i) => p[i]! > map.bounds.min[i]! && p[i]! < map.bounds.max[i]!) && !bodyBlocked(map.boxes, p, dims)) open.push(p);
+    };
+    for (const w of map.waypoints) if (used.has(w.id)) visit([Math.round(w.pos[0] / grid) * grid, w.pos[1], Math.round(w.pos[2] / grid) * grid]);
+    const bad: string[] = [];
+    let places = 0;
+    for (let p = open.pop(); p; p = open.pop()) {
+      places++;
+      const w = reachableWaypoint(map, p, "cat")!;
+      if (!clearWalk(map, "cat", p, w.pos) && !walkLink(map, "cat", p, w.pos, false).ok) bad.push(`${p} > ${w.id}`);
+      for (const [x, z] of [[grid, 0], [-grid, 0], [0, grid], [0, -grid]] as const) visit([p[0] + x, p[1], p[2] + z]);
+    }
+    expect(places).toBeGreaterThan(1000);
     expect(bad).toEqual([]);
   });
 

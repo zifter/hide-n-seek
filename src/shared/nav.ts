@@ -194,19 +194,37 @@ export function clearWalk(map: MapDef, tag: BodyTag, from: Vec3, to: Vec3): bool
   });
 }
 
-/**
- * The nearest waypoint a body can walk straight to from where it stands; the plain nearest if none.
- * On top of something it walked up, like the toy castle, no waypoint is at its height: then one on the floor below.
- */
-export function reachableWaypoint(map: MapDef, p: Vec3, tag: BodyTag, exclude?: ReadonlySet<string>): Waypoint | null {
+/** Whether a body that walks at a point gets there. Only what is near the way is looked at: a body does not stray far from it. */
+function slidesTo(map: MapDef, tag: BodyTag, from: Vec3, to: Vec3): boolean {
+  const boxes = map.boxes.filter((b) => [0, 2].every((i) => b.max[i]! > Math.min(from[i]!, to[i]!) - 1 && b.min[i]! < Math.max(from[i]!, to[i]!) + 1));
+  return walkLink({ bounds: map.bounds, boxes }, tag, from, to, false).ok;
+}
+
+/** The waypoints about at a body's height, nearest first. On top of something it walked up, like the toy castle, there is none: then those on the floor below. */
+function waypointsAround(map: MapDef, p: Vec3, tag: BodyTag, exclude?: ReadonlySet<string>): Waypoint[] {
   const ids = linksFor(map, tag);
   const usable = map.waypoints.filter((w) => ids.get(w.id)!.length > 0 && !exclude?.has(w.id));
   const level = usable.filter((w) => Math.abs(w.pos[1] - p[1]) <= 0.3);
-  const near = (level.length ? level : usable.filter((w) => w.pos[1] < p[1] && p[1] - w.pos[1] <= 0.9))
+  return (level.length ? level : usable.filter((w) => w.pos[1] < p[1] && p[1] - w.pos[1] <= 0.9))
     .map((w) => ({ w, d: Math.hypot(w.pos[0] - p[0], w.pos[2] - p[2]) }))
     .sort((a, b) => a.d - b.d)
-    .slice(0, 6);
-  return near.find(({ w }) => clearWalk(map, tag, p, w.pos))?.w ?? near[0]?.w ?? null;
+    .map(({ w }) => w);
+}
+
+/**
+ * The nearest waypoint a body really gets to from where it stands, null if none: one it can walk straight to. In a corner there may
+ * be no straight way: then one it gets to by sliding along what is in its way. At a closed door the near ones are all behind walls:
+ * then one farther away it can walk straight to.
+ */
+export function wayOut(map: MapDef, p: Vec3, tag: BodyTag, exclude?: ReadonlySet<string>): Waypoint | null {
+  const all = waypointsAround(map, p, tag, exclude);
+  const straight = (w: Waypoint) => clearWalk(map, tag, p, w.pos);
+  return all.slice(0, 6).find(straight) ?? all.slice(0, 6).find((w) => slidesTo(map, tag, p, w.pos)) ?? all.slice(6).find(straight) ?? null;
+}
+
+/** The waypoint to begin a way with: one the body really gets to, or the plain nearest if there is none. */
+export function reachableWaypoint(map: MapDef, p: Vec3, tag: BodyTag, exclude?: ReadonlySet<string>): Waypoint | null {
+  return wayOut(map, p, tag, exclude) ?? waypointsAround(map, p, tag, exclude)[0] ?? null;
 }
 
 /**
