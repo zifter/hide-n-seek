@@ -114,16 +114,17 @@ def pantry(low):
     gap = [("none", 0.05)]
     apples, eggs, onions = (0x9DB64A, 0xC4483A, 0xB7C25A), (0xF1E3CB, 0xE4C9A2, 0xF6EFE0), (0xC98A4A, 0x8E3B5A, 0xD6A263)
     # East wall, over the stairs: two long shelves.
-    with on_wall(m, "e", 5.95, 1.32, 4.0):
-        shelf(m, 5.5, 0.20, brackets=6)
-        goods(m, jams(4, BERRY) + gap + [("sack", 0.17, 0xD9CBA8, 0.42, BLUE)] + gap + bottles(4, (GLASS_GREEN, GLASS_BLUE), 0.30) + gap + [("basket", 0.105, apples)]
-              + gap + [("crock", 0.108, WHITE, BLUE, 0.32), ("crock", 0.098, WHITE, BLUE, 0.25)] + gap + jams(3, PLUM) + gap + [("sack", 0.16, 0xCBB98E, 0.38, RED), ("sack", 0.15, 0xE0D4B6, 0.34, GREEN)]
-              + gap + bottles(4, (GLASS_BLUE, WHITE, GLASS_GREEN), 0.28) + gap + [("basket", 0.105, eggs)] + gap + jams(3, 0xC4472E) + gap + [("crock", 0.106, TEAL, WHITE, 0.30)], -2.72, 0.107, 3)
-    with on_wall(m, "e", 5.95, 1.88, 4.0):
-        shelf(m, 5.5, 0.20, brackets=6)
-        goods(m, [("crock", 0.108, BLUE, WHITE, 0.33), ("crock", 0.10, WHITE, BLUE, 0.27)] + gap + bottles(4, (GLASS_BLUE, GLASS_GREEN, 0x6C4A7E), 0.32) + gap + [("basket", 0.105, onions)] + gap + jams(4, 0x55803F, 0.13)
-              + gap + [("sack", 0.17, 0xE0D4B6, 0.40, TEAL)] + gap + jams(3, BERRY) + gap + [("crock", 0.106, TEAL, WHITE, 0.31), ("crock", 0.095, WHITE, TEAL, 0.24)] + gap + [("basket", 0.105, apples)]
-              + gap + bottles(4, (GLASS_GREEN, WHITE), 0.3) + gap + jams(3, 0x7E3A66, 0.13), -2.72, 0.107, 8)
+    with m.close_to("e", 4.0):
+        with on_wall(m, "e", 5.95, 1.32, 4.0):
+            shelf(m, 5.5, 0.115, brackets=6)
+            goods(m, jams(4, BERRY) + gap + [("sack", 0.17, 0xD9CBA8, 0.42, BLUE)] + gap + bottles(4, (GLASS_GREEN, GLASS_BLUE), 0.30) + gap + [("basket", 0.105, apples)]
+                  + gap + [("crock", 0.108, WHITE, BLUE, 0.32), ("crock", 0.098, WHITE, BLUE, 0.25)] + gap + jams(3, PLUM) + gap + [("sack", 0.16, 0xCBB98E, 0.38, RED), ("sack", 0.15, 0xE0D4B6, 0.34, GREEN)]
+                  + gap + bottles(4, (GLASS_BLUE, WHITE, GLASS_GREEN), 0.28) + gap + [("basket", 0.105, eggs)] + gap + jams(3, 0xC4472E) + gap + [("crock", 0.106, TEAL, WHITE, 0.30)], -2.72, 0.004, 3)
+        with on_wall(m, "e", 5.95, 1.88, 4.0):
+            shelf(m, 5.5, 0.115, brackets=6)
+            goods(m, [("crock", 0.108, BLUE, WHITE, 0.33), ("crock", 0.10, WHITE, BLUE, 0.27)] + gap + bottles(4, (GLASS_BLUE, GLASS_GREEN, 0x6C4A7E), 0.32) + gap + [("basket", 0.105, onions)] + gap + jams(4, 0x55803F, 0.13)
+                  + gap + [("sack", 0.17, 0xE0D4B6, 0.40, TEAL)] + gap + jams(3, BERRY) + gap + [("crock", 0.106, TEAL, WHITE, 0.31), ("crock", 0.095, WHITE, TEAL, 0.24)] + gap + [("basket", 0.105, apples)]
+                  + gap + bottles(4, (GLASS_GREEN, WHITE), 0.3) + gap + jams(3, 0x7E3A66, 0.13), -2.72, 0.004, 8)
     # Tea towels dry on a line under them, down the stairs' side.
     with on_wall(m, "e", 5.9, 1.0, 4.0, 0.012):
         m.tube("canvas", [(-2.75, 0.0, 0.02), (-0.9, -0.02, 0.02), (0.9, -0.015, 0.02), (2.75, 0.0, 0.02)], 0.004, 3, (0, 0, 1), STRING)
@@ -132,14 +133,14 @@ def pantry(low):
                 towel(m, w, h, a, b)
     # West wall: the blue and white crockery, with the copper under it.
     with on_wall(m, "w", 2.42, 1.86, 0.05):
-        shelf(m, 3.1, 0.17, 0xAD763C, brackets=4)
+        shelf(m, 3.1, 0.115, 0xAD763C, brackets=4)
         for i, x in enumerate(np.linspace(-1.36, 1.36, 7)):
             r = (0.155, 0.125)[i % 2]
-            with m.at((x, 0.0005, 0.035), pitch=-0.13):
+            with m.at((x, 0.0005, 0.028), pitch=-0.09):
                 L.dish(m, r, *((WHITE, 0xDCE7EE, BLUE), (BLUE, WHITE, NAVY), (WHITE, WHITE, RED))[i % 3])
         # A rail for the pans.
         m.tube("copper", [(-1.42, -0.17, 0.08), (0, -0.17, 0.08), (1.42, -0.17, 0.08)], 0.007, 6, (0, 0, 1), None, caps=False)
-        for x, r, d, key, tint, long in ((-1.2, 0.15, 0.07, "copper", None, 0.17), (-0.82, 0.12, 0.06, "enamel", BLUE, 0.16), (-0.48, 0.10, 0.05, "copper", None, 0.15), (0.38, 0.17, 0.09, "copper", None, 0.13), (0.82, 0.12, 0.055, "enamel", WHITE, 0.17), (1.17, 0.14, 0.07, "copper", None, 0.16)):
+        for x, r, d, key, tint, long in ((-1.2, 0.15, 0.07, "copper", None, 0.17), (-0.82, 0.12, 0.06, "enamel", BLUE, 0.16), (-0.48, 0.10, 0.05, "copper", None, 0.15), (0.38, 0.17, 0.07, "copper", None, 0.13), (0.82, 0.12, 0.055, "enamel", WHITE, 0.17), (1.17, 0.14, 0.07, "copper", None, 0.16)):
             with m.at((x, -0.175, 0.045)):
                 L.pan(m, r, d, key, tint, long)
         for x, k in ((-0.22, 0), (-0.09, 1), (0.05, 2)):  # ladle, whisk and spoon
@@ -156,35 +157,39 @@ def pantry(low):
     with on_wall(m, "w", 5.86, 1.02, 0.05, 0.012):
         towel(m, 0.36, 0.50, WHITE, TEAL)
     # South wall: the scales beside the cheese safe, and lavender high over it. A cat on the safe reaches 1.9 m.
-    with on_wall(m, "s", 3.69, 2.04, 0.0, 0.012):
-        scales(m)
-    for x, h, tints, tips in ((2.30, 0.36, (SAGE, 0x8FA870), 0x7A66A8), (2.75, 0.36, (SAGE, 0x8FA870), 0x7A66A8), (3.15, 0.36, (GREEN, MOSS), None)):
-        with on_wall(m, "s", x, 2.37, 0.0, 0.07):
-            L.bunch(m, h, 0.065, tints, tips, int(x * 10), 14)
+    with m.close_to("s", 0.0, 0.55):
+        with on_wall(m, "s", 3.69, 2.04, 0.0, 0.012):
+            scales(m)
+    with m.close_to("s", 0.0, 0.6):
+        for x, h, tints, tips in ((2.30, 0.36, (SAGE, 0x8FA870), 0x7A66A8), (2.75, 0.36, (SAGE, 0x8FA870), 0x7A66A8), (3.15, 0.36, (GREEN, MOSS), None)):
+            with on_wall(m, "s", x, 2.37, 0.0, 0.055):
+                L.bunch(m, h, 0.065, tints, tips, int(x * 10), 14)
     # East wall by the safe: the jelly bag still drips, the big jam pans are washed.
-    with on_wall(m, "e", 1.65, 1.95, 4.0):
-        m.box("oak", (0, 0, 0.012), (1.9, 0.07, 0.024), 0, 0, DARK, "-z")
-        for x in (-0.75, -0.28, 0.22, 0.72):
-            m.lathe("copper", (x, 0, 0.024), [(0, 0.013), (0.055, 0.009), (0.06, 0)], 5, 2)
-        with m.at((-0.70, -0.02, 0.035)):
-            L.pan(m, 0.215, 0.12)
-        with m.at((0.72, -0.02, 0.035)):
-            L.pan(m, 0.19, 0.11)
-        with m.at((-0.02, -0.02, 0.10)):
-            jelly_bag(m)
+    with m.close_to("e", 4.0, 0.55):
+        with on_wall(m, "e", 1.65, 1.95, 4.0):
+            m.box("oak", (0, 0, 0.012), (1.9, 0.07, 0.024), 0, 0, DARK, "-z")
+            for x in (-0.75, -0.28, 0.22, 0.72):
+                m.lathe("copper", (x, 0, 0.024), [(0, 0.013), (0.055, 0.009), (0.06, 0)], 5, 2)
+            with m.at((-0.70, -0.02, 0.035)):
+                L.pan(m, 0.215, 0.12)
+            with m.at((0.72, -0.02, 0.035)):
+                L.pan(m, 0.19, 0.11)
+            with m.at((-0.02, -0.02, 0.10)):
+                jelly_bag(m)
     # North wall: braids of onions and garlic round a shelf of baskets.
-    with on_wall(m, "n", 2.35, 1.72, 10.0):
-        shelf(m, 1.5, 0.20, brackets=3)
-        for x, r, h, load in ((-0.55, 0.10, 0.16, eggs), (-0.28, 0.095, 0.14, None), (0.05, 0.10, 0.17, apples), (0.52, 0.10, 0.15, onions)):
-            with m.at((x, 0.001, 0.105)):
-                L.basket(m, r, h, 0xA9763E if load is None else 0xC79A5C, load is None)
-                if load is not None:
-                    L.heap(m, h * 0.9, r * 0.62, 0.038, load, 6, int(r * 1000) + int(h * 100))
-        with m.at((0.29, 0.001, 0.10)):
-            L.bottle(m, 0.34, 0.04, GLASS_GREEN, label=CREAM)
+    with m.close_to("n", 10.0):
+        with on_wall(m, "n", 2.35, 1.72, 10.0):
+            shelf(m, 1.5, 0.115, brackets=3)
+            for x, r, h, load in ((-0.55, 0.10, 0.16, eggs), (-0.28, 0.095, 0.14, None), (0.05, 0.10, 0.17, apples), (0.52, 0.10, 0.15, onions)):
+                with m.at((x, 0.001, 0.004)):
+                    L.basket(m, r, h, 0xA9763E if load is None else 0xC79A5C, load is None)
+                    if load is not None:
+                        L.heap(m, h * 0.9, r * 0.62, 0.038, load, 6, int(r * 1000) + int(h * 100))
+            with m.at((0.29, 0.001, 0.004)):
+                L.bottle(m, 0.34, 0.04, GLASS_GREEN, label=CREAM)
     for x, tints, h in ((3.38, (0xC98A4A, 0xB56B3C, 0x8E3B5A), 0.78), (3.66, (0xF3EADA, 0xE6D8C4), 0.66)):
-        with on_wall(m, "n", x, 2.12, 10.0, 0.065):
-            L.braid(m, h, 0.045, tints, int(x * 10), 8)
+        with on_wall(m, "n", x, 2.12, 10.0, 0.052):
+            L.braid(m, h, 0.034, tints, int(x * 10), 8)
     # From the joists, over everybody's head.
     joist = lambda i: 10 * i / 9
     herbs = ((GREEN, MOSS, 0x4C7D45), (SAGE, 0x93AB74), (0x4F7F6B, 0x6B9680))
@@ -417,25 +422,28 @@ def hall(low):
         with m.at((0, 0.15, 0.0), pitch=0.12, roll=0.1):
             L.hat(m, 0.15, 0.13, 0x3B4A3C, 0xC79A3A)
     # Pegs along the wall towards the living room, up to the settle: a cat on it reaches 1.52 m.
-    with on_wall(m, "s", 1.33, 1.80, 0.05):
-        pegs(m, 1.14, (-0.41, 0.09, 0.48))
-        with m.at((-0.41, 0.0, 0.03)):
-            L.coat(m, 0.44, 0.71, 0.14, 0x4C7A54, buttons=0x3A2A1C, seed=5, pocket=0x36593D)
-        with m.at((0.09, 0.0, 0.03)):
-            L.coat(m, 0.32, 0.50, 0.13, MUSTARD, "linen", lining=0xF1E6CF, buttons=WHITE, seed=7)
-        with m.at((0.485, 0.03, 0.055)):
-            L.umbrella(m, 0.80, 0x7B3B63)
-    with on_wall(m, "s", 2.46, 2.12, 0.05):
-        pegs(m, 0.62, (-0.17, 0.17))
-        with m.at((-0.17, 0.0, 0.03)):
-            L.scarf(m, 0.10, 0.52, 0.40, (TEAL, 0xF1E6CF, MUSTARD), 0.045, bands=12)
-        with m.at((0.17, -0.10, 0.02), pitch=PI / 2 - 0.12):
-            L.hat(m, 0.17, 0.10, 0xE2C27E, RED, key="linen")
+    with m.close_to("s", 0.05, 0.64):
+        with on_wall(m, "s", 1.33, 1.80, 0.05):
+            pegs(m, 1.14, (-0.41, 0.09, 0.48))
+            with m.at((-0.41, 0.0, 0.03)):
+                L.coat(m, 0.44, 0.71, 0.14, 0x4C7A54, buttons=0x3A2A1C, seed=5, pocket=0x36593D)
+            with m.at((0.09, 0.0, 0.03)):
+                L.coat(m, 0.32, 0.50, 0.13, MUSTARD, "linen", lining=0xF1E6CF, buttons=WHITE, seed=7)
+            with m.at((0.485, 0.03, 0.055)):
+                L.umbrella(m, 0.80, 0x7B3B63)
+    with m.close_to("s", 0.05, 0.9):
+        with on_wall(m, "s", 2.46, 2.12, 0.05):
+            pegs(m, 0.62, (-0.17, 0.17))
+            with m.at((-0.17, 0.0, 0.03)):
+                L.scarf(m, 0.10, 0.52, 0.40, (TEAL, 0xF1E6CF, MUSTARD), 0.045, bands=12)
+            with m.at((0.17, -0.10, 0.02), pitch=PI / 2 - 0.12):
+                L.hat(m, 0.17, 0.10, 0xE2C27E, RED, key="linen")
     # By the garden door: keys on their board, and a picture over the mice's roof.
-    with on_wall(m, "w", 1.33, 1.70, 0.05):
-        pegs(m, 0.16, (0.0,))
-        with m.at((0, 0, 0.03)):
-            satchel(m)
+    with m.close_to("w", 0.05, 0.8):
+        with on_wall(m, "w", 1.33, 1.70, 0.05):
+            pegs(m, 0.16, (0.0,))
+            with m.at((0, 0, 0.03)):
+                satchel(m)
     with on_wall(m, "w", 0.97, 1.66, 0.05):
         m.box("oak", (0, 0, 0.010), (0.36, 0.20, 0.020), 0.006, 0, 0x8A5630, "-z")
         for i, x in enumerate((-0.12, -0.04, 0.04, 0.12)):
@@ -467,15 +475,16 @@ def hall(low):
             L.hat(m, 0.10, 0.10, 0xC46A42, 0xF1E6CF)
         m.box("linen", (0.36, 0.071, 0.11), (0.42, 0.14, 0.19), 0.012, 0, 0x9DB7A0, "-y")
         m.box("linen", (0.36, 0.158, 0.11), (0.434, 0.036, 0.200), 0.008, 0, 0xF1E6CF, "-y")
-    with on_wall(m, "n", 1.18, 2.12, 4.0):
-        for x in (-0.42, 0.0, 0.42):
-            m.lathe("brass", (x, 0, 0), [(0, 0.016), (0.042, 0.007), (0.05, 0.014), (0.057, 0.012), (0.06, 0)], 9, 2)
-        with m.at((-0.42, 0.0, 0.03)):
-            L.coat(m, 0.36, 0.53, 0.13, 0xB5442F, collar=0x7E2A20, buttons=WHITE, seed=9)
-        with m.at((0.0, 0.0, 0.055)):
-            L.umbrella(m, 0.60, 0x2F6C86)
-        with m.at((0.42, 0.0, 0.03)):
-            L.coat(m, 0.34, 0.50, 0.13, 0x5B7FA6, "linen", lining=WHITE, collar=WHITE, seed=11)
+    with m.close_to("n", 4.0, 0.74):
+        with on_wall(m, "n", 1.18, 2.12, 4.0):
+            for x in (-0.42, 0.0, 0.42):
+                m.lathe("brass", (x, 0, 0), [(0, 0.016), (0.042, 0.007), (0.05, 0.014), (0.057, 0.012), (0.06, 0)], 9, 2)
+            with m.at((-0.42, 0.0, 0.03)):
+                L.coat(m, 0.36, 0.53, 0.13, 0xB5442F, collar=0x7E2A20, buttons=WHITE, seed=9)
+            with m.at((0.0, 0.0, 0.055)):
+                L.umbrella(m, 0.60, 0x2F6C86)
+            with m.at((0.42, 0.0, 0.03)):
+                L.coat(m, 0.34, 0.50, 0.13, 0x5B7FA6, "linen", lining=WHITE, collar=WHITE, seed=11)
     # The letter rack beside the front door.
     with on_wall(m, "n", 4.42, 1.45, 4.0):
         m.box("oak", (0, 0, 0.008), (0.40, 0.46, 0.016), 0.005, 1, 0x8A5630, "-z")
@@ -701,16 +710,14 @@ def tablecloth(m):
 
 
 def airer(m):
-    """The clothes airer, pulled up to the ceiling, with the kitchen's towels."""
+    """The clothes airer, pulled up right under the ceiling, over every head, with the kitchen's towels."""
     for x in (12.50, 12.70, 12.90):
-        m.lathe("oak", (x, 2.44, 1.35), [(0, 0.011), (2.55, 0.011)], 6, 2, 0xD5A76B)
+        m.lathe("oak", (x, 2.572, 1.35), [(0, 0.011), (2.55, 0.011)], 6, 2, 0xD5A76B)
     for z in (1.50, 3.75):
-        m.box("oak", (12.70, 2.44, z), (0.50, 0.05, 0.022), 0, 0, 0x8A5630)
-        for s in (-1, 1):
-            m.tube("canvas", [(12.70 + s * 0.22, 2.46, z + s * 0.004), (12.70, 2.60, z + s * 0.004)], 0.004, 3, (0, 0, 1), STRING)
+        m.box("oak", (12.70, 2.576, z), (0.50, 0.036, 0.022), 0, 0, 0x8A5630)
     for x, z, w, a, b in ((12.50, 1.95, 0.42, WHITE, RED), (12.50, 2.62, 0.46, 0x5B86B5, WHITE), (12.50, 3.28, 0.40, WHITE, 0x3F7F7C), (12.70, 2.28, 0.40, MUSTARD, WHITE), (12.70, 3.02, 0.42, WHITE, BLUE), (12.90, 1.85, 0.42, 0x9DB7A0, WHITE), (12.90, 2.70, 0.44, WHITE, CORAL)):
         for s in (-1, 1):
-            with m.at((x + s * 0.004, 2.455, z), yaw=s * PI / 2):
+            with m.at((x + s * 0.004, 2.583, z), yaw=s * PI / 2):
                 towel(m, w, 0.42 if s < 0 else 0.34, a, b)
 
 
