@@ -45,21 +45,23 @@ players, 43-84% with 4 and 50-88% with 6.
 | `kitchen-cellar` | M | kitchen, hall, pantry, stair hall, boiler, vault | vault | hall, stair hall | 9, 11-24 m | 6: 32-46%; 8: 23-40% |
 | `garden-upper` | M | living, hall, garden, stair hall, library, landing, bedroom | gallery | hall, landing | 10, 10-21 m | 6: 28-44%; 8: 20-38% |
 | `attic-nursery` | M | attic, landing, library, bedroom, nursery | landing | landing, attic | 8, 12-18 m | 6: 28-61%; 8: 23-59% |
-| `long-chute` | M | nursery, bathroom, landing, stair hall, boiler, pantry, hall | stair hall | landing, hall | 8, 12-31 m | 6, easy/normal/hard: 38/56/67% (see below) |
+| `long-chute` | M | bathroom, landing, stair hall, vault, boiler, pantry, hall | vault | landing, stair hall | 6, 11-24 m | 6, easy/normal/hard: 40/55/65% (see below) |
 | `big-cellar` | L | living, kitchen, hall, garden, pantry, stair hall, boiler, vault | stair hall | hall, vault | 13, 10-21 m | 10: 19-44% |
 | `big-upper` | L | living, kitchen, hall, garden, stair hall, library, landing, bedroom, nursery, bathroom | gallery | hall, landing | 14, 10-21 m | 10: 22-57% |
 | `big-attic` | L | hall, garden, stair hall, library, landing, bedroom, nursery, bathroom, attic | gallery | hall, attic | 15, 10-21 m | 10: 18-40% |
 
 `balcony` and `long-chute` were changed after the bot cat got its level from the room (`cat-by-room-size`), because the
-mice did too well in them. Bot rounds with one person's mouse that hides or fetches cheese, 240-960 per level:
+mice did too well in them. Bot rounds with one person's mouse that hides or fetches cheese, 240 or more per level:
 
 - `balcony` had no living room: 26/39/62% caught, cheese ended 12% of the rounds. Other cat starts, holes and cheese places
   changed nothing. The cat's way past all hiding spots was only 97 m, so the bot cat counted the map as small and stayed
   slow, though it has two storeys. The living room makes the way 127 m: 37/56/69%, cheese 7%. With the bot's level held the
   same, the room itself changes nothing, so it makes no odds for a person as the cat.
-- `long-chute` had the vault with a mouse hole in it: 28/42/61% caught, cheese 21%. Eight rooms in a row on three storeys
-  were too many: in about half of the rounds the cat never searched one end. Without the vault, and with the hole in the
-  hall: 38/56/67%, cheese 13%.
+- `long-chute` had the nursery, a mouse hole in the vault and the cat in the gallery: 30/47/58% caught, cheese ended 18% of
+  the rounds. Eight rooms in a row on three storeys were too many: in about half of the rounds the cat never searched one end,
+  and with a hole at each end of the row, cheese was never far from home. Without the nursery, with the hole in the stair hall
+  and the cat in the vault: 40/55/65%, cheese 10%. The vault has to stay: the laundry chute only leads down, so the boiler
+  room would have one way out.
 
 Dropped after bot rounds, because the mice were hardly ever caught: the attic with the stair hall (13-16% with a normal
 cat), the laundry chute for a small group (six rooms 0-17%, five rooms 13-27%; it stays in

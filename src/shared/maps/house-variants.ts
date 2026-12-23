@@ -31,7 +31,7 @@ export const HOUSE_VARIANTS: readonly HouseVariant[] = [
   { id: "kitchen-cellar", size: "M", rooms: ["kitchen", "hall", "pantry", "stairs", "boiler", "vault"], cat: "vault", holes: ["hall", "stairs"] },
   { id: "garden-upper", size: "M", rooms: ["living", "hall", "garden", "stairs", "library", "landing", "bedroom"], cat: "gallery", holes: ["hall", "landing"] },
   { id: "attic-nursery", size: "M", rooms: ["attic", "landing", "library", "bedroom", "nursery"], cat: "landing", holes: ["landing", "attic"] },
-  { id: "long-chute", size: "M", rooms: ["nursery", "bathroom", "landing", "stairs", "boiler", "pantry", "hall"], cat: "stairs", holes: ["landing", "hall"] },
+  { id: "long-chute", size: "M", rooms: ["bathroom", "landing", "stairs", "vault", "boiler", "pantry", "hall"], cat: "vault", holes: ["landing", "stairs"] },
   { id: "big-cellar", size: "L", rooms: ["living", "kitchen", "hall", "garden", "pantry", "stairs", "boiler", "vault"], cat: "stairs", holes: ["hall", "vault"] },
   { id: "big-upper", size: "L", rooms: ["living", "kitchen", "hall", "garden", "stairs", "library", "landing", "bedroom", "nursery", "bathroom"], cat: "gallery", holes: ["hall", "landing"] },
   { id: "big-attic", size: "L", rooms: ["hall", "garden", "stairs", "library", "landing", "bedroom", "nursery", "bathroom", "attic"], cat: "gallery", holes: ["hall", "attic"] },
