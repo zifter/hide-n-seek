@@ -98,8 +98,14 @@ describe("an object that falls over", () => {
     const stuck = [...propSources(house).keys()].filter((slot) => fallWay(house, slot) === null);
     expect(stuck.length).toBeGreaterThan(0);
     for (const slot of stuck) for (const angle of [-0.1, 0.1]) expect(toppled(house, slot, 0, angle).pos[1]).toBeGreaterThanOrEqual(0);
-    const again = wholeHouse();
+    // A copy: what is known is kept for each map.
+    const again = { ...house };
     for (const slot of propSources(house).keys()) expect(fallWay(again, slot)).toBe(fallWay(house, slot));
     expect(fallWay(house, "sofa")).toBeNull();
+    // Too far and nonsense end somewhere too.
+    const slot = oneOf("book");
+    expect(toppled(house, slot, 0, 9)).toEqual(toppled(house, slot, 0, restAngle(house, slot, 0)));
+    expect(toppled(house, slot, 0, NaN).pos).toEqual([0, 0, 0]);
+    expect(toppled(house, slot, 0, -9).angle).toBeGreaterThan(-1);
   });
 });

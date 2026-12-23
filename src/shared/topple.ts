@@ -27,6 +27,9 @@ const wayOf = (map: MapDef, slot: string, way: number): Way => {
   return w;
 };
 
+/** The most an object leans away from its way, rad. */
+const LEAN = 0.6;
+
 /** The angle at which the edge from one corner of an outline to the next lies on the ground. */
 const flatAt = ([a, b]: readonly [number, number], [c, d]: readonly [number, number]) => Math.atan2(d - b, c - a);
 
@@ -83,10 +86,12 @@ export const restAngle = (map: MapDef, slot: string, way: number): number => res
 
 /**
  * Where the object of `slot` is when it has turned by `angle` towards `way`: 0 is standing, `restAngle` is lying. Small
- * angles to both sides in turn are a wobble, for which way 0 always works.
+ * angles to both sides in turn are a wobble, for which way 0 always works. It stops at lying, and at LEAN the other way.
  */
-export function toppled(map: MapDef, slot: string, way: number, angle: number): Toppled {
+export function toppled(map: MapDef, slot: string, way: number, turn: number): Toppled {
   const w = wayOf(map, slot, way);
+  // `|| 0` is for NaN, which `rolled` would never come back from.
+  const angle = Math.min(Math.max(turn || 0, -LEAN), rest(w).angle);
   const [s, c] = towards(w.quarter);
   const [along, up] = angle === 0 ? [0, 0] : rolled(w, angle);
   return { pos: [s * along + 0, up, c * along + 0], axis: [c, 0, 0 - s], angle };
@@ -146,8 +151,8 @@ function fits(way: Way, pos: Vec3, yaw: number, near: readonly MapBox[]): boolea
     const top = up + Math.max(...way.outline.map(([u, y]) => y * tc - u * ts));
     const corners = [Math.min(...along), Math.max(...along)].flatMap((a) => way.side.map((b) => place(a, b)));
     const [xs, zs] = [corners.map((p) => p[0]), corners.map((p) => p[1])];
-    const body: Box = { min: [Math.min(...xs), pos[1] + CLEAR, Math.min(...zs)], max: [Math.max(...xs), pos[1] + top, Math.max(...zs)] };
-    if (near.some((b) => [0, 1, 2].every((k) => body.min[k]! < b.max[k]! - CLEAR / 5 && body.max[k]! > b.min[k]! + CLEAR / 5))) return false;
+    const body: Box = { min: [Math.min(...xs) - CLEAR, pos[1] + CLEAR, Math.min(...zs) - CLEAR], max: [Math.max(...xs) + CLEAR, pos[1] + top + CLEAR, Math.max(...zs) + CLEAR] };
+    if (near.some((b) => [0, 1, 2].every((k) => body.min[k]! < b.max[k]! && body.max[k]! > b.min[k]!))) return false;
   }
   // The flat it lies on, over something as high as where it stood.
   return [from, (from + to) / 2, to].every((a) =>
