@@ -1058,11 +1058,12 @@ export class MouseBrain implements Brain {
   }
 
   /** The door is about to open: it holds on if that is quicker than the cat. */
-  private nearlyOpen(p: Percept, body: Body, cat: Vec3): boolean {
+  private nearlyOpen(p: Percept, body: Body, cat: Vec3, seenAt = p.now): boolean {
     const since = p.cage?.opening;
     if (since == null) return false;
     const cats = Math.max(0, flat(cat, body.pos) - NET.reach) / MOVE.catSpeed + NET.windUpMs / 1000;
-    return (since + CAGE.openMs - p.now) / 1000 < cats;
+    // Out of sight it may have come nearer since.
+    return (since + CAGE.openMs - seenAt) / 1000 < cats;
   }
 
   /** The way to the cage and the opening of it: what to do now, or null to leave it at that. */
@@ -1074,7 +1075,7 @@ export class MouseBrain implements Brain {
     if (!site) return null;
     if (this.rescue) {
       const r = this.rescue;
-      if (!c.inside || r.way.stuck || p.now - r.since > ERRAND_MS || this.guarded(p.now, site.pos)) {
+      if (!c.inside || r.way.stuck || p.now - r.since > ERRAND_MS || (this.guarded(p.now, site.pos) && !this.nearlyOpen(p, body, this.catAt!.pos, this.catAt!.at))) {
         if (r.way.stuck) this.rescueFails++;
         this.stopRescue(p.now);
         return null;

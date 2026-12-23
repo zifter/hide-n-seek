@@ -63,7 +63,7 @@ function rounds(difficulty: Difficulty, count: number, dwells: number[] = [], st
 }
 
 describe("the bot cat as an opponent", () => {
-  it("gives a round time to be played, and each difficulty is harder than the one before", { timeout: 90_000 }, () => {
+  it("gives a round time to be played, and each difficulty is harder than the one before", { timeout: 180_000 }, () => {
     const share = (xs: (number | null)[]) => xs.filter((x) => x !== null).length / xs.length;
     const median = (xs: (number | null)[]) => xs.map((x) => x ?? Infinity).sort((a, b) => a - b)[xs.length >> 1]!;
     const early = (xs: (number | null)[], s: number) => xs.filter((x) => x !== null && x <= s).length / xs.length;

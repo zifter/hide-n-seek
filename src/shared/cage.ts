@@ -13,6 +13,8 @@ export interface CageView {
   opening: { at: number; by?: string } | null;
   /** To a mouse in it alone: when it may become a ghost, server ms. */
   ghostAt?: number;
+  /** To a page that has just come: who was freed a moment ago, and until when nobody catches it, server ms. */
+  safe?: { id: string; until: number }[];
 }
 
 /** What just happened: a mouse was put in, the door creaks, whoever opened it let go, or it is open. */

@@ -70,6 +70,7 @@ export class CageSide {
   /** What the room says. True when it has just refused or cut short my own opening. */
   news(view: CageView, event: CageEvent | undefined, me: string): boolean {
     this.view = view;
+    for (const { id, until } of view.safe ?? []) this.safe.set(id, until);
     if (event?.kind === "in") this.openedAt = null;
     if (event?.kind === "opened") {
       this.openedAt = event.at;
@@ -86,6 +87,19 @@ export class CageSide {
   forget(): void {
     this.mine = null;
     this.view = null;
+  }
+
+  /** The room has restarted: my opening is gone there. A control still held begins again. */
+  restart(): void {
+    this.mine = null;
+  }
+
+  /** The page goes out of sight, where no frame would notice that I let go. */
+  letGo(): void {
+    if (!this.mine) return;
+    this.mine = null;
+    this.wasHeld = false;
+    this.send({ t: "letGo" });
   }
 
   /** Freed a moment ago: the net does not get it. */

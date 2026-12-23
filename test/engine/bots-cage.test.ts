@@ -65,6 +65,21 @@ describe("bot mice", () => {
     expect(Math.hypot(p[0] - c[0], p[1] - c[1], p[2] - c[2])).toBeGreaterThan(2);
   });
 
+  it("hold on when the cat comes too late to stop them", () => {
+    let held = 0;
+    const { rescues, creaks } = played((e) => {
+      const p = e.players.find((x) => x.opening);
+      if (p) held += 50;
+      if (!p || held < CAGE.openMs - 900) return [0, 30, 0];
+      // On the far side of the cage, where the one at the door looks.
+      const c = e.map.cage!.pos;
+      const d = Math.hypot(p.pos[0] - c[0], p.pos[2] - c[2]);
+      const far = 4.5 / d;
+      return [p.pos[0] + (c[0] - p.pos[0]) * far, 0, p.pos[2] + (c[2] - p.pos[2]) * far];
+    }, 60);
+    expect([rescues, creaks > 0]).toEqual([1, true]);
+  });
+
   it("do not open it under the cat's nose", () => {
     const { creaks } = played((e) => cageExits(e.map)[0]!.pos, 60);
     expect(creaks).toBe(0);

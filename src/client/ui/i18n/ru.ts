@@ -219,6 +219,7 @@ export const ru: Record<MessageKey, string> = {
   "notice.cageStopped": "Клетка ещё закрыта",
   "notice.cageCreak": "Клетка скрипит: её открывают",
   "notice.cageOpened": "{name} открывает клетку. На воле: {n}",
+  "notice.cageOpenedCat": "Клетку открыли. На воле: {n}",
   "notice.cageOpenedYou": "Клетка открыта. На воле: {n}",
   "moment.free": "Ты на воле! Беги",
   "catch.caged": "В клетке",

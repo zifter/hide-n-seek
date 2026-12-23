@@ -42,7 +42,7 @@ A hider SHALL NOT be caught for 2 seconds after it was freed. Everybody SHALL se
 
 ### Requirement: The seeker hears the cage
 From the beginning of an opening to its end the seeker SHALL hear the cage creak wherever it is, and see where the cage is. It SHALL
-NOT be told who opens it.
+NOT be told who opens it or who has opened it.
 
 #### Scenario: On another floor
 - **WHEN** a hider begins to open the cage and the seeker is on another floor

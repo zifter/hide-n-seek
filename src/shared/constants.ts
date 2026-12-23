@@ -182,9 +182,8 @@ export const CHEESE = {
 
 /** The cage for caught mice (OpenSpec cage-rescue). */
 export const CAGE = {
-  /** How long a friend holds the control to open it, and how late the room may finish that, ms. */
+  /** How long a friend holds the control to open it, ms. */
   openMs: 4_000,
-  openLateMs: 500,
   /** Freed mice cannot be caught for this long. */
   safeMs: 2_000,
   /** A mouse may leave the cage as a ghost this long after it came in. */

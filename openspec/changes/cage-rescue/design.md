@@ -19,7 +19,11 @@ The page sends `open` and later `letGo`. The server keeps who opens since when a
 tick that they still may. The cage opens at the server's time. It is not stored: a restart ends an opening, and whoever holds
 the button begins again. Who sits in the cage and since when is stored.
 
-All players in the round are told when an opening begins and ends. The cat's message has no name in it.
+It counts from the message `open`, also when the room comes to it late. A page that goes out of sight lets go at once, because it draws
+no frame that would notice it.
+
+All players in the round are told when an opening begins and ends. The cat's messages have no name in them, also when the cage is open.
+Only a mouse in play gets an answer to `open`. A page that comes back is told who cannot be caught yet.
 
 ## D4 What a page shows
 The model stands in its place from the beginning of the round. Its brass fish turns as far as the cage is opened. The door creaks every
@@ -32,7 +36,7 @@ middle. If the cage opens during the replay, the replay ends.
 ## D5 Bots
 A mouse goes to the cage when it has not seen the cat for a while, knows of no cat near the cage and has the time. It goes sooner when it is
 the last one or several wait, and later in rooms with many mice, where a rescue frees more. One bot at a time goes, with a rest
-after it. It holds on if the door opens before the cat can be there.
+after it. It holds on if the door opens before the cat can be there, by what it last saw of the cat.
 
 A cat hears the door with everybody. It goes to look with a chance that depends on its level, but does not leave a mouse it is
 after. While somebody is in the cage it likes places near it a little more. It does not swing at a mouse that was just freed.

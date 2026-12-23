@@ -12,6 +12,7 @@ import { survivalPoints } from "../../src/shared/net-check";
 import type { ServerMsg } from "../../src/shared/protocol";
 import { isSafe } from "../../src/worker/cage";
 import { RoomEngine, type Player } from "../../src/worker/engine";
+import { isHeld } from "../../src/worker/items";
 import { drain, join, sent, T0 } from "./helpers";
 
 const MAP = houseNamed("house:garden-flat");
@@ -93,6 +94,18 @@ describe("into the cage", () => {
     expect([p.mask, p.opening, p.take]).toEqual([null, null, null]);
   });
 
+  it("nor does somebody who joins at the moment of the catch", () => {
+    const { e, cat, m, put, of } = seeking();
+    put(cat, [m[0]!.pos[0] - 0.6, m[0]!.pos[1], m[0]!.pos[2]]);
+    e.message(cat.id, { t: "swing", yaw: Math.PI / 2 }, START + 1000);
+    // The join itself lets the net come down first.
+    join(e, "late", "Late", 9, START + 1000 + NET.windUpMs);
+    expect(m[0]!.role).toBe("caged");
+    const rooms = of("late", "room");
+    expect(rooms.length).toBeGreaterThan(0);
+    for (const r of rooms) expect(r.room.players.map((p) => p.role)).not.toContain("caged");
+  });
+
   it("a watcher learns nothing of it, and the echo and a popper do not show who is in it", () => {
     const { e, cat, m, caught, of, put, watcher } = seeking(3, { watcher: true });
     caught(m[0]!, START + 1000);
@@ -140,7 +153,10 @@ describe("the rescue", () => {
     e.advance(t + CAGE.openMs);
     expect([in1.role, m[2]!.role, e.dirty]).toEqual(["hider", "hider", true]);
     expect([in1.caughtAt, in1.caged, friend.rescues, friend.opening]).toEqual([null, null, 1, null]);
-    expect(of("c0", "cage").at(-1)!.event).toEqual({ kind: "opened", at: t + CAGE.openMs, by: friend.id, ids: [in1.id, m[2]!.id] });
+    const news = { kind: "opened", at: t + CAGE.openMs, ids: [in1.id, m[2]!.id] };
+    expect(of("c1", "cage").at(-1)!.event).toEqual({ ...news, by: friend.id });
+    // The cat hears that they are out, not who did it.
+    expect(of("c0", "cage").at(-1)!.event).toEqual(news);
     expect(of("c1", "correct").at(-1)!.pos).toEqual(in1.pos);
     expect(in1.pos).not.toEqual(m[2]!.pos);
     expect(of("c1", "mask")).toHaveLength(1);
@@ -160,6 +176,48 @@ describe("the rescue", () => {
     open(friend, t);
     expect(of("c0", "cage")).toEqual([{ t: "cage", cage: { opening: { at: t } }, event: { kind: "creak", at: t } }]);
     expect(of("c1", "cage")[0]).toMatchObject({ cage: { opening: { at: t, by: friend.id }, ghostAt: START + 1000 + NET.windUpMs + CAGE.ghostAfterMs }, event: { kind: "creak", by: friend.id } });
+  });
+
+  it("a hold that nobody broke off counts, however late the room comes to it", () => {
+    const { e, in1, friend, t, open } = withOne();
+    open(friend, t);
+    e.advance(t + CAGE.openMs + 1500);
+    expect([in1.role, in1.safeUntil]).toEqual(["hider", t + CAGE.openMs + CAGE.safeMs]);
+  });
+
+  it("nobody but a mouse in play gets an answer to it: it would tell when the cage opens and who does it", () => {
+    const { e, cat, friend, in1, t, open, of, watcher } = withOne({ watcher: true });
+    open(friend, t);
+    drain(e);
+    for (const p of [watcher!, cat, in1]) open(p, t + 100);
+    for (const conn of ["w", "c0", "c1"]) expect(of(conn, "cage")).toEqual([]);
+    const off = seeking(2, { cage: false });
+    off.open(off.m[0]!, t);
+    expect(off.of("c1", "cage")).toEqual([]);
+  });
+
+  it("a net or a trap that held it does not hold it when it is free again", () => {
+    const { e, m, friend, t, open, caught } = withOne();
+    const p = m[2]!;
+    p.netUntil = p.heldUntil = t + 60_000;
+    caught(p, t);
+    expect([p.role, p.netUntil, p.heldUntil]).toEqual(["caged", null, null]);
+    open(friend, t + 1000);
+    e.advance(t + 1000 + CAGE.openMs);
+    expect([p.role, isHeld(p, t + 1000 + CAGE.openMs)]).toEqual(["hider", false]);
+  });
+
+  it("a page that comes back right after is told who is safe, and until when", () => {
+    const { e, in1, friend, t, open } = withOne();
+    open(friend, t);
+    const at = t + CAGE.openMs;
+    e.advance(at);
+    drain(e);
+    join(e, "c1b", "P1", 1, at + 500, { token: in1.token });
+    expect(sent(e, "c1b").find((x) => x.t === "cage")).toMatchObject({ cage: { safe: [{ id: in1.id, until: at + CAGE.safeMs }] } });
+    drain(e);
+    join(e, "c1c", "P1", 1, at + CAGE.safeMs, { token: in1.token });
+    expect((sent(e, "c1c").find((x) => x.t === "cage") as Of<"cage">).cage).not.toHaveProperty("safe");
   });
 
   it("stops when the friend lets go, goes away, is held, turns into an object, is caught or leaves", () => {
@@ -264,6 +322,19 @@ describe("the end of the round and the points", () => {
     caught(m[1]!, START + 3000);
     expect(e.state.results!.outcome).toBe("seeker");
     expect(line(e, cat).round).toBe(2 * SCORE.perCatch + SCORE.allCaughtBonus);
+  });
+
+  it("the cat has won, too, when the only one it caught was freed and then everybody left", () => {
+    const { e, cat, m, caught, toDoor, open } = seeking(2);
+    caught(m[0]!, START + 1000);
+    toDoor(m[1]!);
+    open(m[1]!, START + 2000);
+    e.advance(START + 2000 + CAGE.openMs);
+    expect(m[0]!.role).toBe("hider");
+    for (const conn of ["c1", "c2"]) e.disconnect(conn, START + 8000);
+    e.advance(START + 8000 + ROOM.graceMs);
+    expect(e.state.results!.outcome).toBe("seeker");
+    expect(line(e, cat).round).toBeGreaterThanOrEqual(SCORE.perCatch);
   });
 
   it("at the end of time a free mouse wins for all, and one in the cage counts as caught", () => {

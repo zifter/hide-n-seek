@@ -47,6 +47,8 @@ export function putIn(e: RoomEngine, p: Player, now: number): void {
   p.role = "caged";
   p.wasCaged = true;
   p.caged = { seat, at: now };
+  // Neither a mousetrap nor a net goes in with it.
+  p.heldUntil = p.netUntil = null;
   stand(p, seatAt(e.map.cage!, seat), now);
 }
 
@@ -89,12 +91,14 @@ export function setFree(e: RoomEngine, by: Player, now: number): Player[] {
   return free;
 }
 
-/** What `viewer` may know of the cage. The cat hears the door, but not whose paws are on it. */
-export function cageFor(e: RoomEngine, viewer: Player): CageView {
+/** What `viewer` may know of the cage; with `now` also who is safe. The cat hears the door, but not whose paws are on it. */
+export function cageFor(e: RoomEngine, viewer: Player, now?: number): CageView {
+  const safe = now === undefined ? [] : e.players.filter((p) => p.role === "hider" && isSafe(p, now)).map((p) => ({ id: p.id, until: p.safeUntil! }));
   const first = openers(e).sort((a, b) => a.opening!.at - b.opening!.at)[0];
   return {
     opening: first ? { at: first.opening!.at, ...(viewer.role === "seeker" ? {} : { by: first.id }) } : null,
     ...(viewer.role === "caged" && viewer.caged ? { ghostAt: viewer.caged.at + CAGE.ghostAfterMs } : {}),
+    ...(safe.length ? { safe } : {}),
   };
 }
 

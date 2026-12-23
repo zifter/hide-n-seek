@@ -8,6 +8,7 @@ import { emptyInput } from "../../src/client/input/input";
 import { TouchInput } from "../../src/client/input/touch";
 import { createCageModel } from "../../src/client/scene/cage";
 import { CUES } from "../../src/client/ui/feedback";
+import { t } from "../../src/client/ui/i18n";
 import { Hud } from "../../src/client/ui/hud/hud";
 import { hudView, type HudInput } from "../../src/client/ui/hud/view";
 import { statusText } from "../../src/client/ui/screens/results";
@@ -70,6 +71,22 @@ describe("my side of the cage", () => {
     step({ now: 1000 });
     expect(sent).toHaveLength(2);
     expect(c.news({ opening: null }, { kind: "stop", at: 1200, by: "you" }, "me")).toBe(false);
+  });
+
+  it("a room that restarted knows nothing of it: a hold that goes on begins again", () => {
+    const { c, sent, step } = side();
+    step({ now: 100 });
+    c.restart();
+    expect(c.progress(3000)).toBeNull();
+    step({ now: 3000 });
+    expect(sent).toEqual([{ t: "open" }, { t: "open" }]);
+    expect(c.progress(3000)).toBe(0);
+  });
+
+  it("a page that has just come knows who is safe", () => {
+    const { c } = side();
+    c.news({ opening: null, safe: [{ id: "a", until: 900 }] }, undefined, "me");
+    expect([c.isSafe("a", 800), c.isSafe("a", 900), c.isSafe("b", 800)]).toEqual([true, false, false]);
   });
 
   it("after the time is up it waits for the server's word", () => {
@@ -304,5 +321,31 @@ describe("in a session", () => {
     press({});
     h!.frame();
     expect(h!.socket.sent.at(-1)!.t).toBe("letGo");
+    // Out of sight no frame is drawn: the page lets go at once.
+    press({ take: true });
+    h!.frame();
+    expect(h!.socket.sent.at(-1)!.t).toBe("open");
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+    document.dispatchEvent(new Event("visibilitychange"));
+    hidden.mockRestore();
+    expect(h!.socket.sent.at(-1)!.t).toBe("letGo");
+    // The room restarted while I held on.
+    h!.frame();
+    h!.receive({ t: "resync" } as never);
+    expect(h!.session["cage"].progress(h!.session["clock"].now())).toBeNull();
+  });
+
+  it("a popper no longer shows a mouse that sits in the cage, and the cat is not told who opened it", () => {
+    const { friend, start, sync } = round();
+    sync();
+    const s = h!.session;
+    const now = s["clock"].now();
+    s["items"].set({ traps: [], held: [], poppers: [] } as never, { kind: "popped", id: "p1", pos: [0, 0, 0], at: now, ids: [friend.id, "x"] } as never, now);
+    expect(s["items"].revealed(now)!.ids).toEqual([friend.id, "x"]);
+    h!.receive({ t: "catch", ids: [friend.id], by: "c", left: 1, pos: [0, 0, 0], caged: [friend.id] } as never);
+    expect(s["items"].revealed(now)!.ids).toEqual(["x"]);
+    h!.receive({ t: "cage", cage: { opening: null }, event: { kind: "opened", at: start + 9000, ids: [friend.id] } } as never);
+    h!.frame();
+    expect(document.body.textContent).toContain(t("notice.cageOpenedCat", { n: 1 }));
   });
 });

@@ -218,6 +218,7 @@ export const en = {
   "notice.cageStopped": "The cage is still shut",
   "notice.cageCreak": "The cage creaks: someone is opening it",
   "notice.cageOpened": "{name} opened the cage: {n} free",
+  "notice.cageOpenedCat": "The cage was opened: {n} free",
   "notice.cageOpenedYou": "You opened the cage: {n} free",
   "moment.free": "You’re free! Run",
   "catch.caged": "In the cage",

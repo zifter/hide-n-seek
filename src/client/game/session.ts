@@ -414,6 +414,7 @@ export class GameSession {
           this.fpNet?.hit();
         }
         this.catchEffects(m.ids, m.pos);
+        this.items.hide(m.ids);
         // A caught mouse leaves the living players' view at once; ghosts see it react.
         // One that goes into the cage is drawn there from the next snapshot on, for everybody.
         for (const id of m.ids)
@@ -507,6 +508,7 @@ export class GameSession {
         return;
       case "resync":
         this.hands.forget();
+        this.cage.restart();
         this.forceUpload = true;
         return;
       case "notice": {
@@ -555,7 +557,8 @@ export class GameSession {
     this.sounds.at("cageOpen", at);
     const name = event.by === this.me ? t("lobby.you") : displayName(this.room?.players.find((p) => p.id === event.by));
     const free = event.ids?.includes(this.me);
-    this.say(t(event.by === this.me ? "notice.cageOpenedYou" : "notice.cageOpened", { name, n: event.ids?.length ?? 0 }));
+    // The cat is not told who it was.
+    this.say(t(!event.by ? "notice.cageOpenedCat" : event.by === this.me ? "notice.cageOpenedYou" : "notice.cageOpened", { name, n: event.ids?.length ?? 0 }));
     if (!free) return;
     // Nobody watches the replay of a catch that is undone.
     if (this.moment) this.endMoment();
@@ -1570,11 +1573,12 @@ export class GameSession {
     this.music.update(k !== null && k < 1 ? k : null);
   }
 
-  /** No frames are drawn out of sight, so nothing would turn it down there. */
+  /** No frames are drawn out of sight, so nothing would turn the sound down there or let go of the cage. */
   private readonly onHidden = (): void => {
     if (!document.hidden) return;
     this.tone.stop();
     this.music.stop();
+    this.cage.letGo();
   };
 
   /** Ghosts see every player's name above the avatar, through walls (spec ghost-spectators). */

@@ -525,14 +525,12 @@ export class RoomEngine {
   private sendRoom(now: number): void {
     this.chooseMap(now);
     this.sendPurses();
+    // To those who are here now, by name: "all" would also reach somebody who joins before this goes out, and the whole room is
+    // not for a watcher.
     const watching = this.players.filter((p) => !p.bot && p.conn && this.restricted(p)).map((p) => p.conn!);
-    if (!watching.length) {
-      this.out.push({ to: "all", msg: { t: "room", now, room: this.view() } });
-      return;
-    }
     const others = this.players.filter((p) => !p.bot && p.conn && !this.restricted(p)).map((p) => p.conn!);
     if (others.length) this.out.push({ to: others, msg: { t: "room", now, room: this.view() } });
-    this.out.push({ to: watching, msg: { t: "room", now, room: this.view(true) } });
+    if (watching.length) this.out.push({ to: watching, msg: { t: "room", now, room: this.view(true) } });
   }
 
   /** Tells every player about their own coins if that changed. */
@@ -706,7 +704,7 @@ export class RoomEngine {
     if (this.state.lamps) this.toPlayer(p, { t: "lights", lights: lampsView(this.state.lamps, this.map) });
     this.sendPranks(p, now);
     this.sendEcho(p, now);
-    if (this.inRound()) this.sendCage(undefined, [p]);
+    if (this.inRound()) this.sendCage(undefined, [p], now);
     if (this.story) this.toPlayer(p, { t: "hiding", story: this.story });
   }
 
@@ -1555,21 +1553,26 @@ export class RoomEngine {
 
   // ---- The cage (OpenSpec cage-rescue) -----------------------------------------------------------
 
-  /** Tells the players in the round about the cage; watchers would learn from it who is caught. */
-  private sendCage(event?: CageEvent, to: readonly Player[] = this.players): void {
+  /**
+   * Tells the players in the round about the cage; watchers would learn from it who is caught. A page that has just come (`now`)
+   * also hears who cannot be caught yet.
+   */
+  private sendCage(event?: CageEvent, to: readonly Player[] = this.players, now?: number): void {
     if (!this.cage) return;
     for (const p of to) {
       if (this.restricted(p)) continue;
       const { by, ...bare } = event ?? { by: undefined };
-      this.toPlayer(p, { t: "cage", cage: cageFor(this, p), ...(event ? { event: p.role === "seeker" && event.kind !== "opened" ? (bare as CageEvent) : event } : {}) });
+      this.toPlayer(p, { t: "cage", cage: cageFor(this, p, now), ...(event ? { event: p.role === "seeker" ? (bare as CageEvent) : event } : {}) });
     }
   }
 
   /** A mouse begins to open the cage: `opened` finishes it if it stays there and holds on. Whether it did. */
   startOpening(p: Player, now: number): boolean {
+    // Nobody else gets an answer: it would tell a watcher about the cage.
+    if (!this.cage || !this.inRound() || p.role !== "hider") return false;
     if (p.opening) return true;
     if (!canOpen(this, p, now)) {
-      this.toPlayer(p, { t: "cage", cage: cageFor(this, p), event: { kind: "stop", at: now, by: p.id } });
+      this.sendCage({ kind: "stop", at: now, by: p.id }, [p]);
       return false;
     }
     if (p.take) this.cancelTake(p);
@@ -1590,9 +1593,9 @@ export class RoomEngine {
     if (p.opening && !stillOpens(this, p, now)) this.stopOpening(p, now);
   }
 
-  /** The hold time is over at `at`, seen at `now`. */
+  /** The hold time is over at `at`, seen at `now`: nobody loses it because the room was late. */
   private opened(p: Player, at: number, now: number): void {
-    if (!stillOpens(this, p, now) || now > at + CAGE.openLateMs) return this.stopOpening(p, now);
+    if (!stillOpens(this, p, now)) return this.stopOpening(p, now);
     const free = setFree(this, p, at);
     for (const x of openers(this)) x.opening = null;
     this.dirty = true;
@@ -1663,7 +1666,6 @@ export class RoomEngine {
       if (goesInCage(this, h)) {
         // Its charges wait for it.
         h.mask = null;
-        h.heldUntil = null;
         putIn(this, h, at);
       } else this.asGhost(h);
     }
@@ -1858,7 +1860,8 @@ export class RoomEngine {
   private checkEnd(now: number): void {
     if (!this.inRound()) return;
     if (this.hidersInPlay().length > 0) return;
-    const anyCaught = this.players.some((p) => p.caughtAt !== null && !p.forfeited);
+    // Also one that was freed and has left since.
+    const anyCaught = this.players.some((p) => p.wasCaged || (p.caughtAt !== null && !p.forfeited));
     this.endRound(anyCaught ? "seeker" : "empty", now);
   }
 

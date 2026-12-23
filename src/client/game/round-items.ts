@@ -149,6 +149,11 @@ export class RoundItems {
     return this.inNet && now - this.inNet.at < GUESS_MS ? this.inNet.id : null;
   }
 
+  /** Caught: a popper has nothing more to say about them, also when they sit in the cage. */
+  hide(ids: readonly string[]): void {
+    if (this.shown) this.shown = { ...this.shown, ids: this.shown.ids.filter((id) => !ids.includes(id)) };
+  }
+
   /** The mice a popper shows the cat now, and for how much longer, ms. */
   revealed(now: number): { ids: readonly string[]; left: number } | null {
     return this.shown && this.shown.until > now ? { ids: this.shown.ids, left: this.shown.until - now } : null;
