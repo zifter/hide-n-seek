@@ -123,6 +123,8 @@ export interface MaskState {
 export interface CheeseEvent {
   kind: "taken" | "dropped" | "delivered" | "back";
   by?: string;
+  /** Delivered in the finale: the coins count double. */
+  finale?: true;
 }
 
 // ---- Client → server -------------------------------------------------------------------------

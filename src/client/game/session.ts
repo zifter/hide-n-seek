@@ -498,7 +498,7 @@ export class GameSession {
     if (e.kind === "delivered") {
       this.ctx.cue("delivered");
       const line = t(e.by ? "notice.delivered" : "notice.deliveredAnon", { name, n: delivered, of: CHEESE.pieces });
-      this.say(this.purse && inFinale(this.room?.finaleAt, this.clock.now()) ? t("notice.deliveredFinale", { line }) : line);
+      this.say(this.purse && e.finale ? t("notice.deliveredFinale", { line }) : line);
       return;
     }
     if (mine && e.kind === "taken") this.ctx.cue("cheese");
@@ -1418,7 +1418,11 @@ export class GameSession {
     this.tone.update(ear && this.inRound() ? levelsAt(this.ctx.world.map, ear.pos) : {});
     const { room } = this;
     const now = this.clock.now();
-    this.music.update(room?.phase === "seeking" && inFinale(room.finaleAt, now) ? (now - room.finaleAt!) / finaleMs(room.seekingMs) : null);
+    // Without a connection nobody says that the round is over: the music ends with its time, or with a page that is out for good.
+    const { state } = this.socket;
+    const live = state === "open" || state === "connecting" || state === "reconnecting";
+    const k = live && room?.phase === "seeking" && inFinale(room.finaleAt, now) ? (now - room.finaleAt!) / finaleMs(room.seekingMs) : null;
+    this.music.update(k !== null && k < 1 ? k : null);
   }
 
   /** No frames are drawn out of sight, so nothing would turn it down there. */

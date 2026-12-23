@@ -162,6 +162,8 @@
 .banner-text { margin-top: max(112px, calc(var(--safe-t) + 100px)); padding: var(--s3) var(--s5); font: 600 var(--fs-22) / 1.2 var(--font); }
 .moment-catch { position: absolute; inset: 0; pointer-events: none; }
 .catch-line { position: absolute; left: 50%; top: max(112px, calc(var(--safe-t) + 100px)); transform: translateX(-50%); display: flex; align-items: center; gap: 14px; padding: 14px 22px 14px 18px; white-space: nowrap; }
+/* The notice of the finale and a catch at the same moment: the second stands below the first. */
+.moment.banner.below, .moment-catch.below { top: 84px; }
 .catch-line svg.i { width: 30px; height: 30px; color: var(--ginger); }
 .catch-title { font: 600 var(--fs-22) / 1.15 var(--font); letter-spacing: -0.01em; }
 .catch-line .caption { margin-top: 3px; }
@@ -183,6 +185,7 @@
 @keyframes round-end-shade { from { opacity: 0; } }
 .round-end-text { position: relative; font: 600 clamp(36px, 6vw, 64px) / 1.05 var(--font); letter-spacing: -0.03em; text-align: center; padding: 0 var(--s5); }
 @media (max-height: 500px) {
+  .moment.banner.below, .moment-catch.below { top: 68px; }
   .catch-line, .banner-text { top: max(64px, calc(var(--safe-t) + 56px)); margin-top: max(64px, calc(var(--safe-t) + 56px)); }
   .catch-line { margin-top: 0; padding: 10px 16px 10px 12px; }
   .catch-title { font-size: var(--fs-17); }

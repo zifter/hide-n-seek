@@ -43,3 +43,11 @@ setting, contain nothing that sounds like a step, and stop with the round.
 #### Scenario: Back in the middle
 - **WHEN** a player reconnects 10 s after the finale has begun
 - **THEN** the timer and the line show it, and there is no notice
+
+#### Scenario: The connection is lost in the finale
+- **WHEN** a player loses the connection in the finale and the round ends meanwhile
+- **THEN** the music stops when the time of the round is over
+
+#### Scenario: A catch as the finale begins
+- **WHEN** a mouse is caught in the moment the finale begins
+- **THEN** both the catch and the notice can be read

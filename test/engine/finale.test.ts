@@ -1,7 +1,7 @@
 // The finale of a round (OpenSpec finale): when it is, a faster cat, double coins, and what bots make of it.
 import { describe, expect, it } from "vitest";
 import { BOT_FINALE, FINALE, MOVE, ROUND, SCORE } from "../../src/shared/constants";
-import { catSpeed, finaleMs, inFinale } from "../../src/shared/finale";
+import { catSpeed, catWay, finaleMs, inFinale } from "../../src/shared/finale";
 import { finaleOn } from "../../src/shared/finale-switch";
 import type { Vec3 } from "../../src/shared/geom";
 import { FLAT } from "../../src/shared/maps/flat";
@@ -79,9 +79,33 @@ describe("the cat", () => {
     const off = seeking(false);
     expect(refused(off, off.cat, fast, off.end - 30_000)).toBeGreaterThan(0);
   });
+
+  it("gets no way at the new speed for the time before the finale", () => {
+    expect([catWay(null, 5000, 1000), catWay(5000, 5000, 1000), catWay(4400, 5000, 1000), catWay(0, 5000, 1000)].map((v) => +v.toFixed(3))).toEqual([3.4, 3.4, 3.706, 3.91]);
+    const { e, cat, end } = seeking();
+    const begins = end - 30_000;
+    const jump = (way: number, now: number) => {
+      Object.assign(cat, { pos: [4, 0, 8], groundY: 0, budget: MOVE.tolerance, lastMoveAt: now - 500, air: false });
+      drain(e);
+      e.message(cat.id, { t: "move", pos: [4 + way, 0, 8], yaw: 0, air: false }, now);
+      return sent(e, "c1").every((m) => m.t !== "correct");
+    };
+    expect([jump(1.99, begins), jump(2.2, begins), jump(2.2, begins + 500)]).toEqual([true, false, true]);
+  });
 });
 
 describe("cheese in the finale", () => {
+  it("is said to be worth double by the server, whenever the news arrives", () => {
+    const { e, a, start, end, bring } = seeking();
+    const news = () => ["c1", "c2", "c3"].map((c) => sent(e, c).flatMap((m) => (m.t === "cheese" && m.event?.kind === "delivered" ? [m.event.finale] : [])));
+    drain(e);
+    bring(a, 0, start + 1000);
+    expect(news()).toEqual([[undefined], [undefined], [undefined]]);
+    drain(e);
+    bring(a, 1, end - 30_000);
+    expect(news()).toEqual([[true], [true], [true]]);
+  });
+
   it("pays double coins and the usual points", () => {
     const { e, cat, a, b, start, end, bring } = seeking();
     bring(a, 0, start + 1000);

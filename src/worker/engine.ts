@@ -7,7 +7,7 @@ import { holeAt, isFree, piecesAt, reachable, stillAt, type CheeseView, type Pie
 import { disguisedCollision, turningCollision, nearestSource, pickTail, propBox, propSources, turnFits, type PropBody, type PropState } from "../shared/disguise";
 import { wrapAngle, type Collision, type Vec3 } from "../shared/geom";
 import { echoOn } from "../shared/echo-switch";
-import { catSpeed, finaleMs, inFinale } from "../shared/finale";
+import { catWay, finaleMs, inFinale } from "../shared/finale";
 import { finaleOn } from "../shared/finale-switch";
 import type { HidingStory } from "../shared/hiding";
 import { HIDING_PLACES } from "../shared/hiding-switch";
@@ -896,14 +896,15 @@ export class RoomEngine {
       const off = (y: number, inAir: boolean) => inAir && Math.abs(y - p.groundY) > OFF_GROUND;
       const slow = !p.mask ? 1 : off(pos[1], air) || off(from[1], p.air) ? DISGUISE.airFactor : DISGUISE.speedFactor;
       const loaded = !!this.carriedBy(p);
-      const speed = p.role === "seeker" ? catSpeed(inFinale(this.finaleAt, now)) : loaded ? MOVE.carrierSpeed : MOVE.mouseSpeed * slow;
+      const speed = loaded ? MOVE.carrierSpeed : MOVE.mouseSpeed * slow;
+      const way = (ms: number) => (p.role === "seeker" ? catWay(this.finaleAt, now, ms) : (speed * ms) / 1000);
       const dims = p.role === "seeker" ? BODY.cat : BODY.mouse;
       const turned = p.mask && turnTo !== undefined ? wrapAngle(turnTo) : null;
       const solid = turned === null ? this.collisionFor(p) : disguisedCollision(this.map, { slot: p.mask!.slot, turn: turned }, this.otherMasks(p));
       // It may have turned before, on or after the way: only the end is known exactly.
-      const way = turned === null ? solid : turningCollision(this.map, p.mask!.slot, p.mask!.turn, turned, this.otherMasks(p));
-      const cap = speed * (MOVE.maxCreditMs / 1000) + MOVE.tolerance;
-      refill = Math.min(cap, p.budget + speed * elapsed);
+      const swept = turned === null ? solid : turningCollision(this.map, p.mask!.slot, p.mask!.turn, turned, this.otherMasks(p));
+      const cap = way(MOVE.maxCreditMs) + MOVE.tolerance;
+      refill = Math.min(cap, p.budget + way(elapsed * 1000));
       cost = dist;
       flight = p.air && p.flight ? p.flight : air || p.air ? this.takeoff(p, pos, now, dims, solid) : null;
       const rise = pos[1] - (flight?.from ?? p.groundY);
@@ -917,7 +918,7 @@ export class RoomEngine {
         (!loaded || !air || fall >= -1e-3) &&
         fall <= MOVE.maxFallSpeed * Math.max(elapsed, 0.05) + MOVE.tolerance &&
         this.flightOk(p, pos, air, now, flight) &&
-        this.sweptClear(from, pos, dims, way) &&
+        this.sweptClear(from, pos, dims, swept) &&
         (turned === null || (!bodyBlocked(solid.boxes, pos, dims) && this.hadRoomToTurn(p, pos, turned))) &&
         (air || this.standing(pos, dims, solid));
       if (ok && turned !== null) p.mask!.turn = turned;
@@ -1145,7 +1146,7 @@ export class RoomEngine {
       const only = this.restricted(p);
       if ((only && unseen) || (piece && p.role === "seeker" && this.cheeseInDark(p, piece))) continue;
       const by = event?.by ? this.player(event.by) : undefined;
-      const e = event?.kind === "delivered" && (only || (p.role === "seeker" && by && this.hiddenFromCat(p, by))) ? { kind: event.kind } : only ? undefined : event;
+      const e = event?.kind === "delivered" && (only || (p.role === "seeker" && by && this.hiddenFromCat(p, by))) ? { kind: event.kind, ...(event.finale ? { finale: event.finale } : {}) } : only ? undefined : event;
       this.toPlayer(p, { t: "cheese", cheese: this.cheeseFor(p), ...(e ? { event: e } : {}) });
     }
   }
@@ -1222,7 +1223,7 @@ export class RoomEngine {
     }
     if (p.charges < maxCharges(p)) this.chargeArrived(p, now, true);
     this.dirty = true;
-    this.sendCheese(this.players, { kind: "delivered", by: p.id });
+    this.sendCheese(this.players, { kind: "delivered", by: p.id, ...(more ? { finale: true } : {}) });
     if (this.state.cheese.every((x) => x.state === "delivered")) this.endRound("cheese", now);
   }
 

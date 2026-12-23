@@ -65,8 +65,9 @@ export class Moments {
 
   /** The finale begins; the line under the timer says what is different in it. */
   finale(seconds: number): void {
-    this.clear();
-    this.show(h("div", { class: "moment banner", "data-moment": "finale" }, h("div", { class: "plate banner-text", text: t("moment.finale", { s: seconds }) })), MOMENT_MS.finale, "plateIn");
+    // A catch of the same moment stays; what comes second stands below.
+    const below = this.el.querySelector('[data-moment="catch"]') ? " below" : "";
+    this.show(h("div", { class: `moment banner${below}`, "data-moment": "finale" }, h("div", { class: "plate banner-text", text: t("moment.finale", { s: seconds }) })), MOMENT_MS.finale, "plateIn");
   }
 
   /**
@@ -77,7 +78,8 @@ export class Moments {
     const who = me ? (names.length === 2 && other ? t("catch.youAnd", { name: other }) : t("notice.caughtYou")) : names.length === 1 ? t("catch.one", { name: names[0]! }) : names.length === 2 ? t("catch.two", { a: names[0]!, b: names[1]! }) : t("catch.many", { n: names.length });
     const title = cheese ? `${who} ${t("catch.withCheese")}` : who;
     const line = h("div", { class: "plate catch-line" }, icon("net"), h("div", {}, h("div", { class: "catch-title", text: title }), h("div", { class: "caption", text: t("catch.left", { n: left }) })));
-    this.show(h("div", { class: "moment-catch", "data-moment": "catch" }, line), MOMENT_MS.catchLine, "plateIn");
+    const below = this.el.querySelector('[data-moment="finale"]') ? " below" : "";
+    this.show(h("div", { class: `moment-catch${below}`, "data-moment": "catch" }, line), MOMENT_MS.catchLine, "plateIn");
   }
 
   /** The cat's own catch: a short mark at the centre of the screen (spec game-ui). */

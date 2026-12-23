@@ -11,6 +11,7 @@ import type { Speaker } from "../../src/client/ui/room-tone";
 import { FINALE, MOVE } from "../../src/shared/constants";
 import { FLAT } from "../../src/shared/maps/flat";
 import type { RoomView } from "../../src/shared/protocol";
+import { startSession } from "./session-harness";
 
 const room: RoomView = {
   code: "ABCD", phase: "seeking", round: 1, deadline: 60_000, seekingMs: 150_000, finaleAt: 30_000, players: [],
@@ -54,6 +55,24 @@ describe("the HUD", () => {
     vi.advanceTimersByTime(2001);
     expect(m.el.textContent).toBe("");
     m.dispose();
+  });
+});
+
+describe("a catch at the same moment", () => {
+  const places = (m: Moments) => [...m.el.children].map((n) => [(n as HTMLElement).dataset["moment"], n.classList.contains("below")]);
+
+  it("stays on the screen with the notice, and the second stands below the first", () => {
+    const a = new Moments();
+    a.hit();
+    a.caught(["B"], 2);
+    a.finale(30);
+    expect(places(a)).toEqual([["hit", false], ["catch", false], ["finale", true]]);
+    const b = new Moments();
+    b.finale(30);
+    b.caught(["B"], 2);
+    expect(places(b)).toEqual([["finale", false], ["catch", true]]);
+    a.dispose();
+    b.dispose();
   });
 });
 
@@ -114,5 +133,24 @@ describe("the music", () => {
     const n = starts.length;
     music.update(0.7);
     expect(starts).toHaveLength(n);
+  });
+
+  it("ends with its time, or with the page that is out for good, though nobody says that the round is over", () => {
+    const h = startSession();
+    const s = h.session;
+    const heard = vi.spyOn(s["music"], "update").mockImplementation(() => undefined);
+    let now = 0;
+    vi.spyOn(s["clock"], "now").mockImplementation(() => now);
+    s["room"] = room;
+    const at = (t: number, state = "open") => {
+      now = t;
+      (s["socket"] as unknown as { state: string }).state = state;
+      s["toneAt"] = -Infinity;
+      s["playTone"]();
+      return heard.mock.lastCall![0];
+    };
+    expect([at(29_999), at(30_000), at(45_000), at(45_000, "reconnecting"), at(60_000), at(90_000, "reconnecting")]).toEqual([null, 0, 0.5, 0.5, null, null]);
+    for (const state of ["replaced", "failed", "gone", "reload"]) expect(at(45_000, state)).toBeNull();
+    h.dispose();
   });
 });

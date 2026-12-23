@@ -10,3 +10,9 @@ export const inFinale = (at: number | null | undefined, now: number): boolean =>
 
 /** The speed of the cat, m/s. */
 export const catSpeed = (finale: boolean): number => MOVE.catSpeed * (finale ? FINALE.catSpeed : 1);
+
+/** How far the cat may run in the `ms` before `now`, m: only the part of them in the finale counts at its speed. */
+export function catWay(at: number | null, now: number, ms: number): number {
+  const fast = at === null ? 0 : Math.max(0, Math.min(ms, now - at));
+  return (catSpeed(false) * (ms - fast) + catSpeed(true) * fast) / 1000;
+}
