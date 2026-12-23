@@ -1,8 +1,9 @@
 // What the HUD shows, computed from the room and the local player each frame (redesign-game-ui D5,
 // interface v3).
-import { CHEESE, DISGUISE, ECONOMY, NET, PRANK, type PropKind } from "../../../shared/constants";
+import { CHEESE, DISGUISE, ECHO, ECONOMY, NET, PRANK, type PropKind } from "../../../shared/constants";
 import { USABLE, type UsableItem } from "../../../shared/items";
 import type { MaskError, Role, RoomView } from "../../../shared/protocol";
+import type { EchoHud } from "../../game/echo";
 import type { PrankHud } from "../../game/pranks";
 import type { MouseLook } from "../../input/input";
 import { t, type MessageKey } from "../i18n";
@@ -80,6 +81,8 @@ export interface HudInput {
   lamp?: LampHud;
   /** My pranks (a ghost). */
   prank?: PrankHud | null;
+  /** My echo (the cat); null while it is switched off. */
+  echo?: EchoHud | null;
 }
 
 /** Put a room's light out, on again, or the whole house out. */
@@ -135,6 +138,9 @@ export function maskGauge(m: MaskHud, now: number): { ready: boolean; left: numb
 /** How far the prank control is, for the tile and the touch button. */
 export const prankGauge = (p: PrankHud): { ready: boolean; left: number; ring: number } => ({ ready: p.near && p.left === 0, left: Math.ceil(p.left / 1000), ring: p.left / PRANK.ghostMs });
 
+/** The rest of the cat's echo, for the tile and the touch button. */
+export const echoGauge = (e: EchoHud): { left: number; ring: number } => ({ left: Math.ceil(e.left / 1000), ring: e.left / ECHO.cooldownMs });
+
 /** Why a prank did not work, or that one would work here. */
 function prankPrompt(p: PrankHud): { text: string; tone: "accent" | "off" } | null {
   if (p.error === "cooldown") return p.left > 0 ? { text: t("hint.prankCooldown", { s: prankGauge(p).left }), tone: "off" } : null;
@@ -174,6 +180,10 @@ export function hudView(i: HudInput): HudView {
     if (lamp) actions.push({ id: "lamp", key: "E", icon: "lamp", label: t("touch.lightOn"), tone: "accent", ring: 0, disabled: false, active: false });
     // The one a press uses has its key; the others say how to choose them.
     for (const x of i.items ?? []) actions.push({ id: `item-${x.kind}`, key: x.selected ? "Q" : String(USABLE.indexOf(x.kind) + 1), icon: ITEM_ICON[x.kind], label: t(`item.${x.kind}`), tone: "accent", ring: 0, disabled: false, active: x.selected && (i.items?.length ?? 0) > 1, badge: `×${x.left}` });
+    if (i.echo) {
+      const g = echoGauge(i.echo);
+      actions.push({ id: "echo", key: "R", icon: "echo", label: t("touch.echo"), tone: "accent", ring: g.ring, disabled: g.left > 0, active: false, ...(g.left > 0 ? { badge: String(g.left) } : {}) });
+    }
     actions.push({ id: "net", key: t("key.lmb"), icon: "net", label: cd > 0 ? t("hud.netCooldown", { s: (cd / 1000).toFixed(1) }) : t("hud.net"), tone: "accent", ring: Math.min(1, cd / NET.missCooldownMs), disabled: cd > 0, active: false });
   }
   const mask = role === "hider" && inRound && !i.replay ? (i.mask ?? null) : null;
@@ -194,10 +204,10 @@ export function hudView(i: HudInput): HudView {
     actions.push({ id: "prank", key: "E", icon: "prank", label: t("touch.prank"), tone: "accent", ring: g.ring, disabled: !g.ready, active: false, ...(g.left > 0 ? { badge: String(g.left) } : {}) });
   }
   // A refused disguise says why first; then the cheese, which is only sometimes in reach.
-  const said = (held ? { text: t("hint.held", { s: Math.ceil(held / 1000) }), tone: "accent" as const } : null) ?? (mask?.error ? maskPrompt(mask, i.now, i.touch) : null) ?? (hands ? cheesePrompt(hands, mask?.disguised ?? false) : null) ?? (lamp ? { text: t(lamp === "fuse" ? "hint.fuse" : lamp === "off" ? "hint.lightOff" : "hint.lightOn"), tone: "accent" as const } : null) ?? (mask ? maskPrompt(mask, i.now, i.touch) : null) ?? (prank ? prankPrompt(prank) : null);
+  const said = (held ? { text: t("hint.held", { s: Math.ceil(held / 1000) }), tone: "accent" as const } : null) ?? (mask?.error ? maskPrompt(mask, i.now, i.touch) : null) ?? (hands ? cheesePrompt(hands, mask?.disguised ?? false) : null) ?? (lamp ? { text: t(lamp === "fuse" ? "hint.fuse" : lamp === "off" ? "hint.lightOff" : "hint.lightOn"), tone: "accent" as const } : null) ?? (mask ? maskPrompt(mask, i.now, i.touch) : null) ?? (prank ? prankPrompt(prank) : null) ?? (role === "seeker" && room.phase === "seeking" && i.newcomer && i.echo && !i.echo.used && !i.echo.left ? { text: t("hint.echo"), tone: "accent" as const } : null);
   const prompt = i.touch && i.portrait ? null : said;
   const inHand = i.items?.find((x) => x.selected);
-  const keys = role === "seeker" ? `${inHand ? `${t("hint.useItem", { item: t(`item.${inHand.kind}`) })} · ` : ""}${t("hint.keysSeeker")}` : role === "ghost" ? t("hint.keysGhost") : role === "hider" ? t("hint.keysHider") : "";
+  const keys = role === "seeker" ? `${inHand ? `${t("hint.useItem", { item: t(`item.${inHand.kind}`) })} · ` : ""}${t(i.echo ? "hint.keysSeekerEcho" : "hint.keysSeeker")}` : role === "ghost" ? t("hint.keysGhost") : role === "hider" ? t("hint.keysHider") : "";
   // Until the game view holds the mouse, the hint starts with how to look around.
   const look = i.mouseLook === "locked" ? "" : `${t(i.mouseLook === "drag" ? "hint.lookDrag" : "hint.lookClick")} · `;
   const hint = i.touch || !keys || i.replay ? "" : look + keys;

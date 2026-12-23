@@ -1,13 +1,11 @@
 // The mousetraps and poppers on screen (spec room-economy), and the mice a popper shows the cat through walls. Everything
 // goes by the server's clock, so all players see a trap snap and a popper pop at the same moment.
-import { Constants } from "@babylonjs/core/Engines/constants";
-import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
 import { CreateSphere } from "@babylonjs/core/Meshes/Builders/sphereBuilder";
 import type { InstancedMesh } from "@babylonjs/core/Meshes/instancedMesh";
-import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Scene } from "@babylonjs/core/scene";
 import type { Vec3 } from "../../shared/geom";
@@ -18,6 +16,7 @@ import { matte } from "./materials";
 import { Models, type Part, placeModel } from "./models";
 import type { Motion } from "./moving";
 import { SharedMaterials } from "./shared-materials";
+import { shownMouse } from "./shown-mouse";
 
 /** How high a popper flies above the straight way, m. */
 const ARC = 0.5;
@@ -25,7 +24,6 @@ const ARC = 0.5;
 const LEAVE_S = 0.25;
 /** A mouse shown through walls comes and goes softly, ms. */
 const SOFT_MS = 150;
-const SHOWN = new Color3(1, 0.72, 0.22);
 
 export interface ItemModels {
   /** Downloads the models, once. */
@@ -130,28 +128,7 @@ export function createItemModels(scene: Scene, manifest: Manifest, shared: Share
     slot.scaling.setAll(Math.max(0.01, Math.min(1, left / LEAVE_S)));
   };
 
-  /** A mouse as one flat shape that is drawn over everything. */
-  const mouse = (): Mesh => {
-    if (figure) return figure;
-    const ball = (d: Vec3, at: Vec3) => {
-      const m = CreateSphere("shown", { diameterX: d[0], diameterY: d[1], diameterZ: d[2], segments: 10 }, scene);
-      m.position.set(...at);
-      return m;
-    };
-    figure = Mesh.MergeMeshes([ball([0.25, 0.28, 0.3], [0, 0.14, -0.02]), ball([0.2, 0.18, 0.21], [0, 0.31, 0.05]), ball([0.17, 0.18, 0.05], [0.12, 0.42, 0.03]), ball([0.17, 0.18, 0.05], [-0.12, 0.42, 0.03])], true)!;
-    figure.name = "shown-mouse";
-    const m = new StandardMaterial("shown-mouse", scene);
-    m.disableLighting = true;
-    m.emissiveColor = SHOWN;
-    m.depthFunction = Constants.ALWAYS;
-    m.disableDepthWrite = true;
-    // Among the see-through things: those are drawn after the walls.
-    m.alpha = 0.99;
-    figure.material = m;
-    figure.isPickable = false;
-    figure.setEnabled(false);
-    return figure;
-  };
+  const mouse = (): Mesh => (figure ??= shownMouse(scene));
 
   const drop = <T extends { dispose(): void }>(all: Map<string, T>, live: ReadonlySet<string>, gone: (x: T) => void) => {
     for (const [id, x] of all)

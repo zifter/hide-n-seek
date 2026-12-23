@@ -3,6 +3,7 @@
 import type { CheeseView } from "./cheese";
 import { ITEM_KINDS, type ItemKind } from "./constants";
 import type { PropState } from "./disguise";
+import type { EchoFound, EchoWave } from "./echo";
 import type { BuyError, Purse } from "./economy";
 import type { Vec3 } from "./geom";
 import type { HidingStory } from "./hiding";
@@ -141,6 +142,8 @@ export type ClientMsg =
   | { t: "pull"; id: string }
   /** As a ghost: prank something near me. The server picks it. */
   | { t: "prank" }
+  /** As the cat: call the echo. */
+  | { t: "echo" }
   /** Buy an item in the shop. */
   | { t: "buy"; item: ItemKind }
   /** Put a mousetrap down, or throw a popper this way. */
@@ -173,6 +176,12 @@ export type ServerMsg =
   | { t: "pranks"; objects: PrankedObject[] }
   /** To a ghost alone: when it may prank again, server ms, and why its prank was refused. */
   | { t: "prank"; readyAt: number; error?: PrankError; /** This ghost has disarmed its one trap of the round. */ trap?: true }
+  /** The cat has called: everybody hears and sees the wave. To the cat alone `readyAt`, when it may call again, also without a wave. */
+  | { t: "echo"; wave?: EchoWave; readyAt?: number }
+  /** To the cat alone: what its wave has just reached. */
+  | ({ t: "echoed" } & EchoFound)
+  /** To a mouse the wave has just gone over: whether the cat was shown a blurred spot or the mouse itself. */
+  | { t: "echoHit"; spot: boolean }
   /**
    * My coins and my shop, at the join and with every change, or why a purchase was refused; never sent without coins in the
    * room, nor to anybody else.
@@ -244,6 +253,7 @@ export function parseClientMsg(raw: string): ClientMsg | null {
     case "letGo":
     case "drop":
     case "prank":
+    case "echo":
     case "start":
     case "toLobby":
       return { t: o.t };

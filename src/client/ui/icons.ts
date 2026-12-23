@@ -58,6 +58,8 @@ const P = {
   host: line(3, 20, 21, 20) + poly([[5.5, 20], [7.5, 12], [11, 7], [16, 4.5], [20, 7], [16.5, 10], [18.5, 20]]) + line(6.6, 15.5, 17.8, 15.5) + diamond(20, 10.5, 2.2),
   ghost: poly([...arch(5, 19, 20, 11), [16.7, 18], [14.3, 20], [12, 18], [9.7, 20], [7.3, 18]], true) + diamond(9.5, 11.5, 1.5) + diamond(14.5, 11.5, 1.5),
   prank: `<g transform="rotate(-24 11 14)">${poly([[5, 9], [15, 9], [15, 17.5], [13, 19.5], [7, 19.5], [5, 17.5]], true)}${poly([[15, 11], [18, 11], [18, 15.5], [15, 15.5]])}</g>` + line(17.5, 3, 19, 6) + line(21.5, 6.5, 19.5, 8),
+  // Rings around the one who calls; the outer one is open.
+  echo: diamond(12, 12, 2.6) + poly(ngon(12, 12, 6), true) + poly(ngon(12, 12, 10.4).slice(2, 6)) + poly([...ngon(12, 12, 10.4).slice(6), ...ngon(12, 12, 10.4).slice(0, 2)]),
   // The board from the side: the hoop open on its spring, and the pedal.
   trap: poly([[2, 16.5], [22, 16.5], [22, 21], [2, 21]], true) + poly([[6, 14], [10, 4.5], [18.5, 4.5], [20.5, 7]]) + diamond(6, 13.5, 2.8) + solid([[12.5, 15.5], [20.5, 15.5], [20.5, 11.5], [12.5, 13.5]]),
   // The cup on its round foot, with paper flying out.

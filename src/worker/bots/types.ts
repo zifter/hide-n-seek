@@ -63,6 +63,16 @@ export interface ItemsPercept {
   held: Vec3[];
 }
 
+/** The cat's echo (spec echolocation). */
+export interface EchoPercept {
+  /** A cat bot can call now. */
+  ready: boolean;
+  /** What a cat bot is shown at this moment: mice, and the middles of blurred spots. */
+  found: { at: number; mice: Vec3[]; spots: Vec3[] }[];
+  /** The last wave a mouse bot heard, by when it began, from where, and whether it went over it. */
+  wave: { at: number; pos: Vec3; reached: boolean } | null;
+}
+
 export interface Percept {
   phase: Phase;
   /** Server time, ms. */
@@ -90,6 +100,8 @@ export interface Percept {
   lights?: LightsView & { cord: string | null };
   /** In a room with coins, during seeking. */
   items?: ItemsPercept;
+  /** During seeking, while the cat has its echo. */
+  echo?: EchoPercept;
 }
 
 export interface Intent {
@@ -107,6 +119,8 @@ export interface Intent {
   drop?: boolean;
   /** Pull this light cord, or the lever of the fuse box. */
   pull?: string;
+  /** Call the echo. */
+  echo?: boolean;
   /** Put down a trap or throw a popper, that way. */
   use?: { item: UsableItem; yaw: number; pitch: number };
 }

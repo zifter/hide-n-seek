@@ -266,6 +266,22 @@ describe("a popper", () => {
     for (const c of ["c2", "c3"]) expect(told(c)[0]!.event).toEqual({ kind: "popped", id: p.id, pos: p.to, at: p.popAt });
   });
 
+  it("shows a mouse in disguise as exactly as any other: that is what it costs coins for (the echo only blurs)", () => {
+    const { e, mouse, friend, start, use, told, put } = seeking();
+    use("popper");
+    const p = e.state.items!.poppers[0]!;
+    for (const [m, d] of [[mouse, 2], [friend, 4]] as const) {
+      put(m, [p.to[0] + d, p.to[1], p.to[2]]);
+      m.mask = { slot: [...propSources(MAP).keys()][0]!, seed: d, tail: 0, turn: 0, since: start };
+    }
+    drain(e);
+    e.advance(p.popAt);
+    expect(told("c1")).toMatchObject([{ event: { kind: "popped", ids: [mouse.id, friend.id] } }]);
+    // The place of those ids is in every snapshot of a lit room, and a bot cat gets the same.
+    expect(e.statesFor(e.seeker()!).map((s) => s.pos)).toEqual([mouse.pos, friend.pos]);
+    expect(e.state.items!.shown!.pos).toEqual([mouse.pos, friend.pos]);
+  });
+
   it("stops at what it hits and lies on something, wherever it is thrown", () => {
     for (const w of MAP.waypoints.slice(0, 40))
       for (const pitch of [-0.8, 0, 0.6]) {

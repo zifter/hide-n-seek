@@ -1,6 +1,6 @@
 // Player input in one shape for every device (spec player-controls): a move vector relative to the
 // view, look deltas, and the action buttons. Desktop: WASD or arrows, the mouse with pointer lock,
-// Space, E or the left button, Q for the disguise, the wheel or Z and C to turn it, E held for the
+// Space, E or the left button, Q for the disguise, R for the cat's echo, the wheel or Z and C to turn it, E held for the
 // cheese. Touch controls write into the same state (rebuild-on-babylon 7.1).
 
 import { DISGUISE } from "../../shared/constants";
@@ -26,6 +26,8 @@ export interface InputState {
   use: boolean;
   /** Use the item in hand (the cat): pressed since the last frame. */
   item: boolean;
+  /** Call the echo (the cat): pressed since the last frame. */
+  echo: boolean;
   /** Choose an item: by its number, or the next one (+) or the one before (-), in notches of the wheel. */
   pick: number | null;
   cycle: number;
@@ -34,7 +36,7 @@ export interface InputState {
   down: boolean;
 }
 
-export const emptyInput = (): InputState => ({ moveX: 0, moveZ: 0, lookYaw: 0, lookPitch: 0, jump: false, action: false, mask: false, turn: 0, turnBy: 0, take: false, use: false, item: false, pick: null, cycle: 0, up: false, down: false });
+export const emptyInput = (): InputState => ({ moveX: 0, moveZ: 0, lookYaw: 0, lookPitch: 0, jump: false, action: false, mask: false, turn: 0, turnBy: 0, take: false, use: false, item: false, echo: false, pick: null, cycle: 0, up: false, down: false });
 
 export interface InputSource {
   /** Returns the state for this frame and clears the one-shot parts. */
@@ -97,6 +99,7 @@ export class DesktopInput implements InputSource {
   private take = false;
   private use = false;
   private item = false;
+  private echo = false;
   private pick: number | null = null;
   private cycle = 0;
   private refused = false;
@@ -127,6 +130,7 @@ export class DesktopInput implements InputSource {
       }
       // A mouse has the disguise on this key, the cat its items.
       if (e.code === "KeyQ") this.mask = this.item = true;
+      if (e.code === "KeyR" && !e.ctrlKey && !e.metaKey) this.echo = true;
       const digit = /^(?:Digit|Numpad)([1-5])$/.exec(e.code);
       if (digit) this.pick = Number(digit[1]);
     });
@@ -222,16 +226,16 @@ export class DesktopInput implements InputSource {
     const x = (k("KeyD") || k("ArrowRight") ? 1 : 0) - (k("KeyA") || k("ArrowLeft") ? 1 : 0);
     const z = (k("KeyW") || k("ArrowUp") ? 1 : 0) - (k("KeyS") || k("ArrowDown") ? 1 : 0);
     const len = Math.hypot(x, z) || 1;
-    const s: InputState = { moveX: x / len, moveZ: z / len, lookYaw: this.yaw, lookPitch: this.pitch, jump: this.jump, action: this.action, mask: this.mask, turn: turning("KeyC") - turning("KeyZ"), turnBy: this.turnBy, take: this.take || k("KeyE"), use: this.use, item: this.item, pick: this.pick, cycle: this.cycle, up: k("Space"), down: k("ShiftLeft") || k("ShiftRight") };
+    const s: InputState = { moveX: x / len, moveZ: z / len, lookYaw: this.yaw, lookPitch: this.pitch, jump: this.jump, action: this.action, mask: this.mask, turn: turning("KeyC") - turning("KeyZ"), turnBy: this.turnBy, take: this.take || k("KeyE"), use: this.use, item: this.item, echo: this.echo, pick: this.pick, cycle: this.cycle, up: k("Space"), down: k("ShiftLeft") || k("ShiftRight") };
     this.yaw = this.pitch = this.turnBy = 0;
-    this.jump = this.action = this.mask = this.take = this.use = this.item = false;
+    this.jump = this.action = this.mask = this.take = this.use = this.item = this.echo = false;
     this.pick = null;
     this.cycle = 0;
     return s;
   }
 
   dropPresses(): void {
-    this.jump = this.action = this.mask = this.take = this.use = this.item = false;
+    this.jump = this.action = this.mask = this.take = this.use = this.item = this.echo = false;
     this.pick = null;
     this.cycle = 0;
     this.turnBy = 0;
@@ -243,7 +247,7 @@ export class DesktopInput implements InputSource {
     this.keys.clear();
     this.drag = null;
     this.yaw = this.pitch = this.turnBy = 0;
-    this.jump = this.action = this.mask = this.take = this.use = this.item = false;
+    this.jump = this.action = this.mask = this.take = this.use = this.item = this.echo = false;
     this.pick = null;
     this.cycle = 0;
   }
@@ -273,6 +277,7 @@ export class MergedInput implements InputSource {
       out.take ||= s.take;
       out.use ||= s.use;
       out.item ||= s.item;
+      out.echo ||= s.echo;
       out.pick ??= s.pick;
       out.cycle += s.cycle;
       out.up ||= s.up;
