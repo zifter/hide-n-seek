@@ -727,7 +727,7 @@ export class RoomEngine {
     let cost: number;
     if (p.role === "ghost") {
       // Never on the shell of the house. Kept inside, not refused: one caught beside a wall starts there.
-      if (inBounds) pos = insideForGhost(pos, b);
+      if (inBounds) pos = insideForGhost(pos, this.map);
       const cap = MOVE.ghostSpeed * (MOVE.maxCreditMs / 1000) + MOVE.tolerance;
       refill = Math.min(cap, p.budget + MOVE.ghostSpeed * elapsed);
       cost = Math.hypot(pos[0] - from[0], pos[1] - from[1], pos[2] - from[2]);

@@ -1,5 +1,6 @@
 import { Matrix, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { describe, expect, it } from "vitest";
+import { outOfFloor } from "../../src/client/scene/camera";
 import { openings, RoomSight, shadowRooms } from "../../src/client/scene/rooms";
 import type { Vec3 } from "../../src/shared/geom";
 import { houseById, houseNamed, houseRoomAt } from "../../src/shared/maps/house";
@@ -48,6 +49,11 @@ describe("rooms on the screen", () => {
     expect(see(ground, [4.6, 1, 11], [2, 1, 9])).toHaveLength(ground.rooms.length);
   });
 
+  it("shows a ghost inside a wall the rooms on both sides", () => {
+    // In the hall's half of the wall to the living room, away from every doorway.
+    for (const z of [5.95, 6.05]) for (const to of [5, 7]) expect(see(cellar, [2.75, 0.4, z], [2.75, 0.2, to])).toEqual(expect.arrayContaining(["hall", "living"]));
+  });
+
   it("stays with the two rooms of a stair well between their floors", () => {
     expect(see(cellar, [17.5, -0.2, 5], [17.5, -2, 5.5]).length).toBeLessThan(cellar.rooms.length);
   });
@@ -93,5 +99,23 @@ describe("the shadow of a piece", () => {
     // By the living room's far wall: the light goes towards the hall.
     expect([...shadowRooms({ min: [2, 0, 5.4], max: [3, 2, 5.8] }, [-0.35, -1, 0.45], rooms)].sort()).toEqual(["hall", "living"]);
     expect([...shadowRooms({ min: [2, 0, 2], max: [3, 1, 3] }, [-0.35, -1, 0.45], rooms)]).toEqual(["living"]);
+  });
+});
+
+describe("a ghost on its way through a floor", () => {
+  it("looks from the nearer face of it, never from inside", () => {
+    // Between the living room and the bedroom over it, and under the gallery inside the tall stair hall.
+    const upper = houseById("house-garden-upper")!;
+    for (const at of [[3, 3], [13.5, 12.5]] as const) {
+      let last = 0;
+      for (let y = 2.3; y < 3.2; y += 0.01) {
+        const eye = outOfFloor([at[0], y, at[1]], upper.boxes);
+        expect(upper.boxes.some((b) => b.kind === "floor" && eye.every((v, i) => v > b.min[i]! - 0.04 && v < b.max[i]! + 0.04)), `${at} ${y}`).toBe(false);
+        expect(eye[1]).toBeGreaterThanOrEqual(last);
+        expect(Math.abs(eye[1] - y)).toBeLessThan(0.2);
+        last = eye[1];
+      }
+    }
+    expect(outOfFloor([3, 1.5, 3], upper.boxes)).toEqual([3, 1.5, 3]);
   });
 });

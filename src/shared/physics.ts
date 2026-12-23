@@ -4,6 +4,7 @@
 // for bots. Ghosts fly through everything inside the map bounds.
 import { BODY, MOVE, type BodyDims } from "./constants";
 import type { Box, Collision, Vec3 } from "./geom";
+import { nearestIn } from "./ghost-space";
 
 export interface Body {
   /** Feet position. */
@@ -193,8 +194,12 @@ export function simulate(body: Body, input: WalkInput, seconds: number, map: Col
   return b;
 }
 
-/** The nearest place for a ghost: a little inside the bounds. These are the outer shell itself: an eye on it would look out of the house. */
-export function insideForGhost(pos: Vec3, { min, max }: Collision["bounds"]): Vec3 {
+/**
+ * The nearest place for a ghost: a little inside the outer shell, where an eye would look out of the house, and
+ * never where the rooms of the house are closed.
+ */
+export function insideForGhost(pos: Vec3, { bounds: { min, max }, ghostSpace }: Pick<Collision, "bounds" | "ghostSpace">): Vec3 {
+  if (ghostSpace) return nearestIn(ghostSpace, pos);
   const r = BODY.ghostRadius;
   return pos.map((v, i) => Math.max(min[i]! + r, Math.min(max[i]! - r, v))) as Vec3;
 }
@@ -204,5 +209,5 @@ export function stepGhost(pos: Vec3, vel: Vec3, dt: number, map: Collision): Vec
   const speed = Math.hypot(vel[0], vel[1], vel[2]);
   const k = speed > MOVE.ghostSpeed ? MOVE.ghostSpeed / speed : 1;
   const p: Vec3 = [pos[0] + vel[0] * k * dt, pos[1] + vel[1] * k * dt, pos[2] + vel[2] * k * dt];
-  return insideForGhost(p, map.bounds);
+  return insideForGhost(p, map);
 }
