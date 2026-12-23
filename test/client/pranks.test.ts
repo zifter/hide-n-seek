@@ -2,7 +2,7 @@
 // Ghost pranks on the client (OpenSpec ghost-pranks): the control and its answers, and what the picture shows when.
 import { readFileSync } from "node:fs";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
-import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { Matrix, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Scene } from "@babylonjs/core/scene";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { emptyInput, type InputState } from "../../src/client/input/input";
@@ -10,11 +10,11 @@ import { TouchInput } from "../../src/client/input/touch";
 import type { Manifest } from "../../src/client/scene/assets";
 import type { Lighting } from "../../src/client/scene/lights";
 import { createMapView } from "../../src/client/scene/map-view";
-import { angleAt, createPrankView, dimAt, type PrankView } from "../../src/client/scene/pranks";
+import { angleAt, createPrankView, dimAt, wobbled, type PrankView } from "../../src/client/scene/pranks";
 import { ALL_LIT, createRoomLamps } from "../../src/client/scene/room-lamps";
 import { setLang } from "../../src/client/ui/i18n";
 import { PRANK, PROTOCOL_VERSION, ROUND } from "../../src/shared/constants";
-import { propSources } from "../../src/shared/disguise";
+import { leanAt, propSources, UPRIGHT, wobbleAt } from "../../src/shared/disguise";
 import type { Vec3 } from "../../src/shared/geom";
 import { FLAT } from "../../src/shared/maps/flat";
 import { houseNamed } from "../../src/shared/maps/house";
@@ -34,26 +34,39 @@ describe("how pranks move", () => {
   it("a fall ends lying, stays, and stands up after 20 s; it never turns past its side", () => {
     let last = 0;
     for (let t = 0; t <= 400; t += 20) {
-      const a = angleAt("fall", t, rest);
+      const a = angleAt(t, rest);
       expect(a).toBeGreaterThanOrEqual(last);
       last = a;
     }
-    expect(angleAt("fall", 400, rest)).toBeCloseTo(rest);
+    expect(angleAt(400, rest)).toBeCloseTo(rest);
     for (let t = 400; t < PRANK.lieMs; t += 50) {
-      expect(angleAt("fall", t, rest)).toBeLessThanOrEqual(rest + 1e-9);
-      if (t > 700) expect(angleAt("fall", t, rest)).toBe(rest);
+      expect(angleAt(t, rest)).toBeLessThanOrEqual(rest + 1e-9);
+      if (t > 700) expect(angleAt(t, rest)).toBe(rest);
     }
-    expect(angleAt("fall", PRANK.lieMs + PRANK.riseMs / 2, rest)).toBeCloseTo(rest / 2);
-    expect(angleAt("fall", PRANK.lieMs + PRANK.riseMs, rest)).toBe(0);
-    expect(angleAt("fall", 10, rest, true)).toBe(rest);
+    expect(angleAt(PRANK.lieMs + PRANK.riseMs / 2, rest)).toBeCloseTo(rest / 2);
+    expect(angleAt(PRANK.lieMs + PRANK.riseMs, rest)).toBe(0);
+    expect(angleAt(10, rest, true)).toBe(rest);
   });
 
-  it("a wobble goes to both sides and ends as it began", () => {
-    const angles = Array.from({ length: 81 }, (_, i) => angleAt("wobble", i * 10, 0));
-    expect(Math.min(...angles)).toBeLessThan(-0.05);
-    expect(Math.max(...angles)).toBeGreaterThan(0.05);
-    expect(Math.max(...angles.map(Math.abs))).toBeLessThan(0.22);
-    expect([angles[0], angles[80]]).toEqual([0, 0]);
+  it("an object wobbles just like a mouse in disguise, for as long, and also with reduced motion", () => {
+    const poses: (Toppled | null)[] = [];
+    const view = createPrankView(() => MAP, (_, t) => void poses.push(t), () => undefined);
+    // The start of a wobble of a mouse, and a prank at the same moment.
+    const at = Array.from({ length: 20_000 }, (_, i) => T0 + i).find((t) => wobbleAt(5, t))!;
+    const mouse = Array.from({ length: 60 }, (_, i) => wobbleAt(5, at + i * 10)).map((w) => (w ? leanAt(w.id, w.k) : UPRIGHT));
+    for (const calm of [false, true]) {
+      view.set([{ id: SLOT, how: "wobble", at }]);
+      let now: Toppled | null = null;
+      for (const [i, m] of mouse.entries()) {
+        view.frame(at + i * 10, calm);
+        now = poses.at(-1)!;
+        expect(now?.angle ?? 0).toBeCloseTo(m.angle, 1);
+        if (now?.angle) expect([now.axis, now.pos]).toEqual([m.axis, [0, 0, 0]]);
+      }
+      expect(now).toBeNull();
+    }
+    // Before it begins nothing moves.
+    expect(wobbled(at, -1).angle).toBe(0);
   });
 
   it("lamps go down once, softly, and never brighter than before", () => {
@@ -115,7 +128,7 @@ describe("what the picture shows", () => {
     const all = (JSON.parse(readFileSync("public/assets/manifest.json", "utf8")) as Manifest).assets;
     const source = [...propSources(FLAT).values()].find((s) => all[s.placement.asset] && fallWay(FLAT, s.placement.slot) !== null)!;
     const slot = source.placement.slot;
-    const only = { ...FLAT, boxes: FLAT.boxes.filter((b) => b.slot === slot), placements: [source.placement] };
+    const only = { ...FLAT, boxes: FLAT.boxes.filter((b) => b.slot === slot), placements: [{ ...source.placement, rooms: ["living" as const] }] };
     vi.stubGlobal("fetch", async (url: string) => new Response(new Uint8Array(readFileSync(`public${url}`))));
     const scene = new Scene(new NullEngine());
     const light = { direction: new Vector3(-0.35, -1, 0.45) };
@@ -140,6 +153,18 @@ describe("what the picture shows", () => {
     expect(up[1]![2]).toBeGreaterThan(z);
     view.pose(slot, lying);
     expect(box()).toEqual(down);
+    // Only the end of it that lies farthest from where it stood is on screen: it is drawn.
+    const beyond = [0, 2].flatMap((i) => [{ i, by: down[1]![i]! - up[1]![i]!, at: down[1]![i]! - 0.01 }, { i, by: up[0]![i]! - down[0]![i]!, at: down[0]![i]! + 0.01 }]).sort((a, b) => b.by - a.by)[0]!;
+    expect(beyond.by).toBeGreaterThan(0.03);
+    const end = [0, 1, 2].map((i) => (i === beyond.i ? beyond.at : (down[0]![i]! + down[1]![i]!) / 2));
+    const eye = new Vector3(...(end.map((v, i) => v + (i === 1 ? 0.2 : i === beyond.i ? 0 : 1)) as Vec3));
+    const look = () => view.look([eye.x, eye.y, eye.z], Matrix.LookAtLH(eye, new Vector3(...(end as Vec3)), Vector3.Up()).multiply(Matrix.PerspectiveFovLH(0.02, 1, 0.03, 60)).m);
+    look();
+    expect(node.isEnabled()).toBe(true);
+    view.pose(slot, null);
+    look();
+    expect(node.isEnabled()).toBe(false);
+    view.pose(slot, lying);
     view.pose(slot, null);
     expect(box()).toEqual(up);
     view.dispose();
@@ -218,7 +243,7 @@ describe("a ghost's control", () => {
     expect(e.state.pranks!.objects).toHaveLength(1);
     expect(vi.mocked(told.set).mock.calls.at(-1)![0]).toEqual(e.state.pranks!.objects);
     frame();
-    expect(tile().textContent).toContain("Prank in 10");
+    expect(tile().textContent).toMatch(/10.*Prank$/);
     expect(tile().dataset.ring).toBe("100");
     press(4000);
     expect(asked()).toBe(1);
@@ -247,7 +272,7 @@ describe("a ghost's control", () => {
     expect(sets.at(-1)![0]).toEqual(objects);
     frame();
     frame();
-    expect(tile().textContent).toContain("Prank in 7");
+    expect(tile().textContent).toMatch(/7.*Prank$/);
   });
 
   it("an armed trap is something to prank too, once a round, also after a reload", () => {

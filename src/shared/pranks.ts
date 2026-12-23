@@ -1,6 +1,6 @@
 // The ghosts' pranks (spec ghost-spectators), shared by the room server, the client and the bots. Pure functions over what was
 // pranked and when; the room server decides. How long everything lasts follows from its start, so nothing else is sent.
-import { PRANK } from "./constants";
+import { DISGUISE, PRANK } from "./constants";
 import { propSources } from "./disguise";
 import type { Vec3 } from "./geom";
 import type { Trap } from "./items";
@@ -33,11 +33,11 @@ export interface PrankTarget {
 /** Why a prank was refused: the ghost's own time, the room's, or nothing in reach. */
 export type PrankError = "cooldown" | "room" | "nothing";
 
-const LASTS: Readonly<Record<PrankKind, number>> = { wobble: PRANK.wobbleMs, fall: PRANK.lieMs + PRANK.riseMs, dim: PRANK.dimMs };
+const LASTS: Readonly<Record<PrankKind, number>> = { wobble: DISGUISE.wobbleMs, fall: PRANK.lieMs + PRANK.riseMs, dim: PRANK.dimMs };
 
 export const lampsId = (room: RoomId): string => `lamps:${room}`;
 
-/** Whether it still moves, lies or is dim. */
+/** Whether it still moves, lies or is dim, or is about to wobble. */
 export const isPranked = (o: PrankedObject, now: number): boolean => now < o.at + LASTS[o.how];
 
 const cache = new WeakMap<MapDef, readonly PrankTarget[]>();

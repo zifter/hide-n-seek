@@ -17,6 +17,10 @@ Where an object can fall (`fallWay` in `src/shared/topple.ts`: it stays on what 
 of the time. That depends on the furniture alone, never on who sits there. Collision stays as it is: a lying object blocks
 nothing new, and a net or a body passes through as before.
 
+A wobble is drawn by the function that also draws the wobble of a disguise (`leanAt`), also with reduced motion, so on screen
+there is no difference. It begins 300 ms after the prank: a wobble of a mouse is known to every client beforehand, and one that
+arrived late and was cut short would look different.
+
 ## D4 What the cat is sent
 Everybody but the cat gets all states. The cat gets those it could see by the rules of the dark: in a dark room only once
 it is within the lantern's reach. It is sent nothing at all about others, not even that there was a prank. What it has been told

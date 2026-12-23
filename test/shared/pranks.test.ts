@@ -1,6 +1,6 @@
 // What ghosts can prank, in every variant of the house (OpenSpec ghost-pranks).
 import { describe, expect, it } from "vitest";
-import { PRANK } from "../../src/shared/constants";
+import { DISGUISE, PRANK } from "../../src/shared/constants";
 import { propSources } from "../../src/shared/disguise";
 import { roomAt } from "../../src/shared/lights";
 import { FLAT } from "../../src/shared/maps/flat";
@@ -38,8 +38,8 @@ describe("prank targets", () => {
     expect(freeTargets(map, [], [], 0)).toEqual(all);
     expect(freeTargets(map, [{ room: "living" }], [], 0)).toEqual(all.filter((t) => t.id !== "lamps:living"));
     const o = { id: all[0]!.id, how: "wobble" as const, at: 1000 };
-    expect(freeTargets(map, [], [o], 1000 + PRANK.wobbleMs - 1)).toEqual(all.slice(1));
-    expect(freeTargets(map, [], [o], 1000 + PRANK.wobbleMs)).toEqual(all);
+    expect(freeTargets(map, [], [o], 1000 + DISGUISE.wobbleMs - 1)).toEqual(all.slice(1));
+    expect(freeTargets(map, [], [o], 1000 + DISGUISE.wobbleMs)).toEqual(all);
     expect(isPranked({ ...o, how: "fall" }, 1000 + PRANK.lieMs)).toBe(true);
     expect(isPranked({ ...o, how: "fall" }, 1000 + PRANK.lieMs + PRANK.riseMs)).toBe(false);
   });

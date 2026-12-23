@@ -160,14 +160,20 @@ export function createMapView(scene: Scene, map: MapDef, lighting: Lighting, man
     return piece;
   };
 
+  /** Where its art is now. */
+  const measure = (piece: Piece, art: TransformNode) => {
+    const { min, max } = art.getHierarchyBoundingVectors();
+    const more = MOVING[piece.asset] ? SWAY : 0; // its leaves and flags go beyond where they hang still
+    piece.bounds = { min: [min.x - more, min.y - more, min.z - more], max: [max.x + more, max.y + more, max.z + more] };
+    return { min, max };
+  };
+
   const loadArt = async (piece: Piece, p: Placement): Promise<void> => {
     const parts = await models.use(p.asset);
     if (!parts || piece.gone) return;
     piece.art = slotNode(scene, p);
     const meshes = placeModel(parts, piece.art);
-    const { min, max } = piece.art.getHierarchyBoundingVectors();
-    const more = MOVING[p.asset] ? SWAY : 0; // its leaves and flags go beyond where they hang still
-    piece.bounds = { min: [min.x - more, min.y - more, min.z - more], max: [max.x + more, max.y + more, max.z + more] };
+    const { min, max } = measure(piece, piece.art);
     if (meshes.length > 1 && Math.max(max.x - min.x, max.y - min.y, max.z - min.z) > LARGE) piece.parts = meshes.map((mesh) => ({ mesh, boxes: clusters(mesh, MOVING[p.asset] ? SWAY : 0.01) }));
     if (piece.pose) move(piece);
     apply(piece);
@@ -176,7 +182,8 @@ export function createMapView(scene: Scene, map: MapDef, lighting: Lighting, man
   };
 
   /** Puts the art where its pose says, and lets it rest there again. Small objects cast no shadow, so nothing else follows. */
-  const move = ({ art, pose, at }: Piece): void => {
+  const move = (piece: Piece): void => {
+    const { art, pose, at } = piece;
     if (!art) return;
     const turn = Quaternion.RotationYawPitchRoll(at.yaw, 0, 0);
     art.position.set(...at.pos);
@@ -193,6 +200,7 @@ export function createMapView(scene: Scene, map: MapDef, lighting: Lighting, man
       m.freezeWorldMatrix();
       m.doNotSyncBoundingInfo = true;
     }
+    measure(piece, art);
   };
 
   const dropPlaceholder = (piece: Piece): void => {

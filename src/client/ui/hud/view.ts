@@ -191,7 +191,7 @@ export function hudView(i: HudInput): HudView {
   const prank = role === "ghost" && inRound && !i.replay ? (i.prank ?? null) : null;
   if (prank && !i.touch) {
     const g = prankGauge(prank);
-    actions.push({ id: "prank", key: "E", icon: "prank", label: g.left > 0 ? t("hud.prankIn", { s: g.left }) : t("touch.prank"), tone: "accent", ring: g.ring, disabled: !g.ready, active: false });
+    actions.push({ id: "prank", key: "E", icon: "prank", label: t("touch.prank"), tone: "accent", ring: g.ring, disabled: !g.ready, active: false, ...(g.left > 0 ? { badge: String(g.left) } : {}) });
   }
   // A refused disguise says why first; then the cheese, which is only sometimes in reach.
   const said = (held ? { text: t("hint.held", { s: Math.ceil(held / 1000) }), tone: "accent" as const } : null) ?? (mask?.error ? maskPrompt(mask, i.now, i.touch) : null) ?? (hands ? cheesePrompt(hands, mask?.disguised ?? false) : null) ?? (lamp ? { text: t(lamp === "fuse" ? "hint.fuse" : lamp === "off" ? "hint.lightOff" : "hint.lightOn"), tone: "accent" as const } : null) ?? (mask ? maskPrompt(mask, i.now, i.touch) : null) ?? (prank ? prankPrompt(prank) : null);
