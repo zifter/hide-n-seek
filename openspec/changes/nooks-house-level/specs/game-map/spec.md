@@ -15,7 +15,8 @@ started with `DEV_MAP` SHALL play the map named there.
 
 #### Scenario: Back to the flat
 - **WHEN** the constant says the flat and the game is deployed
-- **THEN** every new round is in the flat, and a round that was open in the house can still be drawn
+- **THEN** every round chosen from then on is in the flat, a round that was open or loading in the house can still be played, and
+  all tests pass without a change
 
 ### Requirement: A small first load
 Before a player is in a room, the game SHALL load only the house's living room, which the menu shows. Opening the page SHALL take

@@ -89,14 +89,15 @@ describe("bot cost in the Durable Object (spec bot-players, bot cost limits)", (
   }, 20_000);
 
   it("nor does a round with a hunting bot cat, against one where people walk about and are caught as often", async () => {
-    // Which part of the house a room gets is chance, and in a few rounds the mice are away with the cheese uncaught.
-    const hunt = async () => {
-      const solo = await createRoom({ role: "mouse", bots: 9, difficulty: "hard" });
-      await inRound((await joinAs(solo.code, "Me", 1, { ticket: solo.hostTicket })).c);
-      return wholeRound(solo.code);
-    };
-    let bots = await hunt();
-    for (let i = 0; i < 4 && !bots.caughtAt.length; i++) bots = await hunt();
+    const solo = await createRoom({ role: "mouse", bots: 9, difficulty: "hard" });
+    await inRound((await joinAs(solo.code, "Me", 1, { ticket: solo.hostTicket })).c);
+    const bots = await wholeRound(solo.code, (e, since, now) => {
+      // In some rounds the cat finds nobody before the mice are away with the cheese: one runs into its net.
+      const cat = e.seeker()!;
+      if (since < 10_000 || e.hidersInPlay().length < 9 || cat.swing || now < cat.nextSwingAt) return;
+      e.hidersInPlay()[0]!.pos = [cat.pos[0] + Math.sin(cat.yaw), cat.pos[1], cat.pos[2] + Math.cos(cat.yaw)];
+      e.startSwing(cat, cat.yaw, now);
+    });
     expect(bots.caughtAt.length).toBeGreaterThan(0);
 
     const friends = await createRoom();

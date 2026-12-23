@@ -3,7 +3,7 @@ import { NET } from "../../src/shared/constants";
 import { yawTo, type Vec3 } from "../../src/shared/geom";
 import { lineOfSight } from "../../src/shared/los";
 import { FLAT } from "../../src/shared/maps/flat";
-import { choose, MAP, MAPS } from "../../src/shared/maps/active";
+import { choose, MAPS } from "../../src/shared/maps/active";
 import { ALL_ROOMS, cheeseRoute, HOUSE_LEAPS, HOUSE_SPOTS, HOUSE_WAYPOINTS, houseById, houseNamed, houseOf, wholeHouse } from "../../src/shared/maps/house";
 import { HOUSE_READY, HOUSE_VARIANTS, houseId, houseSizeFor, nextHouse, readyVariants } from "../../src/shared/maps/house-variants";
 import type { BodyTag, MapDef } from "../../src/shared/maps/types";
@@ -41,11 +41,13 @@ function distances(map: MapDef, tag: BodyTag, from: string): Map<string, number>
 
 describe("the switch between the house and the flat", () => {
   const small = HOUSE_VARIANTS.filter((v) => v.size === "S").map(houseId);
-  it("the live game plays another variant of the house every round, and shows only the living room before", () => {
-    const played = [1, 2, 3].map((round) => MAPS.next(4, round, 7));
+  // Both ways are tested whatever LIVE says, so that the switch back needs no change here.
+  it("the house: another variant every round, and only the living room before", () => {
+    const { maps, first } = choose("house");
+    const played = [1, 2, 3].map((round) => maps.next(4, round, 7));
     expect(new Set(played).size).toBe(3);
-    for (const id of played) expect(small).toContain(id), expect(MAPS.byId(id)!.id).toBe(id);
-    expect(MAP.rooms.map((r) => r.id)).toEqual(["living"]);
+    for (const id of played) expect(small).toContain(id), expect(maps.byId(id)!.id).toBe(id);
+    expect(first.rooms.map((r) => r.id)).toEqual(["living"]);
   });
   it("one word brings the flat back, and rooms that are open keep their map", () => {
     const { maps, first } = choose("flat");

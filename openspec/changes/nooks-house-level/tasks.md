@@ -6,8 +6,7 @@
 
 ## 2. Playable
 
-- [x] 2.1 `DEV_MAP` switch for the client and the Worker. Verify: a solo round with bots on `house:garden-flat`; a production
-  build has no house in it.
+- [x] 2.1 `DEV_MAP` switch for the client and the Worker. Verify: a solo round with bots on `house:garden-flat`.
 - [x] 2.2 Bot rounds on every variant at 2, 4 and 6 players; variants changed or dropped from the results. Verify: the table in design D3.
 
 - [x] 2.3 The choice of the variant for a round. Verify: tests of `nextHouse` (every variant once before any returns, none
