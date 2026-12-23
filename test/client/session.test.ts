@@ -702,3 +702,36 @@ describe("a map this page does not have", () => {
     expect(h.socket.sent.some((m) => m.t === "move")).toBe(false);
   });
 });
+
+describe("the shop in a session (spec room-economy)", () => {
+  it("the cat buys while the mice hide, the shop goes at Go, and the tab tells the server that it is open", () => {
+    const shop = () => document.querySelector<HTMLElement>(".hiding-shop")!;
+    const press = (focus: string) => document.querySelector<HTMLButtonElement>(`[data-focus="${focus}"]`)!.click();
+    const heard = (kind: string) => h!.socket.sent.filter((m) => m.t === kind);
+    const e = newRoom({ role: "seeker", bots: 1, difficulty: "easy" }, true);
+    const me = join(e, "c1", "Me", 1, T0, { ticket: "ticket" })!;
+    e.player(me)!.wallet = 9;
+    h = startSession();
+    e["sendRoom"](T0);
+    h.deliver(e, "c1");
+    expect([e.state.phase, e.player(me)!.role, shop().hidden]).toEqual(["hiding", "seeker", false]);
+
+    press("buy-mousetrap");
+    expect(heard("buy")).toEqual([{ t: "buy", item: "mousetrap" }]);
+    e.message(me, { t: "buy", item: "mousetrap" }, T0 + 100);
+    h.deliver(e, "c1");
+    expect(shop().querySelector(".wallet")!.textContent).toBe("5");
+
+    e.advance(T0 + ROUND.hidingMs);
+    h.deliver(e, "c1");
+    expect([e.state.phase, shop().hidden]).toEqual(["seeking", true]);
+
+    e.advance(T0 + ROUND.hidingMs + e.state.seekingMs);
+    h.deliver(e, "c1");
+    expect(e.state.phase).toBe("results");
+    press("tab-shop");
+    press("tab-shop");
+    press("tab-board");
+    expect(heard("shop")).toEqual([{ t: "shop", open: true }, { t: "shop", open: false }]);
+  });
+});

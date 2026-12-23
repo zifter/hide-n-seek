@@ -158,6 +158,8 @@
 svg.pip-cheese { width: 26px; height: 26px; color: var(--paper-3); vertical-align: 0; }
 svg.pip-cheese.on { color: var(--cheese); }
 .results-tabs { display: none; }
+/* The coins are in the head of the screen already, and a tab says what it opens. */
+.results-side .shop-head .wallet, .results-screen.alone .shop-head { display: none; }
 /* Alone with bots the shop is a tab on every screen: the next round waits while it is open. */
 .results-screen.alone .results-tabs { display: flex; align-self: flex-start; }
 .results-screen.alone .results-tabs button { min-width: 120px; }
@@ -210,6 +212,15 @@ svg.pip-cheese.on { color: var(--cheese); }
   .board li > .pts { grid-area: pts; }
   .board li > .total { grid-area: total; }
   .board li.board-head > .status { display: none; }
+}
+@media (max-width: 899px) { .results-side .shop-head { display: none; } }
+/* A phone on its side: the tabs stand beside the outcome, so that the rows get the height. */
+@media (max-height: 500px) and (min-width: 600px) {
+  .results-screen { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 300px); gap: var(--s2) var(--s4); padding-top: 0; padding-bottom: 72px; align-items: center; }
+  .results-screen > .results-head:not(:has(+ .results-tabs)), .results-screen > .results-cols { grid-column: 1 / -1; }
+  .results-head { gap: 6px; }
+  .results-title { font-size: var(--fs-28); }
+  .results-buttons { padding-top: var(--s3); padding-bottom: max(var(--s2), var(--safe-b)); }
 }
 @media (max-width: 599px) {
   .settings-section .seg, .solo .seg, .panel-section.bots .seg { display: flex; width: 100%; flex-wrap: nowrap; }
