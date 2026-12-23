@@ -29,7 +29,7 @@ const bundle = await build({
     "@babylonjs/core": "./node_modules/@babylonjs/core",
     "@babylonjs/loaders": "./node_modules/@babylonjs/loaders",
   },
-  define: { "import.meta.env.DEV": "true" },
+  define: { "import.meta.env.DEV": "true", "import.meta.env.PROD": "false" },
   // The alias hides which modules Babylon lists as having side effects.
   ignoreAnnotations: true,
 });

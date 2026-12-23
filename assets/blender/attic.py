@@ -74,12 +74,14 @@ def framed(s, seed):
     a, b, c, d = s.box
     rng = np.random.default_rng(seed)
     s.paint(None, "paint", PLASTER)
+    # Beside the stairs the wall ends in the air: there the beams slope back to it, or one would see behind them.
+    foot = b if b < -0.01 else b - 1
     n = max(1, round((c - a) / (2 * BAY)))
     for i in range(n + 1):
         u = a + (c - a) * i / n
-        s.paint((u - 0.075, b - 1, u + 0.075, d + 1), "oak", np.array(BEAM) * rng.uniform(0.85, 1.15), 0.009, 0.006, "v", tuple(rng.random(2)))
+        s.paint((u - 0.075, foot, u + 0.075, d + 1), "oak", np.array(BEAM) * rng.uniform(0.85, 1.15), 0.009, 0.006, "v", tuple(rng.random(2)))
     for y, h in ((0.0, 0.13), (1.18, 0.12), (2.38, 0.2)):
-        s.paint((a - 1, y - (0.2 if y == 0 else 0), c + 1, y + h), "oak", np.array(BEAM) * rng.uniform(0.85, 1.15), 0.009, 0.006, "u", tuple(rng.random(2)))
+        s.paint((a - 1, y or foot, c + 1, y + h), "oak", np.array(BEAM) * rng.uniform(0.85, 1.15), 0.009, 0.006, "u", tuple(rng.random(2)))
 
 
 def walls(room):
@@ -191,10 +193,11 @@ def chimney(room):
             s.paint(None, "stone", (0.42, 0.43, 0.46))
             continue
         s.paint(None, "brick", (0.72, 0.70, 0.70))
-        if s.kind in ("wall", "reveal") and s.box[3] > 0.99:  # a stone slab on top
-            s.paint((s.box[0] - 1, 0.93, s.box[2] + 1, 1.0), "stone", (0.42, 0.43, 0.46), 0.009, 0.004)
+        # A stone slab on top and a board over the mouth; their edges stand free, so they slope back to the brick.
+        if s.kind in ("wall", "reveal") and s.box[3] > 0.99:
+            s.paint((s.box[0], 0.93, s.box[2], 1.0), "stone", (0.42, 0.43, 0.46), 0.009, 0.004)
         if s.kind == "wall" and s.box[1] > 0.4:
-            s.paint((s.box[0] - 1, s.box[1] - 1, s.box[2] + 1, s.box[1] + 0.06), "oak", PALE, 0.006, 0.005)
+            s.paint((s.box[0], s.box[1], s.box[2], s.box[1] + 0.06), "oak", PALE, 0.006, 0.005)
     return p
 
 

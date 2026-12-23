@@ -58,6 +58,12 @@ def floor(room):
     p.wear = lambda P, N: 1 + 0.10 * np.sin(1.1 * P[:, :1] + 0.9) * np.sin(1.5 * P[:, 2:] + 0.3)
     s, = p.of("floor")
     s.tiles(s.mask, shell.rows(s.box, 0.62, 0.85, jitter=0.5, seed=6), "stone", FLAGS, depth=0.008, bevel=0.012, tilt=0.005, seed=4, joint=(0.12, 0.13, 0.16))
+    # The joints run on under the foot of the walls: a face below that foot closes them.
+    for a, b, c, d in s.mask:
+        for k, at, sign, out in ((2, b, 1, (a, b - 0.01, c, b)), (2, d, -1, (a, d, c, d + 0.01)), (0, a, 1, (a - 0.01, b, a, d)), (0, c, -1, (c, b, c + 0.01, d))):
+            for q in shell.subtract([out], s.mask):
+                u, v = (q[0], q[2]) if k == 2 else (q[1], q[3])
+                shell.prism(p.extra, "stone", [(u, -0.06), (v, -0.06), (v, 0), (u, 0)], 0, 0, 0x24262B, k, at, sign)
     return p
 
 

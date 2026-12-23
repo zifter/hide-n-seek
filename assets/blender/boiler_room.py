@@ -19,6 +19,9 @@ def near(P, at, r):
     return np.exp(-((P[:, [0, 2]] - np.asarray(at)[[0, 2]]) ** 2).sum(1) / r**2)[:, None]
 
 
+WELL = (3.0, 2.45)  # the corner of the wall that stands free beside the stairs: x, z
+
+
 def wear(P, N):
     """Damp rises from the floor, soot hangs over the boiler, and no wall is one even colour."""
     x, y, z = P.T
@@ -60,9 +63,16 @@ def walls(room):
     p.wear = wear
     for s in p.of("wall"):
         s.paint(None, "brick", (0.58, 0.56, 0.60), cell=0.9)
-        # An oak rail under the joists.
-        # Beside the stairs it ends flush, or a gap would show from above.
-        s.paint((s.box[0] - 1, 2.46, s.box[2] + 1, s.box[3] + (s.box[3] < 2.7)), "oak", OAK_DARK, 0.009, cell=2)
+        # An oak rail under the joists. Around the stairs it slopes back to the wall wherever it ends in the air:
+        # on top, under the edge of the ceiling and at the corner of the wall, or one would see behind it.
+        a, b, c, d = s.box
+        rails = [(a - 1, max(2.46, b), c + 1, d + (d < 2.7))]
+        if s.name == "+x" and abs(s.at - WELL[0]) < 1e-3:  # the edge of the ceiling, then the wall beside the stairs
+            rails = [(WELL[1], 2.46, c + 1, d), (a - 1, 2.6, WELL[1] + 0.1, d)]
+        elif s.name == "-z" and abs(s.at - WELL[1]) < 1e-3:
+            rails = [(a - 1, 2.46, WELL[0], d + 1)]
+        for r in rails:
+            s.paint(r, "oak", OAK_DARK, 0.009, cell=2)
         for o in s.doors():
             s.frame(o, 0.11, "oak", OAK)
         for o in s.holes():

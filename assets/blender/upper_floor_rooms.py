@@ -76,8 +76,12 @@ def wear(P, N):
 # ---- walls
 
 def ends(s):
-    """How far trims reach along a wall: into the corners of the room, but closed at the free ends of the wall beside the attic stairs."""
-    return s.box[0::2] if s.axis == 2 and abs(s.at - 0.8) < 1e-3 else (s.box[0] - 1, s.box[2] + 1)
+    """How far trims reach along a wall: into the corners of the room, but closed at its free ends."""
+    if s.axis == 2 and abs(s.at - 0.8) < 1e-3:  # the wall beside the attic stairs
+        return s.box[0::2]
+    # The corner in the wall over the attic stairs, and the edge of the way through the chimney.
+    free = 1.5 if s.name == "-z" and abs(s.at - 1.95) < 1e-3 else FLUE[1] if s.name == "+x" and abs(s.at - FLUE[0]) < 1e-3 else 99
+    return tuple(u if abs(u - free) < 1e-3 else u + d for u, d in ((s.box[0], -1), (s.box[2], 1)))
 
 
 def low_wall(s, style, taken, holes, seed):
@@ -194,6 +198,11 @@ def walls(name):
             prism(p.extra, "brick", [(z0, 0), (z1, 0), (z1, 2.6), (z0, 2.6)], 0, 0, SOOT, 0, x0, 1)
             prism(p.extra, "brick", [(x0, 0), (x1, 0), (x1, 2.6), (x0, 2.6)], 0, 0, SOOT, 2, z1, -1)
             shaft(p.extra, 2.6, 2.74, FLUE, "brick", SOOT)
+        if name in ("landing", "library"):  # over the attic stairs one looks down on the trim, and on the wall where the one above stands back
+            # On the landing 2 mm lower than the closed stairs, which stand there in some variants.
+            x0, x1, y, z = (-0.1, 1.5, 2.598, 1.95) if name == "landing" else (1.5, 2.9, 2.74, 2.0)
+            P = np.array([(x0, y, 1.9405), (x1, y, 1.9405), (x1, y, z), (x0, y, z)])
+            p.extra.add(style.get("wood", "paint"), P, [[0, 1, 2, 3]], P[:, [0, 2]], (0, 1, 0), style["trim"], (0, 1, 0))
         if name == "library":
             lamp(p.extra, LAMP, 0x2F7A50, 2.65)  # up to the sunk field of the ceiling
         return p
@@ -323,6 +332,8 @@ def attic_shut(name):
 
     def build(room):
         p = room.piece("house/attic-shut-" + name)
+        # One post stands inside the wall of the room, which shows there itself.
+        p.surfaces = [s for s in p.surfaces if not (s.kind == "reveal" and s.name == "-z" and s.at > 1.5)]
         for s in p.surfaces:
             if s.kind == "wall":
                 s.paint(None, "paint", style["wall"][0])
