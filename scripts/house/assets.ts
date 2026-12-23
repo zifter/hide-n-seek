@@ -5,6 +5,7 @@ import type { Vec3 } from "../../src/shared/geom";
 import { turn } from "../../src/shared/maps/build";
 import { houseOf, wholeHouse } from "../../src/shared/maps/house";
 import { HOUSE_VARIANTS } from "../../src/shared/maps/house-variants";
+import { DRESSED } from "../../src/shared/maps/house-dressing";
 import type { RoomId } from "../../src/shared/maps/types";
 
 const SHELLS_FROZEN = "2026-12-23";
@@ -163,12 +164,16 @@ const out: string[] = [
   "",
   "`house/mouse-home` (small, 0.41 x 0.70 m) hangs on the wall at both home holes of a round, where mice bring the cheese. The map finds the wall next to the hole (`mouseHome` in `src/shared/maps/house.ts`). It is art only and has no collision boxes, so below 0.36 m it stays within 5 cm of the wall, apart from the flat doormat.",
   "",
+  "## Things nobody can touch",
+  "",
+  `\`house/life-<room>\` (class life: 12000 and 3000 triangles, 700 KB, one sheet of pictures) makes a room look lived in: pictures, washing on a line, papers, the goods on a shelf. One model per room without collision boxes, listed in \`src/shared/maps/house-dressing.ts\`; its origin is the room's corner with the smallest x and z at floor height, its axes are the map's. Every part is on a wall (within 12 cm, above 1.05 m within 22 cm), 2 m over any place to stand, inside a solid piece or on one too high to reach, or drawn on the floor less than 1 cm high, and never in a doorway or a mouse hole. \`test/client/house-dressing.test.ts\` checks it. Nothing in it may look like something a mouse turns into. Rooms so far: ${DRESSED.join(", ")}.`,
+  "",
 ];
 const shapeOf = new Map<string, string>();
 for (const room of ORDER) {
   const list = map.placements.filter((p) => p.class !== "roomkit" && !PROPS.test(p.asset) && roomOf(p.pos) === room);
   out.push(`## ${TITLE[room]}`, "", `${LOOK[room]} ${FROZEN[room] ? `**Furniture frozen ${FROZEN[room]}.**` : "Furniture not frozen yet."}`, "");
-  const fresh = list.filter((p) => !reuse(p) && p.asset !== "house/mouse-home");
+  const fresh = list.filter((p) => !reuse(p) && p.asset !== "house/mouse-home" && !p.asset.startsWith("house/life-"));
   if (room === "hall") for (const asset of ["house/door-locked", "house/gate-locked", "house/hole-locked"]) fresh.push({ ...shut.placements.find((p) => p.asset === asset)!, slot: asset });
   if (fresh.length) out.push("| Asset | Size x, y, z (m) | Places: position, yaw | Mouse access |", "| --- | --- | --- | --- |");
   const shapes: string[] = [];

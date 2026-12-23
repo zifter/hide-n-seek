@@ -124,7 +124,7 @@ export function check(bytes, kind, id, hasReference = existsSync, shared = {}) {
   const counts = budget.triangles.map(() => 0);
   const parts = {};
   for (const mesh of doc.meshes) {
-    if (kind === "furniture" || kind === "prop") checkFaces(doc, bin, mesh);
+    if (["furniture", "prop", "life"].includes(kind)) checkFaces(doc, bin, mesh);
     const level = Number(mesh.name.match(/_LOD(\d+)$/)?.[1]);
     assert(level < counts.length, "Unexpected LOD " + mesh.name);
     // The loader pairs the primitives of both levels by their order.
@@ -189,6 +189,20 @@ export function check(bytes, kind, id, hasReference = existsSync, shared = {}) {
         );
         const glow = doc.textures[mat.emissiveTexture.index];
         assert(doc.images[glow?.extensions?.EXT_texture_webp?.source]);
+        continue;
+      }
+      if (kind === "life" && mat.name === "prints") {
+        // The room's own sheet of pictures: paper and canvas need no relief.
+        assert(
+          !mat.normalTexture &&
+            !mat.occlusionTexture &&
+            !mat.emissiveTexture &&
+            !pbr.metallicRoughnessTexture,
+          "a sheet of pictures has no other textures",
+        );
+        const sheet = doc.textures[pbr.baseColorTexture?.index];
+        assert(doc.images[sheet?.extensions?.EXT_texture_webp?.source]);
+        assert.equal(doc.accessors[attrs.COLOR_0]?.type, "VEC3");
         continue;
       }
       const sources = [

@@ -29,6 +29,8 @@ const SOFT: Record<string, { by: number; from: number; to: number; post?: true; 
 const TOL = 0.011;
 /** The front round a mouse hole: art without collision, tested on its own below. */
 const HOME = "house/mouse-home";
+/** Art without collision too: house-dressing.test.ts. */
+const DRESSING = "house/life-";
 
 describe("house art", () => {
   // A piece has the same place in every variant (test/shared/house.test.ts), so each is checked once.
@@ -36,7 +38,7 @@ describe("house art", () => {
   for (const map of [wholeHouse(), ...HOUSE_VARIANTS.map(houseOf)]) {
     for (const p of map.placements) {
       const entry = manifest.assets[p.asset];
-      if (!entry || !p.asset.startsWith("house/") || p.asset === HOME || done.has(p.slot)) continue;
+      if (!entry || !p.asset.startsWith("house/") || p.asset === HOME || p.asset.startsWith(DRESSING) || done.has(p.slot)) continue;
       done.add(p.slot);
       it(`${map.id} ${p.slot}: ${p.asset}`, async () => {
         const scene = new Scene(new NullEngine());

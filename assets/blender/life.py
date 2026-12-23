@@ -1,0 +1,140 @@
+"""Things for the walls, shelves and washing lines of a lived-in room (house/life-<room>), on top of kit.py.
+
+The room's frame is the map's: metres from the corner with the smallest x and z, y up from the floor.
+`with wall(m, "n", at):` turns to a wall: x runs along it to the viewer's left, y is up, z comes out of it.
+Rules for places: "Things nobody can touch" in assets/HOUSE.md.
+"""
+import math
+import os
+import sys
+
+import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import kit  # noqa: E402
+from joinery import rings  # noqa: E402
+
+PI, TAU = math.pi, 2 * math.pi
+kit.MATERIALS["prints"] = {"size": [1, 1], "color": [1, 1, 1], "metallic": 0, "roughness": 0.9}
+WOOD, DARK, CREAM = 0xB07A48, 0x6E4527, 0xF6EFDD
+
+
+def wall(m, side, along, y, off=0.0, roll=0.0, face=0.0):
+    """The wall on the side s, n, w or e of the room (its face at z or x = `face`), at `along` metres and height y."""
+    yaw = {"s": 0, "n": PI, "w": PI / 2, "e": -PI / 2}[side]
+    out = {"s": (0, 1), "n": (0, -1), "w": (1, 0), "e": (-1, 0)}[side]
+    p = (along, y, face + out[1] * off) if side in "sn" else (face + out[0] * off, y, along)
+    return m.at(p, yaw=yaw, roll=roll)
+
+
+def picture(m, page, w, h, z=0.0, curl=0.0, tint=None):
+    """A page of the sheet, w x h around the origin, facing +z. curl lifts its lower edge."""
+    u0, v0, u1, v1 = page.uv
+    n = 1 if m.low or not curl else 4
+    t = np.linspace(0, 1, n + 1)
+    P = np.array([[[x, h / 2 - h * k, z + curl * k**3] for x in (w / 2, -w / 2)] for k in t])  # +x is on the viewer's left
+    uv = np.array([[(u, v0 + (v1 - v0) * k) for u in (u0, u1)] for k in t])
+    m.grid("prints", P, (0, 0, 1), uv, tint, None, shift=False)
+
+
+def frame(m, page, w, h, tint=WOOD, bar=0.03, deep=0.026, key="paint"):
+    """A framed picture, w x h over all, its back on the wall."""
+    prof = [(0, 0), (0, deep), (bar, deep * 0.4)] if m.low else [(0, 0), (0, deep * 0.8), (bar * 0.18, deep), (bar * 0.55, deep * 0.92), (bar * 0.7, deep * 0.55), (bar, deep * 0.4)]
+    rings(m, key, -w / 2, w / 2, -h / 2, h / 2, prof, tint, fill=False)
+    picture(m, page, w - 2 * bar, h - 2 * bar, deep * 0.4)
+
+
+def oval(m, page, w, h, tint=WOOD, bar=0.022, deep=0.024, key="paint", sides=28):
+    """A picture in a round or oval frame."""
+    n = 9 if m.low else sides
+    a = np.linspace(0, TAU, n, endpoint=False)
+    c = np.stack([np.cos(a), np.sin(a)], -1)
+    u0, v0, u1, v1 = page.uv
+    rim = c * [w / 2 - bar * 0.6, h / 2 - bar * 0.6]
+    P = np.concatenate([[[0, 0, deep * 0.4]], np.concatenate([rim, np.full((n, 1), deep * 0.4)], 1)])
+    uv = np.concatenate([[[0.5, 0.5]], np.stack([0.5 - c[:, 0] / 2, 0.5 - c[:, 1] / 2], -1)]) * [u1 - u0, v1 - v0] + [u0, v0]
+    m.add("prints", P, [(0, i + 1, (i + 1) % n + 1) for i in range(n)], uv, (0, 0, 1), None, (0, 0, 1), shift=False)
+    path = np.concatenate([c * [w / 2 - bar / 2, h / 2 - bar / 2], np.full((n, 1), deep / 2)], 1)
+    m.tube(key, path, bar / 2, 8, (0, 0, 1), tint, closed=True, arc=TAU * 0.75)
+
+
+def tape(m, x, y, z, roll=0.0, tint=0xE9DFC0, w=0.05, h=0.018):
+    with m.at((x, y, z), roll=roll):
+        m.box("paint", (0, 0, 0.0005), (w, h, 0.001), 0, 0, tint, "-z")
+
+
+def cloth(m, key, columns, tint, z=0.0, folds=3.0, depth=0.012, rows=7, both=True, bands=(), seed=0, flare=0.0, fine=5):
+    """Hanging cloth facing +z. columns: [(x, top, bottom), ...] from one side to the other, twice the same x
+    for a step. bands: [(from, to, tint)] shares of the height, over the whole width. Its folds open downwards."""
+    r = np.random.default_rng(seed)
+    c = np.asarray(columns, float)
+    n = 1 if m.low else fine
+    runs, start = [], 0
+    for i in range(1, len(c)):
+        if abs(c[i, 0] - c[i - 1, 0]) < 1e-9:
+            runs.append(c[start:i])
+            start = i
+    runs.append(c[start:])
+    x0, x1 = c[0, 0], c[-1, 0]
+    ph = r.uniform(0, TAU, 3)
+
+    def wave(x, k):
+        t = (x - x0) / (x1 - x0) * folds * TAU
+        return depth * (0.25 + 0.75 * k) * (0.7 * np.sin(t + ph[0]) + 0.3 * np.sin(1.7 * t + ph[1]))
+
+    edges = sorted({0.0, 1.0, *[b for band in bands for b in band[:2]]})
+    for run in runs:
+        if len(run) < 2:
+            continue
+        xs = np.unique(np.concatenate([np.linspace(a, b, n + 1) for a, b in zip(run[:-1, 0], run[1:, 0])])) if run[-1, 0] > run[0, 0] else None
+        top, low = np.interp(xs, run[:, 0], run[:, 1]), np.interp(xs, run[:, 0], run[:, 2])
+        for e0, e1 in zip(edges, edges[1:]):
+            colour = next((b[2] for b in bands if b[0] <= e0 + 1e-6 and b[1] >= e1 - 1e-6), tint)
+            k = np.linspace(e0, e1, max(2, (2 if m.low else 1 + math.ceil(rows * (e1 - e0)))))[:, None]
+            Y = top * (1 - k) + low * k
+            Z = z + wave(xs[None], k) + flare * k
+            P = np.stack([np.repeat(xs[None], len(k), 0), Y, Z], -1)
+            uv = np.stack([P[..., 1], P[..., 0]], -1)
+            m.grid(key, P, (0, 0, 1), uv, colour, None, False)
+            if both:
+                m.grid(key, P - [0, 0, 0.0025], (0, 0, -1), uv, colour, None, False)
+
+
+def peg(m, x, y, z=0.0, tint=0xD9A55E):
+    m.box("paint", (x, y, z), (0.012, 0.05, 0.018), 0, 1, tint, "-y" if m.low else "")
+
+
+def line(m, a, b, sag=0.05, r=0.0035, tint=0xEFE6D2, n=12):
+    """A cord between two points; returns the height of the cord at a share of the way."""
+    a, b = np.asarray(a, float), np.asarray(b, float)
+    t = np.linspace(0, 1, 4 if m.low else n + 1)
+    drop = lambda s: 4 * sag * s * (1 - s)
+    P = a + (b - a) * t[:, None]
+    P[:, 1] -= drop(t)
+    m.tube("linen", P, r, 5, (0, 1, 0), tint)
+    return lambda s: float(a[1] + (b[1] - a[1]) * s - drop(s))
+
+
+def folded(m, x, y, z, w, d, sheets, key="linen", seed=0):
+    """A stack of folded linen from y up: sheets [(height, tint), ...]. Returns the height it reaches."""
+    r = np.random.default_rng(seed)
+    for h, tint in sheets:
+        dx, dz = r.uniform(-0.008, 0.008, 2)
+        a = np.linspace(-PI / 2, PI / 2, 3 if m.low else 6)
+        e = h / 2
+        # The fold faces the room: a half round along the front.
+        front = np.stack([np.full(len(a), 0.0), y + e + np.sin(a) * e, z + d / 2 - e + np.cos(a) * e + dz], -1)
+        prof = np.concatenate([[[0, y, z - d / 2]], front, [[0, y + h, z - d / 2]]])
+        P = np.stack([prof + [x + dx - w / 2, 0, 0], prof + [x + dx + w / 2, 0, 0]], 1)
+        c = np.array([x, y + e, z - d * 0.2])
+        m.grid(key, P, P - c, None, tint, None)
+        for s in (-1, 1):
+            edge = prof + [x + dx + s * w / 2, 0, 0]
+            k = len(edge)
+            m.add(key, edge, [tuple(range(k))[i:i + 1] + (i + 1, k - 1) for i in range(k - 2)], edge[:, [2, 1]], (s, 0, 0), tint, (s, 0, 0))
+        y += h + 0.0005
+    return y
+
+
+def export(room, model, sheet, reach=0.1, **more):
+    kit.export("life/life-" + room, {"life-" + room: model}, reach=reach, prints={"prints": sheet.webp()}, **more)

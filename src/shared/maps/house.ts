@@ -9,6 +9,7 @@
 //
 // x runs east, z north, as in the flat; the flat's rooms keep their place and most of their
 // furniture. Links between waypoints are generated (house-links.ts): `npm run house:links`.
+import { dressing } from "./house-dressing";
 import { tableBoxes, type LocalBox } from "./build";
 import type { Box, Vec3 } from "../geom";
 import { door, hole, HOUSE, HouseBuilder, raised, sheet, shelves, lowShelves, shelvesBacked, SLAB, steps, STOREY, treads, tube, WALL_T, type Opening, type Rect } from "./house-kit";
@@ -895,6 +896,7 @@ export function houseOf(v: Pick<HouseVariant, "id" | "rooms" | "cat" | "holes">)
     seekingMs: (players) => HOUSE_SEEKING_MS[houseSizeFor(players)],
   };
   map.placements.push(...v.holes.map((r) => mouseHome(HOUSE_HOLES.find((h) => h.room === r)!, m.boxes)));
+  map.placements.push(...dressing(rooms));
   // Cheese lies only where the way home is long enough to be a risk and short enough to be worth it.
   map.cheeseSpots = here(HOUSE_CHEESE).filter((c) => {
     const d = cheeseRoute(map, c);

@@ -299,11 +299,12 @@ def _occlusion(P, N, F, reach, ground, darkest, rays=48):
     return 1 - (1 - darkest) * np.clip(out[inv.ravel()] * 1.35, 0, 1)
 
 
-def export(name, parts, reach=0.28, ground=True, darkest=0.32, out=None, glow=None):
+def export(name, parts, reach=0.28, ground=True, darkest=0.32, out=None, glow=None, prints=None):
     """Write public/assets/<name>.glb. parts: {"seat": function(low) -> Mesh, or (lod0, lod1)}.
 
     glow: {key: {"image": WebP bytes, "strength": 2.0}}, light sources of the model's own. Name them in
-    MATERIALS first, with a tile size and a colour.
+    MATERIALS first, with a tile size and a colour. prints: {key: WebP bytes}, a sheet of pictures of the
+    model's own (prints.py), named the same way.
     """
     path = out or os.path.join(ASSETS, name + ".glb")
     blob, views, acc, meshes, keys = bytearray(), [], [], [], []
@@ -385,11 +386,18 @@ def export(name, parts, reach=0.28, ground=True, darkest=0.32, out=None, glow=No
             materials.append({"name": k, "pbrMetallicRoughness": look, "emissiveFactor": [1, 1, 1],
                               "emissiveTexture": {"index": len(images) - 1},
                               "extensions": {"KHR_materials_emissive_strength": {"emissiveStrength": glow[k]["strength"]}}})
+        elif k in (prints or {}):
+            while len(blob) % 4:
+                blob.append(0)
+            views.append({"buffer": 0, "byteOffset": len(blob), "byteLength": len(prints[k])})
+            blob.extend(prints[k])
+            images.append({"mimeType": "image/webp", "bufferView": len(views) - 1})
+            materials.append({"name": k, "pbrMetallicRoughness": {**look, "baseColorFactor": [1, 1, 1, 1], "baseColorTexture": {"index": len(images) - 1}}})
         else:
             materials.append({"name": "nooks/" + k, "pbrMetallicRoughness": look})
     own = {}
     if images:
-        extensions += ["EXT_texture_webp", "KHR_materials_emissive_strength"]
+        extensions += ["EXT_texture_webp"] + (["KHR_materials_emissive_strength"] if glow else [])
         own = {"images": images, "textures": [{"extensions": {"EXT_texture_webp": {"source": i}}} for i in range(len(images))]}
     while len(blob) % 4:
         blob.append(0)
