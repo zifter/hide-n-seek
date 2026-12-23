@@ -17,6 +17,7 @@ export default defineConfig(({ command }) => ({
   // shop before they are in the live game (src/shared/lights-switch.ts, economy-switch.ts).
   define: {
     __DEV_MAP__: JSON.stringify(command === "serve" ? (process.env.DEV_MAP ?? devVars.DEV_MAP ?? "") : ""),
+    __DEV_PRANKS__: JSON.stringify(command === "serve" ? (process.env.DEV_PRANKS ?? devVars.DEV_PRANKS ?? "") : ""),
     __DEV_LIGHT__: JSON.stringify(command === "serve" ? (process.env.DEV_LIGHT ?? devVars.DEV_LIGHT ?? "") : ""),
     __DEV_SHOP__: JSON.stringify(command === "serve" ? (process.env.DEV_SHOP ?? devVars.DEV_SHOP ?? "") : ""),
   },

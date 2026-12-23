@@ -70,8 +70,9 @@ export class RoundItems {
     return h && h.until > now ? h.until : null;
   }
 
-  get held(): ItemsView["held"] {
-    return this.view.held;
+  /** The mice in a trap now, as far as I am told: a hold ends by the clock, also without a word from the server. */
+  held(now: number): ItemsView["held"] {
+    return this.view.held.filter((h) => h.until > now);
   }
 
   /** My own mouse is at `pos` now. True while a trap holds it: from the step onto it, not from the answer. */

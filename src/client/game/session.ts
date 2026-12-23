@@ -1230,7 +1230,7 @@ export class GameSession {
     this.ctx.world.cheese.update(items, performance.now());
     const { engine, camera } = this.ctx.stage;
     const scale = engine.getHardwareScalingLevel();
-    this.marks.update(this.myRole() === "seeker" ? this.trapMarks(shown) : this.cheeseMarks(), camera, engine.getRenderWidth() * scale, engine.getRenderHeight() * scale);
+    this.marks.update(this.myRole() === "seeker" ? this.trapMarks(shown, this.clock.now()) : this.cheeseMarks(), camera, engine.getRenderWidth() * scale, engine.getRenderHeight() * scale);
     return items;
   }
 
@@ -1261,10 +1261,10 @@ export class GameSession {
   }
 
   /** Over every mouse in a trap that the cat may know of. */
-  private trapMarks(shown: number): Mark[] {
+  private trapMarks(shown: number, now: number): Mark[] {
     const at = this.local?.body.pos;
     if (!at) return [];
-    return this.items.held.flatMap(({ id }): Mark[] => {
+    return this.items.held(now).flatMap(({ id }): Mark[] => {
       const p = this.remotes.get(id)?.track.at(shown)?.pos;
       return p ? [{ id: `held-${id}`, kind: "trap", at: [p[0], p[1] + 0.65, p[2]], distance: Math.hypot(p[0] - at[0], p[1] - at[1], p[2] - at[2]), keep: true }] : [];
     });

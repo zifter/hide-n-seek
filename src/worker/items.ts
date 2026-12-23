@@ -14,9 +14,11 @@ export interface Items {
   poppers: Popper[];
   /** Where the last popper showed the cat mice, and when, for a bot cat. */
   shown?: { at: number; pos: Vec3[] };
+  /** Traps that held a mouse: a restricted spectator still sees them, or their end would tell it where a mouse is. */
+  sprung: Trap[];
 }
 
-export const newItems = (): Items => ({ count: 0, traps: [], poppers: [] });
+export const newItems = (): Items => ({ count: 0, traps: [], poppers: [], sprung: [] });
 
 /** How many of an item the cat still has this round. */
 export const left = (p: Player, item: UsableItem): number => p.items.filter((b) => b.item === item).length;
@@ -64,8 +66,18 @@ export function stepOnTrap(e: RoomEngine, p: Player, from: Vec3, now: number): I
   const at: Vec3 = [hit.at[0], y, hit.at[2]];
   if (!bodyBlocked(e.map.boxes, at, BODY.mouse)) p.pos = at;
   p.heldUntil = now + ECONOMY.trapHoldMs;
-  items.traps = items.traps.filter((t) => t !== hit.t && !crossesTrap(p.pos, p.pos, t.pos));
+  const gone = items.traps.filter((t) => t === hit.t || crossesTrap(p.pos, p.pos, t.pos));
+  items.traps = items.traps.filter((t) => !gone.includes(t));
+  items.sprung.push(...gone);
   return { kind: "snapped", id: hit.t.id, pos: hit.t.pos, at: now, ids: [p.id] };
+}
+
+/** A ghost has made a trap snap at nothing. */
+export function disarm(e: RoomEngine, id: string, now: number): ItemEvent {
+  const items = e.state.items!;
+  const { pos } = items.traps.find((t) => t.id === id)!;
+  items.traps = items.traps.filter((t) => t.id !== id);
+  return { kind: "disarmed", id, pos, at: now };
 }
 
 /** The mice a popper shows the cat when it goes off: through walls, but not where the dark hides them. */
@@ -78,10 +90,14 @@ export function popped(e: RoomEngine, popper: Popper, at: number): ItemEvent {
   return { kind: "popped", id: popper.id, pos: popper.to, at, ids: near.map((h) => h.id) };
 }
 
+/** Somebody who watches and may not see mice. */
+const restricted = (viewer: Player): boolean => viewer.role === "spectator" || viewer.role === "none";
+
 /** The items as `viewer` may know them now. */
 export function itemsFor(e: RoomEngine, viewer: Player, now: number): ItemsView {
-  const { traps, poppers } = e.state.items ?? newItems();
+  const { traps, poppers, sprung } = e.state.items ?? newItems();
   const cat = viewer.role === "seeker";
+  if (restricted(viewer)) return { traps: [...traps, ...sprung].sort((a, b) => a.id.localeCompare(b.id)), poppers, held: [] };
   return {
     traps: cat ? traps.filter((t) => !e.tooDark(viewer, t.pos)) : traps,
     poppers,
@@ -92,7 +108,7 @@ export function itemsFor(e: RoomEngine, viewer: Player, now: number): ItemsView 
 /** What `viewer` may hear of an event: names go to the cat only, and nothing of a trap that goes off where it cannot see. */
 export function eventFor(e: RoomEngine, viewer: Player, event: ItemEvent): ItemEvent | null {
   const { ids, ...bare } = event;
-  if (viewer.role !== "seeker") return bare.kind === "snapped" && (viewer.role === "spectator" || viewer.role === "none") ? null : bare;
+  if (viewer.role !== "seeker") return bare.kind === "snapped" && restricted(viewer) ? null : bare;
   if (bare.kind === "disarmed") return e.tooDark(viewer, bare.pos) ? null : bare;
   if (bare.kind !== "snapped") return bare.kind === "popped" ? event : bare;
   const hidden = e.tooDark(viewer, bare.pos) || ids?.some((id) => e.hiddenFromCat(viewer, e.player(id)!));

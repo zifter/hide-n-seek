@@ -200,7 +200,7 @@ interface Watched {
   clearUntil: number;
   /** Which way it faced, and where and how it was last seen. */
   yaw: number;
-  last: { pos: Vec3; yaw: number };
+  last: { pos: Vec3; yaw: number; lying?: boolean };
   /** Left because the net cannot get there: hopping on does not bring the cat back early. */
   barred: boolean;
 }
@@ -271,6 +271,8 @@ export class SeekerBrain implements Brain {
   private shownAt = -Infinity;
   /** It has heard the fuse box. */
   private fuseHeard = false;
+  /** The last time it saw the lamps go down. */
+  private dimmed = -1;
   private readonly sway: number;
 
   constructor(
@@ -312,6 +314,10 @@ export class SeekerBrain implements Brain {
     if (this.knock && !this.knock.went && p.now >= this.knock.from && p.now >= this.calmUntil) {
       this.knock.went = true;
       if (!this.chase) this.lastSeen = { pos: this.knock.pos, at: p.now };
+    }
+    if (p.dim && p.dim.id !== this.dimmed) {
+      this.dimmed = p.dim.id;
+      this.haunted(p, p.dim.pos);
     }
     this.watchCheese(p, body.pos);
     const next = this.switchOn(p, body, work) ?? this.search(p, body, work);
@@ -537,6 +543,11 @@ export class SeekerBrain implements Brain {
     return this.stall.ms > BOT_TUNING.stallMs;
   }
 
+  /** Something was moved by nobody: a ghost has been there. It may go to look around, unless it is after a mouse. */
+  private haunted(p: Percept, pos: Vec3): void {
+    if (!this.chase && !this.lastSeen && p.now >= this.calmUntil && this.random() < BOT_TUNING.prankNotice) this.lastSeen = { pos, at: p.now };
+  }
+
   /** Follows the objects in view and returns the nearest one worth a swing. */
   private watchObjects(p: Percept, from: Vec3): Target | undefined {
     const lvl = levelOf(p);
@@ -555,7 +566,13 @@ export class SeekerBrain implements Brain {
         this.objects.set(o.track, (w = { pos: o.pos, wobble: null, suspect: false, clearUntil: 0, yaw: o.yaw, last: o, barred: false }));
         w.suspect = !!gone && Math.hypot(o.pos[0] - gone[0], o.pos[1] - gone[1], o.pos[2] - gone[2]) < 0.4;
       }
+      const fell = o.lying && !w.last.lying;
       w.last = o;
+      if (o.lying) {
+        if (fell) this.haunted(p, o.pos);
+        w.suspect = false;
+        continue;
+      }
       const moved = Math.hypot(o.pos[0] - w.pos[0], o.pos[1] - w.pos[1], o.pos[2] - w.pos[2]) > 0.05 || Math.abs(angleDiff(o.yaw, w.yaw)) > BOT_TUNING.turnedBy;
       if (p.now < w.clearUntil && (!moved || w.barred)) continue;
       if (moved) w.suspect = true;

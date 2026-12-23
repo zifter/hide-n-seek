@@ -330,12 +330,15 @@ export class TouchInput implements InputSource {
     f.x = e.clientX;
     f.y = e.clientY;
     if (f.kind === "joy") this.drawKnob(f);
-    if (f.act === "item" && !f.swiped) {
-      const [dx, dy] = [f.x - f.x0, f.y - f.y0];
-      if (Math.hypot(dx, dy) < SWIPE_PX) return;
-      f.swiped = true;
-      this.cycle += (Math.abs(dx) > Math.abs(dy) ? dx : dy) > 0 ? 1 : -1;
-    }
+    if (f.act === "item") this.swipe(f);
+  }
+
+  /** A finger that has slid far enough on the item button chooses another one, once. */
+  private swipe(f: Finger): void {
+    const [dx, dy] = [f.x - f.x0, f.y - f.y0];
+    if (f.swiped || Math.hypot(dx, dy) < SWIPE_PX) return;
+    f.swiped = true;
+    this.cycle += (Math.abs(dx) > Math.abs(dy) ? dx : dy) > 0 ? 1 : -1;
   }
 
   private up(e: PointerEvent): void {
@@ -343,7 +346,12 @@ export class TouchInput implements InputSource {
     if (!f) return;
     this.fingers.delete(e.pointerId);
     if (f.kind === "button" && f.act) this.buttons.get(f.act)?.classList.remove("pressed");
-    if (f.act === "item" && !f.swiped) this.tap("item");
+    if (f.act === "item") {
+      // A quick one is told apart by where it ends: the last stretch comes with the release only.
+      if (e.type === "pointerup") [f.x, f.y] = [e.clientX, e.clientY];
+      this.swipe(f);
+      if (!f.swiped) this.tap("item");
+    }
     if (f.kind === "joy") this.releaseJoy();
   }
 
