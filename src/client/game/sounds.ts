@@ -9,12 +9,12 @@ import type { Phase, Role } from "../../shared/protocol";
 import type { Cue, CueAt } from "../ui/feedback";
 
 /** How far a sound carries, m. A light cord is heard in the whole house (spec lights-out). */
-const RANGE = { stepMouse: 4, stepCat: 8, jump: HOP_SOUND.jump, land: HOP_SOUND.land, thud: HOP_SOUND.land, swing: 10, squeak: 12, catch: 12, poof: 10, mask: 5, cord: 32, fuse: 60, snap: 14, set: 6, toss: 8, netShot: 18, netHit: 16, pop: 18, echo: 40, echoPass: 8, echoFound: 30 } as const;
+const RANGE = { stepMouse: 4, stepCat: 8, jump: HOP_SOUND.jump, land: HOP_SOUND.land, thud: HOP_SOUND.land, swing: 10, squeak: 12, catch: 12, poof: 10, mask: 5, cord: 32, fuse: 60, creak: 60, cageOpen: 60, cageShut: 14, snap: 14, set: 6, toss: 8, netShot: 18, netHit: 16, pop: 18, echo: 40, echoPass: 8, echoFound: 30 } as const;
 export type WorldCue = keyof typeof RANGE;
 /** Loudness left when something solid is between the sound and the ear. */
 const MUFFLED = 0.4;
-/** The echo goes through walls, and so does its sound. */
-const THROUGH: ReadonlySet<WorldCue> = new Set(["echo", "echoPass", "echoFound"]);
+/** The echo goes through walls, and so does its sound; the whole house hears the cage creak. */
+const THROUGH: ReadonlySet<WorldCue> = new Set(["echo", "echoPass", "echoFound", "creak", "cageOpen"]);
 /** Ground covered by one step, m. */
 const STRIDE = { mouse: 0.5, cat: 0.85 } as const;
 /** Slower than this a body is only shuffling, m/s. */

@@ -189,6 +189,8 @@ export const CAGE = {
   safeMs: 2_000,
   /** A mouse may leave the cage as a ghost this long after it came in. */
   ghostAfterMs: 30_000,
+  /** The control is held for this long to become a ghost: there is no way back, ms. */
+  ghostHoldMs: 800,
   /** How far from its side a mouse can stand to open it, m, and in height. */
   range: 0.6,
   rangeUp: 0.5,

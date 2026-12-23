@@ -43,6 +43,15 @@ export const CAGE_SITES: Readonly<Record<string, CageSite>> = {
   ),
 };
 
+const walls = new WeakMap<MapDef, readonly MapBox[]>();
+/** The boxes for the camera of a mouse outside the cage: it does not go in through the bars. */
+export function cameraBoxes(map: MapDef): readonly MapBox[] {
+  if (!map.cage) return map.boxes;
+  let w = walls.get(map);
+  if (!w) walls.set(map, (w = map.boxes.map(({ bars: _, ...b }) => b)));
+  return w;
+}
+
 /** Its slot among the boxes of a map. */
 export const CAGE_SLOT = "cage";
 
@@ -101,9 +110,11 @@ export function atCage(map: Pick<MapDef, "boxes" | "cage">, pos: Vec3): boolean 
   return !segmentBlocked([pos[0], y, pos[2]], [site.pos[0], y, site.pos[2]], map.boxes);
 }
 
+/** So far ahead there should be nothing in the way of a mouse that comes out, m. */
+const CLEAR = 1.5;
 const outs = new WeakMap<MapDef, { pos: Vec3; yaw: number }[]>();
 
-/** Places beside the cage where a mouse fits, the ones in front of the door first: where freed mice stand. */
+/** Places beside the cage where a mouse fits, the ones in front of the door and with room ahead first: where freed mice stand. */
 export function cageExits(map: MapDef): readonly { pos: Vec3; yaw: number }[] {
   let list = outs.get(map);
   if (list || !map.cage) return list ?? [];
@@ -119,6 +130,13 @@ export function cageExits(map: MapDef): readonly { pos: Vec3; yaw: number }[] {
     const floor = supportBelow(map.boxes, pos[0], pos[2], BODY.mouse.radius, site.pos[1] + 0.05) ?? map.bounds.min[1];
     if (Math.abs(floor - site.pos[1]) < 0.02 && !bodyBlocked(map.boxes, pos, BODY.mouse) && atCage(map, pos)) list.push({ pos, yaw });
   }
+  // Whoever comes out looks ahead: first the places from where that is not at a wall.
+  const open = (p: { pos: Vec3; yaw: number }) => {
+    const [fx, fz] = forward(p.yaw);
+    const y = p.pos[1] + BODY.mouse.height;
+    return !segmentBlocked([p.pos[0], y, p.pos[2]], [p.pos[0] + fx * CLEAR, y, p.pos[2] + fz * CLEAR], map.boxes);
+  };
+  list = [...list.filter(open), ...list.filter((p) => !open(p))];
   outs.set(map, list);
   return list;
 }

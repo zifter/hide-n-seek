@@ -8,6 +8,7 @@ import { FLAT } from "../../src/shared/maps/flat";
 import type { ClientMsg, ServerMsg } from "../../src/shared/protocol";
 import { loadCharacter } from "../../src/client/scene/characters";
 import { GameSession, type SessionContext } from "../../src/client/game/session";
+import { createCageModel } from "../../src/client/scene/cage";
 import { createCheeseModels } from "../../src/client/scene/cheese";
 import { createPropModels } from "../../src/client/scene/disguise";
 import { createItemModels } from "../../src/client/scene/item-models";
@@ -60,7 +61,7 @@ export function startSession(over: Partial<SessionContext> = {}): Harness {
   const nothing: object = new Proxy({}, { get: () => () => undefined });
   const ctx: SessionContext = {
     stage: { scene, camera, engine: scene.getEngine() } as unknown as SessionContext["stage"],
-    world: { map: FLAT, lighting: nothing, props: createPropModels(scene, FLAT, { assets: {} }), cheese: createCheeseModels(scene, { assets: {} }), pranks: createPrankView(() => FLAT, () => undefined, () => undefined), items: createItemModels(scene, { assets: {} }), netGun: createNetGunView(scene, { assets: {} }, null as never, { time: 0, on: true, light: false }), echo: createEchoView(scene, () => undefined), evening: createEveningView(() => {}, { preload: async () => {}, setMap() {}, pull() {}, setFuse() {}, look() {}, dispose() {} }) } as unknown as SessionContext["world"],
+    world: { map: FLAT, lighting: nothing, props: createPropModels(scene, FLAT, { assets: {} }), cheese: createCheeseModels(scene, { assets: {} }), pranks: createPrankView(() => FLAT, () => undefined, () => undefined), items: createItemModels(scene, { assets: {} }), cage: createCageModel(scene, { assets: {} }, null as never, { time: 0, on: true, light: false }), netGun: createNetGunView(scene, { assets: {} }, null as never, { time: 0, on: true, light: false }), echo: createEchoView(scene, () => undefined), evening: createEveningView(() => {}, { preload: async () => {}, setMap() {}, pull() {}, setFuse() {}, look() {}, dispose() {} }) } as unknown as SessionContext["world"],
     loadMap: () => Promise.resolve(true),
     showMap: () => true,
     root,

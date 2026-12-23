@@ -1,6 +1,6 @@
 // The cage in a round (OpenSpec cage-rescue): who goes into it, who opens it and who comes out. The engine calls this and
 // sends what changed. A mouse in it has the role "caged": it is caught, but a friend can bring it back into play once.
-import { CAGE, SCORE } from "../shared/constants";
+import { BODY, CAGE, SCORE } from "../shared/constants";
 import { atCage, cageExits, CAGE_SEATS, seatAt, type CageView } from "../shared/cage";
 import { stillAt } from "../shared/cheese";
 import type { Vec3 } from "../shared/geom";
@@ -74,7 +74,10 @@ export const stillOpens = (e: RoomEngine, p: Player, now: number): boolean => ca
 /** The cage is open: everybody in it stands beside it and cannot be caught for a moment. */
 export function setFree(e: RoomEngine, by: Player, now: number): Player[] {
   const free = inCage(e).sort((a, b) => a.caged!.seat - b.caged!.seat);
-  const exits = cageExits(e.map);
+  const all = cageExits(e.map);
+  // Not on top of whoever opened it, where there is another place.
+  const apart = all.filter((x) => Math.hypot(x.pos[0] - by.pos[0], x.pos[2] - by.pos[2]) > 2 * BODY.mouse.radius);
+  const exits = [...apart, ...all.filter((x) => !apart.includes(x))];
   by.rescues = (by.rescues ?? 0) + 1;
   free.forEach((p, i) => {
     p.role = "hider";

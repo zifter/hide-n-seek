@@ -1,10 +1,11 @@
 // The controls of a role on this device: the role reveal and the rules in pause show the same ones.
+import { cageOn } from "../../shared/cage-switch";
 import { echoOn } from "../../shared/echo-switch";
 import { h } from "./dom";
 import { t, type MessageKey } from "./i18n";
 import { icon, type IconName } from "./icons";
 
-export type ControlRole = "seeker" | "hider" | "ghost";
+export type ControlRole = "seeker" | "hider" | "caged" | "ghost";
 
 interface Control {
   /** Key caps on desktop: a literal or a message key. */
@@ -21,9 +22,12 @@ const JUMP: Control = { key: "key.space", icon: "jump", label: "rules.jump" };
 
 const ECHO: Control = { key: "R", icon: "echo", label: "rules.echo" };
 
+const RESCUE: Control = { key: "E", icon: "rescue", label: "rules.cage" };
+
 const CONTROLS: Record<ControlRole, Control[]> = {
   seeker: [MOVE, LOOK, { key: "key.lmb", icon: "net", label: "rules.net" }, ...(echoOn() ? [ECHO] : []), JUMP],
-  hider: [MOVE, LOOK, JUMP, { key: "Q", icon: "mask", label: "reveal.maskKey" }, { key: "E", icon: "cheese", label: "reveal.cheeseKey" }],
+  hider: [MOVE, LOOK, JUMP, { key: "Q", icon: "mask", label: "reveal.maskKey" }, { key: "E", icon: "cheese", label: "reveal.cheeseKey" }, ...(cageOn() ? [RESCUE] : [])],
+  caged: [LOOK, { key: "E", icon: "ghost", label: "rules.toGhost" }],
   ghost: [{ ...MOVE, label: "rules.fly" }, LOOK, { key: "key.space", icon: "up", label: "rules.up" }, { key: "Shift", icon: "down", label: "rules.down" }, { key: "E", icon: "prank", label: "rules.prank" }],
 };
 

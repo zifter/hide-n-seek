@@ -9,7 +9,7 @@ import { icon } from "../icons";
 
 export interface Mark {
   id: string;
-  kind: "cheese" | "hole" | "trap" | "tangled" | "echo";
+  kind: "cheese" | "hole" | "trap" | "tangled" | "echo" | "cage";
   at: Vec3;
   /** From the player, m. */
   distance: number;

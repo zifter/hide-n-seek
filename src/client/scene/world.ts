@@ -4,6 +4,7 @@ import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import type { Light } from "../../shared/lights";
 import type { MapDef, RoomId } from "../../shared/maps/types";
 import { type AmbientShade, createAmbientShade, mapLight, NO_LIGHT, type MapLight } from "./ambient-shade";
+import { createCageModel, type CageModel } from "./cage";
 import { createCheeseModels, type CheeseModels } from "./cheese";
 import { createPropModels, type PropModels } from "./disguise";
 import { createItemModels, type ItemModels } from "./item-models";
@@ -36,6 +37,8 @@ export interface World {
   /** Mousetraps and poppers; their models are only fetched for a room with coins. */
   items: ItemModels;
   /** The cat's net gun and its nets. */
+  /** The cage for caught mice. */
+  cage: CageModel;
   netGun: NetGunView;
   /** Dark rooms and what else an evening round has. */
   evening: EveningView;
@@ -84,6 +87,7 @@ export async function createWorld(stage: Stage, map: MapDef, quality: Quality, f
   const props = createPropModels(stage.scene, map, manifest, shared);
   const cheese = createCheeseModels(stage.scene, manifest);
   const items = createItemModels(stage.scene, manifest, shared, motion);
+  const cage = createCageModel(stage.scene, manifest, shared, motion);
   const netGun = createNetGunView(stage.scene, manifest, shared, motion);
   const switches = createSwitches(stage.scene, manifest, shared, motion);
   const pranks = createPrankView(() => shown, (slot, t) => view.pose(slot, t), (rooms) => void (down = rooms));
@@ -158,6 +162,7 @@ export async function createWorld(stage: Stage, map: MapDef, quality: Quality, f
     props,
     cheese,
     items,
+    cage,
     netGun,
     evening,
     pranks,
@@ -179,6 +184,7 @@ export async function createWorld(stage: Stage, map: MapDef, quality: Quality, f
       echo.dispose();
       evening.dispose();
       items.dispose();
+      cage.dispose();
       netGun.dispose();
       props.dispose();
       view.dispose();

@@ -16,6 +16,7 @@ never a player. English says the same in its own words, as briefly. Safe to stre
 | маска | mask | The disguise: «Стать: тапок», «Снять». |
 | сачок | net | |
 | капкан, хлопушка | mousetrap, popper | |
+| клетка | cage | Caught mice wait in it: «в клетке», «на воле», «спасение». |
 | эхо | echo | The cat calls it. It shows (показывает), never «scans». |
 | лавка | shop | |
 | монеты | coins | Shown with the coin icon, never ★. |

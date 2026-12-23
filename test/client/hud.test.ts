@@ -31,7 +31,7 @@ describe("HUD view", () => {
   });
   it("counts the mice left and shows the net with its cooldown while seeking", () => {
     const v = hudView({ ...base, room: room("seeking"), role: "seeker", now: 1000, nextSwingAt: 1500 });
-    expect(v.mice).toEqual({ left: 1, total: 2 });
+    expect(v.mice).toEqual({ left: 1, caged: 0, total: 2 });
     expect(v.actions[0]).toMatchObject({ id: "net", disabled: true, ring: 0.5 });
     expect(v.backstage).toBeNull();
   });
