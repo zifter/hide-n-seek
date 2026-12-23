@@ -36,7 +36,7 @@ players, 43-84% with 4 and 50-88% with 6.
 | `garden-stairs` | S | living, hall, garden, stair hall | stair hall | hall, stair hall | 5, 10-16 m | 2: 23-47%; 4: 22-49%; 6: 33-60% |
 | `pantry-stairs` | S | kitchen, hall, pantry, stair hall | stair hall | hall, stair hall | 6, 11-16 m | 2: 23-40%; 4: 17-51%; 6: 36-55% |
 | `cellar` | S | hall, stair hall, pantry, boiler, vault | vault | hall, stair hall | 6, 11-24 m | 2: 27-37%; 4: 22-46%; 6: 29-52% |
-| `balcony` | S | hall, garden, stair hall, library, landing | gallery | hall, landing | 7, 10-21 m | 2: 27-57%; 4: 22-51%; 6: 23-45% |
+| `balcony` | S | living, hall, garden, stair hall, library, landing | hall | hall, landing | 8, 10-21 m | 2-5, easy/normal/hard: 37/56/69% (see below) |
 | `chimney` | S | living, hall, garden, library, bedroom | hall | hall, garden | 6, 12-17 m | 2: 30-57%; 4: 14-39%; 6: 24-55% |
 | `bedrooms` | S | bedroom, nursery, bathroom, landing, library | landing | landing, bathroom | 4, 13-17 m | 2: 37-63%; 4: 28-53%; 6: 33-64% |
 | `gallery` | S | stair hall, landing, library, bedroom, nursery | gallery | stair hall, landing | 8, 11-18 m | 2: 30-57%; 4: 22-53%; 6: 29-51% |
@@ -45,10 +45,23 @@ players, 43-84% with 4 and 50-88% with 6.
 | `kitchen-cellar` | M | kitchen, hall, pantry, stair hall, boiler, vault | vault | hall, stair hall | 9, 11-24 m | 6: 32-46%; 8: 23-40% |
 | `garden-upper` | M | living, hall, garden, stair hall, library, landing, bedroom | gallery | hall, landing | 10, 10-21 m | 6: 28-44%; 8: 20-38% |
 | `attic-nursery` | M | attic, landing, library, bedroom, nursery | landing | landing, attic | 8, 12-18 m | 6: 28-61%; 8: 23-59% |
-| `long-chute` | M | nursery, bathroom, landing, stair hall, vault, boiler, pantry, hall | gallery | landing, vault | 8, 12-24 m | 6: 22-37%; 8: 22-35% |
+| `long-chute` | M | bathroom, landing, stair hall, vault, boiler, pantry, hall | vault | landing, stair hall | 6, 11-24 m | 6, easy/normal/hard: 40/55/65% (see below) |
 | `big-cellar` | L | living, kitchen, hall, garden, pantry, stair hall, boiler, vault | stair hall | hall, vault | 13, 10-21 m | 10: 19-44% |
 | `big-upper` | L | living, kitchen, hall, garden, stair hall, library, landing, bedroom, nursery, bathroom | gallery | hall, landing | 14, 10-21 m | 10: 22-57% |
 | `big-attic` | L | hall, garden, stair hall, library, landing, bedroom, nursery, bathroom, attic | gallery | hall, attic | 15, 10-21 m | 10: 18-40% |
+
+`balcony` and `long-chute` were changed after the bot cat got its level from the room (`cat-by-room-size`), because the
+mice did too well in them. Bot rounds with one person's mouse that hides or fetches cheese, 240 or more per level:
+
+- `balcony` had no living room: 26/39/62% caught, cheese ended 12% of the rounds. Other cat starts, holes and cheese places
+  changed nothing. The cat's way past all hiding spots was only 97 m, so the bot cat counted the map as small and stayed
+  slow, though it has two storeys. The living room makes the way 127 m: 37/56/69%, cheese 7%. With the bot's level held the
+  same, the room itself changes nothing, so it makes no odds for a person as the cat.
+- `long-chute` had the nursery, a mouse hole in the vault and the cat in the gallery: 30/47/58% caught, cheese ended 18% of
+  the rounds. Eight rooms in a row on three storeys were too many: in about half of the rounds the cat never searched one end,
+  and with a hole at each end of the row, cheese was never far from home. Without the nursery, with the hole in the stair hall
+  and the cat in the vault: 40/55/65%, cheese 10%. The vault has to stay: the laundry chute only leads down, so the boiler
+  room would have one way out.
 
 Dropped after bot rounds, because the mice were hardly ever caught: the attic with the stair hall (13-16% with a normal
 cat), the laundry chute for a small group (six rooms 0-17%, five rooms 13-27%; it stays in

@@ -173,7 +173,9 @@ describe.each(LAYOUTS)("the house, layout %s", (_name, map) => {
   it("every open room has at least two ways out for a mouse and one for the cat", () => {
     for (const room of map.rooms) {
       const inside = new Set(HOUSE_WAYPOINTS.filter((w) => w.room === room.id).map((w) => w.id));
-      const exits = (tag: BodyTag) => new Set(map.links.filter((l) => l.bodies.includes(tag) && inside.has(l.a) !== inside.has(l.b)).map((l) => (inside.has(l.a) ? l.b : l.a)));
+      // A jump or a drop leads only from a to b: the laundry chute is a way into the boiler room, not out of it.
+      const ways = (tag: BodyTag) => map.links.filter((l) => l.bodies.includes(tag)).flatMap((l) => (l.jump || l.drop ? [[l.a, l.b]] : [[l.a, l.b], [l.b, l.a]]) as [string, string][]);
+      const exits = (tag: BodyTag) => new Set(ways(tag).filter(([a, b]) => inside.has(a) && !inside.has(b)).map(([, b]) => b));
       expect(exits("mouse").size, `${room.id}, mouse`).toBeGreaterThanOrEqual(2);
       expect(exits("cat").size, `${room.id}, cat`).toBeGreaterThanOrEqual(1);
     }
