@@ -55,6 +55,8 @@ export interface Player {
   score: number;
   /** Coins (spec room-economy); 0 while the room has none. */
   wallet: number;
+  /** Coins for taking part in the last round that went into the wallet; null in a round, and for who got none. */
+  played: number | null;
   seeks: number;
   pos: Vec3;
   yaw: number;
@@ -561,6 +563,7 @@ export class RoomEngine {
       forfeited: false,
       score: 0,
       wallet: 0,
+      played: null,
       seeks: 0,
       pos: [...this.map.catSpawn.pos] as Vec3,
       yaw: 0,
@@ -1336,6 +1339,7 @@ export class RoomEngine {
       p.role = !inRound ? "spectator" : p === seeker ? "seeker" : "hider";
       p.caughtAt = null;
       p.forfeited = false;
+      p.played = null;
       p.swing = null;
       p.nextSwingAt = 0;
       p.lastMoveAt = now;
@@ -1413,7 +1417,7 @@ export class RoomEngine {
       p.score += pts;
       if (this.economy) {
         addCoins(p, pts);
-        if (earnsParticipation(p, outcome)) addCoins(p, ECONOMY.participation);
+        if (earnsParticipation(p, outcome)) p.played = addCoins(p, ECONOMY.participation);
       }
       lines.push({
         id: p.id,
@@ -1441,7 +1445,7 @@ export class RoomEngine {
     for (const p of this.players.filter((x) => x.left || x.reservedFor)) this.removePlayer(p);
     const withBots = this.bots().length > 0 && this.connectedHumans().length > 0;
     s.deadline = withBots ? now + ROUND.resultsWithBotsMs : null;
-    s.results = { round: s.round, outcome, lines, autoNextAt: s.deadline, ...(this.economy && outcome !== "cold" ? { coins: ECONOMY.participation } : {}) };
+    s.results = { round: s.round, outcome, lines, autoNextAt: s.deadline };
     this.dirty = true;
     this.sendRoom(now);
   }
@@ -1639,6 +1643,7 @@ export class RoomEngine {
       p.delivered ??= 0;
       p.cheesePts ??= 0;
       p.wallet ??= 0;
+      p.played ??= null;
       // Rooms saved before disguises, or with an object the map no longer has.
       p.mask = p.mask && propSources(map).has(p.mask.slot) ? p.mask : null;
       if (p.mask) p.mask.turn ??= 0;

@@ -57,8 +57,6 @@ export interface Results {
   lines: ResultLine[];
   /** When the next round starts by itself (rooms with bots), server ms. */
   autoNextAt: number | null;
-  /** Coins for taking part (economy.ts says who earned them); absent without coins in the room. */
-  coins?: number;
 }
 
 export interface RoomSettings {

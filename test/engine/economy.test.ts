@@ -37,7 +37,6 @@ describe("score and wallet", () => {
     expect([a.wallet, a.score]).toEqual([4 + 3 + 2, 13]);
     expect([b.wallet, b.score]).toEqual([8 + 2, 8]);
     expect([cat.wallet, cat.score]).toEqual([3 + 2, 3]);
-    expect(e.state.results!.coins).toBe(ECONOMY.participation);
   });
 
   it("a wallet holds fifteen; the score goes on", () => {
@@ -47,6 +46,25 @@ describe("score and wallet", () => {
     expect([b.wallet, b.score]).toEqual([15, 8]);
   });
 
+  it("tells each player how many of the coins for playing went in, also after a reload, and only on the results", () => {
+    const { e, cat, a, b, start } = seeking();
+    cat.wallet = 14;
+    a.wallet = 15;
+    const end = start + e.state.seekingMs;
+    e.advance(end);
+    const last = (conn: string) => sent(e, conn).filter((m) => m.t === "purse").at(-1);
+    expect(last("c1")).toMatchObject({ purse: { coins: 15, played: 1 } });
+    expect(last("c2")).toMatchObject({ purse: { coins: 15, played: 0 } });
+    expect(last("c3")).toMatchObject({ purse: { coins: 10, played: ECONOMY.participation } });
+    join(e, "c9", "Cat", 1, end + 1, { token: cat.token });
+    expect(last("c9")).toMatchObject({ purse: { coins: 15, played: 1 } });
+    const late = e.player(join(e, "c4", "Late", 4, end + 2)!)!;
+    expect(late.played).toBeNull();
+    expect(e.start(end + 3)).toBe(true);
+    expect(last("c9")).toEqual({ t: "purse", purse: { coins: 15 } });
+    expect(b.played).toBeNull();
+  });
+
   it("a late joiner and a mouse that left get no coins", () => {
     const { e, a, start } = seeking();
     const late = e.player(join(e, "c4", "Late", 4, start + 1000)!)!;
@@ -54,13 +72,14 @@ describe("score and wallet", () => {
     e.advance(start + e.state.seekingMs);
     expect(a.forfeited).toBe(true);
     expect([late.wallet, a.wallet]).toEqual([0, 0]);
+    expect([late.played, a.played]).toEqual([null, null]);
   });
 
   it("a round lost to a restart gives none", () => {
     const { e, start, opts } = seeking();
     const back = RoomEngine.restore(e.serialize(), FLAT, start + ROUND.checkpointMaxAgeMs + ROUND.hidingMs + 1, new Set(["c1", "c2", "c3"]), opts);
     expect(back.state.results).toMatchObject({ outcome: "cold" });
-    expect(back.state.results).not.toHaveProperty("coins");
+    expect(back.players.map((p) => p.played)).toEqual([null, null, null]);
     expect(back.players.map((p) => p.wallet)).toEqual([0, 0, 0]);
   });
 });
@@ -99,9 +118,7 @@ describe("the switch", () => {
     const on = seeking();
     const off = seeking(false);
     for (const { e, start } of [on, off]) e.advance(start + e.state.seekingMs);
-    const { coins, ...results } = on.e.state.results!;
-    expect(coins).toBe(2);
-    expect(off.e.state.results).toEqual(results);
+    expect(off.e.state.results).toEqual(on.e.state.results);
     expect(off.e.players.map((p) => p.wallet)).toEqual([0, 0, 0]);
     expect(purses(off.e, "c2")).toEqual([]);
   });

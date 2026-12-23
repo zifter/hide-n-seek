@@ -723,7 +723,7 @@ export class GameSession {
         lobby: () => this.send({ t: "toLobby" }),
         send: (m) => this.send(m),
         changeSettings: room.settings.solo && this.ctx.changeSolo ? () => this.ctx.changeSolo!(room, (m) => this.send(m)) : undefined,
-        coins: this.purse?.coins ?? null,
+        purse: this.purse,
         autoNextIn: () => (this.room?.results?.autoNextAt ? this.clock.secondsTo(this.room.results.autoNextAt) : null),
       });
     }

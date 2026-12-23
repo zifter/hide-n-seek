@@ -2,7 +2,7 @@
 // (my row first). With bots the next round starts by itself after a few seconds, and the host's
 // button starts it at once (owner rule).
 import { PALETTE } from "../../../shared/constants";
-import { earnsParticipation } from "../../../shared/economy";
+import type { Purse } from "../../../shared/economy";
 import type { ClientMsg, Outcome, ResultLine, RoomView } from "../../../shared/protocol";
 import { t, type MessageKey } from "../i18n";
 import { clear, colorHex, h } from "../dom";
@@ -25,7 +25,7 @@ export interface ResultsHandlers {
   /** Solo rooms: reopen the solo panel; its confirm sends the settings and the next round. */
   changeSettings?(): void;
   /** My coins; null in a room without them. */
-  coins?: number | null;
+  purse?: Purse | null;
   /** Seconds until the next round starts by itself, or null. */
   autoNextIn(): number | null;
 }
@@ -54,15 +54,14 @@ export function renderResults(root: HTMLElement, room: RoomView, selfId: string,
   const isHost = room.players.find((p) => p.id === selfId)?.host ?? false;
   // Everyone in the room with the most points, once somebody has any.
   const top = Math.max(0, ...room.players.map((p) => p.score));
-  const mine = r.lines.find((l) => l.id === selfId);
   const purse =
-    handlers.coins == null
+    !handlers.purse
       ? null
       : h(
           "div",
           { class: "results-sub" },
-          h("span", { class: "wallet", "aria-label": `${t("shop.coins")}: ${handlers.coins}` }, icon("coin"), h("span", { text: String(handlers.coins) })),
-          r.coins && mine && earnsParticipation(mine, r.outcome) ? h("span", { class: "caption coins-note", text: t("results.coins", { n: r.coins }) }) : null,
+          h("span", { class: "wallet", "aria-label": `${t("shop.coins")}: ${handlers.purse.coins}` }, icon("coin"), h("span", { text: String(handlers.purse.coins) })),
+          handlers.purse.played === undefined ? null : h("span", { class: "caption coins-note", text: handlers.purse.played ? t("results.coins", { n: handlers.purse.played }) : t("results.walletFull") }),
         );
   const lines = [...r.lines].sort((a, b) => (a.id === selfId ? -1 : b.id === selfId ? 1 : b.round - a.round));
   const board = h("ol", { class: "board" }, h("li", { class: "board-head", "aria-hidden": "true" }, h("span", {}), h("span", { text: t("lobby.players") }), h("span", { class: "status", text: "" }), h("span", { class: "pts", text: t("results.round") }), h("span", { class: "total", text: t("results.total") })));

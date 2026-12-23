@@ -106,6 +106,7 @@ export const ru: Record<MessageKey, string> = {
   "results.waitHost": "Ждём хозяина",
   "results.autoNext": "Следующий раунд через {s}",
   "results.coins": "+{n} {plural:n|монета|монеты|монет|монеты} за игру",
+  "results.walletFull": "Кошелёк полон",
 
   "pause.title": "Пауза",
   "pause.resume": "Продолжить",
