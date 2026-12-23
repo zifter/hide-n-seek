@@ -13,6 +13,8 @@ export interface Pranks {
   ready: Record<string, number>;
   /** The pranks the cat has been told of (`prankKey`). */
   told: string[];
+  /** The ghosts that have disarmed a trap: once each. */
+  disarmed?: string[];
 }
 
 /** One prank on an object: the same one may be pranked again later. */

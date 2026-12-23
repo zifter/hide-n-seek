@@ -131,9 +131,9 @@ export interface Routes {
 /**
  * Routes from one waypoint to every waypoint a body can reach, in one bounded search (Dijkstra, at
  * most `maxExpansions` nodes): one search serves many goals in a tick. `penalty` makes a waypoint
- * dearer to pass, in metres.
+ * dearer to pass, in metres; it may depend on where the way comes from.
  */
-export function routesFrom(map: MapDef, tag: BodyTag, from: string, penalty?: (at: Vec3) => number, maxExpansions = 200): Routes {
+export function routesFrom(map: MapDef, tag: BodyTag, from: string, penalty?: (at: Vec3, from: Vec3) => number, maxExpansions = 200): Routes {
   const adj = linksFor(map, tag);
   const pos = new Map(map.waypoints.map((w) => [w.id, w.pos]));
   const dist = new Map<string, number>([[from, 0]]);
@@ -148,7 +148,7 @@ export function routesFrom(map: MapDef, tag: BodyTag, from: string, penalty?: (a
     for (const { to } of adj.get(cur) ?? []) {
       const a = pos.get(cur)!;
       const b = pos.get(to)!;
-      const nd = best + Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) + (penalty?.(b) ?? 0);
+      const nd = best + Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) + (penalty?.(b, a) ?? 0);
       if (nd < (dist.get(to) ?? Infinity)) {
         dist.set(to, nd);
         prev.set(to, cur);

@@ -12,6 +12,8 @@ export interface Items {
   count: number;
   traps: Trap[];
   poppers: Popper[];
+  /** Where the last popper showed the cat mice, and when, for a bot cat. */
+  shown?: { at: number; pos: Vec3[] };
   /** Traps that held a mouse: a restricted spectator still sees them, or their end would tell it where a mouse is. */
   sprung: Trap[];
 }
@@ -70,12 +72,21 @@ export function stepOnTrap(e: RoomEngine, p: Player, from: Vec3, now: number): I
   return { kind: "snapped", id: hit.t.id, pos: hit.t.pos, at: now, ids: [p.id] };
 }
 
+/** A ghost has made a trap snap at nothing. */
+export function disarm(e: RoomEngine, id: string, now: number): ItemEvent {
+  const items = e.state.items!;
+  const { pos } = items.traps.find((t) => t.id === id)!;
+  items.traps = items.traps.filter((t) => t.id !== id);
+  return { kind: "disarmed", id, pos, at: now };
+}
+
 /** The mice a popper shows the cat when it goes off: through walls, but not where the dark hides them. */
 export function popped(e: RoomEngine, popper: Popper, at: number): ItemEvent {
   const items = e.state.items!;
   items.poppers = items.poppers.filter((x) => x !== popper);
   const cat = e.seeker();
   const near = e.hidersInPlay().filter((h) => Math.hypot(...h.pos.map((v, i) => v - popper.to[i]!)) <= ECONOMY.popperRadius && !(cat && e.hiddenFromCat(cat, h)));
+  items.shown = { at, pos: near.map((h) => [...h.pos] as Vec3) };
   return { kind: "popped", id: popper.id, pos: popper.to, at, ids: near.map((h) => h.id) };
 }
 

@@ -12,11 +12,11 @@
 ## 3. Mousetrap and popper
 - [x] 3.1 Placing, holding, throwing, popping, the dark, storeys. Verify: engine tests, every variant has places for a trap.
 - [x] 3.2 Controls on keyboard, mouse and touch, models, sounds, marks. Verify: client tests, pictures.
-- [ ] 3.3 A ghost's prank can snap a trap, once per ghost and round. Verify: engine test.
+- [x] 3.3 A ghost's prank can snap a trap, once per ghost and round. Verify: engine test.
 
 ## 4. Bots
-- [ ] 4.1 Bots buy and use items by the same rules. Verify: bot tests.
-- [ ] 4.2 Numbers with and without for small, medium and large. Verify: `scripts/house/sim.ts`, in the PR.
+- [x] 4.1 Bots buy and use items by the same rules. Verify: bot tests.
+- [x] 4.2 Numbers with and without for small, medium and large. Verify: `scripts/house/sim.ts`, in the PR.
 
 ## 5. On
 - [ ] 5.1 `ECONOMY_ON` and the protocol version. Verify: played as a mouse and as the cat, on desktop and on a phone-sized screen.

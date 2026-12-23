@@ -22,7 +22,7 @@ export interface PrankedObject {
 /** Something a ghost can prank. */
 export interface PrankTarget {
   id: string;
-  kind: "prop" | "lamps";
+  kind: "prop" | "lamps" | "trap";
   /** Where it is; for the lamps of a room each of them. */
   at: readonly Vec3[];
   /** The room of the lamps. */
