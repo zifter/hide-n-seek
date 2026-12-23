@@ -19,6 +19,7 @@ from life_shapes import STRING, blob, on_floor, on_wall, oval, plate, rect  # no
 PI, TAU = math.pi, 2 * math.pi
 CREAM, WHITE, BLUE, NAVY, TEAL = 0xEFE6CF, 0xF6F1E4, 0x3F6FA3, 0x27406B, 0x3F7F7C
 GREEN, SAGE, MOSS, PLUM, BERRY, RED = 0x3E6B3A, 0x7F9A62, 0x55702F, 0x6B2F55, 0x8E2440, 0xB5442F
+MUSTARD = 0xE0A92E
 GLASS_GREEN, GLASS_BLUE, OAK, DARK = 0x3F7A52, 0x4E8DB0, 0xC08A4C, 0x7A4C28
 
 
@@ -154,11 +155,11 @@ def pantry(low):
         m.lathe("copper", (0, 0, 0), [(0, 0.012), (0.09, 0.006), (0.092, 0)], 6, 2)
     with on_wall(m, "w", 5.86, 1.02, 0.05, 0.012):
         towel(m, 0.36, 0.50, WHITE, TEAL)
-    # South wall: the scales over the cheese safe, and bunches of lavender beside them.
-    with on_wall(m, "s", 2.72, 2.04, 0.0, 0.012):
+    # South wall: the scales beside the cheese safe, and lavender high over it. A cat on the safe reaches 1.9 m.
+    with on_wall(m, "s", 3.69, 2.04, 0.0, 0.012):
         scales(m)
-    for x, h, tints, tips in ((2.18, 0.36, (SAGE, 0x8FA870), 0x7A66A8), (3.28, 0.36, (SAGE, 0x8FA870), 0x7A66A8), (3.55, 0.36, (GREEN, MOSS), None)):
-        with on_wall(m, "s", x, 2.18, 0.0, 0.07):
+    for x, h, tints, tips in ((2.30, 0.36, (SAGE, 0x8FA870), 0x7A66A8), (2.75, 0.36, (SAGE, 0x8FA870), 0x7A66A8), (3.15, 0.36, (GREEN, MOSS), None)):
+        with on_wall(m, "s", x, 2.37, 0.0, 0.07):
             L.bunch(m, h, 0.065, tints, tips, int(x * 10), 14)
     # East wall by the safe: the jelly bag still drips, the big jam pans are washed.
     with on_wall(m, "e", 1.65, 1.95, 4.0):
@@ -415,23 +416,27 @@ def hall(low):
             L.scarf(m, 0.10, 0.36, 0.46, (RED, 0xF1E6CF), 0.095, bands=10)
         with m.at((0, 0.15, 0.0), pitch=0.12, roll=0.1):
             L.hat(m, 0.15, 0.13, 0x3B4A3C, 0xC79A3A)
-    # Pegs along the wall towards the living room.
-    with on_wall(m, "s", 1.72, 1.80, 0.05):
-        pegs(m, 2.0, (-0.82, -0.30, 0.20, 0.58, 0.86))
-        with m.at((-0.82, 0.0, 0.03)):
+    # Pegs along the wall towards the living room, up to the settle: a cat on it reaches 1.52 m.
+    with on_wall(m, "s", 1.33, 1.80, 0.05):
+        pegs(m, 1.14, (-0.41, 0.09, 0.48))
+        with m.at((-0.41, 0.0, 0.03)):
             L.coat(m, 0.44, 0.71, 0.14, 0x4C7A54, buttons=0x3A2A1C, seed=5, pocket=0x36593D)
-        with m.at((-0.30, 0.0, 0.03)):
-            L.coat(m, 0.32, 0.50, 0.13, 0xE0A92E, "linen", lining=0xF1E6CF, buttons=WHITE, seed=7)
-        with m.at((0.20, 0.0, 0.03)):
-            satchel(m)
-        with m.at((0.585, 0.03, 0.055)):
+        with m.at((0.09, 0.0, 0.03)):
+            L.coat(m, 0.32, 0.50, 0.13, MUSTARD, "linen", lining=0xF1E6CF, buttons=WHITE, seed=7)
+        with m.at((0.485, 0.03, 0.055)):
             L.umbrella(m, 0.80, 0x7B3B63)
-        with m.at((0.86, 0.0, 0.03)):
-            L.scarf(m, 0.10, 0.52, 0.40, (TEAL, 0xF1E6CF, 0xE0A92E), 0.045, bands=12)
-        with m.at((-0.30, 0.235, 0.05), pitch=PI / 2 - 0.12):
+    with on_wall(m, "s", 2.46, 2.12, 0.05):
+        pegs(m, 0.62, (-0.17, 0.17))
+        with m.at((-0.17, 0.0, 0.03)):
+            L.scarf(m, 0.10, 0.52, 0.40, (TEAL, 0xF1E6CF, MUSTARD), 0.045, bands=12)
+        with m.at((0.17, -0.10, 0.02), pitch=PI / 2 - 0.12):
             L.hat(m, 0.17, 0.10, 0xE2C27E, RED, key="linen")
     # By the garden door: keys on their board, and a picture over the mice's roof.
-    with on_wall(m, "w", 1.12, 1.52, 0.05):
+    with on_wall(m, "w", 1.33, 1.70, 0.05):
+        pegs(m, 0.16, (0.0,))
+        with m.at((0, 0, 0.03)):
+            satchel(m)
+    with on_wall(m, "w", 0.97, 1.66, 0.05):
         m.box("oak", (0, 0, 0.010), (0.36, 0.20, 0.020), 0.006, 0, 0x8A5630, "-z")
         for i, x in enumerate((-0.12, -0.04, 0.04, 0.12)):
             m.lathe("brass", (x, 0.03, 0.02), [(0, 0.006), (0.022, 0.004), (0.026, 0)], 6, 2)
@@ -453,8 +458,8 @@ def hall(low):
     for side, along, y, face, w, h, scene, frame in pictures:
         with on_wall(m, side, along, y, face, 0.012):
             L.picture(m, w, h, frame, WHITE, scene)
-    # Hats over the shoe rack, a wet yellow cape under them.
-    with on_wall(m, "n", 1.18, 1.86, 4.0):
+    # Hats and the children's coats over the shoe rack, out of reach of a cat on it (1.4 m).
+    with on_wall(m, "n", 1.18, 2.20, 4.0):
         shelf(m, 1.25, 0.21, 0x8A5630, brackets=3)
         with m.at((-0.42, 0.012, 0.115)):
             L.hat(m, 0.105, 0.13, 0x7B3B63, 0xE8C15A, key="wool")
@@ -462,13 +467,13 @@ def hall(low):
             L.hat(m, 0.10, 0.10, 0xC46A42, 0xF1E6CF)
         m.box("linen", (0.36, 0.071, 0.11), (0.42, 0.14, 0.19), 0.012, 0, 0x9DB7A0, "-y")
         m.box("linen", (0.36, 0.158, 0.11), (0.434, 0.036, 0.200), 0.008, 0, 0xF1E6CF, "-y")
-    with on_wall(m, "n", 1.18, 1.64, 4.0):
+    with on_wall(m, "n", 1.18, 1.99, 4.0):
         for x in (-0.42, 0.0, 0.42):
             m.lathe("brass", (x, 0, 0), [(0, 0.016), (0.042, 0.007), (0.05, 0.014), (0.057, 0.012), (0.06, 0)], 9, 2)
         with m.at((-0.42, 0.0, 0.03)):
             L.coat(m, 0.36, 0.56, 0.13, 0xB5442F, collar=0x7E2A20, buttons=WHITE, seed=9)
         with m.at((0.0, 0.0, 0.055)):
-            L.umbrella(m, 0.72, 0x2F6C86)
+            L.umbrella(m, 0.60, 0x2F6C86)
         with m.at((0.42, 0.0, 0.03)):
             L.coat(m, 0.34, 0.52, 0.13, 0x5B7FA6, "linen", lining=WHITE, collar=WHITE, seed=11)
     # The letter rack beside the front door.

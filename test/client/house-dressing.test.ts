@@ -25,7 +25,7 @@ const ALLOWED: Partial<Record<RoomId, { min: Vec3; max: Vec3; why: string }[]>> 
     { min: [1.38, 1.82, 1.18], max: [1.92, 1.91, 3.62], why: "its top board" },
     { min: [1.38, 1.82, 5.67], max: [1.92, 1.91, 8.12], why: "its top board" },
   ],
-  hall: [{ min: [0.05, 1.02, 0.05], max: [0.72, 2.0, 0.77], why: "the coat, the scarf and the hat on the coat stand in the corner, over the back of a cat" }],
+  hall: [{ min: [0.05, 1.02, 0.05], max: [0.72, 2.0, 0.77], why: "the coat, the scarf and the hat on the coat stand in the corner, over the back of a cat on the floor; soft, and seen from outside only in a jump" }],
 };
 
 const EPS = 0.011;
