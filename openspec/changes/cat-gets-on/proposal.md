@@ -11,10 +11,11 @@ was over. There were four reasons:
 
 ## What Changes
 - A way does not begin with a waypoint the cat has already passed, and stays the same while the mouse it leads to does.
-- From a corner the cat takes a waypoint it really gets to.
+- From a corner, or from a passage that ends at a closed door, the cat takes a waypoint it really gets to. The passage behind the
+  landing's plant has waypoints now.
 - `scripts/house/links.ts` keeps only walks that no body scrapes along, also from beside the waypoint.
 - Whatever the reason: when the cat has been trying to get on for 4 s and is still within 1.7 m, it gives up its goal, does not
-  begin its next way with the same waypoint, and searches elsewhere.
+  begin its next way with the same waypoint until it has got away, and searches elsewhere.
 
 ## Impact
 `brain.ts` (the cat), `nav.ts`, the generated `house-links.ts`. Bot mice use the same walks. No client or protocol change.

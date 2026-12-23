@@ -8,7 +8,7 @@ import type { BodyTag, HidingSpot, LightSwitch, MapDef } from "../../shared/maps
 import { crossesTrap, popperPath, trapPlace } from "../../shared/items";
 import { roomAt, standAt, type LightsView } from "../../shared/lights";
 import { lineOfSight } from "../../shared/los";
-import { arrived, clearWalk, findPath, linksFor, nearestWaypoint, reachableWaypoint, routesFrom, routeTo, speedOf, steer } from "../../shared/nav";
+import { arrived, clearWalk, findPath, linksFor, nearestWaypoint, reachableWaypoint, routesFrom, routeTo, speedOf, steer, wayOut } from "../../shared/nav";
 import { swingCatches, swingCatchesBox } from "../../shared/net-check";
 import type { Body } from "../../shared/physics";
 import { busyPlaces } from "./busy";
@@ -139,6 +139,17 @@ export interface Work {
 const UNLIMITED: Work = { search: () => true };
 
 /**
+ * Makes the first leg to a waypoint the body did not get to dearer than any way round, m; the later it was tried, the dearer.
+ * Without such waypoints nothing.
+ */
+const notFirst = (map: MapDef, start: string, avoid?: ReadonlySet<string>): ((at: Vec3, from: Vec3) => number) | undefined => {
+  if (!avoid?.size) return undefined;
+  const from0 = map.waypoints.find((w) => w.id === start)!.pos;
+  const bad = [...avoid].map((id) => map.waypoints.find((w) => w.id === id)!.pos);
+  return (at, from) => (from === from0 ? 100 * (bad.indexOf(at) + 1) : 0);
+};
+
+/**
  * A path from where the body stands to a point near `goal`, via the waypoint graph. `startNear`
  * leaves from a known waypoint (the tested leg out of a hiding spot) instead of the nearest one the
  * body can walk straight to. `penalty` makes some legs dearer, as in `routesFrom`.
@@ -146,10 +157,12 @@ const UNLIMITED: Work = { search: () => true };
 export function planTo(map: MapDef, tag: BodyTag, from: Vec3, goalNear: string | null, final: Vec3 | null, now: number, startNear: string | null = null, avoid?: ReadonlySet<string>, penalty?: (at: Vec3, from: Vec3) => number): PathFollower | null {
   const start = (startNear && !avoid?.has(startNear) ? startNear : null) ?? reachableWaypoint(map, from, tag, avoid)?.id ?? null;
   if (!start || !goalNear) return null;
+  // The cat may stand on the first waypoint: then the second is what its way begins with.
+  penalty ??= tag === "cat" ? notFirst(map, start, avoid) : undefined;
   const ids = penalty ? routeTo(routesFrom(map, tag, start, penalty), goalNear) : findPath(map, tag, start, goalNear);
   // A cat that is past the first waypoint already does not turn back to it: it would lose the mouse it sees.
   const [first, second] = (tag === "cat" && ids ? ids : []).map((id) => map.waypoints.find((w) => w.id === id)!.pos);
-  if (first && second && Math.abs(second[1] - from[1]) < 0.02 && clearWalk(map, tag, from, second)) ids!.shift();
+  if (first && second && !avoid?.has(ids![1]!) && Math.abs(second[1] - from[1]) < 0.02 && clearWalk(map, tag, from, second)) ids!.shift();
   return ids && new PathFollower(map, tag, ids, final, now);
 }
 
@@ -260,8 +273,9 @@ export class SeekerBrain implements Brain {
   private stall: { pos: Vec3; ms: number; at: number } | null = null;
   /** Where it was lately while it was trying to get on. */
   private tries: { pos: Vec3; at: number }[] = [];
-  /** Waypoints it did not get to from where it stands: its next way does not begin with them. */
+  /** Waypoints it did not get to from where it stands, the last one last: its next way does not begin with them, until it has got away from there. */
   private avoid = new Set<string>();
+  private avoidAt: Vec3 | null = null;
   /** After such a chase it searches elsewhere until this time, whatever it sees. */
   private calmUntil = 0;
   /** Cheese spots it has seen with their piece. */
@@ -294,15 +308,23 @@ export class SeekerBrain implements Brain {
   think(p: Percept, body: Body, work: Work = UNLIMITED): Intent {
     if (this.getsNowhere(body.pos, p.now)) {
       const to = this.lamp?.path.nextId() ?? this.path?.nextId();
-      if (to) this.avoid.add(to);
+      if (to) {
+        this.avoid.delete(to);
+        this.avoid.add(to);
+      }
+      // No way out is left: what it could not get to earlier may do now.
+      if (to && !wayOut(this.map, body.pos, "cat", this.avoid)) this.avoid = new Set([to]);
       if (this.goal) this.remember(this.goal.id, levelOf(p).memory);
+      this.avoidAt = [...body.pos] as Vec3;
       this.lamp = null;
       this.goElsewhere(p.now);
+    } else if (this.avoidAt && apart(this.avoidAt, body.pos) > BOT_TUNING.headwayWithin) {
+      this.avoid.clear();
+      this.avoidAt = null;
     }
     const next = this.act(p, body, work);
     // A look around and a swing are why it stands: what comes after them is a new try.
     if (p.phase !== "seeking" || this.look || this.swung) this.tries = [];
-    if (this.look) this.avoid.clear();
     return next;
   }
 
@@ -434,7 +456,7 @@ export class SeekerBrain implements Brain {
       if (!work.search()) return { ...STILL, yaw };
       known.from = Infinity;
       known.inside ||= inside;
-      const routes = routesFrom(this.map, "cat", start.id);
+      const routes = routesFrom(this.map, "cat", start.id, notFirst(this.map, start.id, this.avoid));
       const way = (routes.dist.get(cord.near) ?? Infinity) + apart(start.pos, body.pos);
       if (way > BOT_TUNING.lampWay || now + (way / (MOVE.catSpeed * levelOf(p).chaseSpeed)) * 1000 > d.until - BOT_TUNING.lampLeft) continue;
       this.lamp = { cord, path: new PathFollower(this.map, "cat", routeTo(routes, cord.near)!, standAt(cord, "cat"), now) };

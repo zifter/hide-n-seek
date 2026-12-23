@@ -13,6 +13,10 @@ waypoint the bot has already passed.
 - **WHEN** a chase ends in a corner from which no waypoint is in a straight line
 - **THEN** the seeker bot leaves the corner within 5 seconds
 
+#### Scenario: Any place
+- **WHEN** a seeker bot stands anywhere it can get to, in any layout of the house
+- **THEN** the waypoint its next way begins with is one it gets to from there
+
 #### Scenario: Nothing helps
 - **WHEN** a seeker bot cannot move for whatever reason
 - **THEN** it tries another goal by another waypoint every few seconds
