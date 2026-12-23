@@ -164,6 +164,22 @@
       "file": "prop/radio.glb",
       "lodDistance": 4
     },
+    "house/mouse-cage": {
+      "file": "furniture/mouse-cage.glb",
+      "lodDistance": 7
+    },
+    "house/netgun": {
+      "file": "furniture/netgun.glb",
+      "lodDistance": 3
+    },
+    "house/gun-net": {
+      "file": "prop/gun-net.glb",
+      "lodDistance": 12
+    },
+    "house/net-cover": {
+      "file": "prop/net-cover.glb",
+      "lodDistance": 12
+    },
     "house/mousetrap": {
       "file": "prop/mousetrap.glb",
       "lodDistance": 5
