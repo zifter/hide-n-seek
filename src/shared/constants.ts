@@ -148,6 +148,21 @@ export const LIGHTS = {
   mouseSight: 7,
 } as const;
 
+/** Ghost pranks (spec ghost-spectators). */
+export const PRANK = {
+  /** How far from the ghost an object can be, m. */
+  range: 2,
+  /** How long a ghost waits after its prank, and everybody after anybody's. */
+  ghostMs: 10_000,
+  roomMs: 3_000,
+  wobbleMs: 800,
+  /** An object that fell stands up again this long after it began to fall, and takes this long for it. */
+  lieMs: 20_000,
+  riseMs: 700,
+  /** The lamps of a room go down once and come back within this time. */
+  dimMs: 1_600,
+} as const;
+
 /** Objects a mouse can turn into (spec hider-disguise, allowed objects). */
 export const PROP_KINDS = ["mug", "slipper", "cactus", "book", "jar"] as const;
 export type PropKind = (typeof PROP_KINDS)[number];
@@ -293,6 +308,16 @@ export const BOT_TUNING = {
   lampLeft: 4000,
   /** How likely a mouse bot pulls a cord or the lever of the fuse box: before a cheese run, when the cat comes into its room, and passing by on the run. */
   lampChance: { cheese: 0.35, cat: 0.35, passing: 0.5 },
+  /** How likely the cat goes to look where it saw a prank. */
+  prankNotice: 0.5,
+  /** A ghost bot goes to objects within this distance of the cat (m), */
+  prankNear: 5,
+  /** floats this high above one (m) and keeps this far from a hiding mouse (m), */
+  prankAbove: 1.2,
+  prankApart: 1.3,
+  /** pranks again after a rest between these, ms, and never sooner than this after another ghost's prank. */
+  prankRestMs: [14_000, 30_000],
+  prankBreakMs: 8_000,
   /** Mouse bots go this far (m) to a cord, and after one of them pulled, the others wait this long, ms. */
   lampDetour: 6,
   /** The fuse box is worth more way to them (m), this often when they think of a cord. */

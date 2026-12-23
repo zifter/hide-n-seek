@@ -1,4 +1,4 @@
-// Bot rounds in the house: node scripts/run-ts.mjs scripts/house/sim.ts <players> <rounds> <difficulty> [seed] [--map <variant>|flat] [--seconds n] [--light evening] [--fuse <s>] [--dark <room>]
+// Bot rounds in the house: node scripts/run-ts.mjs scripts/house/sim.ts <players> <rounds> <difficulty> [seed] [--map <variant>|flat] [--seconds n] [--light evening] [--fuse <s>] [--dark <room>] [--pranks on]
 // --fuse: the fuse box is used in every round, at this second of seeking if no bot did before.
 // --dark: a round by day but for one room that stays dark all the time, to compare rooms.
 // Prints one JSON line with the round results, who was caught where, and where bodies went.
@@ -27,7 +27,7 @@ const seconds = Number(flag("--seconds") ?? (players <= 5 ? 120 : players <= 8 ?
 // Storeys are 0.28 m apart: a tolerance upwards would count the bedroom as the living room.
 const roomAt = (p: Vec3) => map.rooms.find((r) => p.every((v, i) => (i === 1 ? v >= r.min[1] - 0.2 && v < r.max[1] : v >= r.min[i]! - 0.3 && v <= r.max[i]! + 0.3)))?.id ?? "?";
 const bump = (o: Record<string, number>, k: string, n = 1) => (o[k] = (o[k] ?? 0) + n);
-const out = { map: map.id, players, difficulty, seconds, rounds, miceWin: 0, catWins: 0, mice: 0, caught: 0, caughtAt: [] as number[], firstCatch: [] as number[], stuck: [] as { who: string; at: string; s: number }[], catRoom: {} as Record<string, number>, catchRoom: {} as Record<string, number>, spotTime: {} as Record<string, number>, spotCaught: {} as Record<string, number>, waypoints: {} as Record<string, number>, cords: { off: 0, on: 0, back: 0, fuse: 0 }, rooms: {} as Record<string, Record<"lit" | "dark", { mouseS: number; bothS: number; caught: number }>>, ms: 0 };
+const out = { map: map.id, players, difficulty, seconds, rounds, miceWin: 0, catWins: 0, mice: 0, caught: 0, caughtAt: [] as number[], firstCatch: [] as number[], stuck: [] as { who: string; at: string; s: number }[], catRoom: {} as Record<string, number>, catchRoom: {} as Record<string, number>, spotTime: {} as Record<string, number>, spotCaught: {} as Record<string, number>, waypoints: {} as Record<string, number>, cords: { off: 0, on: 0, back: 0, fuse: 0 }, pranks: { wobble: 0, fall: 0, dim: 0 }, rooms: {} as Record<string, Record<"lit" | "dark", { mouseS: number; bothS: number; caught: number }>>, ms: 0 };
 /** Per room and light: how long mice were there, how long with the cat, and how many it caught. */
 const tally = (at: Vec3, dark: boolean) => (out.rooms[litRoomAt(map, at) ?? "?"] ??= { lit: { mouseS: 0, bothS: 0, caught: 0 }, dark: { mouseS: 0, bothS: 0, caught: 0 } })[dark ? "dark" : "lit"];
 const t0 = Date.now();
@@ -37,7 +37,7 @@ for (let r = 0; r < rounds; r++) {
   const T0 = 1_000_000;
   const code = `S${seed}R${r}`;
   const e0 = RoomEngine.create(code, "ticket", T0, map, null);
-  const e = new RoomEngine(e0.state, map, { botsEnabled: true, random: () => `tok${++n}`, light: () => (evening ? "evening" : "day") });
+  const e = new RoomEngine(e0.state, map, { botsEnabled: true, random: () => `tok${++n}`, light: () => (evening ? "evening" : "day"), pranks: flag("--pranks") === "on" });
   e.join("c1", { t: "join", v: PROTOCOL_VERSION, name: "Host", color: 0, ticket: "ticket" } as never, T0);
   e.state.settings.difficulty = difficulty;
   e.state.settings.botsSeek = true;
@@ -68,6 +68,7 @@ for (let r = 0; r < rounds; r++) {
     if (!e.inRound()) break;
     driver.tick(e, now);
     for (const o of e.out) if ("msg" in o && o.msg.t === "lights" && o.msg.event) out.cords[o.msg.event.kind]++;
+    for (const o of e.state.pranks?.objects ?? []) if (o.at === now) out.pranks[o.how]++;
     e.out = [];
     for (const p of e.players) {
       if (!p.bot) continue;

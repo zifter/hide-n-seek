@@ -46,7 +46,7 @@ anybody is sent or shown because of a prank SHALL tell a disguised hider from a 
 ### Requirement: Object states are shared
 Fallen props SHALL stand back up 20 seconds after falling. All clients SHALL see the same object states, including players who
 join or reconnect, and every object resets at round start. In a dark room the seeker SHALL be sent the state of an object only
-while it is within the reach of the lantern, as for mice (spec lights-out).
+once it is within the reach of the lantern, as for mice (spec lights-out).
 
 #### Scenario: Reconnect after a prank
 - **WHEN** a hider reconnects 5 seconds after a ghost knocked over a book

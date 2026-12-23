@@ -254,6 +254,8 @@ export class SeekerBrain implements Brain {
   private darkKnown = new Map<string, { from: number; inside: boolean }>();
   /** It has heard the fuse box. */
   private fuseHeard = false;
+  /** The last prank it saw. */
+  private pranked = -1;
   private readonly sway: number;
 
   constructor(
@@ -295,6 +297,7 @@ export class SeekerBrain implements Brain {
       this.knock.went = true;
       if (!this.chase) this.lastSeen = { pos: this.knock.pos, at: p.now };
     }
+    this.watchPranks(p);
     this.watchCheese(p, body.pos);
     return this.switchOn(p, body, work) ?? this.search(p, body, work);
   }
@@ -473,6 +476,15 @@ export class SeekerBrain implements Brain {
     return this.stall.ms > BOT_TUNING.stallMs;
   }
 
+  /** Something moved by itself: a ghost has been there. It may go to look around, unless it is after a mouse. */
+  private watchPranks(p: Percept): void {
+    for (const { id, pos } of p.pranks ?? []) {
+      if (id <= this.pranked) continue;
+      this.pranked = id;
+      if (!this.chase && !this.lastSeen && p.now >= this.calmUntil && this.random() < BOT_TUNING.prankNotice) this.lastSeen = { pos, at: p.now };
+    }
+  }
+
   /** Follows the objects in view and returns the nearest one worth a swing. */
   private watchObjects(p: Percept, from: Vec3): Target | undefined {
     const lvl = levelOf(p);
@@ -492,6 +504,10 @@ export class SeekerBrain implements Brain {
         w.suspect = !!gone && Math.hypot(o.pos[0] - gone[0], o.pos[1] - gone[1], o.pos[2] - gone[2]) < 0.4;
       }
       w.last = o;
+      if (o.lying) {
+        w.suspect = false;
+        continue;
+      }
       const moved = Math.hypot(o.pos[0] - w.pos[0], o.pos[1] - w.pos[1], o.pos[2] - w.pos[2]) > 0.05 || Math.abs(angleDiff(o.yaw, w.yaw)) > BOT_TUNING.turnedBy;
       if (p.now < w.clearUntil && (!moved || w.barred)) continue;
       if (moved) w.suspect = true;

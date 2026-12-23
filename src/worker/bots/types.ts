@@ -44,6 +44,8 @@ export interface ObjectObservation {
   wobble: number | null;
   /** A tail tip is in view, close enough to make out. */
   tail: boolean;
+  /** It lies on its side after a prank: no mouse in disguise ever does. */
+  lying?: boolean;
 }
 
 /** The numbers of a bot level (`BOT_LEVEL`). */
@@ -67,6 +69,8 @@ export interface Percept {
   level?: BotLevel;
   /** Where objects took off or landed near enough for a seeker bot to hear: real ones never hop. */
   knocks?: Vec3[];
+  /** Pranks that begin or go on in a seeker bot's view: where, and which one by a number. */
+  pranks?: { id: number; pos: Vec3 }[];
   /** Hiding spots where a mouse bot can see another mouse, a person's, sitting. */
   taken?: string[];
   cheese?: CheesePercept;

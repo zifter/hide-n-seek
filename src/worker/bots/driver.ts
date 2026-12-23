@@ -3,14 +3,17 @@
 // and hands the result to the engine through the same checks as a human's messages. Bots act only
 // while a human is connected; their randomness comes from seeds of the room code, round and bot id.
 import { isFree } from "../../shared/cheese";
-import { BOT_LEVEL, BOT_SEARCHES_PER_TICK, BOT_TUNING, BODY, CHEESE, DISGUISE, HOP_SOUND, MOVE } from "../../shared/constants";
+import { BOT_LEVEL, BOT_SEARCHES_PER_TICK, BOT_TUNING, BODY, CHEESE, DISGUISE, HOP_SOUND, MOVE, PRANK } from "../../shared/constants";
 import { propBox, propSources, tailTip, wobbleAt } from "../../shared/disguise";
 import type { Vec3 } from "../../shared/geom";
 import { lineOfSight } from "../../shared/los";
+import { roomAt } from "../../shared/lights";
 import { insideForGhost, step, stepGhost, type Body } from "../../shared/physics";
+import { isPranked, prankTargets, type PrankedObject } from "../../shared/pranks";
 import { hash, type Player, type RoomEngine } from "../engine";
 import { lampsView } from "../lamps";
 import { assignSpots, MouseBrain, rng, SeekerBrain, type Brain, type SpotClaims, type Work } from "./brain";
+import { GhostBrain } from "./ghost";
 import { levelFor } from "./level";
 import { EYE, lookable, noticeTimes, objectOnScreen, pointOnScreen, pointsOnScreen, Sight, tailInView, type Seeable, type SeeableObject } from "./perceive";
 import type { CheesePercept } from "./types";
@@ -22,6 +25,8 @@ interface BotState {
   /** The objects a seeker bot looks at. */
   objects: Sight;
   role: Player["role"];
+  /** Its mind once it is caught. */
+  ghost: GhostBrain;
 }
 
 export class BotDriver {
@@ -80,6 +85,7 @@ export class BotDriver {
     // A disguised mouse hides what is behind it, as a real object does.
     const solid = [...e.map.boxes, ...e.hidersInPlay().flatMap((h) => (h.mask ? [{ ...propBox(e.map, { slot: h.mask.slot, pos: h.pos, turn: h.mask.turn })!, slot: `mouse:${h.id}` }] : []))];
     const objects = s.phase === "seeking" && e.bots().some((b) => b.role === "seeker") ? this.objectsIn(e, now) : [];
+    const pranked = e.state.pranks?.objects ?? [];
     const hops = this.hops(e);
     const miceLeft = e.hidersInPlay().length;
     for (const bot of e.bots()) {
@@ -114,12 +120,13 @@ export class BotDriver {
         bot.role === "seeker"
           ? st.objects.objects(now, objects.filter((o) => !e.tooDark(bot, o.pos) && objectOnScreen(bot.pos, bot.yaw, o, cover, s.settings.difficulty)), level.reactionMs, (o) => tailInView(bot.pos, bot.yaw, o, cover))
           : [];
+      const pranks = bot.role === "seeker" && s.phase === "seeking" && pranked.length ? this.pranksSeen(e, bot, objects, cover, level.reactionMs, now) : [];
       const knocks = bot.role === "seeker" && s.phase === "seeking" ? hops.filter((h) => !e.tooDark(bot, h.pos) && this.hears(e, bot, h)).map((h) => h.pos) : [];
       const carrying = !!e.carriedBy(bot);
       const cheese = this.cheeseOf(e, bot, carrying, cover);
       const mask = { on: !!bot.mask, ready: bot.role === "hider" && !bot.mask && !carrying && bot.charges > 0 && now >= bot.changeUntil && typeof e.maskFor(bot) === "string" };
       const lights = s.lamps ? { ...lampsView(s.lamps, e.map), cord: e.pullableBy(bot, now)?.id ?? null } : undefined;
-      const intent = st.brain.think({ taken, phase: s.phase, now, self: { pos: bot.pos, yaw: bot.yaw, onGround: st.body.onGround }, seen, objects: things, knocks, mask, cheese, miceLeft, difficulty: s.settings.difficulty, level, ...(lights ? { lights } : {}) }, st.body, this.work);
+      const intent = st.brain.think({ taken, phase: s.phase, now, self: { pos: bot.pos, yaw: bot.yaw, onGround: st.body.onGround }, seen, objects: things, knocks, pranks, mask, cheese, miceLeft, difficulty: s.settings.difficulty, level, ...(lights ? { lights } : {}) }, st.body, this.work);
       if (intent.mask !== undefined && intent.mask !== !!bot.mask) e.setMask(bot, intent.mask, now, intent.turn);
       // Holding the cheese control, or letting go of it.
       if (intent.take && !carrying) {
@@ -203,7 +210,11 @@ export class BotDriver {
    */
   private objectsIn(e: RoomEngine, now: number): SeeableObject[] {
     const out: SeeableObject[] = [];
-    for (const [slot, src] of propSources(e.map)) out.push({ id: `map:${slot}`, own: slot, pos: src.placement.pos, yaw: src.placement.yaw, box: propBox(e.map, { slot, pos: src.placement.pos, turn: 0 })!, wobble: null, tail: null });
+    const pranked = new Map((e.state.pranks?.objects ?? []).filter((o) => isPranked(o, now)).map((o) => [o.id, o]));
+    for (const [slot, src] of propSources(e.map)) {
+      const o = pranked.get(slot);
+      out.push({ id: `map:${slot}`, own: slot, pos: src.placement.pos, yaw: src.placement.yaw, box: propBox(e.map, { slot, pos: src.placement.pos, turn: 0 })!, wobble: o?.how === "wobble" ? o.at : null, tail: null, ...(o?.how === "fall" ? { lying: true } : {}) });
+    }
     for (const h of e.hidersInPlay()) {
       if (!h.mask) continue;
       const { slot, seed, tail, turn } = h.mask;
@@ -213,10 +224,27 @@ export class BotDriver {
     return out;
   }
 
-  /** A caught bot drifts up above the furniture toward the middle of the map, out of everyone's way. */
+  /** The pranks a cat bot sees as they happen: objects on its screen, and the lamps of the room it is in. */
+  private pranksSeen(e: RoomEngine, cat: Player, objects: readonly SeeableObject[], cover: Parameters<typeof objectOnScreen>[3], reactionMs: number, now: number): { id: number; pos: Vec3 }[] {
+    const seen = (o: PrankedObject): Vec3 | null => {
+      const t = prankTargets(e.map).find((x) => x.id === o.id)!;
+      if (t.room) return roomAt(e.map, cat.pos) === t.room ? [t.at[0]![0], e.map.rooms.find((r) => r.id === t.room)!.min[1], t.at[0]![2]] : null;
+      const thing = objects.find((x) => x.own === o.id);
+      return thing && objectOnScreen(cat.pos, cat.yaw, thing, cover, e.state.settings.difficulty) ? t.at[0]! : null;
+    };
+    return e.pranksFor(cat).flatMap((o) => {
+      const pos = now >= o.at + reactionMs && now < o.at + PRANK.wobbleMs ? seen(o) : null;
+      return pos ? [{ id: o.at, pos }] : [];
+    });
+  }
+
+  /** A caught bot drifts up above the furniture toward the middle of the map, out of everyone's way, but for its pranks. */
   private ghost(e: RoomEngine, bot: Player, st: BotState, steps: number, now: number): void {
     const b = e.map.bounds;
-    const target = insideForGhost([(b.min[0] + b.max[0]) / 2, b.max[1], (b.min[2] + b.max[2]) / 2], e.map);
+    const pranks = e.state.pranks;
+    const plan = pranks && st.ghost.think({ now, self: bot.pos, cat: e.seeker()?.pos ?? null, mice: e.hidersInPlay().map((h) => h.pos), targets: e.prankTargets(now), last: pranks.last });
+    if (plan?.prank && e.prank(bot, now)) st.ghost.done(now);
+    const target = insideForGhost(plan?.to ?? [(b.min[0] + b.max[0]) / 2, b.max[1], (b.min[2] + b.max[2]) / 2], e.map);
     let pos: Vec3 = [...bot.pos] as Vec3;
     for (let i = 0; i < steps; i++) {
       const d: Vec3 = [target[0] - pos[0], target[1] - pos[1], target[2] - pos[2]];
@@ -278,7 +306,7 @@ export class BotDriver {
       // Ghosts (after a restore mid-round) only drift: no brain, no hiding spot, no claim.
       const brain: Brain =
         bot.role === "seeker" ? new SeekerBrain(e.map, random) : bot.role === "hider" && spots[next] ? new MouseBrain(e.map, spots[next++]!, bot.id, claims, random) : { think: (p) => ({ vx: 0, vz: 0, jump: false, swing: false, yaw: p.self.yaw }) };
-      this.bots.set(bot.id, { brain, body: { pos: [...bot.pos] as Vec3, vy: 0, onGround: true }, sight: new Sight(), objects: new Sight(), role: bot.role });
+      this.bots.set(bot.id, { brain, body: { pos: [...bot.pos] as Vec3, vy: 0, onGround: true }, sight: new Sight(), objects: new Sight(), role: bot.role, ghost: new GhostBrain(rng(hash(`${e.state.code}:${e.state.round}:${bot.id}:ghost`))) });
     }
   }
 }

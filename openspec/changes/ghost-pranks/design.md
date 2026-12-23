@@ -17,9 +17,9 @@ of the time. That depends on the furniture alone, never on who sits there. Colli
 nothing new, and a net or a body passes through as before.
 
 ## D4 What the cat is sent
-Everybody but the cat gets all states. The cat gets those it could see by the rules of the dark: in a dark room only within the
-lantern's reach, plus the 0.4 m edge once it knows of one. It is sent a state when it comes near, and nothing at all about
-others, not even that there was a prank. The state never says which ghost did it. Lamps are only pranked in lit rooms, and the
+Everybody but the cat gets all states. The cat gets those it could see by the rules of the dark: in a dark room only once
+it is within the lantern's reach. It is sent nothing at all about others, not even that there was a prank. What it has been told
+stays true until the object is as before, so nothing is taken back. The state never says which ghost did it. Lamps are only pranked in lit rooms, and the
 `lights` message tells everybody which those are.
 
 ## D5 The ghost's own answer

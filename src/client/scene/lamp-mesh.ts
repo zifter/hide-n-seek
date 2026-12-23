@@ -9,7 +9,8 @@ import type { Scene } from "@babylonjs/core/scene";
 import type { Vec3 } from "../../shared/geom";
 import type { MapRoom } from "../../shared/maps/types";
 import { glowsAsLamp } from "./ambient-shade";
-import { LAMPS, placeLamp, type Rgb } from "./lamps";
+import { LAMPS, placeLamp } from "../../shared/lamps";
+import type { Rgb } from "./lamps";
 import { matte } from "./materials";
 
 /** Vertex paint: what is this bright and warm is glass and glows (ambient-shade.ts). */

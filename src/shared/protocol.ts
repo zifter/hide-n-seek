@@ -4,6 +4,7 @@ import type { CheeseView } from "./cheese";
 import type { PropState } from "./disguise";
 import type { Vec3 } from "./geom";
 import type { Light, LightsEvent, LightsView } from "./lights";
+import type { PrankedObject, PrankError } from "./pranks";
 
 export type Phase = "lobby" | "hiding" | "seeking" | "results";
 export type Role = "seeker" | "hider" | "ghost" | "spectator" | "none";
@@ -134,6 +135,8 @@ export type ClientMsg =
   | { t: "drop" }
   /** Pull the light cord, or the lever of the fuse box, with this id. */
   | { t: "pull"; id: string }
+  /** As a ghost: prank something near me. The server picks it. */
+  | { t: "prank" }
   | { t: "start" }
   | { t: "toLobby" }
   | { t: "settings"; bots?: number; difficulty?: Difficulty; botsSeek?: boolean; seekerMode?: SeekerMode }
@@ -156,6 +159,10 @@ export type ServerMsg =
   | { t: "cheese"; cheese: CheeseView; event?: CheeseEvent }
   /** Which rooms are dark in an evening round, at its start and with every change. */
   | { t: "lights"; lights: LightsView; event?: LightsEvent }
+  /** All objects ghosts have pranked that are not as before yet, as far as I may know. */
+  | { t: "pranks"; objects: PrankedObject[] }
+  /** To a ghost alone: when it may prank again, server ms, and why its prank was refused. */
+  | { t: "prank"; readyAt: number; error?: PrankError }
   /** My take was refused or cancelled. */
   | { t: "takeOff" }
   /** Send your current movement state now, even when standing still (after a rejoin or a wake). */
@@ -207,6 +214,7 @@ export function parseClientMsg(raw: string): ClientMsg | null {
       return typeof o.id === "string" ? { t: "pull", id: o.id.slice(0, 32) } : null;
     case "letGo":
     case "drop":
+    case "prank":
     case "start":
     case "toLobby":
       return { t: o.t };
