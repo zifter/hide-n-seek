@@ -160,7 +160,7 @@ describe("a bot cat with items", () => {
 });
 
 describe("a bot mouse and a trap it sees", () => {
-  const claims: SpotClaims = { claim: () => undefined, takenBy: () => null, run: () => true, home: () => undefined, light: () => true };
+  const claims: SpotClaims = { claim: () => undefined, takenBy: () => null, run: () => true, home: () => undefined, light: () => true, rescue: { run: () => true, home: () => undefined }, leave: () => undefined };
   /** A way with another one that is a little longer, and a trap on it. */
   const [from, to, trap] = (() => {
     for (const a of MAP.hidingSpots)

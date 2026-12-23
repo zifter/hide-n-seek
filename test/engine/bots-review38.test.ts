@@ -22,6 +22,8 @@ function claims(): SpotClaims {
     run: () => true,
     home: () => undefined,
     light: () => true,
+    rescue: { run: () => true, home: () => undefined },
+    leave: () => undefined,
   };
 }
 

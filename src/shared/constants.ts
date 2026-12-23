@@ -427,6 +427,9 @@ export const BOT_TUNING = {
   fuseDetour: 16,
   fuseChance: 0.5,
   lampRestMs: 12_000,
+  /** A mouse bot out of the cage hides at least this far from it (m). A cat it knows this near to the cage keeps mouse bots away. */
+  freedAway: 4,
+  cageGuarded: 6,
 } as const;
 
 /** The cat's items and bots: how many a bot cat buys at most, and how often a bot mouse buys a spare mask when it can. */
@@ -470,6 +473,17 @@ export const BOT_FINALE = {
   easy: { hurry: 0.5, calm: 1, wary: 1 },
   normal: { hurry: 1, calm: 0.7, wary: 1.1 },
   hard: { hurry: 1, calm: 0.5, wary: 1.2 },
+} as const;
+
+/**
+ * The cage and bots. A mouse bot goes to open it after it has not seen the cat for `calmMs`, if the way is no longer than
+ * `wayMost` m, one bot at a time and `restMs` after the last try; it does not go while it knows the cat near the cage. A cat bot
+ * goes to look with the chance `listen` when it hears the door.
+ */
+export const BOT_CAGE = {
+  easy: { calmMs: 16_000, restMs: 12_000, wayMost: 25, listen: 0.45 },
+  normal: { calmMs: 10_000, restMs: 9_000, wayMost: 35, listen: 0.7 },
+  hard: { calmMs: 7_000, restMs: 6_000, wayMost: 45, listen: 0.9 },
 } as const;
 
 /** Route searches all bots of a room may make in one tick (spec bot-players, bounded bot work). */

@@ -158,7 +158,7 @@ describe("bots", () => {
   });
 
   it("a mouse goes for the cheese sooner, but not on easy", () => {
-    const claims: SpotClaims = { claim: () => undefined, takenBy: () => null, run: () => true, home: () => undefined, light: () => false };
+    const claims: SpotClaims = { claim: () => undefined, takenBy: () => null, run: () => true, home: () => undefined, light: () => false, rescue: { run: () => true, home: () => undefined }, leave: () => undefined };
     const sets = (difficulty: "easy" | "normal" | "hard", finale: boolean) => {
       const mouse = new MouseBrain(FLAT, FLAT.hidingSpots[0]!, "b1", claims, rng(11));
       const body = at(FLAT.hidingSpots[0]!.pos);
