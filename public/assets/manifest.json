@@ -471,6 +471,34 @@
     "house/tailor-dummy": {
       "file": "furniture/tailor-dummy.glb",
       "lodDistance": 6
+    },
+    "house/floor-living": {
+      "file": "room/floor-living.glb",
+      "lightmap": "room/floor-living-light.webp"
+    },
+    "house/walls-living": {
+      "file": "room/walls-living.glb",
+      "lightmap": "room/walls-living-light.webp"
+    },
+    "house/chimney-living": {
+      "file": "room/chimney-living.glb",
+      "lightmap": "room/chimney-living-light.webp"
+    },
+    "house/floor-kitchen": {
+      "file": "room/floor-kitchen.glb",
+      "lightmap": "room/floor-kitchen-light.webp"
+    },
+    "house/walls-kitchen": {
+      "file": "room/walls-kitchen.glb",
+      "lightmap": "room/walls-kitchen-light.webp"
+    },
+    "house/floor-hall": {
+      "file": "room/floor-hall.glb",
+      "lightmap": "room/floor-hall-light.webp"
+    },
+    "house/walls-hall": {
+      "file": "room/walls-hall.glb",
+      "lightmap": "room/walls-hall-light.webp"
     }
   },
   "materials": {
@@ -524,10 +552,25 @@
       "normal": "material/paint-normal.webp",
       "orm": "material/paint-orm.webp"
     },
+    "plaster": {
+      "base": "material/plaster-base.webp",
+      "normal": "material/plaster-normal.webp",
+      "orm": "material/plaster-orm.webp"
+    },
+    "rug": {
+      "base": "material/rug-base.webp",
+      "normal": "material/rug-normal.webp",
+      "orm": "material/rug-orm.webp"
+    },
     "stone": {
       "base": "material/stone-base.webp",
       "normal": "material/stone-normal.webp",
       "orm": "material/stone-orm.webp"
+    },
+    "tile": {
+      "base": "material/tile-base.webp",
+      "normal": "material/tile-normal.webp",
+      "orm": "material/tile-orm.webp"
     },
     "walnut": {
       "base": "material/walnut-base.webp",

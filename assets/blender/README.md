@@ -78,4 +78,6 @@ npm --prefix assets run house -- room/walls-boiler room/floor-boiler
 - `Slope(x0, x1, low, high)` is the underside of a roof and is painted like any face; append it to `piece.surfaces` in place of the boxes it hides (`attic.py`).
 - `Room(mood, lights)` sets the light. A light with `sun` and `through` falls through windows and leaves patches of sun. `mood` scales the ambient light of the whole room and `lights` add glow, for a fire or a lamp. Furniture and neighbouring rooms cast shade as their collision boxes. The bake never goes below 0.35, so no corner hides a mouse.
 
+`ground_rooms.py` builds the flat's rooms in the house: living room, kitchen and hall. Its `Wall` cuts a wall in tiles that share one chart, because every edge of a rectangle divides the whole surface it is painted on: without the cuts the walls had twice as many triangles. Its materials `tile`, `rug` and `plaster` are the flat's. `rug` is one whole rug, not a repeating cloth; `Rug` fits it to a size.
+
 A shell has one level of detail. List it in `manifest.json` with its `lightmap`.
