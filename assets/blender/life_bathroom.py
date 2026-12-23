@@ -78,10 +78,10 @@ def pages():
     return P
 
 
-def foot(m, x, z, turn, side, y=0.0045):
-    """A wet print, its toes ahead (+x before the turn)."""
+def foot(m, x, z, turn, side, y=9 / 2048):
+    """A wet print, its toes ahead (+x before the turn). Where its parts overlap, one lies a grid step higher."""
     c, s = math.cos(turn), math.sin(turn)
-    def drop(u, v, a, b, n=8):
+    def drop(u, v, a, b, n=8, y=y):
         n = 6 if m.low else n
         t = np.linspace(0, TAU, n, endpoint=False)
         U, V = u + a * np.cos(t), (v + b * np.sin(t)) * side
@@ -89,9 +89,9 @@ def foot(m, x, z, turn, side, y=0.0045):
         m.add("paint", P, [(0, i, i + 1) for i in range(1, n - 1)], P[:, [0, 2]], (0, 1, 0), WET, (0, 1, 0), shift=False)
     drop(-0.055, 0, 0.032, 0.024), drop(0.030, 0.004, 0.040, 0.031)
     if not m.low:
-        drop(-0.012, 0.010, 0.030, 0.013)
+        drop(-0.012, 0.010, 0.030, 0.013, y=y + 1 / 2048)
         for i in range(5):
-            drop(0.083 - 0.007 * i, -0.022 + 0.0125 * i, 0.010 - 0.001 * i, 0.0065 - 0.0006 * i, 6)
+            drop(0.083 - 0.007 * i, -0.022 + 0.0125 * i, 0.010 - 0.001 * i, 0.0065 - 0.0006 * i, 6, y + 1 / 2048)
 
 
 def paw(m, x, z, turn, y=0.0045):
@@ -165,7 +165,7 @@ def bathroom(low):
         for s in (-1, 1):
             m.lathe("brass", (s * 0.12, -0.60, 0), [(0, 0.026), (0.008, 0.026), (0.012, 0.012), (0.040, 0.012)], 12, 2)
             for a in (0, PI / 2):
-                m.box("brass", (s * 0.12, -0.60, 0.046), (0.062, 0.012, 0.012), 0.003, 0, roll=a + 0.4 * s)
+                m.box("brass", (s * 0.12, -0.60, 0.046 + 0.001 * a), (0.062, 0.012, 0.012), 0.003, 0, roll=a + 0.4 * s)
         m.tube("brass", [(0, -0.60, 0), (0, -0.585, 0.045), (0, -0.60, 0.090), (0, -0.635, 0.098)], [0.016, 0.014, 0.013, 0.012], 8, (1, 0, 0), caps=True)
     # Hooks with towels and what else is needed, on the west wall.
     with wall(m, "w", 3.18, 1.58, 0.010, 0, WEST):
@@ -216,12 +216,13 @@ def bathroom(low):
         d = 1.9 + 0.35 * math.sin(t * 9)
         paw(m, 2.62 - 0.35 * t + 0.10 * math.sin(t * 9) + 0.022 * (-1) ** i, 4.02 + 1.55 * t, d)
     # Drops and a dried ring of soap by the step.
-    r = np.random.default_rng(9)
+    r, wet = np.random.default_rng(9), [(1.62, 3.55, 0.09)]
     for k in range(10 if low else 34):
         x, z = 1.62 + r.normal(0, 0.42), 3.62 + abs(r.normal(0, 0.30))
         w = r.uniform(0.007, 0.022)
-        if not 1.15 < x < 2.45 or z > 4.3:
+        if not 1.15 < x < 2.45 or z > 4.3 or any(math.hypot(x - a, z - b) < w + c + 0.002 for a, b, c in wet):
             continue
+        wet.append((x, z, w))
         t = np.linspace(0, TAU, 7, endpoint=False)
         P = np.stack([x + w * np.cos(t), np.full(7, 0.0045), z + w * 0.8 * np.sin(t)], -1)
         m.add("paint", P, [(0, i, i + 1) for i in range(1, 6)], P[:, [0, 2]], (0, 1, 0), WET, (0, 1, 0), shift=False)

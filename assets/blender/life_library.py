@@ -330,7 +330,7 @@ def library(low):
     # On top of the cases.
     suitcase(m, 3.16, 1.902, 0.74, 0.62, 0.25, 0.32, 0x8C4A32)
     for j in range(4):
-        roll(m, (3.64, 1.935 + 0.058 * (j == 3), 0.62 + 0.072 * (j if j < 3 else 1.0)), (4.22, 1.935 + 0.058 * (j == 3), 0.66 + 0.072 * (j if j < 3 else 1.0)), 0.033, PAPER, (RED, TEAL, NAVY, MUSTARD)[j])
+        roll(m, (3.64, 1.935 + 0.058 * (j == 3), 0.62 + 0.072 * (j if j < 3 else 1.5)), (4.22, 1.935 + 0.058 * (j == 3), 0.66 + 0.072 * (j if j < 3 else 1.5)), 0.033, PAPER, (RED, TEAL, NAVY, MUSTARD)[j])
     for j, (w, tint) in enumerate(((0.44, 0x3A5476), (0.40, 0x7C3B2E), (0.42, GREEN))):
         lying(m, 5.72 - w / 2, 5.72 + w / 2, 1.902 + 0.062 * j, 1.902 + 0.062 * j + 0.060, 0.60, 0.92, tint)
     armillary(m, 5.02, 1.902, 0.76, 0.18)

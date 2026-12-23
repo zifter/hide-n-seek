@@ -60,7 +60,7 @@ def turned_back(m):
     wide = 0.05 + 0.30 * np.sin(along * PI) ** 0.7
     P = fold[:, None] + way * (wide[:, None] * w)[..., None]
     P[..., 0] = np.maximum(P[..., 0], -0.944)
-    P[..., 1] = 0.6275 + 0.0035 * np.sin(w * PI * 0.9 + 0.3) + 0.0012 * np.sin(along * 23)[:, None]
+    P[..., 1] = 0.6275 + 0.0020 * np.sin(w * PI * 0.9 + 0.3) + 0.0008 * np.sin(along * 23)[:, None]
     m.grid("wool", P[:, :-1], (0, 1, 0), None, WARM)
     m.grid("wool", P[:, -2:], (0, 1, 0), None, CORAL)
     # The throw: over the foot of the bed and down its side.
