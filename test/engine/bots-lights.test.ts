@@ -1,9 +1,12 @@
 // Bots in an evening round (OpenSpec lights-out): the cat sees by the lantern and goes to the click, mice use cords.
 import { describe, expect, it } from "vitest";
 import { LIGHTS, ROUND } from "../../src/shared/constants";
+import { propSources } from "../../src/shared/disguise";
 import type { Vec3 } from "../../src/shared/geom";
 import { standAt } from "../../src/shared/lights";
 import { houseNamed } from "../../src/shared/maps/house";
+import type { Body } from "../../src/shared/physics";
+import { MouseBrain, type SpotClaims } from "../../src/worker/bots/brain";
 import { BotDriver } from "../../src/worker/bots/driver";
 import type { Percept } from "../../src/worker/bots/types";
 import { RoomEngine } from "../../src/worker/engine";
@@ -61,6 +64,22 @@ describe("a bot cat in the dark", () => {
     expect(p.objects.length).toBeLessThanOrEqual(lit);
     for (const o of [...p.objects.map((x) => x.pos), ...p.cheese!.spots.map((s) => MAP.cheeseSpots.find((x) => x.id === s.id)!.pos)]) expect(Math.hypot(o[0] - 1.2, o[1], o[2] - 3)).toBeLessThanOrEqual(LIGHTS.lantern);
     expect(look(2.5).seen).toHaveLength(1);
+    // An object hopping out there is not heard either: a person's client does not know of it.
+    const hop = (d: number) => {
+      put(cat, [1.2, 0, 3]);
+      put(me, [1.2 + d, 0, 3]);
+      me.mask = { slot: [...propSources(MAP).keys()][0]!, seed: 1, tail: 0, turn: 0, since: now() } as never;
+      const heard: Vec3[] = [];
+      for (const air of [false, true, false]) {
+        me.air = air;
+        me.groundAt = now();
+        run(50);
+        heard.push(...last.percept!.knocks!);
+      }
+      me.mask = null;
+      return heard.length;
+    };
+    expect([hop(4), hop(2.5)]).toEqual([0, 2]);
   });
 
   it("goes to the click in the next room and switches the light on again", () => {
@@ -91,6 +110,28 @@ describe("a bot cat in the dark", () => {
 });
 
 describe("mouse bots and the cords", () => {
+  it("one that hides again after its cord leaves the cheese run to the others", () => {
+    const calls: string[] = [];
+    const claims: SpotClaims = { claim: () => undefined, takenBy: () => null, run: () => (calls.push("run"), true), home: () => void calls.push("home"), light: () => true };
+    const spot = MAP.hidingSpots.find((s) => s.room === "kitchen")!;
+    // Always in the mood for a cord.
+    const brain = new MouseBrain(MAP, spot, "b1", claims, () => 0.01);
+    const body: Body = { pos: [...spot.pos] as Vec3, vy: 0, onGround: true };
+    const percept = (now: number, cat: boolean): Percept => ({
+      phase: "seeking", now, self: { pos: body.pos, yaw: 0, onGround: true }, seen: cat ? [{ kind: "cat", pos: [spot.pos[0] - 6, 0, spot.pos[2]], yaw: Math.PI, track: 1 }] : [], objects: [], mask: { on: false, ready: false }, miceLeft: 3, difficulty: "normal",
+      cheese: { delivered: 0, carrying: false, pieces: [{ id: "c1", pos: MAP.cheeseSpots[0]!.pos }], spots: [], crumbs: [] }, lights: { dark: [], resting: [], cord: null },
+    });
+    let now = 0;
+    const inside = brain as unknown as { lamp: unknown };
+    while (!inside.lamp && now < 120_000) brain.think(percept((now += 50), false), body);
+    expect(inside.lamp).not.toBeNull();
+    expect(calls.at(-1)).toBe("run");
+    // The cord is pulled, and there is the cat.
+    inside.lamp = null;
+    brain.think(percept((now += 50), true), body);
+    expect(calls.at(-1)).toBe("home");
+  });
+
   it("use them in some rounds, seldom two at once, and never by day", { timeout: 60_000 }, () => {
     const at: number[][] = [];
     for (const light of ["evening", "day"] as const)

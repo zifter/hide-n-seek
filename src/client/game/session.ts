@@ -318,6 +318,7 @@ export class GameSession {
       case "snap": {
         this.clock.sample(m.now);
         for (const s of m.states) this.remote(s.id)?.track.push(m.now, s.pos, s.yaw, s.air, s.prop ?? null);
+        for (const [id, r] of this.remotes) if (!m.states.some((s) => s.id === id)) r.track.lost();
         return;
       }
       case "swing": {
@@ -920,7 +921,8 @@ export class GameSession {
         this.turner.update(dt, input.turn, input.turnBy, (to) => turnToward(map, me, to, this.others()));
       }
       local.update(dt, input, slot === null ? map : this.disguisedMap(slot, prop ? this.turner.turn : 0));
-      const free = role === "hider" && !this.mask?.prop && !this.maskAsked && !this.hands.near && !this.hands.loaded(this.me, now);
+      this.hands.look(local.body.pos);
+      const free = role === "hider" && !this.mask?.prop && !this.maskAsked && !this.hands.near && this.hands.progress(now) === null && !this.hands.carrying(this.me);
       // From where this frame's step ended: that is the place the server is told.
       const pulled = this.lamps.update({ pressed: input.use, as: room.phase !== "seeking" ? null : role === "seeker" ? "cat" : free ? "mouse" : null, pos: local.body.pos, now }, () => {
         this.forceUpload = true;

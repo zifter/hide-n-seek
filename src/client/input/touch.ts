@@ -232,6 +232,7 @@ export class TouchInput implements InputSource {
     b.style.setProperty("--progress", progress.toFixed(2));
     b.classList.toggle("disabled", !ready && !lamp);
     b.classList.toggle("active", carrying);
+    this.buttons.get("lamp")!.hidden = !lamp || !this.playable || this.role !== "seeker";
     if (carrying === this.carrying && lamp === this.lamp) return;
     this.carrying = carrying;
     this.lamp = lamp;

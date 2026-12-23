@@ -133,6 +133,23 @@ describe("a light cord", () => {
     }
   });
 
+  it("shows what the next press does from where the step ended, with cheese beside the cord", () => {
+    const { e, me, input, frame, pulls } = evening("hider");
+    vi.spyOn(h!.session["ctx"].stage.engine, "getDeltaTime").mockReturnValue(34);
+    Object.assign(e.state.cheese[0]!, { state: "dropped", pos: [4.3, 0, 4.86], returnAt: Infinity });
+    e.player(me)!.pos = [4.3, 0, 5.55];
+    e["sendCheese"]();
+    h!.deliver(e, "c1");
+    h!.receive({ t: "correct", pos: [4.3, 0, 5.55], yaw: 0 });
+    input.moveZ = 1;
+    frame();
+    const prompt = document.querySelector(".hud-prompt")!.textContent;
+    input.moveZ = 0;
+    input.use = input.take = true;
+    frame();
+    expect([prompt, pulls().length]).toEqual(["ETurn off the light", 1]);
+  });
+
   it("is forgotten when the round is over", () => {
     const { e, told, start } = evening("hider");
     e.endRound("hiders", start + 10);

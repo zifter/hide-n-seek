@@ -28,6 +28,7 @@ export class CheeseHands {
   private taking: { piece: string; at: number; from: Vec3 } | null = null;
   private dropAsked = -Infinity;
   private wasHeld = false;
+  private able = false;
   private failedAt = -Infinity;
   /** The piece in reach now. */
   near: PieceView | null = null;
@@ -78,7 +79,8 @@ export class CheeseHands {
     const pressed = f.held && !this.wasHeld;
     this.wasHeld = f.held;
     const carrying = this.carrying(me);
-    this.near = f.able && !carrying && this.view ? nearestPiece(this.boxes(), f.pos, this.view.pieces) : null;
+    this.able = f.able && !carrying;
+    this.look(f.pos);
     if (carrying) {
       if (pressed && f.now - this.dropAsked > ANSWER_MS) {
         beforeTake();
@@ -101,6 +103,11 @@ export class CheeseHands {
     beforeTake();
     this.taking = { piece: this.near.id, at: f.now, from: [...f.pos] as Vec3 };
     this.send({ t: "take", piece: this.near.id });
+  }
+
+  /** What is in reach from `pos`, also after the step of this frame: the screen shows that, and a press goes by it. */
+  look(pos: Vec3): void {
+    this.near = this.able && this.view ? nearestPiece(this.boxes(), pos, this.view.pieces) : null;
   }
 
   reset(): void {

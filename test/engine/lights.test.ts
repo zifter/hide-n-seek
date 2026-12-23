@@ -198,13 +198,40 @@ describe("what the cat is sent in the dark", () => {
     expect([knows(cat), knows(mouse)]).toEqual([false, true]);
     drain(e);
     e.drop(mouse, T0 + ROUND.hidingMs + 1100);
-    expect(told()!.cheese.pieces.map((x) => x.id)).not.toContain(piece.id);
+    expect(sent(e, "c2").some((m) => m.t === "cheese" && m.event?.kind === "dropped")).toBe(true);
+    expect(told()).toBeUndefined();
     drain(e);
     tick();
     expect(told()).toBeUndefined();
     put(cat, [piece.pos[0] - 1, 0, piece.pos[2]]);
     tick();
     expect(told()!.cheese.pieces.map((x) => x.id)).toContain(piece.id);
+  });
+});
+
+describe("cheese in the dark", () => {
+  it("a pickup from its spot there is not told to the cat, nor is an old place in the dark", () => {
+    const { e, cat, mouse, friend, put, start } = seeking();
+    const piece = e.state.cheese[0]!;
+    put(cat, [1.2, 0, 3]);
+    piece.pos = [5.2, 0, 3];
+    put(mouse, [5.2, 0, 3]);
+    e.advance(start + 100);
+    const seenBy = (p: typeof cat) => e.cheeseFor(p).pieces.find((x) => x.id === piece.id);
+    expect(seenBy(cat)).toBeDefined();
+    e.state.lamps!.dark.push({ room: "living", since: start + 100, until: start + 20_100 });
+    e.advance(start + 200);
+    expect([seenBy(cat), !!seenBy(friend)]).toEqual([undefined, true]);
+    drain(e);
+    e.message(mouse.id, { t: "take", piece: piece.id }, start + 300);
+    e.advance(start + 1400);
+    expect(piece.state).toBe("carried");
+    expect(sent(e, "c1").filter((m) => m.t === "cheese")).toEqual([]);
+    expect(sent(e, "c3").some((m) => m.t === "cheese" && m.event?.kind === "taken")).toBe(true);
+    // The carrier comes into the lantern's light: with the place where it is, not the one where the cheese lay.
+    put(mouse, [4, 0, 3]);
+    e.advance(start + 1500);
+    expect(seenBy(cat)).toMatchObject({ by: mouse.id, pos: [4, 0, 3] });
   });
 });
 

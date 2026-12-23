@@ -77,7 +77,9 @@ describe("touch layer", () => {
     ev("pointerdown", 4, 700, 200, lamp);
     // It never swings the net.
     expect(t.read()).toMatchObject({ use: true, action: false, take: false });
+    // Gone in the same frame, and it lets nothing happen after that.
     t.setCheese(false, 0, false, false);
+    expect(lamp.hidden).toBe(true);
     t.setRole("seeker", true, true);
     expect(lamp.hidden).toBe(true);
     expect(cheese.getAttribute("aria-label")).toBe("Cheese");

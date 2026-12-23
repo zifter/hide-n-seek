@@ -113,7 +113,7 @@ export class BotDriver {
         bot.role === "seeker"
           ? st.objects.objects(now, objects.filter((o) => !e.tooDark(bot, o.pos) && objectOnScreen(bot.pos, bot.yaw, o, cover, s.settings.difficulty)), level.reactionMs, (o) => tailInView(bot.pos, bot.yaw, o, cover))
           : [];
-      const knocks = bot.role === "seeker" && s.phase === "seeking" ? hops.filter((h) => this.hears(e, bot, h)).map((h) => h.pos) : [];
+      const knocks = bot.role === "seeker" && s.phase === "seeking" ? hops.filter((h) => !e.tooDark(bot, h.pos) && this.hears(e, bot, h)).map((h) => h.pos) : [];
       const carrying = !!e.carriedBy(bot);
       const cheese = this.cheeseOf(e, bot, carrying, cover);
       const mask = { on: !!bot.mask, ready: bot.role === "hider" && !bot.mask && !carrying && bot.charges > 0 && now >= bot.changeUntil && typeof e.maskFor(bot) === "string" };

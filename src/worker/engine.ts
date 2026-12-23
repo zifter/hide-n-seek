@@ -988,18 +988,19 @@ export class RoomEngine {
     const cat = viewer.role === "seeker";
     return {
       delivered: all.filter((c) => c.state === "delivered").length,
-      pieces: all.filter((c) => c.state === "home" || (!only && c.state !== "delivered" && !(cat && this.cheeseInDark(viewer, c)))).map((c) => ({ id: c.id, pos: c.pos, home: c.state === "home", ...(c.carrier ? { by: c.carrier } : {}) })),
+      pieces: all.filter((c) => (c.state === "home" || (!only && c.state !== "delivered")) && !(cat && this.cheeseInDark(viewer, c))).map((c) => ({ id: c.id, pos: cat ? this.shownAt(viewer, c) : c.pos, home: c.state === "home", ...(c.carrier ? { by: c.carrier } : {}) })),
     };
   }
 
   /**
    * Tells players about the cheese. A restricted spectator gets a delivery without the name, and
-   * nothing at all when a piece it cannot see changes.
+   * nothing at all when a piece it cannot see changes. Neither does the cat of `piece` in the dark: if one it
+   * saw is gone with that, `updateLantern` tells it, without a word of who and how.
    */
-  private sendCheese(to: readonly Player[] = this.players, event?: CheeseEvent, unseen = false): void {
+  private sendCheese(to: readonly Player[] = this.players, event?: CheeseEvent, unseen = false, piece?: Piece): void {
     for (const p of to) {
       const only = this.restricted(p);
-      if (only && unseen) continue;
+      if ((only && unseen) || (piece && p.role === "seeker" && this.cheeseInDark(p, piece))) continue;
       const e = !event || !only ? event : event.kind === "delivered" ? { kind: event.kind } : undefined;
       this.toPlayer(p, { t: "cheese", cheese: this.cheeseFor(p), ...(e ? { event: e } : {}) });
     }
@@ -1033,7 +1034,7 @@ export class RoomEngine {
     c.version++;
     c.returnAt = null;
     this.dirty = true;
-    this.sendCheese(this.players, { kind: "taken", by: p.id }, !fromSpot);
+    this.sendCheese(this.players, { kind: "taken", by: p.id }, !fromSpot, c);
     this.deliverAt(p, at);
   }
 
@@ -1049,7 +1050,7 @@ export class RoomEngine {
     c.returnAt = now + CHEESE.returnMs;
     p.droppedAt = now;
     this.dirty = true;
-    this.sendCheese(this.players, { kind: "dropped", by: p.id }, true);
+    this.sendCheese(this.players, { kind: "dropped", by: p.id }, true, c);
   }
 
   private goHome(c: Piece): void {
@@ -1058,7 +1059,7 @@ export class RoomEngine {
     c.version++;
     c.returnAt = null;
     this.dirty = true;
-    this.sendCheese(this.players, { kind: "back" });
+    this.sendCheese(this.players, { kind: "back" }, false, c);
   }
 
   /** A carrier in a mouse hole's zone delivers: points wait for the round's end, the charge comes at once. */
@@ -1122,11 +1123,17 @@ export class RoomEngine {
     this.sendCheese([cat]);
   }
 
-  /** A piece that would tell the cat where a mouse is, or was, in the dark. */
+  /** A piece the cat cannot see in the dark: one that lies there, at its spot too, or goes with a mouse it cannot see. */
   private cheeseInDark(cat: Player, c: Piece): boolean {
-    if (c.state === "dropped") return this.tooDark(cat, c.pos);
+    if (c.state === "delivered") return false;
     const by = c.state === "carried" && c.carrier ? this.player(c.carrier) : undefined;
-    return !!by && this.hiddenFromCat(cat, by);
+    return by ? this.hiddenFromCat(cat, by) : this.tooDark(cat, c.pos);
+  }
+
+  /** A carried piece keeps the place where it lay; if that is in the dark, the cat gets where it is now. */
+  private shownAt(cat: Player, c: Piece): Vec3 {
+    const by = c.state === "carried" && c.carrier ? this.player(c.carrier) : undefined;
+    return by && this.tooDark(cat, c.pos) ? by.pos : c.pos;
   }
 
   private returnLight(cord: string, at: number): void {

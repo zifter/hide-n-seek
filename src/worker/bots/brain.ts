@@ -671,6 +671,8 @@ export class MouseBrain implements Brain {
   /** The cord it goes to, and whether it has thought of one for this cheese run. */
   private lamp: { cord: LightSwitch; way: PathFollower; since: number } | null = null;
   private litOnce = false;
+  /** It has the cheese run for itself while it goes for a cord first. */
+  private reserved = false;
   /** The last cord it passed, and the room it last saw the cat in. */
   private passed: string | null = null;
   private catRoom: string | null = null;
@@ -840,12 +842,17 @@ export class MouseBrain implements Brain {
         return null;
       }
       const calm = this.calmFrom !== null && p.now - this.calmFrom >= levelOf(p).cheeseCalmMs + this.patience;
+      // Back to hiding after the cord: the others may go for cheese.
+      if (this.reserved && (!calm || !c.pieces.length)) this.stopRun(p.now);
       if (!calm || this.path || !c.pieces.length || !this.claims.run(this.id, p.now, levelOf(p).cheeseCalmMs * BOT_TUNING.cheeseRest)) return null;
       // Out of the disguise first: an object cannot take anything.
       if (p.mask.on) return { ...STILL, yaw, mask: false };
       if (p.lights && !this.litOnce) {
         this.litOnce = true;
-        if (this.random() < BOT_TUNING.lampChance.cheese && this.setOut(p, p.lights, body, work, null)) return { ...STILL, yaw };
+        if (this.random() < BOT_TUNING.lampChance.cheese && this.setOut(p, p.lights, body, work, null)) {
+          this.reserved = true;
+          return { ...STILL, yaw };
+        }
       }
       if (!work.search()) return null;
       const start = this.at?.near ?? reachableWaypoint(this.map, body.pos, "mouse")?.id;
@@ -883,8 +890,12 @@ export class MouseBrain implements Brain {
   private stopErrand(now: number): void {
     this.errand = this.way = null;
     this.wayFails = 0;
-    this.litOnce = false;
     this.calmFrom = now;
+    this.stopRun(now);
+  }
+
+  private stopRun(now: number): void {
+    this.litOnce = this.reserved = false;
     this.claims.home(this.id, now);
   }
 
