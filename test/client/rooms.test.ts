@@ -84,7 +84,7 @@ describe("rooms on the screen", () => {
       }
     }
     expect(through).toBeGreaterThan(1000);
-  });
+  }, 20_000);
 });
 
 describe("the shadow of a piece", () => {

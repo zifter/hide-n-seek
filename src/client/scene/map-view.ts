@@ -347,7 +347,8 @@ export function createMapView(scene: Scene, map: MapDef, lighting: Lighting, man
       if (!sight) return;
       const view = sight.from(eye, viewProjection);
       for (const { piece, rooms } of placed) {
-        const on = view.sees(rooms, piece.bounds);
+        // While its room is loading it casts its own shadow, which can be seen when the piece cannot.
+        const on = piece.casting.length > 0 || view.sees(rooms, piece.bounds);
         if (on === piece.seen) continue;
         piece.seen = on;
         apply(piece);
