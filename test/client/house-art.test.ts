@@ -19,6 +19,8 @@ const SOFT: Record<string, { by: number; from: number; to: number; post?: true; 
   // The bulb that hangs from the ceiling.
   "house/walls-pantry": { by: 0.48, from: 2.1, to: 2.61, at: [15.65, 5.1] },
   "house/walls-library": { by: 0.48, from: 2.1, to: 2.66, at: [2.2, 7.65] },
+  // As wide as the way under the main stairs; elsewhere its ends are in the wall.
+  "house/hole-locked": { by: 0.034, from: -0.01, to: 0.43 },
   "house/rail-pantry": { by: 0.42, from: -1, to: 0.42, post: true },
   "house/pantry-shelves": { by: 0.26, from: 1.9, to: 3 },
   "house/planting-table": { by: 0.16, from: 0.81, to: 2 },
