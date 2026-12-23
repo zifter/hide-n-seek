@@ -14,6 +14,8 @@ export const DRESSED: readonly RoomId[] = [
   "bedroom",
   "nursery",
   "bathroom",
+  "stairs",
+  "attic",
 ];
 
 /** Its origin is the room's corner with the smallest x and z, at floor height; the axes are the map's. */
