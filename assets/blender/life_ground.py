@@ -484,7 +484,7 @@ def hall(low):
     with m.at((12.75, 1.9015, 0.31)):
         ship(m)
     # The post on the floor under the slot, some of it already picked up.
-    for i, (x, z, turn, w, tint) in enumerate(((2.86, 3.42, 0.3, 0.24, WHITE), (3.10, 3.30, -0.5, 0.21, 0xB9CFDC), (2.98, 3.12, 1.2, 0.23, 0xF1D9A8), (3.28, 3.52, 0.9, 0.20, 0xE7B7B0), (2.66, 3.18, -0.15, 0.20, WHITE))):
+    for i, (x, z, turn, w, tint) in enumerate(((2.86, 3.56, 0.3, 0.24, WHITE), (3.20, 3.30, -0.5, 0.21, 0xB9CFDC), (2.92, 3.12, 1.2, 0.23, 0xF1D9A8), (3.40, 3.60, 0.9, 0.20, 0xE7B7B0), (2.58, 3.24, -0.15, 0.20, WHITE))):
         with m.at((x, 0.0015 + 0.0003 * i, z), yaw=turn, pitch=-PI / 2):
             L.envelope(m, w, w * 0.66, tint, (RED, NAVY, GREEN, NAVY, RED)[i], flap=i % 2 == 0, stripes=(RED, NAVY) if i == 1 else None)
     # Wet shoes went from the door to the coat stand.
@@ -503,4 +503,4 @@ ROOMS = {"life-pantry": pantry, "life-hall": hall}
 if __name__ == "__main__":
     names = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else list(ROOMS)
     for name in names:
-        kit.export("life/" + name, {name: ROOMS[name]}, reach=0.16, ground=False, darkest=0.5)
+        kit.export("life/" + name, {name: ROOMS[name]}, reach=0.16, ground=False, darkest=0.5, snap=True)
