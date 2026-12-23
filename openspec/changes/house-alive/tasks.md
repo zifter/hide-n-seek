@@ -23,3 +23,4 @@
 - [x] 3.5 Boiler room: socks on a line, a board of tools, coal and soot.
 - [x] 3.6 Cellar: wine drawn from the cask, bottles counted in chalk, hams and a lantern.
 - [x] 3.7 Winter garden with its balcony: hanging baskets and paper lanterns under the glass, the gardener's tools, spilled soil.
+- [x] 3.8 After the critic's second round: the leaking cask and the sacking in the cellar, one spill in the kitchen from the table to the floor, no trails of drops, crumbs or thread on the floors, and windows without the old painted town. Verify: pictures of these rooms and of every window.

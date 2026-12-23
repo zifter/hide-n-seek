@@ -2,8 +2,8 @@
 
     blender -b --factory-startup --python-exit-code 1 -P assets/blender/life_bathroom.py
 
-Somebody climbed out of the tub: wet feet lead over the mat to the door, small paws beside them, and a finger has
-drawn a face on the steamy mirror. Over the tub hangs a shower with its ring of striped curtain; a whale of tiles
+Somebody climbed out of the tub: one wet trace runs from its rim to the mat, and a finger has drawn a face on the
+steamy mirror. Over the tub hangs a shower with its ring of striped curtain; a whale of tiles
 swims along the wall.
 """
 import math
@@ -17,7 +17,7 @@ from kit import Mesh  # noqa: E402
 from life import PI, TAU, WOOD, cloth, export, frame, picture, wall  # noqa: E402
 from prints import Sheet, shade, whale  # noqa: E402
 
-CORAL, CREAM, SEA, NAVY, TEAL, YELLOW, WHITE, WET = 0xE0705A, 0xF7EEDC, 0x5E9DB8, 0x2F4F78, 0x2F8580, 0xE8B23C, 0xF6F8F6, 0x7FA3AE
+CORAL, CREAM, SEA, NAVY, TEAL, YELLOW, WHITE = 0xE0705A, 0xF7EEDC, 0x5E9DB8, 0x2F4F78, 0x2F8580, 0xE8B23C, 0xF6F8F6
 SOUTH, NORTH, WEST, EAST = 0.0, 5.95, 0.05, 5.0
 
 sheet = Sheet(1024, 256, 0xDCE9EC)
@@ -78,29 +78,44 @@ def pages():
     return P
 
 
-def foot(m, x, z, turn, side, y=9 / 2048):
-    """A wet print, its toes ahead (+x before the turn). Where its parts overlap, one lies a grid step higher."""
-    c, s = math.cos(turn), math.sin(turn)
-    def drop(u, v, a, b, n=8, y=y):
-        n = 6 if m.low else n
-        t = np.linspace(0, TAU, n, endpoint=False)
-        U, V = u + a * np.cos(t), (v + b * np.sin(t)) * side
-        P = np.stack([x + U * c - V * s, np.full(n, y), z + U * s + V * c], -1)
-        m.add("paint", P, [(0, i, i + 1) for i in range(1, n - 1)], P[:, [0, 2]], (0, 1, 0), WET, (0, 1, 0), shift=False)
-    drop(-0.055, 0, 0.032, 0.024), drop(0.030, 0.004, 0.040, 0.031)
-    if not m.low:
-        drop(-0.012, 0.010, 0.030, 0.013, y=y + 1 / 2048)
-        for i in range(5):
-            drop(0.083 - 0.007 * i, -0.022 + 0.0125 * i, 0.010 - 0.001 * i, 0.0065 - 0.0006 * i, 6, y + 1 / 2048)
+TUB = (2.90, 0.425)  # the middle of the tub in z, and half its width
 
 
-def paw(m, x, z, turn, y=0.0045):
-    c, s = math.cos(turn), math.sin(turn)
-    for u, v, r in ((0, 0, 0.013), (0.020, -0.012, 0.0062), (0.024, 0, 0.0062), (0.020, 0.012, 0.0062)):
-        t = np.linspace(0, TAU, 6, endpoint=False)
-        U, V = u + r * np.cos(t), v + r * np.sin(t)
-        P = np.stack([x + U * c - V * s, np.full(6, y), z + U * s + V * c], -1)
-        m.add("paint", P, [(0, i, i + 1) for i in range(1, 5)], P[:, [0, 2]], (0, 1, 0), WET, (0, 1, 0), shift=False)
+def tub_tap(m, x):
+    """On the inside of the tub's far wall: two handles and a spout, a plug on its chain. Flat (3.5 cm) and close
+    under the rim, over the head of a mouse that stands in the tub (0.48 m)."""
+    with wall(m, "s", x, 0.505, 0.0, 0, TUB[0] - TUB[1] + 0.083):
+        m.box("brass", (0, 0, 0.005), (0.34, 0.046, 0.010), 0.004, 0, None, "-z")
+        for s in (-1, 1):
+            m.lathe("brass", (s * 0.105, 0, 0.008), [(0, 0.020), (0.006, 0.018), (0.009, 0.010), (0.016, 0.010)], 10, 2)
+            for k in range(2):
+                m.box("brass", (s * 0.105, 0, 0.026 + 0.001 * k), (0.060, 0.013, 0.010), 0.003, 0, roll=k * PI / 2 + 0.35 * s)
+            m.lathe("paint", (s * 0.105, 0, 0.0315), [(0, 0.010), (0.003, 0.009), (0.0035, 0)], 8, 2, (CORAL, SEA)[s > 0])
+        m.box("brass", (0, 0.004, 0.0215), (0.074, 0.026, 0.027), 0.006, 0)
+        m.box("brass", (0, -0.016, 0.026), (0.060, 0.022, 0.012), 0.004, 0)
+        m.tube("brass", [(-0.158, -0.012, 0.012), (-0.158, -0.028, 0.0055), (-0.158, -0.15, 0.0045), (-0.155, -0.255, 0.0045)], 0.004, 5, (0, 0, 1))
+        m.lathe("paint", (-0.155, -0.275, 0.001), [(0, 0.024), (0.009, 0.022), (0.009, 0)], 12, 2, 0x4A5A60)
+
+
+def wet_trace(m, x):
+    """One wet trace: down the tub's side, over the tiles and into the edge of the mat."""
+    side = [(0.535, 0.002), (0.52, 0.0), (0.50, 0.004), (0.485, 0.012), (0.45, 0.02), (0.36, 0.026), (0.2, 0.032), (0.08, 0.034), (0.05, 0.012), (0.0055, 0.010)]
+    y, back = np.array(side).T
+    for dx, w, end in ((-0.10, 0.018, 10), (0.0, 0.034, 10), (0.085, 0.014, 7)):
+        k = np.arange(end)
+        wide = w * (0.55 + 0.45 * np.sin(k * 1.7 + dx * 30) ** 2)
+        P = np.stack([np.stack([x + dx + 0.008 * np.sin(k * 1.3) + s * wide / 2, y[:end], TUB[0] + TUB[1] - back[:end] + 0.0025], -1) for s in (-1, 1)], 1)
+        m.grid("paint", P, (0, 0, 1), None, 0xA9CBD6)
+    t = np.linspace(0, TAU, 14 if m.low else 40, endpoint=False)
+    rim = 1 + 0.10 * np.sin(3 * t + 0.6) + 0.06 * np.sin(5 * t)
+    for grow, lift, tint in ((1.0, 9 / 2048, 0xA6C4CB), (0.80, 10 / 2048, 0x9FBFC8)):
+        P = np.stack([x + 0.24 * grow * rim * np.cos(t), np.full(len(t), lift), 3.42 + 0.118 * grow * np.minimum(rim, 1.05) * np.sin(t)], -1)
+        m.add("paint", np.concatenate([[[x, lift, 3.42]], P]), [(0, i + 1, (i + 1) % len(t) + 1) for i in range(len(t))], np.concatenate([[[x, 3.42]], P[:, [0, 2]]]), (0, 1, 0), tint, (0, 1, 0), shift=False)
+    for i, tint in enumerate((CORAL, CREAM)):  # the mat has drunk some of it
+        z = np.linspace(0, 0.42 / 9, 2 if m.low else 5) + 0.42 / 9 * i
+        half = 0.19 * np.sqrt(1 - (z / 0.0935) ** 2)
+        P = np.stack([np.stack([x + s * half, 0 * z + 0.0076, 3.52 + z], -1) for s in (-1, 1)], 1)
+        m.grid("paint", P, (0, 1, 0), None, shade(tint, 0.80), (0, 1, 0))
 
 
 def rolled(m, x, y, z, r, long, tint):
@@ -193,7 +208,7 @@ def bathroom(low):
     for page, x, t in (("rules", 0.62, CORAL), ("horse", 1.45, TEAL)):
         with wall(m, "n", x, 1.60, 0.010, 0, NORTH):
             frame(m, p[page], 0.50, 0.68, t, 0.035)
-    # The mat, and the way they went.
+    # The mat, and how one got to it.
     for i in range(9):
         w = 0.42 / 9
         z = 3.52 + w * i
@@ -202,33 +217,8 @@ def bathroom(low):
     for i in range(0 if low else 18):
         for s in (-1, 1):
             m.box("linen", (3.0 + s * 0.465, 0.0035, 3.54 + i * 0.0225), (0.030, 0.004, 0.008), 0, 0, CREAM, "-y")
-    a, b, c = np.array([3.05, 4.02]), np.array([3.35, 4.75]), np.array([2.95, 5.70])
-    n = 9
-    for i in range(n):
-        t = (i + 0.3) / n
-        q = (1 - t) ** 2 * a + 2 * t * (1 - t) * b + t * t * c
-        g = 2 * (1 - t) * (b - a) + 2 * t * (c - b)
-        d = math.atan2(g[1], g[0])
-        s = (-1) ** i
-        foot(m, q[0] - math.sin(d) * 0.085 * s, q[1] + math.cos(d) * 0.085 * s, d, -s)
-    for i in range(5 if low else 20):
-        t = (i + 0.5) / (5 if low else 20)
-        d = 1.9 + 0.35 * math.sin(t * 9)
-        paw(m, 2.62 - 0.35 * t + 0.10 * math.sin(t * 9) + 0.022 * (-1) ** i, 4.02 + 1.55 * t, d)
-    # Drops and a dried ring of soap by the step.
-    r, wet = np.random.default_rng(9), [(1.62, 3.55, 0.09)]
-    for k in range(10 if low else 34):
-        x, z = 1.62 + r.normal(0, 0.42), 3.62 + abs(r.normal(0, 0.30))
-        w = r.uniform(0.007, 0.022)
-        if not 1.15 < x < 2.45 or z > 4.3 or any(math.hypot(x - a, z - b) < w + c + 0.002 for a, b, c in wet):
-            continue
-        wet.append((x, z, w))
-        t = np.linspace(0, TAU, 7, endpoint=False)
-        P = np.stack([x + w * np.cos(t), np.full(7, 0.0045), z + w * 0.8 * np.sin(t)], -1)
-        m.add("paint", P, [(0, i, i + 1) for i in range(1, 6)], P[:, [0, 2]], (0, 1, 0), WET, (0, 1, 0), shift=False)
-    t = np.linspace(0, TAU, 9 if low else 22)
-    P = np.stack([np.stack([1.62 + k * 0.085 * np.cos(t), np.full(len(t), 0.0046), 3.55 + k * 0.055 * np.sin(t)], -1) for k in (1.0, 0.78)])
-    m.grid("paint", P, (0, 1, 0), None, 0xEAF2F2, (0, 1, 0))
+    tub_tap(m, 3.50)
+    wet_trace(m, 2.98)
     return m
 
 

@@ -132,14 +132,14 @@ def boiler(low):
             L.basket(m, 0.10, 0.15)
             for i in range(2 if low else 5):  # clothes pegs
                 m.box("oak", (0.045 * math.cos(i * 1.3), 0.155, 0.045 * math.sin(i * 1.3)), (0.012, 0.075, 0.012), 0, 1, 0xD9B27C, roll=0.5 * math.sin(i * 2.2))
-    # The floor: coal from the bin to the fire door, soot in front of it, and black shoes.
+    # The floor: coal by the bin, soot in front of it, and black shoes.
     for i, (x, z, a, b, t) in enumerate(((2.70, 2.36, 0.40, 0.20, 0.1), (1.24, 1.06, 0.20, 0.28, 0.2))):
         on_floor(m, "paint", blob(x, z, a, b, i + 60, 18, t), 0.0045, SOOT)
         if not low:
             on_floor(m, "paint", blob(x + 0.03, z - 0.02, a * 0.55, b * 0.5, i + 64, 14, t), 0.0064, 0x2A1C18)
     if not low:
         r = np.random.default_rng(3)
-        for i in range(17):
+        for i in range(5):  # beside the bin only: a trail looks like a clue
             t = i / 16
             on_floor(m, "paint", blob(1.35 + 1.1 * t + r.uniform(-0.03, 0.03), 1.18 + 0.95 * t + r.uniform(-0.12, 0.12), *(r.uniform(0.014, 0.030) * np.array([1, 0.75])), i, 6, r.uniform(0, 3)), 0.0084, COAL)
     for i in range(7):
@@ -263,17 +263,31 @@ def vault(low):
             L.braid(m, h, 0.033, tints, int(z * 10), 10)
     with on_wall(m, "s", 7.10, 0.40, 0.05, 0.0165):
         chalk(m)
-    # Wine under the tap, the ring of the bucket and drips on the way to the shelf.
-    wine, dark = 0x5E1A2C, 0x3C1420
-    on_floor(m, "canvas", blob(4.80, 5.02, 0.24, 0.17, 80, 18, 0.3), 0.0045, dark)
+    # The tap leaks: a stain down the head of the cask and its cradle, wine on the floor, and rings where the bucket stood.
+    wine, dark, old = 0x86253C, 0x4A1526, 0x8E8078
+    with m.at((4.4795, 0, 5.0), yaw=PI / 2):
+        plate(m, "canvas", [(-0.030, 0.745), (0.028, 0.745), (0.040, 0.63), (0.022, 0.525), (-0.018, 0.515), (-0.044, 0.60)][::-1], 0.0, dark)
+    with m.at((4.5275, 0, 5.0), yaw=PI / 2):
+        plate(m, "canvas", [(-0.050, 0.489), (0.045, 0.489), (0.026, 0.43), (-0.022, 0.428)][::-1], 0.0, dark)
+    on_floor(m, "canvas", blob(4.80, 5.02, 0.29, 0.21, 80, 18, 0.3), 0.0045, dark)
+    on_floor(m, "canvas", blob(4.81, 5.03, 0.23, 0.155, 81, 16, 0.3), 0.0064, wine)
     if not low:
-        on_floor(m, "canvas", blob(4.82, 5.03, 0.17, 0.11, 81, 16, 0.3), 0.0064, wine)
-        for r0, r1, x, z in ((0.150, 0.135, 5.10, 4.62),):
-            t = np.linspace(0, TAU * 0.86, 26)
-            ring = [np.stack([x + np.cos(t) * q, np.full(26, 0.0045), z + np.sin(t) * q], -1) for q in (r0, r1)]
-            m.grid("canvas", np.stack(ring), (0, 1, 0), None, dark, (0, 1, 0))
-        for i in range(8):
-            on_floor(m, "canvas", blob(5.02 - 0.02 * i, 4.36 - 0.13 * i, 0.026 - 0.0015 * i, 0.018, i, 8), 0.0045, dark)
+        for r0, r1, x, z, sweep, tint in ((0.158, 0.134, 5.16, 4.58, 0.86, wine), (0.158, 0.138, 5.30, 5.12, 0.94, old)):
+            t = np.linspace(0.6, 0.6 + TAU * sweep, 26)
+            ring = [np.stack([x + np.cos(t) * q, np.full(26, 0.0088), z + np.sin(t) * q], -1) for q in (r0, r1)]
+            m.grid("paint", np.stack(ring), (0, 1, 0), None, tint, (0, 1, 0))
+    # On the lowest shelf by the door: the sacking that wiped it up, folded flat, and rings of jars that were taken.
+    sack, seam, y = 0xD2BD8E, 0xA88F60, 0.4595
+    for z0, z1, h, tint in ((1.06, 1.66, 0.0, seam), (1.08, 1.64, 0.0025, sack), (1.10, 1.36, 0.0050, seam), (1.10, 1.35, 0.0075, 0xDCC99C)):
+        on_floor(m, "canvas", [(5.17, z0), (5.5065, z0), (5.5065, z1), (5.17, z1)], y + h, tint)
+    with m.at((5.5065, 0, 1.36), yaw=PI / 2):  # its hem over the edge
+        plate(m, "canvas", rect(-0.28, 0.420, 0.28, y + 0.0025), 0.0, sack)
+    on_floor(m, "canvas", blob(5.36, 1.50, 0.105, 0.085, 82, 14), y + 0.0045, wine)
+    if not low:
+        for z in (1.92, 2.13):
+            t = np.linspace(0, TAU, 19)
+            ring = [np.stack([5.32 + np.cos(t) * q, np.full(19, y + 0.001), z + np.sin(t) * q], -1) for q in (0.085, 0.072)]
+            m.grid("canvas", np.stack(ring), (0, 1, 0), None, old, (0, 1, 0))
     return m
 
 
@@ -415,23 +429,20 @@ def garden(low):
             m.grid("canvas", P, (0, 0, 1), None, 0x6F9A6A)
         m.tube("canvas", [(-0.09, -0.11, 0.035), (-0.03, 0.0, 0.042), (0.03, 0.0, 0.042), (0.09, -0.11, 0.035)], 0.006, 5, (0, 0, 1), 0x4C6F48)
         m.box("canvas", (0, -0.55, 0.0615), (0.26, 0.14, 0.008), 0.002, 0, 0x4C6F48, "-z")
-    # On the tiles: soil by the first bed, the ring of a pot, shoes, and drops from the barrel to the beds.
+    # On the tiles: soil by the first bed, the ring of a pot, and shoes.
     soil = 0x5A3E28
     for i, (x, z, a, b, t) in enumerate(((2.52, 4.22, 0.27, 0.15, 0.4), (2.20, 4.05, 0.10, 0.06, 0.1), (2.88, 4.36, 0.09, 0.05, 0.8))):
         on_floor(m, "paint", blob(x, z, a, b, i + 90, 16, t), 0.0045 + 0.0017 * (i > 0), soil)
     if not low:
         r = np.random.default_rng(6)
-        for i in range(12):
-            a = i * TAU / 12
-            on_floor(m, "paint", blob(2.52 + 0.42 * math.cos(a) * r.uniform(0.9, 1.3), 4.24 + 0.27 * math.sin(a) * r.uniform(0.95, 1.3), 0.020, 0.013, i, 6, a), 0.0084, soil)
+        for i in range(4):
+            a = i * TAU / 4 + 0.5
+            on_floor(m, "paint", blob(2.52 + 0.42 * math.cos(a) * r.uniform(0.9, 1.3), 4.24 + 0.27 * math.sin(a) * r.uniform(0.95, 1.3), 0.034, 0.022, i, 7, a), 0.0084, soil)
         t = np.linspace(0.4, TAU * 0.93, 26)
         ring = [np.stack([3.02 + np.cos(t) * q, np.full(26, 0.0045), 4.72 + np.sin(t) * q], -1) for q in (0.115, 0.098)]
         m.grid("paint", np.stack(ring), (0, 1, 0), None, 0x8A5A3C, (0, 1, 0))
         for i in range(6):
             shoe(m, 2.62 + 0.24 * i + 0.05 * (-1) ** i, 4.62 + 0.42 * i, 0.50, 0.0064, (0x6A4A30, 0x74553A, 0x7E6246, 0x887054, 0x8E7A60, 0x93836A)[i], 1.0)
-        for i in range(11):
-            s = 0.030 + 0.016 * ((i * 7) % 5) / 4
-            on_floor(m, "paint", blob(3.72 - 0.13 * i + 0.06 * math.sin(i * 2.1), 7.45 - 0.42 * i if i < 1 else 4.35 - 0.24 * i, s, s * 0.8, i, 9), 0.0045, 0x6F8F74)
     return m
 
 

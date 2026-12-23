@@ -13,6 +13,7 @@ import { applyLightmap, loadLightmap } from "../../src/client/scene/lightmap";
 import { createLighting, readEnvironment } from "../../src/client/scene/lights";
 import { attachToSlot } from "../../src/client/scene/map-view";
 import { matte } from "../../src/client/scene/materials";
+import { createRoomLamps } from "../../src/client/scene/room-lamps";
 import { SharedMaterials } from "../../src/client/scene/shared-materials";
 import { createStage } from "../../src/client/scene/stage";
 import type { MapDef } from "../../src/shared/maps/types";
@@ -41,7 +42,11 @@ const map = {
   placements: [],
   rooms: [],
 } as unknown as MapDef;
-createAmbientShade(scene, map);
+createAmbientShade(
+  scene,
+  map,
+  createRoomLamps(scene, map, () => {}).texture,
+);
 const lighting = createLighting(
   scene,
   map,
