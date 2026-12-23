@@ -19,4 +19,4 @@
 - [x] 4.2 Models of the cord and the box. Verify: pictures in every room.
 
 ## 5. On
-- [ ] 5.1 `LIGHTS_OUT` on once 2 to 4 are in. Verify: an evening round played as a mouse and as the cat, with pictures.
+- [x] 5.1 `LIGHTS_OUT` on once 2 to 4 are in. Verify: an evening round played as a mouse and as the cat, with pictures.

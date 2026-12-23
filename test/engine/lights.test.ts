@@ -1,11 +1,12 @@
 // Switching the light off and on in an evening round (OpenSpec lights-out).
 import { describe, expect, it } from "vitest";
-import { LIGHTS, ROUND } from "../../src/shared/constants";
+import { LIGHTS, PROTOCOL_VERSION, ROUND } from "../../src/shared/constants";
 import type { Vec3 } from "../../src/shared/geom";
 import type { Light, LightsEvent, LightsView } from "../../src/shared/lights";
 import { FLAT } from "../../src/shared/maps/flat";
 import { houseNamed } from "../../src/shared/maps/house";
 import type { MapDef } from "../../src/shared/maps/types";
+import { CLOSE } from "../../src/shared/protocol";
 import { RoomEngine } from "../../src/worker/engine";
 import { drain, join, sent, T0 } from "./helpers";
 
@@ -339,6 +340,16 @@ describe("cheese in the dark", () => {
 });
 
 describe("the light of a round", () => {
+  it("asks a page of the version before evening rounds to reload, also one that comes back with its seat", () => {
+    const { e, mouse, start } = seeking();
+    e.disconnect("c2", start + 100);
+    drain(e);
+    const back = (v: number) => e.join("again", { t: "join", v, name: mouse.name, color: mouse.color, token: mouse.token }, start + 200).ok;
+    expect(back(8)).toBe(false);
+    expect(e.out).toContainEqual({ close: "again", code: CLOSE.reload, reason: "reload" });
+    expect(back(PROTOCOL_VERSION)).toBe(true);
+  });
+
   it("is said early with the map of the round, and the lamps are only there in the evening", () => {
     const { e, mouse, start, lights } = seeking("day");
     expect(e.view()).toMatchObject({ light: "day", nextLight: "day" });
@@ -357,14 +368,21 @@ describe("the light of a round", () => {
     expect(turns.view()).toMatchObject({ light: "evening", nextLight: "evening" });
   });
 
-  it("is always day on a map without cords, and by default in the live game for now", () => {
+  it("is always day on a map without cords", () => {
     expect(seeking("evening", { ...FLAT, cheeseSpots: MAP.cheeseSpots } as MapDef).e.view().light).toBe("day");
+  });
+
+  it("is the evening in every second round of the live game", () => {
     let n = 0;
     const e = new RoomEngine(RoomEngine.create("ABCD", "ticket", T0, MAP, null).state, MAP, { botsEnabled: true, random: () => `t${++n}` });
     join(e, "c1", "Cat", 1, T0, { ticket: "ticket" });
-    e.state.round = 1;
-    e.advance(T0);
     join(e, "c2", "A", 2);
-    expect(e.view().nextLight).toBe("day");
+    const lights: string[] = [];
+    for (let i = 0; i < 4; i++) {
+      e.start(T0 + i * 2000);
+      lights.push(e.view().light!);
+      e.endRound("hiders", T0 + i * 2000 + 1000);
+    }
+    expect(lights).toEqual(["day", "evening", "day", "evening"]);
   });
 });

@@ -1,8 +1,8 @@
 // Which rounds are played in the evening (OpenSpec lights-out). The client and the Worker share this file.
 import type { Light } from "./lights";
 
-/** Evening rounds in the live game. Off until every part of them is in: then all rounds are by day, as before. */
-export const LIGHTS_OUT = false;
+/** Evening rounds in the live game. Off: all rounds are by day. */
+export const LIGHTS_OUT = true;
 
 /** For a development server: `DEV_LIGHT=evening` (every round), `day` or `turns` (.dev.vars or the environment). */
 declare const __DEV_LIGHT__: string | undefined;

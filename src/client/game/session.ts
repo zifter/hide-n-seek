@@ -297,7 +297,11 @@ export class GameSession {
         const mask = this.mask;
         // A seat that comes back is where the server says, not in the replay it left.
         this.lastCatch = false;
-        if (this.moment) this.clearWorld();
+        if (this.moment) {
+          this.clearWorld();
+          // Still the same round for `applyRoom`, which does not enter it again: its light stays.
+          if (phaseInRound(m.room) && m.room.round === this.lastRound) this.ctx.world.evening.round(this.ctx.world.map, m.room.light);
+        }
         this.applyRoom(m.room);
         // The server does not know what this connection has, also after a short drop.
         if (this.map.loaded) this.send({ t: "ready", map: this.map.id });
