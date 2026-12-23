@@ -35,7 +35,7 @@ function rounds(difficulty: Difficulty, count: number, dwells: number[] = [], st
   let [stood, ticks] = [0, 0];
   const out: (number | null)[] = [];
   for (let r = 0; r < count; r++) {
-    const code = `B${String.fromCharCode(65 + r)}${String.fromCharCode(70 + r)}C`;
+    const code = `B${String.fromCharCode(65 + (r % 26))}${String.fromCharCode(65 + Math.floor(r / 26))}C`;
     let n = 0;
     const e = new RoomEngine(RoomEngine.create(code, "ticket", T0, FLAT, { role: "mouse", bots: 5, difficulty }).state, FLAT, { botsEnabled: true, random: () => `tok${++n}` });
     const me = join(e, "c1", "Me", 1, T0, { ticket: "ticket" });
@@ -63,13 +63,14 @@ function rounds(difficulty: Difficulty, count: number, dwells: number[] = [], st
 }
 
 describe("the bot cat as an opponent", () => {
-  it("gives a round time to be played, and each difficulty is harder than the one before", { timeout: 30_000 }, () => {
+  it("gives a round time to be played, and each difficulty is harder than the one before", { timeout: 90_000 }, () => {
     const share = (xs: (number | null)[]) => xs.filter((x) => x !== null).length / xs.length;
     const median = (xs: (number | null)[]) => xs.map((x) => x ?? Infinity).sort((a, b) => a - b)[xs.length >> 1]!;
     const early = (xs: (number | null)[], s: number) => xs.filter((x) => x !== null && x <= s).length / xs.length;
     const dwells: number[] = [];
     const still: number[] = [];
-    const [easy, normal, hard] = (["easy", "normal", "hard"] as const).map((d) => rounds(d, 12, dwells, still)) as [(number | null)[], (number | null)[], (number | null)[]];
+    // Normal and hard are some 12 points apart (150 rounds each: 0.56 and 0.68); fewer rounds than 40 turn that round by chance.
+    const [easy, normal, hard] = ([["easy", 12], ["normal", 40], ["hard", 40]] as const).map(([d, n]) => rounds(d, n, dwells, still)) as [(number | null)[], (number | null)[], (number | null)[]];
     console.log(`bot mice caught: easy ${share(easy).toFixed(2)}, normal ${share(normal).toFixed(2)} (median ${median(normal).toFixed(0)} s), hard ${share(hard).toFixed(2)} (median ${median(hard).toFixed(0)} s)`);
     expect(share(easy)).toBeGreaterThan(0.15);
     expect(share(easy)).toBeLessThan(0.65);

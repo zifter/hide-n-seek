@@ -11,7 +11,7 @@ it on screen, and one it passed over SHALL come before any it goes back to. Over
 - **THEN** it walks on to another place
 
 #### Scenario: Whole rounds
-- **WHEN** 12 rounds with bot mice are simulated on each difficulty
+- **WHEN** at least 12 rounds with bot mice are simulated on each difficulty
 - **THEN** the seeker bot stands still less than a third of the seeking time on each
 
 #### Scenario: A spot passed over

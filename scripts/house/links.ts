@@ -2,7 +2,7 @@
 // node scripts/run-ts.mjs scripts/house/links.ts
 import { writeFileSync } from "node:fs";
 import { bodyBlocked } from "../../src/shared/physics";
-import { dimsOf, walkLink as walkAmong } from "../../src/shared/nav";
+import { dimsOf, speedOf, walkLink as walkAmong } from "../../src/shared/nav";
 import type { Vec3 } from "../../src/shared/geom";
 import { HOUSE_CHEESE, HOUSE_HOLES, HOUSE_LEAPS, HOUSE_SPOTS, HOUSE_WAYPOINTS, wholeHouse } from "../../src/shared/maps/house";
 import type { BodyTag, WaypointLink } from "../../src/shared/maps/types";
@@ -13,6 +13,20 @@ const MAX = 6.5;
 const walkLink = (m: typeof map, t: BodyTag, a: Vec3, b: Vec3, jump: boolean) => {
   const near = m.boxes.filter((x) => [0, 2].every((i) => x.max[i]! > Math.min(a[i]!, b[i]!) - 2 && x.min[i]! < Math.max(a[i]!, b[i]!) + 2));
   return walkAmong({ bounds: m.bounds, boxes: near }, t, a, b, jump);
+};
+/** How far off its middle a body may leave a waypoint, m: a little less than where it counts as arrived. */
+const OFF = 0.1;
+/** The most a walk may take, as a part of what it would take with nothing in the way: a body that slides along a wall is slow, and easily caught. */
+const SLOW = 1.35;
+/** Whether a body gets from one to the other without scraping along something, also when it does not start right in the middle. */
+const goes = (t: BodyTag, a: Vec3, b: Vec3): boolean => {
+  const most = (Math.hypot(a[0] - b[0], a[2] - b[2]) / speedOf(t)) * SLOW + 0.1;
+  const from: Vec3[] = [a, ...[[OFF, 0], [-OFF, 0], [0, OFF], [0, -OFF]].map(([x, z]): Vec3 => [a[0] + x!, a[1], a[2] + z!])];
+  return from.every((p, i) => {
+    if (i > 0 && bodyBlocked(map.boxes, p, dimsOf(t))) return true;
+    const r = walkLink(map, t, p, b, false);
+    return r.ok && r.seconds <= most;
+  });
 };
 const tags: BodyTag[] = ["mouse", "carrier", "cat"];
 const wp = new Map(HOUSE_WAYPOINTS.map((w) => [w.id, w]));
@@ -29,7 +43,7 @@ for (let i = 0; i < HOUSE_WAYPOINTS.length; i++)
     const flat = Math.hypot(a.pos[0] - b.pos[0], a.pos[2] - b.pos[2]);
     const dy = Math.abs(a.pos[1] - b.pos[1]);
     if (flat > MAX || dy > flat * 0.65 + 0.01) continue;
-    const bodies = new Set(tags.filter((t) => fit.get(a.id)!.has(t) && fit.get(b.id)!.has(t) && walkLink(map, t, a.pos, b.pos, false).ok && walkLink(map, t, b.pos, a.pos, false).ok));
+    const bodies = new Set(tags.filter((t) => fit.get(a.id)!.has(t) && fit.get(b.id)!.has(t) && goes(t, a.pos, b.pos) && goes(t, b.pos, a.pos)));
     if (bodies.size) edges.push({ a: a.id, b: b.id, d: Math.hypot(flat, dy), bodies });
   }
 // Keep a walk only if no two shorter ones do nearly as well for the same bodies.

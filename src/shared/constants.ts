@@ -314,6 +314,9 @@ export const BOT_TUNING = {
   stallRadius: 0.6,
   stallMs: 3000,
   calmMs: 5000,
+  /** So it does, by another way, when it has been trying to get on for this long and is still within so many metres. */
+  headwayMs: 4000,
+  headwayWithin: 1.7,
   /** After losing a mouse the cat searches near that place for this long. */
   focusMs: 12_000,
   /** A mouse runs from a cat this close (m) and facing it, whatever the cat does, */
