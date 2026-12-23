@@ -106,11 +106,11 @@ def shaft(m, y0, y1, hole=(-1.95, -4.95, -1.51, -4.51), key="oak", tint=HONEY[1]
         prism(m, key, q, 0, 0, tint, axis, at, sign, (0, 1))
 
 
-def lamp(m, at=BULB, shade=0x3F7358):
-    """One bulb under a small enamel shade, out of reach, on a ceiling at 2.6 m."""
+def lamp(m, at=BULB, shade=0x3F7358, top=2.6):
+    """One bulb under a small enamel shade, out of reach, on a ceiling at `top`."""
     x, y, z = at
-    m.lathe("brass", (x, 2.6, z), [(-0.03, 0.0), (-0.028, 0.035), (-0.006, 0.05), (0, 0.05)], 14, 1)
-    m.lathe("iron", (x, y + 0.13, z), [(0, 0.005), (0.275, 0.005)], 6, 1)
+    m.lathe("brass", (x, top, z), [(-0.03, 0.0), (-0.028, 0.035), (-0.006, 0.05), (0, 0.05)], 14, 1)
+    m.lathe("iron", (x, y + 0.13, z), [(0, 0.005), (top - 0.03 - y - 0.13 + 0.005, 0.005)], 6, 1)
     m.lathe("enamel", (x, y, z), [(0.0, 0.17), (0.004, 0.172), (0.05, 0.12), (0.09, 0.05), (0.13, 0.03), (0.135, 0.0)], 22, 1, shade, 60)
     # Its inside, seen from below.
     a = np.linspace(0, 2 * math.pi, 23)

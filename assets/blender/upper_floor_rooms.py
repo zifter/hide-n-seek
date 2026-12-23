@@ -182,20 +182,30 @@ def walls(name):
             ceiling(s, style)
             s.rim(0.06, style.get("wood", "paint"), style["top"][1], 0.0, 0.02)  # flush with the walls, over the stairs too
             if name == "bedroom":
-                rng = np.random.default_rng(8)
+                rng, sky = np.random.default_rng(8), []
                 for _ in range(26):
                     x, z = rng.uniform(s.box[0] + 0.3, s.box[2] - 0.3), rng.uniform(s.box[1] + 0.3, s.box[3] - 0.3)
                     if all(abs(x - c) > 0.12 for c in np.linspace(s.box[0], s.box[2], 4)) and all(abs(z - c) > 0.12 for c in np.linspace(s.box[1], s.box[3], 4)):
-                        flat_star(p.extra, x, s.at + 0.05 - 0.002, z, rng.uniform(0.03, 0.07))
+                        r = rng.uniform(0.03, 0.07)
+                        if clear(sky, x, z, r):
+                            flat_star(p.extra, x, s.at + 0.05 - 0.002, z, r)
         if name == "bedroom":  # the wall in the mouth of the chimney
             x0, z0, x1, z1 = FLUE
             prism(p.extra, "brick", [(z0, 0), (z1, 0), (z1, 2.6), (z0, 2.6)], 0, 0, SOOT, 0, x0, 1)
             prism(p.extra, "brick", [(x0, 0), (x1, 0), (x1, 2.6), (x0, 2.6)], 0, 0, SOOT, 2, z1, -1)
             shaft(p.extra, 2.6, 2.74, FLUE, "brick", SOOT)
         if name == "library":
-            lamp(p.extra, LAMP, 0x2F7A50)
+            lamp(p.extra, LAMP, 0x2F7A50, 2.65)  # up to the sunk field of the ceiling
         return p
     return build
+
+
+def clear(sky, x, y, r):
+    """Whether a star here touches none of those before it, which it then joins."""
+    ok = all(math.hypot(x - a, y - b) > r + c + 0.005 for a, b, c in sky)
+    if ok:
+        sky.append((x, y, r))
+    return ok
 
 
 def flat_star(m, x, y, z, r):
@@ -220,9 +230,12 @@ def pictures(name, m, s, free):
             prism(m, "linen", [(u0 + g, y0), (u1 - g, y1), ((u0 + u1) / 2, (y0 + y1) / 2 - 0.17)], 0, 0.0065, flags[i % 5], s.axis, s.at, s.sign)
             prism(m, "canvas", [(u0, y0 - 0.006), (u1, y1 - 0.006), (u1, y1 + 0.006), (u0, y0 + 0.006)], 0, 0.009, 0xE7D9B8, s.axis, s.at, s.sign)
     if name == "bedroom":
+        sky = []
         for a, b in free:
             for _ in range(round((b - a) * 3)):
-                star(m, rng.uniform(a, b), rng.uniform(1.15, 2.42), rng.uniform(0.022, 0.05), s.axis, s.at, s.sign)
+                x, y, r = rng.uniform(a, b), rng.uniform(1.15, 2.42), rng.uniform(0.022, 0.05)
+                if clear(sky, x, y, r):
+                    star(m, x, y, r, s.axis, s.at, s.sign)
 
 
 def ceiling(s, style):
