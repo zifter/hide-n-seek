@@ -17,7 +17,7 @@ import { swingCatches, swingCatchesBox, survivalPoints } from "../shared/net-che
 import { bodyBlocked, ghostStart, insideForGhost, step, supportBelow, type Body } from "../shared/physics";
 import type { CheeseEvent, ClientMsg, MaskError, Outcome, Phase, PlayerState, PlayerView, ResultLine, Results, Role, RoomSettings, RoomView, ServerMsg, SoloSettings } from "../shared/protocol";
 import { CLOSE } from "../shared/protocol";
-import { addCoins, buy, fixLeaders, maxCharges, purseOf, settle, type Bought } from "./economy";
+import { addCoins, buy, fixLeaders, maxCharges, purseOf, settle, withoutShop, type Bought } from "./economy";
 import { fuseOut, houseOut, lampsView, lightBack, lightOut, newLamps, type Lamps } from "./lamps";
 
 /** What the server knows of a jump or a fall. */
@@ -485,6 +485,7 @@ export class RoomEngine {
       back.ready = msg.ready ?? null;
       s.emptyUntil = null;
       if (!s.hostId && !this.ticketLive(now)) s.hostId = back.id;
+      this.shopLetGo(back, now);
       this.dirty = true;
       this.welcome(back, conn, now);
       if (this.inRound() && (back.role === "seeker" || back.role === "hider" || back.role === "ghost")) {
@@ -539,6 +540,7 @@ export class RoomEngine {
       s.ticketUsed = true;
       s.hostId = p.id;
     } else if (!s.hostId && !this.ticketLive(now)) s.hostId = p.id;
+    this.shopLetGo(p, now);
     this.dirty = true;
     if (withTicket && s.pendingSolo) {
       // Atomic solo setup: bots, seeker mode and the start of the round in one step.
@@ -1009,9 +1011,10 @@ export class RoomEngine {
     this.sendMask(p);
   }
 
-  private chargeArrived(p: Player, at: number): void {
+  /** `extra`: not the one the mouse waits for, so the wait for that goes on. */
+  private chargeArrived(p: Player, at: number, extra = false): void {
     p.charges = Math.min(maxCharges(p), p.charges + 1);
-    p.nextChargeAt = p.charges < maxCharges(p) ? at + DISGUISE.rechargeMs : null;
+    p.nextChargeAt = p.charges >= maxCharges(p) ? null : extra ? p.nextChargeAt : at + DISGUISE.rechargeMs;
     this.sendMask(p);
   }
 
@@ -1118,7 +1121,7 @@ export class RoomEngine {
     c.version++;
     p.delivered++;
     for (const h of this.hidersInPlay()) h.cheesePts += h === p ? SCORE.courier : SCORE.cheeseTeam;
-    if (p.charges < maxCharges(p)) this.chargeArrived(p, now);
+    if (p.charges < maxCharges(p)) this.chargeArrived(p, now, true);
     this.dirty = true;
     this.sendCheese(this.players, { kind: "delivered", by: p.id });
     if (this.state.cheese.every((x) => x.state === "delivered")) this.endRound("cheese", now);
@@ -1262,18 +1265,22 @@ export class RoomEngine {
     return this.state.settings.botsSeek || this.connectedHumans().filter((p) => p.graceUntil === null).length === 1;
   }
 
+  /** Those of `participants` who take turns as the cat; one alone is always the cat. */
+  rotation(participants: Player[]): Player[] {
+    const { hostId, settings } = this.state;
+    if (settings.seekerMode === "host" && participants.some((p) => p.id === hostId)) return participants.filter((p) => p.id === hostId);
+    const botsOk = this.botsMaySeek();
+    const pool = participants.filter((p) => !p.bot || botsOk);
+    const others = pool.filter((p) => p.id !== hostId);
+    return settings.seekerMode === "notHost" && others.length ? others : pool;
+  }
+
   /** The seeker for the next round by the seeker mode (spec round-lifecycle, seeker rotation). */
   chooseSeeker(participants: Player[]): Player | null {
     const s = this.state;
     const host = participants.find((p) => p.id === s.hostId);
-    const mode = s.settings.seekerMode;
-    if (mode === "host" && host) return host;
-    const botsOk = this.botsMaySeek();
-    let pool = participants.filter((p) => (p.bot ? botsOk : true));
-    if (mode === "notHost") {
-      const others = pool.filter((p) => p.id !== s.hostId);
-      if (others.length) pool = others;
-    }
+    if (s.settings.seekerMode === "host" && host) return host;
+    const pool = this.rotation(participants);
     if (!pool.length) return null;
     // Fewest turns first; humans before bots, then join order.
     return [...pool].sort((a, b) => a.seeks - b.seeks || Number(a.bot) - Number(b.bot) || a.joinOrder - b.joinOrder)[0]!;
@@ -1500,11 +1507,22 @@ export class RoomEngine {
     if (!this.economy || s.phase !== "results" || s.starting || s.deadline === null || !s.results) return;
     if (open ? s.shopping || this.connectedHumans().length !== 1 : s.shopping !== p.id) return;
     s.shopping = open ? p.id : null;
-    const ended = s.endedAt!;
-    s.deadline = s.results.autoNextAt = open ? ended + ECONOMY.openShopMs : Math.max(now, ended + ROUND.resultsWithBotsMs);
+    s.deadline = s.results.autoNextAt = open ? s.endedAt! + ECONOMY.openShopMs : Math.max(now, s.endedAt! + ROUND.resultsWithBotsMs);
     this.dirty = true;
     this.sendRoom(now);
     this.applyDue(now);
+  }
+
+  /**
+   * Somebody connected: the usual pause again. With a friend here nobody waits for a shop, and whoever had it open may be on
+   * a fresh page now; if not, its page says again that it is open.
+   */
+  private shopLetGo(p: Player, now: number): void {
+    const s = this.state;
+    if (!s.shopping || s.phase !== "results" || s.starting || !s.results) return;
+    const back = s.shopping === p.id ? ECONOMY.shopBackMs : 0;
+    s.shopping = null;
+    s.deadline = s.results.autoNextAt = Math.max(now + back, s.endedAt! + ROUND.resultsWithBotsMs);
   }
 
   // ---- Time ----------------------------------------------------------------------------------
@@ -1721,6 +1739,9 @@ export class RoomEngine {
       }
       p.lastMoveAt = now;
     }
+    // Rooms saved before the shop.
+    if (s.phase === "results") s.endedAt ??= (s.deadline ?? now) - ROUND.resultsWithBotsMs;
+    if (!e.economy) withoutShop(e);
     // A round whose positions are missing or stale ends cold before any deadline can score it.
     // So does one on a map this version of the game no longer has.
     const cold = e.inRound() && ((lastMap !== undefined && lastMap !== s.map) || !(typeof s.checkpointAt === "number" && now - s.checkpointAt <= ROUND.checkpointMaxAgeMs));

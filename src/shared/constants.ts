@@ -114,6 +114,8 @@ export const ECONOMY = {
   leaderFactor: 1.5,
   /** Alone with bots, an open shop keeps the next round waiting at most until this long after the last one, ms. */
   openShopMs: 30_000,
+  /** The one who had it open came back on a new connection: this long to say that it still is, ms. */
+  shopBackMs: 2000,
 } as const;
 
 /** The cheese heist (spec cheese-heist). */

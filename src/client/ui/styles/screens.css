@@ -216,11 +216,11 @@ svg.pip-cheese.on { color: var(--cheese); }
 @media (max-width: 899px) { .results-side .shop-head { display: none; } }
 /* A phone on its side: the tabs stand beside the outcome, so that the rows get the height. */
 @media (max-height: 500px) and (min-width: 600px) {
-  .results-screen { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 300px); gap: var(--s2) var(--s4); padding-top: 0; padding-bottom: 72px; align-items: center; }
-  .results-screen > .results-head:not(:has(+ .results-tabs)), .results-screen > .results-cols { grid-column: 1 / -1; }
-  .results-head { gap: 6px; }
-  .results-title { font-size: var(--fs-28); }
-  .results-buttons { padding-top: var(--s3); padding-bottom: max(var(--s2), var(--safe-b)); }
+  .results-screen:has(> .results-tabs) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 300px); gap: var(--s2) var(--s4); padding-top: 0; padding-bottom: 72px; align-items: center; }
+  .results-screen:has(> .results-tabs) > .results-cols { grid-column: 1 / -1; }
+  .results-screen:has(> .results-tabs) .results-title { font-size: var(--fs-28); }
+  .results-screen:has(> .results-tabs) .results-head { gap: 6px; }
+  .results-tabs ~ .results-buttons { padding-top: var(--s3); padding-bottom: max(var(--s2), var(--safe-b)); }
 }
 @media (max-width: 599px) {
   .settings-section .seg, .solo .seg, .panel-section.bots .seg { display: flex; width: 100%; flex-wrap: nowrap; }

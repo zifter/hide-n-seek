@@ -1,6 +1,6 @@
 // The shop (specs room-economy, game-ui), interface v3: on the results screen for the role the player is about to get, and
 // for the cat while the mice hide. A button that is off says why in place of the description.
-import { ECONOMY, type ItemKind } from "../../shared/constants";
+import { ECONOMY, ITEM_KINDS, type ItemKind } from "../../shared/constants";
 import { buyBlock, itemsFor, priceOf, type BuyError, type Purse } from "../../shared/economy";
 import type { ClientMsg } from "../../shared/protocol";
 import { h } from "./dom";
@@ -31,7 +31,8 @@ export function shopPanel(purse: Purse, now: boolean, send: (m: ClientMsg) => vo
       h("button", { type: "button", class: "secondary price", disabled: !!why, "data-focus": `buy-${k}`, "aria-label": `${name}: ${price}`, onclick: () => send({ t: "buy", item: k }) }, icon("coin"), h("span", { text: String(price) })),
     );
   });
-  const mine = itemsFor(shop.role).filter((k) => shop.owned[k]);
+  // Also what was bought for the other role before the next cat changed: it is paid back only when the round starts.
+  const mine = ITEM_KINDS.filter((k) => shop.owned[k]);
   const part = Math.min(100, Math.round((shop.spent / ECONOMY.seekerCap) * 100));
   return h(
     "div",

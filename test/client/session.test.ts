@@ -711,7 +711,9 @@ describe("the shop in a session (spec room-economy)", () => {
     const e = newRoom({ role: "seeker", bots: 1, difficulty: "easy" }, true);
     const me = join(e, "c1", "Me", 1, T0, { ticket: "ticket" })!;
     e.player(me)!.wallet = 9;
-    h = startSession();
+    const lockMouse = vi.fn();
+    h = startSession({ lockMouse });
+    h.session["lockedAt"] = 0;
     e["sendRoom"](T0);
     h.deliver(e, "c1");
     expect([e.state.phase, e.player(me)!.role, shop().hidden]).toEqual(["hiding", "seeker", false]);
@@ -722,9 +724,13 @@ describe("the shop in a session (spec room-economy)", () => {
     h.deliver(e, "c1");
     expect(shop().querySelector(".wallet")!.textContent).toBe("5");
 
+    // Out of the pause the pointer stays with the shop; at Go it goes back to the game.
+    h.session["resume"]();
+    expect(lockMouse).not.toHaveBeenCalled();
     e.advance(T0 + ROUND.hidingMs);
     h.deliver(e, "c1");
     expect([e.state.phase, shop().hidden]).toEqual(["seeking", true]);
+    expect(lockMouse).toHaveBeenCalledTimes(1);
 
     e.advance(T0 + ROUND.hidingMs + e.state.seekingMs);
     h.deliver(e, "c1");
@@ -733,5 +739,10 @@ describe("the shop in a session (spec room-economy)", () => {
     press("tab-shop");
     press("tab-board");
     expect(heard("shop")).toEqual([{ t: "shop", open: true }, { t: "shop", open: false }]);
+    // After a short drop the page says again what is open.
+    press("tab-shop");
+    join(e, "c1", "Me", 1, T0 + ROUND.hidingMs + e.state.seekingMs + 100, { token: e.player(me)!.token });
+    h.deliver(e, "c1");
+    expect(heard("shop").slice(2)).toEqual([{ t: "shop", open: true }, { t: "shop", open: true }]);
   });
 });

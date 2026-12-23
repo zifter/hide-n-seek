@@ -228,6 +228,11 @@ describe("the spare mask", () => {
     change(true);
     expect([!!b.mask, b.charges]).toEqual([true, 0]);
     change(false);
+    // Cheese brought home gives one at once, and the wait for the next one goes on.
+    const wait = b.nextChargeAt;
+    e["chargeArrived"](b, t + 10_000, true);
+    expect([b.charges, b.nextChargeAt]).toEqual([1, wait]);
+    b.charges = 0;
     e.advance(t + 60_000);
     expect(b.charges).toBe(1);
     e.advance(t + 120_000);
@@ -265,8 +270,21 @@ describe("the leader pays more", () => {
     const { e, a, now, buy } = shopping();
     e.state.leaders = [a.id];
     expect(buy(a, "mousetrap")).toMatchObject({ purse: { coins: 9, shop: { leader: true, spent: 6 } } });
-    e.message(e.state.hostId!, { t: "settings", seekerMode: "notHost" }, now + 5000);
-    expect(buy(a, "mousetrap")).toMatchObject({ purse: { coins: 5, shop: { leader: false, spent: 10 } } });
+    e.message(e.state.hostId!, { t: "settings", seekerMode: "host" }, now + 5000);
+    expect(buy(a, "spare")).toMatchObject({ purse: { coins: 6, shop: { leader: false } } });
+  });
+  it("where everybody but the host takes turns, the host pays more too, and with one other there is no leader", () => {
+    const { e, a, b, now, buy } = shopping();
+    const host = e.player(e.state.hostId!)!;
+    e.message(host.id, { t: "settings", seekerMode: "notHost" }, now + 5000);
+    [host, a, b].forEach((p, i) => ((p.seeks = i ? 1 : 0), (p.score = i ? 8 : 16)));
+    fixLeaders(e);
+    expect(e.state.leaders).toEqual([host.id]);
+    expect(buy(host, "spare")).toMatchObject({ purse: { coins: 10, shop: { leader: true } } });
+    e.disconnect("c3", now + 5100);
+    e.state.players = e.state.players.filter((p) => p !== b);
+    host.reserved = [];
+    expect(buy(host, "spare")).toMatchObject({ purse: { coins: 7, shop: { leader: false } } });
   });
 });
 
@@ -321,5 +339,46 @@ describe("the pause alone with bots", () => {
     const off = alone(false);
     off.shop(true, 3);
     expect(off.phaseAt(6)).toBe("hiding");
+  });
+  it("a friend who joins ends the wait, also while the one with the shop is away", () => {
+    for (const away of [false, true]) {
+      const { e, shop, phaseAt, at } = alone();
+      shop(true, 1);
+      if (away) e.disconnect("c1", at(1.5));
+      join(e, "c2", "Friend", 2, at(2));
+      expect(e.state.results!.autoNextAt).toBe(at(6));
+      expect(phaseAt(5.9)).toBe("results");
+    }
+  });
+  it("a new page has to say again that the shop is open", () => {
+    const back = (at: number, says: boolean) => {
+      const r = alone();
+      r.shop(true, 1);
+      const token = r.e.player(r.me)!.token;
+      join(r.e, "c9", "Me", 1, r.at(at), { token });
+      if (says) r.shop(true, at + 0.5);
+      return r;
+    };
+    expect(back(2, false).phaseAt(6)).toBe("hiding");
+    const late = back(10, false);
+    expect([late.phaseAt(11.9), late.phaseAt(12)]).toEqual(["results", "hiding"]);
+    const same = back(10, true);
+    expect([same.phaseAt(29.9), same.phaseAt(30)]).toEqual(["results", "hiding"]);
+  });
+  it("a room that comes back with coins switched off has no items and no wait", () => {
+    const { e, me, shop, at } = alone();
+    shop(true, 3);
+    e.player(me)!.reserved = [{ item: "spare", paid: 3 }];
+    e.state.leaders = [me];
+    const off = RoomEngine.restore(e.serialize(), FLAT, at(4), new Set(["c1"]), { botsEnabled: true, economy: false });
+    expect([off.state.results!.autoNextAt, off.state.leaders]).toEqual([at(6), []]);
+    off.advance(at(6));
+    expect(off.state.phase).toBe("hiding");
+    expect(off.player(me)!.items).toEqual([]);
+    const old = JSON.parse(e.serialize());
+    delete old.endedAt;
+    old.shopping = null;
+    old.deadline = at(6);
+    expect(RoomEngine.restore(JSON.stringify(old), FLAT, at(4), new Set(["c1"]), { botsEnabled: true, economy: true }).state.endedAt).toBe(at(0));
   });
 });

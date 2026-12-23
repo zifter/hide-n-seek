@@ -155,6 +155,8 @@ export class GameSession {
   private conn = h("div", { class: "conn", hidden: true });
   /** The cat's shop while the mice hide, and what keeps clicks beside it from the game view. */
   private hidingShop = h("div", { class: "hiding-shop", hidden: true });
+  /** The pointer was let go for the hiding shop. */
+  private pointerForShop = false;
   private hidingBlock = h("div", { class: "hiding-block", hidden: true });
   private pauseRoot = h("div", { class: "pause-layer", hidden: true });
   private pause: PauseView | null = null;
@@ -314,6 +316,7 @@ export class GameSession {
         this.applyRoom(m.room);
         // The server does not know what this connection has, also after a short drop.
         if (this.map.loaded) this.send({ t: "ready", map: this.map.id });
+        if (m.room.phase === "results" && this.resultsTab === "shop") this.send({ t: "shop", open: true });
         if (start && !this.poseKnown) {
           this.pendingPose = start;
           this.mask = mask;
@@ -756,14 +759,18 @@ export class GameSession {
   private renderHidingShop(): void {
     const open = this.room?.phase === "hiding" && this.myRole() === "seeker";
     const shop = open && this.purse ? shopPanel(this.purse, true, (m) => this.send(m), this.shopError) : null;
-    const was = !this.hidingShop.hidden;
     keepFocus(this.hidingShop, () => this.hidingShop.replaceChildren(...(shop ? [shop] : [])));
     this.hidingShop.hidden = !shop;
     this.hidingBlock.hidden = !shop || this.ctx.touch;
-    if (shop && !was) this.releasePointer();
+    if (shop && !this.pointerForShop) this.releasePointer();
+    if (shop) this.pointerForShop = true;
+    // Coins and the room come one after the other: the shop may close a moment before the round is on.
+    if (shop || this.room?.phase === "hiding") return;
+    const was = this.pointerForShop;
+    this.pointerForShop = false;
     // The mouse goes back to looking around, if the browser is likely to allow that without a click. Else the hint asks for one.
     const allowed = this.lockedAt > -Infinity || navigator.userActivation?.isActive;
-    if (!shop && was && allowed && this.room?.phase === "seeking" && !this.ctx.touch && this.pauseRoot.hidden && !this.ctx.overlayOpen()) this.ctx.lockMouse();
+    if (was && allowed && this.room?.phase === "seeking" && !this.ctx.touch && this.pauseRoot.hidden && !this.ctx.overlayOpen()) this.ctx.lockMouse();
   }
 
   private enterRound(role: Role): void {
@@ -909,7 +916,8 @@ export class GameSession {
   /** The player resumes (the button or Esc): the game view takes the pointer back on desktop. */
   private resume(): void {
     this.closePause();
-    if (!this.ctx.touch && this.inRound()) this.ctx.lockMouse();
+    // The cat still needs the pointer for its shop.
+    if (!this.ctx.touch && this.inRound() && this.hidingShop.hidden) this.ctx.lockMouse();
   }
 
   private closePause(): void {

@@ -1,6 +1,6 @@
 // The wallets and the shop of a room (spec room-economy, OpenSpec coins-and-shop). The engine calls this; nothing here
 // sends messages.
-import { DISGUISE, ECONOMY, ITEM_KINDS, type ItemKind } from "../shared/constants";
+import { DISGUISE, ECONOMY, ITEM_KINDS, ROUND, type ItemKind } from "../shared/constants";
 import { buyBlock, priceOf, type BuyError, type Purse, type ShopRole } from "../shared/economy";
 import type { Player, RoomEngine } from "./engine";
 
@@ -59,6 +59,16 @@ export function settle(p: Player): number {
   return back;
 }
 
+/** A room that comes back without coins: nothing bought before works, and nobody waits for a shop. */
+export function withoutShop(e: RoomEngine): void {
+  const s = e.state;
+  for (const p of s.players) p.reserved = p.items = [];
+  s.leaders = [];
+  if (!s.shopping) return;
+  s.shopping = null;
+  if (s.phase === "results" && !s.starting && s.results) s.deadline = s.results.autoNextAt = (s.endedAt ?? 0) + ROUND.resultsWithBotsMs;
+}
+
 /** The most disguise charges a mouse can hold this round. */
 export function maxCharges(p: Player): number {
   return DISGUISE.charges + p.items.filter((b) => b.item === "spare").length;
@@ -70,12 +80,12 @@ export function maxCharges(p: Player): number {
  */
 export function fixLeaders(e: RoomEngine): void {
   const here = e.players.filter((p) => !p.left && !p.reservedFor);
-  const turns = here.filter((p) => !p.bot || e.botsMaySeek());
-  if (!turns.length || !turns[0]!.seeks || turns.some((p) => p.seeks !== turns[0]!.seeks)) return;
+  const turns = e.rotation(here);
+  if (turns.length < 2 || !turns[0]!.seeks || turns.some((p) => p.seeks !== turns[0]!.seeks)) return;
   const top = Math.max(...here.map((p) => p.score));
   e.state.leaders = here.filter((p) => p.score === top).map((p) => p.id);
 }
 
 function paysMore(e: RoomEngine, p: Player): boolean {
-  return e.state.settings.seekerMode === "turns" && (e.state.leaders ?? []).includes(p.id);
+  return (e.state.leaders ?? []).includes(p.id) && e.rotation(e.players.filter((x) => !x.left && !x.reservedFor)).length > 1;
 }
