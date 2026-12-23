@@ -1,13 +1,17 @@
 // Results (redesign-game-ui D4.17, interface v3): the outcome in one line and the scoreboard as rows
-// (my row first). With bots the next round starts by itself after a few seconds, and the host's
-// button starts it at once (owner rule).
+// (my row first), and the shop: beside them on a wide screen, behind a tab on a phone. With bots the next round starts by
+// itself after a few seconds, and the host's button starts it at once (owner rule). A player alone with them always gets the
+// tab: that round waits while the shop is open, so opening it is something the player does.
 import { PALETTE } from "../../../shared/constants";
-import type { Purse } from "../../../shared/economy";
+import type { BuyError, Purse } from "../../../shared/economy";
 import type { ClientMsg, Outcome, ResultLine, RoomView } from "../../../shared/protocol";
 import { t, type MessageKey } from "../i18n";
 import { clear, colorHex, h } from "../dom";
 import { icon, type IconName } from "../icons";
 import { botControls, displayName } from "../panels";
+import { shopPanel } from "../shop";
+
+export type ResultsTab = "board" | "shop";
 
 export const OUTCOME_KEY: Record<Outcome, MessageKey> = {
   seeker: "results.seeker",
@@ -24,8 +28,12 @@ export interface ResultsHandlers {
   send(msg: ClientMsg): void;
   /** Solo rooms: reopen the solo panel; its confirm sends the settings and the next round. */
   changeSettings?(): void;
-  /** My coins; null in a room without them. */
+  /** My coins and my shop; null in a room without them. */
   purse?: Purse | null;
+  /** What the shop just refused. */
+  shopError?: BuyError | null;
+  tab?: ResultsTab;
+  onTab?(tab: ResultsTab): void;
   /** Seconds until the next round starts by itself, or null. */
   autoNextIn(): number | null;
 }
@@ -54,8 +62,7 @@ export function renderResults(root: HTMLElement, room: RoomView, selfId: string,
   const isHost = room.players.find((p) => p.id === selfId)?.host ?? false;
   // Everyone in the room with the most points, once somebody has any.
   const top = Math.max(0, ...room.players.map((p) => p.score));
-  const purse =
-    !handlers.purse
+  const purse = !handlers.purse
       ? null
       : h(
           "div",
@@ -90,6 +97,16 @@ export function renderResults(root: HTMLElement, room: RoomView, selfId: string,
   };
   tick();
   const timer = window.setInterval(tick, 250);
+  const shop = handlers.purse ? shopPanel(handlers.purse, false, handlers.send, handlers.shopError) : null;
+  const tab = shop ? (handlers.tab ?? "board") : "board";
+  const alone = room.players.some((p) => p.bot) && room.players.filter((p) => !p.bot && p.connected).length === 1;
+  const tabs = shop
+    ? h(
+        "div",
+        { class: "seg results-tabs", role: "tablist" },
+        ...(["board", "shop"] as const).map((k) => h("button", { type: "button", role: "tab", "aria-selected": String(k === tab), class: k === tab ? "on" : "", "data-focus": `tab-${k}`, text: t(`results.tab.${k}`), onclick: () => handlers.onTab?.(k) })),
+      )
+    : null;
   const buttons = isHost
     ? h(
         "div",
@@ -104,9 +121,10 @@ export function renderResults(root: HTMLElement, room: RoomView, selfId: string,
   root.append(
     h(
       "div",
-      { class: "results-screen", "data-tab": "board" },
+      { class: `results-screen${alone ? " alone" : ""}`, "data-tab": tab },
       h("header", { class: "results-head" }, h("span", { class: "caption", text: t("results.board", { n: r.round }) }), h("h2", { class: "results-title", text: t(OUTCOME_KEY[r.outcome]) }), purse),
-      h("div", { class: "results-cols" }, h("section", { class: "scoreboard" }, board), h("div", { class: "results-side" }, room.settings.solo ? null : botControls(room, selfId, botsAvailable, handlers.send))),
+      tabs,
+      h("div", { class: "results-cols" }, h("section", { class: "scoreboard" }, board), h("div", { class: "results-side" }, shop ? h("section", { class: "shop-col" }, shop) : null, room.settings.solo ? null : botControls(room, selfId, botsAvailable, handlers.send))),
       buttons,
     ),
   );

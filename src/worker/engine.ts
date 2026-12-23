@@ -2,11 +2,11 @@
 // state and rules with explicit timestamps, no I/O. The Room Durable Object feeds it connections,
 // messages and the clock, and sends what it puts in the outbox. Bots are players without a
 // connection; their brains drive them through the same paths as humans (rebuild-on-babylon D8).
-import { BOTS, BODY, CHEESE, DISGUISE, ECONOMY, LIGHTS, MOVE, NET, PALETTE, PROTOCOL_VERSION, ROOM, ROUND, SCORE, seekingMsFor } from "../shared/constants";
+import { BOTS, BODY, CHEESE, DISGUISE, ECONOMY, LIGHTS, MOVE, NET, PALETTE, PROTOCOL_VERSION, ROOM, ROUND, SCORE, seekingMsFor, type ItemKind } from "../shared/constants";
 import { holeAt, isFree, piecesAt, reachable, stillAt, type CheeseView, type Piece, type Take } from "../shared/cheese";
 import { disguisedCollision, turningCollision, nearestSource, pickTail, propBox, propSources, turnFits, type PropBody, type PropState } from "../shared/disguise";
 import { wrapAngle, type Collision, type Vec3 } from "../shared/geom";
-import { earnsParticipation } from "../shared/economy";
+import { earnsParticipation, type BuyError } from "../shared/economy";
 import { economyOn } from "../shared/economy-switch";
 import { dedupeName, isValidColor, sanitizeName } from "../shared/identity";
 import { isDark, pullable, type Light, type LightsEvent } from "../shared/lights";
@@ -17,7 +17,7 @@ import { swingCatches, swingCatchesBox, survivalPoints } from "../shared/net-che
 import { bodyBlocked, ghostStart, insideForGhost, step, supportBelow, type Body } from "../shared/physics";
 import type { CheeseEvent, ClientMsg, MaskError, Outcome, Phase, PlayerState, PlayerView, ResultLine, Results, Role, RoomSettings, RoomView, ServerMsg, SoloSettings } from "../shared/protocol";
 import { CLOSE } from "../shared/protocol";
-import { addCoins, purseOf } from "./economy";
+import { addCoins, buy, fixLeaders, maxCharges, purseOf, settle, type Bought } from "./economy";
 import { fuseOut, houseOut, lampsView, lightBack, lightOut, newLamps, type Lamps } from "./lamps";
 
 /** What the server knows of a jump or a fall. */
@@ -57,6 +57,9 @@ export interface Player {
   wallet: number;
   /** Coins for taking part in the last round that went into the wallet; null in a round, and for who got none. */
   played: number | null;
+  /** Items paid for the next round, and those of this round. */
+  reserved: Bought[];
+  items: Bought[];
   seeks: number;
   pos: Vec3;
   yaw: number;
@@ -136,6 +139,11 @@ export interface RoomState {
   lamps?: Lamps | null;
   /** A start that waits until everybody has loaded the next map; `deadline` is when it stops waiting. */
   starting?: boolean;
+  /** Who pays the leader's price in the shop. */
+  leaders?: string[];
+  /** When the last round ended, ms, and who keeps the next one waiting with the shop open. */
+  endedAt?: number;
+  shopping?: string | null;
   /** Times of bot roster changes in the last minute (at most ten, spec game-rooms). */
   rosterChanges?: number[];
 }
@@ -433,7 +441,7 @@ export class RoomEngine {
     const now = new Map<string, string>();
     for (const p of this.players) {
       if (p.bot || !p.conn) continue;
-      const purse = purseOf(p);
+      const purse = purseOf(this, p);
       const json = JSON.stringify(purse);
       now.set(p.conn, json);
       if (this.pursesSent.get(p.conn) !== json) this.toPlayer(p, { t: "purse", purse });
@@ -564,6 +572,8 @@ export class RoomEngine {
       score: 0,
       wallet: 0,
       played: null,
+      reserved: [],
+      items: [],
       seeks: 0,
       pos: [...this.map.catSpawn.pos] as Vec3,
       yaw: 0,
@@ -699,6 +709,10 @@ export class RoomEngine {
         return this.drop(p, now);
       case "pull":
         return this.pull(p, msg.id, now);
+      case "buy":
+        return this.buy(p, msg.item);
+      case "shop":
+        return this.setShopping(p, msg.open, now);
       case "start":
         if (!host || this.inRound() || this.state.starting) return;
         if (!this.start(now)) refuse("not_allowed");
@@ -742,6 +756,7 @@ export class RoomEngine {
         if (!this.start(now)) {
           this.state = JSON.parse(backup) as RoomState;
           this.out.length = outLen;
+          this.pursesSent.clear();
           return refuse("not_allowed");
         }
         this.state.lastSettingsAt = now;
@@ -995,8 +1010,8 @@ export class RoomEngine {
   }
 
   private chargeArrived(p: Player, at: number): void {
-    p.charges = Math.min(DISGUISE.charges, p.charges + 1);
-    p.nextChargeAt = p.charges < DISGUISE.charges ? at + DISGUISE.rechargeMs : null;
+    p.charges = Math.min(maxCharges(p), p.charges + 1);
+    p.nextChargeAt = p.charges < maxCharges(p) ? at + DISGUISE.rechargeMs : null;
     this.sendMask(p);
   }
 
@@ -1103,7 +1118,7 @@ export class RoomEngine {
     c.version++;
     p.delivered++;
     for (const h of this.hidersInPlay()) h.cheesePts += h === p ? SCORE.courier : SCORE.cheeseTeam;
-    if (p.charges < DISGUISE.charges) this.chargeArrived(p, now);
+    if (p.charges < maxCharges(p)) this.chargeArrived(p, now);
     this.dirty = true;
     this.sendCheese(this.players, { kind: "delivered", by: p.id });
     if (this.state.cheese.every((x) => x.state === "delivered")) this.endRound("cheese", now);
@@ -1243,7 +1258,7 @@ export class RoomEngine {
   // ---- Rounds --------------------------------------------------------------------------------
 
   /** Whether bots may seek this round: by the host's setting, or when one human plays with bots (owner rule). */
-  private botsMaySeek(): boolean {
+  botsMaySeek(): boolean {
     return this.state.settings.botsSeek || this.connectedHumans().filter((p) => p.graceUntil === null).length === 1;
   }
 
@@ -1262,6 +1277,11 @@ export class RoomEngine {
     if (!pool.length) return null;
     // Fewest turns first; humans before bots, then join order.
     return [...pool].sort((a, b) => a.seeks - b.seeks || Number(a.bot) - Number(b.bot) || a.joinOrder - b.joinOrder)[0]!;
+  }
+
+  /** Who would play a round that starts now. */
+  participants(): Player[] {
+    return this.players.filter((p) => !p.left && !p.reservedFor && (p.bot || (p.conn !== null && p.graceUntil === null)));
   }
 
   /** The map of the next round, by who would play it now. */
@@ -1290,7 +1310,7 @@ export class RoomEngine {
     if (this.connectedHumans().length) this.setBotCount(s.settings.bots, now);
     this.chooseMap(now);
     if (!this.loadWaitMs || this.allLoaded()) return this.startRound(now);
-    const ready = this.players.filter((p) => !p.left && !p.reservedFor && (p.bot || (p.conn !== null && p.graceUntil === null)));
+    const ready = this.participants();
     if (ready.length < ROOM.minPlayersToStart || !this.chooseSeeker(ready)) return this.startRound(now);
     s.starting = true;
     s.deadline = now + this.loadWaitMs;
@@ -1321,6 +1341,7 @@ export class RoomEngine {
     const seeker = this.chooseSeeker(participants);
     if (!seeker) return false;
     s.starting = false;
+    s.shopping = null;
     s.map = s.nextMap!;
     this.map = this.maps.byId(s.map)!;
     s.light = s.nextLight ?? "day";
@@ -1334,6 +1355,7 @@ export class RoomEngine {
     s.checkpointAt = now;
     const spawns = shuffled(this.map.mouseSpawns, hash(`${s.code}:${s.round}`));
     let i = 0;
+    const refunds = new Map<Player, number>();
     for (const p of this.players) {
       const inRound = participants.includes(p);
       p.role = !inRound ? "spectator" : p === seeker ? "seeker" : "hider";
@@ -1359,7 +1381,9 @@ export class RoomEngine {
       p.flight = null;
       dropMask(p);
       dropCheese(p);
-      if (p.role === "hider") p.charges = DISGUISE.charges;
+      const back = settle(p);
+      if (back) refunds.set(p, back);
+      if (p.role === "hider") p.charges = maxCharges(p);
     }
     s.cheese = [];
     s.recoveries = 0;
@@ -1370,6 +1394,7 @@ export class RoomEngine {
     for (const p of this.players) if (p.role !== "spectator") this.toPlayer(p, { t: "correct", pos: p.pos, yaw: p.yaw });
     for (const p of this.players) if (p.role === "hider") this.sendMask(p);
     this.sendLights();
+    for (const [p, coins] of refunds) this.toPlayer(p, { t: "notice", code: "refund", params: { coins } });
     return true;
   }
 
@@ -1379,6 +1404,7 @@ export class RoomEngine {
     s.deadline = null;
     s.lamps = null;
     s.starting = false;
+    s.shopping = null;
     s.results = null;
     for (const p of this.players) p.role = "none";
     for (const p of this.players.filter((x) => x.left || x.reservedFor)) this.removePlayer(p);
@@ -1432,11 +1458,15 @@ export class RoomEngine {
         cheese: p.delivered,
       });
     }
+    if (this.economy) fixLeaders(this);
     s.phase = "results";
+    s.endedAt = now;
+    s.shopping = null;
     s.cheese = [];
     s.lamps = null;
     for (const p of this.players) {
       p.swing = null;
+      p.items = [];
       dropMask(p);
       dropCheese(p);
       if (p.role !== "spectator" && p.role !== "none") p.role = "none";
@@ -1448,6 +1478,33 @@ export class RoomEngine {
     s.results = { round: s.round, outcome, lines, autoNextAt: s.deadline };
     this.dirty = true;
     this.sendRoom(now);
+  }
+
+  // ---- Shop (spec room-economy) ------------------------------------------------------------------
+
+  /** Buys an item; the answer goes to the buyer alone. */
+  buy(p: Player, item: ItemKind): void {
+    if (!this.economy) return;
+    const error: BuyError | null = buy(this, p, item);
+    if (error) return this.toPlayer(p, { t: "purse", purse: purseOf(this, p), error });
+    this.dirty = true;
+    this.sendPurses();
+  }
+
+  /**
+   * Alone with bots the next round waits while the shop is open, at most `openShopMs` after the last one ended. Closing it
+   * after the usual pause starts the round at once.
+   */
+  private setShopping(p: Player, open: boolean, now: number): void {
+    const s = this.state;
+    if (!this.economy || s.phase !== "results" || s.starting || s.deadline === null || !s.results) return;
+    if (open ? s.shopping || this.connectedHumans().length !== 1 : s.shopping !== p.id) return;
+    s.shopping = open ? p.id : null;
+    const ended = s.endedAt!;
+    s.deadline = s.results.autoNextAt = open ? ended + ECONOMY.openShopMs : Math.max(now, ended + ROUND.resultsWithBotsMs);
+    this.dirty = true;
+    this.sendRoom(now);
+    this.applyDue(now);
   }
 
   // ---- Time ----------------------------------------------------------------------------------
@@ -1644,6 +1701,8 @@ export class RoomEngine {
       p.cheesePts ??= 0;
       p.wallet ??= 0;
       p.played ??= null;
+      p.reserved ??= [];
+      p.items ??= [];
       // Rooms saved before disguises, or with an object the map no longer has.
       p.mask = p.mask && propSources(map).has(p.mask.slot) ? p.mask : null;
       if (p.mask) p.mask.turn ??= 0;

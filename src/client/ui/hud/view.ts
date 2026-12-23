@@ -158,7 +158,7 @@ export function hudView(i: HudInput): HudView {
   const mask = role === "hider" && inRound && !i.replay ? (i.mask ?? null) : null;
   if (mask && !i.touch) {
     const g = maskGauge(mask, i.now);
-    actions.push({ id: "mask", key: "Q", icon: mask.disguised ? "mouse" : "mask", label: t(mask.disguised ? "touch.back" : "touch.transform"), tone: "accent", ring: g.ring, disabled: !g.ready, active: mask.disguised, ...(g.left > 0 ? { badge: String(g.left) } : {}) });
+    actions.push({ id: "mask", key: "Q", icon: mask.disguised ? "mouse" : "mask", label: t(mask.disguised ? "touch.back" : "touch.transform"), tone: "accent", ring: g.ring, disabled: !g.ready, active: mask.disguised, ...(g.left > 0 ? { badge: String(g.left) } : mask.charges > 1 ? { badge: `×${mask.charges}` } : {}) });
   }
   const hands = role === "hider" && room.phase === "seeking" && !i.replay ? (i.hands ?? null) : null;
   // One key for the cheese and the cord: the tile shows what it does here.

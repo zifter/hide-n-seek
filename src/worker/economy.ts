@@ -1,7 +1,14 @@
-// The wallets of a room (spec room-economy, OpenSpec coins-and-shop). The engine calls this; nothing here sends messages.
-import { ECONOMY } from "../shared/constants";
-import type { Purse } from "../shared/economy";
-import type { Player } from "./engine";
+// The wallets and the shop of a room (spec room-economy, OpenSpec coins-and-shop). The engine calls this; nothing here
+// sends messages.
+import { DISGUISE, ECONOMY, ITEM_KINDS, type ItemKind } from "../shared/constants";
+import { buyBlock, priceOf, type BuyError, type Purse, type ShopRole } from "../shared/economy";
+import type { Player, RoomEngine } from "./engine";
+
+/** What a player bought: paid at once, for one round. */
+export interface Bought {
+  item: ItemKind;
+  paid: number;
+}
 
 /** Adds coins to a wallet and says how many went in; what does not fit is lost. */
 export function addCoins(p: Player, coins: number): number {
@@ -10,6 +17,65 @@ export function addCoins(p: Player, coins: number): number {
   return p.wallet - before;
 }
 
-export function purseOf(p: Player): Purse {
-  return { coins: p.wallet, ...(p.played === null ? {} : { played: p.played }) };
+/** The shop this player may use now: between rounds by the role it is about to get, then only the cat while the mice hide. */
+export function shopRole(e: RoomEngine, p: Player): ShopRole | null {
+  if (p.left || p.reservedFor) return null;
+  if (e.state.phase === "hiding") return p.role === "seeker" ? "seeker" : null;
+  if (e.state.phase !== "results" || (!p.bot && p.conn === null)) return null;
+  return e.chooseSeeker(e.participants())?.id === p.id ? "seeker" : "hider";
+}
+
+export function purseOf(e: RoomEngine, p: Player): Purse {
+  const role = shopRole(e, p);
+  const purse = { coins: p.wallet, ...(p.played === null ? {} : { played: p.played }) };
+  if (!role) return { ...purse, shop: null };
+  const bought = e.state.phase === "hiding" ? p.items : p.reserved;
+  const owned: Partial<Record<ItemKind, number>> = {};
+  for (const k of ITEM_KINDS) {
+    const n = bought.filter((b) => b.item === k).length;
+    if (n) owned[k] = n;
+  }
+  return { ...purse, shop: { role, leader: paysMore(e, p), owned, spent: bought.filter((b) => ECONOMY.items[b.item].role === "seeker").reduce((sum, b) => sum + b.paid, 0) } };
+}
+
+/** Buys an item for the next round, or for this one if it is already the cat's hiding phase. */
+export function buy(e: RoomEngine, p: Player, item: ItemKind): BuyError | null {
+  const purse = purseOf(e, p);
+  const error = buyBlock(purse, item);
+  if (error) return error;
+  const paid = priceOf(item, purse.shop!.leader);
+  p.wallet -= paid;
+  (e.state.phase === "hiding" ? p.items : p.reserved).push({ item, paid });
+  return null;
+}
+
+/** At the round start, when the roles are known: what fits the role is the player's for this round, the rest is paid back. */
+export function settle(p: Player): number {
+  const role: ShopRole | null = p.role === "seeker" || p.role === "hider" ? p.role : null;
+  p.items = p.reserved.filter((b) => ECONOMY.items[b.item].role === role);
+  const back = p.reserved.filter((b) => ECONOMY.items[b.item].role !== role).reduce((sum, b) => sum + b.paid, 0);
+  p.reserved = [];
+  addCoins(p, back);
+  return back;
+}
+
+/** The most disguise charges a mouse can hold this round. */
+export function maxCharges(p: Player): number {
+  return DISGUISE.charges + p.items.filter((b) => b.item === "spare").length;
+}
+
+/**
+ * Fixes who leads, after a round is scored: only when everybody who takes turns as the cat has been it equally often. Bots
+ * that never seek do not hold that up, and whoever has the most points in the room leads, bot or not.
+ */
+export function fixLeaders(e: RoomEngine): void {
+  const here = e.players.filter((p) => !p.left && !p.reservedFor);
+  const turns = here.filter((p) => !p.bot || e.botsMaySeek());
+  if (!turns.length || !turns[0]!.seeks || turns.some((p) => p.seeks !== turns[0]!.seeks)) return;
+  const top = Math.max(...here.map((p) => p.score));
+  e.state.leaders = here.filter((p) => p.score === top).map((p) => p.id);
+}
+
+function paysMore(e: RoomEngine, p: Player): boolean {
+  return e.state.settings.seekerMode === "turns" && (e.state.leaders ?? []).includes(p.id);
 }
