@@ -330,7 +330,8 @@ def export(name, parts, reach=0.28, ground=True, darkest=0.32, out=None, glow=No
         # All parts shade each other.
         flat = [(part, key, piece) for part, m in level.items() for key, pieces in m.parts.items() for piece in pieces]
         base = np.cumsum([0] + [len(p[2][0]) for p in flat])
-        P, N = np.concatenate([p[2][0] for p in flat]), np.concatenate([p[2][1] for p in flat])
+        # Where the parts stand, also those with an origin of their own.
+        P, N = np.concatenate([p[2][0] + (pivots or {}).get(p[0], (0, 0, 0)) for p in flat]), np.concatenate([p[2][1] for p in flat])
         # A room shell (shell.py) has a second UV set for its lightmap, which holds the occlusion.
         baked = all(hasattr(m, "uv1") for m in level.values())
         light = np.ones(len(P)) if baked else _occlusion(P, N, np.concatenate([p[2][4] + b for p, b in zip(flat, base)]), reach, ground, darkest)
