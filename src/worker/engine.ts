@@ -63,6 +63,8 @@ export interface Player {
   wallet: number;
   /** Coins for taking part in the last round that went into the wallet; null in a round, and for who got none. */
   played: number | null;
+  /** Its page has the shop open on the results. */
+  shopOpen?: boolean;
   /** Items paid for the next round, and those of this round. */
   reserved: Bought[];
   items: Bought[];
@@ -637,6 +639,7 @@ export class RoomEngine {
     if (!p.bot) this.state.lastDisconnectAt = now;
     // With nobody here the bots stand still, and so do their paws.
     if (!this.connectedHumans().length) for (const b of this.bots()) b.take = null;
+    this.waitForShop(now);
     this.dirty = true;
     this.sendRoom(now);
     this.startIfLoaded(now);
@@ -1645,6 +1648,7 @@ export class RoomEngine {
     for (const p of this.players) {
       p.swing = null;
       p.items = [];
+      p.shopOpen = false;
       dropMask(p);
       dropCheese(p);
       if (p.role !== "spectator" && p.role !== "none") p.role = "none";
@@ -1675,13 +1679,27 @@ export class RoomEngine {
    */
   private setShopping(p: Player, open: boolean, now: number): void {
     const s = this.state;
-    if (!this.economy || s.phase !== "results" || s.starting || s.deadline === null || !s.results) return;
-    if (open ? s.shopping || this.connectedHumans().length !== 1 : s.shopping !== p.id) return;
-    s.shopping = open ? p.id : null;
-    s.deadline = s.results.autoNextAt = open ? s.endedAt! + ECONOMY.openShopMs : Math.max(now, s.endedAt! + ROUND.resultsWithBotsMs);
+    if (!this.economy || s.phase !== "results") return;
+    // Kept also with friends here: the last one may go while the shop is open.
+    p.shopOpen = open;
     this.dirty = true;
+    if (open ? !this.waitForShop(now) : s.shopping !== p.id || s.starting || !s.results) return;
+    if (!open) {
+      s.shopping = null;
+      s.deadline = s.results!.autoNextAt = Math.max(now, s.endedAt! + ROUND.resultsWithBotsMs);
+    }
     this.sendRoom(now);
     this.applyDue(now);
+  }
+
+  /** Lets the next round wait if the only one here has the shop open; whether that is new. */
+  private waitForShop(now: number): boolean {
+    const s = this.state;
+    const [alone, ...others] = this.connectedHumans();
+    if (!this.economy || s.phase !== "results" || s.starting || s.deadline === null || !s.results || s.shopping || others.length || !alone?.shopOpen) return false;
+    s.shopping = alone.id;
+    s.deadline = s.results.autoNextAt = Math.max(now, s.endedAt! + ECONOMY.openShopMs);
+    return true;
   }
 
   /**
@@ -1690,10 +1708,11 @@ export class RoomEngine {
    */
   private shopLetGo(p: Player, now: number): void {
     const s = this.state;
+    p.shopOpen = false;
     if (!s.shopping || s.phase !== "results" || s.starting || !s.results) return;
     const back = s.shopping === p.id ? ECONOMY.shopBackMs : 0;
     s.shopping = null;
-    s.deadline = s.results.autoNextAt = Math.max(now + back, s.endedAt! + ROUND.resultsWithBotsMs);
+    s.deadline = s.results.autoNextAt = Math.max(now, Math.min(now + back, s.endedAt! + ECONOMY.openShopMs), s.endedAt! + ROUND.resultsWithBotsMs);
   }
 
   // ---- Time ----------------------------------------------------------------------------------

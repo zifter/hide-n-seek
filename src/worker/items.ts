@@ -1,6 +1,6 @@
 // The mousetrap and the popper in a round (spec room-economy, OpenSpec coins-and-shop). The engine calls this. What a player
 // is told goes through `itemsFor`: the cat never hears of what the dark hides from it.
-import { BODY, ECONOMY } from "../shared/constants";
+import { BODY, ECONOMY, MOVE } from "../shared/constants";
 import type { Vec3 } from "../shared/geom";
 import { crossesTrap, popperPath, trapPlace, type ItemError, type ItemEvent, type ItemsView, type Popper, type Trap, type UsableItem } from "../shared/items";
 import { bodyBlocked, supportBelow } from "../shared/physics";
@@ -61,8 +61,8 @@ export function stepOnTrap(e: RoomEngine, p: Player, from: Vec3, now: number): I
     return at ? [{ t, at, far: Math.hypot(at[0] - from[0], at[2] - from[2]) }] : [];
   }).sort((a, b) => a.far - b.far)[0];
   if (!hit) return null;
-  // Its paws come down to where the trap lies.
-  const y = supportBelow(e.map.boxes, hit.at[0], hit.at[2], BODY.mouse.radius, hit.t.pos[1] + ECONOMY.trapHeight) ?? e.map.bounds.min[1];
+  // It comes down where it is, or up a step: never onto a table it goes under.
+  const y = supportBelow(e.map.boxes, hit.at[0], hit.at[2], BODY.mouse.radius, hit.at[1] + MOVE.stepUp) ?? e.map.bounds.min[1];
   const at: Vec3 = [hit.at[0], y, hit.at[2]];
   if (!bodyBlocked(e.map.boxes, at, BODY.mouse)) p.pos = at;
   p.heldUntil = now + ECONOMY.trapHoldMs;
