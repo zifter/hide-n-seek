@@ -36,7 +36,8 @@ export interface Lighting {
   key: DirectionalLight;
   sun: DirectionalLight;
   shadows: ShadowGenerator;
-  addCaster(mesh: AbstractMesh): void;
+  /** `sun`: also in the shadow map of the sun, for what the sun can reach. */
+  addCaster(mesh: AbstractMesh, sun?: boolean): void;
   removeCaster(mesh: AbstractMesh): void;
   setQuality(q: Quality): void;
   /** The eye's height: the key light goes through floors, so what stands on a floor above it casts no shadow of that light. */
@@ -102,6 +103,20 @@ function cut(b: Box, hole: Box): Box[] {
   return [part(b.min[0], b.min[1], x0, b.max[1]), part(x1, b.min[1], b.max[0], b.max[1]), part(x0, b.min[1], x1, y0), part(x0, y1, x1, b.max[1])].filter(
     (p) => p.max[0] - p.min[0] > 1e-4 && p.max[1] - p.min[1] > 1e-4,
   );
+}
+
+/** Tells whether the sun that comes through the windows can reach any of a box. */
+export function sunReach(map: MapDef, sun: Vec3): (box: Box) => boolean {
+  const lit = map.windows.map(({ min, max }): Box => {
+    const floor = Math.max(map.bounds.min[1], ...storeys(map).filter((y) => y < min[1]));
+    const t = (max[1] - floor) / -sun[1];
+    const [dx, dz] = [sun[0] * t, sun[2] * t];
+    return {
+      min: [min[0] + Math.min(0, dx) - SEAM, floor - SEAM, min[2] + Math.min(0, dz) - SEAM],
+      max: [max[0] + Math.max(0, dx) + SEAM, max[1] + SEAM, max[2] + Math.max(0, dz) + SEAM],
+    };
+  });
+  return (b) => lit.some((l) => [0, 1, 2].every((i) => b.min[i]! < l.max[i]! && l.min[i]! < b.max[i]!));
 }
 
 function grade(ip: ImageProcessingConfiguration): void {
@@ -203,7 +218,7 @@ export function createLighting(scene: Scene, map: MapDef, quality: Quality, envi
   let floors = storeys(map);
   let above = Infinity;
 
-  const casters = new Set<AbstractMesh>();
+  const casters = new Map<AbstractMesh, { sun: boolean }>();
   let level = quality;
   let shadows = makeKeyShadows(level);
   let sunShadows = makeSunShadows(level);
@@ -214,7 +229,7 @@ export function createLighting(scene: Scene, map: MapDef, quality: Quality, envi
     g.filteringQuality = filter;
     g.bias = 0.002;
     g.normalBias = 0.01;
-    for (const m of casters) g.addShadowCaster(m, true);
+    for (const [m, { sun: inSun }] of casters) if (inSun || light === key) g.addShadowCaster(m, true);
     return g;
   }
   function makeKeyShadows(q: Quality): ShadowGenerator {
@@ -234,10 +249,10 @@ export function createLighting(scene: Scene, map: MapDef, quality: Quality, envi
     get shadows() {
       return shadows;
     },
-    addCaster(mesh) {
-      casters.add(mesh);
+    addCaster(mesh, inSun = true) {
+      casters.set(mesh, { sun: inSun });
       shadows.addShadowCaster(mesh, true);
-      sunShadows.addShadowCaster(mesh, true);
+      if (inSun) sunShadows.addShadowCaster(mesh, true);
     },
     removeCaster(mesh) {
       casters.delete(mesh);

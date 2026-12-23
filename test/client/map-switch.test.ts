@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
-import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { Matrix, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Scene } from "@babylonjs/core/scene";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Manifest } from "../../src/client/scene/assets";
@@ -91,6 +91,30 @@ describe("another map between rounds", () => {
     await view.load(part("bin", [bin]));
     view.show(part("bin", [bin]));
     expect(scene.meshes.filter((m) => m.name === "__root__")).toHaveLength(1);
+  });
+
+  it("keeps a piece out of sight on until its room's shadows are one mesh", async () => {
+    let go = () => {};
+    hold = new Promise((r) => (go = r));
+    // A chair that was not there before, so its model has to load.
+    const other = FLAT.placements.find((p) => p.asset === "flat/chair" && p.slot !== chair)!.slot;
+    const placed = part("rooms", [stool, other, bin]);
+    const map: MapDef = { ...placed, placements: placed.placements.map((p) => ({ ...p, rooms: ["living"] })) };
+    const away = () => {
+      const at = new Vector3(4, 1, 3);
+      const m = Matrix.LookAtLH(at, new Vector3(4, 9, 3.1), Vector3.Up()).multiply(Matrix.PerspectiveFovLH(0.5, 1, 0.03, 60)).m;
+      view.look([at.x, at.y, at.z], m);
+    };
+    const loading = view.load(map);
+    view.show(map);
+    away();
+    // The bin casts no shadow.
+    expect(drawn()).toEqual([`ph-${other}`, `slot-${stool}`].sort());
+    go();
+    await loading;
+    away();
+    expect(drawn()).toEqual([]);
+    expect([...casters].filter((m) => m.isEnabled()).every((m) => m.name.startsWith("shadows-"))).toBe(true);
   });
 
   it("shows plain boxes for what is not here yet, and the art when it comes", async () => {

@@ -145,3 +145,19 @@ below 0.6 of the flat's. Maps whose pieces name no rooms, like the flat, are unc
 Floors and ceilings now stop the sun, like walls. The key light still passes them, so things on a storey above the
 eye cast no key shadow: otherwise a player upstairs would be seen as a shadow on the floor below. Someone who looks down
 a stair well may still see shadows of the eye's own storey on the floor below.
+
+## D16. Exact openings, and pieces seen through them
+
+With the real models 31 of 103 rooms (all variants) needed more than 150 draw calls on Low, up to 221, mostly for rooms
+of which no pixel was on the screen. D12 took an opening as a rectangle on the screen around a box 10 cm larger than it.
+Now its edges are those of the walls and floors, plus 2 cm; it is a flat window that a straight look crosses one way; and it is clipped
+by the view cone, whose planes run through the eye. The next room is seen in the cone that is left, and each piece in it is
+drawn only when its box touches that cone. The sun's shadow map draws only what stands where the sun comes in:
+the rest was drawn into it for nothing. The flat gains from that too.
+
+## D17. Models are packed
+
+Cloudflare compresses text on its way but not GLB files, and most of ours is plain geometry. The build puts a gzipped
+copy beside each model; the browser unpacks it with `DecompressionStream`. This loses nothing and makes the models a third of
+their size. Without that function, or without the packed file, the plain model is loaded as before. A development
+server has only the plain files.
