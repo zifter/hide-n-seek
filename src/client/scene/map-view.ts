@@ -15,7 +15,8 @@ import type { Manifest } from "./assets";
 import { mergedBoxes } from "./boxes";
 import { sunReach, type Lighting } from "./lights";
 import { matte } from "./materials";
-import { Models, placeModel } from "./models";
+import { clusters, Models, placeModel, SWAY } from "./models";
+import { MOVING } from "./moves";
 import type { Motion } from "./moving";
 import { openings, RoomSight, shadowRooms, storeys } from "./rooms";
 import { SharedMaterials } from "./shared-materials";
@@ -52,6 +53,8 @@ interface Piece {
   bounds: Box;
   /** It can be on the screen; always, on a map that does not say which rooms it is in. */
   seen: boolean;
+  /** The meshes of its art and where they are, when it is so large that a glimpse of it seldom shows them all. */
+  parts: { mesh: AbstractMesh; boxes: readonly Box[] }[];
   /** What casts its shadow by itself now: nothing once its room's shadows are one mesh. */
   casting: AbstractMesh[];
   gone: boolean;
@@ -74,6 +77,9 @@ interface RoomShadows {
   mesh: Mesh | null;
   done: Promise<void>;
 }
+
+/** From this size on, m, each mesh of a piece is looked for by itself. */
+const LARGE = 1.5;
 
 type Wanted = Map<string, { p: Placement; boxes: MapBox[] }>;
 
@@ -138,7 +144,7 @@ export function createMapView(scene: Scene, map: MapDef, lighting: Lighting, man
       freeze(placeholder);
     }
     const asked = models.has(p.asset);
-    const piece: Piece = { slot: p.slot, asset: p.asset, placeholder, art: null, bounds: boundsOf(boxes), shown: false, seen: true, casting: [], gone: false, pending: asked, asked, loaded: Promise.resolve() };
+    const piece: Piece = { slot: p.slot, asset: p.asset, placeholder, art: null, bounds: boundsOf(boxes), shown: false, seen: true, parts: [], casting: [], gone: false, pending: asked, asked, loaded: Promise.resolve() };
     if (asked) piece.loaded = loadArt(piece, p).finally(() => (piece.pending = false));
     return piece;
   };
@@ -147,9 +153,10 @@ export function createMapView(scene: Scene, map: MapDef, lighting: Lighting, man
     const parts = await models.use(p.asset);
     if (!parts || piece.gone) return;
     piece.art = slotNode(scene, p);
-    placeModel(parts, piece.art);
+    const meshes = placeModel(parts, piece.art);
     const { min, max } = piece.art.getHierarchyBoundingVectors();
     piece.bounds = { min: [min.x, min.y, min.z], max: [max.x, max.y, max.z] };
+    if (meshes.length > 1 && Math.max(max.x - min.x, max.y - min.y, max.z - min.z) > LARGE) piece.parts = meshes.map((mesh) => ({ mesh, boxes: clusters(mesh, MOVING[p.asset] ? SWAY : 0.01) }));
     apply(piece);
     dropPlaceholder(piece);
     cast();
@@ -349,7 +356,9 @@ export function createMapView(scene: Scene, map: MapDef, lighting: Lighting, man
       const view = sight.from(eye, viewProjection);
       for (const { piece, rooms } of placed) {
         // While its room is loading it casts its own shadow, which can be seen when the piece cannot.
-        const on = piece.casting.length > 0 || view.sees(rooms, piece.bounds);
+        const whole = piece.casting.length > 0;
+        const on = whole || view.sees(rooms, piece.bounds);
+        if (on) for (const { mesh, boxes } of piece.parts) mesh.setEnabled(whole || boxes.some((b) => view.sees(rooms, b)));
         if (on === piece.seen) continue;
         piece.seen = on;
         apply(piece);

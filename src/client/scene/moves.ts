@@ -115,7 +115,7 @@ export const MOVING: Readonly<Record<string, Moving>> = {
   // The washing over the landing and the towel beside the bench.
   "house/life-landing": {
     moves: [
-      ...[6.05, 8.2].map((x, i): Move => ({ on: "linen", box: [[x - 0.09, 1.95, 0], [x + 0.09, 2.55, 2.9]], period: i ? 5 : 6, how: "hang", top: 2.42, free: 2.0, by: [0.045, 0, 0.012], waves: [0, 0, 0.35] })),
+      ...[2.35, 3.4].map((x, i): Move => ({ on: "linen", box: [[x - 0.09, 1.95, 0], [x + 0.09, 2.55, 2.9]], period: i ? 5 : 6, how: "hang", top: 2.42, free: 2.0, by: [0.045, 0, 0.012], waves: [0, 0, 0.35] })),
       { on: "linen", box: [[6.2, 0.95, 0.04], [6.44, 1.66, 0.15]], period: 7.2, how: "hang", top: 1.6, free: 0.97, by: [0.006, 0, 0.012], waves: [0.8, 0, 0], wall: true },
     ],
   },

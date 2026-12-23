@@ -163,6 +163,18 @@ class Sheet:
             p.fill(colour)
         return p
 
+    def white(self, size=12):
+        """A white spot where no page is; returns the middle of it in uv. For what is only painted."""
+        free = np.ones((self.h, self.w), bool)
+        for x, y, w, h in self.used:
+            free[max(0, y - 2):y + h + 2, max(0, x - 2):x + w + 2] = False
+        full = np.pad(free.astype(int).cumsum(0).cumsum(1), ((1, 0), (1, 0)))
+        spots = np.argwhere(full[size:, size:] - full[:-size, size:] - full[size:, :-size] + full[:-size, :-size] == size * size)
+        assert len(spots), "no room for a white spot on the sheet"
+        r, c = spots[-1]
+        self.px[r * SS:(r + size) * SS, c * SS:(c + size) * SS] = 255
+        return np.array([(c + size / 2) / self.w, (r + size / 2) / self.h])
+
     def image(self):
         """The colours at one sample per pixel, 0..255."""
         return np.clip(self.px, 0, 255).reshape(self.h, SS, self.w, SS, 3).mean((1, 3))
@@ -245,3 +257,13 @@ def scribble(p, x0, y0, x1, y1, colour, width=4.0, steps=9):
     t = np.linspace(0, 1, steps * 2)
     x = np.where(np.arange(steps * 2) % 2, x1, x0) + p.rng.normal(0, 1.5, steps * 2)
     p.line(np.stack([x, y0 + (y1 - y0) * t], -1), width, colour, 0.85, False)
+
+
+def whale(p, x, y, s, colour):
+    """A whale that swims to the left, about five times s long."""
+    p.blob([(x - 2.2 * s, y + 0.1 * s), (x - 1.2 * s, y + 0.75 * s), (x + 0.4 * s, y + 0.8 * s), (x + 1.7 * s, y + 0.3 * s), (x + 2.5 * s, y + 0.9 * s), (x + 2.3 * s, y + 0.2 * s), (x + 1.4 * s, y - 0.35 * s), (x - 0.4 * s, y - 0.65 * s), (x - 1.8 * s, y - 0.5 * s)], colour)
+    p.poly([(x + 2.2 * s, y + 0.5 * s), (x + 3.1 * s, y + 1.3 * s), (x + 2.5 * s, y + 0.75 * s), (x + 2.2 * s, y + 1.5 * s)], colour)
+    p.blob([(x - 2.0 * s, y - 0.25 * s), (x - 0.8 * s, y - 0.12 * s), (x + 0.6 * s, y - 0.28 * s), (x - 0.4 * s, y - 0.62 * s), (x - 1.7 * s, y - 0.48 * s)], 0xE6E2D2)
+    p.disc(x - 1.35 * s, y + 0.12 * s, 0.09 * s, None, 0x1C1C22)
+    for k in (-0.25, 0.05, 0.35):
+        p.line([(x - 0.9 * s, y + 0.85 * s), (x - (0.9 - k) * s, y + 1.35 * s), (x - (0.9 - 2.4 * k) * s, y + 1.45 * s)], 0.10 * s, 0xE8F4F2)
