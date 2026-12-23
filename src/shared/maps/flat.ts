@@ -213,6 +213,8 @@ export const FLAT: MapDef = {
     { id: "shelf", pos: [4.8, 1.35, 0.15], near: "L-shelf" },
     { id: "armchair", pos: [6.4, 0.45, 3.2], near: "L-armchair" },
   ],
+  cords: [],
+  fuseBox: null,
   mouseHoles: [
     { id: "hall-west", pos: [0.15, 0, 8.4], near: "H-west" },
     { id: "hall-east", pos: [13.85, 0, 7.6], near: "H-east" },

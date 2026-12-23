@@ -80,6 +80,20 @@ describe("DesktopInput", () => {
     expect(input.read().turnBy).toBe(0);
   });
 
+  it("E released and pressed again between two frames is a new press; a click is none", () => {
+    const canvas = document.createElement("canvas");
+    input = new DesktopInput(canvas);
+    const key = (type: string) => window.dispatchEvent(new KeyboardEvent(type, { code: "KeyE" }));
+    key("keydown");
+    expect(input.read()).toMatchObject({ take: true, use: true, action: true });
+    expect(input.read()).toMatchObject({ take: true, use: false, action: false });
+    key("keyup");
+    key("keydown");
+    expect(input.read()).toMatchObject({ take: true, use: true, action: true });
+    key("keyup");
+    expect(input.read()).toMatchObject({ take: false, use: false });
+  });
+
   it("with the pointer locked, the left button is the action (the cat's net)", () => {
     const canvas = document.createElement("canvas");
     document.body.append(canvas);

@@ -9,6 +9,7 @@ import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
 import { ShadowGenerator } from "@babylonjs/core/Lights/Shadows/shadowGenerator";
 import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
 import { ImageProcessingConfiguration } from "@babylonjs/core/Materials/imageProcessingConfiguration";
+import { RenderTargetTexture } from "@babylonjs/core/Materials/Textures/renderTargetTexture";
 import { CubeTexture } from "@babylonjs/core/Materials/Textures/cubeTexture";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Matrix, Vector3 } from "@babylonjs/core/Maths/math.vector";
@@ -21,6 +22,9 @@ import { mergedBoxes } from "./boxes";
 import { matte, refreezeMaterials } from "./materials";
 import type { Quality } from "./quality";
 import { storeys } from "./rooms";
+
+/** The sun's intensity by day. */
+const SUN = 6;
 
 /** Meshes on this layer are in shadow maps only: the game camera's mask does not include it. */
 export const SHADOW_ONLY_LAYER = 0x10000000;
@@ -43,7 +47,8 @@ export interface Lighting {
   /** The eye's height: the key light goes through floors, so what stands on a floor above it casts no shadow of that light. */
   look(eyeY: number): void;
   /** Fits the lights, their shadows and what stops the sun to another map. */
-  setMap(map: MapDef): void;
+  /** In the evening no sun comes in. */
+  setMap(map: MapDef, evening?: boolean): void;
   dispose(): void;
 }
 
@@ -187,7 +192,7 @@ export function createLighting(scene: Scene, map: MapDef, quality: Quality, envi
 
   // Low afternoon sun, let in by the windows only.
   const sun = new DirectionalLight("sun", new Vector3(-0.42, -0.62, 0.8).normalize(), scene);
-  sun.intensity = 6;
+  sun.intensity = SUN;
   sun.diffuse = new Color3(1, 0.74, 0.45);
   const black = matte(scene, "sun-blocker", Color3.Black());
   /** Places the lights for a map and returns what stops its sun. */
@@ -218,6 +223,8 @@ export function createLighting(scene: Scene, map: MapDef, quality: Quality, envi
   let floors = storeys(map);
   let above = Infinity;
 
+  /** The sun is down. */
+  let down = false;
   const casters = new Map<AbstractMesh, { sun: boolean }>();
   let level = quality;
   let shadows = makeKeyShadows(level);
@@ -240,6 +247,8 @@ export function createLighting(scene: Scene, map: MapDef, quality: Quality, envi
   function makeSunShadows(q: Quality): ShadowGenerator {
     const g = makeShadows(sun, shadowMapSize(q), q === "high" ? ShadowGenerator.QUALITY_MEDIUM : ShadowGenerator.QUALITY_LOW);
     g.addShadowCaster(blocker);
+    // Nothing to cast without sun, so its map is not drawn again each frame.
+    g.getShadowMap()!.refreshRate = down ? RenderTargetTexture.REFRESHRATE_RENDER_ONCE : RenderTargetTexture.REFRESHRATE_RENDER_ONEVERYFRAME;
     return g;
   }
 
@@ -272,12 +281,15 @@ export function createLighting(scene: Scene, map: MapDef, quality: Quality, envi
       // Its pieces may reach a little into their floor; nothing below hangs this high.
       above = (floors.find((y) => y > eyeY) ?? Infinity) - 0.2;
     },
-    setMap(next) {
+    setMap(next, evening = false) {
+      down = evening;
+      sun.intensity = down ? 0 : SUN;
       floors = storeys(next);
       sunShadows.removeShadowCaster(blocker);
       blocker.dispose();
       blocker = fit(next);
       sunShadows.addShadowCaster(blocker);
+      sunShadows.getShadowMap()!.refreshRate = down ? RenderTargetTexture.REFRESHRATE_RENDER_ONCE : RenderTargetTexture.REFRESHRATE_RENDER_ONEVERYFRAME;
     },
     dispose() {
       shadows.dispose();

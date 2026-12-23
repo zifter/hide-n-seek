@@ -15,6 +15,7 @@ import { BODY } from "../constants";
 import type { Box, Vec3 } from "../geom";
 import { shrink } from "../ghost-space";
 import { door, hole, HOUSE, HouseBuilder, raised, sheet, shelves, lowShelves, shelvesBacked, SLAB, steps, STOREY, treads, tube, WALL_T, type Opening, type Rect } from "./house-kit";
+import { HOUSE_CORDS, HOUSE_FUSE_BOXES } from "./house-lights";
 import { HOUSE_LINKS } from "./house-links";
 import { HOUSE_VARIANTS, houseId, houseSizeFor, type HouseSize, type HouseVariant } from "./house-variants";
 import { findPath, pathLength } from "../nav";
@@ -918,7 +919,7 @@ export function houseOf(v: Pick<HouseVariant, "id" | "rooms" | "cat" | "holes">)
   const m = build(open);
   const waypoints = here(HOUSE_WAYPOINTS).filter((x) => fits(open, x.id));
   const ids = new Set(waypoints.map((x) => x.id));
-  const rooms = ROOMS.filter((r) => open.has(r.id));
+  const rooms = ROOMS.filter((r) => open.has(r.id)).map((r) => ({ ...r, floors: FLOORS[r.id] }));
   const edge = (i: 0 | 1 | 2, of: "min" | "max") => Math[of](...rooms.map((r) => r[of][i]));
   const map: MapDef = {
     id: houseId(v),
@@ -939,6 +940,8 @@ export function houseOf(v: Pick<HouseVariant, "id" | "rooms" | "cat" | "holes">)
     hidingSpots: here(HOUSE_SPOTS),
     cheeseSpots: [],
     mouseHoles: v.holes.map((r) => HOUSE_HOLES.find((h) => h.room === r)!),
+    cords: here(HOUSE_CORDS),
+    fuseBox: here(HOUSE_FUSE_BOXES)[0] ?? null,
     waypoints: waypoints.map(({ id, pos }) => ({ id, pos })),
     links: HOUSE_LINKS.filter((l) => ids.has(l.a) && ids.has(l.b)),
     seekingMs: (players) => HOUSE_SEEKING_MS[houseSizeFor(players)],
