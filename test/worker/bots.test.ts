@@ -41,10 +41,11 @@ async function wholeRound(code: string, before: (e: RoomEngine, sinceSeeking: nu
     const e = room.engine!;
     const t0 = Date.now();
     const ticks: number[] = [];
-    // A change of shape and of the cheese is saved at once, for bots as for people; the people here make none.
+    // A change of shape and of the cheese, and a prank, is saved at once, for bots as for people; the people here make none.
     let changes = 0;
     const shapes = new Map<string, boolean>();
     let cheese = 0;
+    let prank: number | null = null;
     const started = performance.now();
     for (let now = t0; now <= t0 + ROUND.hidingMs + e.state.seekingMs + 200 && e.state.phase !== "results"; now += 50) {
       before(e, now - (e.state.seekingStartedAt ?? Infinity), now);
@@ -54,6 +55,9 @@ async function wholeRound(code: string, before: (e: RoomEngine, sinceSeeking: nu
       const pieces = e.state.cheese.reduce((n, c) => n + c.version, 0);
       changes += Math.max(0, pieces - cheese);
       cheese = pieces;
+      const last = e.state.pranks?.last ?? null;
+      if (last !== prank && last !== null) changes++;
+      prank = last;
       for (const p of e.players) {
         if ((shapes.get(p.id) ?? false) !== !!p.mask) changes++;
         shapes.set(p.id, !!p.mask);
@@ -78,7 +82,7 @@ describe("bot cost in the Durable Object (spec bot-players, bot cost limits)", (
     await inRound(host.c);
     const humans = await wholeRound(friends.code);
 
-    console.log(`9 bots: ${bots.writes} writes (${bots.changes} changes of shape and cheese), whole round ${bots.wallMs.toFixed(0)} ms, tick median ${bots.median.toFixed(2)} ms, p99 ${bots.p99.toFixed(2)} ms; 10 humans: ${humans.writes} writes`);
+    console.log(`9 bots: ${bots.writes} writes (${bots.changes} changes of shape and cheese, and pranks), whole round ${bots.wallMs.toFixed(0)} ms, tick median ${bots.median.toFixed(2)} ms, p99 ${bots.p99.toFixed(2)} ms; 10 humans: ${humans.writes} writes`);
     // Both rounds ran to their end with everyone in them.
     expect([bots.phase, bots.players, humans.phase, humans.players]).toEqual(["results", 10, "results", 10]);
     expect(bots.writes).toBeGreaterThan(0);

@@ -7,6 +7,7 @@ import type { BuyError, Purse } from "./economy";
 import type { Vec3 } from "./geom";
 import { USABLE, type ItemError, type ItemEvent, type ItemsView, type UsableItem } from "./items";
 import type { Light, LightsEvent, LightsView } from "./lights";
+import type { PrankedObject, PrankError } from "./pranks";
 
 export type Phase = "lobby" | "hiding" | "seeking" | "results";
 export type Role = "seeker" | "hider" | "ghost" | "spectator" | "none";
@@ -137,6 +138,8 @@ export type ClientMsg =
   | { t: "drop" }
   /** Pull the light cord, or the lever of the fuse box, with this id. */
   | { t: "pull"; id: string }
+  /** As a ghost: prank something near me. The server picks it. */
+  | { t: "prank" }
   /** Buy an item in the shop. */
   | { t: "buy"; item: ItemKind }
   /** Put a mousetrap down, or throw a popper this way. */
@@ -165,6 +168,10 @@ export type ServerMsg =
   | { t: "cheese"; cheese: CheeseView; event?: CheeseEvent }
   /** Which rooms are dark in an evening round, at its start and with every change. */
   | { t: "lights"; lights: LightsView; event?: LightsEvent }
+  /** All objects ghosts have pranked that are not as before yet, as far as I may know. */
+  | { t: "pranks"; objects: PrankedObject[] }
+  /** To a ghost alone: when it may prank again, server ms, and why its prank was refused. */
+  | { t: "prank"; readyAt: number; error?: PrankError }
   /**
    * My coins and my shop, at the join and with every change, or why a purchase was refused; never sent without coins in the
    * room, nor to anybody else.
@@ -233,6 +240,7 @@ export function parseClientMsg(raw: string): ClientMsg | null {
       return typeof o.open === "boolean" ? { t: "shop", open: o.open } : null;
     case "letGo":
     case "drop":
+    case "prank":
     case "start":
     case "toLobby":
       return { t: o.t };

@@ -34,6 +34,7 @@ export interface SeeableObject {
   own?: string;
   wobble: number | null;
   tail: Vec3 | null;
+  lying?: boolean;
 }
 
 /** Eye heights above the feet. */
@@ -118,7 +119,7 @@ export class Sight {
 
   /** The same for objects; `tail` says whether an object's tail tip shows. Keep a separate Sight for them. */
   objects(now: number, visible: SeeableObject[], reactionMs: number, tail: (o: SeeableObject) => boolean): ObjectObservation[] {
-    return this.noticed(now, visible, reactionMs).map(({ v, track }) => ({ pos: [...v.pos] as Vec3, yaw: v.yaw, box: v.box, track, wobble: v.wobble, tail: tail(v) }));
+    return this.noticed(now, visible, reactionMs).map(({ v, track }) => ({ pos: [...v.pos] as Vec3, yaw: v.yaw, box: v.box, track, wobble: v.wobble, tail: tail(v), ...(v.lying ? { lying: true } : {}) }));
   }
 
   private noticed<T extends { id: string; notice?: number }>(now: number, visible: T[], reactionMs: number): { v: T; track: number }[] {
