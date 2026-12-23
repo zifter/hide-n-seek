@@ -28,7 +28,7 @@ A lid closes a hole in a floor and in the ceiling below it when the way through 
 
 ## What puts out the lights
 
-`house/light-cord` (0.21 m wide, up to 1.51 m) hangs in every room and `house/fuse-box` (0.75 m wide, pipes up to the ceiling) in the hall or on the landing, at the places in `src/shared/maps/house-lights.ts`; only evening rounds show them. The origin is on the wall at floor height, +z into the room. They have no collision boxes and stay within 12 cm of the wall. Each is two parts with two LODs and one material, `nooks/paint`: `switch` with `pull`, which moves down 6 cm, and `box` with `lever`, which stands at its own pivot and turns by -180 degrees about z from on (up) to off (down), past the side away from the box. `test/client/house-art.test.ts` checks it.
+`house/light-cord` (0.21 m wide, up to 1.51 m) hangs in every room and `house/fuse-box` (0.75 m wide, pipes up to the ceiling) in the hall or on the landing, at the places in `src/shared/maps/house-lights.ts`; they are meant for evening rounds only, and by day nothing hangs there. The origin is on the wall at floor height, +z into the room. They have no collision boxes and stay within 12 cm of the wall. Each is two parts with two LODs and one material, `nooks/paint`: `switch` with `pull`, which moves down 6 cm, and `box` with `lever`, which stands at its own pivot and turns by -180 degrees about z from on (up) to off (down), past the side away from the box. `test/client/house-art.test.ts` checks it.
 
 ## Things nobody can touch
 
