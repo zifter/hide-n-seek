@@ -55,7 +55,7 @@ export function createEveningView(show: (dark: Darkness) => void, switches: Swit
     },
     set(lights, event) {
       rooms = new Set(lights.dark.map((d) => d.room));
-      switches.setFuse(lights.fuse !== "used");
+      switches.setFuse(lights.fuse === "ready");
       // A light that came back by itself moved no cord.
       if (event?.kind === "off" || event?.kind === "on") switches.pull(event.id);
     },
