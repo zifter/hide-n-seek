@@ -8,6 +8,7 @@ import { lineOfSight } from "../shared/los";
 import { boxSamples, mouseSamples } from "../shared/net-check";
 import { fromBox, fromMouse, netAt, netWay, type FlyingNet } from "../shared/net-gun";
 import { EYE } from "./bots/perceive";
+import { isSafe } from "./cage";
 import { addCoins } from "./economy";
 import type { Player, RoomEngine } from "./engine";
 
@@ -117,8 +118,8 @@ export function nextContact(e: RoomEngine, until: number): Contact | null {
         const steps = Math.max(1, Math.ceil((((to - (from ?? net.at)) / 1000) * NET_GUN.speed) / STEP));
         for (let i = from === undefined ? 0 : 1; i <= steps && to >= net.at; i++) {
           const at = (from ?? net.at) + ((to - (from ?? net.at)) * i) / steps;
-          // One that is under a net already is flown past.
-          if (at < (h.netUntil ?? 0)) continue;
+          // One that is under a net already is flown past, and one just freed from the cage.
+          if (at < (h.netUntil ?? 0) || isSafe(h, at)) continue;
           const pos = e.trails.at(h, at);
           if (!reaches(e, netAt(net, at), h, pos)) continue;
           net.met.push({ id: h.id, at, pos: [...pos] as Vec3 });

@@ -210,7 +210,7 @@ describe("round rules", () => {
     h!.pos = [6, 0, 8];
     e.message(seeker.id, { t: "swing", yaw: Math.PI / 2 }, t + 100);
     e.advance(t + 100 + NET.windUpMs);
-    expect(h!.role).toBe("ghost");
+    expect(h!.role).toBe("caged");
     expect(seeker.nextSwingAt).toBe(t + 100 + NET.windUpMs + NET.swingMs);
   });
 
@@ -435,6 +435,7 @@ describe("ghosts stay inside the house", () => {
         e.startSwing(cat, Math.PI / 2, t + 1000);
         const hit = t + 1000 + NET.windUpMs;
         g!.lastMoveAt = hit - 30;
+        g!.wasCaged = true; // the second catch: no cage any more
         e.advance(hit);
         expect(g!.role).toBe("ghost");
         e.out = [];

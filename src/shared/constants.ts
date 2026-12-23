@@ -2,7 +2,7 @@
 // module). Times are in milliseconds, distances in meters, angles in degrees unless named *Rad.
 
 /** Wire protocol version; changes whenever messages, the shared movement or the maps change. */
-export const PROTOCOL_VERSION = 16;
+export const PROTOCOL_VERSION = 17;
 
 export const ROOM = {
   codeLength: 4,
@@ -336,8 +336,8 @@ export const MESSAGE_RATE_LIMIT = 30;
  */
 export const BOT_LEVEL = {
   easy: { reactionMs: 460, viewRange: 8, aimErrorDeg: 58, fleeDistance: 2.5, memory: 6, swingRange: 1.3, searchSpeed: 0.6, chaseSpeed: 0.8, lookMs: 1100, swingDelayMs: 450, missPauseMs: 1100, patienceMs: 7_000, wobbleNotice: 0.15, tailNotice: 0.05, maskChance: 0.4, maskNerve: 1.6, cheeseCalmMs: 25_000, rescueCalmMs: 26_000 },
-  normal: { reactionMs: 450, viewRange: 8, aimErrorDeg: 58, fleeDistance: 3.5, memory: 6, swingRange: 1.5, searchSpeed: 0.55, chaseSpeed: 0.8, lookMs: 1100, swingDelayMs: 450, missPauseMs: 1000, patienceMs: 5_500, wobbleNotice: 0.35, tailNotice: 0.15, maskChance: 0.7, maskNerve: 1.0, cheeseCalmMs: 15_000, rescueCalmMs: 22_000 },
-  hard: { reactionMs: 430, viewRange: 12, aimErrorDeg: 56, fleeDistance: 4.5, memory: 9, swingRange: 1.6, searchSpeed: 0.53, chaseSpeed: 0.84, lookMs: 800, swingDelayMs: 350, missPauseMs: 900, patienceMs: 6_500, wobbleNotice: 0.6, tailNotice: 0.35, maskChance: 0.9, maskNerve: 0.7, cheeseCalmMs: 13_000, rescueCalmMs: 18_000 },
+  normal: { reactionMs: 450, viewRange: 8, aimErrorDeg: 58, fleeDistance: 3.5, memory: 6, swingRange: 1.5, searchSpeed: 0.55, chaseSpeed: 0.8, lookMs: 1100, swingDelayMs: 450, missPauseMs: 1000, patienceMs: 5_500, wobbleNotice: 0.35, tailNotice: 0.15, maskChance: 0.7, maskNerve: 1.0, cheeseCalmMs: 15_000, rescueCalmMs: 12_000 },
+  hard: { reactionMs: 450, viewRange: 12, aimErrorDeg: 56, fleeDistance: 4.5, memory: 9, swingRange: 1.6, searchSpeed: 0.52, chaseSpeed: 0.84, lookMs: 800, swingDelayMs: 430, missPauseMs: 900, patienceMs: 6_500, wobbleNotice: 0.5, tailNotice: 0.28, maskChance: 0.9, maskNerve: 0.7, cheeseCalmMs: 13_000, rescueCalmMs: 8_000 },
 } as const;
 
 /**
@@ -353,7 +353,7 @@ export const BOT_LEVEL = {
  * at `full`, and mouse bots wait `calm` times as long before they go to open it: there are more of them to do it.
  */
 export const BOT_ROOM = {
-  cage: { from: 3, full: 9, reaction: 0.6, swingDelay: 0.6, aim: 0.6, look: 0.8, calm: 2.5 },
+  cage: { from: 3, full: 9, reaction: 0.6, swingDelay: 0.6, aim: 0.6, look: 0.8, calm: { easy: 2.5, normal: 5.5, hard: 10 } },
   crowd: { from: 0.26, full: 0.45, reaction: 0.3 },
   far: { from: 55, full: 115, share: { easy: 0.45, normal: 1, hard: 1 }, reaction: 0.35, look: 0.75, swingDelay: 0.7, aim: 0.62, patience: 1.5, notice: 2, searchSpeed: 0.64, chaseSpeed: 0.88, cheeseCalm: 2.5, cheeseMost: 1.8 },
 } as const;

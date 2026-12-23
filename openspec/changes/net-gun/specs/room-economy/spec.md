@@ -23,6 +23,14 @@ SHALL be held in place for 3 seconds, and a disguise ends. The hider is not caug
 - **WHEN** the net reaches a hider that looks like an object
 - **THEN** it is a mouse again and is held
 
+#### Scenario: Just freed from the cage
+- **WHEN** a net touches a hider that came out of the cage less than 2 seconds ago
+- **THEN** it flies past it
+
+#### Scenario: A net and the cage at the same moment
+- **WHEN** a net reaches a hider that is opening the cage before the 4 seconds are over
+- **THEN** the opening stops and the cage stays shut
+
 #### Scenario: Running across
 - **WHEN** a hider runs through the path of the net between two of its updates
 - **THEN** it is held if its way and the net's way came within reach at the same moment, for 3 seconds from that moment

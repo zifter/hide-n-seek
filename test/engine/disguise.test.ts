@@ -277,11 +277,11 @@ describe("the net and the clock (spec hider-disguise)", () => {
     return { ...r, p };
   }
 
-  it("catches a disguised mouse, which becomes a ghost and a mouse again", () => {
+  it("catches a disguised mouse, which goes into the cage as a mouse again", () => {
     const { e, cat, p } = facing(SEEK - 1000);
     e.message(cat.id, { t: "swing", yaw: Math.PI }, SEEK + 1000);
     e.advance(SEEK + 1000 + NET.windUpMs);
-    expect(p.role).toBe("ghost");
+    expect(p.role).toBe("caged");
     expect(p.mask).toBeNull();
   });
 
@@ -323,7 +323,7 @@ describe("the net and the clock (spec hider-disguise)", () => {
     self.reaches = (a, b) => (b === p && (maskAtSwing = b.mask), orig(a, b));
     e.advance(end + 400);
     expect(maskAtSwing).toBeNull();
-    expect(p.role).toBe("ghost");
+    expect(p.role).toBe("caged");
   });
 
   it("survives a restart with the same object and start time, and expires if the time passed meanwhile", () => {

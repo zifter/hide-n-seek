@@ -1,6 +1,7 @@
 // Lobby (redesign-game-ui D4.6, interface v3): the room code large, copy and share, the rules in a
 // few lines, the player list as rows with quiet marks, the host's bot controls, and the start button
 // with its reason (host) or the waiting line (guests). Host controls follow `host` in each state.
+import { cageOn } from "../../../shared/cage-switch";
 import { PALETTE, ROOM } from "../../../shared/constants";
 import type { ClientMsg, PlayerView, RoomView } from "../../../shared/protocol";
 import { t, type MessageKey } from "../i18n";
@@ -56,7 +57,7 @@ export function renderLobby(root: HTMLElement, room: RoomView, selfId: string, b
           handlers.share ? iconButton("share", t("lobby.share"), { class: "secondary", onclick: handlers.share }) : null,
         ),
         h("p", { class: "muted small", text: t("lobby.help") }),
-        h("ul", { class: "how" }, rule("hole", "lobby.rule.cheese"), rule("mask", "lobby.rule.mask"), rule("net", "lobby.rule.net")),
+        h("ul", { class: "how" }, rule("hole", "lobby.rule.cheese"), rule("mask", "lobby.rule.mask"), rule("net", cageOn() ? "lobby.rule.cage" : "lobby.rule.net")),
       ),
       h(
         "section",

@@ -12,5 +12,5 @@
 - [x] 2.3 Protocol version 16. Verify: played on desktop and on a phone-sized screen, by day and in the evening, with pictures.
 
 ## 3. On
-- [ ] 3.1 Balance with the net gun and everything else on, all 18 houses, day and evening. Verify: numbers in the pull request.
-- [ ] 3.2 Both switches on, a new protocol version.
+- [x] 3.1 Balance with the net gun and everything else on, all 18 houses, day and evening. Verify: numbers in the pull request.
+- [x] 3.2 Both switches on, a new protocol version.

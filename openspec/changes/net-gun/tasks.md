@@ -9,4 +9,8 @@
 - [x] 2.3 Protocol version. Verify: played on desktop and on a phone-sized screen, by day and in the evening, with pictures.
 
 ## 3. On
-- [ ] 3.1 Balance with the cage and everything else on, all 18 variants, day and evening. Verify: numbers in the PR.
+- [x] 3.1 Balance with the cage and everything else on, all 18 variants, day and evening. Verify: numbers in the PR.
+- [x] 3.2 At most 150 draw calls on Low with six players, the cage and the gun, in all 18 variants: characters and the cage are
+  left out of rooms that cannot be seen, all cheese is one draw and the shut cage another. Verify: `test/client/rooms.test.ts`,
+  `test/client/cage.test.ts`, `test/client/cheese.test.ts`, numbers in the PR.
+- [x] 3.3 Short hints for new players. Verify: `test/client/cage.test.ts`, `test/client/net-gun.test.ts`.

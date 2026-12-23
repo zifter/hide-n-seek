@@ -1,7 +1,7 @@
 // Whether caught mice go to the cage first (OpenSpec cage-rescue). The client and the Worker share this file.
 
 /** The cage in the live game. */
-export const CAGE_ON = false;
+export const CAGE_ON = true;
 
 /** For a development server: `DEV_CAGE=on` or `off` (.dev.vars or the environment). */
 declare const __DEV_CAGE__: string | undefined;

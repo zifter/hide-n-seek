@@ -62,7 +62,7 @@ describe("bots in the shop", () => {
       expect(e.seeker()!.bot).toBe(true);
       expect(e.seeker()!.items.length > 0).toBe(wallet >= 4);
     }
-    expect([...seen].sort()).toEqual(["mousetrap", "popper", "spare"]);
+    expect([...seen].sort()).toEqual(["mousetrap", "netgun", "popper", "spare"]);
   });
 
   it("nobody hears of it, and without coins nothing is bought", () => {

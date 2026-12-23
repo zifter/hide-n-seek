@@ -3,6 +3,7 @@ import { FLAT } from "../../src/shared/maps/flat";
 import { emptyInput } from "../../src/client/input/input";
 import { Turner } from "../../src/client/game/turner";
 import { ACCEL, JUMP_BUFFER_S, LocalPlayer } from "../../src/client/game/local-player";
+import { mapWithCage } from "../../src/shared/cage";
 import { DISGUISE, MOVE, ROUND } from "../../src/shared/constants";
 import { disguisedCollision, propBox, propSources, turnToward } from "../../src/shared/disguise";
 import type { Box, Vec3 } from "../../src/shared/geom";
@@ -153,13 +154,14 @@ describe("the server accepts what the player feels", () => {
     });
 
   it("every object hopping and turning about among the others: no correction, never inside one, and up on the furniture", () => {
+    const MAP = mapWithCage(FLAT, true); // as the room has it
     const spots: Vec3[] = [[3.4, 0, 2.6], [7, 0, 2.6], [8.5, 0, 3], [5, 0, 8]];
-    const boxes = [...propSources(FLAT)].map(([slot, s]) => propBox(FLAT, { slot, pos: s.placement.pos, turn: 0 })!);
+    const boxes = [...propSources(MAP)].map(([slot, s]) => propBox(MAP, { slot, pos: s.placement.pos, turn: 0 })!);
     const overlap = (a: Box, b: Box) => [0, 1, 2].every((i) => a.min[i]! < b.max[i]! - 1e-6 && a.max[i]! > b.min[i]! + 1e-6);
     let hops = 0;
     let highest = 0;
     const angles = new Set<number>();
-    const kinds = new Map([...propSources(FLAT)].map(([slot, s]) => [s.kind, slot]));
+    const kinds = new Map([...propSources(MAP)].map(([slot, s]) => [s.kind, slot]));
     for (const slot of kinds.values())
       for (const [n, spot] of spots.entries()) {
         const e = newRoom();
@@ -174,7 +176,7 @@ describe("the server accepts what the player feels", () => {
         put(other, rival);
         const others = [{ slot, pos: rival, turn: 0 }];
         const turner = new Turner();
-        const all = [...boxes, propBox(FLAT, { slot, pos: rival, turn: 0 })!];
+        const all = [...boxes, propBox(MAP, { slot, pos: rival, turn: 0 })!];
         const p = new LocalPlayer("mouse", spot, Math.PI / 2);
         p.disguised = true;
         const random = rng(n * 31 + slot.length);
@@ -187,13 +189,13 @@ describe("the server accepts what the player feels", () => {
           const was = p.body.onGround;
           // Held for a while one way or the other, with a spin of the wheel now and then.
           const held = [0, 1, 0, -1][Math.floor(i / 50) % 4]!;
-          turner.update(1 / 60, held, random() < 0.02 ? (random() - 0.5) * 3 : 0, (to) => turnToward(FLAT, { slot, pos: p.body.pos, turn: turner.turn }, to, others));
+          turner.update(1 / 60, held, random() < 0.02 ? (random() - 0.5) * 3 : 0, (to) => turnToward(MAP, { slot, pos: p.body.pos, turn: turner.turn }, to, others));
           angles.add(Math.round(turner.turn * 4));
-          const map = disguisedCollision(FLAT, { slot, turn: turner.turn }, others);
+          const map = disguisedCollision(MAP, { slot, turn: turner.turn }, others);
           p.update(1 / 60, { ...emptyInput(), moveZ: 1, lookYaw: turn, jump: random() < 0.05 }, map);
           if (was && !p.body.onGround) hops++;
           if (p.body.onGround) highest = Math.max(highest, p.body.pos[1]);
-          const mine = propBox(FLAT, { slot, pos: p.body.pos, turn: turner.turn })!;
+          const mine = propBox(MAP, { slot, pos: p.body.pos, turn: turner.turn })!;
           expect(all.some((b) => overlap(mine, b)), `${slot} at ${p.body.pos}`).toBe(false);
           if (now - last < MOVE.uploadIntervalMs && p.landed === null) continue;
           last = now;

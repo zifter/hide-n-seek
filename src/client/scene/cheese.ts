@@ -1,10 +1,8 @@
 // The cheese on screen (spec cheese-heist): the pieces lying about, the one above a carrier's head,
 // and the crumbs a carrier leaves. The crumbs are drawn from the carriers this client sees, so whoever
 // gets no carriers gets no crumbs either.
-import type { AssetContainer } from "@babylonjs/core/assetContainer";
 import type { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
-import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
 import type { InstancedMesh } from "@babylonjs/core/Meshes/instancedMesh";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
@@ -13,8 +11,11 @@ import "@babylonjs/core/Meshes/instancedMesh";
 import type { Scene } from "@babylonjs/core/scene";
 import { CHEESE } from "../../shared/constants";
 import type { Vec3 } from "../../shared/geom";
-import { fetchAsset, wireLods, type Manifest } from "./assets";
+import type { Manifest } from "./assets";
 import { matte } from "./materials";
+import { Models, type Part, placeModel } from "./models";
+import type { Motion } from "./moving";
+import { SharedMaterials } from "./shared-materials";
 
 /** How high above a mouse's feet the piece it carries is held, m (the carry clips' paws). */
 export const CARRY_HEIGHT = 0.39;
@@ -49,9 +50,10 @@ export interface CheeseModels {
   dispose(): void;
 }
 
-export function createCheeseModels(scene: Scene, manifest: Manifest): CheeseModels {
+export function createCheeseModels(scene: Scene, manifest: Manifest, shared: SharedMaterials = new SharedMaterials(scene, manifest.materials), motion: Motion = { time: 0, on: true, light: false }): CheeseModels {
+  const models = new Models(scene, manifest, shared, motion);
   let loading: Promise<void> | null = null;
-  let container: AssetContainer | null = null;
+  let parts: readonly Part[] | null = null;
   let disposed = false;
   let plain: PBRMaterial | null = null;
   const drawn = new Map<string, { root: TransformNode; model: boolean }>();
@@ -63,16 +65,13 @@ export function createCheeseModels(scene: Scene, manifest: Manifest): CheeseMode
 
   const make = (id: string): { root: TransformNode; model: boolean } => {
     const root = new TransformNode(`cheese-${id}`, scene);
-    const entry = manifest.assets[ASSET];
-    if (container) {
-      const copy = container.instantiateModelsToScene((n) => n, false);
-      const meshes = copy.rootNodes.flatMap((r) => [r as AbstractMesh, ...r.getChildMeshes(false)]).filter((m) => "getTotalVertices" in m);
-      for (const m of meshes) {
-        m.receiveShadows = true;
+    if (parts) {
+      // All pieces together are one draw.
+      for (const m of placeModel(parts, root)) {
         m.isPickable = false;
+        m.unfreezeWorldMatrix();
+        m.doNotSyncBoundingInfo = false;
       }
-      wireLods(meshes, entry?.lodDistance ?? 4);
-      for (const r of copy.rootNodes) r.parent = root;
       return { root, model: true };
     }
     const box = CreateBox(`cheese-box-${id}`, { width: 0.24, height: 0.14, depth: 0.17 }, scene);
@@ -135,24 +134,16 @@ export function createCheeseModels(scene: Scene, manifest: Manifest): CheeseMode
   const api: CheeseModels = {
     preload() {
       return (loading ??= (async () => {
-        const entry = manifest.assets[ASSET];
-        const bytes = entry ? await fetchAsset(entry.file) : null;
-        if (!bytes || disposed) return;
-        try {
-          const { LoadAssetContainerAsync } = await import("./gltf");
-          const c = await LoadAssetContainerAsync(bytes, scene, { pluginExtension: ".glb" });
-          if (disposed) return c.dispose();
-          container = c;
-        } catch (e) {
-          console.warn("the cheese failed to load", e);
-        }
+        if (!models.has(ASSET)) return;
+        const got = await models.use(ASSET);
+        if (got && !disposed) parts = got;
       })());
     },
     update(pieces, now, replay = false) {
       age(now);
       const live = new Set(pieces.map((p) => p.id));
       for (const [id, d] of drawn) {
-        if (live.has(id) && (d.model || !container)) continue;
+        if (live.has(id) && (d.model || !parts)) continue;
         d.root.dispose();
         drawn.delete(id);
       }
@@ -191,7 +182,7 @@ export function createCheeseModels(scene: Scene, manifest: Manifest): CheeseMode
       api.clear();
       crumb?.dispose();
       plain?.dispose();
-      container?.dispose();
+      if (parts) models.release(ASSET);
     },
   };
   return api;

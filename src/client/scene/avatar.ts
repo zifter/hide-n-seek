@@ -33,6 +33,8 @@ export interface Avatar {
   /** Plays the caught reaction (mouse only). */
   caught(): void;
   setVisible(on: boolean): void;
+  /** Whether anything of it can be on the screen from where the eye is (world.ts): out of sight it costs no draw calls. */
+  setSeen(on: boolean): void;
   /** Ghost look: see-through and not casting a shadow. */
   setGhost(on: boolean): void;
   /**
@@ -165,6 +167,7 @@ export function createAvatar(scene: Scene, kind: AvatarKind, color: number, ligh
   let ghost = false;
   let disposed = false;
   let visible = true;
+  let seen = true;
   /** The accepted GLB character once loaded (the placeholder until then). */
   let model: CharacterInstance | null = null;
   /** A swing that started before the GLB arrived (performance time of its start). */
@@ -215,7 +218,7 @@ export function createAvatar(scene: Scene, kind: AvatarKind, color: number, ligh
     const cast = !ghost && opacity === 1;
     if (cast !== casting) setCasting(meshes, cast);
     casting = cast;
-    root.setEnabled(visible && opacity > 0 && size > 0.01);
+    root.setEnabled(visible && seen && opacity > 0 && size > 0.01);
   };
   const setCasting = (meshes: readonly AbstractMesh[], on: boolean) => {
     for (const m of meshes) {
@@ -293,6 +296,11 @@ export function createAvatar(scene: Scene, kind: AvatarKind, color: number, ligh
     setVisible(on) {
       if (on === visible) return;
       visible = on;
+      refresh();
+    },
+    setSeen(on) {
+      if (on === seen) return;
+      seen = on;
       refresh();
     },
     setGhost(on) {

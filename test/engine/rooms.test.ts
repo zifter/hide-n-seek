@@ -324,7 +324,7 @@ describe("rounds (spec round-lifecycle)", () => {
     drain(e);
     e.startSwing(cat, Math.PI, t + 1000);
     e.advance(t + 1000 + NET.windUpMs);
-    expect(caught!.role).toBe("ghost");
+    expect(caught!.role).toBe("caged");
     expect(e.state.phase).toBe("seeking");
     const seen = sent(e, "c4");
     expect(seen.some((m) => m.t === "catch")).toBe(false);
@@ -334,7 +334,7 @@ describe("rounds (spec round-lifecycle)", () => {
     // The players of the round do see it.
     const others = sent(e, cat.conn!);
     expect(others.some((m) => m.t === "catch")).toBe(true);
-    expect(others.filter((m) => m.t === "room").at(-1)!.room.players.find((p) => p.id === caught!.id)!.role).toBe("ghost");
+    expect(others.filter((m) => m.t === "room").at(-1)!.room.players.find((p) => p.id === caught!.id)!.role).toBe("caged");
     drain(e);
     join(e, "c5", "E", 5, t + 2000);
     const w = sent(e, "c5").find((m) => m.t === "welcome")!;

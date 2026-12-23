@@ -204,7 +204,7 @@ describe("a shot", () => {
     cat.pos = ahead(WAY - 1);
     e.message(cat.id, { t: "swing", yaw: YAW }, start + 2000);
     e.advance(start + 2000 + NET.windUpMs);
-    expect(mouse.role).toBe("ghost");
+    expect(mouse.role).toBe("caged");
     expect(mouse.netUntil).toBeNull();
   });
 });

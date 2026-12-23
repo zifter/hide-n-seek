@@ -130,6 +130,8 @@ const NOD = { ms: 320, rad: 0.06 } as const;
 const MASK_LOOK_MS = 150;
 /** Set once this device has used the disguise: the prompt then gets short. */
 const MASK_USED_KEY = "nooks:mask-used";
+/** What a player has done or seen once on this device needs no hint any more. */
+const FIRST_KEYS = { cage: "nooks:cage-opened", cageCat: "nooks:cage-heard", gun: "nooks:gun-used" } as const;
 /** The empty gun leaves my paw this long after its last shot; another cat shows its own for this long after each, ms. */
 const GUN_AWAY_MS = 450;
 const GUN_SHOWN_MS = 1500;
@@ -166,6 +168,7 @@ export class GameSession {
   private maskNext: { at: number; next: MaskHud["next"] } | null = null;
   private maskError: { code: MaskError; until: number } | null = null;
   private maskUsed = remembered(MASK_USED_KEY);
+  private first = { cage: !remembered(FIRST_KEYS.cage), cageCat: !remembered(FIRST_KEYS.cageCat), gun: !remembered(FIRST_KEYS.gun) };
   private readonly rig = new CameraRig();
   private readonly hands: CheeseHands;
   private readonly lamps: LampHands;
@@ -554,6 +557,8 @@ export class GameSession {
     if (cut) this.say(t("notice.cageStopped"));
     if (event.kind === "in") this.sounds.at("cageShut", at);
     if (event.kind !== "opened") return;
+    if (event.by === this.me) this.done("cage");
+    if (this.myRole() === "seeker") this.done("cageCat");
     this.sounds.at("cageOpen", at);
     const name = event.by === this.me ? t("lobby.you") : displayName(this.room?.players.find((p) => p.id === event.by));
     const free = event.ids?.includes(this.me);
@@ -564,6 +569,13 @@ export class GameSession {
     if (this.moment) this.endMoment();
     this.ctx.cue("go");
     this.moments.free();
+  }
+
+  /** From now on this player knows it. */
+  private done(what: keyof typeof FIRST_KEYS): void {
+    if (!this.first[what]) return;
+    this.first[what] = false;
+    remember(FIRST_KEYS[what]);
   }
 
   private setPranks(objects: readonly PrankedObject[]): void {
@@ -1021,6 +1033,7 @@ export class GameSession {
       r = { avatar, disguise: kind === "mouse" ? this.disguiseOf(avatar) : null, track: new Track(), kind, label: null, pendingSwing: null };
       r.avatar.setGhost(p.role === "ghost");
       if (kind === "cat") avatar.setLantern(this.room!.light === "evening");
+      this.ctx.world.bodies.add(avatar);
       this.remotes.set(id, r);
     }
     return r;
@@ -1030,6 +1043,7 @@ export class GameSession {
     const r = this.remotes.get(id);
     if (!r) return;
     r.disguise?.dispose();
+    this.ctx.world.bodies.delete(r.avatar);
     r.avatar.dispose();
     r.label?.remove();
     this.remotes.delete(id);
@@ -1155,7 +1169,7 @@ export class GameSession {
       const pos = local.body.pos;
       if (role === "hider") {
         const was = local.frozen;
-        local.frozen = this.items.holds(this.me, pos, now, slot === null ? this.arena.boxes : null);
+        local.frozen = this.items.holds(this.me, pos, now, slot === null && !this.cage.isSafe(this.me, now) ? this.arena.boxes : null);
         // The server has to see the step onto the trap.
         if (local.frozen && !was) this.forceUpload = true;
       }
@@ -1165,6 +1179,7 @@ export class GameSession {
         if (input.item && item && !(item === "netgun" && this.items.loading(now))) {
           if (item === "netgun") {
             this.items.shot(now);
+            this.done("gun");
             this.ctx.cue("netShot");
           }
           this.forceUpload = true;
@@ -1365,6 +1380,7 @@ export class GameSession {
         portrait: this.ctx.touch && innerHeight > innerWidth,
         mouseLook: this.ctx.mouseLook(),
         newcomer: this.newcomer && !replay,
+        first: this.first,
         mask,
         replay,
         cheese: this.hands.view?.delivered ?? null,
