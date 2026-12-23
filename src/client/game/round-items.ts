@@ -1,8 +1,11 @@
-// The mousetraps and poppers of a round as this player knows them (spec room-economy), and what the cat has in hand. The
+// The mousetraps, poppers and flying nets of a round as this player knows them (spec room-economy), and what the cat has in hand. The
 // server says what there is; this keeps what a picture needs a little longer: a trap that snapped, paper in the air.
-import type { Vec3 } from "../../shared/geom";
-import { ECONOMY } from "../../shared/constants";
+import type { Box, Vec3 } from "../../shared/geom";
+import { ECONOMY, NET_GUN } from "../../shared/constants";
 import { crossesTrap, USABLE, type ItemEvent, type ItemsView, type Popper, type Trap, type UsableItem } from "../../shared/items";
+import { lineOfSight } from "../../shared/los";
+import { mouseSamples } from "../../shared/net-check";
+import { fromMouse, NET_LIES_MS, netAt, type FlyingNet } from "../../shared/net-gun";
 
 /** How long a trap that has snapped stays to be seen, ms. */
 export const SNAPPED_MS = ECONOMY.trapHoldMs;
@@ -10,6 +13,8 @@ export const SNAPPED_MS = ECONOMY.trapHoldMs;
 const PAPER_MS = 1500;
 /** A trap I ran into holds me from the same moment; the server has this long to say so, ms. */
 const GUESS_MS = 500;
+/** The server sees my way a little later than I do: a net counts as on me only this much further in, m. */
+const SURE = 0.12;
 
 export interface DrawnTrap extends Trap {
   /** When it snapped, server ms; null while it is armed. */
@@ -23,9 +28,15 @@ export class RoundItems {
   private view: ItemsView = { traps: [], poppers: [], held: [] };
   private gone: DrawnTrap[] = [];
   private flying = new Map<string, Popper>();
+  /** Nets on their way or just down, all there were this round, and when the cat last shot, server ms. */
+  private nets = new Map<string, FlyingNet>();
+  private known = new Set<string>();
+  shotAt = -Infinity;
   private shown: { ids: readonly string[]; until: number } | null = null;
   private wheel = 0;
   private guess = -Infinity;
+  /** The net I think I am in, until the server says so. */
+  private guessNet: string | null = null;
   private last: Vec3 | null = null;
 
   setHave(have: Partial<Record<UsableItem, number>> = {}): void {
@@ -61,13 +72,41 @@ export class RoundItems {
     }
     if (event?.kind === "popped" && event.ids) this.shown = { ids: event.ids, until: Math.max(event.at, now) + ECONOMY.revealMs };
     for (const p of view.poppers) this.flying.set(p.id, p);
+    for (const n of view.nets ?? []) {
+      if (this.known.has(n.id)) continue;
+      this.known.add(n.id);
+      this.nets.set(n.id, n);
+      this.shotAt = Math.max(this.shotAt, n.at);
+    }
+    // Where it caught somebody, it is over that mouse from then on.
+    if (event?.kind === "netted") this.nets.delete(event.id);
     this.view = view;
   }
 
-  /** When the trap that holds this mouse lets go, server ms, or null. */
+  /** When the trap or the net that holds this mouse lets go, server ms, or null. */
   heldUntil(id: string, now: number): number | null {
     const h = this.view.held.find((x) => x.id === id);
     return h && h.until > now ? h.until : null;
+  }
+
+  /** How many nets I have seen fly this round. */
+  get shots(): number {
+    return this.known.size;
+  }
+
+  /** How much of the wait for the next net is left, 0..1; 0 is ready. */
+  loading(now: number): number {
+    return Math.max(0, Math.min(1, (this.shotAt + NET_GUN.reloadMs - now) / NET_GUN.reloadMs));
+  }
+
+  /** I have just shot: the gun loads from now, not from the answer. */
+  shot(now: number): void {
+    this.shotAt = now;
+  }
+
+  /** The mice under a net now, and until when, server ms. A trap may hold one of them for longer. */
+  netted(now: number): { id: string; until: number }[] {
+    return this.view.held.flatMap(({ id, net }) => (net && net > now ? [{ id, until: net }] : []));
   }
 
   /** The armed ones. */
@@ -80,8 +119,8 @@ export class RoundItems {
     return this.view.held.filter((h) => h.until > now);
   }
 
-  /** My own mouse is at `pos` now. True while a trap holds it: from the step onto it, not from the answer. */
-  holds(me: string, pos: Vec3, now: number): boolean {
+  /** My own mouse is at `pos` now. True while a trap or a net holds it: from the touch, not from the answer. */
+  holds(me: string, pos: Vec3, now: number, boxes: readonly Box[] = []): boolean {
     const from = this.last;
     this.last = [...pos] as Vec3;
     if (this.heldUntil(me, now)) {
@@ -89,6 +128,13 @@ export class RoundItems {
       return true;
     }
     if (from && Math.hypot(pos[0] - from[0], pos[2] - from[2]) < 0.5 && this.view.traps.some((t) => crossesTrap(from, pos, t.pos) && !crossesTrap(from, from, t.pos))) this.guess = now;
+    for (const n of this.nets.values()) {
+      if (n.id === this.guessNet || now < n.at || now > n.endAt) continue;
+      const at = netAt(n, now);
+      if (fromMouse(at, pos) > NET_GUN.radius - SURE || !mouseSamples(pos, at).some((s) => lineOfSight(at, s, boxes))) continue;
+      this.guess = now;
+      this.guessNet = n.id;
+    }
     return now - this.guess < GUESS_MS;
   }
 
@@ -98,10 +144,12 @@ export class RoundItems {
   }
 
   /** What there is to draw now. */
-  drawn(now: number): { traps: DrawnTrap[]; poppers: Popper[] } {
+  drawn(now: number): { traps: DrawnTrap[]; poppers: Popper[]; nets: FlyingNet[] } {
     this.gone = this.gone.filter((t) => now - t.snapped! < SNAPPED_MS);
     for (const [id, p] of this.flying) if (now - p.popAt > PAPER_MS) this.flying.delete(id);
-    return { traps: [...this.view.traps.map((t) => ({ ...t, snapped: null })), ...this.gone], poppers: [...this.flying.values()] };
+    for (const [id, n] of this.nets) if (now - n.endAt > NET_LIES_MS) this.nets.delete(id);
+    const onMe = now - this.guess < GUESS_MS ? this.guessNet : null;
+    return { nets: [...this.nets.values()].filter((n) => n.id !== onMe), traps: [...this.view.traps.map((t) => ({ ...t, snapped: null })), ...this.gone], poppers: [...this.flying.values()] };
   }
 
   /** A new round, or none. What the cat has comes with its coins. */
@@ -109,10 +157,14 @@ export class RoundItems {
     this.view = { traps: [], poppers: [], held: [] };
     this.gone = [];
     this.flying.clear();
+    this.nets.clear();
+    this.known.clear();
+    this.shotAt = -Infinity;
     this.shown = null;
     this.chosen = null;
     this.wheel = 0;
     this.guess = -Infinity;
+    this.guessNet = null;
     this.last = null;
   }
 }

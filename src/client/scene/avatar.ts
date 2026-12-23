@@ -4,6 +4,7 @@
 // interface only.
 import type { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
+import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { CreateCapsule } from "@babylonjs/core/Meshes/Builders/capsuleBuilder";
 import { CreateCylinder } from "@babylonjs/core/Meshes/Builders/cylinderBuilder";
 import { CreateSphere } from "@babylonjs/core/Meshes/Builders/sphereBuilder";
@@ -45,8 +46,13 @@ export interface Avatar {
   setCarrying(on: boolean): void;
   /** Hangs the lantern of an evening round on the net (cat only). */
   setLantern(on: boolean): void;
+  /** Holds this in the paw in place of the net (cat only), or the net again. It stays the caller's. */
+  setGun(gun: TransformNode | null): void;
   dispose(): void;
 }
+
+/** The model of the cat faces the other way. */
+const HALF_TURN = Quaternion.RotationAxis(Vector3.Up(), Math.PI);
 
 /** Where the lantern hangs, in the frame of the paw that holds the net. */
 const LANTERN_AT: Vec3 = [0.165, 0.43, -0.09];
@@ -173,9 +179,24 @@ export function createAvatar(scene: Scene, kind: AvatarKind, color: number, ligh
   let casting = true;
   let lit = false;
   let lantern: Mesh | null = null;
+  let gun: TransformNode | null = null;
+  /** The frame of the paw that holds the net. */
+  const gripNow = () => model?.entries.rootNodes.flatMap((r) => (r as TransformNode).getChildTransformNodes(false)).find((n) => /(^| )grip$/.test(n.name)) ?? null;
+  let grip: TransformNode | null = null;
+  /** The net is part of the cat's mesh: its paw shrinks it to nothing. No clip touches that. */
+  const hold = () => {
+    if (!grip) return;
+    grip.scaling.setAll(gun ? 0.0001 : 1);
+    if (!gun) return;
+    gun.parent = grip.parent;
+    gun.rotationQuaternion ??= new Quaternion();
+    gun.position.copyFrom(grip.position);
+    (grip.rotationQuaternion ?? Quaternion.Identity()).multiplyToRef(HALF_TURN, gun.rotationQuaternion);
+  };
   /** On the model's grip, once it is there; it goes with the model. */
   const hang = () => {
-    const grip = model?.entries.rootNodes.flatMap((r) => (r as TransformNode).getChildTransformNodes(false)).find((n) => /(^| )grip$/.test(n.name));
+    grip = gripNow();
+    hold();
     if (!grip) return;
     if (lit && !lantern) {
       lantern = lanternMesh(scene);
@@ -246,6 +267,7 @@ export function createAvatar(scene: Scene, kind: AvatarKind, color: number, ligh
       if (model) {
         const clip = clipNow(speed, airborne);
         const pace = clip === "run" ? MOVE.mouseSpeed : clip === "carry" ? MOVE.carrierSpeed : 1.6;
+        if (gun) hold();
         model.play(clip, clip === "walk" || clip === "run" || clip === "carry" ? Math.max(0.6, Math.min(1.6, speed / pace)) : 1);
         return;
       }
@@ -296,8 +318,18 @@ export function createAvatar(scene: Scene, kind: AvatarKind, color: number, ligh
       lit = on;
       hang();
     },
+    setGun(next) {
+      if (kind !== "cat" || next === gun) return;
+      if (gun) gun.parent = null;
+      gun = next;
+      gun?.setEnabled(!!grip);
+      hold();
+    },
     dispose() {
       disposed = true;
+      // What is not this cat's does not go with it.
+      if (gun) gun.parent = null;
+      gun = null;
       setCasting([...parts, ...(model?.meshes ?? [])], false);
       model?.dispose();
       root.dispose(false, true);

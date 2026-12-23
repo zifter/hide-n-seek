@@ -187,7 +187,8 @@ export class TouchInput implements InputSource {
       if (b.act === "item") {
         const name = this.inHand ? t(this.inHand.label) : label;
         btn.setAttribute("aria-label", this.inHand ? t("item.hud", { item: name, n: this.inHand.left }) : name);
-        btn.querySelector(".tlabel")!.textContent = this.inHand && this.inHand.left > 1 ? `${name} ×${this.inHand.left}` : name;
+        btn.querySelector(".tlabel")!.textContent = name;
+        btn.dataset.left = this.inHand && this.inHand.left > 1 ? `×${this.inHand.left}` : "";
         continue;
       }
       btn.setAttribute("aria-label", label);
@@ -227,7 +228,16 @@ export class TouchInput implements InputSource {
 
   /** Cooldown shown on the net button: 0 ready … 1 just swung. */
   setNetCooldown(f: number): void {
-    const b = this.buttons.get("net")!;
+    this.cool("net", f);
+  }
+
+  /** The same for the item in hand: the net gun loads between two shots. */
+  setItemCooldown(f: number): void {
+    this.cool("item", f);
+  }
+
+  private cool(act: Act, f: number): void {
+    const b = this.buttons.get(act)!;
     b.style.setProperty("--progress", String(1 - Math.max(0, Math.min(1, f))));
     b.classList.toggle("disabled", f > 0);
   }

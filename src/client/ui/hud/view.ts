@@ -1,7 +1,7 @@
 // What the HUD shows, computed from the room and the local player each frame (redesign-game-ui D5,
 // interface v3).
 import { inFinale } from "../../../shared/finale";
-import { CHEESE, DISGUISE, ECHO, ECONOMY, NET, PRANK, type PropKind } from "../../../shared/constants";
+import { CHEESE, DISGUISE, ECHO, ECONOMY, NET, PRANK, type PropKind, NET_GUN } from "../../../shared/constants";
 import { USABLE, type UsableItem } from "../../../shared/items";
 import type { MaskError, Role, RoomView } from "../../../shared/protocol";
 import type { EchoHud } from "../../game/echo";
@@ -40,6 +40,8 @@ export interface HudView {
   hint: string;
   /** What the cheese or the disguise control does now, or why it does nothing. */
   prompt: { text: string; tone: "accent" | "plain" | "off"; touch: boolean } | null;
+  /** The ring of the net gun in the middle. */
+  aim: AimHud | null;
   actions: HudAction[];
   backstage: { seconds: number } | null;
   spectatorCard: boolean;
@@ -75,9 +77,12 @@ export interface HudInput {
   /** My coins; null in a room without them. */
   coins?: number | null;
   /** What the cat has in hand, by kind, and which one a press uses. */
-  items?: { kind: UsableItem; left: number; selected: boolean }[];
-  /** A trap holds me this much longer, ms. */
+  items?: { kind: UsableItem; left: number; selected: boolean; wait?: number }[];
+  /** The ring in the middle while the net gun is in hand. */
+  aim?: AimHud | null;
+  /** A trap, or a net, holds me this much longer, ms. */
   heldMs?: number | null;
+  heldByNet?: boolean;
   /** What E does at the light cord in reach. */
   lamp?: LampHud;
   /** My pranks (a ghost). */
@@ -85,6 +90,9 @@ export interface HudInput {
   /** My echo (the cat); null while it is switched off. */
   echo?: EchoHud | null;
 }
+
+/** What the cat looks at is in reach of a net, or too far, or the next net is not ready. */
+export type AimHud = "ready" | "far" | "loading";
 
 /** Put a room's light out, on again, or the whole house out. */
 export type LampHud = "off" | "on" | "fuse" | null;
@@ -184,7 +192,7 @@ export function hudView(i: HudInput): HudView {
     const cd = Math.max(0, i.nextSwingAt - i.now);
     if (lamp) actions.push({ id: "lamp", key: "E", icon: "lamp", label: t("touch.lightOn"), tone: "accent", ring: 0, disabled: false, active: false });
     // The one a press uses has its key; the others say how to choose them.
-    for (const x of i.items ?? []) actions.push({ id: `item-${x.kind}`, key: x.selected ? "Q" : String(USABLE.indexOf(x.kind) + 1), icon: ITEM_ICON[x.kind], label: t(`item.${x.kind}`), tone: "accent", ring: 0, disabled: false, active: x.selected && (i.items?.length ?? 0) > 1, badge: `×${x.left}` });
+    for (const x of i.items ?? []) actions.push({ id: `item-${x.kind}`, key: x.selected ? "Q" : String(USABLE.indexOf(x.kind) + 1), icon: ITEM_ICON[x.kind], label: t(`item.${x.kind}`), tone: "accent", ring: x.wait ?? 0, disabled: !!x.wait, active: x.selected && (i.items?.length ?? 0) > 1, badge: `×${x.left}` });
     if (i.echo) {
       const g = echoGauge(i.echo);
       actions.push({ id: "echo", key: "R", icon: "echo", label: t("touch.echo"), tone: "accent", ring: g.ring, disabled: g.left > 0, active: false, ...(g.left > 0 ? { badge: String(g.left) } : {}) });
@@ -197,7 +205,7 @@ export function hudView(i: HudInput): HudView {
     actions.push({ id: "mask", key: "Q", icon: mask.disguised ? "mouse" : "mask", label: t(mask.disguised ? "touch.back" : "touch.transform"), tone: "accent", ring: g.ring, disabled: !g.ready, active: mask.disguised, ...(g.left > 0 ? { badge: String(g.left) } : mask.charges > 1 ? { badge: `×${mask.charges}` } : {}) });
   }
   const held = role === "hider" && !i.replay && i.heldMs ? i.heldMs : 0;
-  if (held && !i.touch) actions.push({ id: "held", key: "", icon: "trap", label: t("hud.held", { s: Math.ceil(held / 1000) }), tone: "accent", ring: Math.min(1, held / ECONOMY.trapHoldMs), disabled: true, active: false });
+  if (held && !i.touch) actions.push({ id: "held", key: "", icon: i.heldByNet ? "tangled" : "trap", label: t(i.heldByNet ? "hud.netted" : "hud.held", { s: Math.ceil(held / 1000) }), tone: "accent", ring: Math.min(1, held / (i.heldByNet ? NET_GUN.holdMs : ECONOMY.trapHoldMs)), disabled: true, active: false });
   const hands = role === "hider" && room.phase === "seeking" && !i.replay ? (i.hands ?? null) : null;
   // One key for the cheese and the cord: the tile shows what it does here.
   if (hands && lamp && !i.touch) actions.push({ id: "cheese", key: "E", icon: "lamp", label: t(lampLabel(lamp)), tone: "accent", ring: 0, disabled: false, active: false });
@@ -209,7 +217,7 @@ export function hudView(i: HudInput): HudView {
     actions.push({ id: "prank", key: "E", icon: "prank", label: t("touch.prank"), tone: "accent", ring: g.ring, disabled: !g.ready, active: false, ...(g.left > 0 ? { badge: String(g.left) } : {}) });
   }
   // A refused disguise says why first; then the cheese, which is only sometimes in reach.
-  const said = (held ? { text: t("hint.held", { s: Math.ceil(held / 1000) }), tone: "accent" as const } : null) ?? (mask?.error ? maskPrompt(mask, i.now, i.touch) : null) ?? (hands ? cheesePrompt(hands, mask?.disguised ?? false) : null) ?? (lamp ? { text: t(lamp === "fuse" ? "hint.fuse" : lamp === "off" ? "hint.lightOff" : "hint.lightOn"), tone: "accent" as const } : null) ?? (mask ? maskPrompt(mask, i.now, i.touch) : null) ?? (prank ? prankPrompt(prank) : null) ?? (role === "seeker" && room.phase === "seeking" && i.newcomer && i.echo && !i.echo.used && !i.echo.left ? { text: t("hint.echo"), tone: "accent" as const } : null);
+  const said = (held ? { text: t(i.heldByNet ? "hint.netted" : "hint.held", { s: Math.ceil(held / 1000) }), tone: "accent" as const } : null) ?? (mask?.error ? maskPrompt(mask, i.now, i.touch) : null) ?? (hands ? cheesePrompt(hands, mask?.disguised ?? false) : null) ?? (lamp ? { text: t(lamp === "fuse" ? "hint.fuse" : lamp === "off" ? "hint.lightOff" : "hint.lightOn"), tone: "accent" as const } : null) ?? (mask ? maskPrompt(mask, i.now, i.touch) : null) ?? (prank ? prankPrompt(prank) : null) ?? (role === "seeker" && room.phase === "seeking" && i.newcomer && i.echo && !i.echo.used && !i.echo.left ? { text: t("hint.echo"), tone: "accent" as const } : null);
   const prompt = i.touch && i.portrait ? null : said;
   const inHand = i.items?.find((x) => x.selected);
   const keys = role === "seeker" ? `${inHand ? `${t("hint.useItem", { item: t(`item.${inHand.kind}`) })} · ` : ""}${t(i.echo ? "hint.keysSeekerEcho" : "hint.keysSeeker")}` : role === "ghost" ? t("hint.keysGhost") : role === "hider" ? t("hint.keysHider") : "";
@@ -230,6 +238,7 @@ export function hudView(i: HudInput): HudView {
     coins: inRound && !i.replay && (role === "hider" || role === "seeker") && i.coins != null ? String(i.coins) : null,
     hint,
     prompt: prompt && { ...prompt, touch: i.touch },
+    aim: role === "seeker" && room.phase === "seeking" && !i.replay && !(i.touch && i.portrait) ? (i.aim ?? null) : null,
     actions,
     backstage: role === "seeker" && room.phase === "hiding" ? { seconds: i.secondsLeft } : null,
     spectatorCard: role === "spectator",
