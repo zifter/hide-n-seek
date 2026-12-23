@@ -298,8 +298,53 @@ def brick():
     save("brick", col, height, 0.88 + 0.03 * grit, 0, (W, H), (62, 58, 45))
 
 
+def tile():
+    """The kitchen tile of the flat: mint glaze, cream joints, and a teal disc where four tiles meet. One tile."""
+    n, k = 256, 4
+    a = (np.arange(k * n) + 0.5) / (k * n)
+    a = np.minimum(a, 1 - a)
+    x, y = np.meshgrid(a, a)
+    edge = np.minimum(x, y)
+    mean = lambda q: q.reshape(n, k, n, k).mean(axis=(1, 3))
+    joint, disc = mean(edge < 0.026), mean((np.hypot(x, y) < 0.19) & (edge >= 0.026))
+    rgb = np.sqrt(np.stack([joint, disc, 1 - joint - disc], -1) @ np.array([srgb(0xF7EBC9), srgb(0x2D747B), srgb(0xA2D4C7)]) ** 2)
+    save("tile", rgb, 0.0011 * mean(smooth(edge, 0.020, 0.040)), 0.32 + 0.30 * joint, 0, (0.375, 0.375), (84, 80, 70))
+
+
+def plaster():
+    """Walls and ceilings of the flat: smooth, with the faint diamond chain of its wallpaper. For tinting."""
+    n = 512
+    y, x = np.mgrid[0:n, 0:n] / n
+    chain = np.cos(8 * math.pi * x) * np.cos(8 * math.pi * y)
+    line = smooth(chain, 0.45, 0.62) * 0.017 + 0.009 * smooth(0.07 - abs(chain - 0.25), 0.0, 0.05)
+    fine = noise(n, n, 1.2, 1.2, 520)
+    col = srgb(0xFAF6EE) * (1 - line + 0.0035 * fine)[..., None]
+    save("plaster", col, 0.00003 * fine - 0.00010 * smooth(chain, 0.45, 0.62), 0.62 + 0.02 * fine, 0, (0.36, 0.36), (72, 60, 50))
+
+
+def rug():
+    """The red kilim of the flat, one whole rug to a tile; what lays it gives each one its size."""
+    h, w, k = 1024, 1024, 4
+    x, y = np.meshgrid((np.arange(k * w) + 0.5) / (k * w), (np.arange(k * h) + 0.5) / (k * h))
+    a, b = abs(x - 0.5), abs(y - 0.5)
+    edge, diamond = 0.5 - np.maximum(a, b), a + b
+    petals = np.minimum(abs(a - 0.29) + abs(b - 0.23), abs(a - 0.23) + abs(b - 0.29))
+    along, count = np.where(a > b, y, x), np.where(a > b, 12, 16)
+    lozenge = abs(((along - 0.068) / 0.864 * count + 0.5) % 1 - 0.5) / 0.37 + abs(edge - 0.068) / 0.026
+    rgb = np.empty((*x.shape, 3), np.float32)
+    rgb[:] = srgb(0xA6353C)
+    for where, colour in ((petals < 0.05, 0xF2A04F), (petals < 0.022, 0xFFDD9D), (diamond < 0.32, 0xF6C57A), (diamond < 0.286, 0x993332),
+                          (diamond < 0.25, 0xFFDD9D), (diamond < 0.238, 0x285A63), (diamond < 0.16, 0xDE6639), (diamond < 0.08, 0xF2C171),
+                          (edge < 0.119, 0xFFD48F), (edge < 0.102, 0x204453), ((edge < 0.102) & (lozenge < 1), 0xFBC562),
+                          (edge < 0.033, 0xFFD48F), (abs(edge - 0.018) < 0.003, 0x953430)):
+        rgb[where] = srgb(colour)
+    rgb = np.sqrt((rgb ** 2).reshape(h, k, w, k, 3).mean(axis=(1, 3)))
+    v, u = np.mgrid[0:h, 0:w]
+    save("rug", rgb, 0.00012 * np.sin((u + v) * math.pi / 2), 0.9, 0, (4.2, 2.92), (80, 40, 40))
+
+
 MAKERS = dict(brick=brick, wool=wool, linen=linen, canvas=canvas, oak=oak, walnut=walnut, paint=paint, brass=brass, copper=copper,
-              iron=iron, enamel=enamel, stone=stone, leather=leather)
+              iron=iron, enamel=enamel, stone=stone, leather=leather, tile=tile, plaster=plaster, rug=rug)
 
 if __name__ == "__main__":
     asked = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []

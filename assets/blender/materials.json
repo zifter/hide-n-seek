@@ -129,6 +129,32 @@
     "roughness": 0.463,
     "metallic": 0.0
   },
+  "plaster": {
+    "size": [
+      0.36,
+      0.36
+    ],
+    "color": [
+      0.9488,
+      0.9147,
+      0.8486
+    ],
+    "roughness": 0.62,
+    "metallic": 0.0
+  },
+  "rug": {
+    "size": [
+      4.2,
+      2.92
+    ],
+    "color": [
+      0.4968,
+      0.2303,
+      0.1115
+    ],
+    "roughness": 0.9,
+    "metallic": 0.0
+  },
   "stone": {
     "size": [
       0.9,
@@ -140,6 +166,19 @@
       0.4784
     ],
     "roughness": 0.781,
+    "metallic": 0.0
+  },
+  "tile": {
+    "size": [
+      0.375,
+      0.375
+    ],
+    "color": [
+      0.394,
+      0.6391,
+      0.544
+    ],
+    "roughness": 0.351,
     "metallic": 0.0
   },
   "walnut": {

@@ -1,0 +1,4 @@
+- [x] 1.1 Shared materials: kitchen tile, rug, wallpaper.
+- [x] 1.2 Shells of the living room, the kitchen and the hall; chimney breast of the living room.
+- [x] 2.1 Test every piece against the collision boxes and the shells with rays from inside the rooms.
+- [x] 2.2 Compare with the flat in the game, from the mouse and the cat camera, with open and with locked doors.
