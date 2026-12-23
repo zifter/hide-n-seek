@@ -11,11 +11,28 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from joinery import leaves, pillow, rings  # noqa: E402
+import kit  # noqa: E402
 from kit import unit  # noqa: E402
 
 PI, TAU = math.pi, 2 * math.pi
 YAW = {"s": 0.0, "n": PI, "w": PI / 2, "e": -PI / 2}
 CORK, STRING, TWIG = 0xB98A55, 0xD8C29A, 0x7A5A34
+
+
+class Room(kit.Mesh):
+    """The things of one room in two materials: every material of a room is a draw call in each view of it."""
+
+    def __init__(self, low, cloth="canvas", soft=("canvas", "linen", "wool")):
+        super().__init__(low)
+        self.cloth, self.soft = cloth, soft
+
+    def add(self, key, points, faces, uv, out, tint=None, normals=None, shift=True):
+        to = self.cloth if key in self.soft else "paint"
+        if tint is None and to != key:  # the colour of the material itself
+            c = np.array(kit.MATERIALS[key]["color"])
+            s = np.round(255 * np.where(c <= 0.0031308, 12.92 * c, 1.055 * c ** (1 / 2.4) - 0.055)).astype(int)
+            tint = int(s[0]) << 16 | int(s[1]) << 8 | int(s[2])
+        super().add(to, points, faces, uv, out, tint, normals, shift)
 
 
 def on_wall(m, side, along, y, face, off=0.0):
@@ -294,3 +311,41 @@ def envelope(m, w, h, tint, stamp, z=0.0, flap=True, stripes=None):
             u = -w / 2 + w * (i + 0.2) / 8
             for s in (-1, 1):
                 plate(m, "paint", rect(u, s * h * 0.46 - h * 0.03, u + w * 0.06, s * h * 0.46 + h * 0.03), z + 0.0046, stripes[i % 2])
+
+
+# ---- living room and kitchen
+
+def strip(m, key, path, width, h, tint):
+    """A flat band along a path in x and z on the floor: a thread, a scrape. width: a number or one per point."""
+    p = np.asarray(path, float)
+    d = unit(np.gradient(p, axis=0))
+    side = np.stack([-d[:, 1], d[:, 0]], -1) * (np.broadcast_to(np.asarray(width, float), len(p))[:, None] / 2)
+    P = np.stack([np.stack([q[:, 0], np.full(len(p), h), q[:, 1]], -1) for q in (p - side, p + side)], 1)
+    m.grid(key, P, (0, 1, 0), None, tint, (0, 1, 0))
+
+
+def skein(m, tint, h=0.34, w=0.085, seed=0):
+    """A hank of dyed wool hung over a cord."""
+    rng = np.random.default_rng(seed)
+    n = 7 if m.low else 12
+    t = np.arange(n) * TAU / n
+    lean = rng.uniform(-0.012, 0.012)
+    path = np.stack([np.sin(t) * w / 2 * (1.0 + 0.35 * np.cos(t)) + lean * (1 - np.cos(t)), 0.012 - h / 2 + np.cos(t) * h / 2, 0.008 * np.sin(2 * t)], -1)
+    m.tube("wool", path, 0.031 + 0.010 * (1 - np.cos(t)) / 2, 6, (0, 0, 1), tint, closed=True)
+
+
+def drape(m, key, path, z0, z1, stripes, fringe=None):
+    """A cloth laid along a path in x and y (what it lies on to the left of it), as wide as z0..z1: stripes is a list of (from, to, tint) along it, 0..1."""
+    p = np.asarray(path, float)
+    run = np.r_[0, np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))]
+    run /= run[-1]
+    at = lambda t: np.array([np.interp(t, run, p[:, 0]), np.interp(t, run, p[:, 1])])
+    d = unit(np.diff(p, axis=0))
+    for a, b, tint in stripes:
+        ts = np.unique(np.r_[a, [t for t in run if a < t < b], b])
+        for u, v in zip(ts, ts[1:]):
+            k = int(np.clip(np.searchsorted(run, (u + v) / 2) - 1, 0, len(d) - 1))
+            n = np.array([d[k][1], -d[k][0], 0])
+            q0, q1 = at(u), at(v)
+            P = np.array([[(q0[0], q0[1], z0), (q0[0], q0[1], z1)], [(q1[0], q1[1], z0), (q1[0], q1[1], z1)]])
+            m.grid(key, P, n, None, tint, n)

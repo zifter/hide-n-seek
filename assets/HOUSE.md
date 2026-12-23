@@ -28,7 +28,7 @@ A lid closes a hole in a floor and in the ceiling below it when the way through 
 
 ## Things nobody can touch
 
-`house/life-<room>` (class life: 12000 and 3000 triangles, 700 KB, one sheet of pictures) makes a room look lived in: pictures, washing on a line, papers, the goods on a shelf. One model per room without collision boxes, listed in `src/shared/maps/house-dressing.ts`; its origin is the room's corner with the smallest x and z at floor height, its axes are the map's. Every part is on a wall (within 12 cm, above 1.05 m within 22 cm), 2 m over any place to stand, inside a solid piece or on one too high to reach, or drawn on the floor less than 1 cm high, and never in a doorway or a mouse hole. `test/client/house-dressing.test.ts` checks it. Nothing in it may look like something a mouse turns into. Rooms so far: pantry, hall, landing, library, bedroom, nursery, bathroom.
+`house/life-<room>` (class life: 12000 and 3000 triangles, 700 KB, one sheet of pictures) makes a room look lived in: pictures, washing on a line, papers, the goods on a shelf. One model per room without collision boxes, listed in `src/shared/maps/house-dressing.ts`; its origin is the room's corner with the smallest x and z at floor height, its axes are the map's. Every part is on a wall (within 12 cm, above 1.05 m within 22 cm), 2 m over any place to stand, inside a solid piece or on one too high to reach, or drawn on the floor less than 1 cm high, and never in a doorway or a mouse hole. `test/client/house-dressing.test.ts` checks it. Nothing in it may look like something a mouse turns into. Rooms so far: pantry, hall, living, kitchen, landing, library, bedroom, nursery, bathroom.
 
 ## Living room
 

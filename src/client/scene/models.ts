@@ -13,6 +13,7 @@ import { fetchAsset, loadAsset, type Manifest } from "./assets";
 import { applyLightmap, loadLightmap } from "./lightmap";
 import { type Motion, movingOf, setMoving } from "./moving";
 import type { SharedMaterials } from "./shared-materials";
+import { setYard, yardFor } from "./yard";
 
 /** One mesh of a model. */
 export interface Part {
@@ -69,9 +70,10 @@ export class Models {
     const entry = this.manifest.assets[asset];
     if (!entry) return null;
     // The rooms themselves come first, then what stands in them.
-    const [bytes, lightmap] = await Promise.all([
+    const [bytes, lightmap, yard] = await Promise.all([
       fetchAsset(entry.file, entry.lightmap ? "high" : "low").then(async (got) => (got && (await this.shared.prepare(got)), got)),
       entry.lightmap ? loadLightmap(this.scene, entry.lightmap) : null,
+      yardFor(this.scene, asset),
     ]);
     // Imported only now that the lightmap and the shared materials are in: an imported model is drawn at once,
     // so waiting before it is switched off would show it away from its slot.
@@ -89,8 +91,9 @@ export class Models {
     root.rotationQuaternion = null;
     root.rotation.setAll(0);
     const moving = movingOf(asset);
-    this.shared.apply(loaded, !!lightmap || !!moving);
+    this.shared.apply(loaded, !!lightmap || !!moving || !!yard);
     if (moving) setMoving(loaded, moving, this.motion);
+    if (yard) setYard(loaded, asset, yard, this.motion);
     // Before the materials are frozen below.
     if (lightmap && !applyLightmap(loaded, lightmap)) lightmap.dispose();
     for (const m of loaded) m.receiveShadows = true;

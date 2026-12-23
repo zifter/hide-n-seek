@@ -648,6 +648,14 @@
       "file": "life/life-hall.glb",
       "lodDistance": 9
     },
+    "house/life-living": {
+      "file": "life/life-living.glb",
+      "lodDistance": 9
+    },
+    "house/life-kitchen": {
+      "file": "life/life-kitchen.glb",
+      "lodDistance": 9
+    },
     "house/life-landing": {
       "file": "life/life-landing.glb",
       "lodDistance": 9

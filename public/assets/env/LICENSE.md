@@ -9,3 +9,7 @@ reflections; the photograph itself is never shown.
 # Still of the room
 
 `room-still.webp` is a screenshot of this game (`scripts/bake-poster.md`), our own work.
+
+# Yard outside the windows
+
+`yard.webp` is our own work, modelled and rendered by `assets/blender/yard.py` (no inputs) and packed by `scripts/yard.mjs`.

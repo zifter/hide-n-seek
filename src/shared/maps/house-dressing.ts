@@ -7,6 +7,8 @@ import type { MapRoom, Placement, RoomId } from "./types";
 export const DRESSED: readonly RoomId[] = [
   "pantry",
   "hall",
+  "living",
+  "kitchen",
   "landing",
   "library",
   "bedroom",
