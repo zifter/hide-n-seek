@@ -315,6 +315,7 @@ export class App {
         lockMouse: () => this.d.lockMouse(),
         cue: (name, at) => this.d.feedback.cue(name, at),
         hush: () => this.d.feedback.hush(),
+        speaker: () => this.d.feedback.speaker(),
         get botsAvailable() {
           return app.d.botsAvailable();
         },

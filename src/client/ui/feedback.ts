@@ -149,7 +149,8 @@ export class Feedback {
   /** Call from a user gesture: browsers start audio only then. */
   unlock(): void {
     if (!this.ctx) this.ctx = this.makeContext();
-    if (this.ctx && this.ctx.state === "suspended") void this.ctx.resume();
+    // Also "interrupted", which Safari has after a call or another app.
+    if (this.ctx && this.ctx.state !== "running" && this.ctx.state !== "closed") void this.ctx.resume().catch(() => {});
   }
 
   get canVibrate(): boolean {
@@ -196,6 +197,12 @@ export class Feedback {
       this.world.connect(this.output());
     }
     return this.world;
+  }
+
+  /** For sound that goes on, like the background of the rooms; null until the player has touched the page. */
+  speaker(): { ctx: Ctx; out: AudioNode; volume: number } | null {
+    const { muted, volume } = this.settings();
+    return this.ctx && { ctx: this.ctx, out: this.output(), volume: muted ? 0 : volume };
   }
 
   /** Cuts the sounds of the world that are playing or about to: nothing sounds after leaving. */

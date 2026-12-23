@@ -7,7 +7,8 @@
 
 ## 2. Background sound (second PR)
 
-- [ ] 2.1 A sound for each room, faded by the place of the listener.
+- [x] 2.1 A sound for each room, faded by the place of the listener. Verify: unit tests; loudness of every bed against the
+  steps in three bands, rendered with the game's own code.
 
 ## 3. Outside the windows (third PR)
 

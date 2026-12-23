@@ -30,10 +30,12 @@ import { Moments } from "../ui/hud/moments";
 import { hudView, maskGauge, type HandsHud, type MaskHud } from "../ui/hud/view";
 import { t, tNotice } from "../ui/i18n";
 import { displayName, renderConn } from "../ui/panels";
+import { RoomTone, type Speaker } from "../ui/room-tone";
 import { renderLobby } from "../ui/screens/lobby";
 import { firstReveal, helped, startRound } from "../ui/newcomer";
 import { renderPause, type PauseView } from "../ui/screens/pause";
 import { renderResults } from "../ui/screens/results";
+import { levelsAt } from "./background";
 import { CATCH_MOMENT, CATCH_MOMENT_MS, replayView, shotAt, ShotRecorder, type Shot } from "./catch-moment";
 import type { CheesePiece } from "../scene/cheese";
 import { CheeseHands } from "./cheese";
@@ -60,6 +62,8 @@ export interface SessionContext {
   cue(name: Cue, at?: CueAt): void;
   /** Cuts the world's sounds that are still playing (leaving the room). */
   hush(): void;
+  /** Where sound that goes on is played (ui/feedback.ts). */
+  speaker(): Speaker | null;
   botsAvailable: boolean;
   touch: boolean;
   /** The touch layer on phones and tablets (it is also part of `input`). */
@@ -92,6 +96,8 @@ interface Remote {
 const FEED_MS = 4000;
 /** How much of a disguised friend's own body shows around the object. */
 const OUTLINE = 0.22;
+/** How often the background of the rooms is adjusted, ms. */
+const TONE_MS = 100;
 /** How long a refused disguise says why, ms. */
 const MASK_ERROR_MS = 1600;
 /** How often the object nearby is looked up for the prompt, ms. */
@@ -128,6 +134,8 @@ export class GameSession {
   private fpNet: FirstPersonNet | null = null;
   private remotes = new Map<string, Remote>();
   private readonly sounds: RoundSounds;
+  private readonly tone: RoomTone;
+  private toneAt = 0;
   private readonly effects: Effects;
   private hud = new Hud();
   private moments = new Moments();
@@ -202,6 +210,8 @@ export class GameSession {
     join: JoinInfo,
   ) {
     this.sounds = new RoundSounds((name, at) => ctx.cue(name, at), ctx.world.map.boxes);
+    this.tone = new RoomTone(() => ctx.speaker());
+    document.addEventListener("visibilitychange", this.onHidden);
     this.effects = createEffects(ctx.stage.scene);
     this.hands = new CheeseHands(() => ctx.world.map.boxes, (m) => this.send(m));
     this.marks = new Marks(this.labels);
@@ -231,6 +241,8 @@ export class GameSession {
     this.moments.dispose();
     this.clearWorld();
     this.effects.dispose();
+    document.removeEventListener("visibilitychange", this.onHidden);
+    this.tone.stop();
     this.ctx.hush();
     this.ctx.input.reset();
     this.ctx.touchControls?.setRole("none", false);
@@ -824,6 +836,7 @@ export class GameSession {
   // ---- Frame ---------------------------------------------------------------------------------
 
   private frame(): void {
+    this.playTone();
     const stage = this.ctx.stage;
     const dt = Math.min(0.1, stage.engine.getDeltaTime() / 1000);
     const paused = !this.pauseRoot.hidden;
@@ -1076,6 +1089,20 @@ export class GameSession {
     const c = this.ctx.stage.camera;
     this.sounds.ear = { pos: [c.position.x, c.position.y, c.position.z], yaw: c.rotation.y };
   }
+
+  /** The background of the rooms, from where the player listens; it ends with the round. */
+  private playTone(): void {
+    const t = performance.now();
+    if (t - this.toneAt < TONE_MS) return;
+    this.toneAt = t;
+    const { ear } = this.sounds;
+    this.tone.update(ear && this.inRound() ? levelsAt(this.ctx.world.map, ear.pos) : {});
+  }
+
+  /** No frames are drawn out of sight, so nothing would turn it down there. */
+  private readonly onHidden = (): void => {
+    if (document.hidden) this.tone.stop();
+  };
 
   /** Ghosts see every player's name above the avatar, through walls (spec ghost-spectators). */
   private placeLabel(id: string, r: Remote, at: Vec3 | null): void {
