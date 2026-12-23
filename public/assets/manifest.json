@@ -174,11 +174,11 @@
     },
     "house/gun-net": {
       "file": "prop/gun-net.glb",
-      "lodDistance": 5
+      "lodDistance": 12
     },
     "house/net-cover": {
       "file": "prop/net-cover.glb",
-      "lodDistance": 6
+      "lodDistance": 12
     },
     "house/mousetrap": {
       "file": "prop/mousetrap.glb",
