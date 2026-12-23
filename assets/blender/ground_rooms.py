@@ -311,7 +311,7 @@ def mirror(w):
         w.turned(x, 2.1, [(0, 0.158), (0.004, 0.153), (0.004, 0.134)], "walnut", WALNUT, 20)
         w.turned(x, 2.1, [(0.002, 0.137), (0.0065, 0.131), (0.0065, 0.114)], "brass", BRASS, 20)
         w.turned(x, 2.1, [(0.004, 0.117), (0.0085, 0.100), (0.0095, 0.05), (0.0095, 0)], "paint", MILK, 20)
-        w.plate((x - 0.1145, 2.013, x + 0.1145, 2.039), "brass", BRASS, 0.0105)
+        w.plate((x - 0.1145, 2.013, x + 0.1145, 2.039), "brass", BRASS, 0.0099)
 
 
 def splash(w):
@@ -385,12 +385,11 @@ def walls(name):
 class Rug(shell.Surface):
     """A rug from the flat: its pattern fits its size, with a fringe at both ends. Flat enough to walk over."""
 
-    def __init__(self, x, z, w, d, fringe=(-1, 1), turned=False):
-        self.size, self.mid, self.fringe, self.turned = (w, d), (x, z), fringe, turned
+    def __init__(self, x, z, w, d, fringe=(-1, 1)):
+        self.size, self.mid, self.fringe = (w, d), (x, z), fringe
         lo = [x - w / 2, z - d / 2, x + w / 2, z + d / 2]
-        k = 1 if turned else 0
         for s in fringe:
-            lo[k + (2 if s > 0 else 0)] += s * 0.067
+            lo[2 if s > 0 else 0] += s * 0.067
         super().__init__(1, 1, 0.004, [tuple(lo)], "rug")
         self.regions = [None]
 
@@ -412,17 +411,15 @@ class Rug(shell.Surface):
         c = [(-1, -1), (1, -1), (1, 1), (-1, 1)]
         flat = [(a * (w / 2 - e), b * (d / 2 - e)) for a, b in c] + [(a * w / 2, b * d / 2) for a, b in c]
         U, V = MATERIALS["rug"]["size"]
-        uv = [((b / d + 0.5) * U, (0.5 - a / w) * V) if self.turned else ((a / w + 0.5) * U, (b / d + 0.5) * V) for a, b in flat]
+        uv = [((a / w + 0.5) * U, (b / d + 0.5) * V) for a, b in flat]
         self._quads(parts, "rug", None, [(x + a, 0.004 if i < 4 else 0.0005, z + b) for i, (a, b) in enumerate(flat)], uv,
                     [[0, 1, 2, 3], [4, 5, 1, 0], [5, 6, 2, 1], [6, 7, 3, 2], [7, 4, 0, 3]], wear)
         P, F = [], []
-        long, wide = (d, w) if self.turned else (w, d)
         for s in self.fringe:
             for i in range(32):
-                m, h = wide * ((i + 0.5) / 32 - 0.5), wide / 106
+                m, h = d * ((i + 0.5) / 32 - 0.5), d / 106
                 for a, b in ((0, -h), (0.067, -h), (0.067, h), (0, h)):
-                    along, across = s * (long / 2 + a), m + b
-                    P.append((x + (across if self.turned else along), 0.0025, z + (along if self.turned else across)))
+                    P.append((x + s * (w / 2 + a), 0.0025, z + m + b))
                 F.append(np.arange(4) + len(P) - 4)
         if F:
             self._quads(parts, "paint", CREAM, P, [(p[0], p[2]) for p in P], F, wear)
@@ -443,7 +440,7 @@ def boards(width, rows, first=0):
 
 RUGS = {
     "living": [dict(x=-0.69, z=-0.75, w=4.2, d=2.92)],
-    "kitchen": [dict(x=1.69, z=0.22, w=0.72, d=1.68, turned=True)],
+    "kitchen": [dict(x=1.69, z=0.22, w=0.72, d=1.68)],
     "hall": [dict(x=-0.1 + 2.65 * (i - 1.5), z=-0.12, w=2.65, d=1.47, fringe=((-1,) if i == 0 else (1,) if i == 3 else ())) for i in range(4)],
 }
 
@@ -466,19 +463,23 @@ def chimney(room):
     """The breast in the corner: the brick of the house, with a light board over the way for mice."""
     p = room.piece("house/chimney-living")
     for s in p.surfaces:
+        a, b, c, _ = s.box
         s.paint(None, "brick")
-        if s.kind == "floor":
-            continue
-        if s.kind in ("wall", "reveal") and s.box[3] > 2.5:
-            a, b, c, _ = s.box
-            s.paint((a - 1, 2.441, c + 1, 2.560), "paint", CREAM, 0.004, 0.004)
-            s.paint((a - 1, 2.560, c + 1, 9), "oak", OAK, 0.0085, 0.004)
-            if b > 0.4:
-                s.paint((a - 1, b - 1, c + 1, b + 0.075), "oak", HOLE, 0.0085, 0.004)
-            elif s.kind == "wall":
-                s.paint((a - 1, -1, c + 1, 0.156), "walnut", WALNUT, 0.0085, 0.004)
-        elif s.kind == "head":
-            s.paint(None, "oak", HOLE)
+        if s.kind == "head":
+            s.paint(None, "paint", HOLE)
+        if s.kind != "wall" or s.name not in ("-z", "+x"):
+            continue  # inside it is brick up to the top
+        # Outside it carries the trim of the walls, which slopes back at the free corner of the breast.
+        front = s.name == "-z"
+        ends = (a - 1, c) if front else (a, c + 1)
+        band = lambda y0, y1, key, tint, h: s.paint((ends[0], y0, ends[1], y1), key, tint, h, 0.004)
+        band(2.441, 2.560, "paint", CREAM, 0.005)
+        band(2.560, 9, "oak", OAK, 0.0085)
+        if front:  # the light frame of the mouth
+            s.paint((-3.51, -1, c, 0.43), "paint", HOLE, 0.0085, 0.004, "v")
+            band(0.42, 0.475, "paint", HOLE, 0.0085)
+        else:
+            band(-1, 0.156, "walnut", WALNUT, 0.0085)
     return p
 
 
