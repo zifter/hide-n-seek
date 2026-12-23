@@ -13,7 +13,7 @@ changes in the middle of the wall. On stairs it is the nearer storey.
 In a dark room a mouse is in the cat's snapshots only within the lantern's reach, in a straight line. A mouse that is
 in them stays until 0.4 m beyond it, so nobody flickers at the edge. The room of the mouse counts, not that of the cat: from
 a lit hall the cat does not see into a dark kitchen either. Mice, ghosts and the restricted spectator are sent what they are
-sent by day. Things that give a mouse away go by the same rule: the place where a piece of cheese was dropped, steps, crumbs
+sent by day. Things that give a mouse away go by the same rule: the place where a piece of cheese was dropped, the name in the news of a delivery, steps, crumbs
 and the hops of an object. The net reaches 2.4 m at most, so a swing never catches a mouse the cat was not sent.
 
 A disguised mouse is withheld like any other. So that it does not appear out of nothing where a real mug would have been

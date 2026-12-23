@@ -160,13 +160,14 @@ export class BotDriver {
     return d < range * BOT_TUNING.muffled || (d < range && lineOfSight(ear, [pos[0], pos[1] + 0.2, pos[2]], e.map.boxes));
   }
 
-  /** Crumbs fall behind every carrier by the rule the clients draw them with (scene/cheese.ts). */
+  /** Crumbs fall behind every carrier the cat is sent, by the rule the clients draw them with (scene/cheese.ts). */
   private dropCrumbs(e: RoomEngine, now: number): void {
     this.crumbs = this.crumbs.filter((c) => now - c.at < CHEESE.crumbMs);
     const walking = new Set<string>();
+    const cat = e.seeker();
     for (const c of e.state.cheese) {
       const p = c.carrier ? e.player(c.carrier) : undefined;
-      if (!p) continue;
+      if (!p || (cat && !e.canSee(cat, p))) continue;
       walking.add(p.id);
       const last = this.crumbAt.get(p.id);
       if (p.air || (last && Math.hypot(p.pos[0] - last[0], p.pos[2] - last[2]) < CHEESE.crumbStep)) continue;

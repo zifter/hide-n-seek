@@ -995,13 +995,15 @@ export class RoomEngine {
   /**
    * Tells players about the cheese. A restricted spectator gets a delivery without the name, and
    * nothing at all when a piece it cannot see changes. Neither does the cat of `piece` in the dark: if one it
-   * saw is gone with that, `updateLantern` tells it, without a word of who and how.
+   * saw is gone with that, `updateLantern` tells it, without a word of who and how. Of a delivery it always hears, but
+   * not by whom if the dark hides that mouse: near a hole in the dark, the name would say where it is.
    */
   private sendCheese(to: readonly Player[] = this.players, event?: CheeseEvent, unseen = false, piece?: Piece): void {
     for (const p of to) {
       const only = this.restricted(p);
       if ((only && unseen) || (piece && p.role === "seeker" && this.cheeseInDark(p, piece))) continue;
-      const e = !event || !only ? event : event.kind === "delivered" ? { kind: event.kind } : undefined;
+      const by = event?.by ? this.player(event.by) : undefined;
+      const e = event?.kind === "delivered" && (only || (p.role === "seeker" && by && this.hiddenFromCat(p, by))) ? { kind: event.kind } : only ? undefined : event;
       this.toPlayer(p, { t: "cheese", cheese: this.cheeseFor(p), ...(e ? { event: e } : {}) });
     }
   }

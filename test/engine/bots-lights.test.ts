@@ -108,6 +108,28 @@ describe("a bot cat in the dark", () => {
     expect(run(6000, () => (expect(seeker.lamp).toBeNull(), Math.hypot(cat.pos[0] - box.pos[0], cat.pos[2] - box.pos[2]) < 3))).toBe(true);
   });
 
+  it("finds only crumbs that fell where it could see the carrier", () => {
+    const { e, me, cat, last, put, run, brain, now } = hunted();
+    brain.think = (p) => ((last.percept = p), { vx: 0, vz: 0, jump: false, swing: false, yaw: Math.PI / 2 });
+    put(cat, [7, 0, 8.1]);
+    put(me, [12, 0, 8.1]);
+    Object.assign(e.state.cheese[0]!, { state: "carried", carrier: me.id });
+    const walk = () => {
+      for (let x = 12; x > 11; x -= 0.1) (put(me, [x, 0, 8.1]), run(50));
+      put(me, [13.65, 0, 8.1]);
+      put(cat, [10, 0, 8.1]);
+      cat.yaw = Math.PI / 2;
+      run(100);
+      return last.percept!.cheese!.crumbs.length;
+    };
+    e.state.lamps!.fuse = { since: now(), until: now() + LIGHTS.fuseMs };
+    expect(walk()).toBe(0);
+    // Lit, the same walk leaves a trail.
+    e.state.lamps!.fuse.until = null;
+    put(cat, [7, 0, 8.1]);
+    expect(walk()).toBeGreaterThan(1);
+  });
+
   it("stays after a mouse it sees, whatever clicks", () => {
     const { e, me, cat, put, run, brain, now } = hunted();
     put(cat, [2, 0, 8]);
