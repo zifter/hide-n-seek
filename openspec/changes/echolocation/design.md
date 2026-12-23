@@ -46,12 +46,16 @@ moves above the item. Tile and button show the seconds left.
 ## D7 Bots
 A cat bot calls while it searches, after a wait of its own, and where enough places are around that it has not looked at;
 a hard one at once when it has lost a mouse. When the wave is over it goes to the nearest thing it was shown. Inside a spot it thinks about each object once and may swing at it; it cannot tell the mouse from
-the others. A mouse bot the wave went over mostly runs to another place once the wave is past, more likely on harder levels. In
+the others. Beside a mouse shown in its own shape it suspects no object: that mouse is none. A mouse bot the wave went over mostly runs to another place once the wave is past, more likely on harder levels. In
 disguise it stays, but for a rare one on hard.
 
 ## D8 Balance
 `scripts/house/sim.ts --echo on|off` plays the same seeds with and without. The share of mice caught should rise by no more than
 about 5 points for each size of the house, by day and in the evening.
+
+With echo and finale together the average over the sizes should stay at about 65% on normal and 50% on easy. The bots are tuned for
+that, not the numbers for people: a normal cat lets 15 to 35 s go by before it uses a ready echo, an easy one 30 to 60 s, a hard
+one 4 to 14 s.
 
 What makes the difference is how the cat uses the echo. A bot that remembers a second find, or swings at everything near the middle
 of a spot, gains about 5 to 10 points more. A person who does that well will gain more than the Normal bot.

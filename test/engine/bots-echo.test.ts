@@ -56,8 +56,17 @@ describe("a bot cat", () => {
       cat["watchObjects"](percept(2400, body, quiet), body.pos);
       expect(look(2500, 11)).toBeUndefined();
     }
-    expect(suspects / 300).toBeGreaterThan(BOT_ECHO.normal.suspect - 0.12);
-    expect(suspects / 300).toBeLessThan(BOT_ECHO.normal.suspect + 0.12);
+    expect(suspects / 300).toBeGreaterThan(BOT_ECHO.normal.suspect - 0.06);
+    expect(suspects / 300).toBeLessThan(BOT_ECHO.normal.suspect + 0.06);
+  });
+
+  it("does not take the objects beside a mouse in its own shape for that mouse", () => {
+    const mouse: Vec3 = [...MAP.hidingSpots[0]!.pos];
+    const pos: Vec3 = [mouse[0] + 0.4, mouse[1], mouse[2]];
+    const { cat, body } = shown("hard", [], [mouse]);
+    const beside: ObjectObservation = { pos, yaw: 0, box: { min: pos, max: [pos[0] + 0.1, pos[1] + 0.1, pos[2] + 0.1] } as Box, track: 1, wobble: null, tail: false };
+    expect(cat["knock"]!.pos).toEqual(mouse);
+    expect(cat["watchObjects"](percept(2300, body, quiet, { difficulty: "hard", objects: [beside] }), body.pos)).toBeUndefined();
   });
 
   it("calls in every seeking phase, never sooner than the rest allows, and is given spots, not places", () => {

@@ -267,8 +267,8 @@ export class SeekerBrain implements Brain {
   /** Where it last watched a mouse in the open. */
   private watched: { pos: Vec3; at: number } | null = null;
   private swung: { yaw: number; at: number } | null = null;
-  /** The last hop it heard, or the nearest find of its echo: it goes there `from` then on, once. A blurred `spot` makes no object suspicious by itself. */
-  private knock: { pos: Vec3; from: number; went: boolean; spot?: boolean } | null = null;
+  /** The last hop it heard, or the nearest find of its `echo`: it goes there `from` then on, once. What the echo showed makes no object suspicious by itself: a mouse in its own shape is none. */
+  private knock: { pos: Vec3; from: number; went: boolean; echo?: boolean } | null = null;
   /** Chasing without getting anywhere, whichever mouse it is after: from where, for how long, ms. */
   private stall: { pos: Vec3; ms: number; at: number } | null = null;
   /** Where it was lately while it was trying to get on. */
@@ -408,7 +408,7 @@ export class SeekerBrain implements Brain {
     if (!this.echoed || now < this.echoed.settleAt) return;
     const [first] = this.echoed.found.sort((a, b) => apart(a.pos, from) - apart(b.pos, from));
     this.echoed = null;
-    this.knock = { pos: first!.pos, from: now, went: false, spot: first!.spot };
+    this.knock = { pos: first!.pos, from: now, went: false, echo: true };
     this.blur = first!.spot ? { pos: first!.pos, until: now + BOT_ITEMS.tipMs, thought: [] } : null;
   }
 
@@ -653,7 +653,7 @@ export class SeekerBrain implements Brain {
     const mouse = nearest(p.seen.filter((o) => o.kind === "mouse"), from);
     if (mouse) this.watched = { pos: mouse.pos, at: p.now };
     const gone = !mouse && this.watched && p.now - this.watched.at < VANISHED_MS + lvl.reactionMs ? this.watched.pos : null;
-    const heard = this.knock && !this.knock.spot && p.now >= this.knock.from && p.now < this.knock.from + BOT_TUNING.focusMs ? this.knock.pos : null;
+    const heard = this.knock && !this.knock.echo && p.now >= this.knock.from && p.now < this.knock.from + BOT_TUNING.focusMs ? this.knock.pos : null;
     const inView = new Set(p.objects.map((o) => o.track));
     for (const track of [...this.objects.keys()]) if (!inView.has(track)) this.objects.delete(track);
     const worth: Target[] = [];

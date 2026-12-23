@@ -417,9 +417,9 @@ export const BOT_ITEMS = {
  * a mouse. It goes to the nearest thing the echo showed. `suspect` is how likely it swings at an object inside a blurred spot. A mouse the wave went over runs with the chance `run`, or `runMasked` in disguise.
  */
 export const BOT_ECHO = {
-  easy: { waitMs: [10_000, 25_000], spots: 0, lost: false, suspect: 0.15, run: 0.6, runMasked: 0 },
-  normal: { waitMs: [4_000, 14_000], spots: 0.25, lost: false, suspect: 0.3, run: 0.9, runMasked: 0 },
-  hard: { waitMs: [1_000, 8_000], spots: 0.35, lost: true, suspect: 0.55, run: 1, runMasked: 0.05 },
+  easy: { waitMs: [30_000, 60_000], spots: 0, lost: false, suspect: 0.1, run: 0.6, runMasked: 0 },
+  normal: { waitMs: [15_000, 35_000], spots: 0.25, lost: false, suspect: 0.1, run: 0.9, runMasked: 0 },
+  hard: { waitMs: [4_000, 14_000], spots: 0.35, lost: true, suspect: 0.35, run: 1, runMasked: 0.05 },
 } as const;
 
 /** Route searches all bots of a room may make in one tick (spec bot-players, bounded bot work). */
