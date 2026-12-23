@@ -875,8 +875,9 @@ export function houseOf(v: Pick<HouseVariant, "id" | "rooms" | "cat" | "holes">)
   const map: MapDef = {
     id: houseId(v),
     version: 1,
-    // The top lies inside the ceiling slab: the client draws a plain ceiling there, which must not show.
-    bounds: { min: [edge(0, "min"), edge(1, "min"), edge(2, "min")], max: [edge(0, "max"), edge(1, "max") + SLAB / 4, edge(2, "max")] },
+    // The top lies over the ceiling slab: the client draws a plain ceiling there, which must not show, and the glass
+    // roof of the winter garden goes far into its slab.
+    bounds: { min: [edge(0, "min"), edge(1, "min"), edge(2, "min")], max: [edge(0, "max"), edge(1, "max") + SLAB / 2 + 0.02, edge(2, "max")] },
     boxes: m.boxes,
     placements: m.placements.flatMap((p) => {
       const boxes = m.boxes.filter((b) => b.slot === p.slot);
@@ -913,11 +914,13 @@ export function cheeseRoute(map: MapDef, c: Spot): number {
 /** The house with every room open: what links, checks and the asset list are made from. */
 export const wholeHouse = (): MapDef => houseOf({ id: "all", rooms: ALL_ROOMS, cat: "gallery", holes: ["hall", "stairs"] });
 
-/** The house by its map id, as `nextHouse` gives it. */
-export function houseById(id: string): MapDef {
+/** The living room alone, for the view behind the menu; no round is played in it. */
+export const menuRoom = (): MapDef => houseOf({ id: "menu", rooms: ["living"], cat: "living", holes: ["living", "living"] });
+
+/** The house by its map id, as `nextHouse` gives it; null for an id that is no variant. */
+export function houseById(id: string): MapDef | null {
   const variant = HOUSE_VARIANTS.find((v) => houseId(v) === id);
-  if (!variant) throw new Error(`unknown house "${id}"`);
-  return houseOf(variant);
+  return variant ? houseOf(variant) : null;
 }
 
 /** The house by its development name (`DEV_MAP`): "house:cellar" is a variant, "house:all" the whole house. */

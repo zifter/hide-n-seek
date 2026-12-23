@@ -57,7 +57,7 @@ upper floor with the attic and the stair hall (12-21%). With more than one mouse
 survivor is enough. That is a rule, not the layout: see D6.
 
 `src/shared/maps/house-variants.ts` holds the list and `nextHouse(players, round, seed)`, the pure choice shared by server and
-client. A variant with a room that has no art yet (`HOUSE_READY`) stays off, so the house goes live in steps.
+client. A variant with a room that has no art yet (`HOUSE_READY`) stays off, so rooms can go live in steps. All 14 have theirs.
 
 Every room is the same in all variants: its floor and its side of the walls with all openings are one model each.
 Only small pieces change: a locked door in a shut doorway, a board on a shut mouse hole, a lid on a hole in the floor. So
@@ -73,8 +73,12 @@ mouse can stand and finds none out of the net's reach of a cat that walks and ju
 
 ## D5. The switch
 
-`__DEV_MAP__` is a build constant from `DEV_MAP`, shared by the client and the Worker, so both hold the same map
-without a protocol change. In a build it is empty and the house is not bundled.
+`LIVE` in `src/shared/maps/active.ts` says what the live game plays, `"house"` or `"flat"`. To undo the house, change
+that word and deploy. The client and the Worker know both maps either way, so a room that is open during the deploy
+plays on. The protocol version went from 5 to 6 with the house: a page left open from before knows only the flat, so it
+must reload.
+
+`__DEV_MAP__` is a build constant from `DEV_MAP`, for a development server on one map. In a build it is empty.
 
 ## D6. Needed from other owners before the house goes live
 
@@ -87,6 +91,7 @@ without a protocol change. In a build it is empty and the house is not bundled.
 ## D7. Loading and frame cost
 
 A variant lists only its own pieces, each with the rooms it belongs to, so the client loads the next variant's new
-models while players wait in the room. Estimated new models: stair hall 1.2 MB, garden 1.1, pantry 0.6, cellar 1.7, upper floor
-2.6, attic 1.2. The grey-box draws 118-276 calls and 58-250 thousand triangles per frame, over the 150 calls allowed on
+models while players wait in the room. Opening the page loads 5.5 MB before compression of the scripts (menu, living room,
+characters). The first round of a visit then adds its variant: 2-9 MB for 2-5 players, up to about 13 MB for 9-10; later rounds load only
+what is new. The grey-box draws 118-276 calls and 58-250 thousand triangles per frame, over the 150 calls allowed on
 Low: only the current room and what is seen through its open doors should be drawn.

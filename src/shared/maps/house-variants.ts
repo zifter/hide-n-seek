@@ -38,7 +38,7 @@ export const HOUSE_VARIANTS: readonly HouseVariant[] = [
 ];
 
 /** Rooms whose art is in the game: a variant with any other room stays off in the live game. */
-export const HOUSE_READY: ReadonlySet<RoomId> = new Set<RoomId>(["living", "kitchen", "hall"]);
+export const HOUSE_READY: ReadonlySet<RoomId> = new Set<RoomId>(["living", "kitchen", "hall", "garden", "pantry", "stairs", "boiler", "vault", "landing", "bedroom", "nursery", "bathroom", "library", "attic"]);
 export const readyVariants = (ready: ReadonlySet<RoomId> = HOUSE_READY): HouseVariant[] => HOUSE_VARIANTS.filter((v) => v.rooms.every((r) => ready.has(r)));
 
 /** The size for the players in the round (seeker included). */

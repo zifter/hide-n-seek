@@ -18,5 +18,12 @@
 - [x] 3.0 Asset list per area for the artists. Verify: `npm run house:assets` leaves `assets/HOUSE.md` unchanged.
 - [x] 3.1 Plan page for the owner, drawn from the map data.
 - [x] 3.2 The owner agrees with the layout, and wants different rooms open every round, for small groups first.
-- [ ] 3.3 Art, loading by room, the change of map between rounds and the live switch as their own changes, the ground
-  floor first.
+- [x] 3.3 Art, loading by room and the change of map between rounds as their own changes.
+
+## 4. Live
+
+- [x] 4.1 All rooms in `HOUSE_READY`, and the switch `LIVE`. Verify: tests of `choose`; practice rounds in a row on the
+  production build.
+- [x] 4.2 Every variant looked at on the production build from every waypoint at the height of a mouse and of the cat: no plain
+  blocks, holes or flickering surfaces, and every shut way has its door, board or lid.
+- [x] 4.3 The menu loads the living room only. Verify: the bytes loaded on a first visit to the production build.

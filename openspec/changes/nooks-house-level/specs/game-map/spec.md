@@ -1,17 +1,29 @@
 ## ADDED Requirements
 
-### Requirement: Grey-box house behind a development switch
-The project SHALL contain a house level grown around the flat, with 14 areas on four storeys, playable on a
-development server that is started with `DEV_MAP`. The live game SHALL keep its map, and a production build SHALL NOT
-contain the house.
+### Requirement: The live game plays the house
+Every round of the live game SHALL be played in a house grown around the flat, with 14 areas on four storeys. One
+constant in the code SHALL put all rounds back in the flat, and the flat SHALL stay playable for that. A development server
+started with `DEV_MAP` SHALL play the map named there.
 
 #### Scenario: Development server with the switch
 - **WHEN** a development server runs with `DEV_MAP=house:garden-flat` and a player starts a solo round
 - **THEN** the client draws and the room server runs the same house layout, with bots
 
 #### Scenario: Live game
-- **WHEN** the game is built for production
-- **THEN** rounds are played on the live map and the bundles have no house data
+- **WHEN** a room plays two rounds in a row
+- **THEN** each round opens another variant of the house, and no piece of it is a plain block
+
+#### Scenario: Back to the flat
+- **WHEN** the constant says the flat and the game is deployed
+- **THEN** every new round is in the flat, and a round that was open in the house can still be drawn
+
+### Requirement: A small first load
+Before a player is in a room, the game SHALL load only the house's living room, which the menu shows. Opening the page SHALL take
+less than 8 MB.
+
+#### Scenario: First visit
+- **WHEN** a player opens the page for the first time
+- **THEN** the menu shows the living room, and no model of another room was loaded
 
 ### Requirement: House variants by round
 Every round in the house SHALL open one variant, a connected group of rooms, with the ways to all other rooms shut off by
