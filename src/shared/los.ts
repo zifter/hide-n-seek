@@ -45,6 +45,7 @@ export function firstHit(a: Vec3, b: Vec3, boxes: readonly Box[]): number | null
   let best: number | null = null;
   const faces: Contact[] = [];
   for (const box of boxes) {
+    if (box.bars) continue;
     const c = contact(a, b, box);
     if (!c) continue;
     if (!c.face) {

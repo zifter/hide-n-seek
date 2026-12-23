@@ -106,6 +106,12 @@ export interface Start {
   yaw: number;
 }
 
+/** Where the cage for caught mice stands: the middle of its floor, and the way its door looks. */
+export interface CageSite {
+  pos: Vec3;
+  yaw: number;
+}
+
 export interface MapDef extends Collision {
   id: string;
   version: number;
@@ -124,6 +130,8 @@ export interface MapDef extends Collision {
   /** One light cord in every room, and the fuse box (spec lights-out); a map without them has no evening. */
   cords: LightSwitch[];
   fuseBox: LightSwitch | null;
+  /** The cage (OpenSpec cage-rescue); only while it is switched on (src/shared/cage.ts). */
+  cage?: CageSite;
   waypoints: Waypoint[];
   links: WaypointLink[];
   /** Search time by players in the round, where the map needs its own. */

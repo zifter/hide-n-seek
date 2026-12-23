@@ -6,6 +6,8 @@ export type Vec3 = [number, number, number];
 export interface Box {
   min: Vec3;
   max: Vec3;
+  /** Bars: they stop a body, but not a look, a net or anything thrown. */
+  bars?: true;
 }
 
 export interface Bounds {

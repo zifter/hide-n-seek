@@ -2,7 +2,7 @@
 // module). Times are in milliseconds, distances in meters, angles in degrees unless named *Rad.
 
 /** Wire protocol version; changes whenever messages, the shared movement or the maps change. */
-export const PROTOCOL_VERSION = 13;
+export const PROTOCOL_VERSION = 14;
 
 export const ROOM = {
   codeLength: 4,
@@ -90,6 +90,8 @@ export const SCORE = {
   cheeseTeam: 1,
   /** For the cat, per mouse caught with cheese. */
   recovery: 1,
+  /** For the mouse that opened the cage, however many were in it. */
+  rescue: 2,
 } as const;
 
 /** The last stretch of seeking (spec finale). */
@@ -161,6 +163,32 @@ export const CHEESE = {
   /** Crumbs a carrier leaves: one per this distance, m, and how long each lies. */
   crumbStep: 0.35,
   crumbMs: 8_000,
+} as const;
+
+/** The cage for caught mice (OpenSpec cage-rescue). */
+export const CAGE = {
+  /** How long a friend holds the control to open it, and how late the room may finish that, ms. */
+  openMs: 4_000,
+  openLateMs: 500,
+  /** Freed mice cannot be caught for this long. */
+  safeMs: 2_000,
+  /** A mouse may leave the cage as a ghost this long after it came in. */
+  ghostAfterMs: 30_000,
+  /** How far from its side a mouse can stand to open it, m, and in height. */
+  range: 0.6,
+  rangeUp: 0.5,
+  /** What bodies run into: a square, and how high it is, m. */
+  size: 1.0,
+  height: 1.4,
+  /** The model's cushions and the shelf in the middle: how high mice sit on them, and how far from the middle, m. */
+  cushion: 0.145,
+  shelf: 0.6,
+  seatRing: 0.3,
+  shelfRing: 0.145,
+  /** Freed mice stand this far from its side, m. */
+  exitGap: 0.08,
+  /** No mouse starts a round nearer than this, m. */
+  spawnDistance: 2.5,
 } as const;
 
 /** The net (spec seeker-tagging). */
