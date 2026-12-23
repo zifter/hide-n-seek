@@ -3,6 +3,7 @@
 Every function draws at the origin of the current place: hanging things hang down from y = 0, standing things
 stand on it, and things on a wall look along +z from the plane z = 0.
 """
+import contextlib
 import math
 import os
 import sys
@@ -25,6 +26,7 @@ class Room(kit.Mesh):
     def __init__(self, low, cloth="canvas", soft=("canvas", "linen", "wool")):
         super().__init__(low)
         self.cloth, self.soft = cloth, soft
+        self.wall = None
 
     def add(self, key, points, faces, uv, out, tint=None, normals=None, shift=True):
         to = self.cloth if key in self.soft else "paint"
@@ -33,6 +35,30 @@ class Room(kit.Mesh):
             s = np.round(255 * np.where(c <= 0.0031308, 12.92 * c, 1.055 * c ** (1 / 2.4) - 0.055)).astype(int)
             tint = int(s[0]) << 16 | int(s[1]) << 8 | int(s[2])
         super().add(to, points, faces, uv, out, tint, normals, shift)
+        if self.wall:
+            axis, face, sign, depth = self.wall
+            p, n, uv, colour, f = self.parts[to][-1]
+            d = (p[:, axis] - face) * sign
+            if depth:  # everything flatter
+                p, n = p.copy(), n.copy()
+                p[:, axis] = face + sign * d * depth
+                n[:, axis] /= depth
+                n = unit(n)
+            else:  # the back half is in the wall
+                f = f[(d[f] > 0.006).any(1)]
+                p = p.copy()
+                p[:, axis] = face + sign * np.maximum(d, 0.003)
+                f = f[np.linalg.norm(np.cross(p[f[:, 1]] - p[f[:, 0]], p[f[:, 2]] - p[f[:, 0]]), axis=1) > 1e-7]
+                f = f[(p[f][:, :, 1] > p[:, 1].min() + 0.002).any(1)]  # nor what stands on the board
+            self.parts[to][-1] = (p, n, uv, colour, f)
+
+    @contextlib.contextmanager
+    def close_to(self, side, face, depth=None):
+        """Things on a wall that nobody shall run into, no more than 12 cm deep: flattened to a part of their
+        depth, or without one standing half in the wall."""
+        self.wall = ("xyz".index("z" if side in "sn" else "x"), face, 1 if side in "sw" else -1, depth)
+        yield
+        self.wall = None
 
 
 def on_wall(m, side, along, y, face, off=0.0):
