@@ -17,6 +17,15 @@ const manifest = JSON.parse(readFileSync("public/assets/manifest.json", "utf8"))
 
 /** Boxes in the room's own frame (from its corner, metres) where something may be against the rules, and why that is harmless. */
 const ALLOWED: Partial<Record<RoomId, { min: Vec3; max: Vec3; why: string }[]>> = {
+  pantry: [
+    { min: [1.38, 0.38, 1.18], max: [1.92, 0.48, 3.62], why: "the paper edge and the tags of a rack, 6 cm under its board" },
+    { min: [1.38, 0.38, 5.67], max: [1.92, 0.48, 8.12], why: "the same on the other rack" },
+    { min: [1.38, 0.84, 1.18], max: [1.92, 0.93, 3.62], why: "its middle board" },
+    { min: [1.38, 0.84, 5.67], max: [1.92, 0.93, 8.12], why: "its middle board" },
+    { min: [1.38, 1.82, 1.18], max: [1.92, 1.91, 3.62], why: "its top board" },
+    { min: [1.38, 1.82, 5.67], max: [1.92, 1.91, 8.12], why: "its top board" },
+  ],
+  hall: [{ min: [0.05, 1.02, 0.05], max: [0.72, 2.0, 0.77], why: "the coat, the scarf and the hat on the coat stand in the corner, over the back of a cat on the floor; soft, and seen from outside only in a jump" }],
 };
 
 const EPS = 0.011;
