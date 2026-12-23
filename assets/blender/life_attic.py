@@ -147,6 +147,24 @@ def pages():
             p.disc(x + d * math.cos(q), y + d * math.sin(q), r.uniform(1.5, 6), None, c, 0.95)
     a = np.linspace(0, TAU, 30)
     p.line(np.stack([54 + 20 * np.cos(a), 48 + 20 * np.sin(a)], -1), 3.4, RED, 0.9), p.line(np.stack([254 + 17 * np.cos(a), 156 + 17 * np.sin(a)], -1), 3, TEAL, 0.9)
+    # The banner the plane pulled behind it.
+    p = P["banner"] = s.page(0, 726, 720, 120, 0xF1E4C6)
+    p.brush(0.05, 11, 3)
+    p.rect(0, 0, 720, 9, RED), p.rect(0, 111, 720, 120, RED)
+    end = p.text(98, 36, 49, "COME FLY WITH US", RED, 10)
+    assert end < 655, end
+    a = np.arange(10) * PI / 5 + PI / 2
+    for x in (50, 680):
+        p.poly(np.stack([x + np.cos(a) * np.where(np.arange(10) % 2, 13, 30), 58 + np.sin(a) * np.where(np.arange(10) % 2, 13, 30)], -1), NAVY)
+    # The new cloth for the wing, with the pieces drawn on it.
+    p = P["red cloth"] = s.page(554, 524, 300, 110, 0xC94A33)
+    p.brush(0.05, 9, 3)
+    for q in ([(14, 16), (120, 16), (120, 92), (14, 92)], [(134, 16), (232, 26), (232, 84), (134, 92)]):
+        for a, b in zip(q, q[1:] + q[:1]):
+            for t in np.arange(0.02, 0.98, 0.12):
+                a_, b_ = np.array(a, float), np.array(b, float)
+                p.line([a_ + (b_ - a_) * t, a_ + (b_ - a_) * (t + 0.07)], 2.4, CREAM, 0.95, False)
+    p.text(46, 48, 15, "WING", CREAM, 2.4), p.poly([(246, 0), (300, 0), (300, 110), (262, 110)], 0xE9DDC4), p.line([(246, 0), (262, 110)], 2.2, 0x9C3423, 1, False)
     # Low on the gable, by a small hand.
     p = P["drawing"] = s.page(740, 362, 160, 116, 0xFBF6EA)
     crayon(p, [(26, 58), (120, 66), (134, 56), (118, 44), (26, 48), (26, 58)], RED, 5), scribble(p, 34, 48, 116, 62, RED, 4, 6)
@@ -163,16 +181,17 @@ def tool_board(m, w, h):
     """Boards with the painted outlines of the tools, and the tools."""
     for i in range(5):
         y = -h / 2 + h * (i + 0.5) / 5
-        m.box("paint", (0, y, 0.008), (w, h / 5 - 0.006, 0.016), 0.003, 0, (0x7FA39A, 0x86AAA0, 0x7B9F96)[i % 3], "-z")
+        m.box("paint", (0, y, 0.008), (w, h / 5 - 0.006, 0.016), 0.003, 0, (0x2F5B5A, 0x336160, 0x2B5554)[i % 3], "-z")
     for s in (-1, 1):
         m.box("paint", (s * w * 0.40, 0, 0.003), (0.05, h, 0.006), 0, 1, DARK, "-z")
     pale = 0xE9E2CC
     shape = lambda q, c=pale, z=0.0172: m.add("paint", [(*a, z) for a in q], [(0, i, i + 1) for i in range(1, len(q) - 1)], q, (0, 0, 1), c, (0, 0, 1), shift=False)
 
     def nail(x, y):
-        m.box("paint", (x, y, 0.028), (0.010, 0.010, 0.026), 0, 0, STEEL, "-z")
+        if not m.low:
+            m.box("paint", (x, y, 0.028), (0.010, 0.010, 0.026), 0, 0, STEEL, "-z")
     # A hammer.
-    shape([(0.655, 0.32), (0.655, 0.40), (0.415, 0.40), (0.415, 0.32)]), shape([(0.56, 0.33), (0.505, 0.33), (0.505, -0.06), (0.56, -0.06)])
+    shape([(0.655, 0.32), (0.655, 0.40), (0.415, 0.40), (0.415, 0.32)]), shape([(0.56, 0.318), (0.505, 0.318), (0.505, -0.06), (0.56, -0.06)])
     m.box("paint", (0.532, 0.15, 0.036), (0.032, 0.40, 0.024), 0.006, 1, 0xC98F4E)
     m.box("paint", (0.532, 0.36, 0.036), (0.13, 0.052, 0.042), 0.006, 0, STEEL), m.box("paint", (0.625, 0.36, 0.036), (0.05, 0.030, 0.030), 0.004, 0, STEEL)
     nail(0.495, 0.325), nail(0.570, 0.325)
@@ -181,7 +200,7 @@ def tool_board(m, w, h):
     shape([(0.375, 0.40), (-0.155, 0.342), (-0.155, 0.255), (0.375, 0.218)]), shape(blade, 0xC4CCCF, 0.032)
     m.add("paint", [(*a, 0.0315) for a in blade], [(0, 2, 1), (0, 3, 2)], blade, (0, 0, -1), 0x8A9296, (0, 0, -1), shift=False)
     for a, b, c, d in ((0.40, 0.31, 0.036, 0.19), (0.47, 0.31, 0.036, 0.17), (0.435, 0.385, 0.10, 0.036), (0.435, 0.235, 0.10, 0.036)):
-        m.box("paint", (a - 0.06, b, 0.034), (c, d, 0.026), 0.006, 1, 0xA9672F)
+        m.box("paint", (a - 0.06, b, 0.034), (c, d, 0.026 if d > c else 0.022), 0.006, 1, 0xA9672F)
     nail(0.10, 0.355)
     # Spanners, from the great one down; the third is out.
     for i, (x, k) in enumerate(((0.02, 1.0), (-0.11, 0.84), (-0.225, 0.70), (-0.325, 0.58))):
@@ -219,8 +238,8 @@ def propeller(m, L, k=1.0):
             for a, b, c in ((0, n - (2 if m.low else 4), 0xB5763A), (n - (3 if m.low else 5), n, 0xE0A13A)):
                 m.grid("paint", P[a:b], (0, 0, d), None, c, None, False)
     m.lathe("paint", (0, 0, 0.015), [(0, 0.085), (0.045, 0.085), (0.050, 0.075), (0.052, 0.045), (0.075, 0.040), (0.080, 0)], 16, 2, 0x8A4A24)
-    for i in range(0 if m.low else 6):
-        a = i * PI / 3
+    for i in range(0 if m.low else 4):
+        a = i * PI / 2
         m.lathe("paint", (0.063 * math.cos(a), 0.063 * math.sin(a), 0.064), [(0, 0.010), (0.007, 0.010), (0.008, 0)], 6, 2, STEEL)
 
 
@@ -235,7 +254,7 @@ def kite(m, page, w, h):
     t = np.linspace(0, 1, 6 if m.low else 22)
     tail = np.stack([0.10 * np.sin(t * 9) + 0.75 * t**1.3, -h / 2 - 0.05 - 0.72 * t + 0.25 * t**3, 0 * t + 0.018], -1)
     m.tube("linen", tail, 0.004, 4, (0, 0, 1), CREAM)
-    for i in range(6):
+    for i in range(0, 6, 2 if m.low else 1):
         a = tail[round((i + 0.7) / 6 * (len(t) - 1))]
         for s in (-1, 1):
             m.add("linen", [a, a + [s * 0.085, 0.045, 0.008], a + [s * 0.085, -0.035, 0.008]], [(0, 1, 2)], [(0, 0), (0.1, 0), (0.1, 0.1)], (0, 0, 1), (RED, TEAL, MUSTARD)[i % 3], (0, 0, 1), shift=False)
@@ -327,6 +346,54 @@ def glider(m, span):
         m.add("linen", np.array(F) + [0, 0, 0.001 * d], [(0, 1, 2, 3)], [(a, b) for a, b, _ in F], (0, 0, d), TEAL, (0, 0, d), shift=False)
 
 
+def streamer(m, page, w, h):
+    """A long cloth on a cord, its middle at the origin."""
+    n, k = (6, 3) if m.low else (22, 5)
+    X, T = np.meshgrid(np.linspace(0, 1, n), np.linspace(0, 1, k))
+    u0, v0, u1, v1 = page.uv
+    sag = 0.05 * 4 * X * (1 - X)
+    m.grid("prints", np.stack([w / 2 - X * w, h / 2 - T * h - sag, 0.020 + 0.012 * T * np.sin(X * TAU * 3.4) + 0.004 * np.sin(X * 40)], -1), (0, 0, 1), np.stack([u0 + (u1 - u0) * X, v0 + (v1 - v0) * T], -1), None, None, shift=False)
+    x = np.linspace(-1, 1, 5 if m.low else 13)
+    m.tube("linen", np.stack([x * w * 0.53, h / 2 + 0.006 - 0.05 * (1 - np.clip(x * 1.06, -1, 1) ** 2), 0 * x + 0.02], -1), 0.006, 5, (0, 0, 1), RED)
+    for s in (-1, 1):
+        m.lathe("paint", (s * w * 0.53, h / 2 + 0.01, 0), [(0, 0.008), (0.024, 0.008), (0.026, 0.018), (0.032, 0)], 8, 2, STEEL)
+
+
+def oar(m, L, tint):
+    """Upright, its blade up."""
+    m.tube("paint", [(0, -L / 2, 0.022), (0, L * 0.27, 0.022)], 0.019, 7, (0, 0, 1), 0xC98F4E, caps=True)
+    m.tube("paint", [(0, -L / 2 + 0.02, 0.022), (0, -L / 2 + 0.16, 0.022)], 0.024, 7, (0, 0, 1), DARK, caps=True)
+    q = [(0.030, 0.26), (0.080, 0.33), (0.090, 0.47), (0.060, 0.5), (-0.060, 0.5), (-0.090, 0.47), (-0.080, 0.33), (-0.030, 0.26)]
+    q = [(a, b * L) for a, b in q]
+    m.add("paint", [(*a, 0.030) for a in q], [(0, i, i + 1) for i in range(1, 7)], q, (0, 0, 1), tint, (0, 0, 1), shift=False)
+    m.add("paint", [(*a, 0.014) for a in q], [(0, i, i + 1) for i in range(1, 7)], q, (0, 0, -1), tint, (0, 0, -1), shift=False)
+    m.box("paint", (0, 0.40 * L, 0.0305), (0.175, 0.05, 0.002), 0, 0, CREAM, "-z")
+
+
+def lifebelt(m, r):
+    """A ring of a boat, white with red bands."""
+    n = 8 if m.low else 24
+    for i in range(8):
+        a = np.linspace(i, i + 1, n // 8 + 2) * PI / 4 + (PI / 8)
+        wide = 0.105 if i % 2 else 0.112
+        m.tube("paint", np.stack([np.cos(a) * r * 0.78, np.sin(a) * r * 0.78, 0 * a + 0.048], -1), wide * 0.82, 8, (0, 0, 1), RED if i % 2 == 0 else CREAM, arc=PI * 1.25, flat=0.5)
+    if m.low:
+        return
+    a = np.linspace(0, TAU, 25)
+    m.tube("linen", np.stack([np.cos(a) * r * (1.05 + 0.05 * np.cos(4 * a)), np.sin(a) * r * (1.05 + 0.05 * np.cos(4 * a)), 0 * a + 0.0315], -1), 0.0085, 4, (0, 0, 1), 0xEADFC4)
+
+
+def rag_rug(m, x, z, r):
+    """A round rug of rags, drawn flat."""
+    a = np.linspace(0, TAU, (13 if m.low else 27))
+    k = 1 + 0.008 * np.sin(a * 9)
+    e = np.linspace(0, 1, 5 if m.low else 10)
+    tints = (0xB8492F, CREAM, 0x35706C, 0xC98A7A, 0x8A3140, CREAM, 0x3F6E9A, 0xB8492F, 0x35706C)
+    for i, (u, v) in enumerate(zip(e, e[1:])):
+        P = np.stack([np.stack([x + np.cos(a) * r * q * k, 0 * a + 0.0045, z + np.sin(a) * r * q * k], -1) for q in (u, v)])
+        m.grid("linen", P, (0, 1, 0), None, tints[i], None, False)
+
+
 def web(m, a, b, corner, n=5):
     """A cobweb in a corner, between the points a and b."""
     if m.low:
@@ -334,10 +401,11 @@ def web(m, a, b, corner, n=5):
     a, b, c = (np.array(q, float) for q in (a, b, corner))
     rays = [c + (a + (b - a) * t - c) * (0.86 + 0.14 * abs(2 * t - 1)) for t in np.linspace(0, 1, n)]
     out = np.cross(a - c, b - c)
-    for q in rays:
-        m.tube("linen", [c, q], 0.0016, 3, out, 0xDAD4C6)
-    for k in (0.28, 0.46, 0.64, 0.82):
-        ring = [c + (q - c) * k for q in rays]
+    out = out / np.linalg.norm(out)
+    for i, q in enumerate(rays):  # none in the plane of another
+        m.tube("linen", [c + (q - c) * 0.05 + out * 0.001 * i, q + out * 0.001 * i], 0.0016, 3, out, 0xDAD4C6)
+    for j, k in enumerate((0.28, 0.46, 0.64, 0.82)):
+        ring = [c + (q - c) * k - out * 0.001 * (j + 1) for q in rays]
         path = [ring[0]] + [p for u, v in zip(ring, ring[1:]) for p in ((u + v) / 2 * 0.94 + c * 0.06, v)]
         m.tube("linen", path, 0.0014, 3, out, 0xDAD4C6)
 
@@ -363,17 +431,17 @@ def attic(low):
     m = Mesh(low)
     p = PAGES
     # The east gable: the plan of the plane and the tools.
-    with wall(m, "e", 3.72, 1.66, 0.012, 0.012, EAST):
-        picture(m, p["plan"], 2.10, 1.22, 0.004, 0.012)
-        for x, y, a in ((-1.02, 0.58, 0.7), (1.02, 0.58, -0.7), (-1.02, -0.57, -0.7), (0.98, -0.57, 0.7)):
+    with wall(m, "e", 3.86, 1.60, 0.012, 0.012, EAST):
+        picture(m, p["plan"], 2.62, 1.52, 0.004, 0.012)
+        for x, y, a in ((-1.27, 0.72, 0.7), (1.27, 0.72, -0.7), (-1.27, -0.71, -0.7), (1.24, -0.71, 0.7)):
             tape(m, x, y, 0.016 if y < 0 else 0.0046, a, 0xE8D7A2, 0.16, 0.045)
-    with wall(m, "e", 5.95, 1.66, 0.010, 0, EAST):
-        tool_board(m, 1.36, 0.96)
-    with wall(m, "e", 5.42, 0.56, 0.012, 0.05, EAST):
+    with wall(m, "e", 6.06, 1.62, 0.010, 0, EAST):
+        tool_board(m, 1.46, 1.04)
+    with wall(m, "e", 5.52, 0.56, 0.012, 0.05, EAST):
         picture(m, p["drawing"], 0.42, 0.305, 0, 0.010)
     # The north wall: an old propeller over the stairs, who flew, and the clothes they flew in.
-    with wall(m, "n", 14.9, 1.86, 0.010, 0.10, NORTH):
-        propeller(m, 1.90)
+    with wall(m, "n", 14.7, 1.84, 0.010, 0.10, NORTH):
+        propeller(m, 2.50)
     with wall(m, "n", 11.22, 1.80, 0.010, 0, NORTH):
         frame(m, p["flight"], 1.02, 0.72, WOOD, 0.05)
     for i, (x, a) in enumerate(((10.36, 0.02), (12.06, -0.02))):
@@ -386,8 +454,8 @@ def attic(low):
         with m.at((-0.16, 0.08, 0.008)):
             scarf(m, 0.15, 0.92, RED, CREAM)
     # The west gable: the kite and the skis.
-    with wall(m, "w", 4.35, 1.66, 0.008, 0.16, WEST):
-        kite(m, p["kite"], 1.05, 1.34)
+    with wall(m, "w", 4.42, 1.62, 0.008, 0.16, WEST):
+        kite(m, p["kite"], 1.22, 1.52)
     for z, a, t in ((2.86, 0.11, 0xB5452F), (3.02, -0.11, 0xB5452F)):
         with wall(m, "w", z, 0.44, 0.010 + 0.034 * (a < 0), a, WEST):
             ski(m, 1.92, t)
@@ -413,22 +481,43 @@ def attic(low):
     for j in range(2):
         roll(m, (7.98, 2.235, 6.52 + 0.075 * j), (8.44, 2.235, 6.56 + 0.075 * j), 0.032, 0xEFE0BC, (RED, NAVY)[j])
     # The work: the wing with its patches, needle and thread; the plan on the table with the missing spanner.
-    flat_page(m, p["patch"], 13.62, 4.35, 0.34, 0.28, 0.12, WING_TOP)
-    flat_page(m, p["patch2"], 13.52, 2.60, 0.26, 0.20, -0.3, WING_TOP)
-    thread = np.array([(13.78, 4.24), (13.86, 4.36), (13.80, 4.50), (13.70, 4.54), (13.74, 4.66), (13.84, 4.70)])
+    flat_page(m, p["patch"], 13.62, 4.05, 0.36, 0.30, 0.10, WING_TOP)
+    flat_page(m, p["patch2"], 13.62, 3.16, 0.30, 0.23, -0.2, WING_TOP)
+    for side, page, x, w, h in (("s", "patch2", 13.79, 0.27, 0.20), ("s", "patch", 14.11, 0.20, 0.17), ("n", "patch", 13.79, 0.24, 0.20)):  # on the body
+        with wall(m, side, x, 0.725, 0.004, 0.06, 3.85 if side == "s" else 3.35):
+            picture(m, p[page], w, h)
+    thread = np.array([(13.76, 4.17), (13.86, 4.19), (13.88, 4.10), (13.84, 4.02)])
     q = curve(thread, 2 if low else 5)
     m.tube("linen", np.stack([q[:, 0], 0 * q[:, 0] + WING_TOP + 0.002, q[:, 1]], -1), 0.0028, 4, (0, 1, 0), 0xB0302A)
-    m.tube("paint", [(13.84, WING_TOP + 0.003, 4.70), (13.90, WING_TOP + 0.003, 4.80)], 0.0028, 4, (0, 1, 0), 0xE6ECEF, caps=True)
+    m.tube("paint", [(13.84, WING_TOP + 0.003, 4.02), (13.90, WING_TOP + 0.003, 3.93)], 0.0028, 4, (0, 1, 0), 0xE6ECEF, caps=True)
     flat_page(m, p["part"], 11.02, 4.60, 0.60, 0.42, 0.10, 0.4525)
     with m.at((11.23, 0.4555, 4.42), yaw=0.5):
         m.box("paint", (0, 0, 0), (0.26, 0.004, 0.030), 0, 0, 0xE7C27A, "-y")
         for i in range(0 if low else 12):
             m.box("paint", (-0.115 + 0.021 * i, 0.0024, 0.008), (0.002, 0.0006, 0.010 if i % 2 else 0.014), 0, 0, INK, "-y")
     with m.at((10.80, 0.4535, 4.46), yaw=-0.7):
-        for (a, b), (w, d) in (((0, 0), (0.16, 0.022)), ((0.085, 0), (0.050, 0.050)), ((-0.085, 0), (0.044, 0.044))):
-            m.box("paint", (a, 0.0025, b), (w, 0.005, d), 0, 0, STEEL, "-y")
+        for a, w, d, h in ((0, 0.16, 0.022, 0.0040), (0.085, 0.050, 0.050, 0.0052), (-0.085, 0.044, 0.044, 0.0052)):
+            m.box("paint", (a, h / 2, 0), (w, h, d), 0, 0, STEEL, "-y")
     m.tube("paint", [(10.98, 0.4562, 4.80), (11.14, 0.4562, 4.77)], 0.0036, 5, (0, 1, 0), RED, caps=True)
     flat_page(m, p["drops"], 13.55, 4.30, 1.35, 0.90, 0.14, 0.0045)
+    flat_page(m, p["red cloth"], 10.35, 3.30, 1.60, 0.587, -0.22, 0.0045)
+    for x, z, a, k, t in ((11.62, 3.55, 0.4, 0.13, RED), (11.45, 3.05, 1.3, 0.10, TEAL), (12.35, 3.86, 0.9, 0.10, RED)):  # scraps
+        q = np.array([(-1, -0.6), (0.9, -0.8), (0.3, 0.9)]) * k
+        with m.at((x, 0.005, z), yaw=a):
+            m.add("linen", [(u, 0, v) for u, v in q], [(0, 1, 2)], q, (0, 1, 0), t, (0, 1, 0), shift=False)
+    rag_rug(m, 6.95, 2.60, 0.98)
+    # On the upper beam: the banner, and the oars of a boat long sold.
+    with wall(m, "s", 10.95, 2.16, 0.010, 0, BEAM2):
+        streamer(m, p["banner"], 3.0, 0.50)
+    for k in (0, 1):
+        with wall(m, "s", 4.45 + 0.1 * k, 2.05 + 0.13 * k, 0.012 + 0.036 * k, PI / 2 + (0.035 if k else -0.03), BEAM2):
+            oar(m, 2.5, (RED, TEAL)[k])
+    # Over the way down.
+    with wall(m, "n", 3.95, 1.80, 0.010, 0, NORTH):
+        lifebelt(m, 0.40)
+    for s in (-1, 1):
+        with wall(m, "n", 3.95 + s * 1.30, 1.80, 0.010, s * 0.03, NORTH):
+            frame(m, p["flight" if s > 0 else "pilot0"], 0.86 if s > 0 else 0.56, 0.62 if s > 0 else 0.70, (WOOD, MUSTARD)[s < 0], 0.045)
     # Cobwebs where nobody dusts.
     web(m, (0.012, 2.36, 6.35), (0.012, 1.80, 6.98), (0.012, 2.36, 6.98))
     web(m, (17.2, 2.36, 6.985), (17.985, 1.75, 6.985), (17.985, 2.36, 6.985))

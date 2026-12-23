@@ -72,7 +72,8 @@ function fault(p: Vec3, floor: number, map: MapDef, near: MapBox[]): string | nu
   const under = Math.max(-Infinity, ...over.filter((b) => b.max[1] <= p[1] + EPS).map((b) => b.max[1]));
   if (over.some((b) => b.kind !== "wall" && b.kind !== "floor" && b.max[1] === under && under > floor + TOP)) return null;
   if (p[1] - under < FLAT) return null;
-  if (near.some((b) => b.kind === "wall" && p[1] < b.min[1] - EPS && b.min[1] - floor < 2.2 && [0, 2].every((k) => p[k]! > b.min[k]! + EPS && p[k]! < b.max[k]! - EPS))) return "is in a doorway";
+  // Not under the steps of a sloping roof, which are deep.
+  if (near.some((b) => b.kind === "wall" && p[1] < b.min[1] - EPS && b.min[1] - floor < 2.2 && Math.min(b.max[0] - b.min[0], b.max[2] - b.min[2]) < 0.3 && [0, 2].every((k) => p[k]! > b.min[k]! + EPS && p[k]! < b.max[k]! - EPS))) return "is in a doorway";
   // Over the furniture beside it: the second test.
   if (p[1] - floor > OVER - EPS) return null;
   // On the face of a wall: straight in front of it, not beside its end in a doorway or a hole.

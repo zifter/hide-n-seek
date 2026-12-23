@@ -133,6 +133,27 @@ export const MOVING: Readonly<Record<string, Moving>> = {
       { on: "paint", box: [[3.91, 0.44, 3.34], [4, 1.01, 8.01]], period: 6, how: "hang", top: 0.99, free: 0.45, by: [-0.012, 0, 0.012], waves: [0, 0, 0.3], wall: true },
     ],
   },
+  // The model ship on its threads.
+  "house/life-library": { moves: [{ on: "prints", box: [[2.9, 2, 1.45], [3.3, 2.6, 2.7]], period: 8, how: "swing", pivot: [3.1, 2.59, 2.08], axis: [0.35, 0, 0.94], angle: 0.05 }] },
+  // The paper lanterns on their line.
+  "house/life-bedroom": { moves: ["glow", "prints"].map((on): Move => ({ on, box: [[0.05, 2.33, 2.4], [4.62, 2.58, 3.3]], period: 6, how: "hang", top: 2.56, free: 2.34, by: [0.012, 0, 0.022], waves: [0.45, 0, 0.3] })) },
+  "house/life-nursery": { moves: [{ on: "prints", box: [[2.45, 2.2, 2.3], [3.85, 2.6, 3.6]], period: 7.2, how: "swing", pivot: [3.15, 2.58, 2.95], axis: [0.8, 0, 0.6], angle: 0.06 }] },
+  "house/life-bathroom": { moves: [{ on: "linen", box: [[1.88, 2.3, 2.42], [3.36, 2.53, 3.38]], period: 6, how: "hang", top: 2.5, free: 2.32, by: [0.012, 0, 0.012], waves: [0.5, 0, 0.5] }] },
+  // The banner beside the stairs and the flags high on the wall over the piano.
+  "house/life-stairs": {
+    moves: [
+      { on: "prints", box: [[0.18, 1.2, 4.93], [1.78, 3.6, 4.985]], period: 7.2, how: "hang", top: 3.58, free: 1.3, by: [0.008, 0, -0.022], waves: [0.5, 0.25, 0], wall: true },
+      { on: "prints", box: [[0.055, 3.3, 1.5], [0.11, 4.2, 5]], period: 5, how: "hang", top: 4.14, free: 3.5, by: [0.02, 0, 0.004], waves: [0, 0, 0.6], wall: true },
+    ],
+  },
+  // The paper glider beside the chimney, the long banner under the ridge and the scarf on its peg.
+  "house/life-attic": {
+    moves: [
+      { on: "prints", box: [[7.05, 2, 2.05], [8.2, 2.5, 3.2]], period: 7.2, how: "swing", pivot: [7.62, 2.49, 2.62], axis: [0.76, 0, 0.64], angle: 0.09 },
+      { on: "prints", box: [[9.44, 1.8, 2.2], [12.46, 2.4, 2.26]], period: 6, how: "hang", top: 2.38, free: 1.88, by: [0.004, 0, 0.02], waves: [0.35, 0, 0], wall: true },
+      { on: "prints", box: [[9.4, 0.95, 6.9], [9.63, 1.95, 6.99]], period: 6, how: "hang", top: 1.92, free: 1.05, by: [0.02, 0, -0.008], waves: [0, 0.4, 0], wall: true },
+    ],
+  },
   "house/walls-library": { moves: lamp(-1.3, 2.65, -0.35, 5) },
   "house/globe": { moves: [{ on: "paint", box: [[-0.35, 0.5, -0.35], [0.35, 1.25, 0.35]], period: 48, how: "turn", pivot: [0, 0.894, 0], axis: [-0.3986, 0.9171, 0] }] },
   "flat/plant": { moves: [{ on: "plant", box: [[-0.25, 0.2, -0.25], [0.25, 0.7, 0.25]], period: 6, how: "hang", top: 0.2, free: 0.6, by: [0.02, 0, 0.014], waves: [0.8, 0, 0.6] }] },

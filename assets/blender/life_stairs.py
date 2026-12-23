@@ -390,7 +390,7 @@ def open_music(m):
 def runner(m, x, z0, z1, y, w, drop, tint, edge):
     """A strip of cloth over a piece of furniture along z, down both of its sides."""
     e = 0.0065
-    m.box("linen", (x, y + 0.002, (z0 + z1) / 2), (w, 0.004, z1 - z0 + 2 * e), 0, 2, tint, "-y")
+    m.box("linen", (x, y + 0.002, (z0 + z1) / 2), (w, 0.004, z1 - z0 + 2 * e), 0, 2, tint, "-y-z+z")
     for s, z in ((-1, z0 - e), (1, z1 + e)):
         q = np.array([[(x + k * w / 2, a, z) for k in (-1, 1)] for a in (y + 0.002, y - drop)])
         m.grid("linen", q, (0, 0, s), None, tint, None, False)
@@ -426,13 +426,13 @@ def stairs(low):
     flat_page(m, p["music1"], 0.20, 1.80, 0.20, 0.265, PI / 2 - 0.25, 1.1585)
     # Sheets that fell.
     for i, (name, x, z, a) in enumerate((("music2", 1.02, 0.62, 2.0), ("music3", 1.72, 1.02, 0.7), ("music1", 1.44, 2.42, -0.6), ("music0", 2.20, 1.90, 2.9), ("music3", 1.58, 2.62, 0.3))):
-        flat_page(m, p[name], x, z, 0.24, 0.315, a, 0.0045 + 0.001 * (i % 2))
+        flat_page(m, p[name], x, z, 0.24, 0.315, a, 0.0045 + 0.001 * (i % 3))
     # The poster faces everybody who comes in.
-    with wall(m, "n", 4.55, 1.50, 0.0075, 0.02, CLOCK):
+    with wall(m, "n", 4.55, 1.34, 0.0075, 0.02, CLOCK):
         picture(m, p["poster"], 0.80, 1.12)
         for x, y, a in ((-0.38, 0.54, 0.7), (0.38, 0.54, -0.7), (-0.38, -0.54, -0.7), (0.38, -0.54, 0.7)):
             tape(m, x, y, 0.0006, a, 0xF2E3B6, 0.13, 0.035)
-    with wall(m, "n", 4.44, 0.44, 0.0075, -0.05, CLOCK):
+    with wall(m, "n", 4.44, 0.46, 0.0075, -0.05, CLOCK):
         picture(m, p["band"], 0.40, 0.282)
         tape(m, 0, 0.135, 0.0006, 0.1, ROSE, 0.08, 0.025)
     # The banner and the flags.
@@ -468,6 +468,9 @@ def stairs(low):
                 m.box("paint", (0, 0, 0), (0.007, 0.26 - 0.03 * (k % 3), 0.0012), 0, 1, 0xC08F63, "-z")
     with wall(m, "e", 0.55, 0.46, 0.012, 0.04, EAST):
         picture(m, p["piano"], 0.34, 0.272)
+    with wall(m, "e", 2.85, 1.62, 0.010, 0.03, EAST):
+        picture(m, p["poster"], 0.58, 0.81)
+        tape(m, -0.26, 0.38, 0.0008, 0.7, 0xF2E3B6, 0.12, 0.03), tape(m, 0.26, 0.38, 0.0008, -0.7, 0xF2E3B6, 0.12, 0.03)
     # Over the sofa of the gallery, and along its wall.
     with wall(m, "e", 2.60, UP + 1.62, 0.008, 0, EAST):
         frame(m, p["lake"], 1.50, 0.94, GOLD, 0.06, 0.036)
