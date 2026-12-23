@@ -43,6 +43,19 @@ describe("the yard outside the windows", () => {
     scene.dispose();
   });
 
+  it("lets nothing of what was painted on the glass before show through", async () => {
+    const scene = new Scene(engine);
+    const asset = "house/walls-kitchen";
+    const meshes = (await loadAsset(scene, manifest.assets[asset]!, new Uint8Array(readFileSync(`public/assets/${manifest.assets[asset]!.file}`))))!;
+    setYard(meshes, asset, new Texture(null, scene), { time: 0, on: true, light: true });
+    const plugin = meshes.map((m) => (m.material as PBRMaterial | null)?.pluginManager?.getPlugin("NooksYard")).find(Boolean)!;
+    const draw = plugin.getCustomCode("fragment")!.CUSTOM_FRAGMENT_BEFORE_FOG!;
+    // The old colour is read only where the pane ends, by the one line that puts the yard in its place.
+    expect(draw.match(/finalColor\.rgb/g)).toHaveLength(2);
+    expect(draw).toContain("finalColor.rgb = mix(finalColor.rgb, yard, glass);");
+    scene.dispose();
+  });
+
   it("asks for the picture only for rooms with clear windows, and it stays small", () => {
     expect(yardFor(new Scene(engine), "house/walls-library")).toBeNull();
     expect(statSync("public/assets/env/yard.webp").size).toBeLessThan(120_000);

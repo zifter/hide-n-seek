@@ -259,7 +259,7 @@ def jelly_bag(m):
 
 
 def flour(m):
-    """Flour has run out of a sack, and somebody walked through it."""
+    """Flour has run out of a sack, and somebody stepped into it."""
     white, soft = 0xF4EBDC, 0xE9D3B4
     for i, (x, z, a, b, turn) in enumerate(((1.86, 0.84, 0.36, 0.20, 0.2), (1.62, 1.02, 0.20, 0.11, 0.9), (2.28, 0.98, 0.20, 0.10, -0.5))):
         on_floor(m, "paint", blob(x, z, a * 1.12, b * 1.16, i + 3, 16, turn), 0.0035 + i * 0.0004, soft)
@@ -271,9 +271,8 @@ def flour(m):
         a = rng.uniform(0.1, PI - 0.1)
         q = rng.uniform(0.3, 0.75)
         on_floor(m, "paint", blob(1.95 + q * 1.1 * math.cos(a), 0.86 + q * 0.7 * math.sin(a), *(rng.uniform(0.012, 0.035) * np.array([1, 0.7])), i, 7, a), 0.0072, white)
-    pale = [white, white, 0xEEDCC4, 0xE6C9A6, 0xDFBB92, 0xD8AE82]
-    for i in range(8):  # shoes, fainter with every step, north along the racks
-        shoe(m, 2.16 + (0.09 if i % 2 else -0.09), 1.30 + 0.37 * i, 0.06 * (-1) ** i, 0.0045, pale[min(i // 2, 5)], 1.05)
+    for i in range(2):  # one step out of it
+        shoe(m, 2.16 + (0.09 if i % 2 else -0.09), 1.30 + 0.37 * i, 0.06 * (-1) ** i, 0.0045, (white, 0xE6C9A6)[i], 1.05)
 
 
 def shoe(m, x, z, turn, h, tint, size=1.0, sole=True):
@@ -575,7 +574,7 @@ def throw(m, path, z0, z1, tints, n):
 
 
 def living(low):
-    """An afternoon of needlework: dyed wool dries over the room, the big hoop is half done, its thread runs across the floor."""
+    """An afternoon of needlework: dyed wool dries over the room, the big hoop is half done, its thread hangs down to the floor."""
     m = L.Room(low, "wool")
     # The cord across the room.
     a, b = np.array([4.62, 2.50, 5.94]), np.array([5.86, 2.50, 0.02])
@@ -608,12 +607,11 @@ def living(low):
                         if (i * 3 + k * 5) % 7 < 4:
                             plate(m, "paint", rect(-0.07 + k * 0.028, -0.10 + i * 0.034, -0.046 + k * 0.028, -0.07 + i * 0.034), 0.0027, (CORAL, 0x3F6FA3, MUSTARD)[(i + k) % 3])
                 plate(m, "paint", rect(-0.035, 0.115, 0.035, 0.14), 0.0027, MUSTARD)
-    # The thread: down from the needle, along the floor to the armchair, and in curls over the carpet.
+    # The thread: down from the needle, and its end on the floor beside the wall, no longer than a hand: a long one looks like a tail.
     m.tube("wool", [(7.905, 1.61, 2.52), (7.915, 1.0, 2.50), (7.915, 0.55, 2.47), (7.915, 0.012, 2.44)], 0.005, 4, (-1, 0, 0), 0x7CC4E8)
-    t = np.linspace(0, 1, 16 if low else 60)
-    x = 7.90 - 4.6 * t
-    z = 2.44 - 0.12 * np.sin(t * 9) - 0.25 * t + 0.16 * np.sin(t * 23) * t
-    x = x + 0.17 * np.cos(t * 23) * t
+    t = np.linspace(0, 1, 5 if low else 12)
+    x = 7.90 - 0.16 * np.sin(t * 2.2)
+    z = 2.44 - 0.24 * t
     strip(m, "wool", np.stack([x, z], -1), 0.017, 0.0075, 0x7CC4E8)
     # The sofa and the coffee table: flat, for mice run there.
     throw(m, [(4.4085, 0.14), (4.4085, 0.652), (4.402, 0.6585), (4.198, 0.6585), (4.1915, 0.652), (4.1915, 0.4585), (3.50, 0.4585)], 0.36, 0.93, (MUSTARD, 0xF1E6CF, CORAL, 0xF1E6CF), 9 if low else 18)
@@ -760,7 +758,7 @@ def list_of(tints):
 
 
 def kitchen(low):
-    """A real morning: breakfast is left half eaten, milk ran over the floor, the washing-up hangs overhead."""
+    """A real morning: breakfast is left half eaten, milk ran off the table, and the towel that should stop it is soaked."""
     m = L.Room(low, "enamel", ("enamel",))
     with m.at((-8, 0, 0)):  # written in the coordinates of the house
         breakfast(m, low)
@@ -848,20 +846,37 @@ def breakfast(m, low):
         with on_wall(m, "e", z, 1.43, 13.95, 0.010):
             m.box("oak", (0, -0.05 - h / 2, 0.009), (w, h, 0.018), 0.006, 1, tint, "-z")
             m.box("oak", (0, -0.03, 0.009), (0.045, 0.05, 0.0145), 0, 1, tint, "-z")
-    # The floor: milk, the feet of the chairs, crumbs in the seams.
-    white, wet = 0xF6F1E4, 0xDCE9E0
-    for x, z, a, b, turn, i in ((10.95, 3.36, 0.27, 0.15, 0.2, 1), (11.28, 3.52, 0.12, 0.07, -0.5, 2), (10.66, 3.22, 0.10, 0.055, 0.7, 3)):
-        on_floor(m, "enamel", blob(x, z, a, b, i + 40, 18, turn), 0.0045 + 0.0016 * (i % 3), white)
+    spilled(m)
+    # The feet of the chairs.
     if not low:
-        for i in range(7):  # drips on the way to the sink
-            on_floor(m, "enamel", blob(11.45 + 0.24 * i, 3.52 - 0.13 * i, 0.028 - 0.002 * i, 0.020, i, 8), 0.0045, white)
         for x, z, turn in ((9.36, 2.32, 0.10), (9.36, 2.68, 0.13), (12.24, 2.32, -0.08), (12.24, 2.68, -0.13)):
             s = -1 if x < 10 else 1
             t = np.linspace(0, 1, 6)
             strip(m, "paint", np.stack([x + s * 0.34 * t, z + turn * t * t], -1), 0.013 * (1.2 - t), 0.004, 0x5F8F86)
-        r = np.random.default_rng(8)
-        for i in range(22):
-            on_floor(m, "paint", blob(9.95 + 0.06 * i, 1.72 + r.normal(0, 0.13), 0.009, 0.006, i, 5, r.uniform(0, 3)), 0.0042, 0x5A3A22)
+
+
+def spilled(m):
+    """Milk ran over the edge of the table: a towel is thrown over it, wet to the hem, and the puddle lies right under it."""
+    milk, rim, blue = 0xF8F3E6, 0x86B8A6, 0x3F6FA3
+    x, w, top, edge, hem = 11.0, 0.40, 0.7712, 3.0, 0.52
+    on_floor(m, "enamel", blob(x + 0.03, 2.885, 0.31, 0.085, 41, 16), top + 0.0017, milk)
+    # On the table, over the edge, and down; the back of what hangs is seen from under the table.
+    rows = [(2.79, top + 0.0036, blue), (2.84, top + 0.0036, WHITE), (2.87, top + 0.0036, blue), (edge + 0.010, top + 0.0036, blue), (edge + 0.012, 0.61, milk), (edge + 0.014, hem, None)]
+    for (z0, y0, tint), (z1, y1, _) in zip(rows, rows[1:]):
+        flat = y0 == y1
+        for out in ((1,) if flat else (1, -1)):
+            d = 0 if out > 0 else -0.004
+            n = (0, 1, 0) if flat else (0, 0, out)
+            m.grid("paint", [[(x - w / 2, y0, z0 + d), (x + w / 2, y0, z0 + d)], [(x - w / 2, y1, z1 + d), (x + w / 2, y1, z1 + d)]], n, None, tint, n)
+        for side in () if flat else (-1, 1):
+            q = x + side * w / 2
+            m.grid("paint", [[(q, y0, z0 - 0.004), (q, y0, z0)], [(q, y1, z1 - 0.004), (q, y1, z1)]], (side, 0, 0), None, tint, (side, 0, 0))
+    m.grid("paint", [[(x - w / 2, hem, edge + 0.010), (x + w / 2, hem, edge + 0.010)], [(x - w / 2, hem, edge + 0.014), (x + w / 2, hem, edge + 0.014)]], (0, -1, 0), None, milk, (0, -1, 0))
+    with m.at((x, 0, edge + 0.0155)):  # milk has climbed higher in the middle
+        plate(m, "paint", [(-0.17, 0.609), (0.18, 0.609), (0.12, 0.642), (0.03, 0.668), (-0.06, 0.660), (-0.13, 0.633)], 0.0, milk)
+    for px, pz, a, b, turn, i in ((x, 3.19, 0.33, 0.165, 0.1, 1), (x + 0.36, 3.33, 0.10, 0.055, -0.5, 2)):
+        on_floor(m, "paint", blob(px, pz, a + 0.016, b + 0.016, i + 40, 18, turn), 0.0037 + 0.0008 * i, rim)
+        on_floor(m, "enamel", blob(px, pz, a, b, i + 40, 18, turn), 0.0054 + 0.0008 * i, milk)
 
 
 def flat_towel(m, w, h, tint, stripe):
