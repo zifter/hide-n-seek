@@ -1,0 +1,12 @@
+## 1. Rules
+- [x] 1.1 Shop entry, shots, flight, hold, mask, dark, restart, switch. Verify: `test/engine/net-gun.test.ts`.
+- [x] 1.2 Bots buy, shoot and dodge. Verify: `test/engine/bots-net-gun.test.ts`.
+
+## 2. The game
+- [x] 2.1 The gun in the paw, aiming, shooting with mouse and touch, shots left, texts in both languages. Verify: client tests.
+- [x] 2.2 The net in flight and over a mouse, sounds, reduced motion. Verify: client tests, pictures, at most 150 draw calls on
+  Low with six players.
+- [x] 2.3 Protocol version. Verify: played on desktop and on a phone-sized screen, by day and in the evening, with pictures.
+
+## 3. On
+- [ ] 3.1 Balance with the cage and everything else on, all 18 variants, day and evening. Verify: numbers in the PR.

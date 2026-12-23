@@ -1,7 +1,7 @@
 // Bot brains (spec bot-players, rebuild-on-babylon D8). They decide from the anonymous percept only:
 // this module must not import the room engine, the room or the perception code (a test checks).
 // Movement follows the map's waypoint links with the same steering the map test walks.
-import { BODY, BOT_CAGE, BOT_ECHO, BOT_FINALE, BOT_ITEMS, BOT_LEVEL, BOT_TUNING, BOT_VIEW_HALF_DEG, BOT_VIEW_HALF_V_DEG, CAGE, ECHO, ECONOMY, FINALE, LIGHTS, MOVE, NET } from "../../shared/constants";
+import { BODY, BOT_CAGE, BOT_ECHO, BOT_FINALE, BOT_GUN, BOT_ITEMS, BOT_LEVEL, BOT_TUNING, BOT_VIEW_HALF_DEG, BOT_VIEW_HALF_V_DEG, CAGE, ECHO, ECONOMY, FINALE, LIGHTS, MOVE, NET, NET_GUN } from "../../shared/constants";
 import { cageExits } from "../../shared/cage";
 import { reachable } from "../../shared/cheese";
 import { yawTo, type Box, type Vec3 } from "../../shared/geom";
@@ -10,6 +10,7 @@ import { crossesTrap, popperPath, trapPlace } from "../../shared/items";
 import { roomAt, standAt, type LightsView } from "../../shared/lights";
 import { lineOfSight } from "../../shared/los";
 import { arrived, clearWalk, findPath, linksFor, nearestWaypoint, reachableWaypoint, routesFrom, routeTo, speedOf, steer, wayOut } from "../../shared/nav";
+import type { FlyingNet } from "../../shared/net-gun";
 import { swingCatches, swingCatchesBox } from "../../shared/net-check";
 import type { Body } from "../../shared/physics";
 import { busyPlaces } from "./busy";
@@ -299,6 +300,8 @@ export class SeekerBrain implements Brain {
   private echoedUpTo = -Infinity;
   /** The blurred spot it may swing into, and the places in it that it has thought about. */
   private blur: { pos: Vec3; until: number; thought: Vec3[] } | null = null;
+  /** The mouse its net gun follows: since when, and where it was a moment ago. */
+  private aim: { track: number; since: number; seen: { pos: Vec3; at: number }[] } | null = null;
   /** The mouse in a trap it has been told of. */
   private heldAt: Vec3 | null = null;
   /** When a popper last showed it something. */
@@ -374,7 +377,11 @@ export class SeekerBrain implements Brain {
     // It stays after the mouse it chases unless another one is clearly nearer.
     const same = mice.find((o) => o.track === this.chase?.track);
     const mouse = near && same && flat(same.pos, body.pos) - flat(near.pos, body.pos) < BOT_TUNING.switchBy ? same : near;
-    if (mouse) return this.pursue(p, body, mouse, work);
+    if (mouse) {
+      const next = this.pursue(p, body, mouse, work);
+      const use = next.swing ? null : this.netShot(p, body, mouse);
+      return use ? { ...next, use } : next;
+    }
     if (suspect && p.now >= this.calmUntil) return this.pursue(p, body, suspect, work);
     // A mouse that dropped below its view right at its feet is still there for a moment.
     const c = this.chase;
@@ -446,6 +453,26 @@ export class SeekerBrain implements Brain {
     if (Math.abs(flat(pos, body.pos) - ECONOMY.trapForward) > BOT_ITEMS.trapAim || items.traps.some((t) => apart(t.pos, pos) < BOT_ITEMS.trapApart)) return null;
     const yaw = yawTo(body.pos[0], body.pos[2], pos[0], pos[2]);
     return typeof trapPlace(this.map, body.pos, yaw) === "string" ? null : { item: "mousetrap", yaw, pitch: 0 };
+  }
+
+  /** Shoots its net gun at the mouse it chases, once it has watched it for a moment: one that runs is hit where it will be. */
+  private netShot(p: Percept, body: Body, mouse: { pos: Vec3; track: number }): Intent["use"] | null {
+    const { now, items } = p;
+    const { afterMs, errorDeg, lead } = BOT_GUN[p.difficulty];
+    if (!items?.have.netgun) return null;
+    if (this.aim?.track !== mouse.track) this.aim = { track: mouse.track, since: now, seen: [] };
+    const { seen, since } = this.aim;
+    seen.push({ pos: mouse.pos, at: now });
+    while (seen[1] && now - seen[1].at >= 200) seen.shift();
+    const d = flat(mouse.pos, body.pos);
+    if (!items.gunReady || now - since < afterMs || d < BOT_GUN.near || d > BOT_GUN.far || items.held.some((h) => flat(h, mouse.pos) < 0.5)) return null;
+    const eye: Vec3 = [body.pos[0], body.pos[1] + CAT_EYE, body.pos[2]];
+    const was = seen[0]!;
+    const ahead = now > was.at ? ((d / NET_GUN.speed) * 1000 * lead) / (now - was.at) : 0;
+    const to: Vec3 = [mouse.pos[0] + (mouse.pos[0] - was.pos[0]) * ahead, mouse.pos[1] + BODY.mouse.height / 2, mouse.pos[2] + (mouse.pos[2] - was.pos[2]) * ahead];
+    if (Math.abs(angleDiff(yawTo(eye[0], eye[2], to[0], to[2]), p.self.yaw)) > 0.5 || !lineOfSight(eye, to, this.map.boxes)) return null;
+    const off = () => ((this.random() * 2 - 1) * errorDeg * Math.PI) / 180;
+    return { item: "netgun", yaw: yawTo(eye[0], eye[2], to[0], to[2]) + off(), pitch: Math.atan2(to[1] - eye[1], flat(to, eye)) + off() / 2 };
   }
 
   /**
@@ -920,6 +947,9 @@ export class MouseBrain implements Brain {
   private traps = new Map<string, Vec3>();
   /** The last wave of the echo it has made up its mind about. */
   private waveAt = -Infinity;
+  /** The nets it has made up its mind about, and its way out of one. */
+  private nets = new Set<string>();
+  private dodge: { vx: number; vz: number; until: number } | null = null;
   /** Where it last saw or heard the cat. */
   private catAt: { pos: Vec3; at: number } | null = null;
 
@@ -951,6 +981,8 @@ export class MouseBrain implements Brain {
     if (p.phase === "seeking" && (cat || this.calmFrom === null)) this.calmFrom = p.now;
     if (cat) this.catAt = { pos: cat.pos, at: p.now };
     if (p.items) this.watchTraps(p.items, body.pos);
+    const aside = p.items?.nets && this.stepAside(p, p.items.nets, body);
+    if (aside) return aside;
     const scared = !!cat && !this.nearlyHome(p, body, cat.pos) && !this.nearlyOpen(p, body, cat.pos) && (this.threatened(p, body, cat.pos, cat.yaw) || this.caughtOut(p, body, cat.pos, cat.yaw));
     if (scared && p.now - this.fledAt > RETHINK_MS) this.flee(p, body, cat!.pos, work);
     else if (p.echo?.wave) this.hearEcho(p, p.echo.wave, body, work);
@@ -1264,6 +1296,28 @@ export class MouseBrain implements Brain {
   private stopRun(now: number): void {
     this.litOnce = this.reserved = false;
     this.claims.home(this.id, now);
+  }
+
+  /** A net comes at it: it may step out of its way, once for each. An object is too slow for that. */
+  private stepAside(p: Percept, nets: readonly FlyingNet[], body: Body): Intent | null {
+    for (const n of nets) {
+      if (this.nets.has(n.id)) continue;
+      const [dx, dz] = [n.to[0] - n.from[0], n.to[2] - n.from[2]];
+      const len = Math.hypot(dx, dz) || 1;
+      const [ex, ez] = [body.pos[0] - n.from[0], body.pos[2] - n.from[2]];
+      const along = (ex * dx + ez * dz) / len;
+      const side = (ex * dz - ez * dx) / len;
+      if (Math.abs(side) > NET_GUN.radius + 2 * BODY.mouse.radius || along < 0 || along > len + NET_GUN.radius) continue;
+      this.nets.add(n.id);
+      if (p.mask.on || this.random() >= BOT_GUN[p.difficulty].dodge) continue;
+      // To the side it is nearer to, or the other one where that is not free.
+      const sides = side < 0 ? [-1, 1] : [1, -1];
+      const free = sides.find((s) => clearWalk(this.map, "mouse", body.pos, [body.pos[0] + (dz / len) * s * 0.8, body.pos[1], body.pos[2] - (dx / len) * s * 0.8]));
+      if (free) this.dodge = { vx: (dz / len) * free * MOVE.mouseSpeed, vz: (-dx / len) * free * MOVE.mouseSpeed, until: p.now + 300 };
+    }
+    if (!this.dodge || p.now >= this.dodge.until) return (this.dodge = null);
+    const { vx, vz } = this.dodge;
+    return { ...STILL, vx, vz, yaw: Math.atan2(vx, vz) };
   }
 
   /** Somebody is already in its spot: it goes to the nearest one that is free. */

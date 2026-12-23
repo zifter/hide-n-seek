@@ -7,7 +7,7 @@
 export type Cue =
   | "tap" | "toggle" | "tick" | "go" | "catch" | "caught" | "cheese" | "delivered" | "replay" | "applause" | "win" | "lose"
   // World sounds.
-  | "stepMouse" | "stepCat" | "jump" | "land" | "thud" | "swing" | "squeak" | "poof" | "mask" | "cord" | "fuse" | "snap" | "set" | "toss" | "pop" | "echo" | "echoPass" | "echoFound" | "finale";
+  | "stepMouse" | "stepCat" | "jump" | "land" | "thud" | "swing" | "squeak" | "poof" | "mask" | "cord" | "fuse" | "snap" | "set" | "toss" | "netShot" | "netHit" | "pop" | "echo" | "echoPass" | "echoFound" | "finale";
 
 /** Vibration patterns in ms (D6). */
 export const HAPTICS: Partial<Record<Cue, number | number[]>> = {
@@ -135,6 +135,16 @@ export const CUES: Record<Cue, Tone[]> = {
     { type: "triangle", from: 760, to: 940, ms: 70, gain: 0.1, delay: 90, attack: 12 },
   ],
   toss: [{ type: "noise", from: 0, to: 0, ms: 190, gain: 0.26, attack: 40, filter: { type: "bandpass", from: 500, to: 1700, q: 1 } }],
+  // The net gun: a toy's cork, and cords that whirr away. Where it catches, they slap down and the weights rattle.
+  netShot: [
+    { type: "sine", from: 300, to: 90, ms: 80, gain: 0.45, attack: 1 },
+    { type: "noise", from: 0, to: 0, ms: 320, gain: 0.26, delay: 30, attack: 20, filter: { type: "bandpass", from: 700, to: 2300, q: 1.2 } },
+  ],
+  netHit: [
+    { type: "noise", from: 0, to: 0, ms: 90, gain: 0.45, attack: 1, filter: { type: "bandpass", from: 1500, to: 500, q: 0.9 } },
+    { type: "triangle", from: 1250, to: 900, ms: 30, gain: 0.2, delay: 60, attack: 1 },
+    { type: "triangle", from: 1450, to: 1000, ms: 30, gain: 0.16, delay: 115, attack: 1 },
+  ],
   // A popper: a cork, and paper that rustles down.
   pop: [
     { type: "sine", from: 420, to: 110, ms: 90, gain: 0.45, attack: 2 },

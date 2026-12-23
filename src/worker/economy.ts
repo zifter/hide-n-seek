@@ -10,6 +10,8 @@ import { left } from "./items";
 export interface Bought {
   item: ItemKind;
   paid: number;
+  /** Shots of a net gun already used. */
+  used?: number;
 }
 
 /** Adds coins to a wallet and says how many went in; what does not fit is lost. */
@@ -38,7 +40,7 @@ export function purseOf(e: RoomEngine, p: Player): Purse {
     const n = bought.filter((b) => b.item === k).length;
     if (n) owned[k] = n;
   }
-  return { ...purse, shop: { role, leader: paysMore(e, p), owned, spent: bought.filter((b) => ECONOMY.items[b.item].role === "seeker").reduce((sum, b) => sum + b.paid, 0) } };
+  return { ...purse, shop: { role, leader: paysMore(e, p), owned, spent: bought.filter((b) => ECONOMY.items[b.item].role === "seeker").reduce((sum, b) => sum + b.paid, 0), ...(e.netGun && role === "seeker" ? { gun: true as const } : {}) } };
 }
 
 /** Buys an item for the next round, or for this one if it is already the cat's hiding phase. */
@@ -67,7 +69,7 @@ export function withoutShop(e: RoomEngine): void {
   const s = e.state;
   for (const p of s.players) {
     p.reserved = p.items = [];
-    p.heldUntil = null;
+    p.heldUntil = p.netUntil = null;
   }
   s.items = null;
   s.leaders = [];

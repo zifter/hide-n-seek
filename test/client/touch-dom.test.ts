@@ -92,7 +92,7 @@ describe("touch layer", () => {
     t.setRole("seeker", true, true);
     expect(item.hidden).toBe(true);
     t.setItem({ icon: "trap", label: "item.mousetrap", left: 2, more: true });
-    expect([item.hidden, item.textContent]).toEqual([false, "Mousetrap ×2"]);
+    expect([item.hidden, item.textContent, item.dataset.left]).toEqual([false, "Mousetrap", "×2"]);
     // Nothing is used while the finger is down: it may become a swipe.
     ev("pointerdown", 1, 700, 200, item);
     expect(t.read().item).toBe(false);
