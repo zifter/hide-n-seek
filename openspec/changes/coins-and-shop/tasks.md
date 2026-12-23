@@ -4,10 +4,10 @@
 - [x] 1.2 Coins in the results and in the HUD, the leader in the scoreboard. Verify: client tests, pictures on both sizes.
 
 ## 2. Shop and spare mask
-- [ ] 2.1 Buying, reservations, refunds, limits, leader price. Verify: engine tests of every scenario.
-- [ ] 2.2 The shop in the results and in the cat's hiding phase; the pause alone with bots waits for it. Verify: engine and
+- [x] 2.1 Buying, reservations, refunds, limits, leader price. Verify: engine tests of every scenario.
+- [x] 2.2 The shop in the results and in the cat's hiding phase; the pause alone with bots waits for it. Verify: engine and
   client tests, pictures on both sizes.
-- [ ] 2.3 The spare mask: two charges and a cap of two for the round. Verify: engine and client tests.
+- [x] 2.3 The spare mask: two charges and a cap of two for the round. Verify: engine and client tests.
 
 ## 3. Mousetrap and popper
 - [ ] 3.1 Placing, holding, throwing, popping, the dark, storeys. Verify: engine tests, every variant has places for a trap.

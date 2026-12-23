@@ -92,12 +92,30 @@ export const SCORE = {
   recovery: 1,
 } as const;
 
-/** Coins (spec room-economy). */
+/** What the shop sells (spec room-economy). */
+export const ITEM_KINDS = ["mousetrap", "popper", "spare"] as const;
+export type ItemKind = (typeof ITEM_KINDS)[number];
+
+/** Coins and the shop (spec room-economy). */
 export const ECONOMY = {
   /** The most a wallet holds; points beyond that count for the score only. */
   walletCap: 15,
   /** For everyone who took part in a round. */
   participation: 2,
+  /** Price in coins, and how many one player can have for a round. */
+  items: {
+    mousetrap: { price: 4, limit: 2, role: "seeker" },
+    popper: { price: 5, limit: 1, role: "seeker" },
+    spare: { price: 3, limit: 1, role: "hider" },
+  },
+  /** The most the cat spends for one round. */
+  seekerCap: 10,
+  /** The leader pays this many times the price, rounded up. */
+  leaderFactor: 1.5,
+  /** Alone with bots, an open shop keeps the next round waiting at most until this long after the last one, ms. */
+  openShopMs: 30_000,
+  /** The one who had it open came back on a new connection: this long to say that it still is, ms. */
+  shopBackMs: 2000,
 } as const;
 
 /** The cheese heist (spec cheese-heist). */

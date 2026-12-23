@@ -138,6 +138,8 @@ button.price { min-height: var(--target); padding: 0 var(--s3); font-size: var(-
    into the space left of it (hud.css), so the two never overlap at any size. */
 .hiding-shop { position: absolute; z-index: 30; top: max(var(--s3), var(--safe-t)); bottom: max(var(--s3), var(--safe-b)); right: max(var(--s3), var(--safe-r)); width: min(400px, 46vw); overflow: auto; padding: var(--s4); background: var(--ink-800); border: 1px solid var(--line); border-radius: var(--r); display: flex; flex-direction: column; justify-content: center; }
 .hiding-shop > .shop { margin: auto 0; }
+/* With a mouse, a click beside the shop does not take the pointer into the game view: it is still needed for the shop. */
+.hiding-block { position: absolute; inset: 0; z-index: 29; }
 @media (min-width: 900px) { .hiding-shop { right: max(40px, var(--safe-r)); top: 50%; bottom: auto; transform: translateY(-50%); width: 420px; max-height: calc(100% - 48px); } }
 
 @media (prefers-reduced-motion: reduce) {
@@ -150,7 +152,7 @@ button.price { min-height: var(--target); padding: 0 var(--s3); font-size: var(-
 
 /* The room session sits over the 3D view; only its panels take pointer input. */
 .session { position: absolute; inset: 0; pointer-events: none; }
-.session > .panel-layer, .session > .pause-layer, .session > .conn, .session .hud button { pointer-events: auto; }
+.session > .panel-layer, .session > .pause-layer, .session > .conn, .session > .hiding-shop, .session > .hiding-block, .session .hud button { pointer-events: auto; }
 .results-buttons .auto-next { margin: 0; }
 /* The app root never covers the 3D view itself: menus and panels take input, the rest passes to
    the canvas (pointer lock, mouse look, the net). */
