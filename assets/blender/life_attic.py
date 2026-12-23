@@ -501,9 +501,9 @@ def attic(low):
     m.tube("paint", [(10.98, 0.4562, 4.80), (11.14, 0.4562, 4.77)], 0.0036, 5, (0, 1, 0), RED, caps=True)
     flat_page(m, p["drops"], 13.55, 4.30, 1.35, 0.90, 0.14, 0.0045)
     flat_page(m, p["red cloth"], 10.35, 3.30, 1.60, 0.587, -0.22, 0.0045)
-    for x, z, a, k, t in ((11.62, 3.55, 0.4, 0.13, RED), (11.45, 3.05, 1.3, 0.10, TEAL), (12.35, 3.86, 0.9, 0.10, RED)):  # scraps
+    for i, (x, z, a, k, t) in enumerate(((13.06, 4.06, 0.4, 0.075, RED), (13.10, 4.03, 1.5, 0.065, TEAL), (13.05, 4.02, 2.6, 0.060, RED))):  # scraps, on one heap on the sheet
         q = np.array([(-1, -0.6), (0.9, -0.8), (0.3, 0.9)]) * k
-        with m.at((x, 0.005, z), yaw=a):
+        with m.at((x, 0.006 + 0.001 * i, z), yaw=a):
             m.add("linen", [(u, 0, v) for u, v in q], [(0, 1, 2)], q, (0, 1, 0), t, (0, 1, 0), shift=False)
     rag_rug(m, 6.95, 2.60, 0.98)
     # On the upper beam: the banner, and the oars of a boat long sold.

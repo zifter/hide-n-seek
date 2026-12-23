@@ -34,6 +34,7 @@ const ALLOWED: Partial<Record<RoomId, { min: Vec3; max: Vec3; why: string }[]>> 
   ],
   living: [{ min: [4.75, 1.98, 0.05], max: [6.0, 2.6, 5.0], why: "hanks of wool on a cord: soft, and only a cat jumping from the armchair or a table brushes them" }],
   kitchen: [{ min: [4.4, 1.98, 1.5], max: [5.0, 2.55, 3.95], why: "towels under the ceiling: soft, and only a cat jumping from the table or a counter brushes them; the rods are over its head" }],
+  bathroom: [{ min: [3.28, 0.18, 2.54], max: [3.75, 0.51, 2.67], why: "the tap in the tub, on its far wall under the rim, 10 cm deep over the back of a mouse in the tub" }],
   stairs: [{ min: [0.37, 0.7, 1.35], max: [0.44, 1.0, 1.85], why: "the open music on the piano, 5 cm over the back ends of the keys" }],
   hall: [{ min: [0.05, 1.02, 0.05], max: [0.72, 2.0, 0.77], why: "the coat, the scarf and the hat on the coat stand in the corner, over the back of a cat on the floor; soft, and seen from outside only in a jump" }],
 };

@@ -2,8 +2,9 @@
 
     blender -b --factory-startup --python-exit-code 1 -P assets/blender/life_bedroom.py
 
-Somebody came home late, threw the gown over the screen, put the masks back on the wall and fell into bed. Confetti
-leads from the door to the bed, paper lanterns still burn on their string, and the invitation is stuck to the mirror.
+Somebody came home late, threw the gown over the screen, put the masks back on the wall and fell into bed. The
+confetti is swept together by the screen, paper lanterns still burn on their string, and the invitation is stuck to
+the mirror.
 """
 import math
 import os
@@ -220,26 +221,23 @@ def bedroom(low):
         k = np.linspace(e0, e1, 2 if low else 3)
         P = np.stack([np.stack([0.660 + 0.006 * np.sin(k * 12 + s * 60), 1.30 - 0.78 * k, 3.215 + s + 0.012 * np.sin(k * 8)], -1) for s in (-0.055, 0.0, 0.055)], 1)
         m.grid("linen", P, (1, 0, 0), None, (CORAL, WARM)[i % 2])
-    # Confetti and streamers, thin as paint, from the door to the bed.
-    way = curve([(2.1, 5.75), (1.75, 4.3), (1.9, 3.1), (2.5, 2.35), (2.75, 1.7)], 12)
+    # Swept together at the foot of the screen: the confetti in one flat heap, a streamer wound up beside it.
+    heap = np.array([1.36, 1.10])
     tints = (CORAL, WHITE, SKY, VIOLET, 0x86A874)
-    for i in range(16 if low else 150):
-        c = way[r.integers(len(way))] + r.normal(0, 0.26, 2)
-        if not (0.75 < c[0] < 2.92 and 0.95 < c[1] < 5.85):
-            continue
-        d = r.uniform(0, PI)
-        e = np.array([math.cos(d), math.sin(d)]) * r.uniform(0.014, 0.024)
-        f = np.array([-e[1], e[0]]) * r.uniform(0.6, 1.0)
-        P = np.array([[*(c + u * e + v * f), 0] for u, v in ((-1, -1), (1, -1), (1, 1), (-1, 1))])[:, [0, 2, 1]] + [0, 0.004 + 0.0001 * (i % 20), 0]
-        m.add("paint", P, [(0, 1, 2, 3)], P[:, [0, 2]], (0, 1, 0), tints[i % 5], (0, 1, 0), shift=False)
-    for i, (x, z, a_, tint) in enumerate(((1.55, 4.6, 0.4, CORAL), (2.45, 3.6, 2.0, WHITE), (1.45, 2.7, -0.5, SKY))):
-        q = np.linspace(0, 1, 10 if low else 30)
-        c = np.stack([x + math.cos(a_) * (q - 0.5) * 0.6 - math.sin(a_) * 0.06 * np.sin(q * 17), z + math.sin(a_) * (q - 0.5) * 0.6 + math.cos(a_) * 0.06 * np.sin(q * 17)], -1)
-        g = np.gradient(c, axis=0)
-        g = g / np.linalg.norm(g, axis=1, keepdims=True)
-        side = np.stack([-g[:, 1], g[:, 0]], -1) * 0.011
-        P = np.stack([np.stack([(c + s * side)[:, 0], np.full(len(q), 0.0065 + 0.0002 * i), (c + s * side)[:, 1]], -1) for s in (-1, 1)], 1)
-        m.grid("paint", P, (0, 1, 0), None, tint, (0, 1, 0))
+    for level in range(2 if low else 10):  # each layer a grid step over the last, and no two pieces of it touch
+        laid = []
+        for _ in range(60):
+            c = heap + r.normal(0, 0.055 - 0.004 * level, 2)
+            if len(laid) < 9 and all(np.hypot(*(c - o)) > 0.062 for o in laid):
+                laid.append(c)
+        for k, c in enumerate(laid):
+            d, e = r.uniform(0, PI), r.uniform(0.016, 0.021)
+            P = np.array([[c[0] + e * 1.41 * math.cos(d + q * PI / 2), (9 + level) / 2048, c[1] + e * 1.41 * math.sin(d + q * PI / 2)] for q in range(4)])
+            m.add("paint", P, [(0, 1, 2, 3)], P[:, [0, 2]], (0, 1, 0), tints[(k + level) % 5], (0, 1, 0), shift=False)
+    q = np.linspace(0, TAU, 12) if low else np.linspace(0, 5 * TAU, 90)
+    turn, w = (0 * q + 0.075, 0.03) if low else (0.012 + 0.0155 * q / TAU, 0.0115)
+    P = np.stack([np.stack([1.10 + np.cos(q) * (turn + k), 0 * q + 0.0045, 1.12 + np.sin(q) * (turn + k)], -1) for k in (0, w)], 1)
+    m.grid("paint", P, (0, 1, 0), None, SKY, (0, 1, 0))
     return m
 
 
