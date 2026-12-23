@@ -14,7 +14,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import kit  # noqa: E402
 import life_shapes as L  # noqa: E402
-from life_shapes import STRING, blob, on_floor, on_wall, oval, plate, rect  # noqa: E402
+from life_shapes import STRING, blob, on_floor, on_wall, oval, plate, rect, strip  # noqa: E402
 
 PI, TAU = math.pi, 2 * math.pi
 CREAM, WHITE, BLUE, NAVY, TEAL = 0xEFE6CF, 0xF6F1E4, 0x3F6FA3, 0x27406B, 0x3F7F7C
@@ -107,7 +107,7 @@ def goods(m, row, x, z, seed):
 
 def pantry(low):
     """Jam day: the shelves are filling up, plums lie on the scales, herbs dry on the beams and flour ran out of a sack."""
-    m = kit.Mesh(low)
+    m = L.Room(low)
     caps = (RED, WHITE, BLUE)
     jams = lambda n, tint, h=0.12: [("jam", 0.066, tint, caps[i % 3] if tint != BERRY else (WHITE, BLUE)[i % 2], h * 1.3) for i in range(n)]
     bottles = lambda n, tints, h: [("bottle", 0.057, tints[i % len(tints)], h * 1.22 + 0.03 * (i % 2), CREAM) for i in range(n)]
@@ -407,7 +407,7 @@ def satchel(m):
 
 def hall(low):
     """Somebody has just come in from the rain with the post."""
-    m = kit.Mesh(low)
+    m = L.Room(low, "wool")
     # The coat stand in the corner.
     with m.at((0.35, 1.66, 0.40), yaw=PI * 0.27):
         with m.at((0, 0, 0.045)):
@@ -503,7 +503,385 @@ def hall(low):
     return m
 
 
-ROOMS = {"life-pantry": pantry, "life-hall": hall}
+# ---- the living room
+
+CORAL, MINT, LILAC, INK = 0xD9614A, 0x7FB59A, 0x9A7BB0, 0x3A3F55
+
+
+def embroidery(m, r=0.44):
+    """A big hoop with a cat asleep under the moon; the right half is still only drawn."""
+    m.lathe("oak", (0, 0, 0), [(0, r + 0.022), (0.026, r + 0.022), (0.032, r + 0.012), (0.026, r), (0.012, r)], 34, 2, 0xD5A76B, 40)
+    m.lathe("linen", (0, 0, 0), [(0.012, r), (0.012, 0)], 34, 2, 0xF3EBDA)
+    m.box("brass", (0, r + 0.045, 0.014), (0.03, 0.05, 0.016), 0.003, 1)
+    z = [0.013]
+
+    def sew(poly, tint):
+        z[0] += 0.0017
+        plate(m, "wool", poly, z[0], tint)
+
+    def drawn(points, closed=False):
+        """A pencil line: short dashes."""
+        if m.low:
+            return
+        q = np.asarray(points, float)
+        if closed:
+            q = np.concatenate([q, q[:1]])
+        for a, b in zip(q, q[1:]):
+            d = b - a
+            n = np.array([-d[1], d[0]]) / np.hypot(*d) * 0.0022
+            a2, b2 = a + d * 0.12, b - d * 0.18
+            plate(m, "paint", [a2 - n, b2 - n, b2 + n, a2 + n], 0.0145, 0x7C87A0)
+
+    arc = lambda a, b, n: oval(0, 0, r * 0.97, n=n, start=a, sweep=b - a)
+    # The night, sewn from the left up to the middle.
+    left = arc(PI * 0.56, PI * 1.36, 14)
+    sew(left, 0x3F6FA3)
+    sew(arc(PI * 1.06, PI * 1.36, 8), 0x3E6B3A)
+    for x, y in ((-0.30, 0.10), (-0.17, 0.27), (-0.24, 0.20), (-0.11, 0.14), (-0.35, -0.02)):
+        sew([(x, y - 0.016), (x + 0.011, y), (x, y + 0.016), (x - 0.011, y)], 0xF2D9A0)
+    sew(oval(0.05, 0.22, 0.085, n=16), 0xF2D06A)
+    # The cat: its body is done, its head is not.
+    sew(oval(-0.06, -0.13, 0.20, 0.115, 16), 0xD98A3D)
+    for x in (-0.17, -0.10, -0.03):
+        sew([(x - 0.012, -0.03 + abs(x + 0.06) * -0.2), (x + 0.012, -0.03 + abs(x + 0.06) * -0.2), (x + 0.02, -0.12), (x + 0.004, -0.12)], 0xA8562A)
+    drawn(oval(0.17, -0.10, 0.092, 0.080, 12), True)
+    for s in (-1, 1):
+        drawn([(0.17 + s * 0.08, -0.05), (0.17 + s * 0.075, 0.035), (0.17 + s * 0.02, -0.022)])
+    drawn(oval(0.17, -0.31, 0.22, 0.07, 9, start=0.2, sweep=PI * 0.8))
+    for x, y in ((0.30, 0.12), (0.22, 0.30), (0.34, 0.0)):
+        drawn([(x, y - 0.016), (x + 0.011, y), (x, y + 0.016), (x - 0.011, y)], True)
+    # The needle waits in the cloth.
+    m.tube("brass", [(0.10, -0.05, 0.030), (0.15, -0.015, 0.024)], 0.0022, 4)
+
+
+def throw(m, path, z0, z1, tints, n):
+    """A knitted throw over a piece of furniture, no thicker than a drawing; its path has the furniture on its left."""
+    L.drape(m, "wool", path, z0, z1, [(i / n, (i + 1) / n, tints[i % len(tints)]) for i in range(n)])
+    if m.low:
+        return
+    (x, y), k = path[0], int((z1 - z0) / 0.045)
+    for i in range(k):
+        m.box("wool", (x - 0.001, y - 0.025, z0 + (z1 - z0) * (i + 0.5) / k), (0.004, 0.055, 0.012), 0, 1, tints[1], "+y")
+
+
+def living(low):
+    """An afternoon of needlework: dyed wool dries over the room, the big hoop is half done, its thread runs across the floor."""
+    m = L.Room(low, "wool")
+    # The cord across the room.
+    a, b = np.array([4.62, 2.50, 5.94]), np.array([5.86, 2.50, 0.02])
+    cord = lambda t: a + (b - a) * t - np.array([0, 0.07 * math.sin(PI * t), 0])
+    m.tube("linen", [cord(t) for t in np.linspace(0, 1, 3 if low else 9)], 0.004, 4, (0, 1, 0), STRING)
+    yaw = math.atan2(*(b - a)[[0, 2]])
+    dyes = (CORAL, CORAL, MUSTARD, TEAL, 0xF1E6CF, PLUM, MINT, MUSTARD, 0x3F6FA3, CORAL, 0xF1E6CF, LILAC, TEAL, MUSTARD, 0x3F6FA3)
+    for i, tint in enumerate(dyes):
+        t = 0.09 + 0.82 * (i + 0.25 * math.sin(i * 2.1)) / (len(dyes) - 1)
+        with m.at(cord(t), yaw=yaw + PI / 2 + 0.35 * math.sin(i * 1.7)):
+            L.skein(m, tint, 0.36 + 0.03 * math.sin(i * 1.3), 0.115, i)
+    # The hoop on the wall by the armchair, a rack of spools and the pattern beside it.
+    with on_wall(m, "e", 2.62, 1.66, 7.95, 0.010):
+        embroidery(m)
+    with on_wall(m, "e", 3.46, 1.70, 7.95, 0.010):
+        m.box("oak", (0, 0, 0.008), (0.42, 0.50, 0.016), 0.004, 0, 0x8A5630, "-z")
+        for i in range(12):
+            x, y = -0.135 + 0.09 * (i % 4), 0.15 - 0.15 * (i // 4)
+            tint = (CORAL, 0x3F6FA3, MUSTARD, TEAL, PLUM, MINT, 0x3E6B3A, 0xF1E6CF, LILAC, 0xD98A3D, 0x3F6FA3, BERRY)[i]
+            m.lathe("wool", (x, y, 0.045), [(-0.036, 0.024), (0.036, 0.024)], 8, 1, tint)
+            if not low:
+                for h in (-0.042, 0.036):
+                    m.lathe("oak", (x, y, 0.045), [(h, 0), (h, 0.029), (h + 0.006, 0.029), (h + 0.006, 0)], 8, 1, 0xD5A76B)
+    with on_wall(m, "e", 2.02, 1.95, 7.95, 0.012):
+        with m.at(roll=0.05):
+            plate(m, "paint", rect(-0.09, -0.13, 0.09, 0.13), 0.001, WHITE)
+            if not low:
+                for i in range(6):
+                    for k in range(5):
+                        if (i * 3 + k * 5) % 7 < 4:
+                            plate(m, "paint", rect(-0.07 + k * 0.028, -0.10 + i * 0.034, -0.046 + k * 0.028, -0.07 + i * 0.034), 0.0027, (CORAL, 0x3F6FA3, MUSTARD)[(i + k) % 3])
+                plate(m, "paint", rect(-0.035, 0.115, 0.035, 0.14), 0.0027, MUSTARD)
+    # The thread: down from the needle, along the floor to the armchair, and in curls over the carpet.
+    m.tube("wool", [(7.905, 1.61, 2.52), (7.915, 1.0, 2.50), (7.915, 0.55, 2.47), (7.915, 0.012, 2.44)], 0.005, 4, (-1, 0, 0), 0x7CC4E8)
+    t = np.linspace(0, 1, 16 if low else 60)
+    x = 7.90 - 4.6 * t
+    z = 2.44 - 0.12 * np.sin(t * 9) - 0.25 * t + 0.16 * np.sin(t * 23) * t
+    x = x + 0.17 * np.cos(t * 23) * t
+    strip(m, "wool", np.stack([x, z], -1), 0.017, 0.0075, 0x7CC4E8)
+    # The sofa and the coffee table: flat, for mice run there.
+    throw(m, [(4.4085, 0.14), (4.4085, 0.652), (4.402, 0.6585), (4.198, 0.6585), (4.1915, 0.652), (4.1915, 0.4585), (3.50, 0.4585)], 0.36, 0.93, (MUSTARD, 0xF1E6CF, CORAL, 0xF1E6CF), 9 if low else 18)
+    throw(m, [(6.4585, 0.26), (6.4585, 0.95), (6.45, 0.9585), (6.27, 0.9585)], 3.10, 3.68, (0x3F6FA3, 0xF1E6CF, MUSTARD, 0xF1E6CF), 6 if low else 13)
+    with m.at((2.92, 0.4505, 1.92), yaw=0.22):
+        on_floor(m, "paint", [(-0.17, -0.12), (0.17, -0.12), (0.17, 0.12), (-0.17, 0.12)], 0.002, WHITE)
+        if not low:
+            on_floor(m, "paint", [(-0.15, -0.10), (0.0, -0.10), (0.0, 0.10), (-0.15, 0.10)], 0.0037, 0xB9CFDC)
+            on_floor(m, "paint", oval(0.085, 0.02, 0.045, n=10), 0.0037, 0xD98A3D)
+            for i in range(3):
+                on_floor(m, "paint", [(0.03, -0.06 - 0.016 * i), (0.14, -0.06 - 0.016 * i), (0.14, -0.054 - 0.016 * i), (0.03, -0.054 - 0.016 * i)], 0.0037, INK)
+    if not low:
+        with m.at((3.62, 0.4505, 1.76), yaw=-0.7):  # scissors
+            for s in (-1, 1):
+                on_floor(m, "brass", [(s * 0.004, -0.01), (s * 0.012 + 0.006, 0.0), (-s * 0.012, 0.10), (-s * 0.016, 0.098)], 0.0035 + 0.0017 * (s > 0), None)
+                ring = oval(s * 0.022, -0.045, 0.021, 0.028, 10)
+                hole = oval(s * 0.022, -0.045, 0.012, 0.018, 10)
+                P = np.stack([np.stack([q[:, 0], np.full(10, 0.0055), q[:, 1]], -1)[np.arange(11) % 10] for q in (ring, hole)])
+                m.grid("paint", P, (0, 1, 0), None, CORAL, (0, 1, 0))
+        ring = [np.stack([3.66 + np.cos(t) * r, np.full(19, 0.4535), 2.06 + np.sin(t) * r], -1) for t in (np.linspace(0.5, TAU, 19),) for r in (0.055, 0.047)]
+        m.grid("paint", np.stack(ring), (0, 1, 0), None, 0xE2B988, (0, 1, 0))  # where a cup stood
+    # The family beside the garden door.
+    for x, y, w, h, scene, frame in ((0.55, 1.82, 0.40, 0.50, sitter(0xD98A3D, TEAL, 0xE3C9A0, extra=spectacles), 0x7A4C28), (1.02, 1.95, 0.36, 0.28, hills, 0xC79A3A),
+                                     (1.02, 1.58, 0.36, 0.36, sitter(0xC9BDB0, CORAL, 0x9DB7A0, "mouse", bow), 0x8A5630), (1.45, 1.80, 0.34, 0.44, sitter(0xF1E8DC, NAVY, 0xC98A6A), 0x7A4C28)):
+        with on_wall(m, "s", x, y, 0.0, 0.012):
+            L.picture(m, w, h, frame, WHITE, scene)
+    # On the bookcase: the radio, and dried flowers in a tall vase.
+    with m.at((7.66, 1.9012, 5.42), yaw=-PI / 2 + 0.12):
+        radio(m)
+    with m.at((7.64, 1.9012, 4.50)):
+        m.lathe("paint", (0, 0, 0), [(0, 0.055), (0.05, 0.085), (0.13, 0.07), (0.20, 0.035), (0.24, 0.045), (0.235, 0)], 14, 1, 0x3F6FA3)
+        for i in range(4 if low else 11):
+            a, q = i * 2.4, 0.4 + 0.6 * (i % 3) / 2
+            tip = np.array([math.cos(a) * 0.13 * q, 0.24 + 0.33 * (1.15 - 0.35 * q), math.sin(a) * 0.13 * q])
+            m.tube("linen", [(0, 0.22, 0), tip], 0.0025, 3, (1, 0, 0), SAGE)
+            m.lathe("wool", tip, [(-0.022, 0), (0, 0.026), (0.022, 0.018), (0.03, 0)], 6, 1, (CORAL, MUSTARD, 0xF1E6CF)[i % 3])
+    m.box("linen", (7.63, 1.9012 + 0.055, 4.93), (0.27, 0.108, 0.36), 0.014, 2, LILAC, "-y")
+    m.box("linen", (7.63, 1.9012 + 0.124, 4.93), (0.286, 0.034, 0.376), 0.008, 2, 0xF1E6CF, "-y")
+    return m
+
+
+def radio(m):
+    """An old radio, its front towards +z."""
+    m.box("oak", (0, 0.135, 0), (0.46, 0.27, 0.19), 0.03, 0, 0x8A4B2A, "-y")
+    plate(m, "linen", rect(-0.20, 0.04, 0.03, 0.235), 0.0965, 0xD9C08A)
+    if m.low:
+        return
+    for i in range(5):
+        x = -0.17 + i * 0.043
+        m.box("oak", (x, 0.1375, 0.098), (0.010, 0.195, 0.006), 0, 1, 0x5A3420, "-z")
+    plate(m, "paint", rect(0.06, 0.15, 0.20, 0.235), 0.0965, 0xF2D9A0)
+    plate(m, "paint", rect(0.142, 0.155, 0.147, 0.23), 0.0985, RED)
+    for x in (0.09, 0.17):
+        m.lathe("brass", (x, 0.085, 0.0955), [(0, 0.024), (0.018, 0.021), (0.02, 0)], 12, 2)
+
+
+# ---- the kitchen
+
+def tablecloth(m):
+    """A checked runner over the table, laid for a breakfast somebody has just left."""
+    y = 0.7712
+    n, k = (8, 3) if m.low else (16, 6)
+    xs, zs = np.linspace(10.0, 11.6, n + 1), np.linspace(2.18, 2.82, k + 1)
+    for i in range(n):
+        for j in range(k):
+            tint = (WHITE, 0x9DB3C9, 0x5B86B5)[(i % 2) + (j % 2)]
+            m.grid("paint", [[(xs[i], y, zs[j]), (xs[i + 1], y, zs[j])], [(xs[i], y, zs[j + 1]), (xs[i + 1], y, zs[j + 1])]], (0, 1, 0), None, tint, (0, 1, 0))
+    for x, s in ((9.991, -1), (11.609, 1)):
+        for j in range(k):
+            m.grid("paint", [[(x, y, zs[j]), (x, y, zs[j + 1])], [(x, 0.722, zs[j]), (x, 0.722, zs[j + 1])]], (s, 0, 0), None, (WHITE, 0x9DB3C9, 0x5B86B5)[j % 2 + (x > 11)], (s, 0, 0))
+            m.grid("paint", [[(x, y, zs[j]), (x, y, zs[j + 1])], [(x - s * 0.009, y, zs[j]), (x - s * 0.009, y, zs[j + 1])]], (0, 1, 0), None, WHITE, (0, 1, 0))
+    # Two plates, a board with bread, a knife, all as flat as a drawing.
+    for x, z, tint in ((10.27, 2.52, 0xE7B7B0), (11.36, 2.58, MINT)):
+        on_floor(m, "enamel", oval(x, z, 0.125, n=20), y + 0.0017, tint)
+        on_floor(m, "enamel", oval(x, z, 0.085, n=18), y + 0.0034, WHITE)
+    with m.at((10.84, y, 2.60), yaw=0.16):
+        on_floor(m, "oak", [(-0.24, -0.13), (0.24, -0.13), (0.24, 0.13), (-0.24, 0.13)], 0.0017, 0xD5A76B)
+        on_floor(m, "oak", oval(0.27, 0, 0.055, 0.04, 10), 0.0012, 0xD5A76B)
+        for x, turn, jam in ((-0.13, 0.2, True), (0.04, -0.3, False)):
+            with m.at((x, 0, 0.0), yaw=turn):
+                crust = [(-0.06, -0.075), (0.06, -0.075), (0.070, 0.0), (0.075, 0.055), (0.045, 0.082), (-0.045, 0.082), (-0.075, 0.055), (-0.070, 0.0)]
+                on_floor(m, "paint", crust, 0.0036, 0x9A5F2C)
+                on_floor(m, "paint", np.array(crust) * 0.86, 0.0053, 0xE8CFA0)
+                if jam:
+                    on_floor(m, "enamel", blob(0.0, 0.01, 0.045, 0.042, 5, 11), 0.0070, BERRY)
+        if not m.low:
+            for i in range(4):  # cuts of the knife
+                on_floor(m, "paint", [(0.12 + i * 0.022, -0.08), (0.123 + i * 0.022, -0.08), (0.128 + i * 0.022, 0.07), (0.125 + i * 0.022, 0.07)], 0.0034, 0x9A6A3C)
+            on_floor(m, "copper", [(-0.018, -0.118), (0.13, -0.126), (0.145, -0.115), (0.13, -0.108), (-0.018, -0.110)], 0.0070, 0xB9A79B)
+            on_floor(m, "oak", [(-0.13, -0.122), (-0.02, -0.122), (-0.02, -0.108), (-0.13, -0.108)], 0.0070, 0x5A3420)
+    if not m.low:
+        r = np.random.default_rng(12)
+        for i in range(16):  # crumbs, dark and flat
+            on_floor(m, "paint", blob(10.62 + 0.028 * i, 2.33 + r.uniform(-0.08, 0.08), 0.007, 0.005, i, 5), y + 0.0018, 0x7A4A22)
+
+
+def airer(m):
+    """The clothes airer, pulled up to the ceiling, with the kitchen's towels."""
+    for x in (12.50, 12.70, 12.90):
+        m.lathe("oak", (x, 2.44, 1.35), [(0, 0.011), (2.55, 0.011)], 6, 2, 0xD5A76B)
+    for z in (1.50, 3.75):
+        m.box("oak", (12.70, 2.44, z), (0.50, 0.05, 0.022), 0, 0, 0x8A5630)
+        for s in (-1, 1):
+            m.tube("canvas", [(12.70 + s * 0.22, 2.46, z + s * 0.004), (12.70, 2.60, z + s * 0.004)], 0.004, 3, (0, 0, 1), STRING)
+    for x, z, w, a, b in ((12.50, 1.95, 0.42, WHITE, RED), (12.50, 2.62, 0.46, 0x5B86B5, WHITE), (12.50, 3.28, 0.40, WHITE, 0x3F7F7C), (12.70, 2.28, 0.40, MUSTARD, WHITE), (12.70, 3.02, 0.42, WHITE, BLUE), (12.90, 1.85, 0.42, 0x9DB7A0, WHITE), (12.90, 2.70, 0.44, WHITE, CORAL)):
+        for s in (-1, 1):
+            with m.at((x + s * 0.004, 2.455, z), yaw=s * PI / 2):
+                towel(m, w, 0.42 if s < 0 else 0.34, a, b)
+
+
+def drawing(m, w, h, scene, magnet, roll=0.0):
+    """A child's picture held by a magnet."""
+    with m.at(roll=roll):
+        plate(m, "paint", rect(-w / 2, -h / 2, w / 2, h / 2), 0.0012, WHITE)
+        if m.low:
+            return
+        z = [0.0012]
+
+        def put(poly, tint, detail=False):
+            z[0] += 0.0008 * 2
+            plate(m, "paint", (np.asarray(poly, float) - 0.5) * (w * 0.88, h * 0.88), z[0], tint)
+        scene(put)
+        plate(m, "enamel", oval(0, h / 2 - 0.018, 0.013, n=8), 0.0094, magnet)
+
+
+def house_and_sun(put):
+    put(rect(0, 0, 1, 0.14), 0x7FB55A)
+    put(rect(0.18, 0.12, 0.62, 0.52), CORAL)
+    put([(0.10, 0.50), (0.70, 0.50), (0.40, 0.84)], 0x3F6FA3)
+    put(oval(0.86, 0.84, 0.10, n=9), MUSTARD)
+
+
+def mouse_drawn(put):
+    put(oval(0.5, 0.36, 0.30, 0.26, 12), 0x9A9FB0)
+    put(oval(0.28, 0.72, 0.16, 0.16, 10), 0x9A9FB0)
+    put(oval(0.72, 0.72, 0.16, 0.16, 10), 0x9A9FB0)
+    put(oval(0.5, 0.36, 0.05, 0.05, 7), CORAL)
+
+
+def list_of(tints):
+    def scene(put):
+        for i, tint in enumerate(tints):
+            y = 0.86 - i * 0.17
+            put([(0.22, y - 0.03), (0.92 - 0.13 * (i % 3), y - 0.03), (0.92 - 0.13 * (i % 3), y + 0.03), (0.22, y + 0.03)], INK)
+    return scene
+
+
+def kitchen(low):
+    """A real morning: breakfast is left half eaten, milk ran over the floor, the washing-up hangs overhead."""
+    m = L.Room(low, "enamel", ("enamel",))
+    with m.at((-8, 0, 0)):  # written in the coordinates of the house
+        breakfast(m, low)
+    return m
+
+
+def breakfast(m, low):
+    airer(m)
+    tablecloth(m)
+    # On top of the wall cupboards: what is only taken down for feasts.
+    row = ((0.28, "tureen"), (0.72, "bowls"), (1.15, "pot"), (1.62, "jug"), (2.05, "cake"), (2.52, "basket"), (2.98, "pot2"), (3.42, "jug2"), (3.76, "bowls2"))
+    for z, kind in row:
+        with m.at((13.80, 2.2012, z)):
+            if kind == "tureen":
+                L.crock(m, 0.24, 0.155, WHITE, BLUE)
+            elif kind.startswith("bowls"):
+                for i in range(1 if low else 3):
+                    m.lathe("enamel", (0, 0.055 * i, 0), [(0, 0.07), (0.03, 0.125), (0.085, 0.15), (0.07, 0.13), (0.045, 0)], 14, 1, ((MINT, WHITE, CORAL), (0x5B86B5, WHITE, MUSTARD))[kind == "bowls2"][i])
+            elif kind.startswith("pot"):
+                big = 0.16 if kind == "pot" else 0.13
+                m.lathe("copper", (0, 0, 0), [(0, big * 0.95), (0.18, big), (0.185, big * 1.05), (0.20, big), (0.235, big * 0.3), (0.26, big * 0.16), (0.27, 0)], 16, 1)
+                m.tube("copper", [(0, 0.13, -big), (0, 0.135, -big - 0.045), (0, 0.10, -big - 0.05), (0, 0.09, -big)], 0.008, 4, (1, 0, 0), 0x5A4A42)
+                m.tube("copper", [(0, 0.13, big), (0, 0.135, big + 0.045), (0, 0.10, big + 0.05), (0, 0.09, big)], 0.008, 4, (1, 0, 0), 0x5A4A42)
+            elif kind.startswith("jug"):
+                tint, h = ((0xF1E6CF, 0.33), (0x3F7F7C, 0.30))[kind == "jug2"]
+                m.lathe("enamel", (0, 0, 0), [(0, 0.08), (h * 0.12, 0.11), (h * 0.4, 0.115), (h * 0.72, 0.065), (h * 0.95, 0.08), (h, 0.085), (h * 0.9, 0.06), (h * 0.8, 0)], 14, 1, tint)
+                m.tube("enamel", [(0, h * 0.9, 0.07), (0, h * 0.86, 0.14), (0, h * 0.55, 0.155), (0, h * 0.35, 0.11)], 0.011, 5, (1, 0, 0), tint)
+            elif kind == "cake":
+                m.lathe("paint", (0, 0, 0), [(0, 0.155), (0.14, 0.155), (0.145, 0.162), (0.185, 0.162), (0.19, 0.15), (0.19, 0)], 18, 1, CORAL, 40)
+                if not low:
+                    m.lathe("paint", (0, 0, 0), [(0.05, 0.157), (0.09, 0.157)], 18, 1, WHITE)
+            else:
+                L.basket(m, 0.16, 0.19, 0xBD8C52, True)
+    # On the fridge: bread in a basket and a bowl of apples; on its sides the family's papers.
+    with m.at((8.40, 1.8012, 4.74)):
+        L.basket(m, 0.17, 0.13)
+        for i, (x, z, yaw) in enumerate(((-0.05, 0.0, 0.3), (0.06, 0.01, -0.2), (0.0, 0.05, 0.05))):
+            with m.at((x, 0.16 + 0.025 * i, z), yaw=yaw, pitch=0.28):
+                m.lathe("paint", (0, 0, 0), [(-0.20, 0), (-0.17, 0.028), (-0.05, 0.042), (0.08, 0.042), (0.18, 0.028), (0.21, 0)], 8, 2, (0xC98A45, 0xB87434, 0xD29A55)[i])
+    with m.at((8.42, 1.8012, 5.12)):
+        m.lathe("enamel", (0, 0, 0), [(0, 0.06), (0.03, 0.11), (0.09, 0.145), (0.095, 0.135), (0.06, 0.11), (0.06, 0)], 16, 1, WHITE)
+        L.heap(m, 0.085, 0.085, 0.045, (0x9DB64A, 0xC4483A, 0xB7C25A), 6, 4)
+    for x, y, w, h, scene, magnet, roll in ((8.27, 1.50, 0.20, 0.25, house_and_sun, RED, 0.05), (8.55, 1.42, 0.17, 0.22, mouse_drawn, BLUE, -0.07), (8.29, 1.14, 0.15, 0.24, list_of((1, 2, 3, 4, 5)), MUSTARD, -0.03), (8.54, 1.08, 0.21, 0.17, house_and_sun, 0x3F7F7C, 0.06)):
+        with m.at((x, y, 4.4995), yaw=PI):
+            drawing(m, w, h, scene, magnet, roll)
+    # Towels on the oven and the cupboard.
+    for z, w, h, a, b in ((2.40, 0.34, 0.36, WHITE, RED), (3.30, 0.26, 0.32, 0x9DB3C9, WHITE)):
+        with m.at((13.1985, 0.74, z), yaw=-PI / 2):
+            flat_towel(m, w, h, a, b)
+    # The wall between the doors: the big clock, plates, and an apron.
+    with on_wall(m, "w", 2.42, 1.78, 8.05, 0.012):
+        m.lathe("paint", (0, 0, 0), [(0, 0.24), (0.035, 0.235), (0.045, 0.21), (0.03, 0.20)], 26, 2, CORAL, 40)
+        m.lathe("paint", (0, 0, 0), [(0.03, 0.202), (0.03, 0)], 26, 2, WHITE, 40)
+        for i in range(0, 12, 3 if low else 1):
+            a = TAU * i / 12
+            c, s = math.cos(a), math.sin(a)
+            r0 = 0.155 if i % 3 else 0.14
+            plate(m, "paint", [(c * r0 - s * 0.005, s * r0 + c * 0.005), (c * 0.185 - s * 0.005, s * 0.185 + c * 0.005), (c * 0.185 + s * 0.005, s * 0.185 - c * 0.005), (c * r0 + s * 0.005, s * r0 - c * 0.005)], 0.0318, INK)
+        for a, r, w, z in ((PI / 2 - TAU * 7.6 / 12, 0.10, 0.009, 0.0335), (PI / 2 - TAU * 0.6, 0.15, 0.006, 0.0352)):
+            c, s = math.cos(a), math.sin(a)
+            plate(m, "paint", [(-c * 0.03 - s * w, -s * 0.03 + c * w), (c * r, s * r), (-c * 0.03 + s * w, -s * 0.03 - c * w)], z, INK)
+    for z, y, r, kind in ((3.02, 1.86, 0.13, 0), (3.02, 1.52, 0.11, 1), (3.34, 1.70, 0.12, 2)):
+        with on_wall(m, "w", z, y - r, 8.05, 0.006):
+            L.dish(m, r, *((WHITE, 0xDCE7EE, BLUE), (CORAL, WHITE, RED), (MINT, WHITE, 0x3F7F7C))[kind])
+    with on_wall(m, "w", 3.92, 1.80, 8.05):
+        m.lathe("copper", (0, 0, 0), [(0, 0.013), (0.055, 0.009), (0.06, 0)], 5, 2)
+        apron(m)
+    # By the door to the hall: how the children grew.
+    if not low:
+        for i, (y, tint) in enumerate(((0.31, CORAL), (0.42, 0x3F6FA3), (0.50, CORAL), (0.61, 0x3F6FA3), (0.72, CORAL), (0.80, MUSTARD), (0.97, 0x3F6FA3))):
+            with on_wall(m, "n", 11.24, y, 5.95, 0.0135):
+                plate(m, "paint", rect(-0.075 + 0.01 * (i % 2), -0.004, 0.05, 0.004), 0.0, tint)
+                plate(m, "paint", oval(0.075, 0.0, 0.014, n=7), 0.0, tint)
+    # A blackboard with the week's fish, and the broom on its nail.
+    with on_wall(m, "n", 13.02, 1.70, 5.95, 0.010):
+        blackboard(m)
+    with on_wall(m, "n", 13.62, 1.50, 5.95, 0.010):
+        m.lathe("oak", (0, 0, 0.03), [(-1.12, 0.012), (0.06, 0.010), (0.07, 0)], 6, 1, 0x5B86B5)
+        m.box("oak", (0, -1.14, 0.035), (0.24, 0.05, 0.05), 0.008, 0, 0x5B86B5)
+        for i in range(3 if low else 9):
+            x = (i / (2 if low else 8) - 0.5)
+            m.add("canvas", [(x * 0.22 - 0.013, -1.16, 0.045), (x * 0.22 + 0.013, -1.16, 0.045), (x * 0.27 + 0.016, -1.34, 0.055), (x * 0.27 - 0.016, -1.34, 0.055)], [(0, 1, 2, 3)], [(0, 0), (0.03, 0), (0.03, 0.18), (0, 0.18)], (0, 0, 1), 0xD8B56A)
+    # Boards hang over the counter.
+    for z, w, h, tint in ((3.18, 0.20, 0.32, 0xD5A76B), (3.40, 0.15, 0.26, 0x8A5630)):
+        with on_wall(m, "e", z, 1.43, 13.95, 0.010):
+            m.box("oak", (0, -0.05 - h / 2, 0.009), (w, h, 0.018), 0.006, 1, tint, "-z")
+            m.box("oak", (0, -0.03, 0.009), (0.045, 0.05, 0.0145), 0, 1, tint, "-z")
+    # The floor: milk, the feet of the chairs, crumbs in the seams.
+    white, wet = 0xF6F1E4, 0xDCE9E0
+    for x, z, a, b, turn, i in ((10.95, 3.36, 0.27, 0.15, 0.2, 1), (11.28, 3.52, 0.12, 0.07, -0.5, 2), (10.66, 3.22, 0.10, 0.055, 0.7, 3)):
+        on_floor(m, "enamel", blob(x, z, a, b, i + 40, 18, turn), 0.0045 + 0.0016 * (i % 3), white)
+    if not low:
+        for i in range(7):  # drips on the way to the sink
+            on_floor(m, "enamel", blob(11.45 + 0.24 * i, 3.52 - 0.13 * i, 0.028 - 0.002 * i, 0.020, i, 8), 0.0045, white)
+        for x, z, turn in ((9.36, 2.32, 0.10), (9.36, 2.68, 0.13), (12.24, 2.32, -0.08), (12.24, 2.68, -0.13)):
+            s = -1 if x < 10 else 1
+            t = np.linspace(0, 1, 6)
+            strip(m, "paint", np.stack([x + s * 0.34 * t, z + turn * t * t], -1), 0.013 * (1.2 - t), 0.004, 0x5F8F86)
+        r = np.random.default_rng(8)
+        for i in range(22):
+            on_floor(m, "paint", blob(9.95 + 0.06 * i, 1.72 + r.normal(0, 0.13), 0.009, 0.006, i, 5, r.uniform(0, 3)), 0.0042, 0x5A3A22)
+
+
+def flat_towel(m, w, h, tint, stripe):
+    """A towel pressed against a front: no thicker than paper."""
+    for a, b, t in ((0, 0.72, tint), (0.72, 0.78, stripe), (0.78, 0.86, tint), (0.86, 0.92, stripe), (0.92, 1, tint)):
+        plate(m, "paint", rect(-w / 2, -h * b, w / 2, -h * a), 0.0075, t)
+    m.box("paint", (0, 0.0, 0.003), (w, 0.012, 0.0085), 0, 0, tint, "-z")
+
+
+def blackboard(m):
+    m.box("oak", (0, 0, 0.008), (0.56, 0.70, 0.016), 0.005, 1, 0xB67E42, "-z")
+    plate(m, "paint", rect(-0.245, -0.315, 0.245, 0.315), 0.0178, 0x2E3B3A)
+    if m.low:
+        return
+    chalk = 0xE9EDE4
+    fish = oval(-0.03, 0.17, 0.12, 0.055, 14)
+    plate(m, "paint", fish, 0.0195, chalk)
+    plate(m, "paint", oval(-0.03, 0.17, 0.108, 0.045, 14), 0.0212, 0x2E3B3A)
+    plate(m, "paint", [(0.085, 0.17), (0.16, 0.225), (0.16, 0.115)], 0.0212, chalk)
+    plate(m, "paint", oval(-0.10, 0.18, 0.009, n=6), 0.0229, chalk)
+    for i in range(4):
+        w = (0.30, 0.22, 0.34, 0.17)[i]
+        y = 0.03 - i * 0.075
+        plate(m, "paint", rect(-0.13, y - 0.006, -0.13 + w, y + 0.006), 0.0195, (chalk, chalk, 0xF2D06A, chalk)[i])
+        plate(m, "paint", oval(-0.18, y, 0.013, n=6), 0.0195, (CORAL, 0xF2D06A, MINT, chalk)[i])
+
+
+ROOMS = {"life-pantry": pantry, "life-hall": hall, "life-living": living, "life-kitchen": kitchen}
 
 if __name__ == "__main__":
     names = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else list(ROOMS)

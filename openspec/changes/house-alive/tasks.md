@@ -18,8 +18,8 @@
 
 - [x] 3.1 Pantry: jam day, with full shelves, herbs on the beams, plums on the scales and spilled flour.
 - [x] 3.2 Entry hall: somebody came in from the rain with the post.
-- [ ] 3.3 Living room.
-- [ ] 3.4 Kitchen.
+- [x] 3.3 Living room: an afternoon of needlework, with dyed wool drying overhead and a half-done embroidery.
+- [x] 3.4 Kitchen: breakfast left half eaten, spilled milk, towels on the airer.
 - [ ] 3.5 Boiler room.
 - [ ] 3.6 Cellar.
 - [ ] 3.7 Winter garden.
