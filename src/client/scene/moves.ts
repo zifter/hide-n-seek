@@ -69,6 +69,11 @@ const lamp = (x: number, top: number, z: number, period: number): Move[] =>
 /** Dried herbs on a string. */
 const bunch = (min: Vec3, max: Vec3, pivot: Vec3, period: number): Move[] => ["paint", "canvas"].map((on) => ({ on, box: [min, max], period, how: "swing", pivot, axis: [0.6, 0, 0.8], angle: 0.08 }));
 
+/** Where the herbs of the pantry are tied (assets/blender/life_ground.py). */
+const HERBS = [
+  [0.95, 1.13], [2.45, 1.11], [1.05, 2.22], [2.3, 2.24], [0.9, 3.33], [2.3, 4.45], [0.95, 5.58], [2.35, 5.56], [1, 6.69], [2.62, 6.68], [1.05, 7.78], [2.5, 7.8], [0.9, 8.89], [2.3, 8.91], [2.75, 8.89],
+] as const;
+
 const hand = (tint: number, box: Move["box"], pivot: Vec3, axis: Vec3, period: number, within: number): Move => ({ on: "paint", box, tints: [tint], period, how: "turn", pivot, axis, within });
 /** A wheel of the clock's work; they lie on the back wall. */
 const wheel = (x: number, y: number, r: number, period: number, back = false): Move => ({ on: "brass", box: [[x - r - 0.001, y - r - 0.001, -0.451], [x + r + 0.001, y + r + 0.001, -0.43]], period, how: "turn", pivot: [x, y, -0.45], axis: [0, 0, 1], back, within: r + 0.0002 });
@@ -117,11 +122,10 @@ export const MOVING: Readonly<Record<string, Moving>> = {
   "house/life-hall": {
     moves: [{ on: "wool", box: [[2.13, 1.54, 0.06], [2.45, 2.15, 0.18]], period: 6, how: "hang", top: 2.12, free: 1.55, by: [0.026, 0, 0.008], waves: [0.4, 0, 0], wall: true }],
   },
-  // Two bunches of herbs, and the towels on the wall over the stairs.
+  // The bunches of herbs under the beams, and the towels on the wall over the stairs.
   "house/life-pantry": {
     moves: [
-      ...bunch([0.72, 2, 7.56], [1.38, 2.53, 8], [1.05, 2.52, 7.78], 4.5),
-      ...bunch([0.62, 2, 5.33], [1.28, 2.53, 5.8], [0.95, 2.52, 5.56], 5),
+      ...HERBS.flatMap(([x, z], i) => bunch([x - 0.19, 1.98, z - 0.19], [x + 0.19, 2.53, z + 0.19], [x, 2.52, z], [4.5, 5, 4, 4.8][i % 4]!)),
       { on: "paint", box: [[3.91, 0.44, 3.34], [4, 1.01, 8.01]], period: 6, how: "hang", top: 0.99, free: 0.45, by: [-0.012, 0, 0.012], waves: [0, 0, 0.3], wall: true },
     ],
   },
