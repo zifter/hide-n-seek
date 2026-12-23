@@ -9,6 +9,7 @@ import type { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Scene } from "@babylonjs/core/scene";
 import { fetchAsset, loadAsset, type Manifest } from "./assets";
 import { applyLightmap, loadLightmap } from "./lightmap";
+import { type Motion, movingOf, setMoving } from "./moving";
 import type { SharedMaterials } from "./shared-materials";
 
 /** One mesh of a model. */
@@ -35,6 +36,7 @@ export class Models {
     private readonly scene: Scene,
     private readonly manifest: Manifest,
     private readonly shared: SharedMaterials,
+    private readonly motion: Motion,
   ) {}
 
   has(asset: string): boolean {
@@ -84,7 +86,9 @@ export class Models {
     // right-handed to Babylon left-handed) but drops its half turn.
     root.rotationQuaternion = null;
     root.rotation.setAll(0);
-    this.shared.apply(loaded, !!lightmap);
+    const moving = movingOf(asset);
+    this.shared.apply(loaded, !!lightmap || !!moving);
+    if (moving) setMoving(loaded, moving, this.motion);
     // Before the materials are frozen below.
     if (lightmap && !applyLightmap(loaded, lightmap)) lightmap.dispose();
     for (const m of loaded) m.receiveShadows = true;
