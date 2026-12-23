@@ -3,6 +3,7 @@
 // a player never stands out by the light. A map whose pieces do not name rooms (the flat) keeps its light.
 import type { Box, Vec3 } from "../../shared/geom";
 import type { MapDef, MapRoom, RoomId } from "../../shared/maps/types";
+import { DUSK_EVERYWHERE, EVENING_DIRECT, EVENING_SOFT, FIRES, lampsOf } from "./lamps";
 import { atOnce, betweenFrames } from "./occlusion";
 import { openings, SHELL } from "./rooms";
 
@@ -15,10 +16,23 @@ export interface LightGrid {
   soft: Uint8Array;
   /** Factors of the key light and the sun. */
   direct: Uint8Array;
+  /**
+   * Only in the evening (lights-out): for each cell the number of its room in `map.rooms`. The fourth value of `direct` then
+   * says how much dusk or firelight there is without any lamp.
+   */
+  rooms: Uint8Array | null;
+  /** Also then: which cells get light from the lamps of a next room, from which one and how much, 255 = all of it. */
+  spill: Spill | null;
+}
+
+export interface Spill {
+  cells: Uint32Array;
+  rooms: Uint8Array;
+  shares: Uint8Array;
 }
 
 /** What a map needs to give to have its light worked out. */
-export type LitMap = Pick<MapDef, "rooms" | "placements" | "boxes" | "bounds">;
+export type LitMap = Pick<MapDef, "rooms" | "placements" | "boxes" | "bounds" | "windows"> & { evening?: boolean };
 
 type Rgb = readonly [r: number, g: number, b: number];
 
@@ -71,9 +85,26 @@ const CELL = 0.25;
 /** The light of two rooms runs together this far from the opening between them, m. */
 const BLEND = 1.5;
 
-export const PLAIN_LIGHT: LightGrid = { size: [1, 1, 1], min: [0, 0, 0], cell: 1000, soft: new Uint8Array(4).fill(ONE), direct: new Uint8Array(4).fill(ONE) };
+export const PLAIN_LIGHT: LightGrid = { size: [1, 1, 1], min: [0, 0, 0], cell: 1000, soft: new Uint8Array(4).fill(ONE), direct: new Uint8Array(4).fill(ONE), rooms: null, spill: null };
 
 const gap = (p: Vec3, { min, max }: Box) => Math.hypot(...p.map((v, i) => Math.max(min[i]! - v, 0, v - max[i]!)));
+
+/** How far a lamp shines through an opening into a dark room, m, and dusk through a window. */
+const SPILL = 4;
+const DUSK = 4.5;
+/** An opening of this size or more lets all of it through, square metres; a mouse hole only a little. */
+const DOOR = 1.2;
+
+/** How much light comes to `p` from an opening or a window: all of it right there, then less, and less to the side. */
+function through(p: Vec3, o: Box, axis: number, reach: number): number {
+  const far = gap(p, o);
+  if (far >= reach) return 0;
+  const middle = o.min.map((v, i) => (v + o.max[i]!) / 2) as Vec3;
+  const long = Math.hypot(...p.map((v, i) => v - middle[i]!)) || 1;
+  const straight = Math.min(1, Math.abs(p[axis]! - middle[axis]!) / long);
+  const side = Math.min(1, far / 0.6);
+  return (1 - far / reach) ** 2 * (1 - side + side * (0.3 + 0.7 * straight));
+}
 
 /** Whether a wall, a floor or a piece of furniture stands between two points. */
 function blocked(a: Vec3, b: Vec3, boxes: readonly Box[]): boolean {
@@ -99,23 +130,46 @@ export const lightGridSlowly = (map: LitMap, stop?: () => boolean) => betweenFra
 
 /** Pauses after every row. */
 function* lightSteps(map: LitMap): Generator<undefined, LightGrid> {
-  if (!map.placements.some((p) => p.rooms)) return PLAIN_LIGHT;
+  if (!map.evening && !map.placements.some((p) => p.rooms)) return PLAIN_LIGHT;
+  const evening = !!map.evening;
   const { min, max } = map.bounds;
   const size = [0, 1, 2].map((i) => Math.ceil((max[i]! - min[i]!) / CELL - 1e-6)) as Vec3;
   const [nx, ny, nz] = size;
   const soft = new Uint8Array(nx * ny * nz * 4).fill(255);
   const direct = new Uint8Array(nx * ny * nz * 4).fill(255);
+  const numbers = evening ? new Uint8Array(nx * ny * nz) : null;
+  const spill = { cells: [] as number[], rooms: [] as number[], shares: [] as number[] };
   const open = openings(map);
+  const number = new Map(map.rooms.map((r, k) => [r.id, k]));
+  const windows = map.rooms.map((r) => (evening ? map.windows.filter((w) => gap(w.min.map((v, k) => (v + w.max[k]!) / 2) as Vec3, r) < 0.2) : []));
+  const softOf = (id: RoomId): Rgb => (evening ? EVENING_SOFT[id] : ROOM_LIGHT[id].soft);
+  const directOf = (id: RoomId): Rgb => (evening ? EVENING_DIRECT : ROOM_LIGHT[id].direct);
+  // The fire in the stove burns on in the dark: its light is not the lamp's.
+  const placed = map.placements.filter((p) => !evening || !FIRES.has(p.asset));
   const ways = new Map(map.rooms.map((r) => [r.id, open.flatMap((o) => (o.rooms[0] === r.id ? [{ to: o.rooms[1], o }] : o.rooms[1] === r.id ? [{ to: o.rooms[0], o }] : []))]));
-  const glows = map.placements.flatMap((p) =>
+  const toWorld = (p: MapDef["placements"][number]) =>
     (GLOWS[p.asset] ?? []).map(({ at: [x, y, z], reach, color }) => {
       const [s, c] = [Math.sin(p.yaw), Math.cos(p.yaw)];
       const at: Vec3 = [p.pos[0] + x * c + z * s, p.pos[1] + y, p.pos[2] - x * s + z * c];
-      const near = map.boxes.filter((b) => gap(at, b) < reach);
-      const shell = near.filter((b) => b.kind === "wall" || (b.slot && SHELL.test(b.slot)));
-      return { at, reach, color, shell, rest: near.filter((b) => !shell.includes(b)) };
-    }),
-  );
+      return { at, reach, color };
+    });
+  const seen = <G extends { at: Vec3; reach: number }>(g: G) => {
+    const near = map.boxes.filter((b) => gap(g.at, b) < g.reach);
+    const shell = near.filter((b) => b.kind === "wall" || (b.slot && SHELL.test(b.slot)));
+    return { ...g, shell, rest: near.filter((b) => !shell.includes(b)) };
+  };
+  const glows = [...placed.flatMap(toWorld), ...(evening ? lampsOf(map.rooms) : [])].map(seen);
+  // Lamps hang above the furniture; its shadows are the key light's.
+  if (evening) for (const g of glows) g.rest = [];
+  const fires = evening ? map.placements.filter((p) => FIRES.has(p.asset)).flatMap(toWorld).map(seen) : [];
+  const walls = map.boxes.filter((b) => b.kind === "wall" || (b.slot && SHELL.test(b.slot)));
+  const doors = new Map(open.map((o) => {
+    const [u, v] = [0, 1, 2].filter((k) => k !== o.axis) as [number, number];
+    const middle = o.min.map((a, k) => (a + o.max[k]!) / 2) as Vec3;
+    middle[o.axis] = o.plane;
+    const near = map.boxes.filter((b) => b.kind !== "floor" && !walls.includes(b) && gap(middle, b) < SPILL);
+    return [o, { size: Math.min(1, ((o.max[u]! - o.min[u]!) * (o.max[v]! - o.min[v]!)) / DOOR), middle, near }];
+  }));
   const put = (to: Uint8Array, i: number, c: readonly number[]) => c.forEach((v, k) => (to[i + k] = Math.min(255, Math.round(v * ONE))));
   let i = 0;
   for (let z = 0; z < nz; z++)
@@ -126,15 +180,15 @@ function* lightSteps(map: LitMap): Generator<undefined, LightGrid> {
         // In a floor or beside the house: as the nearest room. Of two that overlap, the later one, as on the plan.
         const room = map.rooms.reduce<[MapRoom | null, number]>((best, r) => (gap(p, r) <= best[1] ? [r, gap(p, r)] : best), [null, Infinity])[0]!;
         let share = 1;
-        const s = [...ROOM_LIGHT[room.id].soft];
-        const d = [...ROOM_LIGHT[room.id].direct];
+        const s = [...softOf(room.id)];
+        const d = [...directOf(room.id)];
         for (const { to, o } of ways.get(room.id)!) {
           const near = 1 - gap(p, o) / BLEND;
           if (near <= 0) continue;
           const w = near * near * (3 - 2 * near);
           share += w;
-          ROOM_LIGHT[to].soft.forEach((v, k) => (s[k]! += v * w));
-          ROOM_LIGHT[to].direct.forEach((v, k) => (d[k]! += v * w));
+          softOf(to).forEach((v, k) => (s[k]! += v * w));
+          directOf(to).forEach((v, k) => (d[k]! += v * w));
         }
         for (let k = 0; k < 3; k++) {
           s[k]! /= share;
@@ -147,7 +201,31 @@ function* lightSteps(map: LitMap): Generator<undefined, LightGrid> {
         }
         put(soft, i, s);
         put(direct, i, d);
+        if (!numbers) continue;
+        const home = number.get(room.id)!;
+        const sums = new Map<RoomId, number>();
+        for (const { to, o } of ways.get(room.id)!) {
+          const door = doors.get(o)!;
+          let k = through(p, o, o.axis, SPILL);
+          if (k > 0.04 && blocked(p, door.middle, door.near)) k *= 0.45;
+          // Right in a hole its light is all there is.
+          sums.set(to, Math.min(1, (sums.get(to) ?? 0) + k * Math.max(door.size, 1 - gap(p, o) / 0.4)));
+        }
+        for (const [to, share] of sums) {
+          if (share < 0.008) continue;
+          spill.cells.push(i / 4);
+          spill.rooms.push(number.get(to)!);
+          spill.shares.push(Math.round(share * 255));
+        }
+        let dusk = DUSK_EVERYWHERE[room.id] ?? 0;
+        for (const w of windows[home]!) dusk = Math.max(dusk, through(p, w, 2, DUSK));
+        for (const g of fires) {
+          const far = gap(p, { min: g.at, max: g.at }) / g.reach;
+          if (far < 1 && !blocked(p, g.at, g.shell)) dusk = Math.max(dusk, Math.min(1, 1.6 * (1 - far) ** 2 * (blocked(p, g.at, g.rest) ? 0.2 : 1)));
+        }
+        numbers[i / 4] = home;
+        direct[i + 3] = Math.round(dusk * 255);
       }
     }
-  return { size, min: [...min] as Vec3, cell: CELL, soft, direct };
+  return { size, min: [...min] as Vec3, cell: CELL, soft, direct, rooms: numbers, spill: numbers && { cells: Uint32Array.from(spill.cells), rooms: Uint8Array.from(spill.rooms), shares: Uint8Array.from(spill.shares) } };
 }

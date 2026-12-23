@@ -311,7 +311,7 @@ def landing(low):
         with wall(m, "s", x, y, 0.004, 0, SOUTH):
             oval(m, p[page], d, d, tint, 0.018, 0.022)
             m.box("brass", (0, d / 2 + 0.006, 0.012), (0.016, 0.026, 0.014), 0.003, 1)
-    for page, side, face, x, y, w, h, tint in (("flower0", "s", SOUTH, 10.15, 1.62, 0.36, 0.46, DARK), ("flower1", "n", NORTH, 4.75, 1.62, 0.44, 0.56, DARK), ("house", "w", WEST, 3.20, 1.62, 0.86, 0.66, WOOD)):
+    for page, side, face, x, y, w, h, tint in (("flower0", "s", SOUTH, 10.15, 1.62, 0.36, 0.46, DARK), ("flower1", "n", NORTH, 4.75, 1.62, 0.44, 0.56, DARK), ("house", "w", WEST, 3.70, 1.62, 0.38, 0.30, WOOD)):
         with wall(m, side, x, y, 0.004, 0, face):
             frame(m, p[page], w, h, tint, 0.04)
     # Washing under the ceiling.

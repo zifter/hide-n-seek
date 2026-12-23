@@ -13,6 +13,7 @@ import { DISGUISE } from "../../shared/constants";
 import { propSources, tailEdge, wobbleAt, type PropState } from "../../shared/disguise";
 import type { Vec3 } from "../../shared/geom";
 import type { MapDef } from "../../shared/maps/types";
+import { fadesInDark } from "./ambient-shade";
 import { fetchAsset, wireLods, type Manifest } from "./assets";
 import { LoadAssetContainerAsync } from "./gltf";
 import type { Avatar } from "./avatar";
@@ -133,6 +134,7 @@ export function createPropModels(scene: Scene, map: MapDef, manifest: Manifest, 
     });
     const mesh = CreateTube("disguise-tail", { path, radiusFunction: (i) => 0.012 * (1 - (i / 8) * 0.72), tessellation: 8, cap: 3 }, scene);
     mesh.material = tailMat ??= matte(scene, "disguise-tail", TAIL, 0.7);
+    fadesInDark(tailMat);
     mesh.receiveShadows = true;
     mesh.isPickable = false;
     mesh.rotation.y = prop.tail;
@@ -184,6 +186,7 @@ export function createPropModels(scene: Scene, map: MapDef, manifest: Manifest, 
             // A copy of a shared material in the room is frozen like it.
             m.unfreeze();
             m.albedoColor = m.albedoColor.multiply(TINT);
+            fadesInDark(m);
           }
           wireLods(meshes, manifest.assets[source.placement.asset]?.lodDistance ?? 6);
           attachToSlot(scene, { slot: "disguise", pos: [0, 0, 0], yaw: source.placement.yaw }, copy.rootNodes[0] as AbstractMesh).parent = tilt;
@@ -193,6 +196,7 @@ export function createPropModels(scene: Scene, map: MapDef, manifest: Manifest, 
           if (box) {
             const mat = matte(scene, "disguise-box", Color3.FromHexString(`#${source.placement.color.toString(16).padStart(6, "0")}`).toLinearSpace().multiply(TINT));
             own.push(mat);
+            fadesInDark(mat);
             box.material = mat;
             box.receiveShadows = true;
             box.isPickable = false;

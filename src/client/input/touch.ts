@@ -66,6 +66,7 @@ export class TouchInput implements InputSource {
   private action = false;
   private mask = false;
   private take = false;
+  private use = false;
   /** What presses of the turn buttons asked for, rad, and when the last one began, ms. */
   private turnBy = 0;
   private turnAt = 0;
@@ -174,7 +175,7 @@ export class TouchInput implements InputSource {
     if (act === "jump") this.jump = true;
     if (act === "net") this.action = true;
     if (act === "transform") this.mask = true;
-    if (act === "cheese") this.take = true;
+    if (act === "cheese") this.take = this.use = true;
     if (TURNS.has(act)) {
       this.turnBy += act === "turnRight" ? DISGUISE.turnNotch : -DISGUISE.turnNotch;
       this.turnAt = performance.now();
@@ -313,7 +314,7 @@ export class TouchInput implements InputSource {
     const s = emptyInput();
     if (!this.playable) {
       this.yaw = this.pitch = 0;
-      this.jump = this.action = this.mask = this.take = false;
+      this.jump = this.action = this.mask = this.take = this.use = false;
       this.turnBy = 0;
       return s;
     }
@@ -329,6 +330,7 @@ export class TouchInput implements InputSource {
     s.up = held.has("up");
     s.down = held.has("down");
     s.take = this.take || held.has("cheese");
+    s.use = this.use;
     s.turnBy = this.turnBy;
     if (performance.now() - this.turnAt >= TURN_HOLD_MS) s.turn = (held.has("turnRight") ? 1 : 0) - (held.has("turnLeft") ? 1 : 0);
     s.lookYaw = this.yaw;
@@ -337,7 +339,7 @@ export class TouchInput implements InputSource {
     s.action = this.action;
     s.mask = this.mask;
     this.yaw = this.pitch = 0;
-    this.jump = this.action = this.mask = this.take = false;
+    this.jump = this.action = this.mask = this.take = this.use = false;
     this.turnBy = 0;
     return s;
   }
@@ -348,7 +350,7 @@ export class TouchInput implements InputSource {
   }
 
   dropPresses(): void {
-    this.jump = this.action = this.mask = this.take = false;
+    this.jump = this.action = this.mask = this.take = this.use = false;
     this.turnBy = 0;
   }
 
@@ -357,7 +359,7 @@ export class TouchInput implements InputSource {
     this.held.clear();
     this.clickHold = null;
     this.yaw = this.pitch = 0;
-    this.jump = this.action = this.mask = this.take = false;
+    this.jump = this.action = this.mask = this.take = this.use = false;
     this.turnBy = 0;
     for (const b of this.buttons.values()) b.classList.remove("pressed");
     this.releaseJoy();

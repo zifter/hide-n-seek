@@ -10,9 +10,11 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { CreateCylinder } from "@babylonjs/core/Meshes/Builders/cylinderBuilder";
 import { CreateRibbon } from "@babylonjs/core/Meshes/Builders/ribbonBuilder";
 import { CreateTorus } from "@babylonjs/core/Meshes/Builders/torusBuilder";
+import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Scene } from "@babylonjs/core/scene";
 import { NET } from "../../shared/constants";
+import { lanternMesh } from "./lamp-mesh";
 import { matte } from "./materials";
 
 /** Rendering group of first-person view models. */
@@ -24,6 +26,8 @@ export interface FirstPersonNet {
   hit(): void;
   update(dt: number): void;
   setVisible(on: boolean): void;
+  /** Hangs the lantern of an evening round on the net. */
+  setLantern(on: boolean): void;
   dispose(): void;
 }
 
@@ -127,6 +131,7 @@ export function createFirstPersonNet(scene: Scene, camera: Camera): FirstPersonN
   net.scaling.setAll(0.8);
   let t = -1;
   let hold = HOLD;
+  let lantern: Mesh | null = null;
   const place = (k: number, shake = 0) => {
     net.position.set(0.34 - 0.06 * k, -0.74 + 0.22 * k, 0.72 - 0.17 * k);
     // The wrist turns the opening down on the way: the bag comes over the mouse.
@@ -155,6 +160,17 @@ export function createFirstPersonNet(scene: Scene, camera: Camera): FirstPersonN
     },
     setVisible(on) {
       net.setEnabled(on);
+    },
+    setLantern(on) {
+      if (on && !lantern) {
+        lantern = lanternMesh(scene);
+        lantern.parent = grip;
+        // Under the collar of the hoop, on the side of the view.
+        lantern.position.set(-0.035, 0.66, -0.03);
+        lantern.scaling.setAll(1.15);
+        lantern.renderingGroupId = VIEW_MODEL_GROUP;
+      }
+      lantern?.setEnabled(on);
     },
     dispose() {
       net.dispose(false, true);

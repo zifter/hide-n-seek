@@ -176,6 +176,14 @@
       "file": "furniture/mouse-home.glb",
       "lodDistance": 6
     },
+    "house/light-cord": {
+      "file": "furniture/light-cord.glb",
+      "lodDistance": 6
+    },
+    "house/fuse-box": {
+      "file": "furniture/fuse-box.glb",
+      "lodDistance": 6
+    },
     "house/gate-locked": {
       "file": "furniture/gate-locked.glb",
       "lodDistance": 6
