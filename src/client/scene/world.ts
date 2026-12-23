@@ -1,19 +1,25 @@
 // The drawn world of one map: lights and shadows, the map's art or placeholders, and the quality
 // setting (rebuild-on-babylon 3.2, 3.3).
+import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import type { MapDef } from "../../shared/maps/types";
-import { createAmbientShade, mapLight, NO_LIGHT, type MapLight } from "./ambient-shade";
+import { type AmbientShade, createAmbientShade, mapLight, NO_LIGHT, type MapLight } from "./ambient-shade";
 import { createCheeseModels, type CheeseModels } from "./cheese";
 import { createPropModels, type PropModels } from "./disguise";
 import type { RoomFiles } from "./downloads";
 import { createDust } from "./dust";
+import { lampMesh } from "./lamp-mesh";
 import { createLighting, readEnvironment, type Lighting } from "./lights";
 import { createMapView, type MapView } from "./map-view";
 import { createTextureFiltering, refreezeMaterials } from "./materials";
 import type { Motion } from "./moving";
 import { LOOP_S } from "./moves";
 import type { Quality } from "./quality";
+import { ALL_LIT, createRoomLamps, type Darkness } from "./room-lamps";
 import { SharedMaterials } from "./shared-materials";
 import type { Stage } from "./stage";
+
+/** By day the sun comes in; in the evening the lamps are on and can be put out (OpenSpec lights-out). */
+export type DayTime = "day" | "evening";
 
 export interface World {
   /** The map on screen. */
@@ -24,9 +30,13 @@ export interface World {
   props: PropModels;
   cheese: CheeseModels;
   /** Gets the next map ready out of sight; resolves when it can be shown as it should look. */
-  load(map: MapDef): Promise<void>;
+  load(map: MapDef, light?: DayTime): Promise<void>;
   /** Draws another map from now on, also one that is not all loaded yet. */
-  show(map: MapDef): void;
+  show(map: MapDef, light?: DayTime): void;
+  /** Which rooms of an evening are dark, and for whose eyes. */
+  setDark(dark: Darkness): void;
+  /** How lit the cat's lantern is, 0 to 1. */
+  readonly lantern: number;
   setQuality(q: Quality, scale?: number): void;
   /** No moving decoration, for players who reduce motion. */
   setCalm(on: boolean): void;
@@ -36,7 +46,8 @@ export interface World {
 export async function createWorld(stage: Stage, map: MapDef, quality: Quality, files: RoomFiles): Promise<World> {
   const downloads = Promise.all([files.manifest, files.environment.then((file) => readEnvironment(stage.scene, file))]);
   // Computed while the downloads run, and before any material is made.
-  const shade = createAmbientShade(stage.scene, map);
+  const lamps = createRoomLamps(stage.scene, map, (colors, lantern) => shade.setGuests(colors, lantern));
+  const shade: AmbientShade = createAmbientShade(stage.scene, map, lamps.texture);
   const [manifest, environment] = await downloads;
   const lighting = createLighting(stage.scene, map, quality, environment);
   const filtering = createTextureFiltering(stage.scene, quality);
@@ -44,9 +55,13 @@ export async function createWorld(stage: Stage, map: MapDef, quality: Quality, f
   let dust = createDust(stage.scene, map, [x, y, z]);
   let level = quality;
   let calm = false;
+  let evening = false;
+  let dark = ALL_LIT;
+  let glass: Mesh | null = null;
   const motion: Motion = { time: 0, on: true, light: true };
   const updateMotion = () => {
-    dust.setOn(level !== "low" && !calm);
+    dust.setOn(level !== "low" && !calm && !evening);
+    motion.evening = evening;
     motion.on = !calm;
     motion.light = level !== "low";
   };
@@ -61,18 +76,20 @@ export async function createWorld(stage: Stage, map: MapDef, quality: Quality, f
     const { x, y, z } = stage.camera.position;
     view.look([x, y, z], stage.scene.getTransformMatrix().m);
     lighting.look(y);
+    if (evening) lamps.update(dark, stage.engine.getDeltaTime() / 1000);
   });
   let shown = map;
   let disposed = false;
   /** The shade of the map on screen and of the next one; the light itself once it is ready. */
-  const shades = new Map<MapDef, { done: Promise<void>; light: MapLight | null }>();
-  const shadeOf = (m: MapDef) => {
-    for (const other of shades.keys()) if (other !== m && other !== shown) shades.delete(other);
-    let s = shades.get(m);
+  const shades = new Map<string, { map: MapDef; done: Promise<void>; light: MapLight | null }>();
+  const shadeOf = (m: MapDef, late: boolean) => {
+    for (const [key, { map: other }] of shades) if (other !== m && other !== shown) shades.delete(key);
+    const key = `${m.id} ${late}`;
+    let s = shades.get(key);
     if (!s) {
-      const made: { done: Promise<void>; light: MapLight | null } = { done: Promise.resolve(), light: null };
-      made.done = mapLight(m).then((light) => void (made.light = light));
-      shades.set(m, (s = made));
+      const made: { map: MapDef; done: Promise<void>; light: MapLight | null } = { map: m, done: Promise.resolve(), light: null };
+      made.done = mapLight(m, late).then((light) => void (made.light = light));
+      shades.set(key, (s = made));
     }
     return s;
   };
@@ -80,25 +97,39 @@ export async function createWorld(stage: Stage, map: MapDef, quality: Quality, f
     get map() {
       return shown;
     },
-    async load(m) {
-      await Promise.all([view.load(m), props.preload(m), cheese.preload(), m === shown ? null : shadeOf(m).done]);
+    async load(m, light = "day") {
+      await Promise.all([view.load(m), props.preload(m), cheese.preload(), m === shown && (light === "evening") === evening ? null : shadeOf(m, light === "evening").done]);
     },
-    show(m) {
-      if (m === shown) return;
+    get lantern() {
+      return evening ? lamps.lantern : 0;
+    },
+    setDark(next) {
+      dark = next;
+    },
+    show(m, light = "day") {
+      if (m === shown && (light === "evening") === evening) return;
       shown = m;
+      evening = light === "evening";
+      dark = ALL_LIT;
+      lamps.setMap(m);
+      glass?.dispose(false, true);
+      glass = evening ? lampMesh(stage.scene, m.rooms) : null;
+
       view.show(m);
       props.setMap(m);
-      lighting.setMap(m);
+      lighting.setMap(m, evening);
       dust.dispose();
       dust = createDust(stage.scene, m, [x, y, z]);
       updateMotion();
-      const next = shadeOf(m);
+      const next = shadeOf(m, evening);
       shade.setLight(next.light ?? NO_LIGHT);
+      lamps.refresh();
       refreezeMaterials(stage.scene);
       if (next.light) return;
       void next.done.then(() => {
-        if (disposed || shown !== m) return;
+        if (disposed || shades.get(`${shown.id} ${evening}`) !== next) return;
         shade.setLight(next.light!);
+        lamps.refresh();
         refreezeMaterials(stage.scene);
       });
     },
@@ -126,6 +157,8 @@ export async function createWorld(stage: Stage, map: MapDef, quality: Quality, f
       filtering.dispose();
       lighting.dispose();
       shade.dispose();
+      glass?.dispose(false, true);
+      lamps.dispose();
     },
   };
 }

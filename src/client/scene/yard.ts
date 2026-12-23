@@ -72,7 +72,7 @@ export function yardFor(scene: Scene, asset: string): Promise<Texture | null> | 
 }
 
 const KIND = "glass";
-const HOURS = { day: 0, late: 1, night: 2 } as const;
+const HOURS = { day: 0, late: 1, night: 2, dusk: 3 } as const;
 
 class YardPlugin extends MaterialPluginBase {
   constructor(
@@ -101,9 +101,10 @@ class YardPlugin extends MaterialPluginBase {
     return { externalUniforms: ["yardNow"] };
   }
   override hardBindForSubMesh(_ubo: UniformBuffer, _scene: Scene, _engine: AbstractEngine, subMesh: SubMesh): void {
-    const { time, on } = this.motion;
+    const { time, on, evening } = this.motion;
+    const hour = evening && this.hour !== "night" ? "dusk" : this.hour;
     // Clouds stand somewhere even when they stand still.
-    subMesh.effect?.setFloat4("yardNow", on ? time / LOOP_S : 0, on ? 1 : 0, HOURS[this.hour], 0);
+    subMesh.effect?.setFloat4("yardNow", on ? time / LOOP_S : 0, on ? 1 : 0, HOURS[hour], 0);
     subMesh.effect?.setTexture("yardPicture", this.picture);
   }
   override getCustomCode(shaderType: string): Record<string, string> | null {
@@ -159,8 +160,9 @@ vec3 yardSky(vec3 ray, float hour) {
   float k = pow(min(up * 1.3, 1.0), 0.6);
   vec3 sky = hour < 0.5 ? mix(vec3(0.66, 0.85, 0.93), vec3(0.20, 0.50, 0.86), k)
     : hour < 1.5 ? mix(vec3(1.0, 0.66, 0.36), vec3(0.42, 0.58, 0.78), k)
-    : mix(vec3(0.085, 0.13, 0.30), vec3(0.018, 0.034, 0.115), k);
-  if (hour > 1.5) {
+    : hour < 2.5 ? mix(vec3(0.085, 0.13, 0.30), vec3(0.018, 0.034, 0.115), k)
+    : mix(mix(vec3(0.95, 0.42, 0.22), vec3(0.42, 0.25, 0.42), smoothstep(0.0, 0.30, up)), vec3(0.07, 0.11, 0.33), smoothstep(0.12, 0.75, up));
+  if (hour > 1.5 && hour < 2.5) {
     vec2 cell = vec2(atan(ray.x, ray.z) * 22.0, up * 26.0);
     vec2 id = floor(cell);
     float star = yardHash(id);
@@ -177,7 +179,8 @@ vec3 yardSky(vec3 ray, float hour) {
   float lit = smoothstep(0.50, 0.74, n);
   vec3 cloud = hour < 0.5 ? mix(vec3(0.97, 0.98, 1.0), vec3(0.86, 0.91, 0.97), lit)
     : hour < 1.5 ? mix(vec3(1.0, 0.80, 0.58), vec3(0.86, 0.60, 0.50), lit)
-    : mix(vec3(0.13, 0.18, 0.36), vec3(0.08, 0.115, 0.25), lit);
+    : hour < 2.5 ? mix(vec3(0.13, 0.18, 0.36), vec3(0.08, 0.115, 0.25), lit)
+    : mix(vec3(0.85, 0.42, 0.34), vec3(0.32, 0.22, 0.38), lit);
   return mix(sky, cloud, body * (hour < 1.5 ? 0.92 : 0.7) * smoothstep(0.0, 0.12, ray.y + 0.02));
 }
 vec3 yardThrough(vec3 eye, vec3 ray, float px) {
@@ -188,14 +191,14 @@ vec3 yardThrough(vec3 eye, vec3 ray, float px) {
   float pane = smoothstep(1.2, 1.5, town.b / max(max(town.r, town.g), 0.01)) * town.a;
   float haze = hour < 0.5 ? 0.16 : 0.22;
   vec3 far = mix(town.rgb, hour < 0.5 ? vec3(0.66, 0.85, 0.93) : vec3(1.0, 0.66, 0.36), haze);
-  if (hour > 1.5) far = town.rgb * vec3(0.10, 0.145, 0.30);
+  if (hour > 1.5) far = town.rgb * (hour < 2.5 ? vec3(0.10, 0.145, 0.30) : vec3(0.17, 0.15, 0.30));
   c = mix(c, far, town.a);
   if (hour > 1.5) {
     vec2 at = eye.xz + ray.xz * yardReach(eye.xz - YARD_AT, ray.xz, YARD_FAR) - YARD_AT;
     float who = yardHash(floor(vec2(atan(at.x, at.y) * 18.0, (eye.y + ray.y * 50.0) * 0.4)));
     c = mix(c, vec3(1.0, 0.62, 0.20), pane * step(0.12, who));
   }
-  vec3 light = hour < 0.5 ? vec3(1.0) : hour < 1.5 ? vec3(1.05, 0.84, 0.62) : vec3(0.10, 0.15, 0.28);
+  vec3 light = hour < 0.5 ? vec3(1.0) : hour < 1.5 ? vec3(1.05, 0.84, 0.62) : hour < 2.5 ? vec3(0.10, 0.15, 0.28) : vec3(0.10, 0.105, 0.20);
   // The lawn, as far as the fence.
   if (ray.y < 0.0) {
     vec3 on = eye - ray * eye.y / ray.y;

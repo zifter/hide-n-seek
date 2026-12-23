@@ -15,6 +15,7 @@ import type { Scene } from "@babylonjs/core/scene";
 import { BODY, MOVE } from "../../shared/constants";
 import type { Vec3 } from "../../shared/geom";
 import { instantiateCharacter, loadCharacter, locomotion, type CharacterInstance } from "./characters";
+import { lanternMesh } from "./lamp-mesh";
 import type { Lighting } from "./lights";
 import { matte } from "./materials";
 
@@ -41,8 +42,13 @@ export interface Avatar {
   change(toObject: boolean): boolean;
   /** Holds a piece of cheese over its head (mouse only). */
   setCarrying(on: boolean): void;
+  /** Hangs the lantern of an evening round on the net (cat only). */
+  setLantern(on: boolean): void;
   dispose(): void;
 }
+
+/** Where the lantern hangs, in the frame of the paw that holds the net. */
+const LANTERN_AT: Vec3 = [0.165, 0.43, -0.09];
 
 const GINGER = new Color3(0.89, 0.49, 0.17);
 const MOUSE_GREY = new Color3(0.62, 0.6, 0.58);
@@ -164,6 +170,20 @@ export function createAvatar(scene: Scene, kind: AvatarKind, color: number, ligh
   let size = 1;
   let opacity = 1;
   let casting = true;
+  let lit = false;
+  let lantern: Mesh | null = null;
+  /** On the model's grip, once it is there; it goes with the model. */
+  const hang = () => {
+    const grip = model?.entries.rootNodes.flatMap((r) => (r as TransformNode).getChildTransformNodes(false)).find((n) => /(^| )grip$/.test(n.name));
+    if (!grip) return;
+    if (lit && !lantern) {
+      lantern = lanternMesh(scene);
+      lantern.parent = grip;
+      lantern.position.set(...LANTERN_AT);
+      lantern.scaling.setAll(1.6);
+    }
+    lantern?.setEnabled(lit);
+  };
   const opacityNow = () => (ghost ? 0.35 : 1) * opacity;
   /** Applies the ghost look and the disguise to the meshes there are now. */
   const refresh = () => {
@@ -207,6 +227,7 @@ export function createAvatar(scene: Scene, kind: AvatarKind, color: number, ligh
       }
       pendingSwingAt = null;
       refresh();
+      hang();
     });
   }
   const avatar: Avatar = {
@@ -267,6 +288,11 @@ export function createAvatar(scene: Scene, kind: AvatarKind, color: number, ligh
     },
     setCarrying(on) {
       carrying = on;
+    },
+    setLantern(on) {
+      if (kind !== "cat" || on === lit) return;
+      lit = on;
+      hang();
     },
     dispose() {
       disposed = true;
