@@ -119,7 +119,7 @@ def four_poster(low):
     with m.at((0, 2.1, 0), pitch=PI / 2):
         flat(m, "paint", -1, 1, -1.1, 1.1, 0, 1, INK)
         r = np.random.default_rng(12)
-        for i in range(8 if low else 12):
+        for i in range(8 if low else 9):
             x, y = r.uniform(-0.82, 0.82), r.uniform(-0.95, 0.95)
             if math.hypot(x - 0.3, y + 0.35) > 0.27:
                 star(m, "brass", x, y, r.uniform(0.018, 0.04), 0.0008)

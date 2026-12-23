@@ -15,6 +15,7 @@ import kit  # noqa: E402
 from joinery import flat, knob, mould, panelled, slab  # noqa: E402
 
 PI, TAU = math.pi, 2 * math.pi
+CORAL, CREAM = 0xE08068, 0xF7EEDC
 WHITE, ICE, PALE, SEA, OAK = 0xF2F5F4, 0xBFD6E0, 0xDCE8EC, 0x7FA8BC, 0xB98F5E
 
 
@@ -59,6 +60,7 @@ def bath(low):
     loft(m, "enamel", [(0.012, 0.05), (0.03, 0.062), (0.034, 0.08), (0.032, 0.2), (0.026, 0.36), (0.02, 0.45), (0.012, 0.485)], X, Z, p, n, 0.4, ICE)
     loft(m, "enamel", [(0.012, 0.485), (0.004, 0.50), (0.0, 0.52), (0.004, 0.541), (0.016, 0.551), (0.04, 0.553), (0.062, 0.55), (0.074, 0.54)], X, Z, p, n, 1, WHITE)
     loft(m, "enamel", [(0.074, 0.54), (0.082, 0.50), (0.084, 0.32), (0.085, 0.16), (0.0865, 0.1305), (0.1, 0.124), (0.2, 0.121)], X, Z, 0.05, n, 0.8, WHITE, True)
+    loft(m, "enamel", [(0.0828, 0.392), (0.0832, 0.376)], X, Z, 0.05, n, 0.8, 0xA9BDBF, True)  # how high the water stood
     disc(m, "enamel", 0.121, X - 0.2, Z - 0.2, 0.05, n, 1, WHITE)
     m.lathe("brass", (0.55, 0.121, 0), [(0, 0.034), (0.003, 0.031), (0.003, 0.012), (0.0015, 0)], 20, 1)
     # Brass claws in relief and a band of drops.
@@ -151,7 +153,8 @@ def towel_rack(low):
     n = 14 if low else 56
     x = np.linspace(-0.556, 0.556, n + 1)  # into the posts
     fold = lambda x, y: (0.004 * np.sin(x * 21 + 1.2) + 0.0025 * np.sin(x * 47 + y * 3)) * np.clip((1.76 - y) / 0.5, 0, 1)
-    bands = [(0.45, 0.50, PALE), (0.50, 0.53, SEA), (0.53, 0.56, PALE), (0.56, 0.64, SEA), (0.64, 0.67, PALE), (0.67, 0.70, SEA), (0.70, 1.2, PALE), (1.2, 1.74, PALE)]
+    edges = np.linspace(0.45, 1.74, 14)
+    bands = [(a, b, (CORAL, CREAM)[i % 2]) for i, (a, b) in enumerate(zip(edges, edges[1:]))]
     for s in (-1, 1):
         for y0, y1, t in bands:
             X, Y = np.meshgrid(x, np.linspace(y0, y1, 2))
@@ -160,9 +163,9 @@ def towel_rack(low):
     b = np.linspace(0, PI, 4 if low else 8)
     Y, X = np.meshgrid(b, x[[0, -1]])
     f = fold(X, 1.74)
-    m.grid("linen", np.stack([X, 1.74 + 0.011 * np.sin(Y), 0.011 * np.cos(Y) + f], -1), np.stack([0 * X, np.sin(Y), np.cos(Y)], -1), None, PALE)
+    m.grid("linen", np.stack([X, 1.74 + 0.011 * np.sin(Y), 0.011 * np.cos(Y) + f], -1), np.stack([0 * X, np.sin(Y), np.cos(Y)], -1), None, CORAL)
     X, S = np.meshgrid(x, [-1, 1])
-    m.grid("linen", np.stack([X, 0 * X + 0.45, S * 0.011 + fold(X, 0.45)], -1), (0, -1, 0), None, PALE)
+    m.grid("linen", np.stack([X, 0 * X + 0.45, S * 0.011 + fold(X, 0.45)], -1), (0, -1, 0), None, CORAL)
     return m
 
 

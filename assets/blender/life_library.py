@@ -17,7 +17,7 @@ import kit  # noqa: E402
 from kit import Mesh  # noqa: E402
 from library import ISLAND, LANDS, coast, lands  # noqa: E402
 from life import CREAM, DARK, PI, TAU, WOOD, export, flat_page, frame, lying, oval, picture, roll, wall  # noqa: E402
-from prints import Sheet, crayon, curve, portrait, shade  # noqa: E402
+from prints import Sheet, crayon, curve, portrait, shade, whale  # noqa: E402
 
 RED, TEAL, NAVY, MUSTARD, GREEN, PAPER = 0xC8402C, 0x2F8580, 0x2F4468, 0xE0A13A, 0x3E6B4C, 0xF0E2BE
 WEST, NORTH, SOUTH, EAST = 0.05, 2.80, 0.05, 6.95
@@ -78,15 +78,6 @@ def world(p):
         p.rect(a, b, c, d, 0xEAD9AE)
     for a, b, c, d in ((9, 9, w - 9, 9), (9, h - 9, w - 9, h - 9), (9, 9, 9, h - 9), (w - 9, 9, w - 9, h - 9)):
         p.line([(a, b), (c, d)], 1.6, 0x7A3E22, 1, False)
-
-
-def whale(p, x, y, s, colour):
-    p.blob([(x - 2.2 * s, y + 0.1 * s), (x - 1.2 * s, y + 0.75 * s), (x + 0.4 * s, y + 0.8 * s), (x + 1.7 * s, y + 0.3 * s), (x + 2.5 * s, y + 0.9 * s), (x + 2.3 * s, y + 0.2 * s), (x + 1.4 * s, y - 0.35 * s), (x - 0.4 * s, y - 0.65 * s), (x - 1.8 * s, y - 0.5 * s)], colour)
-    p.poly([(x + 2.2 * s, y + 0.5 * s), (x + 3.1 * s, y + 1.3 * s), (x + 2.5 * s, y + 0.75 * s), (x + 2.2 * s, y + 1.5 * s)], colour)
-    p.blob([(x - 2.0 * s, y - 0.25 * s), (x - 0.8 * s, y - 0.12 * s), (x + 0.6 * s, y - 0.28 * s), (x - 0.4 * s, y - 0.62 * s), (x - 1.7 * s, y - 0.48 * s)], 0xE6E2D2)
-    p.disc(x - 1.35 * s, y + 0.12 * s, 0.09 * s, None, 0x1C1C22)
-    for k in (-0.25, 0.05, 0.35):
-        p.line([(x - 0.9 * s, y + 0.85 * s), (x - (0.9 - k) * s, y + 1.35 * s), (x - (0.9 - 2.4 * k) * s, y + 1.45 * s)], 0.10 * s, 0xE8F4F2)
 
 
 def pages():

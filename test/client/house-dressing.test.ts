@@ -17,6 +17,7 @@ const manifest = JSON.parse(readFileSync("public/assets/manifest.json", "utf8"))
 
 /** Boxes in the room's own frame (from its corner, metres) where something may be against the rules, and why that is harmless. */
 const ALLOWED: Partial<Record<RoomId, { min: Vec3; max: Vec3; why: string }[]>> = {
+  bathroom: [{ min: [1.95, 2.05, 2.3], max: [4.05, 2.62, 3.5], why: "the shower over the tub, where a mouse on the rim reaches 1.6 m" }],
   bedroom: [
     { min: [0.45, 0.3, 0.77], max: [1.6, 1.55, 0.9], why: "a gown over the screen, 3 cm thick on its solid leaf" },
     { min: [0.64, 0.5, 3.1], max: [0.69, 1.31, 3.35], why: "a scarf shut in the wardrobe's door, 2 cm thick" },

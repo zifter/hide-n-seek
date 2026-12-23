@@ -13,11 +13,11 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import Mesh  # noqa: E402
-from life import CREAM, DARK, GLOW, PI, TAU, beads, cloth, cutout, export, frame, line, lit, oval, picture, wall  # noqa: E402
+from life import CREAM, DARK, GLOW, PI, TAU, beads, cutout, export, frame, line, lit, oval, picture, wall  # noqa: E402
 from prints import Sheet, curve  # noqa: E402
 
 CORAL, GOLD, NAVY, VIOLET, SKY, WHITE, WARM = 0xD9583F, 0xD9A23E, 0x22365A, 0x8B6BB1, 0x7FB4D6, 0xF7F2E6, 0xF0DDB4
-SOUTH, NORTH, WEST, EAST = 0.05, 5.95, 0.05, 6.95
+SOUTH, NORTH, WEST, EAST = 0.0, 5.95, 0.05, 6.95
 
 sheet = Sheet(1024, 256, 0xD9A23E)
 
@@ -169,10 +169,10 @@ def bedroom(low):
     for x in (2.52,):
         with wall(m, "s", x, 1.30, 0.010, 0, SOUTH):
             m.lathe("brass", (0, 0, 0), [(0, 0.05), (0.008, 0.05), (0.014, 0.03), (0.016, 0)], 14, 2)
-            m.tube("brass", [(0, 0, 0.01), (0, -0.05, 0.05), (0, -0.03, 0.085), (0, 0.02, 0.088)], 0.008, 7, (1, 0, 0))
-            m.lathe("brass", (0, 0.02, 0.088), [(0, 0.008), (0.006, 0.034), (0.010, 0.030), (0.010, 0)], 12, 1)
-            m.lathe("linen", (0, 0.03, 0.088), [(0, 0.016), (0.10, 0.015), (0.104, 0.010), (0.104, 0)], 9, 1, WHITE)
-            lit(m, (0, 0.134, 0.088), [(0, 0.002), (0.012, 0.011), (0.026, 0.009), (0.046, 0.001)], GLOW[3], 8)
+            m.tube("brass", [(0, 0, 0.01), (0, -0.05, 0.035), (0, -0.03, 0.062), (0, 0.02, 0.066)], 0.008, 7, (1, 0, 0))
+            m.lathe("brass", (0, 0.02, 0.066), [(0, 0.008), (0.006, 0.032), (0.010, 0.028), (0.010, 0)], 12, 1)
+            m.lathe("linen", (0, 0.03, 0.066), [(0, 0.016), (0.10, 0.015), (0.104, 0.010), (0.104, 0)], 9, 1, WHITE)
+            lit(m, (0, 0.134, 0.066), [(0, 0.002), (0.012, 0.011), (0.026, 0.009), (0.046, 0.001)], GLOW[3], 8)
     # The dressing table: mirror, invitation, pearls, and what stands along the wall.
     with wall(m, "e", 2.62, 1.44, 0.008, 0, EAST):
         oval(m, p["mirror"], 0.76, 1.00, GOLD, 0.05, 0.04, "brass", 36)
@@ -195,7 +195,7 @@ def bedroom(low):
     with m.at((x + 0.046, 0.812, 2.77), roll=0.25):
         m.box("paint", (0, 0.047, 0), (0.012, 0.095, 0.17), 0.004, 2, 0x8C4036)
     q = np.linspace(0, 1, 10)
-    beads(m, np.stack([x - 0.02 - 0.035 * np.sin(q * PI), 0.812 + 0.006 * np.sin(q * 9) - 0.044 * (np.clip(q, 0.72, 1) - 0.72) / 0.28, 2.70 + 0.16 * q], -1), 0.007, 0xF2B8A6)
+    beads(m, np.stack([x - 0.02 - 0.022 * np.sin(q * PI), 0.812 + 0.006 * np.sin(q * 9) - 0.044 * (np.clip(q, 0.72, 1) - 0.72) / 0.28, 2.70 + 0.16 * q], -1), 0.007, 0xF2B8A6)
     # On the wardrobe: boxes for hats, and the hat.
     for z, rad, h, a_, b_ in ((3.05, 0.20, 0.20, CORAL, WARM), (3.52, 0.17, 0.16, 0x4F74B8, WHITE)):
         n = 8 if low else 16
@@ -218,7 +218,7 @@ def bedroom(low):
     # Confetti and streamers, thin as paint, from the door to the bed.
     way = curve([(2.1, 5.75), (1.75, 4.3), (1.9, 3.1), (2.5, 2.35), (2.75, 1.7)], 12)
     tints = (CORAL, WHITE, SKY, VIOLET, 0x86A874)
-    for i in range(26 if low else 150):
+    for i in range(16 if low else 150):
         c = way[r.integers(len(way))] + r.normal(0, 0.26, 2)
         if not (0.75 < c[0] < 2.92 and 0.95 < c[1] < 5.85):
             continue

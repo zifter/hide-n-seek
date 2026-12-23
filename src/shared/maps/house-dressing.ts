@@ -8,6 +8,8 @@ export const DRESSED: readonly RoomId[] = [
   "landing",
   "library",
   "bedroom",
+  "nursery",
+  "bathroom",
 ];
 
 /** Its origin is the room's corner with the smallest x and z, at floor height; the axes are the map's. */
