@@ -9,8 +9,10 @@ import { CreatePlane } from "@babylonjs/core/Meshes/Builders/planeBuilder";
 import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Scene } from "@babylonjs/core/scene";
+import { kindOf } from "../../shared/disguise";
 import type { Box, Vec3 } from "../../shared/geom";
 import type { MapBox, MapDef, Placement, RoomId } from "../../shared/maps/types";
+import { fadesInDark } from "./ambient-shade";
 import type { Manifest } from "./assets";
 import { mergedBoxes } from "./boxes";
 import { sunReach, type Lighting } from "./lights";
@@ -35,6 +37,8 @@ export interface MapView {
   show(map: MapDef): void;
   /** Draws only what is in the rooms seen from the eye, and the shadows that fall into them. */
   look(eye: Vec3, viewProjection: ArrayLike<number>): void;
+  /** The rooms seen at the last look; null on a map that does not say which rooms things are in. */
+  readonly rooms: ReadonlySet<RoomId> | null;
   setBoxesVisible(on: boolean): void;
   readonly boxesVisible: boolean;
   dispose(): void;
@@ -139,6 +143,7 @@ export function createMapView(scene: Scene, map: MapDef, lighting: Lighting, man
     const placeholder = mergedBoxes(scene, `ph-${p.slot}`, boxes);
     if (placeholder) {
       placeholder.material = matte(scene, `ph-${p.slot}`, colorOf(p.color));
+      if (kindOf(p)) fadesInDark(placeholder.material);
       placeholder.receiveShadows = true;
       placeholder.setEnabled(false);
       freeze(placeholder);
@@ -368,6 +373,9 @@ export function createMapView(scene: Scene, map: MapDef, lighting: Lighting, man
       if (before && view.rooms.size === before.size && [...view.rooms].every((r) => before.has(r))) return;
       seen = view.rooms;
       cast();
+    },
+    get rooms() {
+      return seen;
     },
     get boxesVisible() {
       return !!debug?.isEnabled();

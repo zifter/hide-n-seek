@@ -27,6 +27,8 @@ const SOFT: Record<string, { by: number; from: number; to: number; post?: true; 
   "house/planting-table-short": { by: 0.16, from: 0.81, to: 2 },
 };
 const TOL = 0.011;
+/** How far the lever of the fuse box turns from on to off, about z. */
+const LEVER = -Math.PI;
 /** The front round a mouse hole: art without collision, tested on its own below. */
 const HOME = "house/mouse-home";
 /** Art without collision too: house-dressing.test.ts. */
@@ -79,6 +81,50 @@ describe("house art", () => {
       });
     }
   }
+
+  it("the light cord and the fuse box stay close to their wall, also while they move", async () => {
+    for (const [name, moving, still] of [["house/light-cord", "pull", "switch"], ["house/fuse-box", "lever", "box"]] as const) {
+      const scene = new Scene(new NullEngine());
+      const entry = manifest.assets[name]!;
+      const meshes = (await loadAsset(scene, entry, new Uint8Array(readFileSync(`public/assets/${entry.file}`))))!;
+      const slot = attachToSlot(scene, { slot: name, pos: [0, 0, 0], yaw: 0 }, meshes[0]!);
+      const part = (id: string) => [0, 1].map((lod) => meshes.find((m) => m.name === `${id}_LOD${lod}`)!);
+      expect(new Set(meshes.filter((m) => m.getTotalVertices()).map((m) => m.name)), name).toEqual(new Set([moving, still].flatMap((id) => [`${id}_LOD0`, `${id}_LOD1`])));
+      expect(new Set(meshes.flatMap((m) => m.material?.name ?? [])).size, name).toBe(1);
+      const check = (step: number) => {
+        for (const m of [...part(moving), ...part(still)]) {
+          const w = m.computeWorldMatrix(true);
+          const v = m.getVerticesData("position")!;
+          for (let k = 0; k < v.length; k += 3) {
+            const [x, y, z] = Vector3.TransformCoordinates(new Vector3(v[k], v[k + 1], v[k + 2]), w).asArray() as [number, number, number];
+            if (z < -0.005 || z > 0.12 || y < -0.001 || y > 2.6 || Math.abs(x) > 0.7) expect.fail(`${m.name} at ${step}: ${x}, ${y}, ${z}`);
+          }
+        }
+      };
+      const top = (m: (typeof meshes)[number]) => m.getBoundingInfo().boundingBox.centerWorld.y;
+      for (let step = 0; step <= 4; step++) {
+        for (const m of part(moving)) {
+          if (moving === "pull") m.position.y = -0.06 * (step / 4);
+          else {
+            m.rotationQuaternion = null;
+            m.rotation.z = LEVER * (step / 4);
+          }
+        }
+        check(step);
+        // Up is on, down is off, and in between it points away from the box.
+        if (moving === "lever") {
+          const [m] = part(moving);
+          const c = m!.getBoundingInfo().boundingBox.centerWorld;
+          const pivot = m!.getAbsolutePosition();
+          if (step === 0) expect(top(m!)).toBeGreaterThan(pivot.y + 0.05);
+          if (step === 2) expect(Math.abs(c.x)).toBeGreaterThan(Math.abs(pivot.x) + 0.05);
+          if (step === 4) expect(top(m!)).toBeLessThan(pivot.y - 0.05);
+        }
+      }
+      slot.dispose();
+      scene.dispose();
+    }
+  });
 
   it("the home of the mice hangs on a free wall at every hole and is in nobody's way", async () => {
     const scene = new Scene(new NullEngine());

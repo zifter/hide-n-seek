@@ -745,7 +745,10 @@ export class GameSession {
       this.myAvatar = createAvatar(this.ctx.stage.scene, "mouse", paletteOf(color), this.ctx.world.lighting, "me");
       this.myDisguise = this.disguiseOf(this.myAvatar);
     }
-    if (lr === "cat") this.fpNet = createFirstPersonNet(this.ctx.stage.scene, this.ctx.stage.camera);
+    if (lr === "cat") {
+      this.fpNet = createFirstPersonNet(this.ctx.stage.scene, this.ctx.stage.camera);
+      this.fpNet.setLantern(this.room!.light === "evening");
+    }
     this.forceUpload = true;
     this.lastRole = role;
   }
@@ -780,6 +783,7 @@ export class GameSession {
       const avatar = createAvatar(this.ctx.stage.scene, kind, paletteOf(p.color), this.ctx.world.lighting, `p-${id}`);
       r = { avatar, disguise: kind === "mouse" ? this.disguiseOf(avatar) : null, track: new Track(), kind, label: null, pendingSwing: null };
       r.avatar.setGhost(p.role === "ghost");
+      if (kind === "cat") avatar.setLantern(this.room!.light === "evening");
       this.remotes.set(id, r);
     }
     return r;
