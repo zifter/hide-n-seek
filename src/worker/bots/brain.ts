@@ -1,7 +1,7 @@
 // Bot brains (spec bot-players, rebuild-on-babylon D8). They decide from the anonymous percept only:
 // this module must not import the room engine, the room or the perception code (a test checks).
 // Movement follows the map's waypoint links with the same steering the map test walks.
-import { BODY, BOT_ECHO, BOT_ITEMS, BOT_LEVEL, BOT_TUNING, BOT_VIEW_HALF_DEG, BOT_VIEW_HALF_V_DEG, ECHO, ECONOMY, LIGHTS, MOVE, NET } from "../../shared/constants";
+import { BODY, BOT_ECHO, BOT_FINALE, BOT_ITEMS, BOT_LEVEL, BOT_TUNING, BOT_VIEW_HALF_DEG, BOT_VIEW_HALF_V_DEG, ECHO, ECONOMY, FINALE, LIGHTS, MOVE, NET } from "../../shared/constants";
 import { reachable } from "../../shared/cheese";
 import { yawTo, type Box, type Vec3 } from "../../shared/geom";
 import type { BodyTag, HidingSpot, LightSwitch, MapDef } from "../../shared/maps/types";
@@ -27,6 +27,9 @@ export function rng(seed: number): () => number {
 
 /** The level this bot plays at. */
 const levelOf = (p: Percept): BotLevel => p.level ?? BOT_LEVEL[p.difficulty];
+
+/** How fast the cat can go now: not every cat makes the most of the finale. */
+const pace = (p: Percept): number => MOVE.catSpeed * (p.finale ? 1 + (FINALE.catSpeed - 1) * BOT_FINALE[p.difficulty].hurry : 1);
 
 const STILL: Omit<Intent, "yaw"> = { vx: 0, vz: 0, jump: false, swing: false };
 
@@ -494,13 +497,13 @@ export class SeekerBrain implements Brain {
       known.inside ||= inside;
       const routes = routesFrom(this.map, "cat", start.id, notFirst(this.map, start.id, this.avoid));
       const way = (routes.dist.get(cord.near) ?? Infinity) + apart(start.pos, body.pos);
-      if (way > BOT_TUNING.lampWay || now + (way / (MOVE.catSpeed * levelOf(p).chaseSpeed)) * 1000 > d.until - BOT_TUNING.lampLeft) continue;
+      if (way > BOT_TUNING.lampWay || now + (way / (pace(p) * levelOf(p).chaseSpeed)) * 1000 > d.until - BOT_TUNING.lampLeft) continue;
       this.lamp = { cord, path: new PathFollower(this.map, "cat", routeTo(routes, cord.near)!, standAt(cord, "cat"), now) };
     }
     if (!this.lamp) return null;
     // What it was on its way to look at waits.
     this.path = this.goal = null;
-    const input = this.lamp.path.next(body, now, MOVE.catSpeed * levelOf(p).chaseSpeed);
+    const input = this.lamp.path.next(body, now, pace(p) * levelOf(p).chaseSpeed);
     const moving = Math.hypot(input.vx, input.vz) > 0.1;
     return { ...input, yaw: moving ? turnToward(yaw, Math.atan2(input.vx, input.vz), 0.2) : yaw, swing: false };
   }
@@ -555,7 +558,7 @@ export class SeekerBrain implements Brain {
       this.path = null;
       return { ...STILL, yaw: p.self.yaw };
     }
-    const speed = MOVE.catSpeed * lvl.chaseSpeed;
+    const speed = pace(p) * lvl.chaseSpeed;
     // Straight at the mouse when nothing is in the way, up to where the net reaches it with the mouse
     // still in view: closer, it would run over it and lose it.
     if (catchable && d <= standOff) return { ...STILL, yaw };
@@ -753,7 +756,7 @@ export class SeekerBrain implements Brain {
       }
     }
     const running = !this.goal && this.focus !== null && now < this.focus.until;
-    const input = this.path.next(body, now, MOVE.catSpeed * (running ? lvl.chaseSpeed : lvl.searchSpeed));
+    const input = this.path.next(body, now, pace(p) * (running ? lvl.chaseSpeed : lvl.searchSpeed));
     const moving = Math.hypot(input.vx, input.vz) > 0.1;
     // Its head goes from side to side as it walks.
     const glance = running ? 0 : now < this.glanceUntil ? Math.sin(((this.glanceUntil - now) / BOT_TUNING.glanceMs) * Math.PI * 2) * 1.2 : Math.sin(now / 520 + this.sway) * 0.5;
@@ -1068,7 +1071,7 @@ export class MouseBrain implements Brain {
         this.stopErrand(p.now);
         return null;
       }
-      const calm = this.calmFrom !== null && p.now - this.calmFrom >= levelOf(p).cheeseCalmMs + this.patience;
+      const calm = this.calmFrom !== null && p.now - this.calmFrom >= (levelOf(p).cheeseCalmMs + this.patience) * (p.finale ? BOT_FINALE[p.difficulty].calm : 1);
       // Back to hiding after the cord: the others may go for cheese.
       if (this.reserved && (!calm || !c.pieces.length)) this.stopRun(p.now);
       if (!calm || this.path || !c.pieces.length || !this.claims.run(this.id, p.now, levelOf(p).cheeseCalmMs * BOT_TUNING.cheeseRest)) return null;
@@ -1189,7 +1192,9 @@ export class MouseBrain implements Brain {
     if (this.fleeing) return d < BOT_TUNING.tooClose && d < was.d;
     const facing = Math.abs(angleDiff(catYaw, yawTo(cat[0], cat[2], body.pos[0], body.pos[2]))) < 0.6;
     if (!facing) return d < 0.8;
-    return d < BOT_TUNING.tooClose || (d < levelOf(p).fleeDistance && closing > BOT_TUNING.chargeSpeed);
+    // In the finale a cat that only walks by is faster too, and there is less time to get away.
+    const [wary, fast] = p.finale ? [BOT_FINALE[p.difficulty].wary, FINALE.catSpeed] : [1, 1];
+    return d < BOT_TUNING.tooClose || (d < levelOf(p).fleeDistance * wary && closing > BOT_TUNING.chargeSpeed * fast);
   }
 
   /**

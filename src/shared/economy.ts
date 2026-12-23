@@ -25,6 +25,8 @@ export interface Purse {
   coins: number;
   /** On the results: how many of the coins for taking part went into the wallet, 0 if it was full; absent for who got none. */
   played?: number;
+  /** On the results: how many coins cheese delivered in the finale has brought on top; absent if none. */
+  finale?: number;
   /** The cat in a round: what it still has to use. */
   items?: Partial<Record<UsableItem, number>>;
   /** Null while the shop is closed for this player. */

@@ -1,4 +1,4 @@
-// Bot rounds in the house: node scripts/run-ts.mjs scripts/house/sim.ts <players> <rounds> <difficulty> [seed] [--map <variant>|flat] [--seconds n] [--light evening] [--fuse <s>] [--dark <room>] [--coins <n>] [--pranks on] [--echo off]
+// Bot rounds in the house: node scripts/run-ts.mjs scripts/house/sim.ts <players> <rounds> <difficulty> [seed] [--map <variant>|flat] [--seconds n] [--light evening] [--fuse <s>] [--dark <room>] [--coins <n>] [--pranks on] [--echo off] [--finale off]
 // --fuse: the fuse box is used in every round, at this second of seeking if no bot did before.
 // --dark: a round by day but for one room that stays dark all the time, to compare rooms.
 // --coins: every round starts with this many coins in each wallet and the bots shop first (spec room-economy).
@@ -39,7 +39,7 @@ for (let r = 0; r < rounds; r++) {
   const T0 = 1_000_000;
   const code = `S${seed}R${r}`;
   const e0 = RoomEngine.create(code, "ticket", T0, map, null);
-  const e = new RoomEngine(e0.state, map, { botsEnabled: true, random: () => `tok${++n}`, light: () => (evening ? "evening" : "day"), economy: coins !== null, pranks: flag("--pranks") === "on", echo: flag("--echo") !== "off" });
+  const e = new RoomEngine(e0.state, map, { botsEnabled: true, random: () => `tok${++n}`, light: () => (evening ? "evening" : "day"), economy: coins !== null, pranks: flag("--pranks") === "on", echo: flag("--echo") !== "off", finale: flag("--finale") !== "off" });
   e.join("c1", { t: "join", v: PROTOCOL_VERSION, name: "Host", color: 0, ticket: "ticket" } as never, T0);
   e.state.settings.difficulty = difficulty;
   e.state.settings.botsSeek = true;

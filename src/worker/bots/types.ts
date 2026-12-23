@@ -100,6 +100,8 @@ export interface Percept {
   lights?: LightsView & { cord: string | null };
   /** In a room with coins, during seeking. */
   items?: ItemsPercept;
+  /** The finale is on. */
+  finale?: boolean;
   /** During seeking, while the cat has its echo. */
   echo?: EchoPercept;
 }

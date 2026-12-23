@@ -9,7 +9,7 @@ import { h } from "../dom";
 import { icon } from "../icons";
 import { play } from "../motion";
 
-export const MOMENT_MS = { reveal: 1600, firstReveal: 5000, banner: 1200, catchLine: 2000, hitMark: 360 } as const;
+export const MOMENT_MS = { reveal: 1600, firstReveal: 5000, banner: 1200, catchLine: 2000, finale: 2000, hitMark: 360 } as const;
 
 export class Moments {
   readonly el = h("div", { class: "moments" });
@@ -63,6 +63,13 @@ export class Moments {
     this.show(h("div", { class: "moment banner", "data-moment": "banner" }, h("div", { class: "plate banner-text", text })), MOMENT_MS.banner, "bannerIn");
   }
 
+  /** The finale begins; the line under the timer says what is different in it. */
+  finale(seconds: number): void {
+    // A catch of the same moment stays; what comes second stands below.
+    const below = this.el.querySelector('[data-moment="catch"]') ? " below" : "";
+    this.show(h("div", { class: `moment banner${below}`, "data-moment": "finale" }, h("div", { class: "plate banner-text", text: t("moment.finale", { s: seconds }) })), MOMENT_MS.finale, "plateIn");
+  }
+
   /**
    * A catch: who went into the net and how many are left. The caught player reads "you", and the
    * name of the `other` one if two went in together.
@@ -71,7 +78,8 @@ export class Moments {
     const who = me ? (names.length === 2 && other ? t("catch.youAnd", { name: other }) : t("notice.caughtYou")) : names.length === 1 ? t("catch.one", { name: names[0]! }) : names.length === 2 ? t("catch.two", { a: names[0]!, b: names[1]! }) : t("catch.many", { n: names.length });
     const title = cheese ? `${who} ${t("catch.withCheese")}` : who;
     const line = h("div", { class: "plate catch-line" }, icon("net"), h("div", {}, h("div", { class: "catch-title", text: title }), h("div", { class: "caption", text: t("catch.left", { n: left }) })));
-    this.show(h("div", { class: "moment-catch", "data-moment": "catch" }, line), MOMENT_MS.catchLine, "plateIn");
+    const below = this.el.querySelector('[data-moment="finale"]') ? " below" : "";
+    this.show(h("div", { class: `moment-catch${below}`, "data-moment": "catch" }, line), MOMENT_MS.catchLine, "plateIn");
   }
 
   /** The cat's own catch: a short mark at the centre of the screen (spec game-ui). */

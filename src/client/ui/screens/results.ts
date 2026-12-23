@@ -72,6 +72,7 @@ export function renderResults(root: HTMLElement, room: RoomView, selfId: string,
           { class: "results-sub" },
           h("span", { class: "wallet", "aria-label": `${t("shop.coins")}: ${handlers.purse.coins}` }, icon("coin"), h("span", { text: String(handlers.purse.coins) })),
           handlers.purse.played === undefined || (!handlers.purse.played && handlers.purse.coins < ECONOMY.walletCap) ? null : h("span", { class: "caption coins-note", text: handlers.purse.played ? t("results.coins", { n: handlers.purse.played }) : t("results.walletFull") }),
+          handlers.purse.finale ? h("span", { class: "caption coins-note", text: t("results.finale", { n: handlers.purse.finale }) }) : null,
         );
   const lines = [...r.lines].sort((a, b) => (a.id === selfId ? -1 : b.id === selfId ? 1 : b.round - a.round));
   const board = h("ol", { class: "board" }, h("li", { class: "board-head", "aria-hidden": "true" }, h("span", {}), h("span", { text: t("lobby.players") }), h("span", { class: "status", text: "" }), h("span", { class: "pts", text: t("results.round") }), h("span", { class: "total", text: t("results.total") })));

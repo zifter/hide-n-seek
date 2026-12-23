@@ -1,5 +1,6 @@
 // What the HUD shows, computed from the room and the local player each frame (redesign-game-ui D5,
 // interface v3).
+import { inFinale } from "../../../shared/finale";
 import { CHEESE, DISGUISE, ECHO, ECONOMY, NET, PRANK, type PropKind } from "../../../shared/constants";
 import { USABLE, type UsableItem } from "../../../shared/items";
 import type { MaskError, Role, RoomView } from "../../../shared/protocol";
@@ -27,7 +28,7 @@ export interface HudView {
   visible: boolean;
   role: Role;
   feed: string[];
-  timer: { text: string; tone: "plain" | "warn" };
+  timer: { text: string; tone: "plain" | "warn" | "finale" };
   phase: string;
   /** The phase line tells a newcomer what to do: it is drawn to be read. */
   guide: boolean;
@@ -162,6 +163,9 @@ function maskPrompt(m: MaskHud, now: number, touch: boolean): { text: string; to
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
+/** What is different in the finale, in a few words: `coins` where there are any. */
+const finaleLine = (cat: boolean, coins: boolean): string => [t(cat ? "finale.fastYou" : "finale.fastCat"), ...(coins ? [t("finale.coins")] : [])].join(" · ");
+
 export function hudView(i: HudInput): HudView {
   const { room, role } = i;
   const inRound = room.phase === "hiding" || room.phase === "seeking";
@@ -173,6 +177,7 @@ export function hudView(i: HudInput): HudView {
   const cheese = inRound ? (i.cheese ?? null) : null;
   const cheeseWarn = role === "seeker" && cheese === CHEESE.pieces - 1;
   const firstKey: MessageKey | null = !i.newcomer ? null : role === "hider" ? (room.phase === "hiding" ? "hud.first.hide" : "hud.first.still") : role === "seeker" && room.phase === "seeking" ? "hud.first.seek" : null;
+  const finale = room.phase === "seeking" && inFinale(room.finaleAt, i.now);
   const actions: HudAction[] = [];
   const lamp = i.replay ? null : (i.lamp ?? null);
   if (role === "seeker" && room.phase === "seeking" && !i.touch) {
@@ -215,9 +220,9 @@ export function hudView(i: HudInput): HudView {
     visible: inRound,
     role,
     feed: i.feed,
-    timer: { text: clock(i.secondsLeft), tone: i.secondsLeft <= (room.phase === "seeking" ? 10 : 5) ? "warn" : "plain" },
-    phase: t(cheeseWarn ? "hud.cheeseWarn" : (firstKey ?? phaseKey)),
-    guide: firstKey !== null || cheeseWarn,
+    timer: { text: clock(i.secondsLeft), tone: i.secondsLeft <= (room.phase === "seeking" ? 10 : 5) ? "warn" : finale ? "finale" : "plain" },
+    phase: finale && !cheeseWarn ? `${t("hud.finale")} · ${finaleLine(role === "seeker", i.coins != null)}` : t(cheeseWarn ? "hud.cheeseWarn" : (firstKey ?? phaseKey)),
+    guide: firstKey !== null || cheeseWarn || finale,
     cheese,
     cheeseWarn,
     // A late joiner watches the cat and the timer only (spec realtime-sync, restricted spectator).

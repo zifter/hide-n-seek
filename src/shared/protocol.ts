@@ -80,6 +80,8 @@ export interface RoomView {
   deadline: number | null;
   /** Length of the seeking phase of the current round, ms. */
   seekingMs: number;
+  /** While seeking: when the finale begins, server ms. Absent where there is none. */
+  finaleAt?: number;
   players: PlayerView[];
   settings: RoomSettings;
   results: Results | null;
@@ -121,6 +123,8 @@ export interface MaskState {
 export interface CheeseEvent {
   kind: "taken" | "dropped" | "delivered" | "back";
   by?: string;
+  /** Delivered in the finale: the coins count double. */
+  finale?: true;
 }
 
 // ---- Client → server -------------------------------------------------------------------------

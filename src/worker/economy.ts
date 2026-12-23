@@ -30,7 +30,7 @@ export function shopRole(e: RoomEngine, p: Player): ShopRole | null {
 export function purseOf(e: RoomEngine, p: Player): Purse {
   const role = shopRole(e, p);
   const has = e.inRound() && p.role === "seeker" ? USABLE.filter((k) => left(p, k)) : [];
-  const purse = { coins: p.wallet, ...(p.played === null ? {} : { played: p.played }), ...(has.length ? { items: Object.fromEntries(has.map((k) => [k, left(p, k)])) } : {}) };
+  const purse = { coins: p.wallet, ...(p.played === null ? {} : { played: p.played }), ...(e.state.phase === "results" && p.finaleCoins ? { finale: p.finaleCoins } : {}), ...(has.length ? { items: Object.fromEntries(has.map((k) => [k, left(p, k)])) } : {}) };
   if (!role) return { ...purse, shop: null };
   const bought = e.state.phase === "hiding" ? p.items : p.reserved;
   const owned: Partial<Record<ItemKind, number>> = {};

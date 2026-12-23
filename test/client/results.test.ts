@@ -33,6 +33,9 @@ describe("coins in the results", () => {
 
   it("says so when the wallet was full", () => {
     expect(text(show(room(), "a", { coins: 15, played: 0 }), ".coins-note")).toBe("Your wallet is full");
+    // What cheese in the finale has brought on top has a line of its own.
+    const notes = [...show(room(), "a", { coins: 9, played: 2, finale: 3 }).querySelectorAll(".coins-note")].map((n) => n.textContent);
+    expect(notes).toEqual(["+2 coins for playing", "+3 coins for cheese in the finale"]);
     // Not any more once something is bought.
     expect(text(show(room(), "a", { coins: 12, played: 0 }), ".coins-note")).toBeNull();
   });
