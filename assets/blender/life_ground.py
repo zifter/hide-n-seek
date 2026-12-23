@@ -458,8 +458,8 @@ def hall(low):
     for side, along, y, face, w, h, scene, frame in pictures:
         with on_wall(m, side, along, y, face, 0.012):
             L.picture(m, w, h, frame, WHITE, scene)
-    # Hats and the children's coats over the shoe rack, out of reach of a cat on it (1.4 m).
-    with on_wall(m, "n", 1.18, 2.20, 4.0):
+    # Hats and the children's coats over the shoe rack, out of reach of a cat on the book there (1.5 m).
+    with on_wall(m, "n", 1.18, 2.34, 4.0):
         shelf(m, 1.25, 0.21, 0x8A5630, brackets=3)
         with m.at((-0.42, 0.012, 0.115)):
             L.hat(m, 0.105, 0.13, 0x7B3B63, 0xE8C15A, key="wool")
@@ -467,15 +467,15 @@ def hall(low):
             L.hat(m, 0.10, 0.10, 0xC46A42, 0xF1E6CF)
         m.box("linen", (0.36, 0.071, 0.11), (0.42, 0.14, 0.19), 0.012, 0, 0x9DB7A0, "-y")
         m.box("linen", (0.36, 0.158, 0.11), (0.434, 0.036, 0.200), 0.008, 0, 0xF1E6CF, "-y")
-    with on_wall(m, "n", 1.18, 1.99, 4.0):
+    with on_wall(m, "n", 1.18, 2.12, 4.0):
         for x in (-0.42, 0.0, 0.42):
             m.lathe("brass", (x, 0, 0), [(0, 0.016), (0.042, 0.007), (0.05, 0.014), (0.057, 0.012), (0.06, 0)], 9, 2)
         with m.at((-0.42, 0.0, 0.03)):
-            L.coat(m, 0.36, 0.56, 0.13, 0xB5442F, collar=0x7E2A20, buttons=WHITE, seed=9)
+            L.coat(m, 0.36, 0.53, 0.13, 0xB5442F, collar=0x7E2A20, buttons=WHITE, seed=9)
         with m.at((0.0, 0.0, 0.055)):
             L.umbrella(m, 0.60, 0x2F6C86)
         with m.at((0.42, 0.0, 0.03)):
-            L.coat(m, 0.34, 0.52, 0.13, 0x5B7FA6, "linen", lining=WHITE, collar=WHITE, seed=11)
+            L.coat(m, 0.34, 0.50, 0.13, 0x5B7FA6, "linen", lining=WHITE, collar=WHITE, seed=11)
     # The letter rack beside the front door.
     with on_wall(m, "n", 4.42, 1.45, 4.0):
         m.box("oak", (0, 0, 0.008), (0.40, 0.46, 0.016), 0.005, 1, 0x8A5630, "-z")
