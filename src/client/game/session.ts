@@ -537,11 +537,15 @@ export class GameSession {
   private itemNews(e: ItemEvent): void {
     if (!this.inRound()) return;
     const cat = this.myRole() === "seeker";
-    const sound = ({ placed: "set", snapped: "snap", disarmed: "snap", thrown: "toss", popped: "pop" } as const)[e.kind];
+    const sound = ({ placed: "set", snapped: "snap", disarmed: "snap", thrown: "toss", popped: "pop", fired: "netShot", netted: "netHit" } as const)[e.kind];
     this.sounds.at(sound, e.pos);
     if (e.kind === "snapped") {
       this.sounds.at("squeak", e.pos, 0.7);
       if (cat) this.say(t("notice.trapHit"));
+    }
+    if (e.kind === "netted") {
+      this.sounds.at("squeak", e.pos, 0.7);
+      if (cat) this.say(t("notice.netHit"));
     }
     if (e.kind === "popped" && cat && !e.ids?.length) this.say(t("notice.popperNone"));
   }

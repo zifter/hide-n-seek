@@ -7,14 +7,14 @@ import { h } from "./dom";
 import { t } from "./i18n";
 import { icon, type IconName } from "./icons";
 
-export const ITEM_ICON: Record<ItemKind, IconName> = { mousetrap: "trap", popper: "popper", spare: "spare" };
+export const ITEM_ICON: Record<ItemKind, IconName> = { mousetrap: "trap", popper: "popper", netgun: "netgun", spare: "spare" };
 
 /** `now`: bought for the round that is on, not for the next one. `error`: what the server just said no to. */
 export function shopPanel(purse: Purse, now: boolean, send: (m: ClientMsg) => void, error: BuyError | null = null): HTMLElement | null {
   const { shop, coins } = purse;
   if (!shop) return null;
   const cat = shop.role === "seeker";
-  const rows = itemsFor(shop.role).map((k) => {
+  const rows = itemsFor(shop).map((k) => {
     const price = priceOf(k, shop.leader);
     const why = buyBlock(purse, k);
     const name = t(`item.${k}`);

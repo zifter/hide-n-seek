@@ -18,6 +18,8 @@ export interface ShopView {
   owned: Partial<Record<ItemKind, number>>;
   /** Coins the cat has spent for that round. */
   spent: number;
+  /** The shop has the net gun (OpenSpec net-gun). */
+  gun?: true;
 }
 
 /** What only its owner is told. */
@@ -43,13 +45,15 @@ export function priceOf(item: ItemKind, leader: boolean): number {
   return leader ? Math.ceil(price * ECONOMY.leaderFactor) : price;
 }
 
-export const itemsFor = (role: ShopRole): ItemKind[] => ITEM_KINDS.filter((k) => ECONOMY.items[k].role === role);
+/** What the shop sells for a role. */
+export const itemsFor = ({ role, gun }: Pick<ShopView, "role" | "gun">): ItemKind[] => ITEM_KINDS.filter((k) => ECONOMY.items[k].role === role && (k !== "netgun" || gun));
 
 /** Why this item cannot be bought now, or null. The button and the server ask the same. */
 export function buyBlock({ coins, shop }: Purse, item: ItemKind): BuyError | null {
   if (!shop) return "shop_closed";
   const { role, limit } = ECONOMY.items[item];
   if (role !== shop.role) return "wrong_role";
+  if (!itemsFor(shop).includes(item)) return "shop_closed";
   if ((shop.owned[item] ?? 0) >= limit) return "item_limit";
   const price = priceOf(item, shop.leader);
   if (role === "seeker" && shop.spent + price > ECONOMY.seekerCap) return "seeker_cap";

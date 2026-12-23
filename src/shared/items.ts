@@ -4,11 +4,12 @@ import { BODY, ECONOMY } from "./constants";
 import { forward, type Vec3 } from "./geom";
 import { firstHitFraction, segmentBlocked } from "./los";
 import type { MapDef } from "./maps/types";
+import type { FlyingNet } from "./net-gun";
 import { bodyBlocked, supportBelow } from "./physics";
 
 /** What the cat can use: the spare mask works by itself. */
-export type UsableItem = "mousetrap" | "popper";
-export const USABLE: readonly UsableItem[] = ["mousetrap", "popper"];
+export type UsableItem = "mousetrap" | "popper" | "netgun";
+export const USABLE: readonly UsableItem[] = ["mousetrap", "popper", "netgun"];
 
 export interface Trap {
   id: string;
@@ -32,20 +33,25 @@ export interface Popper {
 export interface ItemsView {
   traps: Trap[];
   poppers: Popper[];
-  /** Mice in a trap: every one it can see for the cat, itself for a mouse. */
-  held: { id: string; until: number }[];
+  /** Nets of the net gun on their way; absent when there are none. */
+  nets?: FlyingNet[];
+  /**
+   * Mice that cannot move, in a trap or under a net (until `net`): every one it can see for the cat, itself for a mouse. Mice and
+   * ghosts see all nets.
+   */
+  held: { id: string; until: number; net?: number }[];
 }
 
 /** What just happened. `ids`: for the cat only, the mice a popper shows it. */
 export interface ItemEvent {
-  kind: "placed" | "snapped" | "disarmed" | "thrown" | "popped";
+  kind: "placed" | "snapped" | "disarmed" | "thrown" | "popped" | "fired" | "netted";
   id: string;
   pos: Vec3;
   at: number;
   ids?: string[];
 }
 
-export type ItemError = "none_left" | "near_hole" | "no_place" | "not_allowed";
+export type ItemError = "none_left" | "near_hole" | "no_place" | "not_allowed" | "reload";
 
 /** A trap lies where a cat could stand: never under a table. */
 const TRAP_BODY = BODY.cat;

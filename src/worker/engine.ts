@@ -2,11 +2,12 @@
 // state and rules with explicit timestamps, no I/O. The Room Durable Object feeds it connections,
 // messages and the clock, and sends what it puts in the outbox. Bots are players without a
 // connection; their brains drive them through the same paths as humans (rebuild-on-babylon D8).
-import { BOTS, BODY, CHEESE, DISGUISE, ECHO, ECONOMY, FINALE, LIGHTS, MOVE, NET, PALETTE, PRANK, PROTOCOL_VERSION, ROOM, ROUND, SCORE, seekingMsFor, type ItemKind } from "../shared/constants";
+import { BOTS, BODY, CHEESE, DISGUISE, ECHO, ECONOMY, FINALE, LIGHTS, MOVE, NET, NET_GUN, PALETTE, PRANK, PROTOCOL_VERSION, ROOM, ROUND, SCORE, seekingMsFor, type ItemKind } from "../shared/constants";
 import { holeAt, isFree, piecesAt, reachable, stillAt, type CheeseView, type Piece, type Take } from "../shared/cheese";
 import { disguisedCollision, turningCollision, nearestSource, pickTail, propBox, propSources, turnFits, type PropBody, type PropState } from "../shared/disguise";
 import { wrapAngle, type Collision, type Vec3 } from "../shared/geom";
 import { echoOn } from "../shared/echo-switch";
+import { netGunOn } from "../shared/net-gun-switch";
 import { catWay, finaleMs, inFinale } from "../shared/finale";
 import { finaleOn } from "../shared/finale-switch";
 import type { HidingStory } from "../shared/hiding";
@@ -28,7 +29,8 @@ import { CLOSE } from "../shared/protocol";
 import { addCoins, buy, fixLeaders, maxCharges, purseOf, settle, withoutShop, type Bought } from "./economy";
 import { botsBuy } from "./bots/shop";
 import { HidingRecord } from "./hiding";
-import { disarm, eventFor, isHeld, itemsFor, newItems, popped, stepOnTrap, useItem, type Items } from "./items";
+import { disarm, eventFor, heldEnd, isHeld, itemsFor, newItems, popped, stepOnTrap, useItem, type Items } from "./items";
+import { dropNets, nextContact, Trails, withoutGun, type Contact } from "./net-gun";
 import { callEcho, newEcho, reach, type Echo } from "./echo";
 import { fuseOut, houseOut, lampsView, lightBack, lightOut, newLamps, type Lamps } from "./lamps";
 import { newPranks, prankKey, prankOne, roomRests, settlePranks, type Pranks } from "./pranks";
@@ -100,8 +102,9 @@ export interface Player {
   /** Disguise charges left, and when the next one arrives (null at the cap). */
   charges: number;
   nextChargeAt: number | null;
-  /** In a mousetrap until then, ms. */
+  /** In a mousetrap, and under the net of a net gun, until then, ms: `heldEnd` and `isHeld` (items.ts) know both. */
   heldUntil?: number | null;
+  netUntil?: number | null;
   /** No other change of shape is accepted before this. */
   changeUntil: number;
   /** The map this connection last said it has loaded. */
@@ -192,6 +195,8 @@ export interface EngineOptions {
   pranks?: boolean;
   /** The cat's echo, for tests and simulations. */
   echo?: boolean;
+  /** The net gun in the shop, for tests and simulations. */
+  netGun?: boolean;
   /** The finale of a round, for tests and simulations. */
   finale?: boolean;
   /** Coins and the shop, for tests and simulations (else src/shared/economy-switch.ts). */
@@ -235,7 +240,7 @@ function propState(m: PropState): PropState {
 
 /** Ends a disguise and its charges with the player's part in the round. */
 function dropMask(p: Player): void {
-  p.heldUntil = null;
+  p.heldUntil = p.netUntil = null;
   p.mask = null;
   p.charges = 0;
   p.nextChargeAt = null;
@@ -306,6 +311,10 @@ export class RoomEngine {
   private cheeseHidden = "";
   private readonly pranks: boolean;
   private readonly echo: boolean;
+  /** The shop has the net gun. */
+  readonly netGun: boolean;
+  /** The ways of the mice, for the nets of the net gun. */
+  readonly trails = new Trails();
   private readonly finale: boolean;
   readonly economy: boolean;
   readonly hiding: boolean;
@@ -331,6 +340,7 @@ export class RoomEngine {
     this.light = opts.light ?? lightOf;
     this.pranks = opts.pranks ?? pranksOn();
     this.echo = opts.echo ?? echoOn();
+    this.netGun = opts.netGun ?? netGunOn();
     this.finale = opts.finale ?? finaleOn();
     this.economy = opts.economy ?? economyOn();
     this.hiding = opts.hiding ?? HIDING_PLACES;
@@ -867,10 +877,10 @@ export class RoomEngine {
       else p.yaw = yaw;
       return;
     }
-    if (p.heldUntil) {
+    if (heldEnd(p)) {
       // Held time earns no way afterwards.
-      p.lastMoveAt = Math.max(p.lastMoveAt, p.heldUntil);
-      p.heldUntil = null;
+      p.lastMoveAt = Math.max(p.lastMoveAt, heldEnd(p));
+      p.heldUntil = p.netUntil = null;
       // It has stood there all the time: it may jump at once.
       p.landedByServer = false;
     }
@@ -948,6 +958,7 @@ export class RoomEngine {
     p.yaw = yaw;
     p.air = air;
     p.lastMoveAt = now;
+    if (this.netGun && p.role === "hider") this.trails.moved(p.id, from, p.pos, now);
     this.checkTraps(p, from, now);
     if (p.take && !stillAt(p.take.from, p.pos)) this.cancelTake(p);
     this.deliverAt(p, now);
@@ -1010,13 +1021,10 @@ export class RoomEngine {
     const botsFrozen = !this.connectedHumans().some((h) => h.graceUntil === null);
     for (const p of this.players) {
       if ((p.bot && botsFrozen) || !p.air || (p.role !== "hider" && p.role !== "seeker") || now - p.groundAt < MAX_FLIGHT_MS) continue;
-      const dims = p.role === "seeker" ? BODY.cat : BODY.mouse;
       const from = p.pos;
-      let body: Body = { pos: [...p.pos] as Vec3, vy: 0, onGround: false };
-      for (let i = 0; i < 600 && !body.onGround; i++) body = step(body, { vx: 0, vz: 0, jump: false }, MOVE.dt, this.collisionFor(p), dims);
-      p.pos = body.pos;
+      p.pos = this.landing(p);
       p.air = false;
-      p.groundY = body.pos[1];
+      p.groundY = p.pos[1];
       p.groundAt = now;
       p.lastMoveAt = now;
       p.landedByServer = true;
@@ -1024,6 +1032,14 @@ export class RoomEngine {
       this.toPlayer(p, { t: "correct", pos: p.pos });
       this.checkTraps(p, from, now);
     }
+  }
+
+  /** Where a walker in the air comes down if it falls from here. */
+  private landing(p: Player): Vec3 {
+    const dims = p.role === "seeker" ? BODY.cat : BODY.mouse;
+    let body: Body = { pos: [...p.pos] as Vec3, vy: 0, onGround: false };
+    for (let i = 0; i < 600 && !body.onGround; i++) body = step(body, { vx: 0, vz: 0, jump: false }, MOVE.dt, this.collisionFor(p), dims);
+    return body.pos;
   }
 
   /** What a player's body collides with: the map, and for a disguised one also what its object must not overlap. */
@@ -1326,7 +1342,25 @@ export class RoomEngine {
 
   private checkTraps(p: Player, from: Vec3, now: number): void {
     const event = stepOnTrap(this, p, from, now);
-    if (!event) return;
+    if (event) this.holdStill(p, now, event);
+  }
+
+  /** A net of the net gun has caught a mouse: from that moment it cannot move for a while, where it was then. */
+  private netted({ net, mouse, at, pos }: Contact): void {
+    if (!bodyBlocked(this.collisionFor(mouse).boxes, pos, BODY.mouse)) mouse.pos = pos;
+    if (mouse.air) {
+      // It comes down, maybe on a trap.
+      const from = mouse.pos;
+      mouse.pos = this.landing(mouse);
+      this.checkTraps(mouse, from, at);
+    }
+    if (mouse.take) this.cancelTake(mouse);
+    mouse.netUntil = at + NET_GUN.holdMs;
+    this.holdStill(mouse, at, { kind: "netted", id: net.id, pos: mouse.pos, at, ids: [mouse.id] });
+  }
+
+  /** A mouse is held where it is: it stands there, as a mouse. */
+  private holdStill(p: Player, now: number, event: ItemEvent): void {
     p.air = false;
     p.groundY = p.pos[1];
     p.groundAt = now;
@@ -1663,6 +1697,7 @@ export class RoomEngine {
     }
     s.cheese = [];
     s.items = this.economy ? newItems() : null;
+    this.trails.clear();
     s.recoveries = 0;
     s.hidersAtStart = participants.length - 1;
     this.dirty = true;
@@ -1915,8 +1950,14 @@ export class RoomEngine {
       const ticketEnd = s.createdAt + ROOM.hostTicketMs;
       if (ticketEnd <= now && (!s.everJoined || (this.ticketPending() && !s.hostId))) due.push({ at: ticketEnd, rank: 1, order: 1, run: () => this.ticketExpired(ticketEnd) });
       if (s.emptyUntil !== null && s.emptyUntil <= now) due.push({ at: s.emptyUntil, rank: 1, order: 2, run: () => (this.expired = true) });
-      if (!due.length) return;
       due.sort((a, b) => a.at - b.at || a.rank - b.rank || a.order - b.order);
+      // The nets fly as far as the next thing that happens.
+      const contact = nextContact(this, due[0]?.at ?? now);
+      if (contact) {
+        this.netted(contact);
+        continue;
+      }
+      if (!due.length) return dropNets(this, now);
       due[0]!.run();
     }
   }
@@ -2065,6 +2106,7 @@ export class RoomEngine {
     if (s.phase === "results") s.endedAt ??= (s.deadline ?? now) - ROUND.resultsWithBotsMs;
     if (!e.economy) withoutShop(e);
     else if (e.inRound()) s.items ??= newItems();
+    if (!e.netGun) withoutGun(e);
     // A round whose positions are missing or stale ends cold before any deadline can score it.
     // So does one on a map this version of the game no longer has.
     const cold = e.inRound() && ((lastMap !== undefined && lastMap !== s.map) || !(typeof s.checkpointAt === "number" && now - s.checkpointAt <= ROUND.checkpointMaxAgeMs));
