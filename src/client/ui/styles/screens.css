@@ -180,6 +180,36 @@ svg.pip-cheese.on { color: var(--cheese); }
 .board .pts { color: var(--cheese); }
 .board li.board-head .pts, .board li.board-head .total { font: var(--fs-13) / 1 var(--font); color: var(--paper-3); }
 .results-side { display: flex; flex-direction: column; gap: var(--s6); }
+/* Who hid where: a tab on every screen. On a wide one the shop stays beside the scores, so it has no tab of its own there. */
+.results-screen.told .results-tabs { display: flex; align-self: flex-start; }
+.results-screen.told .results-tabs button { min-width: 120px; }
+.results-screen.told:not(.alone) .results-tabs .tab-shop { display: none; }
+.results-screen:not([data-tab="hiding"]) .hiding-col, .results-screen[data-tab="hiding"] .results-cols { display: none; }
+.hiding { display: grid; grid-template: "plans said" auto "plans list" 1fr / minmax(0, 1fr) minmax(0, 360px); gap: var(--s4) var(--s6); align-items: start; }
+.hiding-said { grid-area: said; }
+.hiding-said:empty { display: none; }
+.hiding-said ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s2); }
+.hiding-said li { display: flex; align-items: center; gap: var(--s3); font-size: var(--fs-17); }
+.hiding-said svg.i { width: 24px; height: 24px; flex: none; color: var(--cheese); }
+.plans { grid-area: plans; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: var(--s4); }
+.floor { margin: 0; display: flex; flex-direction: column; gap: var(--s1); }
+.plan { display: block; width: 100%; max-width: 600px; height: auto; font-family: var(--font); }
+.plan-wall { fill: none; stroke: var(--paper-3); stroke-width: 0.24; }
+.plan-room { fill: var(--ink-700); }
+.plan-thing { fill: var(--ink-600); }
+.plan-name { font-size: 0.68px; fill: var(--paper-2); }
+.plan-n { font-size: 0.95px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+.plan-disc, .plan-dot { stroke: var(--ink-900); stroke-width: 0.1; }
+.plan-mark line { stroke-width: 0.1; }
+.plan .dim { opacity: 0.12; }
+.hiders { grid-area: list; display: flex; flex-direction: column; }
+.hider { display: flex; align-items: flex-start; justify-content: flex-start; white-space: normal; gap: var(--s3); width: 100%; min-height: var(--target); height: auto; padding: var(--s2) var(--s3); text-align: left; background: none; border: 0; border-top: 1px solid var(--line); border-radius: 0; color: var(--paper); font: 400 var(--fs-15) / 1.35 var(--font); }
+.hider:last-child { border-bottom: 1px solid var(--line); }
+.hider.me { box-shadow: inset 2px 0 0 var(--cheese); }
+.hider:hover:not(:disabled), .hider[aria-pressed="true"] { background: var(--ink-700); }
+.hider-n { display: grid; place-items: center; width: 24px; height: 24px; margin-top: 2px; border-radius: 50%; flex: none; font: 700 var(--fs-13) / 1 var(--font); font-variant-numeric: tabular-nums; }
+.hider-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.hider-text strong { font-weight: 600; }
 .ceremony { display: flex; flex-direction: column; }
 .ceremony > h3 { margin-bottom: var(--s3); }
 .award { display: flex; gap: var(--s4); align-items: flex-start; padding: 14px 0; border-top: 1px solid var(--line); }
@@ -202,6 +232,11 @@ svg.pip-cheese.on { color: var(--cheese); }
   .results-screen[data-tab="board"] .ceremony, .results-screen[data-tab="board"] .shop-col,
   .results-screen[data-tab="awards"] .scoreboard, .results-screen[data-tab="awards"] .shop-col,
   .results-screen[data-tab="shop"] .scoreboard, .results-screen[data-tab="shop"] .ceremony { display: none; }
+  .results-screen.told .results-tabs { align-self: stretch; }
+  .results-screen.told .results-tabs button { flex: 1 1 auto; min-width: var(--target); }
+  .results-screen.told:not(.alone) .results-tabs .tab-shop { display: block; }
+  .hiding { grid-template: "said" auto "plans" auto "list" auto / minmax(0, 1fr); }
+  .hiding-said li { font-size: var(--fs-15); }
   .results-buttons { flex-wrap: wrap; }
   .results-buttons .coins-note, .results-buttons .grow { display: none; }
   .results-buttons button { flex: 1 1 0; padding: 0 var(--s3); }
@@ -217,7 +252,9 @@ svg.pip-cheese.on { color: var(--cheese); }
 /* A phone on its side: the tabs stand beside the outcome, so that the rows get the height. */
 @media (max-height: 500px) and (min-width: 600px) {
   .results-screen:has(> .results-tabs) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 300px); gap: var(--s2) var(--s4); padding-top: 0; padding-bottom: 72px; align-items: center; }
-  .results-screen:has(> .results-tabs) > .results-cols { grid-column: 1 / -1; }
+  .results-screen:has(> .results-tabs) > .results-cols, .hiding-col { grid-column: 1 / -1; }
+  .hiding { grid-template: "plans said" auto "plans list" 1fr / minmax(0, 1fr) minmax(0, 280px); gap: var(--s2) var(--s4); }
+  .results-screen[data-tab="hiding"] .results-sub { display: none; }
   .results-screen:has(> .results-tabs) .results-title { font-size: var(--fs-28); }
   .results-screen:has(> .results-tabs) .results-head { gap: 6px; }
   .results-tabs ~ .results-buttons { padding-top: var(--s3); padding-bottom: max(var(--s2), var(--safe-b)); }

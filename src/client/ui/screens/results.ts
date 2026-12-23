@@ -10,8 +10,9 @@ import { clear, colorHex, h } from "../dom";
 import { icon, type IconName } from "../icons";
 import { botControls, displayName } from "../panels";
 import { shopPanel } from "../shop";
+import { hidingPanel, type HidingView } from "./hiding";
 
-export type ResultsTab = "board" | "shop";
+export type ResultsTab = "board" | "shop" | "hiding";
 
 export const OUTCOME_KEY: Record<Outcome, MessageKey> = {
   seeker: "results.seeker",
@@ -32,6 +33,8 @@ export interface ResultsHandlers {
   purse?: Purse | null;
   /** What the shop just refused. */
   shopError?: BuyError | null;
+  /** Who hid where; null until the server has told it. */
+  hiding?: HidingView | null;
   tab?: ResultsTab;
   onTab?(tab: ResultsTab): void;
   /** Seconds until the next round starts by itself, or null. */
@@ -98,13 +101,15 @@ export function renderResults(root: HTMLElement, room: RoomView, selfId: string,
   tick();
   const timer = window.setInterval(tick, 250);
   const shop = handlers.purse ? shopPanel(handlers.purse, false, handlers.send, handlers.shopError) : null;
-  const tab = shop ? (handlers.tab ?? "board") : "board";
+  const hiding = handlers.hiding?.story.round === r.round && handlers.hiding.story.mice.length ? hidingPanel(handlers.hiding, r.lines, selfId) : null;
+  const kinds: ResultsTab[] = ["board", ...(hiding ? (["hiding"] as const) : []), ...(shop ? (["shop"] as const) : [])];
+  const tab = handlers.tab && kinds.includes(handlers.tab) ? handlers.tab : "board";
   const alone = room.players.some((p) => p.bot) && room.players.filter((p) => !p.bot && p.connected).length === 1;
-  const tabs = shop
+  const tabs = kinds.length > 1
     ? h(
         "div",
         { class: "seg results-tabs", role: "tablist" },
-        ...(["board", "shop"] as const).map((k) => h("button", { type: "button", role: "tab", "aria-selected": String(k === tab), class: k === tab ? "on" : "", "data-focus": `tab-${k}`, text: t(`results.tab.${k}`), onclick: () => handlers.onTab?.(k) })),
+        ...kinds.map((k) => h("button", { type: "button", role: "tab", "aria-selected": String(k === tab), class: `tab-${k}${k === tab ? " on" : ""}`, "data-focus": `tab-${k}`, text: t(`results.tab.${k}`), onclick: () => handlers.onTab?.(k) })),
       )
     : null;
   const buttons = isHost
@@ -121,10 +126,11 @@ export function renderResults(root: HTMLElement, room: RoomView, selfId: string,
   root.append(
     h(
       "div",
-      { class: `results-screen${alone ? " alone" : ""}`, "data-tab": tab },
+      { class: `results-screen${alone ? " alone" : ""}${hiding ? " told" : ""}`, "data-tab": tab },
       h("header", { class: "results-head" }, h("span", { class: "caption", text: t("results.board", { n: r.round }) }), h("h2", { class: "results-title", text: t(OUTCOME_KEY[r.outcome]) }), purse),
       tabs,
       h("div", { class: "results-cols" }, h("section", { class: "scoreboard" }, board), h("div", { class: "results-side" }, shop ? h("section", { class: "shop-col" }, shop) : null, room.settings.solo ? null : botControls(room, selfId, botsAvailable, handlers.send))),
+      hiding ? h("section", { class: "hiding-col" }, hiding) : null,
       buttons,
     ),
   );
