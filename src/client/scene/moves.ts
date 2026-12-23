@@ -115,7 +115,7 @@ export const MOVING: Readonly<Record<string, Moving>> = {
     ],
   },
   "house/life-hall": {
-    moves: [{ on: "wool", box: [[2.43, 1.24, 0.06], [2.73, 1.83, 0.18]], period: 6, how: "hang", top: 1.8, free: 1.25, by: [0.026, 0, 0.008], waves: [0.4, 0, 0], wall: true }],
+    moves: [{ on: "wool", box: [[2.13, 1.54, 0.06], [2.45, 2.15, 0.18]], period: 6, how: "hang", top: 2.12, free: 1.55, by: [0.026, 0, 0.008], waves: [0.4, 0, 0], wall: true }],
   },
   // Two bunches of herbs, and the towels on the wall over the stairs.
   "house/life-pantry": {
