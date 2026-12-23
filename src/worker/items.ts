@@ -12,6 +12,8 @@ export interface Items {
   count: number;
   traps: Trap[];
   poppers: Popper[];
+  /** Where the last popper showed the cat mice, and when, for a bot cat. */
+  shown?: { at: number; pos: Vec3[] };
 }
 
 export const newItems = (): Items => ({ count: 0, traps: [], poppers: [] });
@@ -72,6 +74,7 @@ export function popped(e: RoomEngine, popper: Popper, at: number): ItemEvent {
   items.poppers = items.poppers.filter((x) => x !== popper);
   const cat = e.seeker();
   const near = e.hidersInPlay().filter((h) => Math.hypot(...h.pos.map((v, i) => v - popper.to[i]!)) <= ECONOMY.popperRadius && !(cat && e.hiddenFromCat(cat, h)));
+  items.shown = { at, pos: near.map((h) => [...h.pos] as Vec3) };
   return { kind: "popped", id: popper.id, pos: popper.to, at, ids: near.map((h) => h.id) };
 }
 

@@ -2,6 +2,7 @@
 // poses and local track numbers, never player ids, roles beyond what shows, or room state.
 import type { Box, Vec3 } from "../../shared/geom";
 import type { BOT_LEVEL } from "../../shared/constants";
+import type { UsableItem } from "../../shared/items";
 import type { LightsView } from "../../shared/lights";
 import type { Difficulty, Phase } from "../../shared/protocol";
 
@@ -49,6 +50,17 @@ export interface ObjectObservation {
 /** The numbers of a bot level (`BOT_LEVEL`). */
 export type BotLevel = Record<keyof (typeof BOT_LEVEL)[Difficulty], number>;
 
+/** The cat's items (spec room-economy), as the bot's own screen shows them. */
+export interface ItemsPercept {
+  /** What a cat bot still has to use. */
+  have: Partial<Record<UsableItem, number>>;
+  /** Traps: for a mouse bot those in its view. */
+  traps: { id: string; pos: Vec3 }[];
+  /** For a cat bot: the mice a popper shows it now, and the ones it is told sit in a trap. */
+  shown: Vec3[];
+  held: Vec3[];
+}
+
 export interface Percept {
   phase: Phase;
   /** Server time, ms. */
@@ -72,6 +84,8 @@ export interface Percept {
   cheese?: CheesePercept;
   /** An evening round: what every client is told of the lamps, and the cord or fuse box it could pull where it stands. */
   lights?: LightsView & { cord: string | null };
+  /** In a room with coins, during seeking. */
+  items?: ItemsPercept;
 }
 
 export interface Intent {
@@ -89,4 +103,6 @@ export interface Intent {
   drop?: boolean;
   /** Pull this light cord, or the lever of the fuse box. */
   pull?: string;
+  /** Put down a trap or throw a popper, that way. */
+  use?: { item: UsableItem; yaw: number; pitch: number };
 }

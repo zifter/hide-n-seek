@@ -1,6 +1,7 @@
-// Bot rounds in the house: node scripts/run-ts.mjs scripts/house/sim.ts <players> <rounds> <difficulty> [seed] [--map <variant>|flat] [--seconds n] [--light evening] [--fuse <s>] [--dark <room>]
+// Bot rounds in the house: node scripts/run-ts.mjs scripts/house/sim.ts <players> <rounds> <difficulty> [seed] [--map <variant>|flat] [--seconds n] [--light evening] [--fuse <s>] [--dark <room>] [--coins <n>]
 // --fuse: the fuse box is used in every round, at this second of seeking if no bot did before.
 // --dark: a round by day but for one room that stays dark all the time, to compare rooms.
+// --coins: every round starts with this many coins in each wallet and the bots shop first (spec room-economy).
 // Prints one JSON line with the round results, who was caught where, and where bodies went.
 import { RoomEngine } from "../../src/worker/engine";
 import { BotDriver } from "../../src/worker/bots/driver";
@@ -18,6 +19,7 @@ const flag = (n: string) => (process.argv.includes(n) ? process.argv[process.arg
 const which = flag("--map") ?? "garden-flat";
 const darkRoom = flag("--dark");
 const fuseAt = flag("--fuse");
+const coins = flag("--coins");
 const whole = which === "flat" ? FLAT : houseNamed(`house:${which}`);
 // Without cords nobody can switch it on.
 const map = darkRoom ? { ...whole, cords: [], fuseBox: null } : whole;
@@ -27,7 +29,7 @@ const seconds = Number(flag("--seconds") ?? (players <= 5 ? 120 : players <= 8 ?
 // Storeys are 0.28 m apart: a tolerance upwards would count the bedroom as the living room.
 const roomAt = (p: Vec3) => map.rooms.find((r) => p.every((v, i) => (i === 1 ? v >= r.min[1] - 0.2 && v < r.max[1] : v >= r.min[i]! - 0.3 && v <= r.max[i]! + 0.3)))?.id ?? "?";
 const bump = (o: Record<string, number>, k: string, n = 1) => (o[k] = (o[k] ?? 0) + n);
-const out = { map: map.id, players, difficulty, seconds, rounds, miceWin: 0, catWins: 0, mice: 0, caught: 0, caughtAt: [] as number[], firstCatch: [] as number[], stuck: [] as { who: string; at: string; s: number }[], catRoom: {} as Record<string, number>, catchRoom: {} as Record<string, number>, spotTime: {} as Record<string, number>, spotCaught: {} as Record<string, number>, waypoints: {} as Record<string, number>, cords: { off: 0, on: 0, back: 0, fuse: 0 }, rooms: {} as Record<string, Record<"lit" | "dark", { mouseS: number; bothS: number; caught: number }>>, ms: 0 };
+const out = { map: map.id, players, difficulty, seconds, rounds, miceWin: 0, catWins: 0, mice: 0, caught: 0, caughtAt: [] as number[], firstCatch: [] as number[], stuck: [] as { who: string; at: string; s: number }[], catRoom: {} as Record<string, number>, catchRoom: {} as Record<string, number>, spotTime: {} as Record<string, number>, spotCaught: {} as Record<string, number>, waypoints: {} as Record<string, number>, cords: { off: 0, on: 0, back: 0, fuse: 0 }, items: { mousetrap: 0, popper: 0, spare: 0, placed: 0, snapped: 0, thrown: 0, popped: 0, shown: 0 }, rooms: {} as Record<string, Record<"lit" | "dark", { mouseS: number; bothS: number; caught: number }>>, ms: 0 };
 /** Per room and light: how long mice were there, how long with the cat, and how many it caught. */
 const tally = (at: Vec3, dark: boolean) => (out.rooms[litRoomAt(map, at) ?? "?"] ??= { lit: { mouseS: 0, bothS: 0, caught: 0 }, dark: { mouseS: 0, bothS: 0, caught: 0 } })[dark ? "dark" : "lit"];
 const t0 = Date.now();
@@ -37,7 +39,7 @@ for (let r = 0; r < rounds; r++) {
   const T0 = 1_000_000;
   const code = `S${seed}R${r}`;
   const e0 = RoomEngine.create(code, "ticket", T0, map, null);
-  const e = new RoomEngine(e0.state, map, { botsEnabled: true, random: () => `tok${++n}`, light: () => (evening ? "evening" : "day") });
+  const e = new RoomEngine(e0.state, map, { botsEnabled: true, random: () => `tok${++n}`, light: () => (evening ? "evening" : "day"), economy: coins !== null });
   e.join("c1", { t: "join", v: PROTOCOL_VERSION, name: "Host", color: 0, ticket: "ticket" } as never, T0);
   e.state.settings.difficulty = difficulty;
   e.state.settings.botsSeek = true;
@@ -45,10 +47,16 @@ for (let r = 0; r < rounds; r++) {
   // The connected human only watches: the round is bots against bots.
   const human = e.players.find((p) => !p.bot)!;
   human.seeks = 99;
+  if (coins !== null) {
+    for (const p of e.players) p.wallet = Number(coins);
+    e.state.phase = "results";
+  }
   if (!e.startRound(T0)) throw new Error("no round");
   human.role = "spectator";
   e.state.hidersAtStart = players - 1;
   e.state.seekingMs = seconds * 1000;
+  for (const p of e.players) for (const b of p.items) out.items[b.item]++;
+  let had = { traps: 0, poppers: 0 };
   const driver = new BotDriver();
   const last = new Map<string, { pos: Vec3; since: number }>();
   let now = T0;
@@ -68,6 +76,14 @@ for (let r = 0; r < rounds; r++) {
     if (!e.inRound()) break;
     driver.tick(e, now);
     for (const o of e.out) if ("msg" in o && o.msg.t === "lights" && o.msg.event) out.cords[o.msg.event.kind]++;
+    const x = e.state.items;
+    if (x) {
+      if (x.traps.length > had.traps) out.items.placed++;
+      if (x.traps.length < had.traps) out.items.snapped++;
+      if (x.poppers.length > had.poppers) out.items.thrown++;
+      if (x.poppers.length < had.poppers) out.items.popped++, (out.items.shown += x.shown?.pos.length ?? 0);
+      had = { traps: x.traps.length, poppers: x.poppers.length };
+    }
     e.out = [];
     for (const p of e.players) {
       if (!p.bot) continue;

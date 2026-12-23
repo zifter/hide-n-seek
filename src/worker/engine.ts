@@ -19,6 +19,7 @@ import { bodyBlocked, ghostStart, insideForGhost, step, supportBelow, type Body 
 import type { CheeseEvent, ClientMsg, MaskError, Outcome, Phase, PlayerState, PlayerView, ResultLine, Results, Role, RoomSettings, RoomView, ServerMsg, SoloSettings } from "../shared/protocol";
 import { CLOSE } from "../shared/protocol";
 import { addCoins, buy, fixLeaders, maxCharges, purseOf, settle, withoutShop, type Bought } from "./economy";
+import { botsBuy } from "./bots/shop";
 import { eventFor, isHeld, itemsFor, newItems, popped, stepOnTrap, useItem, type Items } from "./items";
 import { fuseOut, houseOut, lampsView, lightBack, lightOut, newLamps, type Lamps } from "./lamps";
 
@@ -1416,6 +1417,7 @@ export class RoomEngine {
     if (participants.length < ROOM.minPlayersToStart) return false;
     const seeker = this.chooseSeeker(participants);
     if (!seeker) return false;
+    botsBuy(this);
     s.starting = false;
     s.shopping = null;
     s.map = s.nextMap!;
