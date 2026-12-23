@@ -95,6 +95,41 @@ describe("a bot cat in the dark", () => {
     expect(sent(e, "c1").flatMap((m) => (m.t === "lights" && m.event ? [m.event.kind] : []))).toEqual(["off", "on"]);
   });
 
+  it("goes to look at the fuse box it hears, and to no cord while the whole house is out", () => {
+    const { e, me, cat, put, run, brain, now } = hunted();
+    const box = MAP.fuseBox!;
+    put(cat, [6, 0, 8]);
+    cat.yaw = -Math.PI / 2;
+    put(me, standAt(box, "mouse"));
+    e.message(me.id, { t: "pull", id: box.id }, now());
+    expect(e.state.lamps!.fuse!.until).not.toBeNull();
+    put(me, [-4, 0, 1]);
+    const seeker = brain as unknown as { lamp: unknown };
+    expect(run(6000, () => (expect(seeker.lamp).toBeNull(), Math.hypot(cat.pos[0] - box.pos[0], cat.pos[2] - box.pos[2]) < 3))).toBe(true);
+  });
+
+  it("finds only crumbs that fell where it could see the carrier", () => {
+    const { e, me, cat, last, put, run, brain, now } = hunted();
+    brain.think = (p) => ((last.percept = p), { vx: 0, vz: 0, jump: false, swing: false, yaw: Math.PI / 2 });
+    put(cat, [7, 0, 8.1]);
+    put(me, [12, 0, 8.1]);
+    Object.assign(e.state.cheese[0]!, { state: "carried", carrier: me.id });
+    const walk = () => {
+      for (let x = 12; x > 11; x -= 0.1) (put(me, [x, 0, 8.1]), run(50));
+      put(me, [13.65, 0, 8.1]);
+      put(cat, [10, 0, 8.1]);
+      cat.yaw = Math.PI / 2;
+      run(100);
+      return last.percept!.cheese!.crumbs.length;
+    };
+    e.state.lamps!.fuse = { since: now(), until: now() + LIGHTS.fuseMs };
+    expect(walk()).toBe(0);
+    // Lit, the same walk leaves a trail.
+    e.state.lamps!.fuse.until = null;
+    put(cat, [7, 0, 8.1]);
+    expect(walk()).toBeGreaterThan(1);
+  });
+
   it("stays after a mouse it sees, whatever clicks", () => {
     const { e, me, cat, put, run, brain, now } = hunted();
     put(cat, [2, 0, 8]);
@@ -119,7 +154,7 @@ describe("mouse bots and the cords", () => {
     const body: Body = { pos: [...spot.pos] as Vec3, vy: 0, onGround: true };
     const percept = (now: number, cat: boolean): Percept => ({
       phase: "seeking", now, self: { pos: body.pos, yaw: 0, onGround: true }, seen: cat ? [{ kind: "cat", pos: [spot.pos[0] - 6, 0, spot.pos[2]], yaw: Math.PI, track: 1 }] : [], objects: [], mask: { on: false, ready: false }, miceLeft: 3, difficulty: "normal",
-      cheese: { delivered: 0, carrying: false, pieces: [{ id: "c1", pos: MAP.cheeseSpots[0]!.pos }], spots: [], crumbs: [] }, lights: { dark: [], resting: [], cord: null },
+      cheese: { delivered: 0, carrying: false, pieces: [{ id: "c1", pos: MAP.cheeseSpots[0]!.pos }], spots: [], crumbs: [] }, lights: { dark: [], resting: [], fuse: null, cord: null },
     });
     let now = 0;
     const inside = brain as unknown as { lamp: unknown };
@@ -152,5 +187,32 @@ describe("mouse bots and the cords", () => {
       }
     expect(at.filter((p) => p.length).length).toBeGreaterThan(2);
     for (const p of at) for (let i = 1; i < p.length; i++) expect(p[i]! - p[i - 1]!).toBeGreaterThan(5000);
+  });
+});
+
+describe("a bot cat on top of furniture it can walk up", () => {
+  it("comes down again and goes on searching, by day too", () => {
+    const map = houseNamed("house:gallery");
+    let n = 0;
+    const e = new RoomEngine(RoomEngine.create("ABCD", "ticket", T0, map, { role: "mouse", bots: 1, difficulty: "normal" }).state, map, { botsEnabled: true, random: () => `tok${++n}`, light: () => "day" });
+    join(e, "c1", "Me", 1, T0, { ticket: "ticket" });
+    const driver = new BotDriver();
+    let now = T0;
+    const run = (ms: number) => {
+      for (const end = now + ms; now < end; ) {
+        e.advance((now += 50));
+        driver.tick(e, now);
+      }
+    };
+    run(ROUND.hidingMs + 100);
+    const cat = e.seeker()!;
+    // The top step of the toy castle, higher over the floor than a waypoint may be from a body.
+    cat.pos = [11.45, 3.24, 3.6];
+    const bot = [...driver["bots"].values()].find((b) => b.role === "seeker")!;
+    bot.body.pos = [11.45, 3.24, 3.6];
+    // With no way it is on already, as after a noise.
+    Object.assign(bot.brain, { path: null, goal: null, look: null });
+    run(8000);
+    expect(Math.hypot(cat.pos[0] - 11.45, cat.pos[2] - 3.6)).toBeGreaterThan(1);
   });
 });

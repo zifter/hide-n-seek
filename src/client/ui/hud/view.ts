@@ -71,7 +71,10 @@ export interface HudInput {
   lamp?: LampHud;
 }
 
-export type LampHud = "off" | "on" | null;
+/** Put a room's light out, on again, or the whole house out. */
+export type LampHud = "off" | "on" | "fuse" | null;
+export const lampLabel = (l: LampHud): MessageKey => (l === "fuse" ? "touch.fuse" : l === "on" ? "touch.lightOn" : "touch.lightOff");
+
 
 export interface HandsHud {
   carrying: boolean;
@@ -157,11 +160,11 @@ export function hudView(i: HudInput): HudView {
   }
   const hands = role === "hider" && room.phase === "seeking" && !i.replay ? (i.hands ?? null) : null;
   // One key for the cheese and the cord: the tile shows what it does here.
-  if (hands && lamp && !i.touch) actions.push({ id: "cheese", key: "E", icon: "lamp", label: t("touch.lightOff"), tone: "accent", ring: 0, disabled: false, active: false });
+  if (hands && lamp && !i.touch) actions.push({ id: "cheese", key: "E", icon: "lamp", label: t(lampLabel(lamp)), tone: "accent", ring: 0, disabled: false, active: false });
   else if (hands && !i.touch)
     actions.push({ id: "cheese", key: "E", icon: hands.carrying ? "cheese-fill" : "cheese", label: t(hands.carrying ? "touch.drop" : "touch.cheese"), tone: "accent", ring: hands.progress === null ? 0 : 1 - hands.progress, disabled: !hands.carrying && !hands.near, active: hands.carrying || hands.progress !== null });
   // A refused disguise says why first; then the cheese, which is only sometimes in reach.
-  const said = (mask?.error ? maskPrompt(mask, i.now, i.touch) : null) ?? (hands ? cheesePrompt(hands, mask?.disguised ?? false) : null) ?? (lamp ? { text: t(lamp === "off" ? "hint.lightOff" : "hint.lightOn"), tone: "accent" as const } : null) ?? (mask ? maskPrompt(mask, i.now, i.touch) : null);
+  const said = (mask?.error ? maskPrompt(mask, i.now, i.touch) : null) ?? (hands ? cheesePrompt(hands, mask?.disguised ?? false) : null) ?? (lamp ? { text: t(lamp === "fuse" ? "hint.fuse" : lamp === "off" ? "hint.lightOff" : "hint.lightOn"), tone: "accent" as const } : null) ?? (mask ? maskPrompt(mask, i.now, i.touch) : null);
   const prompt = i.touch && i.portrait ? null : said;
   const keys = role === "seeker" ? t("hint.keysSeeker") : role === "ghost" ? t("hint.keysGhost") : role === "hider" ? t("hint.keysHider") : "";
   // Until the game view holds the mouse, the hint starts with how to look around.

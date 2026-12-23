@@ -9,6 +9,7 @@ import type { Vec3 } from "../../shared/geom";
 import { lineOfSight } from "../../shared/los";
 import { insideForGhost, step, stepGhost, type Body } from "../../shared/physics";
 import { hash, type Player, type RoomEngine } from "../engine";
+import { lampsView } from "../lamps";
 import { assignSpots, MouseBrain, rng, SeekerBrain, type Brain, type SpotClaims, type Work } from "./brain";
 import { levelFor } from "./level";
 import { EYE, lookable, noticeTimes, objectOnScreen, pointOnScreen, pointsOnScreen, Sight, tailInView, type Seeable, type SeeableObject } from "./perceive";
@@ -117,7 +118,7 @@ export class BotDriver {
       const carrying = !!e.carriedBy(bot);
       const cheese = this.cheeseOf(e, bot, carrying, cover);
       const mask = { on: !!bot.mask, ready: bot.role === "hider" && !bot.mask && !carrying && bot.charges > 0 && now >= bot.changeUntil && typeof e.maskFor(bot) === "string" };
-      const lights = s.lamps ? { dark: s.lamps.dark, resting: s.lamps.resting, cord: e.pullableBy(bot, now)?.id ?? null } : undefined;
+      const lights = s.lamps ? { ...lampsView(s.lamps, e.map), cord: e.pullableBy(bot, now)?.id ?? null } : undefined;
       const intent = st.brain.think({ taken, phase: s.phase, now, self: { pos: bot.pos, yaw: bot.yaw, onGround: st.body.onGround }, seen, objects: things, knocks, mask, cheese, miceLeft, difficulty: s.settings.difficulty, level, ...(lights ? { lights } : {}) }, st.body, this.work);
       if (intent.mask !== undefined && intent.mask !== !!bot.mask) e.setMask(bot, intent.mask, now, intent.turn);
       // Holding the cheese control, or letting go of it.
@@ -159,13 +160,14 @@ export class BotDriver {
     return d < range * BOT_TUNING.muffled || (d < range && lineOfSight(ear, [pos[0], pos[1] + 0.2, pos[2]], e.map.boxes));
   }
 
-  /** Crumbs fall behind every carrier by the rule the clients draw them with (scene/cheese.ts). */
+  /** Crumbs fall behind every carrier the cat is sent, by the rule the clients draw them with (scene/cheese.ts). */
   private dropCrumbs(e: RoomEngine, now: number): void {
     this.crumbs = this.crumbs.filter((c) => now - c.at < CHEESE.crumbMs);
     const walking = new Set<string>();
+    const cat = e.seeker();
     for (const c of e.state.cheese) {
       const p = c.carrier ? e.player(c.carrier) : undefined;
-      if (!p) continue;
+      if (!p || (cat && !e.canSee(cat, p))) continue;
       walking.add(p.id);
       const last = this.crumbAt.get(p.id);
       if (p.air || (last && Math.hypot(p.pos[0] - last[0], p.pos[2] - last[2]) < CHEESE.crumbStep)) continue;

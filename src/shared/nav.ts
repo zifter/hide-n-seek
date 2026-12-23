@@ -194,11 +194,15 @@ export function clearWalk(map: MapDef, tag: BodyTag, from: Vec3, to: Vec3): bool
   });
 }
 
-/** The nearest waypoint a body can walk straight to from where it stands; the plain nearest if none. */
+/**
+ * The nearest waypoint a body can walk straight to from where it stands; the plain nearest if none.
+ * On top of something it walked up, like the toy castle, no waypoint is at its height: then one on the floor below.
+ */
 export function reachableWaypoint(map: MapDef, p: Vec3, tag: BodyTag, exclude?: ReadonlySet<string>): Waypoint | null {
   const ids = linksFor(map, tag);
-  const near = map.waypoints
-    .filter((w) => ids.get(w.id)!.length > 0 && !exclude?.has(w.id) && Math.abs(w.pos[1] - p[1]) <= 0.3)
+  const usable = map.waypoints.filter((w) => ids.get(w.id)!.length > 0 && !exclude?.has(w.id));
+  const level = usable.filter((w) => Math.abs(w.pos[1] - p[1]) <= 0.3);
+  const near = (level.length ? level : usable.filter((w) => w.pos[1] < p[1] && p[1] - w.pos[1] <= 0.9))
     .map((w) => ({ w, d: Math.hypot(w.pos[0] - p[0], w.pos[2] - p[2]) }))
     .sort((a, b) => a.d - b.d)
     .slice(0, 6);

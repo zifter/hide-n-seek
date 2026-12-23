@@ -16,6 +16,9 @@ const before = (room: string, d = 0.35): Vec3 => {
   return [c.pos[0] + Math.sin(c.yaw) * d, c.pos[1], c.pos[2] + Math.cos(c.yaw) * d];
 };
 
+const BOX = MAP.fuseBox!;
+const atBox: Vec3 = [BOX.pos[0] + Math.sin(BOX.yaw) * 0.35, BOX.pos[1], BOX.pos[2] + Math.cos(BOX.yaw) * 0.35];
+
 /** A room with a cat (c1) and two mice (c2, c3) at the start of seeking. */
 function seeking(light: Light = "evening", map: MapDef = MAP) {
   let n = 0;
@@ -43,13 +46,13 @@ describe("light cords", () => {
     const { e, mouse, start, lights } = seeking();
     e.message(mouse.id, { t: "pull", id: "cord-living" }, start + 1000);
     const until = start + 1000 + LIGHTS.darkMs;
-    for (const c of ["c1", "c2", "c3"]) expect(lights(c)).toEqual([{ t: "lights", lights: { dark: [{ room: "living", since: start + 1000, until }], resting: [], fuse: null }, event: { kind: "off", id: "cord-living", at: start + 1000 } }]);
+    for (const c of ["c1", "c2", "c3"]) expect(lights(c)).toEqual([{ t: "lights", lights: { dark: [{ room: "living", since: start + 1000, until }], resting: [], fuse: "ready" }, event: { kind: "off", id: "cord-living", at: start + 1000 } }]);
     drain(e);
     e.advance(until - 1);
     expect(lights()).toEqual([]);
     // Seen late, it still came back in time.
     e.advance(until + 40);
-    expect(lights()).toEqual([{ t: "lights", lights: { dark: [], resting: [{ id: "cord-living", until: until + LIGHTS.restMs }], fuse: null }, event: { kind: "back", id: "cord-living", at: until } }]);
+    expect(lights()).toEqual([{ t: "lights", lights: { dark: [], resting: [{ id: "cord-living", until: until + LIGHTS.restMs }], fuse: "ready" }, event: { kind: "back", id: "cord-living", at: until } }]);
   });
 
   it("the cat puts it on again with the same cord, and the cord then rests", () => {
@@ -116,7 +119,7 @@ describe("light cords", () => {
     expect(e.state.lamps).toBeNull();
     drain(e);
     e.start(start + 4000);
-    expect(lights("c5")).toEqual([{ t: "lights", lights: { dark: [], resting: [], fuse: null } }]);
+    expect(lights("c5")).toEqual([{ t: "lights", lights: { dark: [], resting: [], fuse: "ready" } }]);
   });
 
   it("a restart of the room keeps the dark and its end", () => {
@@ -127,6 +130,87 @@ describe("light cords", () => {
     expect(again.state.lamps!.dark).toEqual([{ room: "living", since: start + 1000, until: start + 1000 + LIGHTS.darkMs }]);
     again.advance(start + 1000 + LIGHTS.darkMs);
     expect(again.state.lamps!.dark).toEqual([]);
+  });
+});
+
+describe("the fuse box", () => {
+  it("puts out every room for a time, once per round", () => {
+    const { e, mouse, start, put, lights } = seeking();
+    const pull = (at: number, id = BOX.id) => e.message(mouse.id, { t: "pull", id }, at);
+    pull(start + 500);
+    expect(lights()).toEqual([]);
+    put(mouse, atBox);
+    pull(start + 1000);
+    const until = start + 1000 + LIGHTS.fuseMs;
+    expect(lights().at(-1)).toEqual({ t: "lights", lights: { dark: MAP.rooms.map((r) => ({ room: r.id, since: start + 1000, until })), resting: [], fuse: "out" }, event: { kind: "fuse", id: BOX.id, at: start + 1000 } });
+    e.advance(until);
+    expect(lights().at(-1)).toEqual({ t: "lights", lights: { dark: [], resting: [], fuse: "used" }, event: { kind: "back", id: BOX.id, at: until } });
+    pull(until + 1000);
+    expect(lights()).toHaveLength(2);
+    // A new round, a new fuse.
+    e.endRound("hiders", until + 2000);
+    e.start(until + 3000);
+    expect(lights().at(-1)!.lights.fuse).toBe("ready");
+  });
+
+  it("is not for the cat, an object or full paws", () => {
+    const { e, cat, mouse, start, put, lights } = seeking();
+    for (const p of [cat, mouse]) put(p, atBox);
+    e.message(cat.id, { t: "pull", id: BOX.id }, start + 1000);
+    Object.assign(e.state.cheese[0]!, { state: "carried", carrier: mouse.id });
+    e.message(mouse.id, { t: "pull", id: BOX.id }, start + 1000);
+    expect(lights()).toEqual([]);
+  });
+
+  it("lets no cord work meanwhile, and leaves a room dark whose cord still keeps it so", () => {
+    const { e, cat, mouse, friend, start, put, lights } = seeking();
+    put(mouse, atBox);
+    e.message(friend.id, { t: "pull", id: "cord-kitchen" }, start + 1000);
+    e.message(mouse.id, { t: "pull", id: BOX.id }, start + 8000);
+    const until = start + 8000 + LIGHTS.fuseMs;
+    expect(lights().at(-1)!.lights.dark.find((d) => d.room === "kitchen")).toEqual({ room: "kitchen", since: start + 1000, until });
+    drain(e);
+    put(cat, before("kitchen", 0.6));
+    put(friend, before("hall"));
+    e.message(cat.id, { t: "pull", id: "cord-kitchen" }, start + 9000);
+    e.message(friend.id, { t: "pull", id: "cord-hall" }, start + 9000);
+    expect(lights()).toEqual([]);
+    // The kitchen's own time runs out in the dark: nobody hears it.
+    e.advance(start + 1000 + LIGHTS.darkMs);
+    expect(lights()).toHaveLength(1);
+    expect(lights()[0]!.event).toBeUndefined();
+    e.advance(until);
+    expect(lights().at(-1)!.lights).toMatchObject({ dark: [], fuse: "used" });
+  });
+
+  it("a cord pulled before it keeps its room dark for its own time, whichever ends first", () => {
+    for (const gap of [4000, 5000, 6000]) {
+      const { e, mouse, friend, start, put, lights } = seeking();
+      put(mouse, atBox);
+      e.message(friend.id, { t: "pull", id: "cord-kitchen" }, start + 1000);
+      e.message(mouse.id, { t: "pull", id: BOX.id }, start + 1000 + gap);
+      const [own, house] = [start + 1000 + LIGHTS.darkMs, start + 1000 + gap + LIGHTS.fuseMs];
+      e.advance(house);
+      expect(lights().at(-1)!.lights, `${gap}`).toMatchObject({ dark: own > house ? [{ room: "kitchen", until: own }] : [], fuse: "used" });
+      e.advance(Math.max(own, house));
+      expect(lights().at(-1)!.lights.dark, `${gap}`).toEqual([]);
+    }
+  });
+
+  it("hides far mice from the cat in every room, also after a restart of the room", () => {
+    const { e, cat, mouse, friend, start, put, opts } = seeking();
+    put(mouse, atBox);
+    put(friend, [-3, 0, 2]);
+    put(cat, [2, 0, 2]);
+    e.message(mouse.id, { t: "pull", id: BOX.id }, start + 1000);
+    e.advance(start + 1100);
+    expect(e.statesFor(cat)).toEqual([]);
+    expect(e.statesFor(friend)).toHaveLength(2);
+    e.state.checkpointAt = start + 1100;
+    const again = RoomEngine.restore(e.serialize(), MAP, start + 2000, new Set(["c1", "c2", "c3"]), opts);
+    expect(again.statesFor(again.seeker()!)).toEqual([]);
+    again.advance(start + 1000 + LIGHTS.fuseMs);
+    expect(again.statesFor(again.seeker()!)).toHaveLength(2);
   });
 });
 
@@ -210,6 +294,25 @@ describe("what the cat is sent in the dark", () => {
 });
 
 describe("cheese in the dark", () => {
+  it("a delivery names the courier to the cat only if it sees it", () => {
+    for (const near of [false, true]) {
+      const { e, cat, mouse, start, put } = seeking();
+      const hole = MAP.mouseHoles[0]!.pos;
+      put(mouse, atBox);
+      e.message(mouse.id, { t: "pull", id: BOX.id }, start + 1000);
+      put(cat, near ? [hole[0] + 1.5, hole[1], hole[2]] : before("kitchen"));
+      put(mouse, hole);
+      Object.assign(e.state.cheese[0]!, { state: "carried", carrier: mouse.id });
+      e.advance(start + 1100);
+      drain(e);
+      (e as unknown as { deliverAt(p: typeof mouse, now: number): void }).deliverAt(mouse, start + 1200);
+      const told = (conn: string) => sent(e, conn).flatMap((m) => (m.t === "cheese" && m.event ? [m] : []));
+      expect(told("c1")).toMatchObject([{ cheese: { delivered: 1 } }]);
+      expect(told("c1")[0]!.event).toEqual({ kind: "delivered", ...(near ? { by: mouse.id } : {}) });
+      expect(told("c3")[0]!.event).toEqual({ kind: "delivered", by: mouse.id });
+    }
+  });
+
   it("a pickup from its spot there is not told to the cat, nor is an old place in the dark", () => {
     const { e, cat, mouse, friend, put, start } = seeking();
     const piece = e.state.cheese[0]!;

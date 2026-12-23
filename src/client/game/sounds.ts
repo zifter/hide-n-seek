@@ -9,7 +9,7 @@ import type { Phase, Role } from "../../shared/protocol";
 import type { Cue, CueAt } from "../ui/feedback";
 
 /** How far a sound carries, m. A light cord is heard in the whole house (spec lights-out). */
-const RANGE = { stepMouse: 4, stepCat: 8, jump: HOP_SOUND.jump, land: HOP_SOUND.land, thud: HOP_SOUND.land, swing: 10, squeak: 12, catch: 12, poof: 10, mask: 5, cord: 32 } as const;
+const RANGE = { stepMouse: 4, stepCat: 8, jump: HOP_SOUND.jump, land: HOP_SOUND.land, thud: HOP_SOUND.land, swing: 10, squeak: 12, catch: 12, poof: 10, mask: 5, cord: 32, fuse: 60 } as const;
 export type WorldCue = keyof typeof RANGE;
 /** Loudness left when something solid is between the sound and the ear. */
 const MUFFLED = 0.4;

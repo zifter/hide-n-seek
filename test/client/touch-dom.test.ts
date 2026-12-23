@@ -65,7 +65,7 @@ describe("touch layer", () => {
     setLang("en", null);
     const { t, ev } = layer();
     const [cheese, lamp] = ["cheese", "lamp"].map((s) => t.el.querySelector<HTMLButtonElement>(`.tbtn-${s}`)!) as [HTMLButtonElement, HTMLButtonElement];
-    t.setCheese(false, 0, false, true);
+    t.setCheese(false, 0, false, "off");
     t.setRole("hider", true, true);
     expect([lamp.hidden, cheese.classList.contains("disabled"), cheese.getAttribute("aria-label")]).toEqual([true, false, "Lights out"]);
     ev("pointerdown", 3, 700, 200, cheese);
@@ -78,7 +78,7 @@ describe("touch layer", () => {
     // It never swings the net.
     expect(t.read()).toMatchObject({ use: true, action: false, take: false });
     // Gone in the same frame, and it lets nothing happen after that.
-    t.setCheese(false, 0, false, false);
+    t.setCheese(false, 0, false, null);
     expect(lamp.hidden).toBe(true);
     t.setRole("seeker", true, true);
     expect(lamp.hidden).toBe(true);

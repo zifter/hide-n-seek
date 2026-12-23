@@ -5,7 +5,7 @@ import { BODY, BOT_LEVEL, BOT_TUNING, BOT_VIEW_HALF_DEG, BOT_VIEW_HALF_V_DEG, LI
 import { reachable } from "../../shared/cheese";
 import { yawTo, type Box, type Vec3 } from "../../shared/geom";
 import type { BodyTag, HidingSpot, LightSwitch, MapDef } from "../../shared/maps/types";
-import { roomAt, standAt } from "../../shared/lights";
+import { roomAt, standAt, type LightsView } from "../../shared/lights";
 import { lineOfSight } from "../../shared/los";
 import { arrived, clearWalk, findPath, linksFor, nearestWaypoint, reachableWaypoint, routesFrom, routeTo, speedOf, steer } from "../../shared/nav";
 import { swingCatches, swingCatchesBox } from "../../shared/net-check";
@@ -252,6 +252,8 @@ export class SeekerBrain implements Brain {
   /** The cord it goes to, to switch the light on, and the dark rooms it has made up its mind about. */
   private lamp: { cord: LightSwitch; path: PathFollower } | null = null;
   private darkKnown = new Map<string, { from: number; inside: boolean }>();
+  /** It has heard the fuse box. */
+  private fuseHeard = false;
   private readonly sway: number;
 
   constructor(
@@ -303,6 +305,14 @@ export class SeekerBrain implements Brain {
     if (!l) return null;
     const { now } = p;
     const yaw = p.self.yaw;
+    if (l.fuse === "out") {
+      // No cord helps now. Whoever pulled the lever is near the box, if that is not at the other end of the house.
+      this.lamp = null;
+      const box = this.map.fuseBox;
+      if (!this.fuseHeard && box && apart(box.pos, body.pos) < BOT_TUNING.lampWay) this.knock = { pos: box.pos, from: now + levelOf(p).reactionMs, went: false };
+      this.fuseHeard = true;
+      return null;
+    }
     if (l.cord) {
       const cord = this.map.cords.find((c) => c.id === l.cord)!;
       // Whoever pulled it may still be near, also where it looked a moment ago.
@@ -645,7 +655,7 @@ const CLOSING_MS = 400;
  * When it has not seen the cat for its calm time it fetches a piece of cheese, one bot at a time,
  * carries it to a mouse hole without a jump, and hides again. With the cat near it lets go and runs.
  * In an evening round it sometimes puts the light out: before a cheese run, when the cat comes into its
- * room, or when it runs past a cord (spec lights-out).
+ * room, or when it runs past a cord (spec lights-out). The fuse box is one more cord to it, once.
  */
 export class MouseBrain implements Brain {
   private path: PathFollower | null = null;
@@ -778,7 +788,7 @@ export class MouseBrain implements Brain {
   private toLamp(p: Percept, l: NonNullable<Percept["lights"]>, body: Body, work: Work, cat: Vec3 | null): Intent | null {
     if (this.lamp) {
       const { cord, way, since } = this.lamp;
-      if (this.fleeing || way.stuck || way.done || p.now - since > LAMP_MS || l.dark.some((d) => d.room === cord.room) || !this.claims.light(p.now)) this.lamp = null;
+      if (this.fleeing || way.stuck || way.done || p.now - since > LAMP_MS || !this.works(l, cord, p.now) || !this.claims.light(p.now)) this.lamp = null;
       else {
         const input = way.next(body, p.now);
         return { ...input, yaw: Math.hypot(input.vx, input.vz) > 0.1 ? Math.atan2(input.vx, input.vz) : p.self.yaw, swing: false };
@@ -792,15 +802,23 @@ export class MouseBrain implements Brain {
     return { ...STILL, yaw: p.self.yaw };
   }
 
-  /** Sets out for the nearest cord that works and is not beside the cat. */
+  /** Whether a pull there would do something. */
+  private works(l: LightsView, c: LightSwitch, now: number): boolean {
+    if (l.fuse === "out") return false;
+    if (c === this.map.fuseBox) return l.fuse === "ready";
+    return !l.dark.some((d) => d.room === c.room) && !l.resting.some((r) => r.id === c.id && r.until > now);
+  }
+
+  /** Sets out for the nearest cord that works, or the fuse box, not beside the cat. */
   private setOut(p: Percept, l: NonNullable<Percept["lights"]>, body: Body, work: Work, cat: Vec3 | null): boolean {
     if (!this.claims.light(p.now) || !work.search()) return false;
     const start = this.at?.near ?? reachableWaypoint(this.map, body.pos, "mouse")?.id;
     const routes = start ? routesFrom(this.map, "mouse", start, this.shy(p.now)) : null;
-    const works = this.map.cords.filter((c) => !l.dark.some((d) => d.room === c.room) && !l.resting.some((r) => r.id === c.id && r.until > p.now) && (!cat || flat(cat, c.pos) > levelOf(p).fleeDistance));
+    const works = (cs: readonly LightSwitch[]) => cs.filter((c) => this.works(l, c, p.now) && (!cat || flat(cat, c.pos) > levelOf(p).fleeDistance));
     const far = (c: LightSwitch) => routes?.dist.get(c.near) ?? Infinity;
-    const cord = works.sort((a, b) => far(a) - far(b))[0];
-    if (!routes || !cord || far(cord) > BOT_TUNING.lampDetour) return false;
+    const box = this.map.fuseBox && works([this.map.fuseBox]).find((b) => far(b) <= BOT_TUNING.fuseDetour && this.random() < BOT_TUNING.fuseChance);
+    const cord = box ?? works(this.map.cords).sort((a, b) => far(a) - far(b))[0];
+    if (!routes || !cord || (!box && far(cord) > BOT_TUNING.lampDetour)) return false;
     this.lamp = { cord, way: new PathFollower(this.map, "mouse", routeTo(routes, cord.near)!, standAt(cord, "mouse"), p.now), since: p.now };
     this.at = null;
     this.maskAt = null;

@@ -75,7 +75,7 @@ export class TouchInput implements InputSource {
   private maskSeconds = 0;
   private carrying = false;
   /** At a light cord that would work now: the cat gets a button for it, the mouse has the cheese button. */
-  private lamp = false;
+  private lamp: "off" | "on" | "fuse" | null = null;
   private off: (() => void)[] = [];
   /** Up, down and cheese held from the keyboard on a focused button, by key. */
   private held = new Map<string, Act>();
@@ -166,7 +166,7 @@ export class TouchInput implements InputSource {
   private relabel(): void {
     for (const b of BUTTONS) {
       const btn = this.buttons.get(b.act)!;
-      const label = t(b.act === "transform" && this.disguised ? "touch.back" : b.act === "cheese" && this.carrying ? "touch.drop" : b.act === "cheese" && this.lamp ? "touch.lightOff" : b.label);
+      const label = t(b.act === "transform" && this.disguised ? "touch.back" : b.act === "cheese" && this.carrying ? "touch.drop" : b.act === "cheese" && this.lamp ? (this.lamp === "fuse" ? "touch.fuse" : "touch.lightOff") : b.label);
       btn.setAttribute("aria-label", label);
       btn.querySelector(".tlabel")!.textContent = b.act === "transform" && this.maskSeconds > 0 ? `${label} ${this.maskSeconds}` : label;
     }
@@ -227,7 +227,7 @@ export class TouchInput implements InputSource {
    * The cheese button: how far a take is (0..1), `ready` when it does something, or put down what I carry. `lamp`: a
    * light cord is in reach, and the button (the cat's own one) pulls that.
    */
-  setCheese(carrying: boolean, progress: number, ready: boolean, lamp = false): void {
+  setCheese(carrying: boolean, progress: number, ready: boolean, lamp: "off" | "on" | "fuse" | null = null): void {
     const b = this.buttons.get("cheese")!;
     b.style.setProperty("--progress", progress.toFixed(2));
     b.classList.toggle("disabled", !ready && !lamp);

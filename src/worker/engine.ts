@@ -15,7 +15,7 @@ import { swingCatches, swingCatchesBox, survivalPoints } from "../shared/net-che
 import { bodyBlocked, ghostStart, insideForGhost, step, supportBelow, type Body } from "../shared/physics";
 import type { CheeseEvent, ClientMsg, MaskError, Outcome, Phase, PlayerState, PlayerView, ResultLine, Results, Role, RoomSettings, RoomView, ServerMsg, SoloSettings } from "../shared/protocol";
 import { CLOSE } from "../shared/protocol";
-import { lampsView, lightBack, lightOut, newLamps, type Lamps } from "./lamps";
+import { fuseOut, houseOut, lampsView, lightBack, lightOut, newLamps, type Lamps } from "./lamps";
 
 /** What the server knows of a jump or a fall. */
 export interface Flight {
@@ -559,7 +559,7 @@ export class RoomEngine {
     this.chooseMap(now);
     this.out.push({ to: [conn], msg: { t: "welcome", you: p.id, token: p.token, now, room: this.view(this.restricted(p)), states: this.statesFor(p) } });
     if (this.state.cheese.length) this.sendCheese([p]);
-    if (this.state.lamps) this.toPlayer(p, { t: "lights", lights: lampsView(this.state.lamps) });
+    if (this.state.lamps) this.toPlayer(p, { t: "lights", lights: lampsView(this.state.lamps, this.map) });
   }
 
   /** The connection closed. Only the player's current connection counts (stale ones are fenced). */
@@ -995,13 +995,15 @@ export class RoomEngine {
   /**
    * Tells players about the cheese. A restricted spectator gets a delivery without the name, and
    * nothing at all when a piece it cannot see changes. Neither does the cat of `piece` in the dark: if one it
-   * saw is gone with that, `updateLantern` tells it, without a word of who and how.
+   * saw is gone with that, `updateLantern` tells it, without a word of who and how. Of a delivery it always hears, but
+   * not by whom if the dark hides that mouse: near a hole in the dark, the name would say where it is.
    */
   private sendCheese(to: readonly Player[] = this.players, event?: CheeseEvent, unseen = false, piece?: Piece): void {
     for (const p of to) {
       const only = this.restricted(p);
       if ((only && unseen) || (piece && p.role === "seeker" && this.cheeseInDark(p, piece))) continue;
-      const e = !event || !only ? event : event.kind === "delivered" ? { kind: event.kind } : undefined;
+      const by = event?.by ? this.player(event.by) : undefined;
+      const e = event?.kind === "delivered" && (only || (p.role === "seeker" && by && this.hiddenFromCat(p, by))) ? { kind: event.kind } : only ? undefined : event;
       this.toPlayer(p, { t: "cheese", cheese: this.cheeseFor(p), ...(e ? { event: e } : {}) });
     }
   }
@@ -1084,23 +1086,28 @@ export class RoomEngine {
     const l = this.state.lamps;
     const cord = this.pullableBy(p, now);
     if (!l || cord?.id !== id) return;
+    if (cord === this.map.fuseBox) {
+      fuseOut(l, now);
+      return this.sendLights({ kind: "fuse", id, at: now });
+    }
     if (p.role === "seeker") lightBack(l, cord, now);
     else lightOut(l, cord, now);
     this.sendLights({ kind: p.role === "seeker" ? "on" : "off", id, at: now });
   }
 
-  /** The cord this player can pull where it stands, or null. */
+  /** The cord, or the fuse box, this player can pull where it stands, or null. */
   pullableBy(p: Player, now: number): LightSwitch | null {
     const l = this.state.lamps;
     if (!l || this.state.phase !== "seeking") return null;
-    if (p.role === "seeker") return pullable(this.map, lampsView(l), "cat", p.pos, now);
-    return p.role === "hider" && !p.forfeited && !p.mask && !this.carriedBy(p) ? pullable(this.map, lampsView(l), "mouse", p.pos, now) : null;
+    if (p.role === "seeker") return pullable(this.map, lampsView(l, this.map), "cat", p.pos, now);
+    return p.role === "hider" && !p.forfeited && !p.mask && !this.carriedBy(p) ? pullable(this.map, lampsView(l, this.map), "mouse", p.pos, now) : null;
   }
 
   /** Whether a place in a dark room is beyond the light of the cat's lantern. */
   tooDark(cat: Player, pos: Vec3, reach: number = LIGHTS.lantern): boolean {
     const l = this.state.lamps;
-    return !!l?.dark.length && Math.hypot(pos[0] - cat.pos[0], pos[1] - cat.pos[1], pos[2] - cat.pos[2]) > reach && isDark(l, this.map, pos);
+    if (!l || (!l.dark.length && !houseOut(l))) return false;
+    return Math.hypot(pos[0] - cat.pos[0], pos[1] - cat.pos[1], pos[2] - cat.pos[2]) > reach && (houseOut(l) || isDark(l, this.map, pos));
   }
 
   /** Whether the dark hides a mouse from the cat. One it sees already stays in sight a little farther. */
@@ -1137,14 +1144,22 @@ export class RoomEngine {
   }
 
   private returnLight(cord: string, at: number): void {
-    lightBack(this.state.lamps!, this.map.cords.find((c) => c.id === cord)!, at);
-    this.sendLights({ kind: "back", id: cord, at });
+    const l = this.state.lamps!;
+    lightBack(l, this.map.cords.find((c) => c.id === cord)!, at);
+    // While the whole house is out, nothing is to be seen or heard of it.
+    this.sendLights(houseOut(l) ? undefined : { kind: "back", id: cord, at });
+  }
+
+  /** The house is lit again, except where a cord still keeps a room dark. */
+  private returnHouse(at: number): void {
+    this.state.lamps!.fuse!.until = null;
+    this.sendLights({ kind: "back", id: this.map.fuseBox!.id, at });
   }
 
   private sendLights(event?: LightsEvent): void {
     if (!this.state.lamps) return;
     this.dirty = true;
-    this.out.push({ to: "all", msg: { t: "lights", lights: lampsView(this.state.lamps), ...(event ? { event } : {}) } });
+    this.out.push({ to: "all", msg: { t: "lights", lights: lampsView(this.state.lamps, this.map), ...(event ? { event } : {}) } });
   }
 
   /** Whether a swing from `cat` reaches a mouse, by the body it has now: the object's or its own. */
@@ -1279,7 +1294,7 @@ export class RoomEngine {
     s.map = s.nextMap!;
     this.map = this.maps.byId(s.map)!;
     s.light = s.nextLight ?? "day";
-    s.lamps = s.light === "evening" ? newLamps() : null;
+    s.lamps = s.light === "evening" ? newLamps(this.map) : null;
     s.round++;
     s.phase = "hiding";
     s.deadline = now + ROUND.hidingMs;
@@ -1465,6 +1480,8 @@ export class RoomEngine {
         const cord = this.map.cords.find((c) => c.room === d.room);
         if (d.until <= now && cord) due.push({ at: d.until, rank: 1.5, order: 0, run: () => this.returnLight(cord.id, d.until) });
       }
+      const fuseEnd = s.lamps?.fuse?.until ?? null;
+      if (fuseEnd !== null && fuseEnd <= now) due.push({ at: fuseEnd, rank: 1.5, order: 1, run: () => this.returnHouse(fuseEnd) });
       for (const c of s.cheese) if (c.returnAt !== null && c.returnAt <= now) due.push({ at: c.returnAt, rank: 1.5, order: 0, run: () => this.goHome(c) });
       if (s.deadline !== null && s.deadline <= now) {
         const at = s.deadline;
