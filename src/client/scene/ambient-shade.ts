@@ -2,6 +2,7 @@
 // moving, looks up how open the air is in front of it and dims the environment light, and the direct
 // light about two thirds as much. It is one texture read and the same on every quality level, so nobody is darker on one level than on another.
 import { Constants } from "@babylonjs/core/Engines/constants";
+import type { MaterialDefines } from "@babylonjs/core/Materials/materialDefines";
 import { MaterialPluginBase } from "@babylonjs/core/Materials/materialPluginBase";
 import { RegisterMaterialPlugin, UnregisterMaterialPlugin } from "@babylonjs/core/Materials/materialPluginManager";
 import { PBRBaseMaterial } from "@babylonjs/core/Materials/PBR/pbrBaseMaterial";
@@ -54,6 +55,11 @@ const EVENING = `
     float lanternFar = length(toLantern);
     float shine = max(0.0, 1.0 - lanternFar / lanternIn.y);
     shine *= shine * lantern.w * reach * (0.4 + 0.6 * max(dot(normalW, toLantern / max(lanternFar, 0.001)), 0.0)) * (1.0 - 0.8 * lampHere.x);
+#ifdef NOOKS_FADES
+    // The server sends no mice from beyond the cat's sight, so what they can turn into goes there too: neither appears alone.
+    float seen = 1.0 - smoothstep(eyes.w - 0.5, eyes.w, distance(vPositionW, eyes.xyz));
+    if (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) >= mix(1.0, seen, night.w * dark)) discard;
+#endif
     float near = 1.0 - smoothstep(0.35 * eyes.w, eyes.w, distance(vPositionW, eyes.xyz));
 #ifdef REFLECTION
     // The baked light is that of the lamp: half of it stays, for the corners.
@@ -70,13 +76,18 @@ class AmbientShadePlugin extends MaterialPluginBase {
   ambient = 1;
   /** 1 for lamps: their bright paint glows while the light of their room is on. 2 for the lantern, which glows in the dark. */
   glass = 0;
+  /** Whether the cat cannot see it far away in a dark room. A shader of its own: one that can leave out pixels is slower on phones. */
+  fades = false;
 
   constructor(
     material: Material,
     private readonly shade: Uploaded,
     private readonly lamps: BaseTexture,
   ) {
-    super(material, NAME, 210, undefined, true, true);
+    super(material, NAME, 210, { NOOKS_FADES: false }, true, true);
+  }
+  override prepareDefines(defines: MaterialDefines): void {
+    defines.NOOKS_FADES = this.fades;
   }
   override getClassName(): string {
     return NAME;
@@ -157,6 +168,14 @@ export function shareAmbientWithLightmap(material: Material): void {
 export function glowsAsLamp(material: Material, as: "lamp" | "lantern" = "lamp"): void {
   const plugin = material.pluginManager?.getPlugin<AmbientShadePlugin>(NAME);
   if (plugin) plugin.glass = as === "lamp" ? 1 : 2;
+}
+
+/** Mice, and objects a mouse can turn into: in a dark room the cat sees them close by only, both in the same way. */
+export function fadesInDark(material: Material | null | undefined): void {
+  const plugin = material?.pluginManager?.getPlugin<AmbientShadePlugin>(NAME);
+  if (!plugin || plugin.fades) return;
+  plugin.fades = true;
+  plugin.markAllDefinesAsDirty();
 }
 
 /** The worker's answer is waited for this long; then the game also works it out itself, between frames. */

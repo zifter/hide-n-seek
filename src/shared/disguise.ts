@@ -35,7 +35,7 @@ export interface PropBody {
 
 const cache = new WeakMap<MapDef, Map<string, PropSource>>();
 
-export function kindOf(p: Placement): PropKind | null {
+export function kindOf(p: Pick<Placement, "asset">): PropKind | null {
   const name = p.asset.slice(p.asset.lastIndexOf("/") + 1);
   return PROP_KINDS.find((k) => k === name) ?? null;
 }

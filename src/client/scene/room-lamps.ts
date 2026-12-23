@@ -40,6 +40,9 @@ export function roomIndex(rooms: MapDef["rooms"], p: Vec3): number {
 /** How far a place is from a room, m. */
 const apart = ({ min, max }: MapDef["rooms"][number], p: Vec3): number => Math.hypot(...p.map((v, k) => Math.max(min[k]! - v, 0, v - max[k]!)));
 
+/** Whether the lantern shines into a room: not one a storey up or down. */
+const isNear = (r: MapDef["rooms"][number], { pos, reach }: { pos: Vec3; reach: number }): boolean => pos[1] > r.min[1] - 0.3 && pos[1] < r.max[1] + 0.3 && apart(r, pos) < reach;
+
 export interface RoomLamps {
   readonly texture: RawTexture;
   /** How lit the lantern is, 0 to 1. */
@@ -101,7 +104,7 @@ export function createRoomLamps(scene: Scene, first: MapDef, send: (colors: read
         [at, from, moved] = at < 0 ? [now, now, 1] : [now, at, now === from ? 1 - moved : 0];
       }
       moved = step(moved, 1, dt);
-      const lit = dark.lantern && rooms.some((r) => dark.rooms.has(r.id) && apart(r, dark.lantern!.pos) < dark.lantern!.reach / 2) ? 1 : 0;
+      const lit = dark.lantern && rooms.some((r) => dark.rooms.has(r.id) && isNear(r, dark.lantern!)) ? 1 : 0;
       const was = lantern;
       lantern = step(lantern, lit, dt);
       // Nothing dark anywhere: nobody needs to know where the player stands.
@@ -111,9 +114,10 @@ export function createRoomLamps(scene: Scene, first: MapDef, send: (colors: read
       const cat = v?.role === "cat";
       const row = WIDTH * 2 * 4;
       data.set(v ? [...v.pos, v.sight] : [0, 0, 0, 1000], row);
-      // Light close by and far away for these eyes, and how grey it is.
-      data.set(!v ? [0.3, 0.3, 0.45, 0] : cat ? [0.24, 0.085, 0.7, 0] : [0.3, 0.1, 0.8, 0], row + 4);
-      if (dark.lantern) data.set([...dark.lantern.pos, smooth(lantern)], row + 8);
+      // Light close by and far away for these eyes, how grey it is, and whether mice and their objects fade.
+      data.set(!v ? [0.3, 0.3, 0.45, 0] : cat ? [0.24, 0.085, 0.7, 1] : [0.3, 0.1, 0.8, 0], row + 4);
+      if (dark.lantern) data.set(dark.lantern.pos, row + 8);
+      data[row + 11] = smooth(lantern);
       data.set([Math.max(0, at), dark.lantern?.reach ?? 1, Math.max(0, from), moved], row + 12);
       texture.update(data);
       // In a few steps while a lamp goes out: the grid is large.

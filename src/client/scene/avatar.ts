@@ -17,6 +17,7 @@ import type { Vec3 } from "../../shared/geom";
 import { instantiateCharacter, loadCharacter, locomotion, type CharacterInstance } from "./characters";
 import { lanternMesh } from "./lamp-mesh";
 import type { Lighting } from "./lights";
+import { fadesInDark } from "./ambient-shade";
 import { matte } from "./materials";
 
 export type AvatarKind = "mouse" | "cat";
@@ -211,6 +212,7 @@ export function createAvatar(scene: Scene, kind: AvatarKind, color: number, ligh
       for (const r of model.entries.rootNodes) r.parent = holder;
       for (const m of model.meshes) {
         m.receiveShadows = true;
+        if (kind === "mouse") fadesInDark(m.material);
         m.visibility = opacityNow();
       }
       if (casting) setCasting(model.meshes, true);

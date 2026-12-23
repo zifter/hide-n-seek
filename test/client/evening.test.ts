@@ -2,7 +2,7 @@ import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
 import { describe, expect, it } from "vitest";
 import { lightGrid, type LightGrid } from "../../src/client/scene/area-light";
-import { createEveningView } from "../../src/client/scene/evening";
+import { createEveningView, lanternAt } from "../../src/client/scene/evening";
 import { LAMPS, placeLamp } from "../../src/client/scene/lamps";
 import { ALL_LIT, createRoomLamps, type Darkness, FADE_S, roomIndex } from "../../src/client/scene/room-lamps";
 import { SharedMaterials } from "../../src/client/scene/shared-materials";
@@ -126,6 +126,17 @@ describe("rooms going dark", () => {
   });
 });
 
+describe("the cat's lantern", () => {
+  it("never hangs in or behind a wall", () => {
+    const wall = { min: [2, 0, 0], max: [2.2, 3, 5] } as const;
+    const boxes = [{ min: [...wall.min] as Vec3, max: [...wall.max] as Vec3 }];
+    expect(lanternAt({ pos: [0, 0, 2], yaw: Math.PI / 2 }, boxes)[0]).toBeCloseTo(0.45);
+    const close = lanternAt({ pos: [1.7, 0, 2], yaw: Math.PI / 2 }, boxes);
+    expect(close[0]).toBeGreaterThanOrEqual(1.7);
+    expect(close[0]).toBeLessThan(2);
+  });
+});
+
 describe("cords and fuse box", () => {
   it("goes down and comes back up", () => {
     expect([pullPose(0), pullPose(1)]).toEqual([0, 0]);
@@ -134,7 +145,8 @@ describe("cords and fuse box", () => {
 
   it("hangs them up in an evening round, in the rooms that are seen, and moves the one that was pulled", () => {
     const scene = new Scene(new NullEngine());
-    const switches = createSwitches(scene, { assets: {} }, new SharedMaterials(scene, undefined), { time: 0, on: false, light: false });
+    const motion = { time: 0, on: true, light: false };
+    const switches = createSwitches(scene, { assets: {} }, new SharedMaterials(scene, undefined), motion);
     let shown = ALL_LIT;
     const view = createEveningView((d) => void (shown = d), switches);
     const slots = () => scene.transformNodes.filter((n) => n.name.startsWith("switch-"));
@@ -152,6 +164,9 @@ describe("cords and fuse box", () => {
     switches.look(null, 0.09);
     expect(pull("cord-kitchen").position.y).toBeCloseTo(-0.06);
     expect(pull("cord-hall").position.y).toBeCloseTo(0);
+    motion.on = false;
+    switches.look(null, 0.01);
+    expect(pull("cord-kitchen").position.y).toBeCloseTo(0);
 
     const cat = { pos: map.catSpawn.pos, yaw: 0 };
     view.frame({ serverNow: 0, role: "seeker", eye: [0, 1, 0], cat });

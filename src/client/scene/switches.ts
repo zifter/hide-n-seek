@@ -22,8 +22,8 @@ const MOVES = /^(pull|lever)/;
 
 /** A cord goes down this far, m, and is down and up again after these times, s. */
 const PULL = { by: 0.06, down: 0.09, up: 0.4 } as const;
-/** The lever points up while the box can be used; it turns by this much, radians, in this time, s. */
-const LEVER = { turn: (Math.PI * 2) / 3, time: 0.25 } as const;
+/** The lever points up while the box can be used; it swings down past the side away from the box, radians, in this time, s. */
+const LEVER = { turn: Math.PI, time: 0.25 } as const;
 
 /** How far down a cord is, 0 to 1, `t` seconds after somebody pulled it. */
 export function pullPose(t: number): number {
@@ -119,13 +119,15 @@ export function createSwitches(scene: Scene, manifest: Manifest, shared: SharedM
     },
     look(rooms, dt) {
       const to = ready ? 0 : 1;
-      lever = lever < to ? Math.min(to, lever + dt / LEVER.time) : Math.max(to, lever - dt / LEVER.time);
+      // Reduced motion: the lever is just where it belongs, and the cords hang still.
+      const calm = !motion.on;
+      lever = calm ? to : lever < to ? Math.min(to, lever + dt / LEVER.time) : Math.max(to, lever - dt / LEVER.time);
       for (const h of hung) {
         h.slot.setEnabled(!rooms || rooms.has(h.at.room));
         h.since += dt;
         for (const { mesh, y, turn } of h.moving) {
-          if (h.at === map?.fuseBox) turn.multiplyToRef(Quaternion.RotationAxis(Vector3.Right(), lever * LEVER.turn), mesh.rotationQuaternion!);
-          else mesh.position.y = y - pullPose(h.since) * PULL.by;
+          if (h.at === map?.fuseBox) Quaternion.RotationAxis(Vector3.Forward(), -lever * LEVER.turn).multiplyToRef(turn, mesh.rotationQuaternion!);
+          else mesh.position.y = y - (calm ? 0 : pullPose(h.since) * PULL.by);
         }
       }
     },

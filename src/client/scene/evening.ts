@@ -1,8 +1,9 @@
 // What an evening round looks like (OpenSpec lights-out): dark rooms, the cat's lantern, the light cords and the fuse
 // box. The session tells it what the room server says; the lamps themselves are in room-lamps.ts.
 import { LIGHTS } from "../../shared/constants";
-import type { Vec3 } from "../../shared/geom";
+import type { Box, Vec3 } from "../../shared/geom";
 import type { Light, LightsEvent, LightsView } from "../../shared/lights";
+import { segmentBlocked } from "../../shared/los";
 import type { MapDef, RoomId } from "../../shared/maps/types";
 import type { Role } from "../../shared/protocol";
 import { ALL_LIT, type Darkness } from "./room-lamps";
@@ -32,12 +33,22 @@ const LANTERN = { ahead: 0.45, up: 0.75 } as const;
 /** Its light ends softly: this much beyond where the cat sees mice, m. */
 const SOFT_EDGE = 1.5;
 
+/** In front of the cat, but never in or behind the wall it stands at: the light would be in the next room. */
+export function lanternAt({ pos: [x, y, z], yaw }: { pos: Vec3; yaw: number }, boxes: readonly Box[]): Vec3 {
+  const at = (d: number): Vec3 => [x + Math.sin(yaw) * d, y + LANTERN.up, z + Math.cos(yaw) * d];
+  let d: number = LANTERN.ahead;
+  while (d > 0 && segmentBlocked(at(0), at(d + 0.1), boxes)) d -= 0.05;
+  return at(Math.max(0, d));
+}
+
 export function createEveningView(show: (dark: Darkness) => void, switches: Switches): EveningView {
   let rooms: ReadonlySet<RoomId> = ALL_LIT.rooms;
   let on = false;
+  let boxes: readonly Box[] = [];
   return {
     round(map, light) {
       on = !!map && light === "evening";
+      boxes = map?.boxes ?? [];
       rooms = ALL_LIT.rooms;
       show(ALL_LIT);
       switches.setMap(on ? map : null);
@@ -52,14 +63,11 @@ export function createEveningView(show: (dark: Darkness) => void, switches: Swit
       if (!on) return;
       const viewer: Darkness["viewer"] =
         role === "seeker"
-          ? { role: "cat", pos: cat ? [cat.pos[0], cat.pos[1] + 0.3, cat.pos[2]] : eye, sight: LIGHTS.lantern }
+          ? { role: "cat", pos: cat?.pos ?? eye, sight: LIGHTS.lantern }
           : role === "hider"
             ? { role: "mouse", pos: eye, sight: LIGHTS.mouseSight }
             : null;
-      const lantern = cat && {
-        pos: [cat.pos[0] + Math.sin(cat.yaw) * LANTERN.ahead, cat.pos[1] + LANTERN.up, cat.pos[2] + Math.cos(cat.yaw) * LANTERN.ahead] as Vec3,
-        reach: LIGHTS.lantern + SOFT_EDGE,
-      };
+      const lantern = cat && { pos: lanternAt(cat, boxes), reach: LIGHTS.lantern + SOFT_EDGE };
       show({ rooms, viewer, lantern });
     },
     dispose: () => switches.dispose(),
