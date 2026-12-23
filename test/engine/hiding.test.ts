@@ -132,6 +132,16 @@ describe("the closest pass of the cat", () => {
     expect(of(story, b.mouse).places).toHaveLength(1);
   });
 
+  it("is none while the cat is still there at the end, with or without a swing on its way", () => {
+    for (const swing of [false, true]) {
+      const { e, cat, mouse, go, now, end } = round(["A", "B"]);
+      while (now() < e.state.deadline! - 2000) go(1);
+      go(1.9, (k) => (cat.pos = [HOME[0], 0, HOME[2] - 3 + 2.4 * k]));
+      if (swing) e.startSwing(cat, 0, now());
+      expect(of(end(), mouse).near).toBeUndefined();
+    }
+  });
+
   it("is none for a mouse on the run, nor through a wall", () => {
     const a = round();
     a.go(6, (k) => ((a.mouse.pos = [1 + 6 * k, 0, 4.5]), (a.cat.pos = [0.2 + 6 * k, 0, 4.5])));
@@ -162,7 +172,8 @@ describe("who is told, and when not", () => {
 
   it("says that the beginning is missing after a restart in the round, and nothing after one on the results", () => {
     const { e, mouse, go, end, now } = round();
-    go(20);
+    // Also a moment after Go.
+    go(1);
     e.state.checkpointAt = now();
     const conns = new Set(["c0", "c1", "c2"]);
     const again = RoomEngine.restore(e.serialize(), FLAT, now() + 1000, conns, { botsEnabled: true });
@@ -199,5 +210,18 @@ describe("alone with bots", () => {
     expect(e.state.phase).toBe("results");
     e.advance(end + ECONOMY.openShopMs);
     expect(e.state.phase).toBe("hiding");
+  });
+
+  it("keeps waiting through a restart, and goes on when they are closed", () => {
+    const opts = { botsEnabled: true, random: () => "tok", economy: false };
+    const e = new RoomEngine(RoomEngine.create("ABCD", "ticket", T0, FLAT, solo).state, FLAT, opts);
+    const me = join(e, "c1", "Me", 1, T0, { ticket: "ticket" })!;
+    for (let t = T0 + ROUND.hidingMs; e.state.phase !== "results"; t += 100) e.advance(t);
+    const end = e.state.endedAt!;
+    e.message(me, { t: "shop", open: true }, end + 2000);
+    const again = RoomEngine.restore(e.serialize(), FLAT, end + 8000, new Set(["c1"]), opts);
+    expect([again.state.phase, again.state.deadline]).toEqual(["results", end + ECONOMY.openShopMs]);
+    again.message(me, { t: "shop", open: false }, end + 12_000);
+    expect(again.state.phase).toBe("hiding");
   });
 });

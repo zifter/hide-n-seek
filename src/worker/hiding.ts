@@ -46,7 +46,7 @@ export class HidingRecord {
 
   constructor(
     now: number,
-    /** The record misses the beginning of the seeking. */
+    /** The record misses the beginning of the seeking: the server has restarted. */
     private readonly partial: boolean,
   ) {
     this.at = now;
@@ -104,10 +104,9 @@ export class HidingRecord {
     if (p && !p.swung && p.d < (t.near?.d ?? Infinity)) t.near = { d: cm(p.d), ...(p.as ? { as: p.as } : {}) };
   }
 
-  /** The round is over: what everybody may know now. `free`: the mice still in play, whom the cat has not caught. */
-  finish(round: number, free: readonly Player[]): HidingStory {
+  /** The round is over: what everybody may know now. A cat that is still near a mouse has not passed it. */
+  finish(round: number): HidingStory {
     const mice = [...this.tracks].map(([id, t]): HidingMouse => {
-      if (free.some((m) => m.id === id)) this.passed(t);
       this.keep(t);
       const places = [...t.kept].sort((a, b) => b.ms - a.ms).slice(0, HIDING.told).map((s): HidingPlace => {
         const [as, ms] = [...s.as].sort((a, b) => b[1] - a[1])[0] ?? [undefined, 0];

@@ -6,7 +6,7 @@ import { BOTS, BODY, CHEESE, DISGUISE, ECONOMY, LIGHTS, MOVE, NET, PALETTE, PRAN
 import { holeAt, isFree, piecesAt, reachable, stillAt, type CheeseView, type Piece, type Take } from "../shared/cheese";
 import { disguisedCollision, turningCollision, nearestSource, pickTail, propBox, propSources, turnFits, type PropBody, type PropState } from "../shared/disguise";
 import { wrapAngle, type Collision, type Vec3 } from "../shared/geom";
-import { HIDING, type HidingStory } from "../shared/hiding";
+import type { HidingStory } from "../shared/hiding";
 import { HIDING_PLACES } from "../shared/hiding-switch";
 import { earnsParticipation, type BuyError } from "../shared/economy";
 import { economyOn } from "../shared/economy-switch";
@@ -286,10 +286,12 @@ export class RoomEngine {
   private cheeseHidden = "";
   private readonly pranks: boolean;
   readonly economy: boolean;
-  private readonly hiding: boolean;
+  readonly hiding: boolean;
   /** Who hides where in this round, and what is told of it on the results. Never stored. */
   private record: HidingRecord | null = null;
   private story: HidingStory | null = null;
+  /** The server has restarted while the cat was seeking. */
+  private resumed = false;
   /** The purse each connection was last sent. */
   private pursesSent = new Map<string, string>();
   /** The traps and poppers each connection was last told of. */
@@ -1541,6 +1543,7 @@ export class RoomEngine {
     s.seekingStartedAt = null;
     s.results = null;
     this.record = this.story = null;
+    this.resumed = false;
     s.checkpointAt = now;
     const spawns = shuffled(this.map.mouseSpawns, hash(`${s.code}:${s.round}`));
     let i = 0;
@@ -1620,7 +1623,7 @@ export class RoomEngine {
     const lines: ResultLine[] = [];
     const catches = this.players.filter((h) => h.caughtAt !== null && !h.forfeited).length;
     // After a restart that ended the round there is no record.
-    this.story = this.record?.finish(s.round, this.hidersInPlay()) ?? null;
+    this.story = this.record?.finish(s.round) ?? null;
     this.record = null;
     for (const p of this.players) {
       if (p.role !== "hider" && p.role !== "ghost" && p.role !== "seeker") continue;
@@ -1710,9 +1713,9 @@ export class RoomEngine {
     this.applyDue(now);
   }
 
-  /** There is something on the results that the next round waits for. */
+  /** There may be something on the results that the next round waits for; after a restart the page alone knows it. */
   private waitsForReader(): boolean {
-    return this.economy || !!this.story;
+    return this.economy || this.hiding;
   }
 
   /** Lets the next round wait if the only one here has the shop open; whether that is new. */
@@ -1777,7 +1780,7 @@ export class RoomEngine {
   private recordHiding(now: number): void {
     const s = this.state;
     if (!this.hiding || s.phase !== "seeking") return;
-    this.record ??= new HidingRecord(now, now - (s.seekingStartedAt ?? now) > HIDING.placeMs);
+    this.record ??= new HidingRecord(now, this.resumed);
     this.record.sample(this.map, this.hidersInPlay(), this.seeker(), now);
   }
 
@@ -1932,6 +1935,7 @@ export class RoomEngine {
     const e = new RoomEngine(saved, maps, opts);
     const s = e.state;
     const map = e.map;
+    e.resumed = s.phase === "seeking";
     // Rooms saved before the cheese.
     s.cheese ??= [];
     s.recoveries ??= 0;

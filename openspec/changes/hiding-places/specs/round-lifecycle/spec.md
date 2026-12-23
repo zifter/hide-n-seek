@@ -22,6 +22,10 @@ results are shown. Nothing of it SHALL be sent before the end of the round.
 - **WHEN** the cat comes near a mouse and swings its net there, or catches it
 - **THEN** that is not a pass
 
+#### Scenario: Still there at the end
+- **WHEN** the round ends while the cat is still near a mouse
+- **THEN** that is not a pass
+
 #### Scenario: Restart in a round
 - **WHEN** the server restarts in the middle of a round and the round goes on
 - **THEN** the record starts anew and says that the beginning is missing
@@ -38,3 +42,7 @@ once. Otherwise the pause SHALL stay as it is.
 #### Scenario: From the shop to the hiding places
 - **WHEN** the only human goes from the shop to the hiding places 12 seconds after the round
 - **THEN** the next round still waits
+
+#### Scenario: Restart while they are open
+- **WHEN** the server restarts while the only human has the hiding places open
+- **THEN** the next round still waits, and starts when they are closed or 30 seconds after the last one ended

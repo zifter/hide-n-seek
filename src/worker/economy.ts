@@ -62,7 +62,7 @@ export function settle(p: Player): number {
   return back;
 }
 
-/** A room that comes back without coins: nothing bought before works, and nobody waits for a shop. */
+/** A room that comes back without coins: nothing bought before works, and nobody waits for a shop, only for the hiding places. */
 export function withoutShop(e: RoomEngine): void {
   const s = e.state;
   for (const p of s.players) {
@@ -71,7 +71,7 @@ export function withoutShop(e: RoomEngine): void {
   }
   s.items = null;
   s.leaders = [];
-  if (!s.shopping) return;
+  if (!s.shopping || e.hiding) return;
   s.shopping = null;
   if (s.phase === "results" && !s.starting && s.results) s.deadline = s.results.autoNextAt = (s.endedAt ?? 0) + ROUND.resultsWithBotsMs;
 }

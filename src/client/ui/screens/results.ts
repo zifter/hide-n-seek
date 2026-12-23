@@ -134,5 +134,12 @@ export function renderResults(root: HTMLElement, room: RoomView, selfId: string,
       buttons,
     ),
   );
-  return () => window.clearInterval(timer);
+  // The buttons stay over the end of the page and may take two lines: the last row can be scrolled out from under them.
+  const screen = root.querySelector<HTMLElement>(".results-screen")!;
+  const foot = typeof ResizeObserver === "function" ? new ResizeObserver(() => screen.style.setProperty("--foot", `${buttons.offsetHeight}px`)) : null;
+  foot?.observe(buttons);
+  return () => {
+    window.clearInterval(timer);
+    foot?.disconnect();
+  };
 }

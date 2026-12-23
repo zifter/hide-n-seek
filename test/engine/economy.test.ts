@@ -290,9 +290,9 @@ describe("the leader pays more", () => {
 
 describe("the pause alone with bots", () => {
   const solo: SoloSettings = { role: "turns", bots: 2, difficulty: "normal" };
-  function alone(economy = true) {
+  function alone(economy = true, hiding = true) {
     let n = 0;
-    const opts = { botsEnabled: true, random: () => `tok${++n}`, economy };
+    const opts = { botsEnabled: true, random: () => `tok${++n}`, economy, hiding };
     const e = new RoomEngine(RoomEngine.create("ABCD", "ticket", T0, FLAT, solo).state, FLAT, opts);
     const me = join(e, "c1", "Me", 1, T0, { ticket: "ticket" })!;
     const end = T0 + ROUND.hidingMs + e.state.seekingMs;
@@ -331,12 +331,12 @@ describe("the pause alone with bots", () => {
     shop(true, 29);
     expect([phaseAt(29.9), phaseAt(30)]).toEqual(["results", "hiding"]);
   });
-  it("does not wait with a friend in the room, nor without coins", () => {
+  it("does not wait with a friend in the room, nor without coins and hiding places", () => {
     const { e, shop, phaseAt } = alone();
     join(e, "c2", "Friend", 2, e.state.endedAt! + 1000);
     shop(true, 3);
     expect([phaseAt(5.9), phaseAt(6)]).toEqual(["results", "hiding"]);
-    const off = alone(false);
+    const off = alone(false, false);
     off.shop(true, 3);
     expect(off.phaseAt(6)).toBe("hiding");
   });
@@ -389,12 +389,12 @@ describe("the pause alone with bots", () => {
     const same = back(10, true);
     expect([same.phaseAt(29.9), same.phaseAt(30)]).toEqual(["results", "hiding"]);
   });
-  it("a room that comes back with coins switched off has no items and no wait", () => {
+  it("a room that comes back with coins and hiding places switched off has no items and no wait", () => {
     const { e, me, shop, at } = alone();
     shop(true, 3);
     e.player(me)!.reserved = [{ item: "spare", paid: 3 }];
     e.state.leaders = [me];
-    const off = RoomEngine.restore(e.serialize(), FLAT, at(4), new Set(["c1"]), { botsEnabled: true, economy: false });
+    const off = RoomEngine.restore(e.serialize(), FLAT, at(4), new Set(["c1"]), { botsEnabled: true, economy: false, hiding: false });
     expect([off.state.results!.autoNextAt, off.state.leaders]).toEqual([at(6), []]);
     off.advance(at(6));
     expect(off.state.phase).toBe("hiding");

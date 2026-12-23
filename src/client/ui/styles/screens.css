@@ -149,7 +149,7 @@
 }
 
 /* Results: the outcome, scores as rows, awards and the shop; phones get tabs. */
-.results-screen { width: 100%; max-width: 1200px; display: flex; flex-direction: column; gap: var(--s5); padding: var(--s6) 0 112px; }
+.results-screen { width: 100%; max-width: 1200px; display: flex; flex-direction: column; gap: var(--s5); padding: var(--s6) 0 var(--foot, 112px); }
 .results-head { display: flex; flex-direction: column; gap: var(--s2); }
 .results-title { font: 600 var(--fs-56) / 1 var(--font); letter-spacing: -0.03em; }
 .results-sub { display: flex; align-items: center; gap: var(--s2); color: var(--paper-2); }
@@ -251,7 +251,7 @@ svg.pip-cheese.on { color: var(--cheese); }
 @media (max-width: 899px) { .results-side .shop-head { display: none; } }
 /* A phone on its side: the tabs stand beside the outcome, so that the rows get the height. */
 @media (max-height: 500px) and (min-width: 600px) {
-  .results-screen:has(> .results-tabs) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 300px); gap: var(--s2) var(--s4); padding-top: 0; padding-bottom: 72px; align-items: center; }
+  .results-screen:has(> .results-tabs) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 300px); gap: var(--s2) var(--s4); padding-top: 0; padding-bottom: var(--foot, 72px); align-items: center; }
   .results-screen:has(> .results-tabs) > .results-cols, .hiding-col { grid-column: 1 / -1; }
   .hiding { grid-template: "plans said" auto "plans list" 1fr / minmax(0, 1fr) minmax(0, 280px); gap: var(--s2) var(--s4); }
   .results-screen[data-tab="hiding"] .results-sub { display: none; }
