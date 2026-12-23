@@ -364,6 +364,28 @@ export const BOT_TUNING = {
   lampRestMs: 12_000,
 } as const;
 
+/** The cat's items and bots: how many a bot cat buys at most, and how often a bot mouse buys a spare mask when it can. */
+export const BOT_SHOP = {
+  items: { easy: 1, normal: 1, hard: 2 },
+  spare: { easy: 0.3, normal: 0.5, hard: 0.7 },
+} as const;
+
+export const BOT_ITEMS = {
+  /** The cat throws a popper where at least this many hiding spots are near that it has not looked at, */
+  popperSpots: 6,
+  /** or this many when it has just lost a mouse there. */
+  popperLost: 2,
+  /** It puts a trap down this close to right on the way, and this far from the last one, m. */
+  trapAim: 0.08,
+  trapApart: 4,
+  /** What a popper showed is worth going to for this long, ms. */
+  tipMs: 15_000,
+  /** A mouse makes out a trap from this close, m, */
+  trapSight: 5,
+  /** and takes this much more way to go around one: on the run, and with time to choose, m. */
+  trapDetour: { running: 4, calm: 30 },
+} as const;
+
 /** Route searches all bots of a room may make in one tick (spec bot-players, bounded bot work). */
 export const BOT_SEARCHES_PER_TICK = 4;
 

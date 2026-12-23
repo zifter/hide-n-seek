@@ -21,7 +21,8 @@ import { pranksOn } from "../shared/pranks-switch";
 import type { CheeseEvent, ClientMsg, MaskError, Outcome, Phase, PlayerState, PlayerView, ResultLine, Results, Role, RoomSettings, RoomView, ServerMsg, SoloSettings } from "../shared/protocol";
 import { CLOSE } from "../shared/protocol";
 import { addCoins, buy, fixLeaders, maxCharges, purseOf, settle, withoutShop, type Bought } from "./economy";
-import { eventFor, isHeld, itemsFor, newItems, popped, stepOnTrap, useItem, type Items } from "./items";
+import { botsBuy } from "./bots/shop";
+import { disarm, eventFor, isHeld, itemsFor, newItems, popped, stepOnTrap, useItem, type Items } from "./items";
 import { fuseOut, houseOut, lampsView, lightBack, lightOut, newLamps, type Lamps } from "./lamps";
 import { newPranks, prankKey, prankOne, roomRests, settlePranks, type Pranks } from "./pranks";
 
@@ -1306,23 +1307,32 @@ export class RoomEngine {
       return false;
     };
     if (now < (s.ready[p.id] ?? 0)) return refuse("cooldown");
-    const near = inReach(this.prankTargets(now), p.pos);
+    const near = inReach(this.prankTargets(now, p), p.pos);
     if (!near.length) return refuse("nothing");
     if (roomRests(s, now)) return refuse("room");
-    prankOne(s, this.map, near, hash(this.random()), now);
+    const random = hash(this.random());
+    const trap = near[random % near.length]!;
     s.ready[p.id] = now + PRANK.ghostMs;
     this.dirty = true;
     this.toPlayer(p, { t: "prank", readyAt: s.ready[p.id]! });
+    if (trap.kind === "trap") {
+      s.last = now;
+      (s.disarmed ??= []).push(p.id);
+      this.sendItems(now, disarm(this, trap.id, now));
+      return true;
+    }
+    prankOne(s, this.map, near, random, now);
     const cat = this.seeker();
     this.out.push({ to: this.players.filter((x) => x !== cat && !x.bot && x.conn).map((x) => x.conn!), msg: { t: "pranks", objects: s.objects.map((o) => ({ ...o })) } });
     this.updateCatPranks(now);
     return true;
   }
 
-  /** What ghosts can prank now, wherever it is. */
-  prankTargets(now: number): PrankTarget[] {
+  /** What this ghost can prank now, wherever it is; a trap only once a round (spec room-economy). */
+  prankTargets(now: number, ghost: Player): PrankTarget[] {
     const l = this.state.lamps;
-    return freeTargets(this.map, l ? lampsView(l, this.map).dark : null, this.state.pranks?.objects ?? [], now);
+    const traps = this.state.pranks?.disarmed?.includes(ghost.id) ? [] : (this.state.items?.traps ?? []);
+    return [...freeTargets(this.map, l ? lampsView(l, this.map).dark : null, this.state.pranks?.objects ?? [], now), ...traps.map((t): PrankTarget => ({ id: t.id, kind: "trap", at: [t.pos] }))];
   }
 
   /** The pranked objects a player may know of: the cat not of those the dark has hidden from it all the time. */
@@ -1501,6 +1511,7 @@ export class RoomEngine {
     if (participants.length < ROOM.minPlayersToStart) return false;
     const seeker = this.chooseSeeker(participants);
     if (!seeker) return false;
+    botsBuy(this);
     s.starting = false;
     s.shopping = null;
     s.map = s.nextMap!;

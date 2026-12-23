@@ -3,7 +3,7 @@
 // and hands the result to the engine through the same checks as a human's messages. Bots act only
 // while a human is connected; their randomness comes from seeds of the room code, round and bot id.
 import { isFree } from "../../shared/cheese";
-import { BOT_LEVEL, BOT_SEARCHES_PER_TICK, BOT_TUNING, BODY, CHEESE, DISGUISE, HOP_SOUND, MOVE } from "../../shared/constants";
+import { BOT_ITEMS, BOT_LEVEL, BOT_SEARCHES_PER_TICK, BOT_TUNING, BODY, CHEESE, DISGUISE, ECONOMY, HOP_SOUND, MOVE } from "../../shared/constants";
 import { propBox, propSources, tailTip, wobbleAt } from "../../shared/disguise";
 import type { Vec3 } from "../../shared/geom";
 import { lineOfSight } from "../../shared/los";
@@ -13,11 +13,11 @@ import { isPranked, prankTargets } from "../../shared/pranks";
 import { hash, type Player, type RoomEngine } from "../engine";
 import { lampsView } from "../lamps";
 import { assignSpots, MouseBrain, rng, SeekerBrain, type Brain, type SpotClaims, type Work } from "./brain";
-import { isHeld } from "../items";
+import { isHeld, itemsFor, left } from "../items";
 import { GhostBrain } from "./ghost";
 import { levelFor } from "./level";
 import { EYE, lookable, noticeTimes, objectOnScreen, pointOnScreen, pointsOnScreen, Sight, tailInView, type Seeable, type SeeableObject } from "./perceive";
-import type { CheesePercept } from "./types";
+import type { CheesePercept, ItemsPercept } from "./types";
 
 interface BotState {
   brain: Brain;
@@ -26,6 +26,8 @@ interface BotState {
   /** The objects a seeker bot looks at. */
   objects: Sight;
   role: Player["role"];
+  /** Since when a mouse bot has each trap in view. */
+  traps: Map<string, number>;
   /** Its mind once it is caught. */
   ghost: GhostBrain;
 }
@@ -97,6 +99,7 @@ export class BotDriver {
         st.role = bot.role;
         st.sight.reset();
         st.objects.reset();
+        st.traps.clear();
       }
       if (bot.role === "ghost") {
         this.ghost(e, bot, st, steps, now);
@@ -134,7 +137,8 @@ export class BotDriver {
       const cheese = this.cheeseOf(e, bot, carrying, cover);
       const mask = { on: !!bot.mask, ready: bot.role === "hider" && !bot.mask && !carrying && bot.charges > 0 && now >= bot.changeUntil && typeof e.maskFor(bot) === "string" };
       const lights = s.lamps ? { ...lampsView(s.lamps, e.map), cord: e.pullableBy(bot, now)?.id ?? null } : undefined;
-      const intent = st.brain.think({ taken, phase: s.phase, now, self: { pos: bot.pos, yaw: bot.yaw, onGround: st.body.onGround }, seen, objects: things, knocks, ...(dim ? { dim } : {}), mask, cheese, miceLeft, difficulty: s.settings.difficulty, level, ...(lights ? { lights } : {}) }, st.body, this.work);
+      const items = e.economy && s.phase === "seeking" ? this.itemsOf(e, bot, st, cover, lvl.reactionMs, now) : undefined;
+      const intent = st.brain.think({ taken, phase: s.phase, now, self: { pos: bot.pos, yaw: bot.yaw, onGround: st.body.onGround }, seen, objects: things, knocks, ...(dim ? { dim } : {}), mask, cheese, miceLeft, difficulty: s.settings.difficulty, level, ...(lights ? { lights } : {}), ...(items ? { items } : {}) }, st.body, this.work);
       if (intent.mask !== undefined && intent.mask !== !!bot.mask) e.setMask(bot, intent.mask, now, intent.turn);
       // Holding the cheese control, or letting go of it.
       if (intent.take && !carrying) {
@@ -142,6 +146,7 @@ export class BotDriver {
       } else bot.take = null;
       if (intent.drop) e.drop(bot, now);
       if (intent.pull) e.pull(bot, intent.pull, now);
+      if (intent.use) e.use(bot, intent.use.item, intent.use.yaw, intent.use.pitch, now);
       // An object slides slowly, a mouse with cheese is slower, and neither jumps, for bots too
       // (an object could, but a bot does not: it would give it away).
       const loaded = !!e.carriedBy(bot);
@@ -204,6 +209,20 @@ export class BotDriver {
     return { delivered, carrying, pieces: [], spots, crumbs: crumbs.sort((a, b) => a[0] - b[0] || a[2] - b[2]) };
   }
 
+  /** What this bot knows of the cat's items: what its screen shows, a mouse only the traps it has had in view for a moment. */
+  private itemsOf(e: RoomEngine, bot: Player, st: BotState, cover: Parameters<typeof pointOnScreen>[4], reactionMs: number, now: number): ItemsPercept {
+    const { traps, held } = itemsFor(e, bot, now);
+    if (bot.role === "seeker") {
+      const shown = e.state.items?.shown;
+      return { have: { mousetrap: left(bot, "mousetrap"), popper: left(bot, "popper") }, traps, shown: shown && now - shown.at < ECONOMY.revealMs ? shown.pos : [], held: held.map((h) => [...e.player(h.id)!.pos] as Vec3) };
+    }
+    const eye: Vec3 = [bot.pos[0], bot.pos[1] + EYE.mouse, bot.pos[2]];
+    const seen = traps.filter((t) => Math.hypot(t.pos[0] - eye[0], t.pos[2] - eye[2]) <= BOT_ITEMS.trapSight && lineOfSight(eye, [t.pos[0], t.pos[1] + 0.05, t.pos[2]], cover));
+    for (const id of [...st.traps.keys()]) if (!seen.some((t) => t.id === id)) st.traps.delete(id);
+    for (const t of seen) if (!st.traps.has(t.id)) st.traps.set(t.id, now);
+    return { have: {}, traps: seen.filter((t) => now - st.traps.get(t.id)! >= reactionMs), shown: [], held: [] };
+  }
+
   /** The hiding spots where this mouse bot can see a person's mouse. */
   private takenSpots(e: RoomEngine, bot: Player): string[] {
     const eye: Vec3 = [bot.pos[0], bot.pos[1] + EYE.mouse, bot.pos[2]];
@@ -253,7 +272,7 @@ export class BotDriver {
   private ghost(e: RoomEngine, bot: Player, st: BotState, steps: number, now: number): void {
     const b = e.map.bounds;
     const pranks = e.state.pranks;
-    const plan = pranks && st.ghost.think({ now, self: bot.pos, cat: e.seeker()?.pos ?? null, mice: e.hidersInPlay().map((h) => h.pos), targets: e.prankTargets(now), last: pranks.last });
+    const plan = pranks && st.ghost.think({ now, self: bot.pos, cat: e.seeker()?.pos ?? null, mice: e.hidersInPlay().map((h) => h.pos), targets: e.prankTargets(now, bot), last: pranks.last });
     if (plan?.prank && e.prank(bot, now)) st.ghost.done(now);
     const target = insideForGhost(plan?.to ?? [(b.min[0] + b.max[0]) / 2, b.max[1], (b.min[2] + b.max[2]) / 2], e.map);
     let pos: Vec3 = [...bot.pos] as Vec3;
@@ -318,7 +337,7 @@ export class BotDriver {
       // Ghosts (after a restore mid-round) only drift: no brain, no hiding spot, no claim.
       const brain: Brain =
         bot.role === "seeker" ? new SeekerBrain(e.map, random) : bot.role === "hider" && spots[next] ? new MouseBrain(e.map, spots[next++]!, bot.id, claims, random) : { think: (p) => ({ vx: 0, vz: 0, jump: false, swing: false, yaw: p.self.yaw }) };
-      this.bots.set(bot.id, { brain, body: { pos: [...bot.pos] as Vec3, vy: 0, onGround: true }, sight: new Sight(), objects: new Sight(), role: bot.role, ghost: new GhostBrain(rng(hash(`${e.state.code}:${e.state.round}:${bot.id}:ghost`)), (p) => insideForGhost(p, e.map)) });
+      this.bots.set(bot.id, { brain, body: { pos: [...bot.pos] as Vec3, vy: 0, onGround: true }, sight: new Sight(), objects: new Sight(), role: bot.role, traps: new Map(), ghost: new GhostBrain(rng(hash(`${e.state.code}:${e.state.round}:${bot.id}:ghost`)), (p) => insideForGhost(p, e.map)) });
     }
   }
 }

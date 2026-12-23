@@ -1,16 +1,18 @@
 // Bot brains (spec bot-players, rebuild-on-babylon D8). They decide from the anonymous percept only:
 // this module must not import the room engine, the room or the perception code (a test checks).
 // Movement follows the map's waypoint links with the same steering the map test walks.
-import { BODY, BOT_LEVEL, BOT_TUNING, BOT_VIEW_HALF_DEG, BOT_VIEW_HALF_V_DEG, LIGHTS, MOVE, NET } from "../../shared/constants";
+import { BODY, BOT_ITEMS, BOT_LEVEL, BOT_TUNING, BOT_VIEW_HALF_DEG, BOT_VIEW_HALF_V_DEG, ECONOMY, LIGHTS, MOVE, NET } from "../../shared/constants";
 import { reachable } from "../../shared/cheese";
 import { yawTo, type Box, type Vec3 } from "../../shared/geom";
 import type { BodyTag, HidingSpot, LightSwitch, MapDef } from "../../shared/maps/types";
+import { crossesTrap, popperPath, trapPlace } from "../../shared/items";
 import { roomAt, standAt, type LightsView } from "../../shared/lights";
 import { lineOfSight } from "../../shared/los";
 import { arrived, clearWalk, findPath, linksFor, nearestWaypoint, reachableWaypoint, routesFrom, routeTo, speedOf, steer } from "../../shared/nav";
 import { swingCatches, swingCatchesBox } from "../../shared/net-check";
 import type { Body } from "../../shared/physics";
-import type { BotLevel, CheesePercept, Intent, Percept } from "./types";
+import { busyPlaces } from "./busy";
+import type { BotLevel, CheesePercept, Intent, ItemsPercept, Percept } from "./types";
 
 /** A small seeded random source (bots draw only from seeds of the room, round and bot). */
 export function rng(seed: number): () => number {
@@ -65,6 +67,17 @@ export class PathFollower {
   /** The first waypoint of the path (its first leg). */
   firstId(): string | null {
     return this.ids[0] ?? null;
+  }
+
+  /** The waypoint it walks to now, or null on the way to the final point. */
+  nextId(): string | null {
+    return this.ids[this.i] ?? null;
+  }
+
+  /** Whether the rest of the way from `at` leads over a trap. */
+  crosses(at: Vec3, trap: Vec3): boolean {
+    const legs = [at, ...this.ids.slice(this.i).map((id) => this.map.waypoints.find((w) => w.id === id)!.pos), ...(this.final ? [this.final] : [])];
+    return legs.some((to, i) => i > 0 && crossesTrap(legs[i - 1]!, to, trap) !== null);
   }
 
   /** The waypoint being walked to, then the final point, then nothing. */
@@ -128,12 +141,12 @@ const UNLIMITED: Work = { search: () => true };
 /**
  * A path from where the body stands to a point near `goal`, via the waypoint graph. `startNear`
  * leaves from a known waypoint (the tested leg out of a hiding spot) instead of the nearest one the
- * body can walk straight to.
+ * body can walk straight to. `penalty` makes some legs dearer, as in `routesFrom`.
  */
-export function planTo(map: MapDef, tag: BodyTag, from: Vec3, goalNear: string | null, final: Vec3 | null, now: number, startNear: string | null = null, avoid?: ReadonlySet<string>): PathFollower | null {
+export function planTo(map: MapDef, tag: BodyTag, from: Vec3, goalNear: string | null, final: Vec3 | null, now: number, startNear: string | null = null, avoid?: ReadonlySet<string>, penalty?: (at: Vec3, from: Vec3) => number): PathFollower | null {
   const start = (startNear && !avoid?.has(startNear) ? startNear : null) ?? reachableWaypoint(map, from, tag, avoid)?.id ?? null;
   if (!start || !goalNear) return null;
-  const ids = findPath(map, tag, start, goalNear);
+  const ids = penalty ? routeTo(routesFrom(map, tag, start, penalty), goalNear) : findPath(map, tag, start, goalNear);
   return ids && new PathFollower(map, tag, ids, final, now);
 }
 
@@ -252,6 +265,12 @@ export class SeekerBrain implements Brain {
   /** The cord it goes to, to switch the light on, and the dark rooms it has made up its mind about. */
   private lamp: { cord: LightSwitch; path: PathFollower } | null = null;
   private darkKnown = new Map<string, { from: number; inside: boolean }>();
+  /** Where a popper showed mice, besides the nearest one: it looks there next. */
+  private tips: { pos: Vec3; from: number; until: number }[] = [];
+  /** The mouse in a trap it has been told of. */
+  private heldAt: Vec3 | null = null;
+  /** When a popper last showed it something. */
+  private shownAt = -Infinity;
   /** It has heard the fuse box. */
   private fuseHeard = false;
   /** The last time it saw the lamps go down. */
@@ -272,6 +291,7 @@ export class SeekerBrain implements Brain {
     const knock = p.knocks && nearest([...p.knocks].map((pos) => ({ pos })), body.pos);
     // A mouse hopping on is one noise: the cat does not start over for every hop.
     if (knock && !(this.knock && p.now < this.knock.from + KNOCK_MS && flat(this.knock.pos, knock.pos) < BOT_TUNING.heardWithin)) this.knock = { pos: knock.pos, from: p.now + lvl.reactionMs, went: false };
+    if (p.items) this.watchItems(p, p.items, body.pos, lvl.reactionMs);
     const suspect = this.watchObjects(p, body.pos);
     if (this.swung) {
       const t = p.now - this.swung.at;
@@ -302,7 +322,54 @@ export class SeekerBrain implements Brain {
       this.haunted(p, p.dim.pos);
     }
     this.watchCheese(p, body.pos);
-    return this.switchOn(p, body, work) ?? this.search(p, body, work);
+    const next = this.switchOn(p, body, work) ?? this.search(p, body, work);
+    const use = p.items && this.trapHere(p.items, body, work);
+    return use ? { ...next, use } : next;
+  }
+
+  /** What a popper shows and who sits in a trap: it goes to the nearest, and remembers where the others were. */
+  private watchItems(p: Percept, items: ItemsPercept, from: Vec3, reactionMs: number): void {
+    const { now } = p;
+    this.tips = this.tips.filter((t) => t.until > now);
+    if (items.shown.length && now - this.shownAt > ECONOMY.revealMs) {
+      this.shownAt = now;
+      const [first, ...rest] = [...items.shown].sort((a, b) => apart(a, from) - apart(b, from));
+      this.knock = { pos: first!, from: now + reactionMs, went: false };
+      this.tips = rest.map((pos) => ({ pos, from: now + reactionMs, until: now + BOT_ITEMS.tipMs }));
+    }
+    const held = [...items.held].sort((a, b) => apart(a, from) - apart(b, from))[0];
+    if (held && !(this.heldAt && flat(this.heldAt, held) < BOT_TUNING.heardWithin)) this.knock = { pos: held, from: now + reactionMs, went: false };
+    this.heldAt = held ?? null;
+  }
+
+  /** On its way over a place where mice pass, a little before it: a trap goes right there. */
+  private trapHere(items: ItemsPercept, body: Body, work: Work): Intent["use"] | null {
+    const id = items.have.mousetrap && body.onGround ? this.path?.nextId() : null;
+    if (!id || !busyPlaces(this.map, work)?.has(id)) return null;
+    const { pos } = this.map.waypoints.find((w) => w.id === id)!;
+    if (Math.abs(flat(pos, body.pos) - ECONOMY.trapForward) > BOT_ITEMS.trapAim || items.traps.some((t) => apart(t.pos, pos) < BOT_ITEMS.trapApart)) return null;
+    const yaw = yawTo(body.pos[0], body.pos[2], pos[0], pos[2]);
+    return typeof trapPlace(this.map, body.pos, yaw) === "string" ? null : { item: "mousetrap", yaw, pitch: 0 };
+  }
+
+  /**
+   * Where a popper is worth throwing from here: where most hiding spots are around it that it has not looked at lately. It
+   * does not know who sits there, and in a dark room a popper shows nothing far from the lantern.
+   */
+  private popperFrom(p: Percept, body: Body, lost: boolean): Intent["use"] | null {
+    if (!p.items?.have.popper) return null;
+    const eye: Vec3 = [body.pos[0], body.pos[1] + CAT_EYE, body.pos[2]];
+    const dark = p.lights?.fuse === "out" ? null : new Set(p.lights?.dark.map((d) => d.room));
+    const open = this.map.hidingSpots.filter((s) => dark && !dark.has(s.room as never) && !this.checked.includes(s.id));
+    let best: { yaw: number; pitch: number; n: number } | null = null;
+    for (let i = 0; i < 8; i++)
+      for (const pitch of [-0.5, -0.15]) {
+        const yaw = p.self.yaw + (i * Math.PI) / 4;
+        const at = popperPath(this.map, eye, yaw, pitch);
+        const n = open.filter((s) => Math.hypot(...s.pos.map((v, k) => v - at[k]!)) <= ECONOMY.popperRadius).length;
+        if (n > (best?.n ?? 0)) best = { yaw, pitch, n };
+      }
+    return best && best.n >= (lost ? BOT_ITEMS.popperLost : BOT_ITEMS.popperSpots) ? { item: "popper", yaw: best.yaw, pitch: best.pitch } : null;
   }
 
   /** Goes to the cord of a dark room and pulls it; null when there is none to go to, or something better to do. */
@@ -563,12 +630,14 @@ export class SeekerBrain implements Brain {
     }
     if (this.path?.done) {
       const at = this.goal?.pos ?? this.focus?.pos ?? null;
+      const lost = !this.goal;
       if (this.goal) this.remember(this.goal.id, lvl.memory);
       this.path = null;
       this.goal = null;
       if (at) {
         this.look = { from: now, until: now + lvl.lookMs * (0.9 + this.random() * 0.2), at, tick: now, seen: new Map() };
-        return { ...STILL, yaw };
+        const use = this.popperFrom(p, body, lost);
+        return { ...STILL, yaw, ...(use ? { use } : {}) };
       }
     }
     if (!this.path || this.path.stuck) {
@@ -627,9 +696,13 @@ export class SeekerBrain implements Brain {
     const around = focused ? this.focus!.pos : from;
     const room = this.roomOf(around);
     // Nearest first, the same room before the others, with some randomness so two rounds differ.
-    const scored = pool.map((s) => ({ s, d: (apart(s.pos, around) + (s.room === room ? 0 : 5)) * (0.6 + this.random() * 0.8) }));
+    const told = (s: HidingSpot) => this.tips.some((t) => now >= t.from && apart(t.pos, s.pos) < BOT_TUNING.heardWithin);
+    const shown = this.tips.length ? this.map.hidingSpots.filter(told) : [];
+    const scored = (shown.length ? shown : pool).map((s) => ({ s, d: (apart(s.pos, around) + (s.room === room ? 0 : 5)) * (0.6 + this.random() * 0.8) }));
     scored.sort((a, b) => a.d - b.d);
-    return scored[0]?.s ?? null;
+    const next = scored[0]?.s ?? null;
+    if (shown.length) this.tips = this.tips.filter((t) => apart(t.pos, next!.pos) >= BOT_TUNING.heardWithin);
+    return next;
   }
 
   private roomOf(p: Vec3): string | null {
@@ -703,6 +776,8 @@ export class MouseBrain implements Brain {
   /** The last cord it passed, and the room it last saw the cat in. */
   private passed: string | null = null;
   private catRoom: string | null = null;
+  /** The traps it has seen, also after it lost sight of them. */
+  private traps = new Map<string, Vec3>();
   /** Where it last saw the cat. */
   private catAt: { pos: Vec3; at: number } | null = null;
 
@@ -733,6 +808,7 @@ export class MouseBrain implements Brain {
     const cat = p.phase === "seeking" ? p.seen.find((o) => o.kind === "cat") : undefined;
     if (p.phase === "seeking" && (cat || this.calmFrom === null)) this.calmFrom = p.now;
     if (cat) this.catAt = { pos: cat.pos, at: p.now };
+    if (p.items) this.watchTraps(p.items, body.pos);
     const scared = !!cat && !this.nearlyHome(p, body, cat.pos) && (this.threatened(p, body, cat.pos, cat.yaw) || this.caughtOut(p, body, cat.pos, cat.yaw));
     if (scared && p.now - this.fledAt > RETHINK_MS) this.flee(p, body, cat!.pos, work);
     // It needs its paws to run.
@@ -749,7 +825,7 @@ export class MouseBrain implements Brain {
     if (p.phase === "hiding" && p.taken?.includes(this.spot.id) && this.at !== this.spot) this.goElsewhere(p, body);
     if (!this.path && !arrived(body, this.spot.pos)) {
       if (!work.search()) return { ...STILL, yaw };
-      this.path = planTo(this.map, "mouse", body.pos, this.spot.near, this.spot.pos, p.now, this.at?.near ?? null, this.avoid);
+      this.path = planTo(this.map, "mouse", body.pos, this.spot.near, this.spot.pos, p.now, this.at?.near ?? null, this.avoid, this.around(this.fleeing ? BOT_ITEMS.trapDetour.running : BOT_ITEMS.trapDetour.calm));
       // Nothing left to try from here: start over with every waypoint allowed.
       if (!this.path) this.avoid.clear();
     }
@@ -915,11 +991,33 @@ export class MouseBrain implements Brain {
     return walk("mouse");
   }
 
-  /** Ways past where it saw the cat lately are longer to it. */
-  private shy(now: number): ((at: Vec3) => number) | undefined {
+  /** Ways past where it saw the cat lately are longer to it, and ways over a trap. */
+  private shy(now: number): ((at: Vec3, from: Vec3) => number) | undefined {
     const c = this.catAt;
-    if (!c || now - c.at > CAT_MEMORY_MS) return undefined;
-    return (at) => (flat(at, c.pos) < 3 ? 8 : 0);
+    const around = this.around(BOT_ITEMS.trapDetour.calm);
+    if (!c || now - c.at > CAT_MEMORY_MS) return around;
+    return (at, from) => (flat(at, c.pos) < 3 ? 8 : 0) + (around?.(at, from) ?? 0);
+  }
+
+  /** How much longer a leg is to it because of the traps it knows. */
+  private around(detour: number): ((at: Vec3, from: Vec3) => number) | undefined {
+    const traps = [...this.traps.values()];
+    return traps.length ? (at, from) => (traps.some((t) => crossesTrap(from, at, t)) ? detour : 0) : undefined;
+  }
+
+  /** Remembers the traps it sees. One on the way it goes: it looks for another way, once. */
+  private watchTraps(items: ItemsPercept, at: Vec3): void {
+    for (const t of items.traps) {
+      if (this.traps.has(t.id)) continue;
+      this.traps.set(t.id, t.pos);
+      if (this.path?.crosses(at, t.pos)) {
+        this.path = null;
+        this.fledAt = -Infinity;
+      }
+      // The errand stays its own: it plans the way again.
+      if (this.way?.crosses(at, t.pos)) this.errand = this.way = null;
+      if (this.lamp?.way.crosses(at, t.pos)) this.lamp = null;
+    }
   }
 
   private stopErrand(now: number): void {
@@ -990,9 +1088,10 @@ export class MouseBrain implements Brain {
     if (!catStart || !start || !work.search(2)) return;
     this.fledAt = p.now;
     const catDist = routesFrom(this.map, "cat", catStart.id).dist;
-    const routes = routesFrom(this.map, "mouse", start, (at) => {
+    const around = this.around(BOT_ITEMS.trapDetour.running);
+    const routes = routesFrom(this.map, "mouse", start, (at, from) => {
       const d = Math.hypot(at[0] - cat[0], at[2] - cat[2]);
-      return d < 1.5 ? 12 : d < 2.5 ? 4 : 0;
+      return (d < 1.5 ? 12 : d < 2.5 ? 4 : 0) + (around?.(at, from) ?? 0);
     });
     let best: { s: HidingSpot; score: number } | null = null;
     for (const s of this.map.hidingSpots) {
