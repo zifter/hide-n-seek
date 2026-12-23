@@ -3,7 +3,7 @@ import { Scene } from "@babylonjs/core/scene";
 import { describe, expect, it } from "vitest";
 import { lightGrid, type LightGrid } from "../../src/client/scene/area-light";
 import { createEveningView, lanternAt } from "../../src/client/scene/evening";
-import { LAMPS, placeLamp } from "../../src/client/scene/lamps";
+import { LAMPS, placeLamp } from "../../src/shared/lamps";
 import { ALL_LIT, createRoomLamps, type Darkness, FADE_S, roomIndex } from "../../src/client/scene/room-lamps";
 import { SharedMaterials } from "../../src/client/scene/shared-materials";
 import { createSwitches, pullPose } from "../../src/client/scene/switches";

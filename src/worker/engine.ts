@@ -2,7 +2,7 @@
 // state and rules with explicit timestamps, no I/O. The Room Durable Object feeds it connections,
 // messages and the clock, and sends what it puts in the outbox. Bots are players without a
 // connection; their brains drive them through the same paths as humans (rebuild-on-babylon D8).
-import { BOTS, BODY, CHEESE, DISGUISE, ECONOMY, LIGHTS, MOVE, NET, PALETTE, PROTOCOL_VERSION, ROOM, ROUND, SCORE, seekingMsFor, type ItemKind } from "../shared/constants";
+import { BOTS, BODY, CHEESE, DISGUISE, ECONOMY, LIGHTS, MOVE, NET, PALETTE, PRANK, PROTOCOL_VERSION, ROOM, ROUND, SCORE, seekingMsFor, type ItemKind } from "../shared/constants";
 import { holeAt, isFree, piecesAt, reachable, stillAt, type CheeseView, type Piece, type Take } from "../shared/cheese";
 import { disguisedCollision, turningCollision, nearestSource, pickTail, propBox, propSources, turnFits, type PropBody, type PropState } from "../shared/disguise";
 import { wrapAngle, type Collision, type Vec3 } from "../shared/geom";
@@ -15,10 +15,13 @@ import { only, type Maps } from "../shared/maps/active";
 import type { LightSwitch, MapDef } from "../shared/maps/types";
 import { swingCatches, swingCatchesBox, survivalPoints } from "../shared/net-check";
 import { bodyBlocked, ghostStart, insideForGhost, step, supportBelow, type Body } from "../shared/physics";
+import { prankTargets, freeTargets, inReach, type PrankedObject, type PrankError, type PrankTarget } from "../shared/pranks";
+import { pranksOn } from "../shared/pranks-switch";
 import type { CheeseEvent, ClientMsg, MaskError, Outcome, Phase, PlayerState, PlayerView, ResultLine, Results, Role, RoomSettings, RoomView, ServerMsg, SoloSettings } from "../shared/protocol";
 import { CLOSE } from "../shared/protocol";
 import { addCoins, buy, fixLeaders, maxCharges, purseOf, settle, withoutShop, type Bought } from "./economy";
 import { fuseOut, houseOut, lampsView, lightBack, lightOut, newLamps, type Lamps } from "./lamps";
+import { newPranks, prankKey, prankOne, roomRests, settlePranks, type Pranks } from "./pranks";
 
 /** What the server knows of a jump or a fall. */
 export interface Flight {
@@ -137,6 +140,8 @@ export interface RoomState {
   nextLight?: Light;
   /** The lamps of an evening round; null by day and between rounds. */
   lamps?: Lamps | null;
+  /** What ghosts have pranked this round; null between rounds and while pranks are switched off. */
+  pranks?: Pranks | null;
   /** A start that waits until everybody has loaded the next map; `deadline` is when it stops waiting. */
   starting?: boolean;
   /** Who pays the leader's price in the shop. */
@@ -163,6 +168,8 @@ export interface EngineOptions {
   loadWaitMs?: number;
   /** The light of a round (the first is 1) on a map with light cords, for tests and simulations. */
   light?: (round: number) => Light;
+  /** Ghost pranks, for tests and simulations. */
+  pranks?: boolean;
   /** Coins and the shop, for tests and simulations (else src/shared/economy-switch.ts). */
   economy?: boolean;
 }
@@ -261,6 +268,7 @@ export class RoomEngine {
   /** The mice the cat saw a moment ago, and the pieces of cheese it was not told of. */
   private inLantern = new Set<string>();
   private cheeseHidden = "";
+  private readonly pranks: boolean;
   private readonly economy: boolean;
   /** The purse each connection was last sent. */
   private pursesSent = new Map<string, string>();
@@ -275,6 +283,7 @@ export class RoomEngine {
     this.maps = "boxes" in maps ? only(maps) : maps;
     this.loadWaitMs = opts.loadWaitMs ?? 0;
     this.light = opts.light ?? lightOf;
+    this.pranks = opts.pranks ?? pranksOn();
     this.economy = opts.economy ?? economyOn();
     const known = state.map === undefined ? null : this.maps.byId(state.map);
     if (!known) state.map = this.maps.next(ROOM.minPlayersToStart, state.round + 1, hash(state.code));
@@ -602,6 +611,7 @@ export class RoomEngine {
     this.out.push({ to: [conn], msg: { t: "welcome", you: p.id, token: p.token, now, room: this.view(this.restricted(p)), states: this.statesFor(p) } });
     if (this.state.cheese.length) this.sendCheese([p]);
     if (this.state.lamps) this.toPlayer(p, { t: "lights", lights: lampsView(this.state.lamps, this.map) });
+    this.sendPranks(p, now);
   }
 
   /** The connection closed. Only the player's current connection counts (stale ones are fenced). */
@@ -711,6 +721,9 @@ export class RoomEngine {
         return this.drop(p, now);
       case "pull":
         return this.pull(p, msg.id, now);
+      case "prank":
+        this.prank(p, now);
+        return;
       case "buy":
         return this.buy(p, msg.item);
       case "shop":
@@ -1210,6 +1223,75 @@ export class RoomEngine {
     this.out.push({ to: "all", msg: { t: "lights", lights: lampsView(this.state.lamps, this.map), ...(event ? { event } : {}) } });
   }
 
+  // ---- Pranks (spec ghost-spectators) ------------------------------------------------------------
+
+  /** A ghost pranks something near it, picked by the server. Whether it did. */
+  prank(p: Player, now: number): boolean {
+    const s = this.state.pranks;
+    if (!s || !this.inRound() || p.role !== "ghost") return false;
+    const refuse = (error: PrankError) => {
+      this.toPlayer(p, { t: "prank", readyAt: s.ready[p.id] ?? now, error });
+      return false;
+    };
+    if (now < (s.ready[p.id] ?? 0)) return refuse("cooldown");
+    const near = inReach(this.prankTargets(now), p.pos);
+    if (!near.length) return refuse("nothing");
+    if (roomRests(s, now)) return refuse("room");
+    prankOne(s, this.map, near, hash(this.random()), now);
+    s.ready[p.id] = now + PRANK.ghostMs;
+    this.dirty = true;
+    this.toPlayer(p, { t: "prank", readyAt: s.ready[p.id]! });
+    const cat = this.seeker();
+    this.out.push({ to: this.players.filter((x) => x !== cat && !x.bot && x.conn).map((x) => x.conn!), msg: { t: "pranks", objects: s.objects.map((o) => ({ ...o })) } });
+    this.updateCatPranks(now);
+    return true;
+  }
+
+  /** What ghosts can prank now, wherever it is. */
+  prankTargets(now: number): PrankTarget[] {
+    const l = this.state.lamps;
+    return freeTargets(this.map, l ? lampsView(l, this.map).dark : null, this.state.pranks?.objects ?? [], now);
+  }
+
+  /** The pranked objects a player may know of: the cat not of those the dark has hidden from it all the time. */
+  pranksFor(p: Player): PrankedObject[] {
+    const s = this.state.pranks;
+    const all = s?.objects ?? [];
+    if (!s || p.role !== "seeker") return all;
+    const targets = prankTargets(this.map);
+    // Which rooms are lit everybody knows, and only their lamps go down.
+    return all.filter((o) => o.how === "dim" || s.told.includes(prankKey(o)) || !this.tooDark(p, targets.find((t) => t.id === o.id)!.at[0]!));
+  }
+
+  /** The cat is told of an object when it could first see it. It gets no other message about pranks. */
+  private updateCatPranks(now: number): void {
+    const s = this.state.pranks;
+    const cat = this.seeker();
+    if (s) settlePranks(s, this.map, now);
+    // While it is away it is told nothing: what it may know when it comes back is decided then.
+    if (!s?.objects.length || !cat?.conn) return;
+    if (this.pranksFor(cat).some((o) => !s.told.includes(prankKey(o)))) this.tellPranks(cat, s);
+  }
+
+  /** Everything this player may know of the pranked objects; for the cat it is kept what that was. */
+  private tellPranks(p: Player, s: Pranks): void {
+    const objects = this.pranksFor(p);
+    if (p.role === "seeker" && objects.length !== s.told.length) {
+      s.told = objects.map(prankKey);
+      this.dirty = true;
+    }
+    if (objects.length) this.toPlayer(p, { t: "pranks", objects: objects.map((o) => ({ ...o })) });
+  }
+
+  /** To somebody whose page may know nothing yet: the pranked objects, and a ghost's own time. */
+  private sendPranks(p: Player, now: number): void {
+    const s = this.state.pranks;
+    if (!s) return;
+    settlePranks(s, this.map, now);
+    this.tellPranks(p, s);
+    if (p.role === "ghost" && (s.ready[p.id] ?? 0) > now) this.toPlayer(p, { t: "prank", readyAt: s.ready[p.id]! });
+  }
+
   /** Whether a swing from `cat` reaches a mouse, by the body it has now: the object's or its own. */
   private reaches(cat: Player, h: Player): boolean {
     const object = h.mask ? propBox(this.map, { slot: h.mask.slot, pos: h.pos, turn: h.mask.turn }) : null;
@@ -1353,6 +1435,7 @@ export class RoomEngine {
     this.map = this.maps.byId(s.map)!;
     s.light = s.nextLight ?? "day";
     s.lamps = s.light === "evening" ? newLamps(this.map) : null;
+    s.pranks = this.pranks ? newPranks() : null;
     s.round++;
     s.phase = "hiding";
     s.deadline = now + ROUND.hidingMs;
@@ -1410,6 +1493,7 @@ export class RoomEngine {
     s.phase = "lobby";
     s.deadline = null;
     s.lamps = null;
+    s.pranks = null;
     s.starting = false;
     s.shopping = null;
     s.results = null;
@@ -1471,6 +1555,7 @@ export class RoomEngine {
     s.shopping = null;
     s.cheese = [];
     s.lamps = null;
+    s.pranks = null;
     for (const p of this.players) {
       p.swing = null;
       p.items = [];
@@ -1556,6 +1641,7 @@ export class RoomEngine {
     this.settleAirborne(now);
     this.applyDue(now);
     this.updateLantern();
+    this.updateCatPranks(now);
   }
 
   private applyDue(now: number): void {
@@ -1711,6 +1797,8 @@ export class RoomEngine {
     // Rooms saved before the cheese.
     s.cheese ??= [];
     s.recoveries ??= 0;
+    // Switched off since: nothing of them goes on.
+    if (!e.pranks) s.pranks = null;
     for (const p of s.players) {
       p.swing = null;
       p.take = null;
@@ -1757,6 +1845,9 @@ export class RoomEngine {
     }
     if (s.cheese.length) e.sendCheese();
     e.sendLights();
+    // The cat may have been told on the way here.
+    const told = e.out.some((o) => "msg" in o && o.msg.t === "pranks");
+    for (const p of s.players) if (!p.bot && p.conn && !(told && p.role === "seeker")) e.sendPranks(p, now);
     return e;
   }
 }
