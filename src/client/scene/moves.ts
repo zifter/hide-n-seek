@@ -156,7 +156,8 @@ export const MOVING: Readonly<Record<string, Moving>> = {
     ],
   },
   "house/walls-library": { moves: lamp(-1.3, 2.65, -0.35, 5) },
-  "house/globe": { moves: [{ on: "paint", box: [[-0.35, 0.5, -0.35], [0.35, 1.25, 0.35]], period: 48, how: "turn", pivot: [0, 0.894, 0], axis: [-0.3986, 0.9171, 0] }] },
+  // One degree in a second: seen only by who stops and looks.
+  "house/globe": { moves: [{ on: "paint", box: [[-0.35, 0.5, -0.35], [0.35, 1.25, 0.35]], period: 360, how: "turn", pivot: [0, 0.894, 0], axis: [-0.3986, 0.9171, 0] }] },
   "flat/plant": { moves: [{ on: "plant", box: [[-0.25, 0.2, -0.25], [0.25, 0.7, 0.25]], period: 6, how: "hang", top: 0.2, free: 0.6, by: [0.02, 0, 0.014], waves: [0.8, 0, 0.6] }] },
   "house/walls-nursery": {
     // Not the curtains, which are the same cloth on the wall of the window.
