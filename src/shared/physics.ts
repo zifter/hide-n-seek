@@ -204,6 +204,11 @@ export function insideForGhost(pos: Vec3, { bounds: { min, max }, ghostSpace }: 
   return pos.map((v, i) => Math.max(min[i]! + r, Math.min(max[i]! - r, v))) as Vec3;
 }
 
+/** Where the ghost of a mouse begins that was caught at `pos`: a little above it, inside the flight space. */
+export function ghostStart(pos: Vec3, map: Pick<Collision, "bounds" | "ghostSpace">): Vec3 {
+  return insideForGhost([pos[0], pos[1] + BODY.ghostRise, pos[2]], map);
+}
+
 /** Ghost free flight: passes through geometry, clamped to the ghost speed and the inside of the map. */
 export function stepGhost(pos: Vec3, vel: Vec3, dt: number, map: Collision): Vec3 {
   const speed = Math.hypot(vel[0], vel[1], vel[2]);

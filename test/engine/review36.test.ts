@@ -5,7 +5,7 @@ import type { Vec3 } from "../../src/shared/geom";
 import { FLAT } from "../../src/shared/maps/flat";
 import { houseNamed } from "../../src/shared/maps/house";
 import { walkLink } from "../../src/shared/nav";
-import { insideForGhost, step, stepGhost, type Body } from "../../src/shared/physics";
+import { ghostStart, insideForGhost, step, stepGhost, type Body } from "../../src/shared/physics";
 import { steer } from "../../src/shared/nav";
 import { RoomEngine } from "../../src/worker/engine";
 import { drain, join, newRoom, sent, T0 } from "./helpers";
@@ -418,6 +418,32 @@ describe("ghosts stay inside the house", () => {
     g.lastMoveAt = t;
     e.message(g.id, { t: "move", pos: [3, 3.2, 3], yaw: 0, air: true }, t + 300);
     expect(g.pos[1]).toBeLessThan(2.6);
+  });
+
+  it("takes the first move of a ghost right after the catch, on stairs and in the drain too, and no more than that", () => {
+    const catches = [["garden-stairs", [6.72, 0.24, 14.3], [5.8, 0, 14.3]], ["cellar", [13.26, -2.88, 8.5], [12, -2.88, 8.5]]] as const;
+    for (const [id, mouse, at] of catches)
+      for (const farther of [0, 1]) {
+        const map = houseNamed(`house:${id}`);
+        const { e: flat, t } = seeking();
+        const e = new RoomEngine(flat.state, map);
+        const cat = e.seeker()!;
+        const [g, other] = e.hidersInPlay();
+        cat.pos = [...at];
+        g!.pos = [...mouse];
+        other!.pos = [...map.mouseSpawns[0]!];
+        e.startSwing(cat, Math.PI / 2, t + 1000);
+        const hit = t + 1000 + NET.windUpMs;
+        g!.lastMoveAt = hit - 30;
+        e.advance(hit);
+        expect(g!.role).toBe("ghost");
+        e.out = [];
+        // Its player sends the place of the ghost at once.
+        const start = ghostStart(g!.pos, map);
+        e.message(g!.id, { t: "move", pos: insideForGhost([start[0] - farther, start[1], start[2]], map), yaw: 0, air: true }, hit + 5);
+        expect(corrections(e)).toBe(farther);
+        if (!farther) expect(g!.pos).toEqual(start);
+      }
   });
 
   it("a ghost sliding along the closed parts is never pulled back", () => {

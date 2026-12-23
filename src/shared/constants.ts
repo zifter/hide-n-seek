@@ -33,6 +33,8 @@ export const BODY = {
   mouse: { radius: 0.16, height: 0.36 } satisfies BodyDims,
   cat: { radius: 0.25, height: 1.0 } satisfies BodyDims,
   ghostRadius: 0.2,
+  /** A caught mouse rises this much as a ghost, m. */
+  ghostRise: 0.4,
 } as const;
 
 export const MOVE = {

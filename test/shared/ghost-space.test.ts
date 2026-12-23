@@ -5,7 +5,7 @@ import type { Vec3 } from "../../src/shared/geom";
 import { nearestIn, shrink } from "../../src/shared/ghost-space";
 import { houseNamed, wholeHouse } from "../../src/shared/maps/house";
 import { HOUSE_VARIANTS } from "../../src/shared/maps/house-variants";
-import { insideForGhost, stepGhost } from "../../src/shared/physics";
+import { ghostStart, insideForGhost, stepGhost } from "../../src/shared/physics";
 
 const houses = [...HOUSE_VARIANTS.map((v) => houseNamed(`house:${v.id}`)), wholeHouse()];
 const random = (seed: number) => () => (seed = (seed * 48271) % 2147483647) / 2147483647;
@@ -63,12 +63,12 @@ describe("the flight space of a house", () => {
     expect(fly([3, 1.3, 3], [3, -1.5, 3], map)[1]).toBeCloseTo(BODY.ghostRadius);
   });
 
-  it("is near enough to every place a mouse is caught at for the first move of its ghost", () => {
+  it("begins near every place a mouse is caught at", () => {
     // The server takes at most this much way at once.
     const most = MOVE.ghostSpeed * (MOVE.maxCreditMs / 1000) + MOVE.tolerance;
     for (const map of houses)
       for (const { id, pos } of [...map.waypoints, ...map.hidingSpots, ...map.mouseHoles]) {
-        const start = insideForGhost([pos[0], pos[1] + 0.4, pos[2]], map);
+        const start = ghostStart(pos, map);
         expect(Math.hypot(start[0] - pos[0], start[1] - pos[1], start[2] - pos[2]), `${map.id} ${id}`).toBeLessThan(most);
       }
   });
