@@ -3,7 +3,7 @@ import { NET } from "../../src/shared/constants";
 import { yawTo, type Vec3 } from "../../src/shared/geom";
 import { lineOfSight } from "../../src/shared/los";
 import { FLAT } from "../../src/shared/maps/flat";
-import { MAP } from "../../src/shared/maps/active";
+import { choose, MAPS } from "../../src/shared/maps/active";
 import { ALL_ROOMS, cheeseRoute, HOUSE_LEAPS, HOUSE_SPOTS, HOUSE_WAYPOINTS, houseById, houseNamed, houseOf, wholeHouse } from "../../src/shared/maps/house";
 import { HOUSE_READY, HOUSE_VARIANTS, houseId, houseSizeFor, nextHouse, readyVariants } from "../../src/shared/maps/house-variants";
 import type { BodyTag, MapDef } from "../../src/shared/maps/types";
@@ -39,9 +39,27 @@ function distances(map: MapDef, tag: BodyTag, from: string): Map<string, number>
   return out;
 }
 
-describe("the house stays behind its development switch", () => {
-  it("the game plays the flat unless a development server asks for the house", () => {
-    expect(MAP).toBe(FLAT);
+describe("the switch between the house and the flat", () => {
+  const small = HOUSE_VARIANTS.filter((v) => v.size === "S").map(houseId);
+  // Both ways are tested whatever LIVE says, so that the switch back needs no change here.
+  it("the house: another variant every round, and only the living room before", () => {
+    const { maps, first } = choose("house");
+    const played = [1, 2, 3].map((round) => maps.next(4, round, 7));
+    expect(new Set(played).size).toBe(3);
+    for (const id of played) expect(small).toContain(id), expect(maps.byId(id)!.id).toBe(id);
+    expect(first.rooms.map((r) => r.id)).toEqual(["living"]);
+  });
+  it("one word brings the flat back, and rooms that are open keep their map", () => {
+    const { maps, first } = choose("flat");
+    expect(first).toBe(FLAT);
+    for (const players of [2, 6, 10]) expect(maps.byId(maps.next(players, 3, 7))).toBe(FLAT);
+    for (const m of [maps, MAPS]) for (const id of ["flat", ...HOUSE_VARIANTS.map(houseId)]) expect(m.byId(id)?.id).toBe(id);
+    expect(maps.byId("house-tower")).toBeNull();
+  });
+  it("a development server plays one map if it is told to", () => {
+    expect(choose("house", "house:cellar").maps.next(9, 5, 1)).toBe("house-cellar");
+    expect(choose("house", "flat").first).toBe(FLAT);
+    expect(small).toContain(choose("flat", "house:turns").maps.next(4, 1, 1));
   });
   it("names a variant or the whole house, and refuses an unknown name", () => {
     expect(houseNamed("house:cellar")).toBe(houseOf(HOUSE_VARIANTS.find((v) => v.id === "cellar")!));
@@ -90,13 +108,12 @@ describe("the choice of the variant for a round", () => {
     expect(first.size).toBe(n);
     for (const [id, k] of first) expect(k, id).toBeGreaterThan(500 / n);
   });
-  it("gives an id that houseById knows, and null while no variant has all its art", () => {
+  it("gives an id that houseById knows, and null while no variant of the size has all its art", () => {
     for (const v of HOUSE_VARIANTS) expect(houseById(houseId(v))).toBe(houseOf(v));
     expect(houseOf(HOUSE_VARIANTS[0]!).id).toBe(houseId(HOUSE_VARIANTS[0]!));
-    expect(() => houseById("house-tower")).toThrow(/tower/);
+    expect(houseById("house-tower")).toBeNull();
     for (const odd of [-1, 0.5, NaN]) expect(nextHouse(4, odd, 1, ALL_ROOMS)).toBe(nextHouse(4, 0, 1, ALL_ROOMS));
     expect(nextHouse(4, 0, 1, ["living", "hall"])).toBeNull();
-    expect(nextHouse(4, 0, 1)).toBeNull(); // the live game stays on the flat until the first areas have their art
   });
 });
 
@@ -221,6 +238,11 @@ describe.each(LAYOUTS)("the house, layout %s", (_name, map) => {
       }
     }
     expect([...open]).toEqual([]);
+  });
+
+  it("gives the cat a free view at its start", () => {
+    const { pos: [x, y, z], yaw } = map.catSpawn;
+    expect(swingCatches([x, y, z], yaw, [x + Math.sin(yaw), y, z + Math.cos(yaw)], map.boxes, false)).toBe(true);
   });
 
   it("a mouse gets from its waypoint into every hiding spot", () => {

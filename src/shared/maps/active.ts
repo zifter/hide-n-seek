@@ -1,10 +1,17 @@
-// The maps the game runs on. The live game plays the flat; a development server started with
-// `DEV_MAP=house:…` (.dev.vars or the environment) plays the house (nooks-house-level D5): one variant, or
-// with `house:turns` another variant every round, also those without art. The switch is a build constant shared by the client and the Worker, so both know the same maps, and a
-// production build drops the house altogether.
+// The maps the game runs on: another variant of the house every round (nooks-house-level D5). The client and
+// the Worker share this file, so both know the same maps.
 import { FLAT } from "./flat";
+import { houseById, houseNamed, menuRoom } from "./house";
+import { nextHouse } from "./house-variants";
 import type { MapDef } from "./types";
 
+/**
+ * What the live game plays. To undo the house, change this word to "flat" and deploy: every round is in the old
+ * flat again. Rooms that are open meanwhile play on, because both maps stay in the game either way.
+ */
+const LIVE: "house" | "flat" = "house";
+
+/** One map for every round, for a development server: `DEV_MAP=house:cellar` or `flat` (.dev.vars or the environment). */
 declare const __DEV_MAP__: string | undefined;
 
 /** The maps rooms can play and the order they come in (OpenSpec map-per-round). */
@@ -20,30 +27,19 @@ export function only(map: MapDef): Maps {
   return { byId: (id) => (id === map.id ? map : null), next: () => map.id };
 }
 
-async function choose(): Promise<{ maps: Maps; first: MapDef }> {
-  if (typeof __DEV_MAP__ !== "string" || !__DEV_MAP__) return { maps: only(FLAT), first: FLAT };
-  const { ALL_ROOMS, houseById, houseNamed } = await import("./house");
-  if (__DEV_MAP__ !== "house:turns") {
-    const map = houseNamed(__DEV_MAP__);
+const byId = (id: string): MapDef | null => (id === FLAT.id ? FLAT : houseById(id));
+
+export function choose(live: "house" | "flat", dev = ""): { maps: Maps; first: MapDef } {
+  if (dev.startsWith("house") && dev !== "house:turns") {
+    const map = houseNamed(dev);
     return { maps: only(map), first: map };
   }
-  const { nextHouse } = await import("./house-variants");
-  const maps: Maps = {
-    byId: (id) => {
-      if (id === FLAT.id) return FLAT;
-      try {
-        return houseById(id);
-      } catch {
-        return null;
-      }
-    },
-    next: (players, round, seed) => nextHouse(players, round - 1, seed, ALL_ROOMS) ?? FLAT.id,
-  };
-  return { maps, first: FLAT };
+  if ((dev || live) === "flat") return { maps: { byId, next: () => FLAT.id }, first: FLAT };
+  return { maps: { byId, next: (players, round, seed) => nextHouse(players, round - 1, seed) ?? FLAT.id }, first: menuRoom() };
 }
 
-const { maps, first } = await choose();
+const { maps, first } = choose(LIVE, typeof __DEV_MAP__ === "string" ? __DEV_MAP__ : "");
 
 export const MAPS: Maps = maps;
-/** What a client draws before it is in a room. */
+/** What a client draws before it is in a room: only what the menu shows, so that a visit begins with little to load. */
 export const MAP: MapDef = first;

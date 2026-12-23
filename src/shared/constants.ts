@@ -1,8 +1,8 @@
 // Every game constant lives here (openspec config: game constants are defined once in the shared
 // module). Times are in milliseconds, distances in meters, angles in degrees unless named *Rad.
 
-/** Wire protocol version; changes whenever messages or the shared movement change. */
-export const PROTOCOL_VERSION = 5;
+/** Wire protocol version; changes whenever messages, the shared movement or the maps change. */
+export const PROTOCOL_VERSION = 6;
 
 export const ROOM = {
   codeLength: 4,

@@ -13,7 +13,7 @@ const devVars = readDevVars(resolve(import.meta.dirname, ".dev.vars")) as Record
 const allowedHosts = ["localhost", "127.0.0.1", ...originsToHosts(devVars.DEV_ORIGINS)];
 
 export default defineConfig(({ command }) => ({
-  // The grey-box house on a development server only (src/shared/maps/active.ts).
+  // One map for every round on a development server (src/shared/maps/active.ts).
   define: { __DEV_MAP__: JSON.stringify(command === "serve" ? (process.env.DEV_MAP ?? devVars.DEV_MAP ?? "") : "") },
   plugins: [cloudflare(), sceneCodeInline(resolve(import.meta.dirname, "src/client/scene/scene-code.ts")), packModels(resolve(import.meta.dirname, "public")), clientSize()],
   server: { allowedHosts },
@@ -32,8 +32,8 @@ export default defineConfig(({ command }) => ({
             codeSplitting: {
               // The preload helper goes with the interface: in the game part it would make the menus wait for it.
               groups: [
-                { name: "shell", test: /preload-helper|\/src\/(shared|client\/(ui\/(?!stats)|net|input|settings|scene\/(quality|poster|downloads)))/, priority: 2 },
-                { name: "game", test: /\/src\/client\/(game|scene|ui\/stats)/, priority: 1 },
+                { name: "shell", test: /preload-helper|\/src\/(shared\/(?!maps)|client\/(ui\/(?!stats)|net|input|settings|scene\/(quality|poster|downloads)))/, priority: 2 },
+                { name: "game", test: /\/src\/(shared\/maps|client\/(game|scene|ui\/stats))/, priority: 1 },
               ],
             },
           },

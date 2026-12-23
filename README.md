@@ -10,8 +10,8 @@ by a short code or link, or play solo against bots. Desktop and phones; Russian 
 
 The game is rebuilt on Babylon.js
 ([`openspec/changes/rebuild-on-babylon`](openspec/changes/rebuild-on-babylon/proposal.md)). Milestone 1
-is playable: the flat, the cat with the net and the mice, solo with bots and a friends room, on
-desktops and phones. Production deploys are manual (Actions → Deploy, owner approval in the
+is playable: a house that opens other rooms every round, the cat with the net and the mice, solo with
+bots and a friends room, on desktops and phones. Production deploys are manual (Actions → Deploy, owner approval in the
 `production` environment).
 
 ## Repository

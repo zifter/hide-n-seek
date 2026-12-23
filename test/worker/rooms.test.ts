@@ -87,7 +87,7 @@ describe("a round to the end (spec round-lifecycle)", () => {
     await runInDurableObject(stub(code), async (room: Room) => {
       await room.tick(t0 + ROUND.hidingMs + 1);
       expect(room.engine!.state.phase).toBe("seeking");
-      await room.tick(t0 + ROUND.hidingMs + 100_000 + 2);
+      await room.tick(t0 + ROUND.hidingMs + room.engine!.state.seekingMs + 2);
     });
     const end = await b.c.waitFor((m) => m.t === "room" && m.room.phase === "results");
     expect(end.t === "room" && end.room.results!.outcome).toBe("hiders");
@@ -98,17 +98,20 @@ describe("a round to the end (spec round-lifecycle)", () => {
     const { code, a, b } = await started();
     const t0 = Date.now();
     let seekerConn: "a" | "b" = "a";
+    let catYaw = 0;
     await runInDurableObject(stub(code), async (room: Room) => {
       const e = room.engine!;
       await room.tick(t0 + ROUND.hidingMs + 1);
       const seeker = e.seeker()!;
       seekerConn = seeker.id === a.id ? "a" : "b";
-      seeker.pos = [5, 0, 8];
-      e.hidersInPlay()[0]!.pos = [6, 0, 8];
+      const { pos, yaw } = room.engine!.map.catSpawn;
+      seeker.pos = [...pos];
+      e.hidersInPlay()[0]!.pos = [pos[0] + Math.sin(yaw), pos[1], pos[2] + Math.cos(yaw)];
+      catYaw = yaw;
     });
     const cat = seekerConn === "a" ? a : b;
     const mouse = seekerConn === "a" ? b : a;
-    cat.c.send({ t: "swing", yaw: Math.PI / 2 });
+    cat.c.send({ t: "swing", yaw: catYaw });
     await mouse.c.waitFor((m) => m.t === "swing");
     await runInDurableObject(stub(code), async (room: Room) => {
       await room.tick(Date.now() + NET.windUpMs + 1);
@@ -133,11 +136,10 @@ describe("a round to the end (spec round-lifecycle)", () => {
 });
 
 describe("solo (spec solo-play)", () => {
-  it("a solo room starts hiding with the bots the moment the creator joins", async () => {
+  it("a solo room starts hiding with the bots as soon as the creator has the map", async () => {
     const { code, hostTicket } = await createRoom({ role: "mouse", bots: 3, difficulty: "normal" });
     const me = await joinAs(code, "Me", 1, { ticket: hostTicket });
-    const w = me.c.msgs.find((m) => m.t === "welcome");
-    expect(w?.t === "welcome" && w.room.phase).toBe("hiding");
-    expect(w?.t === "welcome" && w.room.players.filter((p) => p.bot)).toHaveLength(3);
+    const start = await me.c.waitFor((m) => m.t === "room" && m.room.phase === "hiding");
+    expect(start.t === "room" && start.room.players.filter((p) => p.bot)).toHaveLength(3);
   });
 });

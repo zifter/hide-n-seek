@@ -7,16 +7,20 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { Scene } from "@babylonjs/core/scene";
 import { describe, expect, it } from "vitest";
+import { MAP } from "../../src/shared/maps/active";
 import { FLAT } from "../../src/shared/maps/flat";
+import { houseOf } from "../../src/shared/maps/house";
+import { readyVariants } from "../../src/shared/maps/house-variants";
 import { loadAsset, type Manifest } from "../../src/client/scene/assets";
 import { attachToSlot } from "../../src/client/scene/map-view";
 
 const manifest = JSON.parse(readFileSync("public/assets/manifest.json", "utf8")) as Manifest;
 
 describe("Квартира kit", () => {
-  it("lists a GLB for every asset the flat places, and the cold download stays under 8 MB", () => {
+  // The page opens on MAP: the house's living room, or the flat after a switch back.
+  it.each([["the flat", FLAT], ["the menu's room", MAP]])("lists a GLB for every asset of %s, and the cold download stays under 8 MB", (_, map) => {
     const files = new Set<string>(["character/mouse.glb", "character/cat.glb"]);
-    for (const p of FLAT.placements) {
+    for (const p of map.placements) {
       const entry = manifest.assets[p.asset];
       expect(entry, p.asset).toBeDefined();
       files.add(entry!.file);
@@ -29,6 +33,11 @@ describe("Квартира kit", () => {
     const bytes = [...files].reduce((n, f) => n + statSync(`public/assets/${f}`).size, 0);
     // The client bundle has its own 2 MB cap (scripts/client-size.ts).
     expect(bytes).toBeLessThan(6 * 1024 * 1024);
+  });
+
+  it("lists a GLB for every asset of every house variant the live game plays", () => {
+    const missing = readyVariants().flatMap((v) => houseOf(v).placements.filter((p) => !manifest.assets[p.asset]).map((p) => `${v.id}: ${p.asset}`));
+    expect(missing).toEqual([]);
   });
 
   it("keeps the room environment small", () => {

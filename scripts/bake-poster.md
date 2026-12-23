@@ -12,4 +12,4 @@ c.position.set(6.5, 1.1, 4.6); c.rotation.set(0.22, -2.2, 0); stage.scene.render
 stage.engine.getRenderingCanvas().toBlob((b) => open(URL.createObjectURL(b)));
 ```
 
-Save it and convert it: `cwebp -q 62 room.png -o public/assets/env/room-still.webp` (at most 60 KB).
+Save it and convert it: `cwebp -q 32 -m 6 -sharp_yuv room.png -o public/assets/env/room-still.webp` (at most 60 KB).

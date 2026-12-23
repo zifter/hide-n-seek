@@ -45,15 +45,21 @@ export async function connect(code: string): Promise<Client> {
       }
     },
   } as Client;
-  ws.addEventListener("message", (e) => c.msgs.push(JSON.parse(e.data as string) as ServerMsg));
+  let ready = "";
+  ws.addEventListener("message", (e) => {
+    const m = JSON.parse(e.data as string) as ServerMsg;
+    c.msgs.push(m);
+    // Like a client that loads in no time, so that rounds start at once.
+    if (m.t === "room" && m.room.nextMap !== ready) c.send({ t: "ready", map: (ready = m.room.nextMap) });
+  });
   ws.addEventListener("close", (e) => (c.closed = { code: e.code }));
   return c;
 }
 
-/** Joins as a client that has the flat loaded, so that rounds start at once. */
+/** Joins as a player. */
 export async function joinAs(code: string, name: string, color: number, extra: { ticket?: string; token?: string } = {}): Promise<{ c: Client; id: string }> {
   const c = await connect(code);
-  c.send({ t: "join", v: PROTOCOL_VERSION, name, color, ready: "flat", ...extra });
+  c.send({ t: "join", v: PROTOCOL_VERSION, name, color, ...extra });
   const w = await c.waitFor((m) => m.t === "welcome" || m.t === "error");
   if (w.t !== "welcome") throw new Error(`join refused: ${JSON.stringify(w)}`);
   return { c, id: w.you };
