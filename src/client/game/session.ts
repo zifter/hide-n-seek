@@ -1103,7 +1103,7 @@ export class GameSession {
       const pos = local.body.pos;
       if (role === "hider") {
         const was = local.frozen;
-        local.frozen = this.items.holds(this.me, pos, now, this.ctx.world.map.boxes);
+        local.frozen = this.items.holds(this.me, pos, now, slot === null ? this.ctx.world.map.boxes : null);
         // The server has to see the step onto the trap.
         if (local.frozen && !was) this.forceUpload = true;
       }

@@ -6,10 +6,12 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { Scene } from "@babylonjs/core/scene";
 import { readFileSync } from "node:fs";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { RoundItems } from "../../src/client/game/round-items";
 import { emptyInput } from "../../src/client/input/input";
 import { loadAsset, type Manifest } from "../../src/client/scene/assets";
+import { createAvatar } from "../../src/client/scene/avatar";
+import { loadCharacter } from "../../src/client/scene/characters";
 import { coverPose, createNetGunView, kick, netClock, netPose } from "../../src/client/scene/net-gun";
 import { Hud } from "../../src/client/ui/hud/hud";
 import { hudView, type HudInput } from "../../src/client/ui/hud/view";
@@ -68,6 +70,28 @@ describe("what I know of the nets", () => {
     expect(i.holds("m", near, 1900)).toBe(false);
   });
 
+  it("the net has taken the mouse beside mine: mine runs on at once, unless a trap holds it", () => {
+    const start = (traps: ItemsView["traps"]) => {
+      const i = new RoundItems();
+      i.set(view({ nets: [net], traps }), undefined, 1010);
+      i.holds("m", [0.2, 0.4, 2.55], 1240);
+      expect(i.holds("m", [0.2, 0.4, 3], 1300)).toBe(true);
+      i.set(view({ traps, held: [{ id: "other", until: 4290, net: 4290 }] }), { kind: "netted", id: net.id, pos: [-0.2, 0.4, 3], at: 1290 }, 1340);
+      return i.holds("m", [0.2, 0.4, 3], 1350);
+    };
+    expect(start([])).toBe(false);
+    expect(start([{ id: "t", pos: [0.2, 0.4, 3], yaw: 0 }])).toBe(true);
+  });
+
+  it("a mouse that looks like an object waits for the server's word", () => {
+    const i = new RoundItems();
+    i.set(view({ nets: [net] }), undefined, 1010);
+    for (let t = 1010; t < 1500; t += 16) expect(i.holds("m", [0, 0.4, 3], t, null)).toBe(false);
+    expect(i.drawn(1490).nets).toHaveLength(1);
+    i.set(view({ held: [{ id: "m", until: 4300, net: 4300 }] }), { kind: "netted", id: net.id, pos: [0, 0.4, 3], at: 1300 }, 1495);
+    expect(i.holds("m", [0, 0.4, 3], 1500, null)).toBe(true);
+  });
+
   it("a mouse in a trap and under a net is under the net only as long as that lasts", () => {
     const i = new RoundItems();
     i.set(view({ held: [{ id: "m", until: 5000, net: 4000 }] }), undefined, 1000);
@@ -121,6 +145,32 @@ describe("on screen", () => {
   const manifest = JSON.parse(readFileSync("public/assets/manifest.json", "utf8")) as Manifest;
   const real = globalThis.fetch;
   afterEach(() => void (globalThis.fetch = real));
+
+  it("closed while the models are on their way, it leaves nothing behind", async () => {
+    globalThis.fetch = (async (url: string) => new Response(readFileSync(`public/assets/${String(url).replace(/^.*?assets\//, "").replace(/\?.*$/, "")}`))) as never;
+    const scene = new Scene(new NullEngine());
+    const v = createNetGunView(scene, manifest, { prepare: async () => undefined, apply: () => undefined, disposeModel: (r: TransformNode) => r.dispose(false, true) } as never, { time: 0, on: true, light: false });
+    const loading = v.preload();
+    v.dispose();
+    await loading;
+    expect([scene.meshes.length, scene.geometries.length]).toEqual([0, 0]);
+  });
+
+  it("a cat whose model comes later has the gun in its paw all the same", async () => {
+    const scene = new Scene(new NullEngine());
+    const file = loadCharacter(scene, "cat", new Uint8Array(readFileSync("public/assets/character/cat.glb")));
+    const cat = createAvatar(scene, "cat", 0xf2b53a, null);
+    const gun = new TransformNode("gun", scene);
+    cat.setGun(gun);
+    expect(gun.isEnabled()).toBe(false);
+    await file;
+    await Promise.resolve();
+    const grip = scene.transformNodes.find((n) => /(^| )grip$/.test(n.name))!;
+    expect([gun.isEnabled(), gun.parent === grip.parent, grip.scaling.x]).toEqual([true, true, 0.0001]);
+    cat.setGun(null);
+    expect(grip.scaling.x).toBe(1);
+    cat.dispose();
+  });
 
   it("nets, covers and guns come and go with what there is, and the gun shows the nets it has left", async () => {
     globalThis.fetch = (async (url: string) => new Response(readFileSync(`public/assets/${String(url).replace(/^.*?assets\//, "").replace(/\?.*$/, "")}`))) as never;
@@ -239,6 +289,15 @@ describe("in a session", () => {
     e.out.push({ to: ["c1"], msg: { t: "correct", pos: mouse.pos, yaw: 0 } });
     h.deliver(e, "c1");
     h.frame();
+    // What it looks like decides whether a net may be guessed.
+    const holds = vi.spyOn(h.session["items"], "holds");
+    const mask = h.session["mask"];
+    h.session["mask"] = { ...mask!, prop: { slot: "book-1", turn: 0, seed: 1 } } as never;
+    h.frame();
+    expect(holds.mock.lastCall![3]).toBeNull();
+    h.session["mask"] = mask;
+    h.frame();
+    expect(holds.mock.lastCall![3]).toBe(FLAT.boxes);
     cat.items = [{ item: "netgun", paid: 6 }];
     // Straight down at a mouse at its feet.
     e.use(cat, "netgun", 0, -1.4, start + 100);

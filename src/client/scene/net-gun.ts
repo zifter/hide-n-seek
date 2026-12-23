@@ -114,6 +114,8 @@ const nodeOf = (m: AbstractMesh): string => m.name.replace(/_LOD\d$/, "");
 export function createNetGunView(scene: Scene, manifest: Manifest, shared: SharedMaterials, motion: Motion): NetGunView {
   const models = new Models(scene, manifest, shared, motion);
   const loaded = new Map<string, readonly Part[]>();
+  /** Asked for, also while still on the way. */
+  const asked: string[] = [];
   const slots = new Map<string, { slot: TransformNode; floor: number; born: number }>();
   let own: { node: TransformNode; nets: AbstractMesh[]; lantern: Mesh } | null = null;
   let other: { cat: Pick<Avatar, "setGun">; key: string; node: TransformNode; lantern: Mesh | null } | null = null;
@@ -122,6 +124,7 @@ export function createNetGunView(scene: Scene, manifest: Manifest, shared: Share
 
   const load = async (asset: string) => {
     if (!models.has(asset)) return;
+    asked.push(asset);
     const got = await models.use(asset);
     if (got && !disposed) loaded.set(asset, got);
   };
@@ -245,7 +248,7 @@ export function createNetGunView(scene: Scene, manifest: Manifest, shared: Share
     dispose() {
       disposed = true;
       api.clear();
-      for (const asset of loaded.keys()) models.release(asset);
+      for (const asset of asked.splice(0)) models.release(asset);
     },
   };
   return api;

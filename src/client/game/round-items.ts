@@ -35,8 +35,8 @@ export class RoundItems {
   private shown: { ids: readonly string[]; until: number } | null = null;
   private wheel = 0;
   private guess = -Infinity;
-  /** The net I think I am in, until the server says so. */
-  private guessNet: string | null = null;
+  /** The net I think I am in, and since when, until the server says whom it holds. */
+  private inNet: { id: string; at: number } | null = null;
   private last: Vec3 | null = null;
 
   setHave(have: Partial<Record<UsableItem, number>> = {}): void {
@@ -79,7 +79,11 @@ export class RoundItems {
       this.shotAt = Math.max(this.shotAt, n.at);
     }
     // Where it caught somebody, it is over that mouse from then on.
-    if (event?.kind === "netted") this.nets.delete(event.id);
+    if (event?.kind === "netted") {
+      this.nets.delete(event.id);
+      // The view says whether that is me.
+      if (this.inNet?.id === event.id) this.inNet = null;
+    }
     this.view = view;
   }
 
@@ -119,23 +123,30 @@ export class RoundItems {
     return this.view.held.filter((h) => h.until > now);
   }
 
-  /** My own mouse is at `pos` now. True while a trap or a net holds it: from the touch, not from the answer. */
-  holds(me: string, pos: Vec3, now: number, boxes: readonly Box[] = []): boolean {
+  /**
+   * My own mouse is at `pos` now. True while a trap or a net holds it: from the touch, not from the answer. `walls` stop a net;
+   * null for a mouse that looks like an object: its body is another one, so the server's answer is waited for.
+   */
+  holds(me: string, pos: Vec3, now: number, walls: readonly Box[] | null = []): boolean {
     const from = this.last;
     this.last = [...pos] as Vec3;
     if (this.heldUntil(me, now)) {
       this.guess = -Infinity;
+      this.inNet = null;
       return true;
     }
     if (from && Math.hypot(pos[0] - from[0], pos[2] - from[2]) < 0.5 && this.view.traps.some((t) => crossesTrap(from, pos, t.pos) && !crossesTrap(from, from, t.pos))) this.guess = now;
-    for (const n of this.nets.values()) {
-      if (n.id === this.guessNet || now < n.at || now > n.endAt) continue;
+    for (const n of walls ? this.nets.values() : []) {
+      if (n.id === this.inNet?.id || now < n.at || now > n.endAt) continue;
       const at = netAt(n, now);
-      if (fromMouse(at, pos) > NET_GUN.radius - SURE || !mouseSamples(pos, at).some((s) => lineOfSight(at, s, boxes))) continue;
-      this.guess = now;
-      this.guessNet = n.id;
+      if (fromMouse(at, pos) > NET_GUN.radius - SURE || !mouseSamples(pos, at).some((s) => lineOfSight(at, s, walls!))) continue;
+      this.inNet = { id: n.id, at: now };
     }
-    return now - this.guess < GUESS_MS;
+    return now - this.guess < GUESS_MS || this.netGuessed(now) !== null;
+  }
+
+  private netGuessed(now: number): string | null {
+    return this.inNet && now - this.inNet.at < GUESS_MS ? this.inNet.id : null;
   }
 
   /** The mice a popper shows the cat now, and for how much longer, ms. */
@@ -148,7 +159,7 @@ export class RoundItems {
     this.gone = this.gone.filter((t) => now - t.snapped! < SNAPPED_MS);
     for (const [id, p] of this.flying) if (now - p.popAt > PAPER_MS) this.flying.delete(id);
     for (const [id, n] of this.nets) if (now - n.endAt > NET_LIES_MS) this.nets.delete(id);
-    const onMe = now - this.guess < GUESS_MS ? this.guessNet : null;
+    const onMe = this.netGuessed(now);
     return { nets: [...this.nets.values()].filter((n) => n.id !== onMe), traps: [...this.view.traps.map((t) => ({ ...t, snapped: null })), ...this.gone], poppers: [...this.flying.values()] };
   }
 
@@ -164,7 +175,7 @@ export class RoundItems {
     this.chosen = null;
     this.wheel = 0;
     this.guess = -Infinity;
-    this.guessNet = null;
+    this.inNet = null;
     this.last = null;
   }
 }

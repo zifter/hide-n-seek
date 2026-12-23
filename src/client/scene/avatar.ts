@@ -189,6 +189,7 @@ export function createAvatar(scene: Scene, kind: AvatarKind, color: number, ligh
     grip.scaling.setAll(gun ? 0.0001 : 1);
     if (!gun) return;
     gun.parent = grip.parent;
+    gun.setEnabled(true);
     gun.rotationQuaternion ??= new Quaternion();
     gun.position.copyFrom(grip.position);
     (grip.rotationQuaternion ?? Quaternion.Identity()).multiplyToRef(HALF_TURN, gun.rotationQuaternion);
