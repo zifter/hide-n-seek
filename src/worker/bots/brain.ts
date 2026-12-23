@@ -266,7 +266,9 @@ export class SeekerBrain implements Brain {
   private lamp: { cord: LightSwitch; path: PathFollower } | null = null;
   private darkKnown = new Map<string, { from: number; inside: boolean }>();
   /** Where a popper showed mice, besides the nearest one: it looks there next. */
-  private tips: { pos: Vec3; until: number }[] = [];
+  private tips: { pos: Vec3; from: number; until: number }[] = [];
+  /** The mouse in a trap it has been told of. */
+  private heldAt: Vec3 | null = null;
   /** When a popper last showed it something. */
   private shownAt = -Infinity;
   /** It has heard the fuse box. */
@@ -321,7 +323,7 @@ export class SeekerBrain implements Brain {
     }
     this.watchCheese(p, body.pos);
     const next = this.switchOn(p, body, work) ?? this.search(p, body, work);
-    const use = p.items && this.trapHere(p.items, body);
+    const use = p.items && this.trapHere(p.items, body, work);
     return use ? { ...next, use } : next;
   }
 
@@ -333,16 +335,17 @@ export class SeekerBrain implements Brain {
       this.shownAt = now;
       const [first, ...rest] = [...items.shown].sort((a, b) => apart(a, from) - apart(b, from));
       this.knock = { pos: first!, from: now + reactionMs, went: false };
-      this.tips = rest.map((pos) => ({ pos, until: now + BOT_ITEMS.tipMs }));
+      this.tips = rest.map((pos) => ({ pos, from: now + reactionMs, until: now + BOT_ITEMS.tipMs }));
     }
     const held = [...items.held].sort((a, b) => apart(a, from) - apart(b, from))[0];
-    if (held && !(this.knock && flat(this.knock.pos, held) < BOT_TUNING.heardWithin)) this.knock = { pos: held, from: now + reactionMs, went: false };
+    if (held && !(this.heldAt && flat(this.heldAt, held) < BOT_TUNING.heardWithin)) this.knock = { pos: held, from: now + reactionMs, went: false };
+    this.heldAt = held ?? null;
   }
 
   /** On its way over a place where mice pass, a little before it: a trap goes right there. */
-  private trapHere(items: ItemsPercept, body: Body): Intent["use"] | null {
+  private trapHere(items: ItemsPercept, body: Body, work: Work): Intent["use"] | null {
     const id = items.have.mousetrap && body.onGround ? this.path?.nextId() : null;
-    if (!id || !busyPlaces(this.map).has(id)) return null;
+    if (!id || !busyPlaces(this.map, work)?.has(id)) return null;
     const { pos } = this.map.waypoints.find((w) => w.id === id)!;
     if (Math.abs(flat(pos, body.pos) - ECONOMY.trapForward) > BOT_ITEMS.trapAim || items.traps.some((t) => apart(t.pos, pos) < BOT_ITEMS.trapApart)) return null;
     const yaw = yawTo(body.pos[0], body.pos[2], pos[0], pos[2]);
@@ -693,7 +696,7 @@ export class SeekerBrain implements Brain {
     const around = focused ? this.focus!.pos : from;
     const room = this.roomOf(around);
     // Nearest first, the same room before the others, with some randomness so two rounds differ.
-    const told = (s: HidingSpot) => this.tips.some((t) => apart(t.pos, s.pos) < BOT_TUNING.heardWithin);
+    const told = (s: HidingSpot) => this.tips.some((t) => now >= t.from && apart(t.pos, s.pos) < BOT_TUNING.heardWithin);
     const shown = this.tips.length ? this.map.hidingSpots.filter(told) : [];
     const scored = (shown.length ? shown : pool).map((s) => ({ s, d: (apart(s.pos, around) + (s.room === room ? 0 : 5)) * (0.6 + this.random() * 0.8) }));
     scored.sort((a, b) => a.d - b.d);
