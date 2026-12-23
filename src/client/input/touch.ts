@@ -10,7 +10,7 @@ import { onLangChange, t, type MessageKey } from "../ui/i18n";
 import { icon, type IconName } from "../ui/icons";
 import { emptyInput, TURN_HOLD_MS, type InputSource, type InputState } from "./input";
 
-type Act = "pause" | "jump" | "net" | "transform" | "turnLeft" | "turnRight" | "cheese" | "lamp" | "up" | "down";
+type Act = "pause" | "jump" | "net" | "transform" | "turnLeft" | "turnRight" | "cheese" | "lamp" | "item" | "up" | "down";
 /** Shown only while I am an object. */
 const TURNS: ReadonlySet<Act> = new Set(["turnLeft", "turnRight"]);
 
@@ -22,6 +22,7 @@ const BUTTONS: { act: Act; icon: IconName; label: MessageKey; roles: Role[] }[] 
   { act: "turnRight", icon: "turnRight", label: "touch.turnRight", roles: ["hider"] },
   { act: "cheese", icon: "cheese", label: "touch.cheese", roles: ["hider"] },
   { act: "lamp", icon: "lamp", label: "touch.lightOn", roles: ["seeker"] },
+  { act: "item", icon: "trap", label: "item.mousetrap", roles: ["seeker"] },
   { act: "jump", icon: "jump", label: "touch.jump", roles: ["seeker", "hider"] },
   { act: "up", icon: "up", label: "touch.up", roles: ["ghost"] },
   { act: "down", icon: "down", label: "touch.down", roles: ["ghost"] },
@@ -29,6 +30,9 @@ const BUTTONS: { act: Act; icon: IconName; label: MessageKey; roles: Role[] }[] 
 
 /** Buttons that act while they are held, and how long a click-only (assistive) activation holds them, ms. */
 const HOLD_MS: Partial<Record<Act, number>> = { up: 300, down: 300, turnLeft: 300, turnRight: 300, cheese: CHEESE.holdMs + 300 };
+
+/** A finger that slides this far on the item button chooses the next item and uses none, px. */
+export const SWIPE_PX = 22;
 
 /** Joystick travel radius, px. */
 export const JOY_RADIUS = 52;
@@ -43,6 +47,8 @@ interface Finger {
   y0: number;
   x: number;
   y: number;
+  /** On the item button: it has chosen another item, so lifting it uses nothing. */
+  swiped?: boolean;
 }
 
 /** The joystick vector (x right, z forward) for a finger offset, clamped to the unit circle. */
@@ -68,6 +74,10 @@ export class TouchInput implements InputSource {
   private mask = false;
   private take = false;
   private use = false;
+  private item = false;
+  private cycle = 0;
+  /** What the item button uses, and how many are left; null without items. */
+  private inHand: { icon: IconName; label: MessageKey; left: number; more: boolean } | null = null;
   /** What presses of the turn buttons asked for, rad, and when the last one began, ms. */
   private turnBy = 0;
   private turnAt = 0;
@@ -156,7 +166,7 @@ export class TouchInput implements InputSource {
     this.playable = playable;
     this.el.dataset.role = role;
     this.el.hidden = !visible;
-    for (const b of BUTTONS) this.buttons.get(b.act)!.hidden = b.act === "pause" ? false : !playable || !b.roles.includes(role) || (TURNS.has(b.act) && !this.disguised) || (b.act === "lamp" && !this.lamp);
+    for (const b of BUTTONS) this.buttons.get(b.act)!.hidden = b.act === "pause" ? false : !playable || !b.roles.includes(role) || (TURNS.has(b.act) && !this.disguised) || (b.act === "lamp" && !this.lamp) || (b.act === "item" && !this.inHand);
     this.base.hidden = !playable || !(role === "seeker" || role === "hider" || role === "ghost");
     if (!visible) this.reset();
     // Thumbs that were put down before the controls came work from now on (the cat before "Go").
@@ -167,6 +177,12 @@ export class TouchInput implements InputSource {
     for (const b of BUTTONS) {
       const btn = this.buttons.get(b.act)!;
       const label = t(b.act === "transform" && this.disguised ? "touch.back" : b.act === "cheese" && this.carrying ? "touch.drop" : b.act === "cheese" && this.lamp ? (this.lamp === "fuse" ? "touch.fuse" : "touch.lightOff") : b.label);
+      if (b.act === "item") {
+        const name = this.inHand ? t(this.inHand.label) : label;
+        btn.setAttribute("aria-label", this.inHand ? t("item.hud", { item: name, n: this.inHand.left }) : name);
+        btn.querySelector(".tlabel")!.textContent = this.inHand && this.inHand.left > 1 ? `${name} ×${this.inHand.left}` : name;
+        continue;
+      }
       btn.setAttribute("aria-label", label);
       btn.querySelector(".tlabel")!.textContent = b.act === "transform" && this.maskSeconds > 0 ? `${label} ${this.maskSeconds}` : label;
     }
@@ -180,6 +196,7 @@ export class TouchInput implements InputSource {
     if (act === "transform") this.mask = true;
     if (act === "cheese") this.take = this.use = true;
     if (act === "lamp") this.use = true;
+    if (act === "item") this.item = true;
     if (TURNS.has(act)) {
       this.turnBy += act === "turnRight" ? DISGUISE.turnNotch : -DISGUISE.turnNotch;
       this.turnAt = performance.now();
@@ -240,6 +257,17 @@ export class TouchInput implements InputSource {
     this.relabel();
   }
 
+  /** The item button: what it uses now, or null to hide it. `more`: a swipe has another one to choose. */
+  setItem(inHand: { icon: IconName; label: MessageKey; left: number; more: boolean } | null): void {
+    if (JSON.stringify(inHand) === JSON.stringify(this.inHand)) return;
+    this.inHand = inHand;
+    const b = this.buttons.get("item")!;
+    b.hidden = !inHand || !this.playable || this.role !== "seeker";
+    b.classList.toggle("more", !!inHand?.more);
+    if (inHand) b.querySelector("use")!.setAttribute("href", `#i-${inHand.icon}`);
+    this.relabel();
+  }
+
   private down(e: PointerEvent): void {
     e.preventDefault();
     const target = (e.target as HTMLElement).closest<HTMLButtonElement>(".tbtn");
@@ -252,7 +280,8 @@ export class TouchInput implements InputSource {
       const act = target.dataset.act as Act;
       this.fingers.set(e.pointerId, { kind: "button", act, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY });
       target.classList.add("pressed");
-      this.tap(act);
+      // This one waits for the finger to lift: it may be a swipe.
+      if (act !== "item") this.tap(act);
       return;
     }
     const f: Finger = { kind: "wait", x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY };
@@ -301,6 +330,15 @@ export class TouchInput implements InputSource {
     f.x = e.clientX;
     f.y = e.clientY;
     if (f.kind === "joy") this.drawKnob(f);
+    if (f.act === "item") this.swipe(f);
+  }
+
+  /** A finger that has slid far enough on the item button chooses another one, once. */
+  private swipe(f: Finger): void {
+    const [dx, dy] = [f.x - f.x0, f.y - f.y0];
+    if (f.swiped || Math.hypot(dx, dy) < SWIPE_PX) return;
+    f.swiped = true;
+    this.cycle += (Math.abs(dx) > Math.abs(dy) ? dx : dy) > 0 ? 1 : -1;
   }
 
   private up(e: PointerEvent): void {
@@ -308,6 +346,12 @@ export class TouchInput implements InputSource {
     if (!f) return;
     this.fingers.delete(e.pointerId);
     if (f.kind === "button" && f.act) this.buttons.get(f.act)?.classList.remove("pressed");
+    if (f.act === "item") {
+      // A quick one is told apart by where it ends: the last stretch comes with the release only.
+      if (e.type === "pointerup") [f.x, f.y] = [e.clientX, e.clientY];
+      this.swipe(f);
+      if (!f.swiped) this.tap("item");
+    }
     if (f.kind === "joy") this.releaseJoy();
   }
 
@@ -322,8 +366,8 @@ export class TouchInput implements InputSource {
   read(): InputState {
     const s = emptyInput();
     if (!this.playable) {
-      this.yaw = this.pitch = 0;
-      this.jump = this.action = this.mask = this.take = this.use = false;
+      this.yaw = this.pitch = this.cycle = 0;
+      this.jump = this.action = this.mask = this.take = this.use = this.item = false;
       this.turnBy = 0;
       return s;
     }
@@ -340,6 +384,9 @@ export class TouchInput implements InputSource {
     s.down = held.has("down");
     s.take = this.take || held.has("cheese");
     s.use = this.use;
+    s.item = this.item;
+    s.cycle = this.cycle;
+    this.cycle = 0;
     s.turnBy = this.turnBy;
     if (performance.now() - this.turnAt >= TURN_HOLD_MS) s.turn = (held.has("turnRight") ? 1 : 0) - (held.has("turnLeft") ? 1 : 0);
     s.lookYaw = this.yaw;
@@ -348,7 +395,7 @@ export class TouchInput implements InputSource {
     s.action = this.action;
     s.mask = this.mask;
     this.yaw = this.pitch = 0;
-    this.jump = this.action = this.mask = this.take = this.use = false;
+    this.jump = this.action = this.mask = this.take = this.use = this.item = false;
     this.turnBy = 0;
     return s;
   }
@@ -359,7 +406,7 @@ export class TouchInput implements InputSource {
   }
 
   dropPresses(): void {
-    this.jump = this.action = this.mask = this.take = this.use = false;
+    this.jump = this.action = this.mask = this.take = this.use = this.item = false;
     this.turnBy = 0;
   }
 
@@ -367,8 +414,8 @@ export class TouchInput implements InputSource {
     this.fingers.clear();
     this.held.clear();
     this.clickHold = null;
-    this.yaw = this.pitch = 0;
-    this.jump = this.action = this.mask = this.take = this.use = false;
+    this.yaw = this.pitch = this.cycle = 0;
+    this.jump = this.action = this.mask = this.take = this.use = this.item = false;
     this.turnBy = 0;
     for (const b of this.buttons.values()) b.classList.remove("pressed");
     this.releaseJoy();

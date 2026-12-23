@@ -7,7 +7,7 @@
 export type Cue =
   | "tap" | "toggle" | "tick" | "go" | "catch" | "caught" | "cheese" | "delivered" | "replay" | "applause" | "win" | "lose"
   // World sounds.
-  | "stepMouse" | "stepCat" | "jump" | "land" | "thud" | "swing" | "squeak" | "poof" | "mask" | "cord" | "fuse";
+  | "stepMouse" | "stepCat" | "jump" | "land" | "thud" | "swing" | "squeak" | "poof" | "mask" | "cord" | "fuse" | "snap" | "set" | "toss" | "pop";
 
 /** Vibration patterns in ms (D6). */
 export const HAPTICS: Partial<Record<Cue, number | number[]>> = {
@@ -120,6 +120,23 @@ export const CUES: Record<Cue, Tone[]> = {
     { type: "triangle", from: 420, to: 90, ms: 70, gain: 0.5, attack: 1 },
     { type: "noise", from: 0, to: 0, ms: 60, gain: 0.55, attack: 1, filter: { type: "bandpass", from: 1800, to: 700, q: 1 } },
     { type: "sine", from: 196, to: 49, ms: 560, gain: 0.3, delay: 70, attack: 30 },
+  ],
+  // A mousetrap goes off: the wire claps on wood. Put down, it only creaks into place.
+  snap: [
+    { type: "triangle", from: 900, to: 180, ms: 50, gain: 0.5, attack: 1 },
+    { type: "noise", from: 0, to: 0, ms: 55, gain: 0.5, attack: 1, filter: { type: "bandpass", from: 2600, to: 900, q: 1.1 } },
+    { type: "triangle", from: 640, to: 420, ms: 60, gain: 0.14, delay: 110, attack: 2 },
+  ],
+  set: [
+    { type: "triangle", from: 300, to: 190, ms: 60, gain: 0.26, attack: 3 },
+    { type: "triangle", from: 760, to: 940, ms: 70, gain: 0.1, delay: 90, attack: 12 },
+  ],
+  toss: [{ type: "noise", from: 0, to: 0, ms: 190, gain: 0.26, attack: 40, filter: { type: "bandpass", from: 500, to: 1700, q: 1 } }],
+  // A popper: a cork, and paper that rustles down.
+  pop: [
+    { type: "sine", from: 420, to: 110, ms: 90, gain: 0.45, attack: 2 },
+    { type: "noise", from: 0, to: 0, ms: 80, gain: 0.45, attack: 1, filter: { type: "bandpass", from: 1900, to: 700, q: 0.9 } },
+    { type: "noise", from: 0, to: 0, ms: 480, gain: 0.09, delay: 110, attack: 60, filter: { type: "highpass", from: 3000, to: 5200 } },
   ],
   // A mouse turns into an object or back: a cork and a breath of dust, for those close by.
   mask: [

@@ -85,6 +85,43 @@ describe("touch layer", () => {
     expect(cheese.getAttribute("aria-label")).toBe("Cheese");
   });
 
+  it("the cat's item button uses on a tap, chooses on a swipe, and is there only with an item", () => {
+    setLang("en", null);
+    const { t, ev } = layer();
+    const item = t.el.querySelector<HTMLButtonElement>(".tbtn-item")!;
+    t.setRole("seeker", true, true);
+    expect(item.hidden).toBe(true);
+    t.setItem({ icon: "trap", label: "item.mousetrap", left: 2, more: true });
+    expect([item.hidden, item.textContent]).toEqual([false, "Mousetrap ×2"]);
+    // Nothing is used while the finger is down: it may become a swipe.
+    ev("pointerdown", 1, 700, 200, item);
+    expect(t.read().item).toBe(false);
+    ev("pointermove", 1, 705, 203, item);
+    ev("pointerup", 1, 705, 203, item);
+    expect(t.read()).toMatchObject({ item: true, cycle: 0 });
+    expect(t.read().item).toBe(false);
+    ev("pointerdown", 2, 700, 200, item);
+    ev("pointermove", 2, 670, 200, item);
+    ev("pointermove", 2, 600, 200, item);
+    ev("pointerup", 2, 600, 200, item);
+    expect(t.read()).toMatchObject({ item: false, cycle: -1, lookYaw: 0 });
+    expect(t.read().cycle).toBe(0);
+    // A quick one: only its end is far enough.
+    ev("pointerdown", 4, 700, 200, item);
+    ev("pointermove", 4, 715, 200, item);
+    ev("pointerup", 4, 740, 200, item);
+    expect(t.read()).toMatchObject({ item: false, cycle: 1 });
+    // A cancelled touch uses nothing.
+    ev("pointerdown", 3, 700, 200, item);
+    ev("pointercancel", 3, 700, 200, item);
+    expect(t.read().item).toBe(false);
+    t.setItem(null);
+    expect(item.hidden).toBe(true);
+    t.setRole("hider", true, true);
+    t.setItem({ icon: "popper", label: "item.popper", left: 1, more: false });
+    expect(item.hidden).toBe(true);
+  });
+
   it("two turn buttons show only while I am an object, and turn while they are held", () => {
     const { t, ev } = layer();
     const [left, right] = ["Left", "Right"].map((s) => t.el.querySelector<HTMLButtonElement>(`.tbtn-turn${s}`)!) as [HTMLButtonElement, HTMLButtonElement];

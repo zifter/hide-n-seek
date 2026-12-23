@@ -2,7 +2,9 @@
 // sends messages.
 import { DISGUISE, ECONOMY, ITEM_KINDS, ROUND, type ItemKind } from "../shared/constants";
 import { buyBlock, priceOf, type BuyError, type Purse, type ShopRole } from "../shared/economy";
+import { USABLE } from "../shared/items";
 import type { Player, RoomEngine } from "./engine";
+import { left } from "./items";
 
 /** What a player bought: paid at once, for one round. */
 export interface Bought {
@@ -27,7 +29,8 @@ export function shopRole(e: RoomEngine, p: Player): ShopRole | null {
 
 export function purseOf(e: RoomEngine, p: Player): Purse {
   const role = shopRole(e, p);
-  const purse = { coins: p.wallet, ...(p.played === null ? {} : { played: p.played }) };
+  const has = e.inRound() && p.role === "seeker" ? USABLE.filter((k) => left(p, k)) : [];
+  const purse = { coins: p.wallet, ...(p.played === null ? {} : { played: p.played }), ...(has.length ? { items: Object.fromEntries(has.map((k) => [k, left(p, k)])) } : {}) };
   if (!role) return { ...purse, shop: null };
   const bought = e.state.phase === "hiding" ? p.items : p.reserved;
   const owned: Partial<Record<ItemKind, number>> = {};
@@ -62,7 +65,11 @@ export function settle(p: Player): number {
 /** A room that comes back without coins: nothing bought before works, and nobody waits for a shop. */
 export function withoutShop(e: RoomEngine): void {
   const s = e.state;
-  for (const p of s.players) p.reserved = p.items = [];
+  for (const p of s.players) {
+    p.reserved = p.items = [];
+    p.heldUntil = null;
+  }
+  s.items = null;
   s.leaders = [];
   if (!s.shopping) return;
   s.shopping = null;
