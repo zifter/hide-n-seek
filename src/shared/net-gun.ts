@@ -16,6 +16,9 @@ export interface FlyingNet {
   endAt: number;
 }
 
+/** A net that caught nobody falls and lies for this long, ms: only to be looked at. */
+export const NET_LIES_MS = 1300;
+
 /** The way of a net shot from the eye along `yaw` and `pitch`. */
 export function netWay(map: Pick<MapDef, "boxes" | "bounds">, eye: Vec3, yaw: number, pitch: number): { to: Vec3; ms: number } {
   const [fx, fz] = forward(yaw);

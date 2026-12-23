@@ -3,7 +3,7 @@
 // moments in a round, and the lobby and results screens between rounds. Caught mice fly as ghosts.
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Matrix, Vector3 } from "@babylonjs/core/Maths/math.vector";
-import { BODY, CHEESE, ECONOMY, MOVE, NET, PALETTE } from "../../shared/constants";
+import { BODY, CHEESE, ECONOMY, MOVE, NET, NET_GUN, PALETTE } from "../../shared/constants";
 import { disguisedCollision, nearestSource, turnToward, type PropBody } from "../../shared/disguise";
 import type { Collision, Vec3 } from "../../shared/geom";
 import type { HidingStory } from "../../shared/hiding";
@@ -13,6 +13,8 @@ import { MAPS } from "../../shared/maps/active";
 import { bodyBlocked, ghostStart } from "../../shared/physics";
 import { finaleMs, inFinale } from "../../shared/finale";
 import { echoOn } from "../../shared/echo-switch";
+import { netGunOn } from "../../shared/net-gun-switch";
+import { netWay, type FlyingNet } from "../../shared/net-gun";
 import { pranksOn } from "../../shared/pranks-switch";
 import type { PrankedObject } from "../../shared/pranks";
 import type { BuyError, Purse } from "../../shared/economy";
@@ -23,7 +25,7 @@ import { ServerClock } from "../net/clock";
 import { RoomSocket, type ConnState, type JoinInfo } from "../net/socket";
 import { createAvatar, hexColor, type Avatar } from "../scene/avatar";
 import { CATCH_CLIP_MS } from "../scene/characters";
-import { CameraRig, placeCamera } from "../scene/camera";
+import { CameraRig, CAT_EYE, placeCamera } from "../scene/camera";
 import { DisguiseView } from "../scene/disguise";
 import { createEffects, type Effects } from "../scene/effects";
 import { createFirstPersonNet, type FirstPersonNet } from "../scene/fp-net";
@@ -35,7 +37,7 @@ import type { Cue, CueAt } from "../ui/feedback";
 import { Hud } from "../ui/hud/hud";
 import { Marks, type Mark } from "../ui/hud/marks";
 import { Moments } from "../ui/hud/moments";
-import { echoGauge, hudView, maskGauge, prankGauge, type HandsHud, type MaskHud } from "../ui/hud/view";
+import { echoGauge, hudView, maskGauge, prankGauge, type AimHud, type HandsHud, type MaskHud } from "../ui/hud/view";
 import { t, tNotice } from "../ui/i18n";
 import { displayName, renderConn } from "../ui/panels";
 import { FinaleMusic } from "../ui/finale-music";
@@ -124,6 +126,9 @@ const NOD = { ms: 320, rad: 0.06 } as const;
 const MASK_LOOK_MS = 150;
 /** Set once this device has used the disguise: the prompt then gets short. */
 const MASK_USED_KEY = "nooks:mask-used";
+/** The empty gun leaves my paw this long after its last shot; another cat shows its own for this long after each, ms. */
+const GUN_AWAY_MS = 450;
+const GUN_SHOWN_MS = 1500;
 /** A tap opens the results only this long after the round's end: a last swing or jump does not. */
 const SKIP_AFTER_MS = 400;
 
@@ -195,6 +200,8 @@ export class GameSession {
   private lastSent = { at: 0, pos: [0, 0, 0] as Vec3, yaw: 0, turn: 0 };
   private forceUpload = false;
   private nextSwingAt = 0;
+  /** When the other cat last swung its net, server ms. */
+  private catSwungAt = -Infinity;
   private copied = false;
   private lastPhase = "";
   private lastRole: Role = "none";
@@ -455,6 +462,7 @@ export class GameSession {
         this.items.setHave(m.purse.items);
         // Only a room with coins has these.
         void this.ctx.world.items.preload();
+        if (netGunOn()) void this.ctx.world.netGun.preload();
         this.shopError = m.error ?? null;
         if (this.room && !this.inRound()) this.renderScreen();
         this.renderHidingShop();
@@ -538,7 +546,8 @@ export class GameSession {
     if (!this.inRound()) return;
     const cat = this.myRole() === "seeker";
     const sound = ({ placed: "set", snapped: "snap", disarmed: "snap", thrown: "toss", popped: "pop", fired: "netShot", netted: "netHit" } as const)[e.kind];
-    this.sounds.at(sound, e.pos);
+    // My own shot I have heard when I pressed.
+    if (e.kind !== "fired" || !cat) this.sounds.at(sound, e.pos);
     if (e.kind === "snapped") {
       this.sounds.at("squeak", e.pos, 0.7);
       if (cat) this.say(t("notice.trapHit"));
@@ -993,7 +1002,9 @@ export class GameSession {
     this.marks.update([], this.ctx.stage.camera, 0, 0);
     this.ctx.world.cheese.clear();
     this.items.reset();
+    this.catSwungAt = -Infinity;
     this.ctx.world.items.clear();
+    this.ctx.world.netGun.clear();
     this.poseKnown = false;
     this.pendingPose = null;
     this.lastRole = "none";
@@ -1092,14 +1103,18 @@ export class GameSession {
       const pos = local.body.pos;
       if (role === "hider") {
         const was = local.frozen;
-        local.frozen = this.items.holds(this.me, pos, now);
+        local.frozen = this.items.holds(this.me, pos, now, slot === null ? this.ctx.world.map.boxes : null);
         // The server has to see the step onto the trap.
         if (local.frozen && !was) this.forceUpload = true;
       }
       if (role === "seeker" && room.phase === "seeking") {
         this.items.choose(input.pick, input.cycle);
         const item = this.items.selected;
-        if (input.item && item) {
+        if (input.item && item && !(item === "netgun" && this.items.loading(now))) {
+          if (item === "netgun") {
+            this.items.shot(now);
+            this.ctx.cue("netShot");
+          }
           this.forceUpload = true;
           this.upload(local, now);
           this.send({ t: "use", item, yaw: local.yaw, pitch: -local.pitch });
@@ -1172,6 +1187,7 @@ export class GameSession {
         const due = swingDue(r.pendingSwing, shown, CATCH_CLIP_MS);
         if (typeof due === "number") {
           r.avatar.swing(due);
+          this.catSwungAt = r.pendingSwing;
           const from = r.track.at(shown);
           if (from) this.sounds.at("swing", from.pos);
         }
@@ -1256,7 +1272,9 @@ export class GameSession {
     const kinds = role === "seeker" ? this.items.kinds : [];
     const inHand = this.items.selected;
     this.ctx.touchControls?.setItem(role === "seeker" && inHand ? { icon: ITEM_ICON[inHand], label: `item.${inHand}`, left: this.items.have[inHand]!, more: kinds.length > 1 } : null);
-    const heldUntil = role === "hider" ? this.items.heldUntil(this.me, now) : null;
+    this.ctx.touchControls?.setItemCooldown(inHand === "netgun" ? this.items.loading(now) : 0);
+    const net = role === "hider" ? this.items.netted(now).find((h) => h.id === this.me) : undefined;
+    const heldUntil = net?.until ?? (role === "hider" ? this.items.heldUntil(this.me, now) : null);
     this.feed = this.feed.filter((f) => f.until > tnow);
     this.hud.update(
       hudView({
@@ -1277,8 +1295,10 @@ export class GameSession {
         lamp,
         prank,
         echo,
-        items: kinds.map((kind) => ({ kind, left: this.items.have[kind]!, selected: kind === inHand })),
+        items: kinds.map((kind) => ({ kind, left: this.items.have[kind]!, selected: kind === inHand, wait: kind === "netgun" ? this.items.loading(now) : 0 })),
+        aim: this.aim(now),
         heldMs: heldUntil && heldUntil - now,
+        heldByNet: net !== undefined,
         coins: this.purse?.coins ?? null,
       }),
     );
@@ -1374,7 +1394,8 @@ export class GameSession {
 
   /** The traps and poppers for this frame, and the mice a popper shows me through the walls. */
   private drawItems(shown: number, now: number): void {
-    const { traps, poppers } = this.items.drawn(now);
+    const { traps, poppers, nets } = this.items.drawn(now);
+    this.drawNets(nets, shown, now);
     this.ctx.world.items.update(traps, poppers, now, SNAPPED_MS);
     const seen = this.items.revealed(now);
     const mice = (seen?.ids ?? []).flatMap((id) => {
@@ -1385,6 +1406,40 @@ export class GameSession {
     this.ctx.world.items.reveal(mice, seen?.left ?? 0, ECONOMY.revealMs);
   }
 
+  /** The nets, the mice under one, and the gun: before my eyes while it is in hand, or for a moment in the paw of the cat that shot. */
+  private drawNets(nets: readonly FlyingNet[], shown: number, now: number): void {
+    const view = this.ctx.world.netGun;
+    const under = this.items.netted(now).flatMap(({ id, until }) => {
+      if (id === this.me) return this.local && this.poseKnown ? [{ id, pos: this.local.drawPos(), yaw: this.local.yaw, left: until - now }] : [];
+      const track = this.remotes.get(id)?.track;
+      const pose = track && !track.stale(now) ? track.at(shown) : null;
+      return pose ? [{ id, pos: pose.pos, yaw: pose.yaw, left: until - now }] : [];
+    });
+    view.update(this.ctx.world.map, nets, under, now, this.myRole() === "hider" ? 0 : INTERP_DELAY_MS);
+    const late = this.room?.light === "evening";
+    // The last net has left the gun: it stays in the paw until the kick is over.
+    const ago = now - this.items.shotAt;
+    const inHand = this.items.selected === "netgun" ? this.items.have.netgun! : ago < GUN_AWAY_MS ? (this.items.have.netgun ?? 0) : null;
+    const mine = this.myRole() === "seeker" && this.room?.phase === "seeking" && !this.fpNet?.busy ? inHand : null;
+    view.hand(this.ctx.stage.camera, mine === null ? null : Math.min(mine, NET_GUN.shots), ago, late);
+    this.fpNet?.setVisible(mine === null);
+    const cat = this.myRole() === "seeker" ? undefined : [...this.remotes.values()].find((r) => r.kind === "cat");
+    // On the delayed clock of the cat it is seen with; a swing needs the net.
+    const since = shown - this.items.shotAt;
+    if (cat && since > 0 && since < GUN_SHOWN_MS && !(this.catSwungAt > this.items.shotAt)) view.paw(cat.avatar, Math.max(0, NET_GUN.shots - this.items.shots), late);
+    else view.paw(null, 0, false);
+  }
+
+  /** What the gun in my hand is aimed at: null without one. */
+  private aim(now: number): AimHud | null {
+    const local = this.local;
+    if (!local || this.myRole() !== "seeker" || this.room?.phase !== "seeking" || this.items.selected !== "netgun") return null;
+    if (this.items.loading(now)) return "loading";
+    const [x, y, z] = local.body.pos;
+    const { ms } = netWay(this.ctx.world.map, [x, y + CAT_EYE, z], local.yaw, -local.pitch);
+    return ms >= (NET_GUN.range / NET_GUN.speed) * 1000 - 5 ? "far" : "ready";
+  }
+
   /** What the echo shows the cat out of its view waits at the edge of the screen. */
   private echoMarks(now: number): Mark[] {
     const at = this.local?.body.pos;
@@ -1392,13 +1447,13 @@ export class GameSession {
     return this.echo.shown(now).map(({ id, pos }) => ({ id, kind: "echo", at: pos, distance: Math.hypot(pos[0] - at[0], pos[1] - at[1], pos[2] - at[2]), keep: true, edge: true }));
   }
 
-  /** Over every mouse in a trap that the cat may know of. */
+  /** Over every mouse in a trap or under a net that the cat may know of. */
   private trapMarks(shown: number, now: number): Mark[] {
     const at = this.local?.body.pos;
     if (!at) return [];
-    return this.items.held(now).flatMap(({ id }): Mark[] => {
+    return this.items.held(now).flatMap(({ id, net }): Mark[] => {
       const p = this.remotes.get(id)?.track.at(shown)?.pos;
-      return p ? [{ id: `held-${id}`, kind: "trap", at: [p[0], p[1] + 0.65, p[2]], distance: Math.hypot(p[0] - at[0], p[1] - at[1], p[2] - at[2]), keep: true }] : [];
+      return p ? [{ id: `held-${id}`, kind: net && net > now ? "tangled" : "trap", at: [p[0], p[1] + 0.65, p[2]], distance: Math.hypot(p[0] - at[0], p[1] - at[1], p[2] - at[2]), keep: true }] : [];
     });
   }
 

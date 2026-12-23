@@ -136,8 +136,10 @@ button.price { min-height: var(--target); padding: 0 var(--s3); font-size: var(-
 .reserved { justify-content: flex-start; gap: var(--s3); }
 /* The cat's shop during hiding sits in the right column and scrolls inside it; the countdown moves
    into the space left of it (hud.css), so the two never overlap at any size. */
-.hiding-shop { position: absolute; z-index: 30; top: max(var(--s3), var(--safe-t)); bottom: max(var(--s3), var(--safe-b)); right: max(var(--s3), var(--safe-r)); width: min(400px, 46vw); overflow: auto; padding: var(--s4); background: var(--ink-800); border: 1px solid var(--line); border-radius: var(--r); display: flex; flex-direction: column; justify-content: center; }
+.hiding-shop { position: absolute; z-index: 30; top: max(var(--s3), var(--safe-t)); bottom: max(var(--s3), var(--safe-b)); right: max(var(--s3), var(--safe-r)); width: min(400px, 46vw); overflow: auto; padding: var(--s4); background: var(--ink-800); border: 1px solid var(--line); border-radius: var(--r); display: flex; flex-direction: column; }
+/* Not centred by the box: of a list longer than the box the top would be out of reach. */
 .hiding-shop > .shop { margin: auto 0; }
+@media (max-height: 500px) { .hiding-shop { padding-block: var(--s2); } .hiding-shop .shop-item { min-height: 54px; } }
 /* With a mouse, a click beside the shop does not take the pointer into the game view: it is still needed for the shop. */
 .hiding-block { position: absolute; inset: 0; z-index: 29; }
 @media (min-width: 900px) { .hiding-shop { right: max(40px, var(--safe-r)); top: 50%; bottom: auto; transform: translateY(-50%); width: 420px; max-height: calc(100% - 48px); } }

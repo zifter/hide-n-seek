@@ -2,7 +2,7 @@
 // Every DOM write goes through `text`/`show`/`attr`, which compare first and report the write, so a
 // quiet round costs a few writes per second. Rings change one CSS custom property on one element.
 // Layout: the round's goal top left (cheese and mice as pips, then the event feed), the timer and
-// the phase top centre, coins top right, the action tiles bottom left; the centre stays clear.
+// the phase top centre, coins top right, the action tiles bottom left; the centre stays clear but for the ring of the net gun.
 import { t } from "../i18n";
 import { h } from "../dom";
 import { icon } from "../icons";
@@ -32,6 +32,7 @@ export class Hud {
   private promptKey: HTMLElement;
   private promptText: HTMLElement;
   private bar: HTMLElement;
+  private aim: HTMLElement;
   private backstage: HTMLElement;
   private backstageSecs: HTMLElement;
   private spectator: HTMLElement;
@@ -66,6 +67,7 @@ export class Hud {
     this.promptText = h("span", {});
     this.prompt = h("div", { class: "hud-hint hud-prompt", hidden: true }, this.promptKey, this.promptText);
     this.bar = h("div", { class: "hud-actions" });
+    this.aim = h("i", { class: "hud-aim", hidden: true });
     this.backstageSecs = h("div", { class: "num backstage-secs" });
     this.backstage = h("div", { class: "hud-backstage", hidden: true }, h("span", { class: "backstage-title" }), this.backstageSecs, h("span", { class: "backstage-hint" }), h("div", { class: "backstage-tip" }, icon("mask"), h("span", {})));
     this.spectator = h("div", { class: "hud-spectator plate", hidden: true }, h("span", { text: "" }));
@@ -83,6 +85,7 @@ export class Hud {
       h("div", { class: "hud-tr" }, this.coins),
       h("div", { class: "hud-hints" }, this.prompt, this.hint),
       this.bar,
+      this.aim,
       this.backstage,
       this.spectator,
       this.center,
@@ -161,6 +164,8 @@ export class Hud {
       this.attr(this.prompt, "data-tone", v.prompt.tone);
     }
     this.updateActions(v.actions);
+    this.show(this.aim, v.aim !== null);
+    if (v.aim) this.attr(this.aim, "data-aim", v.aim);
     this.show(this.backstage, v.backstage !== null);
     if (v.backstage) {
       this.text(this.backstage.firstElementChild!, t("hud.seekerBlind"));

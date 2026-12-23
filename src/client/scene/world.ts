@@ -7,6 +7,7 @@ import { type AmbientShade, createAmbientShade, mapLight, NO_LIGHT, type MapLigh
 import { createCheeseModels, type CheeseModels } from "./cheese";
 import { createPropModels, type PropModels } from "./disguise";
 import { createItemModels, type ItemModels } from "./item-models";
+import { createNetGunView, type NetGunView } from "./net-gun";
 import type { RoomFiles } from "./downloads";
 import { createDust } from "./dust";
 import { createEchoView, type EchoView } from "./echo";
@@ -34,6 +35,8 @@ export interface World {
   cheese: CheeseModels;
   /** Mousetraps and poppers; their models are only fetched for a room with coins. */
   items: ItemModels;
+  /** The cat's net gun and its nets. */
+  netGun: NetGunView;
   /** Dark rooms and what else an evening round has. */
   evening: EveningView;
   /** What ghosts have pranked. */
@@ -81,6 +84,7 @@ export async function createWorld(stage: Stage, map: MapDef, quality: Quality, f
   const props = createPropModels(stage.scene, map, manifest, shared);
   const cheese = createCheeseModels(stage.scene, manifest);
   const items = createItemModels(stage.scene, manifest, shared, motion);
+  const netGun = createNetGunView(stage.scene, manifest, shared, motion);
   const switches = createSwitches(stage.scene, manifest, shared, motion);
   const pranks = createPrankView(() => shown, (slot, t) => view.pose(slot, t), (rooms) => void (down = rooms));
   const echo = createEchoView(stage.scene, (wave) => lamps.setWave(wave));
@@ -154,6 +158,7 @@ export async function createWorld(stage: Stage, map: MapDef, quality: Quality, f
     props,
     cheese,
     items,
+    netGun,
     evening,
     pranks,
     echo,
@@ -174,6 +179,7 @@ export async function createWorld(stage: Stage, map: MapDef, quality: Quality, f
       echo.dispose();
       evening.dispose();
       items.dispose();
+      netGun.dispose();
       props.dispose();
       view.dispose();
       dust.dispose();

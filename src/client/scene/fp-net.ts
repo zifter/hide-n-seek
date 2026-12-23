@@ -26,6 +26,8 @@ export interface FirstPersonNet {
   hit(): void;
   update(dt: number): void;
   setVisible(on: boolean): void;
+  /** A swing is on. */
+  readonly busy: boolean;
   /** Hangs the lantern of an evening round on the net. */
   setLantern(on: boolean): void;
   dispose(): void;
@@ -140,6 +142,9 @@ export function createFirstPersonNet(scene: Scene, camera: Camera): FirstPersonN
   };
   place(0);
   return {
+    get busy() {
+      return t >= 0;
+    },
     swing() {
       t = 0;
       hold = HOLD;

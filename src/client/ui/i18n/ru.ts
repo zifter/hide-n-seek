@@ -65,6 +65,7 @@ export const ru: Record<MessageKey, string> = {
   "hud.chargeIn": "Маска через {s}",
   "hud.disguised": "Ты — {s}",
   "hud.held": "Капкан {s}",
+  "hud.netted": "Сеть {s}",
   "hud.clickToPlay": "Кликни, чтобы играть",
   "hud.fps": "{fps} к/с",
 
@@ -206,7 +207,7 @@ export const ru: Record<MessageKey, string> = {
   "item.spare": "Запасная маска",
   "item.mousetrap.desc": "Держит мышь 4 с",
   "item.popper.desc": "На 1 с показывает мышей в 5 м",
-  "item.netgun.desc": "2 выстрела до 8 м: сеть держит мышь 3 с",
+  "item.netgun.desc": "2 сети до 8 м, держат мышь 3 с",
   "item.spare.desc": "Начни раунд с двумя масками",
   "item.hud": "{item} ×{n}",
   "item.err.near_hole": "Слишком близко к норке",

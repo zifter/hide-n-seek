@@ -1,4 +1,5 @@
-// Whether the shop sells the net gun (OpenSpec net-gun). Only the Worker asks: a client shows it when the shop has it.
+// Whether the shop sells the net gun (OpenSpec net-gun). A client shows it when the shop has it, and asks here only what to
+// download.
 
 /** The net gun in the live game. */
 export const NET_GUN_ON = false;

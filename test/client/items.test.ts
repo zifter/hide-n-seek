@@ -41,7 +41,7 @@ describe("what is drawn", () => {
   it("a trap that snapped stays while it holds, a popper until its paper is down", () => {
     const i = new RoundItems();
     i.set(view({ traps: [trap], poppers: [popper] }), undefined, 1000);
-    expect(i.drawn(1000)).toEqual({ traps: [{ ...trap, snapped: null }], poppers: [popper] });
+    expect(i.drawn(1000)).toEqual({ traps: [{ ...trap, snapped: null }], poppers: [popper], nets: [] });
     i.set(view(), { kind: "popped", id: popper.id, pos: popper.to, at: 2600, ids: ["m"] }, 2650);
     expect(i.revealed(2700)).toEqual({ ids: ["m"], left: 950 });
     expect(i.revealed(2650 + ECONOMY.revealMs)).toBeNull();

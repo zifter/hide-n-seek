@@ -64,6 +64,7 @@ export const en = {
   "hud.chargeIn": "Disguise in {s}",
   "hud.disguised": "Disguised as {s}",
   "hud.held": "Trapped {s}",
+  "hud.netted": "Under a net {s}",
   "hud.clickToPlay": "Click to play",
   "hud.fps": "{fps} fps",
 
@@ -205,7 +206,7 @@ export const en = {
   "item.spare": "Spare mask",
   "item.mousetrap.desc": "Holds a mouse for 4 s",
   "item.popper.desc": "Shows mice within 5 m for 1 s",
-  "item.netgun.desc": "2 shots up to 8 m: a net holds a mouse for 3 s",
+  "item.netgun.desc": "2 nets up to 8 m, hold a mouse for 3 s",
   "item.spare.desc": "Start the round with two masks",
   "item.hud": "{item} ×{n}",
   "item.err.near_hole": "Too close to a mouse hole",
