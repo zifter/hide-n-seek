@@ -1,7 +1,9 @@
 // The room protocol: versioned JSON over one WebSocket per player (spec realtime-sync). Times are
 // server milliseconds; clients show deadlines relative to the server clock they learn from `now`.
 import type { CheeseView } from "./cheese";
+import { ITEM_KINDS, type ItemKind } from "./constants";
 import type { PropState } from "./disguise";
+import type { BuyError, Purse } from "./economy";
 import type { Vec3 } from "./geom";
 import type { Light, LightsEvent, LightsView } from "./lights";
 import type { PrankedObject, PrankError } from "./pranks";
@@ -137,6 +139,10 @@ export type ClientMsg =
   | { t: "pull"; id: string }
   /** As a ghost: prank something near me. The server picks it. */
   | { t: "prank" }
+  /** Buy an item in the shop. */
+  | { t: "buy"; item: ItemKind }
+  /** I opened or closed the shop: alone with bots the next round waits for it. */
+  | { t: "shop"; open: boolean }
   | { t: "start" }
   | { t: "toLobby" }
   | { t: "settings"; bots?: number; difficulty?: Difficulty; botsSeek?: boolean; seekerMode?: SeekerMode }
@@ -163,6 +169,11 @@ export type ServerMsg =
   | { t: "pranks"; objects: PrankedObject[] }
   /** To a ghost alone: when it may prank again, server ms, and why its prank was refused. */
   | { t: "prank"; readyAt: number; error?: PrankError }
+  /**
+   * My coins and my shop, at the join and with every change, or why a purchase was refused; never sent without coins in the
+   * room, nor to anybody else.
+   */
+  | { t: "purse"; purse: Purse; error?: BuyError }
   /** My take was refused or cancelled. */
   | { t: "takeOff" }
   /** Send your current movement state now, even when standing still (after a rejoin or a wake). */
@@ -212,6 +223,12 @@ export function parseClientMsg(raw: string): ClientMsg | null {
       return typeof o.piece === "string" ? { t: "take", piece: o.piece.slice(0, 16) } : null;
     case "pull":
       return typeof o.id === "string" ? { t: "pull", id: o.id.slice(0, 32) } : null;
+    case "buy": {
+      const item = ITEM_KINDS.find((k) => k === o.item);
+      return item ? { t: "buy", item } : null;
+    }
+    case "shop":
+      return typeof o.open === "boolean" ? { t: "shop", open: o.open } : null;
     case "letGo":
     case "drop":
     case "prank":

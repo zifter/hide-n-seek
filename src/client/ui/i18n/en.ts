@@ -104,7 +104,8 @@ export const en = {
   "results.toLobby": "To lobby",
   "results.waitHost": "Waiting for the host",
   "results.autoNext": "Next round in {s}",
-  "results.coins": "+{n} coins for playing",
+  "results.coins": "+{n} {plural:n|coin|coins} for playing",
+  "results.walletFull": "Your wallet is full",
 
   "pause.title": "Paused",
   "pause.resume": "Resume",

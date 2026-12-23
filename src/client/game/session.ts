@@ -9,6 +9,7 @@ import type { Collision, Vec3 } from "../../shared/geom";
 import type { Light, LightsEvent, LightsView } from "../../shared/lights";
 import { lineOfSight } from "../../shared/los";
 import { bodyBlocked, ghostStart } from "../../shared/physics";
+import type { BuyError, Purse } from "../../shared/economy";
 import type { CheeseEvent, ClientMsg, JoinError, MaskError, MaskState, PlayerView, Role, RoomView, ServerMsg } from "../../shared/protocol";
 import { emptyInput, LOCK_KEPT_MS, type InputSource, type MouseLook } from "../input/input";
 import type { TouchInput } from "../input/touch";
@@ -35,7 +36,8 @@ import { RoomTone, type Speaker } from "../ui/room-tone";
 import { renderLobby } from "../ui/screens/lobby";
 import { firstReveal, helped, startRound } from "../ui/newcomer";
 import { renderPause, type PauseView } from "../ui/screens/pause";
-import { renderResults } from "../ui/screens/results";
+import { renderResults, type ResultsTab } from "../ui/screens/results";
+import { keepFocus, shopPanel } from "../ui/shop";
 import { levelsAt } from "./background";
 import { CATCH_MOMENT, CATCH_MOMENT_MS, replayView, shotAt, ShotRecorder, type Shot } from "./catch-moment";
 import type { CheesePiece } from "../scene/cheese";
@@ -122,6 +124,10 @@ export class GameSession {
   private myDisguise: DisguiseView | null = null;
   /** My disguise and charges, from the server (a mouse in play). */
   private mask: MaskState | null = null;
+  /** My coins; null in a room without them. */
+  private purse: Purse | null = null;
+  private shopError: BuyError | null = null;
+  private resultsTab: ResultsTab = "board";
   /** A change asked for and not answered yet, by server time; the object it should give. */
   /** The angle of the object I look like. */
   private readonly turner = new Turner();
@@ -147,6 +153,11 @@ export class GameSession {
   private labels = h("div", { class: "name-labels", "aria-hidden": "true" });
   private screen = h("div", { class: "panel-layer" });
   private conn = h("div", { class: "conn", hidden: true });
+  /** The cat's shop while the mice hide, and what keeps clicks beside it from the game view. */
+  private hidingShop = h("div", { class: "hiding-shop", hidden: true });
+  /** The pointer was let go for the hiding shop. */
+  private pointerForShop = false;
+  private hidingBlock = h("div", { class: "hiding-block", hidden: true });
   private pauseRoot = h("div", { class: "pause-layer", hidden: true });
   private pause: PauseView | null = null;
   /** One of the first rounds on this device: more help on the screen. */
@@ -221,7 +232,7 @@ export class GameSession {
     this.hands = new CheeseHands(() => ctx.world.map.boxes, (m) => this.send(m));
     this.lamps = new LampHands(() => ctx.world.map, (m) => this.send(m));
     this.marks = new Marks(this.labels);
-    ctx.root.append(this.screen, this.labels, this.hud.el, this.moments.el, this.conn, this.pauseRoot);
+    ctx.root.append(this.screen, this.labels, this.hud.el, this.moments.el, this.hidingBlock, this.hidingShop, this.conn, this.pauseRoot);
     this.socket = new RoomSocket(code, join, (m) => this.onMessage(m), (s) => this.onConn(s));
     this.obs = ctx.stage.scene.onBeforeRenderObservable.add(() => this.frame());
     window.addEventListener("keydown", this.onKey);
@@ -252,7 +263,7 @@ export class GameSession {
     this.ctx.hush();
     this.ctx.input.reset();
     this.ctx.touchControls?.setRole("none", false);
-    for (const el of [this.screen, this.labels, this.hud.el, this.moments.el, this.conn, this.pauseRoot]) el.remove();
+    for (const el of [this.screen, this.labels, this.hud.el, this.moments.el, this.hidingBlock, this.hidingShop, this.conn, this.pauseRoot]) el.remove();
   }
 
   /** Browser Back inside a room: in a round, the pause sheet with the leave confirmation. */
@@ -305,6 +316,7 @@ export class GameSession {
         this.applyRoom(m.room);
         // The server does not know what this connection has, also after a short drop.
         if (this.map.loaded) this.send({ t: "ready", map: this.map.id });
+        if (m.room.phase === "results" && this.resultsTab === "shop") this.send({ t: "shop", open: true });
         if (start && !this.poseKnown) {
           this.pendingPose = start;
           this.mask = mask;
@@ -376,6 +388,12 @@ export class GameSession {
       case "lights":
         // Before the welcome this page is not in the round yet: the welcome brings them again.
         if (this.me && this.inRound()) this.lightsNews(m.lights, m.event);
+        return;
+      case "purse":
+        this.purse = m.purse;
+        this.shopError = m.error ?? null;
+        if (this.room && !this.inRound()) this.renderScreen();
+        this.renderHidingShop();
         return;
       case "takeOff":
         if (this.hands.refused(this.clock.now())) this.takeFailedUntil = performance.now() + MASK_ERROR_MS;
@@ -582,6 +600,7 @@ export class GameSession {
     }
     this.lastPhase = phase;
     this.lastRole = role;
+    this.renderHidingShop();
     if (!this.pauseRoot.hidden && roleChanged) this.refreshPause();
   }
 
@@ -674,6 +693,7 @@ export class GameSession {
 
   /** Leaving the results screen: its timer and its overlays go. */
   private leaveResults(): void {
+    this.resultsTab = "board";
     window.clearTimeout(this.resultsTimer);
     window.clearTimeout(this.lineTimer);
     this.resultsTimer = 0;
@@ -683,6 +703,10 @@ export class GameSession {
   }
 
   private renderScreen(): void {
+    keepFocus(this.screen, () => this.drawScreen());
+  }
+
+  private drawScreen(): void {
     const room = this.room;
     if (!room) return;
     this.stopResults?.();
@@ -716,9 +740,37 @@ export class GameSession {
         lobby: () => this.send({ t: "toLobby" }),
         send: (m) => this.send(m),
         changeSettings: room.settings.solo && this.ctx.changeSolo ? () => this.ctx.changeSolo!(room, (m) => this.send(m)) : undefined,
+        purse: this.purse,
+        shopError: this.shopError,
+        tab: this.resultsTab,
+        onTab: (tab) => {
+          if (tab === this.resultsTab) return;
+          this.resultsTab = tab;
+          this.shopError = null;
+          this.send({ t: "shop", open: tab === "shop" });
+          this.renderScreen();
+        },
         autoNextIn: () => (this.room?.results?.autoNextAt ? this.clock.secondsTo(this.room.results.autoNextAt) : null),
       });
     }
+  }
+
+  /** The cat buys for this round while the mice hide. */
+  private renderHidingShop(): void {
+    const open = this.room?.phase === "hiding" && this.myRole() === "seeker";
+    const shop = open && this.purse ? shopPanel(this.purse, true, (m) => this.send(m), this.shopError) : null;
+    keepFocus(this.hidingShop, () => this.hidingShop.replaceChildren(...(shop ? [shop] : [])));
+    this.hidingShop.hidden = !shop;
+    this.hidingBlock.hidden = !shop || this.ctx.touch;
+    if (shop && !this.pointerForShop) this.releasePointer();
+    if (shop) this.pointerForShop = true;
+    // Coins and the room come one after the other: the shop may close a moment before the round is on.
+    if (shop || this.room?.phase === "hiding") return;
+    const was = this.pointerForShop;
+    this.pointerForShop = false;
+    // The mouse goes back to looking around, if the browser is likely to allow that without a click. Else the hint asks for one.
+    const allowed = this.lockedAt > -Infinity || navigator.userActivation?.isActive;
+    if (was && allowed && this.room?.phase === "seeking" && !this.ctx.touch && this.pauseRoot.hidden && !this.ctx.overlayOpen()) this.ctx.lockMouse();
   }
 
   private enterRound(role: Role): void {
@@ -864,7 +916,8 @@ export class GameSession {
   /** The player resumes (the button or Esc): the game view takes the pointer back on desktop. */
   private resume(): void {
     this.closePause();
-    if (!this.ctx.touch && this.inRound()) this.ctx.lockMouse();
+    // The cat still needs the pointer for its shop.
+    if (!this.ctx.touch && this.inRound() && this.hidingShop.hidden) this.ctx.lockMouse();
   }
 
   private closePause(): void {
@@ -1052,6 +1105,7 @@ export class GameSession {
         cheese: this.hands.view?.delivered ?? null,
         hands,
         lamp,
+        coins: this.purse?.coins ?? null,
       }),
     );
   }

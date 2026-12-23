@@ -164,6 +164,14 @@
       "file": "prop/radio.glb",
       "lodDistance": 4
     },
+    "house/mousetrap": {
+      "file": "prop/mousetrap.glb",
+      "lodDistance": 5
+    },
+    "house/popper": {
+      "file": "prop/popper.glb",
+      "lodDistance": 5
+    },
     "flat/slipper": {
       "file": "prop/slipper.glb",
       "lodDistance": 4

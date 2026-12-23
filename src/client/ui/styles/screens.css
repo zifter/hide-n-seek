@@ -153,10 +153,18 @@
 .results-head { display: flex; flex-direction: column; gap: var(--s2); }
 .results-title { font: 600 var(--fs-56) / 1 var(--font); letter-spacing: -0.03em; }
 .results-sub { display: flex; align-items: center; gap: var(--s2); color: var(--paper-2); }
+.results-sub .wallet { color: var(--paper); }
 .pips { display: inline-flex; align-items: center; gap: 6px; }
 svg.pip-cheese { width: 26px; height: 26px; color: var(--paper-3); vertical-align: 0; }
 svg.pip-cheese.on { color: var(--cheese); }
 .results-tabs { display: none; }
+/* The coins are in the head of the screen already, and a tab says what it opens. */
+.results-side .shop-head .wallet, .results-screen.alone .shop-head { display: none; }
+/* Alone with bots the shop is a tab on every screen: the next round waits while it is open. */
+.results-screen.alone .results-tabs { display: flex; align-self: flex-start; }
+.results-screen.alone .results-tabs button { min-width: 120px; }
+.results-screen.alone[data-tab="board"] .shop-col, .results-screen.alone[data-tab="shop"] .scoreboard { display: none; }
+.results-screen.alone[data-tab="shop"] .results-cols { grid-template-columns: minmax(0, 560px); }
 .results-cols { display: grid; grid-template-columns: minmax(0, 700px) minmax(0, 420px); gap: var(--s7) 80px; align-items: start; }
 .board { list-style: none; margin: 0; padding: 0; }
 .board li { display: grid; grid-template-columns: 10px minmax(0, 1fr) minmax(0, 220px) 56px 56px; align-items: center; gap: var(--s3); min-height: 56px; padding: 0 var(--s4); border-top: 1px solid var(--line); }
@@ -188,9 +196,9 @@ svg.pip-cheese.on { color: var(--cheese); }
 @media (max-width: 899px) {
   .results-screen { gap: var(--s4); padding-top: var(--s3); }
   .results-title { font-size: var(--fs-36); }
-  .results-tabs { display: flex; align-self: stretch; }
+  .results-tabs, .results-screen.alone .results-tabs { display: flex; align-self: stretch; }
   .results-tabs button { flex: 1 1 0; }
-  .results-cols { grid-template-columns: minmax(0, 1fr); gap: var(--s5); }
+  .results-cols, .results-screen.alone[data-tab="shop"] .results-cols { grid-template-columns: minmax(0, 1fr); gap: var(--s5); }
   .results-screen[data-tab="board"] .ceremony, .results-screen[data-tab="board"] .shop-col,
   .results-screen[data-tab="awards"] .scoreboard, .results-screen[data-tab="awards"] .shop-col,
   .results-screen[data-tab="shop"] .scoreboard, .results-screen[data-tab="shop"] .ceremony { display: none; }
@@ -204,6 +212,15 @@ svg.pip-cheese.on { color: var(--cheese); }
   .board li > .pts { grid-area: pts; }
   .board li > .total { grid-area: total; }
   .board li.board-head > .status { display: none; }
+}
+@media (max-width: 899px) { .results-side .shop-head { display: none; } }
+/* A phone on its side: the tabs stand beside the outcome, so that the rows get the height. */
+@media (max-height: 500px) and (min-width: 600px) {
+  .results-screen:has(> .results-tabs) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 300px); gap: var(--s2) var(--s4); padding-top: 0; padding-bottom: 72px; align-items: center; }
+  .results-screen:has(> .results-tabs) > .results-cols { grid-column: 1 / -1; }
+  .results-screen:has(> .results-tabs) .results-title { font-size: var(--fs-28); }
+  .results-screen:has(> .results-tabs) .results-head { gap: 6px; }
+  .results-tabs ~ .results-buttons { padding-top: var(--s3); padding-bottom: max(var(--s2), var(--safe-b)); }
 }
 @media (max-width: 599px) {
   .settings-section .seg, .solo .seg, .panel-section.bots .seg { display: flex; width: 100%; flex-wrap: nowrap; }

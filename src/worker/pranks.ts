@@ -21,7 +21,7 @@ export const prankKey = (o: PrankedObject): string => `${o.id}@${o.at}`;
 export const newPranks = (): Pranks => ({ objects: [], last: null, ready: {}, told: [] });
 
 /** Forgets what is as it was before, and after a restart what the map no longer has. */
-export function settle(p: Pranks, map: MapDef, now: number): void {
+export function settlePranks(p: Pranks, map: MapDef, now: number): void {
   if (!p.objects.length) return;
   p.objects = p.objects.filter((o) => isPranked(o, now) && prankTargets(map).some((t) => t.id === o.id));
   p.told = p.told.filter((k) => p.objects.some((o) => prankKey(o) === k));
