@@ -1,6 +1,6 @@
 // The bot cat and the bot mice as an opponent (OpenSpec bot-cat-balance).
 import { describe, expect, it } from "vitest";
-import { BODY, BOT_LEVEL, MOVE, NET } from "../../src/shared/constants";
+import { BODY, BOT_LEVEL, BOT_TUNING, MOVE, NET } from "../../src/shared/constants";
 import type { Vec3 } from "../../src/shared/geom";
 import { FLAT } from "../../src/shared/maps/flat";
 import { wholeHouse } from "../../src/shared/maps/house";
@@ -288,6 +288,46 @@ describe("noticing", () => {
     expect(s.update(650, [m(1)], 500)).toHaveLength(1);
     // And stays noticed when it stops again.
     expect(s.update(700, [m(4)], 500)).toHaveLength(1);
+  });
+
+  it("a glance away does not make the cat forget a mouse in plain view, but the time away does not count", () => {
+    const m = { id: "m", kind: "mouse" as const, pos: [8, 0, 8] as Vec3, notice: 2, plain: true };
+    /** When it is noticed, seen for 300 ms and then not for `away`, over and over. */
+    const at = (mouse: typeof m | Omit<typeof m, "plain">, away: number, shift = 0): number | null => {
+      const s = new Sight();
+      for (let now = 0; now < 20_000; now += 50) {
+        const turn = Math.floor(now / (300 + away));
+        const seen = now % (300 + away) < 300;
+        if (s.update(now, seen ? [{ ...mouse, pos: [8 + turn * shift, 0, 8] }] : [], 400).length) return now;
+      }
+      return null;
+    };
+    const inView = at(m, 0)!;
+    expect(inView).toBe(800);
+    const glances = at(m, 700)!;
+    expect(glances).toBeGreaterThanOrEqual(inView + 2 * 700);
+    expect(glances).toBeLessThan(inView + 4 * 700);
+    // Half hidden or far off, after a long time, or somewhere else, it is a new sight each time.
+    const { plain: _, ...hidden } = m;
+    expect(at(hidden, 700)).toBeNull();
+    expect(at(m, BOT_TUNING.glanceAwayMs + 100)).toBeNull();
+    expect(at(m, 700, 0.5)).toBeNull();
+  });
+
+  it("a mouse in plain view that starts to run stays the same mouse", () => {
+    const s = new Sight();
+    const m = (x: number) => ({ id: "m", kind: "mouse" as const, pos: [x, 0, 8] as Vec3, plain: x === 8 });
+    s.update(0, [m(8)], 400);
+    const [was] = s.update(400, [m(8)], 400);
+    const [now] = s.update(450, [m(8.15)], 400);
+    expect(now?.track).toBe(was!.track);
+  });
+
+  it("the cat sees a mouse right before its feet, but not one behind it or on a shelf over its head", () => {
+    const on = (pos: Vec3) => onScreen("cat", [7, 0, 8], 0, { id: "m", kind: "mouse", pos }, [], "easy");
+    expect(on([7, 0, 8.3])).toBe(true);
+    expect(on([7, 0, 7.7])).toBe(false);
+    expect(on([7, 1.6, 8.5])).toBe(false);
   });
 });
 

@@ -1,8 +1,8 @@
 // Bot perception (spec bot-players, perception is screen-filtered and anonymous). The seeker bot
 // sees what its first-person camera would show: inside the horizontal field of view, within the
 // difficulty's view range, with a clear line from its eye to some point of the mouse's body, and
-// only after it stayed in view for the reaction time. It looks level, so a mouse right at its feet is
-// below the frame. Milestone 1 simplifications (design D8):
+// only after it stayed in view for the reaction time. It looks level, but down at a mouse right before
+// its feet. Milestone 1 simplifications (design D8):
 // the 6 px size test is replaced by the view range; a mouse bot sees the cat all around (its
 // third-person camera turns freely) within its view range.
 import { BOT_LEVEL, BOT_TUNING, BOT_VIEW_HALF_DEG, BOT_VIEW_HALF_V_DEG, BODY, DISGUISE } from "../../shared/constants";
@@ -19,6 +19,8 @@ export interface Seeable {
   yaw?: number;
   /** How many reaction times it takes to notice it (1 if not given). */
   notice?: number;
+  /** It sits still in plain view near the cat: what was seen of it still counts after a glance away. */
+  plain?: boolean;
   /** It carries cheese. */
   cheese?: boolean;
 }
@@ -41,7 +43,7 @@ export interface SeeableObject {
 export const EYE = { cat: 0.88, mouse: 0.3 } as const;
 
 /**
- * Whether `viewer` (of `kind`, facing `yaw`, looking level) has `target` on screen now: some sample
+ * Whether `viewer` (of `kind`, facing `yaw`, looking level or down before its feet) has `target` on screen now: some sample
  * point of it inside the cat's horizontal and vertical field of view (all around for a mouse),
  * within the view range, with a clear line from the eye.
  */
@@ -51,11 +53,13 @@ export function onScreen(kind: "mouse" | "cat", pos: Vec3, yaw: number, target: 
 
 /** How many of the target's sample points are on screen. */
 export function pointsOnScreen(kind: "mouse" | "cat", pos: Vec3, yaw: number, target: Seeable, boxes: readonly Box[], difficulty: Difficulty): number {
-  const range = BOT_LEVEL[difficulty].viewRange;
-  if (Math.hypot(target.pos[0] - pos[0], target.pos[2] - pos[2]) > range) return 0;
+  const far = Math.hypot(target.pos[0] - pos[0], target.pos[2] - pos[2]);
+  if (far > BOT_LEVEL[difficulty].viewRange) return 0;
   const eye: Vec3 = [pos[0], pos[1] + EYE[kind], pos[2]];
   const points: Vec3[] = target.kind === "mouse" ? mouseSamples(target.pos, pos) : [[target.pos[0], target.pos[1] + BODY.cat.height * 0.5, target.pos[2]], [target.pos[0], target.pos[1] + BODY.cat.height * 0.9, target.pos[2]]];
-  return points.filter((p) => (kind !== "cat" || inFrame(eye, yaw, p)) && lineOfSight(eye, p, boxes)).length;
+  // Right before its feet it looks down, as a person does: there the lower edge of the frame does not count.
+  const down = target.kind === "mouse" && far < BOT_TUNING.lookDown;
+  return points.filter((p) => (kind !== "cat" || inFrame(eye, yaw, down ? [p[0], Math.max(p[1], eye[1]), p[2]] : p)) && lineOfSight(eye, p, boxes)).length;
 }
 
 /** Whether a point is inside the frame of the cat's level camera. */
@@ -107,11 +111,14 @@ export function noticeTimes(distance: number, viewRange: number, moving: boolean
  * Keeps, per bot, how long each thing has been on screen, and turns that into anonymous
  * observations: a thing enters the percept after the reaction time (longer for a mouse that sits
  * still, `notice`), keeps a local track number
- * while it stays in view, and gets a new one after it was lost.
+ * while it stays in view, and gets a new one after it was lost. The cat's head goes from side to side as
+ * it walks: a mouse in plain view that it has not noticed yet goes on being noticed at the next glance.
  */
 export class Sight {
-  private since = new Map<string, { at: number; track: number; noticed: boolean }>();
+  private since = new Map<string, { at: number; track: number; noticed: boolean; plain: Vec3 | null; last: number }>();
   private nextTrack = 1;
+  /** When it looked last. */
+  private updated = -Infinity;
 
   update(now: number, visible: Seeable[], reactionMs: number): Observation[] {
     return this.noticed(now, visible, reactionMs).map(({ v, track }) => ({ kind: v.kind, pos: [...v.pos] as Vec3, yaw: v.yaw ?? 0, track, ...(v.cheese ? { cheese: true } : {}) }));
@@ -122,17 +129,25 @@ export class Sight {
     return this.noticed(now, visible, reactionMs).map(({ v, track }) => ({ pos: [...v.pos] as Vec3, yaw: v.yaw, box: v.box, track, wobble: v.wobble, tail: tail(v), ...(v.lying ? { lying: true } : {}) }));
   }
 
-  private noticed<T extends { id: string; notice?: number }>(now: number, visible: T[], reactionMs: number): { v: T; track: number }[] {
+  private noticed<T extends { id: string; pos: Vec3; notice?: number; plain?: boolean }>(now: number, visible: T[], reactionMs: number): { v: T; track: number }[] {
     const ids = new Set(visible.map((v) => v.id));
-    for (const id of [...this.since.keys()]) if (!ids.has(id)) this.since.delete(id);
+    for (const [id, s] of this.since) if (!ids.has(id) && (s.noticed || !s.plain || now - s.last > BOT_TUNING.glanceAwayMs)) this.since.delete(id);
     const out: { v: T; track: number }[] = [];
     for (const v of visible) {
       let s = this.since.get(v.id);
-      if (!s) this.since.set(v.id, (s = { at: now, track: this.nextTrack++, noticed: false }));
+      const away = !!s && s.last < this.updated;
+      // Seen somewhere else than before the glance away, it is a new sight.
+      if (away && s!.plain && v.pos.some((x, i) => Math.abs(x - s!.plain![i]!) > 0.1)) s = undefined;
+      if (!s) this.since.set(v.id, (s = { at: now, track: this.nextTrack++, noticed: false, plain: null, last: now }));
+      // Only the time in view counts.
+      else if (away) s.at += now - s.last;
+      s.last = now;
+      s.plain = v.plain ? [...v.pos] : null;
       // Once noticed, it stays noticed while it is in view.
       s.noticed ||= now - s.at >= reactionMs * (v.notice ?? 1);
       if (s.noticed) out.push({ v, track: s.track });
     }
+    this.updated = now;
     return out;
   }
 
