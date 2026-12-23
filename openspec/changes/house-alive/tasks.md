@@ -11,8 +11,8 @@
 - [x] 2.3 Bedroom.
 - [x] 2.4 Nursery.
 - [x] 2.5 Bathroom.
-- [ ] 2.6 Stair hall with its gallery; the clock's pendulum is a node of its own.
-- [ ] 2.7 Attic.
+- [x] 2.6 Stair hall with its gallery: the evening of a house concert. The clock's pendulum already swings by its box in `moves.ts` and needs no node of its own.
+- [x] 2.7 Attic: the old aeroplane is being mended, and what the family kept is under the slope.
 
 ## 3. Ground floor and cellar
 

@@ -31,6 +31,7 @@ const ALLOWED: Partial<Record<RoomId, { min: Vec3; max: Vec3; why: string }[]>> 
     { min: [1.38, 1.82, 1.18], max: [1.92, 1.91, 3.62], why: "its top board" },
     { min: [1.38, 1.82, 5.67], max: [1.92, 1.91, 8.12], why: "its top board" },
   ],
+  stairs: [{ min: [0.37, 0.7, 1.35], max: [0.44, 1.0, 1.85], why: "the open music on the piano, 5 cm over the back ends of the keys" }],
   hall: [{ min: [0.05, 1.02, 0.05], max: [0.72, 2.0, 0.77], why: "the coat, the scarf and the hat on the coat stand in the corner, over the back of a cat on the floor; soft, and seen from outside only in a jump" }],
 };
 
@@ -71,7 +72,8 @@ function fault(p: Vec3, floor: number, map: MapDef, near: MapBox[]): string | nu
   const under = Math.max(-Infinity, ...over.filter((b) => b.max[1] <= p[1] + EPS).map((b) => b.max[1]));
   if (over.some((b) => b.kind !== "wall" && b.kind !== "floor" && b.max[1] === under && under > floor + TOP)) return null;
   if (p[1] - under < FLAT) return null;
-  if (near.some((b) => b.kind === "wall" && p[1] < b.min[1] - EPS && b.min[1] - floor < 2.2 && [0, 2].every((k) => p[k]! > b.min[k]! + EPS && p[k]! < b.max[k]! - EPS))) return "is in a doorway";
+  // Not under the steps of a sloping roof, which are deep.
+  if (near.some((b) => b.kind === "wall" && p[1] < b.min[1] - EPS && b.min[1] - floor < 2.2 && Math.min(b.max[0] - b.min[0], b.max[2] - b.min[2]) < 0.3 && [0, 2].every((k) => p[k]! > b.min[k]! + EPS && p[k]! < b.max[k]! - EPS))) return "is in a doorway";
   // Over the furniture beside it: the second test.
   if (p[1] - floor > OVER - EPS) return null;
   // On the face of a wall: straight in front of it, not beside its end in a doorway or a hole.
