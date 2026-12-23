@@ -1,0 +1,25 @@
+## 1. The way in
+
+- [x] 1.1 Place one model without collision per room, from a list in the map.
+- [x] 1.2 Test that every part is where no body can be, in every variant.
+- [x] 1.3 Budget and asset check for the new class.
+
+## 2. Upper floor, stair hall and attic
+
+- [x] 2.1 Upper landing: washing day, the children's wall, the open linen cupboard.
+- [ ] 2.2 Library.
+- [ ] 2.3 Bedroom.
+- [ ] 2.4 Nursery.
+- [ ] 2.5 Bathroom.
+- [ ] 2.6 Stair hall with its gallery; the clock's pendulum is a node of its own.
+- [ ] 2.7 Attic.
+
+## 3. Ground floor and cellar
+
+- [x] 3.1 Pantry: jam day, with full shelves, herbs on the beams, plums on the scales and spilled flour.
+- [x] 3.2 Entry hall: somebody came in from the rain with the post.
+- [ ] 3.3 Living room.
+- [ ] 3.4 Kitchen.
+- [ ] 3.5 Boiler room.
+- [ ] 3.6 Cellar.
+- [ ] 3.7 Winter garden.
