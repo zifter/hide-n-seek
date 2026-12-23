@@ -6,7 +6,7 @@ import { isFree } from "../../shared/cheese";
 import { BOT_ITEMS, BOT_LEVEL, BOT_SEARCHES_PER_TICK, BOT_TUNING, BODY, CHEESE, DISGUISE, ECONOMY, HOP_SOUND, MOVE } from "../../shared/constants";
 import { propBox, propSources, tailTip, wobbleAt } from "../../shared/disguise";
 import type { Vec3 } from "../../shared/geom";
-import { echoReaches, type EchoWave } from "../../shared/echo";
+import type { EchoWave } from "../../shared/echo";
 import { lineOfSight } from "../../shared/los";
 import { roomAt } from "../../shared/lights";
 import { insideForGhost, step, stepGhost, type Body } from "../../shared/physics";
@@ -233,8 +233,7 @@ export class BotDriver {
     const echo = e.state.echo!;
     if (bot.role === "seeker") return { ready: now >= echo.readyAt, found: echo.found.map((f) => ({ at: f.at, mice: f.mice.map((m) => m.pos), spots: f.spots })), wave: null };
     if (echo.wave && echo.wave.at !== this.wave?.at) this.wave = { at: echo.wave.at, pos: echo.wave.pos };
-    const over = this.wave && echoReaches(this.wave, bot.pos);
-    return { ready: false, found: [], wave: this.wave && { ...this.wave, reached: over !== null && now >= over } };
+    return { ready: false, found: [], wave: this.wave && { ...this.wave, reached: echo.reached.includes(bot.id) } };
   }
 
   /** The hiding spots where this mouse bot can see a person's mouse. */

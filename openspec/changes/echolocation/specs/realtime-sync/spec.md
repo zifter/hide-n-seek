@@ -3,7 +3,8 @@
 ### Requirement: Echo visibility
 The place and time of an echo wave SHALL go to every player. What it reached SHALL go only to the seeker, without player ids.
 For a disguised hider that message SHALL carry only the moved middle of its blurred spot. The time of the next call SHALL go only
-to the seeker, also when it reconnects.
+to the seeker, also when it reconnects. The order in which finds are sent SHALL NOT tell which hider is which. Each hider SHALL be
+told by the server when the wave reaches it.
 
 #### Scenario: A mouse in disguise is reached
 - **WHEN** the wave reaches a disguised hider

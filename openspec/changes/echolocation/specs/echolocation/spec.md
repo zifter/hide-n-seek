@@ -2,16 +2,11 @@
 
 ### Requirement: The cat calls an echo
 During seeking the seeker SHALL be able to call an echo without coins, and again after its rest (30 s to begin with). The room
-server decides whether a call counts. The first call of a round SHALL be possible only some time after seeking has begun (30 s to
-begin with). In any other phase, and for any other role, a call SHALL do nothing.
+server decides whether a call counts. In any other phase, and for any other role, a call SHALL do nothing.
 
 #### Scenario: First call
-- **WHEN** seeking has lasted 30 s and the seeker presses the echo control
+- **WHEN** seeking has begun and the seeker presses the echo control
 - **THEN** a wave begins where the seeker stands, and its control shows the seconds until the next one
-
-#### Scenario: The search has just begun
-- **WHEN** seeking begins
-- **THEN** the seeker's control shows the seconds until the first echo, and a call before that does nothing
 
 #### Scenario: Called too soon
 - **WHEN** the seeker asks for an echo 10 s after its last one
@@ -22,7 +17,7 @@ begin with). In any other phase, and for any other role, a call SHALL do nothing
 - **THEN** nothing happens
 
 ### Requirement: The wave spreads through the house
-The wave SHALL spread evenly from the seeker to its radius (10 m to begin with), through walls and floors. Every player SHALL see it
+The wave SHALL spread evenly from the seeker to its radius (12 m to begin with), through walls and floors. Every player SHALL see it
 run and hear it, louder the closer it began. With reduced motion a soft glow SHALL take the place of the moving wave.
 
 #### Scenario: A mouse on the next floor
@@ -30,7 +25,7 @@ run and hear it, louder the closer it began. With reduced motion a soft glow SHA
 - **THEN** the wave reaches the hider about half a second later
 
 #### Scenario: Out of reach
-- **WHEN** a hider is 11 m away from where the wave began
+- **WHEN** a hider is 13 m away from where the wave began
 - **THEN** the hider hears the call, and the seeker is shown nothing of it
 
 ### Requirement: The seeker sees whom the wave reached

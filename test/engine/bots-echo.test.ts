@@ -27,13 +27,12 @@ function shown(difficulty: Difficulty, spots: Vec3[], mice: Vec3[] = []) {
 }
 
 describe("a bot cat", () => {
-  it("goes to the nearest of what the echo showed, and remembers more on harder levels", () => {
+  it("goes to the nearest of what the echo showed", () => {
     const places = MAP.hidingSpots.slice(0, 5).map((s) => s.pos).sort((a, b) => dist(a, MAP.catSpawn.pos) - dist(b, MAP.catSpawn.pos));
     for (const d of ["easy", "normal", "hard"] as const) {
       const { cat } = shown(d, places);
       expect(places).toContainEqual(cat["knock"]!.pos);
-      expect(cat["tips"]).toHaveLength(BOT_ECHO[d].tips);
-      expect(cat["blurs"]).toHaveLength(BOT_ECHO[d].tips + 1);
+      expect(cat["blur"]!.pos).toEqual(cat["knock"]!.pos);
       // The same finds are still on its screen: they are not news.
       cat["watchEcho"](percept(2250, at(MAP.catSpawn.pos), quiet, { difficulty: d }), { ...quiet, found: [{ at: 1000, mice: [], spots: places }] }, MAP.catSpawn.pos);
       expect(cat["echoed"]).toBeNull();
@@ -49,8 +48,6 @@ describe("a bot cat", () => {
     for (let seed = 1; seed <= 300; seed++) {
       const { cat, body } = shown("normal", [spot]);
       Object.assign(cat, { random: rng(seed * 7919) });
-      // Not the suspicion that comes from a noise.
-      cat["knock"] = null;
       const look = (now: number, track: number) => cat["watchObjects"](percept(now, body, quiet, { objects: [object(near, track), object(outside, track + 1)] }), body.pos);
       const first = look(2300, 1);
       if (first) expect(first.pos).toEqual(near);

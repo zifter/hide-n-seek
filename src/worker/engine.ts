@@ -653,7 +653,7 @@ export class RoomEngine {
     if (this.state.cheese.length) this.sendCheese([p]);
     if (this.state.lamps) this.toPlayer(p, { t: "lights", lights: lampsView(this.state.lamps, this.map) });
     this.sendPranks(p, now);
-    if (this.state.echo && p.role === "seeker") this.toPlayer(p, { t: "echo", readyAt: this.state.echo.readyAt });
+    this.sendEcho(p, now);
     if (this.story) this.toPlayer(p, { t: "hiding", story: this.story });
   }
 
@@ -1429,11 +1429,21 @@ export class RoomEngine {
     return true;
   }
 
+  /** To somebody who has just come: a wave that is still spreading, and to the cat its rest and what it still sees. */
+  private sendEcho(p: Player, now: number): void {
+    const echo = this.state.echo;
+    const cat = p.role === "seeker";
+    if (!echo || (!cat && !echo.wave)) return;
+    this.toPlayer(p, { t: "echo", ...(echo.wave ? { wave: echo.wave } : {}), ...(cat ? { readyAt: echo.readyAt } : {}) });
+    if (cat) for (const f of echo.found) if (now - f.at < ECHO.showMs) this.toPlayer(p, { t: "echoed", ...f });
+  }
+
   /** The wave spreads: the cat, and nobody else, is shown the mice it gets to. */
   private updateEcho(now: number): void {
     const echo = this.state.echo;
     if (!echo || this.state.phase !== "seeking") return;
-    const found = reach(echo, this.hidersInPlay(), () => fraction(this.random()), now);
+    const { found, hit } = reach(echo, this.hidersInPlay(), () => fraction(this.random()), now);
+    for (const h of hit) this.toPlayer(h, { t: "echoHit", spot: !!h.mask });
     // Not saved for itself: after a restart in this second the cat may be shown the same again, which costs nobody anything.
     if (!found) return;
     const cat = this.seeker();
@@ -1585,7 +1595,7 @@ export class RoomEngine {
     s.light = s.nextLight ?? "day";
     s.lamps = s.light === "evening" ? newLamps(this.map) : null;
     s.pranks = this.pranks ? newPranks() : null;
-    s.echo = this.echo ? newEcho(now + ROUND.hidingMs + ECHO.firstMs) : null;
+    s.echo = this.echo ? newEcho() : null;
     s.round++;
     s.phase = "hiding";
     s.deadline = now + ROUND.hidingMs;
@@ -1913,8 +1923,6 @@ export class RoomEngine {
       this.dirty = true;
       this.sendRoom(at);
       this.sendCheese();
-      const cat = this.seeker();
-      if (s.echo && cat) this.toPlayer(cat, { t: "echo", readyAt: s.echo.readyAt });
     } else if (s.phase === "seeking") {
       this.endRound("hiders", at);
     } else if (s.starting) {
@@ -1998,7 +2006,7 @@ export class RoomEngine {
     if (!e.pranks) s.pranks = null;
     else if (e.inRound()) s.pranks ??= newPranks();
     if (!e.echo) s.echo = null;
-    else if (e.inRound()) s.echo ??= newEcho(0);
+    else if (e.inRound()) s.echo ??= newEcho();
     for (const p of s.players) {
       p.swing = null;
       p.take = null;

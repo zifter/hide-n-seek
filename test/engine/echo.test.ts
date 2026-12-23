@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { ECHO, ROUND } from "../../src/shared/constants";
 import { propSources } from "../../src/shared/disguise";
-import { blurred, echoFront, echoReaches } from "../../src/shared/echo";
+import { blurred, echoFront, echoWay } from "../../src/shared/echo";
 import { echoOn } from "../../src/shared/echo-switch";
 import type { Vec3 } from "../../src/shared/geom";
 import type { Light } from "../../src/shared/lights";
@@ -21,9 +21,7 @@ function seeking(light: Light = "day", echo = true) {
   const [cat, mouse, friend] = ["Cat", "A", "B"].map((name, i) => e.player(join(e, `c${i + 1}`, name, i + 1, T0, i ? {} : { ticket: "ticket" })!)!) as [Player, Player, Player];
   e.message(cat.id, { t: "settings", seekerMode: "host" }, T0);
   expect(e.start(T0)).toBe(true);
-  e.advance(T0 + ROUND.hidingMs);
-  // Late enough for the first call.
-  const start = T0 + ROUND.hidingMs + ECHO.firstMs;
+  const start = T0 + ROUND.hidingMs;
   e.advance(start);
   cat.pos = [0, 0, 0];
   const put = (p: Player, pos: Vec3) => ((p.pos = pos), (p.groundY = pos[1]));
@@ -45,8 +43,7 @@ describe("the wave", () => {
   it("runs evenly to its radius, up and down too, and gets no farther", () => {
     const w = { pos: [1, 1, 1] as Vec3, at: 1000 };
     expect([echoFront(w, 900), echoFront(w, 1000 + ECHO.waveMs / 2), echoFront(w, 9000)]).toEqual([0, ECHO.radius / 2, ECHO.radius]);
-    expect(echoReaches(w, [1, 1 + ECHO.radius / 4, 1])).toBeCloseTo(1000 + ECHO.waveMs / 4);
-    expect(echoReaches(w, [1, 1, 1.1 + ECHO.radius])).toBeNull();
+    expect(echoWay(w, [1, 4, 5])).toBe(5);
   });
 
   it("a blurred spot always has its object inside, and its middle is anywhere around it", () => {
@@ -70,21 +67,6 @@ describe("the echo", () => {
     const wave = { pos: [0, 0.6, 0], at: start + 1000 };
     expect(of("c1", "echo")).toEqual([{ t: "echo", wave, readyAt: start + 1000 + ECHO.cooldownMs }]);
     for (const c of ["c2", "c3"]) expect(of(c, "echo")).toEqual([{ t: "echo", wave }]);
-  });
-
-  it("comes a while after the search has started, and the cat alone is told when", () => {
-    const e = new RoomEngine(RoomEngine.create("ABCD", "ticket", T0, MAP, null).state, MAP, { botsEnabled: true, echo: true });
-    const cat = e.player(join(e, "c1", "Cat", 1, T0, { ticket: "ticket" })!)!;
-    join(e, "c2", "A", 2, T0);
-    e.message(cat.id, { t: "settings", seekerMode: "host" }, T0);
-    e.start(T0);
-    const from = T0 + ROUND.hidingMs;
-    drain(e);
-    e.advance(from);
-    const readyAt = from + ECHO.firstMs;
-    const got = (conn: string) => sent(e, conn).filter((m) => m.t === "echo");
-    expect([got("c1"), got("c2")]).toEqual([[{ t: "echo", readyAt }], []]);
-    expect([e.callEcho(cat, readyAt - 1), e.callEcho(cat, readyAt)]).toEqual([false, true]);
   });
 
   it("rests after a call, and says until when", () => {
@@ -129,7 +111,7 @@ describe("the echo", () => {
     put(mouse, [2.9, 0, 0]);
     mouse.yaw = 1.2;
     run(start + 250);
-    expect(of("c1", "echoed")).toEqual([{ t: "echoed", at: start + 400, mice: [{ pos: [2.9, 0, 0], yaw: 1.2 }], spots: [] }]);
+    expect(of("c1", "echoed")).toEqual([{ t: "echoed", at: start + 300, mice: [{ pos: [2.9, 0, 0], yaw: 1.2 }], spots: [] }]);
     for (const c of ["c2", "c3"]) expect(of(c, "echoed")).toEqual([]);
     expect(e.state.echo!.wave).toBeNull();
   });
@@ -173,11 +155,47 @@ describe("the echo", () => {
     call(start);
     mouse.role = "ghost";
     run(start);
-    expect(of("c1", "echoed")).toEqual([]);
+    // Once the wave is over the cat is told that there was nobody.
+    expect(of("c1", "echoed")).toEqual([{ t: "echoed", at: start + ECHO.waveMs, mice: [], spots: [] }]);
+  });
+
+  it("tells a mouse that the wave has got to it, and how it was shown, whatever it does later", () => {
+    const { e, mouse, friend, start, call, of, run, put, mask } = seeking();
+    put(friend, [0, 0, 5]);
+    mask(friend);
+    call(start);
+    run(start);
+    const hits = (c: string) => sent(e, c).filter((m) => m.t === "echoHit");
+    expect([hits("c1"), hits("c2"), hits("c3")]).toEqual([[], [{ t: "echoHit", spot: false }], [{ t: "echoHit", spot: true }]]);
+    expect(of("c1", "echoed").some((m) => !m.mice.length && !m.spots.length)).toBe(false);
+    // Out of reach until the wave is over: walking in afterwards is nothing.
+    const late = seeking();
+    late.put(late.mouse, [0, 0, -ECHO.radius - 1]);
+    late.call(late.start);
+    late.run(late.start);
+    late.put(late.mouse, [2, 0, 0]);
+    late.run(late.start + 2000);
+    expect(sent(late.e, "c2").filter((m) => m.t === "echoHit")).toEqual([]);
+    expect(mouse.mask).toBeNull();
+  });
+
+  it("the order of the spots says nothing about who is who", () => {
+    for (const [x1, x2] of [[4, -4], [-4, 4]] as const) {
+      const { e, mouse, friend, start, call, of, run, put, mask } = seeking("evening");
+      put(mouse, [x1, 0, 0]);
+      put(friend, [x2, 0, 0]);
+      mask(mouse);
+      mask(friend);
+      call(start);
+      run(start);
+      const [found] = of("c1", "echoed");
+      expect(found!.spots.map((p) => Math.sign(p[0]))).toEqual([-1, 1]);
+      expect(e.state.echo!.reached).toHaveLength(2);
+    }
   });
 
   it("a cat that comes back is told when it may call again, and a room that is restored goes on with its wave", () => {
-    const { e, cat, start, call, of, opts } = seeking();
+    const { e, cat, mouse, start, call, of, opts } = seeking();
     call(start);
     e.dirty = false;
     e.advance(start + 400);
@@ -187,11 +205,15 @@ describe("the echo", () => {
     e.state.checkpointAt = start;
     const again = RoomEngine.restore(e.serialize(), MAP, start + 500, new Set(["c1", "c2", "c3"]), opts);
     drain(again);
-    expect(again.state.echo!.wave!.reached).toHaveLength(1);
+    expect(again.state.echo!.reached).toHaveLength(1);
     again.advance(start + 900);
     expect(sent(again, "c1").filter((m) => m.t === "echoed")).toEqual([]);
     join(again, "c9", "Cat", 1, start + 1000, { token: cat.token });
-    expect(sent(again, "c9").filter((m) => m.t === "echo")).toEqual([{ t: "echo", readyAt: start + ECHO.cooldownMs }]);
+    expect(sent(again, "c9").filter((m) => m.t === "echo")).toEqual([{ t: "echo", wave: { pos: [0, 0.6, 0], at: start }, readyAt: start + ECHO.cooldownMs }]);
+    // It still sees what the wave reached a moment ago; somebody else who comes back sees the wave alone.
+    expect(sent(again, "c9").filter((m) => m.t === "echoed")).toHaveLength(1);
+    join(again, "c8", "A", 2, start + 1050, { token: mouse.token });
+    expect(sent(again, "c8").filter((m) => m.t === "echo" || m.t === "echoed")).toEqual([{ t: "echo", wave: { pos: [0, 0.6, 0], at: start } }]);
     // Switched off by an update: nothing of it goes on. Rooms from before the echo get one.
     expect(RoomEngine.restore(e.serialize(), MAP, start + 500, new Set(["c1"]), { ...opts, echo: false }).state.echo).toBeNull();
     delete e.state.echo;

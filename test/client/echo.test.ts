@@ -17,6 +17,7 @@ import type { Vec3 } from "../../src/shared/geom";
 import { FLAT } from "../../src/shared/maps/flat";
 import type { ClientMsg, ServerMsg } from "../../src/shared/protocol";
 import { join, newRoom, T0 } from "../engine/helpers";
+import { EDGE_TOUCH, placeOnScreen } from "../../src/client/ui/hud/marks";
 import { startSession, type Harness } from "./session-harness";
 
 const wave = { pos: [0, 0.6, 0] as Vec3, at: 1000 };
@@ -40,23 +41,23 @@ describe("the control", () => {
     expect(s.hud(2000)).toEqual({ left: 0, used: false });
   });
 
-  it("a wave goes over a place once, and not where it does not get to", () => {
-    const s = new EchoSide(() => undefined);
-    s.news({ wave });
-    expect([s.passes([5, 0.6, 0], 1500), s.passes([5, 0.6, 0], 1601), s.passes([5, 0.6, 0], 1650)]).toEqual([false, true, false]);
-    s.news({ wave: { ...wave, at: 5000 } });
-    expect(s.passes([ECHO.radius + 1, 0.6, 0], 9000)).toBe(false);
-  });
-
-  it("says that it found nobody, once and only when that is so", () => {
+  it("shows a find for its second", () => {
     const s = new EchoSide(() => undefined);
     s.news({ wave, readyAt: 31_000 });
-    expect([s.foundNobody(2300), s.foundNobody(2600), s.foundNobody(2700)]).toEqual([false, true, false]);
-    s.news({ wave: { ...wave, at: 40_000 }, readyAt: 70_000 });
-    s.show({ at: 40_300, mice: [], spots: [[3, 0, 0]] });
-    expect(s.shown(40_400)).toEqual([{ id: "echo-0", pos: [3, 0, 0] }]);
-    expect(s.shown(40_300 + ECHO.showMs)).toEqual([]);
-    expect(s.foundNobody(43_000)).toBe(false);
+    s.show({ at: 1300, mice: [], spots: [[3, 0, 0]] });
+    expect(s.shown(1400)).toEqual([{ id: "echo-0", pos: [3, 0, 0] }]);
+    expect(s.shown(1300 + ECHO.showMs)).toEqual([]);
+  });
+});
+
+describe("the marks", () => {
+  it("on a phone a find out of view waits above the buttons and beside the lamp", () => {
+    for (const v of [[3, -2, 1], [-3, -2, 1], [1, 0, -4], [0, 9, 1]] as Vec3[]) {
+      const p = placeOnScreen(v, 0.6, 16 / 9, true, EDGE_TOUCH)!;
+      // A 640 x 360 screen, the buttons 64 px and more above its lower edge: a mark is 26 px high and 42 px wide.
+      expect(((1 - p.y) / 2) * 360 + 13).toBeLessThanOrEqual(360 - 104 - 64 - 6);
+      expect(((p.x + 1) / 2) * 640 + 21).toBeLessThanOrEqual(640 - 24 - 64);
+    }
   });
 });
 
@@ -157,7 +158,6 @@ describe("in a session", () => {
     };
     receive(T0);
     const start = T0 + ROUND.hidingMs;
-    e.state.echo!.readyAt = start;
     e.advance(start);
     const p = e.player(me)!;
     e.out.push({ to: ["c1"], msg: { t: "correct", pos: p.pos, yaw: p.yaw } });
@@ -188,16 +188,22 @@ describe("in a session", () => {
     expect(h!.scene.meshes.filter((m) => m.name === "echoed")).toHaveLength(0);
   });
 
-  it("a mouse hears the call and feels the wave, and learns how it was seen", () => {
+  it("a mouse hears the call, and is told when the wave gets to it and how it was seen", () => {
     const { me, start } = play("mouse");
-    h!.receive({ t: "echo", wave: { pos: [me.pos[0] + 1, me.pos[1], me.pos[2]], at: start - 1000 } });
+    h!.receive({ t: "echo", wave: { pos: [me.pos[0] + 1, me.pos[1], me.pos[2]], at: start } });
     h!.frame();
-    h!.frame();
-    expect(h!.cues.filter((c) => c === "echo" || c === "echoPass")).toEqual(["echo", "echoPass"]);
-    expect(feed()).toEqual([t("notice.echoSeen")]);
-    h!.session["mask"] = { charges: 0, nextAt: null, prop: { slot: "x", seed: 1, tail: 0, turn: 0 }, since: start };
-    h!.receive({ t: "echo", wave: { pos: [me.pos[0] + 1, me.pos[1], me.pos[2]], at: start - 900 } });
-    h!.session["drawEcho"](start + 1000);
-    expect(feed().at(-1)).toBe(t("notice.echoBlurred"));
+    expect(h!.cues.filter((c) => c === "echo" || c === "echoPass")).toEqual(["echo"]);
+    expect(feed()).toEqual([]);
+    h!.receive({ t: "echoHit", spot: false });
+    expect(h!.cues.filter((c) => c === "echoPass")).toHaveLength(1);
+    h!.receive({ t: "echoHit", spot: true });
+    expect(feed()).toEqual([t("notice.echoSeen"), t("notice.echoBlurred")]);
+  });
+
+  it("the cat is told when a wave has reached nobody", () => {
+    const { start } = play("seeker");
+    h!.receive({ t: "echoed", at: start, mice: [], spots: [] });
+    expect(feed()).toEqual([t("notice.echoNone")]);
+    expect(h!.cues).not.toContain("echoFound");
   });
 });

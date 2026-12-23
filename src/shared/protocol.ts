@@ -180,6 +180,8 @@ export type ServerMsg =
   | { t: "echo"; wave?: EchoWave; readyAt?: number }
   /** To the cat alone: what its wave has just reached. */
   | ({ t: "echoed" } & EchoFound)
+  /** To a mouse the wave has just gone over: whether the cat was shown a blurred spot or the mouse itself. */
+  | { t: "echoHit"; spot: boolean }
   /**
    * My coins and my shop, at the join and with every change, or why a purchase was refused; never sent without coins in the
    * room, nor to anybody else.

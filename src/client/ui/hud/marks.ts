@@ -20,13 +20,15 @@ export interface Mark {
 }
 
 /** Free of the timer, the pips and the controls: how far from the centre a kept mark goes (of half the screen). */
-const EDGE = { x: 0.86, y: 0.62 } as const;
+const EDGE = { left: -0.86, right: 0.86, bottom: -0.62, top: 0.62 } as const;
+/** On a phone the thumbs and the buttons have the lower half, and the lamp's button the right side: for marks that only show a side. */
+export const EDGE_TOUCH = { left: -0.86, right: 0.6, bottom: 0.06, top: 0.62 } as const;
 
 /**
  * Where a point of the camera's space is on screen, -1..1 from the centre (y up): null when it is out
  * of view, or at the edge on its side with `keep`. `tan` is the tangent of half the vertical view.
  */
-export function placeOnScreen(v: Vec3, tan: number, aspect: number, keep: boolean): { x: number; y: number } | null {
+export function placeOnScreen(v: Vec3, tan: number, aspect: number, keep: boolean, edge: Record<keyof typeof EDGE, number> = EDGE): { x: number; y: number } | null {
   const [vx, vy, vz] = v;
   const front = vz > 0.05;
   let x = front ? vx / (vz * tan * aspect) : vx;
@@ -34,11 +36,11 @@ export function placeOnScreen(v: Vec3, tan: number, aspect: number, keep: boolea
   if (!keep) return front && Math.abs(x) <= 1 && Math.abs(y) <= 1 ? { x, y } : null;
   if (!front) {
     // Behind: to the side it is on, as a turn of the head would find it.
-    x = vx < 0 ? -EDGE.x : EDGE.x;
+    x = vx < 0 ? edge.left : edge.right;
     y = 0;
   }
-  x = Math.max(-EDGE.x, Math.min(EDGE.x, x));
-  y = Math.max(-EDGE.y, Math.min(EDGE.y, y));
+  x = Math.max(edge.left, Math.min(edge.right, x));
+  y = Math.max(edge.bottom, Math.min(edge.top, y));
   return { x, y };
 }
 
@@ -47,7 +49,7 @@ export class Marks {
 
   constructor(private readonly layer: HTMLElement) {}
 
-  update(marks: readonly Mark[], camera: Camera, width: number, height: number): void {
+  update(marks: readonly Mark[], camera: Camera, width: number, height: number, touch = false): void {
     const live = new Set(marks.map((m) => m.id));
     for (const [id, m] of this.els)
       if (!live.has(id)) {
@@ -66,7 +68,7 @@ export class Marks {
         this.layer.append(el);
       }
       const v = Vector3.TransformCoordinates(new Vector3(m.at[0], m.at[1], m.at[2]), view);
-      const p = placeOnScreen([v.x, v.y, v.z], tan, width / Math.max(1, height), m.keep);
+      const p = placeOnScreen([v.x, v.y, v.z], tan, width / Math.max(1, height), m.keep, m.edge && touch ? EDGE_TOUCH : EDGE);
       const seen = m.edge && placeOnScreen([v.x, v.y, v.z], tan, width / Math.max(1, height), false);
       e.el.hidden = !p || !!seen;
       if (!p || seen) continue;

@@ -267,8 +267,8 @@ export class SeekerBrain implements Brain {
   /** Where it last watched a mouse in the open. */
   private watched: { pos: Vec3; at: number } | null = null;
   private swung: { yaw: number; at: number } | null = null;
-  /** The last hop it heard: it goes there `from` then on, once. */
-  private knock: { pos: Vec3; from: number; went: boolean } | null = null;
+  /** The last hop it heard, or the nearest find of its echo: it goes there `from` then on, once. A blurred `spot` makes no object suspicious by itself. */
+  private knock: { pos: Vec3; from: number; went: boolean; spot?: boolean } | null = null;
   /** Chasing without getting anywhere, whichever mouse it is after: from where, for how long, ms. */
   private stall: { pos: Vec3; ms: number; at: number } | null = null;
   /** Where it was lately while it was trying to get on. */
@@ -287,13 +287,13 @@ export class SeekerBrain implements Brain {
   private lamp: { cord: LightSwitch; path: PathFollower } | null = null;
   private darkKnown = new Map<string, { from: number; inside: boolean }>();
   /** Where a popper showed mice, besides the nearest one: it looks there next. */
-  private tips: { pos: Vec3; from: number; until: number; within: number }[] = [];
+  private tips: { pos: Vec3; from: number; until: number }[] = [];
   /** Its echo: when it will call without a better reason, and what the last wave has shown so far. */
   private callAt: number | null = null;
-  private echoed: { settleAt: number; found: { pos: Vec3; within: number }[] } | null = null;
+  private echoed: { settleAt: number; found: { pos: Vec3; spot: boolean }[] } | null = null;
   private echoedUpTo = -Infinity;
-  /** The blurred spots it may swing into, and the places in them it has thought about. */
-  private blurs: { pos: Vec3; from: number; until: number; thought: Vec3[] }[] = [];
+  /** The blurred spot it may swing into, and the places in it that it has thought about. */
+  private blur: { pos: Vec3; until: number; thought: Vec3[] } | null = null;
   /** The mouse in a trap it has been told of. */
   private heldAt: Vec3 | null = null;
   /** When a popper last showed it something. */
@@ -388,31 +388,28 @@ export class SeekerBrain implements Brain {
       this.shownAt = now;
       const [first, ...rest] = [...items.shown].sort((a, b) => apart(a, from) - apart(b, from));
       this.knock = { pos: first!, from: now + reactionMs, went: false };
-      this.tips = rest.map((pos) => ({ pos, from: now + reactionMs, until: now + BOT_ITEMS.tipMs, within: BOT_TUNING.heardWithin }));
+      this.tips = rest.map((pos) => ({ pos, from: now + reactionMs, until: now + BOT_ITEMS.tipMs }));
     }
     const held = [...items.held].sort((a, b) => apart(a, from) - apart(b, from))[0];
     if (held && !(this.heldAt && flat(this.heldAt, held) < BOT_TUNING.heardWithin)) this.knock = { pos: held, from: now + reactionMs, went: false };
     this.heldAt = held ?? null;
   }
 
-  /** What its echo shows: it waits until the wave is over, then goes to the nearest and remembers some of the others. */
+  /** What its echo shows: it waits until the wave is over, then goes to the nearest. */
   private watchEcho(p: Percept, echo: EchoPercept, from: Vec3): void {
     const { now } = p;
-    this.blurs = this.blurs.filter((b) => b.until > now);
+    if (this.blur && this.blur.until <= now) this.blur = null;
     for (const f of echo.found) {
       if (f.at <= this.echoedUpTo) continue;
       this.echoedUpTo = f.at;
       this.echoed ??= { settleAt: now + ECHO.waveMs, found: [] };
-      this.echoed.found.push(...f.mice.map((pos) => ({ pos, within: BOT_TUNING.heardWithin })), ...f.spots.map((pos) => ({ pos, within: ECHO.blur })));
+      this.echoed.found.push(...f.mice.map((pos) => ({ pos, spot: false })), ...f.spots.map((pos) => ({ pos, spot: true })));
     }
     if (!this.echoed || now < this.echoed.settleAt) return;
-    const [first, ...rest] = this.echoed.found.sort((a, b) => apart(a.pos, from) - apart(b.pos, from));
+    const [first] = this.echoed.found.sort((a, b) => apart(a.pos, from) - apart(b.pos, from));
     this.echoed = null;
-    const until = now + BOT_ITEMS.tipMs;
-    const known = [first!, ...rest.slice(0, BOT_ECHO[p.difficulty].tips)];
-    this.knock = { pos: first!.pos, from: now, went: false };
-    this.tips = known.slice(1).map((x) => ({ ...x, from: now, until }));
-    this.blurs = known.filter((x) => x.within === ECHO.blur).map((x) => ({ pos: x.pos, from: now, until, thought: [] }));
+    this.knock = { pos: first!.pos, from: now, went: false, spot: first!.spot };
+    this.blur = first!.spot ? { pos: first!.pos, until: now + BOT_ITEMS.tipMs, thought: [] } : null;
   }
 
   /** Whether to call the echo now, while it searches: after a wait of its own, or where it is worth it. */
@@ -656,7 +653,7 @@ export class SeekerBrain implements Brain {
     const mouse = nearest(p.seen.filter((o) => o.kind === "mouse"), from);
     if (mouse) this.watched = { pos: mouse.pos, at: p.now };
     const gone = !mouse && this.watched && p.now - this.watched.at < VANISHED_MS + lvl.reactionMs ? this.watched.pos : null;
-    const heard = this.knock && p.now >= this.knock.from && p.now < this.knock.from + BOT_TUNING.focusMs ? this.knock.pos : null;
+    const heard = this.knock && !this.knock.spot && p.now >= this.knock.from && p.now < this.knock.from + BOT_TUNING.focusMs ? this.knock.pos : null;
     const inView = new Set(p.objects.map((o) => o.track));
     for (const track of [...this.objects.keys()]) if (!inView.has(track)) this.objects.delete(track);
     const worth: Target[] = [];
@@ -678,8 +675,8 @@ export class SeekerBrain implements Brain {
       if (moved) w.suspect = true;
       if (heard && flat(o.pos, heard) < BOT_TUNING.heardWithin) w.suspect = true;
       // Something in there is a mouse. It thinks about each object once, also when it comes into view again.
-      const blur = this.blurs.find((b) => flat(o.pos, b.pos) < ECHO.blur && Math.abs(o.pos[1] - b.pos[1]) < ECHO.blur && !b.thought.some((t) => apart(t, o.pos) < 0.1));
-      if (blur) {
+      const { blur } = this;
+      if (blur && flat(o.pos, blur.pos) < ECHO.blur && Math.abs(o.pos[1] - blur.pos[1]) < ECHO.blur && !blur.thought.some((t) => apart(t, o.pos) < 0.1)) {
         blur.thought.push(o.pos);
         if (this.random() < BOT_ECHO[p.difficulty].suspect) w.suspect = true;
       }
@@ -799,12 +796,12 @@ export class SeekerBrain implements Brain {
     const around = focused ? this.focus!.pos : from;
     const room = this.roomOf(around);
     // Nearest first, the same room before the others, with some randomness so two rounds differ.
-    const told = (s: HidingSpot) => this.tips.some((t) => now >= t.from && apart(t.pos, s.pos) < t.within);
+    const told = (s: HidingSpot) => this.tips.some((t) => now >= t.from && apart(t.pos, s.pos) < BOT_TUNING.heardWithin);
     const shown = this.tips.length ? this.map.hidingSpots.filter(told) : [];
     const scored = (shown.length ? shown : pool).map((s) => ({ s, d: (apart(s.pos, around) + (s.room === room ? 0 : 5)) * (0.6 + this.random() * 0.8) }));
     scored.sort((a, b) => a.d - b.d);
     const next = scored[0]?.s ?? null;
-    if (shown.length) this.tips = this.tips.filter((t) => apart(t.pos, next!.pos) >= t.within);
+    if (shown.length) this.tips = this.tips.filter((t) => apart(t.pos, next!.pos) >= BOT_TUNING.heardWithin);
     return next;
   }
 

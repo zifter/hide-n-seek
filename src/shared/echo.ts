@@ -11,7 +11,7 @@ export interface EchoWave {
 
 /**
  * What the wave has just reached, for the cat alone. A mouse shows as it is; one in disguise only as the middle of a blurred
- * spot, which is never where it really is.
+ * spot, which is never where it really is. With nothing in it: the wave is over and has reached nobody.
  */
 export interface EchoFound {
   at: number;
@@ -26,12 +26,6 @@ export function echoFront(w: EchoWave, now: number): number {
 
 /** How far a place is from where the wave began, m: straight through whatever is between. */
 export const echoWay = (w: EchoWave, p: Vec3): number => Math.hypot(p[0] - w.pos[0], p[1] - w.pos[1], p[2] - w.pos[2]);
-
-/** When the front gets to a place, server ms; null when it does not get that far. */
-export function echoReaches(w: EchoWave, p: Vec3): number | null {
-  const d = echoWay(w, p);
-  return d <= ECHO.radius ? w.at + (d / ECHO.radius) * ECHO.waveMs : null;
-}
 
 /** The middle of the blurred spot for an object at `p`, by three random numbers of 0..1: `p` is always inside the spot. */
 export function blurred(p: Vec3, [a, b, c]: readonly [number, number, number]): Vec3 {

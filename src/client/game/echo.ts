@@ -1,14 +1,12 @@
 // My side of the cat's echo (spec echolocation): the cat's control and its rest, the last wave and what it showed. The room
 // server has the last word and decides what the cat is shown.
 import { ECHO } from "../../shared/constants";
-import { echoReaches, type EchoFound, type EchoWave } from "../../shared/echo";
+import type { EchoFound, EchoWave } from "../../shared/echo";
 import type { Vec3 } from "../../shared/geom";
 import type { ClientMsg } from "../../shared/protocol";
 
 /** An answer that never came is not waited for longer than this, ms. */
 const ANSWER_MS = 1000;
-/** After the wave is over, this long until the cat is told that it found nobody, ms: the last word may be on its way. */
-const NOBODY_MS = 300;
 
 /** What the HUD shows of the control: ms until the next call, 0 when it is ready, and whether this cat has called yet. */
 export interface EchoHud {
@@ -22,9 +20,6 @@ export class EchoSide {
   private askedAt = -Infinity;
   private used = false;
   private found: { at: number; pos: Vec3 }[] = [];
-  /** The wave has gone over me; the cat was told how it went. */
-  private passed = false;
-  private told = false;
 
   constructor(private readonly send: (m: ClientMsg) => void) {}
 
@@ -38,7 +33,6 @@ export class EchoSide {
     if (!m.wave) return;
     this.wave = m.wave;
     this.found = [];
-    this.passed = this.told = false;
   }
 
   show(f: EchoFound): void {
@@ -51,21 +45,6 @@ export class EchoSide {
     before();
     this.askedAt = now;
     this.send({ t: "echo" });
-  }
-
-  /** Once per wave, when it goes over a place. */
-  passes(pos: Vec3, now: number): boolean {
-    if (!this.wave || this.passed) return false;
-    const at = echoReaches(this.wave, pos);
-    if (at === null || now < at) return false;
-    return (this.passed = true);
-  }
-
-  /** Once per wave of my own, when it is over and showed nobody. */
-  foundNobody(now: number): boolean {
-    if (!this.wave || this.told || now < this.wave.at + ECHO.waveMs + NOBODY_MS) return false;
-    this.told = true;
-    return !this.found.length;
   }
 
   /** Where the cat is shown something now. */
@@ -81,7 +60,7 @@ export class EchoSide {
     this.wave = null;
     this.readyAt = 0;
     this.askedAt = -Infinity;
-    this.used = this.passed = this.told = false;
+    this.used = false;
     this.found = [];
   }
 }

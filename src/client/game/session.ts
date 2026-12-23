@@ -432,9 +432,15 @@ export class GameSession {
         return;
       case "echoed":
         if (!this.inRound() || this.myRole() !== "seeker") return;
+        if (!m.mice.length && !m.spots.length) return this.say(t("notice.echoNone"));
         this.echo.show(m);
         this.ctx.world.echo.show(m);
         for (const pos of [...m.mice.map((x) => x.pos), ...m.spots]) this.sounds.at("echoFound", pos);
+        return;
+      case "echoHit":
+        if (!this.inRound() || this.myRole() !== "hider") return;
+        if (this.local) this.sounds.at("echoPass", this.local.body.pos);
+        this.say(t(m.spot ? "notice.echoBlurred" : "notice.echoSeen"));
         return;
       case "purse":
         this.purse = m.purse;
@@ -1181,7 +1187,7 @@ export class GameSession {
     }
     const cheese = this.drawCheese(shown);
     this.ctx.world.pranks.frame(now, reducedMotion());
-    this.drawEcho(now);
+    this.ctx.world.echo.frame(now, reducedMotion());
     this.drawItems(shown, now);
     if (room.light === "evening") this.ctx.world.evening.frame({ serverNow: now, role: this.myRole(), eye: [eye.x, eye.y, eye.z], cat: this.catPose(shown, now) });
     if (local && this.poseKnown && this.myRole() === "hider" && room.phase === "seeking") this.shoot(local, shown, now, cheese);
@@ -1327,7 +1333,7 @@ export class GameSession {
     this.ctx.world.cheese.update(items, performance.now());
     const { engine, camera } = this.ctx.stage;
     const scale = engine.getHardwareScalingLevel();
-    this.marks.update(this.myRole() === "seeker" ? [...this.trapMarks(shown, this.clock.now()), ...this.echoMarks(this.clock.now())] : this.cheeseMarks(), camera, engine.getRenderWidth() * scale, engine.getRenderHeight() * scale);
+    this.marks.update(this.myRole() === "seeker" ? [...this.trapMarks(shown, this.clock.now()), ...this.echoMarks(this.clock.now())] : this.cheeseMarks(), camera, engine.getRenderWidth() * scale, engine.getRenderHeight() * scale, this.ctx.touch);
     return items;
   }
 
@@ -1355,21 +1361,6 @@ export class GameSession {
       return pose ? [{ id, pos: pose.pos, yaw: pose.yaw }] : [];
     });
     this.ctx.world.items.reveal(mice, seen?.left ?? 0, ECONOMY.revealMs);
-  }
-
-  /** The wave of the echo, and what it means to me: a mouse feels it go over, the cat hears when it found nobody. */
-  private drawEcho(now: number): void {
-    this.ctx.world.echo.frame(now, reducedMotion());
-    const local = this.local;
-    if (!local || !this.poseKnown) return;
-    if (local.role === "cat") {
-      if (this.echo.foundNobody(now)) this.say(t("notice.echoNone"));
-      return;
-    }
-    const at = local.body.pos;
-    if (this.myRole() !== "hider" || !this.echo.passes([at[0], at[1], at[2]], now)) return;
-    this.sounds.at("echoPass", at);
-    this.say(t(this.mask?.prop ? "notice.echoBlurred" : "notice.echoSeen"));
   }
 
   /** What the echo shows the cat out of its view waits at the edge of the screen. */

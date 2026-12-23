@@ -189,12 +189,10 @@ export const LIGHTS = {
 /** The cat's echo (spec echolocation). */
 export const ECHO = {
   /** How far the wave spreads, m, through walls and floors, and how long it takes to get there. */
-  radius: 10,
+  radius: 12,
   waveMs: 1_200,
   /** The cat calls again this long after a call. */
   cooldownMs: 30_000,
-  /** The first call of a round comes this long after the search has started: the mice get a while of quiet. */
-  firstMs: 30_000,
   /** How long the cat sees what the wave reached, from then on. */
   showMs: 1_000,
   /** A mouse in disguise shows as a blurred spot of this radius, m, */
@@ -411,13 +409,12 @@ export const BOT_ITEMS = {
 /**
  * The echo and bots. A bot cat calls `waitMs` (from, to) after it could, while it searches. It calls sooner where at least
  * `spots` hiding spots are in reach that it has not looked at (as a part of all of them), and at once when it has just `lost`
- * a mouse. It goes to the nearest thing the echo showed and remembers `tips` more. `suspect` is how likely it swings at an
- * object inside a blurred spot. A mouse the wave went over runs with the chance `run`, or `runMasked` in disguise.
+ * a mouse. It goes to the nearest thing the echo showed. `suspect` is how likely it swings at an object inside a blurred spot. A mouse the wave went over runs with the chance `run`, or `runMasked` in disguise.
  */
 export const BOT_ECHO = {
-  easy: { waitMs: [10_000, 25_000], spots: 0, lost: false, tips: 0, suspect: 0.1, run: 0.6, runMasked: 0 },
-  normal: { waitMs: [4_000, 14_000], spots: 0.25, lost: false, tips: 0, suspect: 0.2, run: 0.9, runMasked: 0 },
-  hard: { waitMs: [1_000, 8_000], spots: 0.35, lost: true, tips: 1, suspect: 0.35, run: 1, runMasked: 0.05 },
+  easy: { waitMs: [10_000, 25_000], spots: 0, lost: false, suspect: 0.15, run: 0.6, runMasked: 0 },
+  normal: { waitMs: [4_000, 14_000], spots: 0.25, lost: false, suspect: 0.3, run: 0.9, runMasked: 0 },
+  hard: { waitMs: [1_000, 8_000], spots: 0.35, lost: true, suspect: 0.55, run: 1, runMasked: 0.05 },
 } as const;
 
 /** Route searches all bots of a room may make in one tick (spec bot-players, bounded bot work). */
