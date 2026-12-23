@@ -299,10 +299,10 @@ def library(low):
                 m.lathe("paint", (q[0], q[1], q[2] - 0.012), [(0, 0.004), (0.008, 0.006), (0.012, 0.013), (0.020, 0.013), (0.024, 0.006), (0.024, 0)], 8, 2, RED)
         # A brass lamp leans over it.
         for k in (-1, 1):
-            m.tube("brass", [(k * 0.16, MAP_H / 2 + 0.07, 0.0), (k * 0.16, MAP_H / 2 + 0.13, 0.08), (k * 0.16, MAP_H / 2 + 0.10, 0.15)], 0.007, 6, (1, 0, 0))
+            m.tube("brass", [(k * 0.16, MAP_H / 2 + 0.07, 0.0), (k * 0.16, MAP_H / 2 + 0.13, 0.04), (k * 0.16, MAP_H / 2 + 0.10, 0.072)], 0.007, 6, (1, 0, 0))
         a = np.linspace(-0.2, PI + 0.2, 4 if low else 9)
-        P = np.array([[(x, MAP_H / 2 + 0.075 + 0.045 * math.sin(b), 0.15 + 0.045 * math.cos(b)) for x in (-0.30, 0.30)] for b in a])
-        c = np.array([0, MAP_H / 2 + 0.075, 0.15])
+        P = np.array([[(x, MAP_H / 2 + 0.075 + 0.045 * math.sin(b), 0.066 + 0.042 * math.cos(b)) for x in (-0.30, 0.30)] for b in a])
+        c = np.array([0, MAP_H / 2 + 0.075, 0.066])
         m.grid("paint", P, (P - c) * [0, 1, 1], None, GREEN)
         m.grid("paint", (P - c) * [1, 0.93, 0.93] + c, (c - P) * [0, 1, 1], None, 0xFFF3C4)
     # On the desk: the notebook and a pen; no thicker than a leaf where mice land.
@@ -334,11 +334,11 @@ def library(low):
     for j, (w, tint) in enumerate(((0.44, 0x3A5476), (0.40, 0x7C3B2E), (0.42, GREEN))):
         lying(m, 5.72 - w / 2, 5.72 + w / 2, 1.902 + 0.062 * j, 1.902 + 0.062 * j + 0.060, 0.60, 0.92, tint)
     armillary(m, 5.02, 1.902, 0.76, 0.18)
-    # The ship under the ceiling.
-    with m.at((1.50, 2.03, 1.98), yaw=-0.45):
+    # The ship sails over the globe, where nobody can jump.
+    with m.at((3.10, 2.005, 2.08), yaw=PI / 2):
         ship(m)
         for x in (-0.24, 0.30):
-            m.tube("linen", [(x, 0.13, 0), (x, 0.56, 0)], 0.002, 4, (1, 0, 0), CREAM)
+            m.tube("linen", [(x, 0.13, 0), (x, 0.585, 0)], 0.002, 4, (1, 0, 0), CREAM)
     return m
 
 

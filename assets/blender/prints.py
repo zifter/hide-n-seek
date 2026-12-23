@@ -163,6 +163,18 @@ class Sheet:
             p.fill(colour)
         return p
 
+    def white(self, size=12):
+        """A white spot where no page is; returns the middle of it in uv. For what is only painted."""
+        free = np.ones((self.h, self.w), bool)
+        for x, y, w, h in self.used:
+            free[max(0, y - 2):y + h + 2, max(0, x - 2):x + w + 2] = False
+        full = np.pad(free.astype(int).cumsum(0).cumsum(1), ((1, 0), (1, 0)))
+        spots = np.argwhere(full[size:, size:] - full[:-size, size:] - full[size:, :-size] + full[:-size, :-size] == size * size)
+        assert len(spots), "no room for a white spot on the sheet"
+        r, c = spots[-1]
+        self.px[r * SS:(r + size) * SS, c * SS:(c + size) * SS] = 255
+        return np.array([(c + size / 2) / self.w, (r + size / 2) / self.h])
+
     def image(self):
         """The colours at one sample per pixel, 0..255."""
         return np.clip(self.px, 0, 255).reshape(self.h, SS, self.w, SS, 3).mean((1, 3))

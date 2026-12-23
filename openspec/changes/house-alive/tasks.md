@@ -16,8 +16,8 @@
 
 ## 3. Ground floor and cellar
 
-- [ ] 3.1 Pantry.
-- [ ] 3.2 Entry hall.
+- [x] 3.1 Pantry: jam day, with full shelves, herbs on the beams, plums on the scales and spilled flour.
+- [x] 3.2 Entry hall: somebody came in from the rain with the post.
 - [ ] 3.3 Living room.
 - [ ] 3.4 Kitchen.
 - [ ] 3.5 Boiler room.

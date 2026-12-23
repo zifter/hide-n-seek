@@ -128,15 +128,15 @@ def bedroom(low):
     r = np.random.default_rng(23)
     gown(m)
     # Lanterns on a string from wall to wall.
-    a, b = np.array([WEST, 2.50, 2.55]), np.array([EAST, 2.50, 3.95])
-    at = line(m, a, b, 0.11, 0.004, CREAM, 18)
+    a, b = np.array([WEST, 2.56, 2.45]), np.array([4.60, 2.575, 3.25])  # over every jump
+    at = line(m, a, b, 0.035, 0.004, CREAM, 18)
     for i in range(9):
         t = (i + 0.7) / 9.4
         c = a + (b - a) * t
         y = at(t)
-        size = (0.10, 0.082, 0.092)[i % 3]
+        size = (0.078, 0.064, 0.074)[i % 3]
         prof = [(math.sin(q) * size * (1.0, 1.25, 0.85)[i % 3], math.cos(q) * size) for q in np.linspace(-1.25, 1.25, 8)]
-        y0 = y - 0.03 - prof[-1][0]
+        y0 = y - 0.02 - prof[-1][0]
         lit(m, (c[0], y0, c[2]), prof, GLOW[(0, 1, 2)[i % 3]], 18, 0.0)
         for e in (prof[0], prof[-1]):
             m.lathe("paint", (c[0], y0 + e[0] - 0.005, c[2]), [(0, 0), (0, e[1] + 0.003), (0.010, e[1] + 0.003), (0.010, 0)], 9, 1, DARK)
@@ -184,18 +184,22 @@ def bedroom(low):
             picture(m, p["card"], 0.165, 0.22)
         q = np.linspace(0, 1, 12)
         beads(m, np.stack([0.30 + 0.09 * np.sin(q * PI) + 0.05 * q, 0.36 - 0.42 * np.sin(q * PI) ** 0.8 - 0.10 * q, 0.050 + 0 * q], -1), 0.0095, WHITE)
-    x = EAST - 0.075
-    for z, h, tint in ((2.52, 0.075, VIOLET), (3.02, 0.06, 0x4E9A8C)):  # scent, with a puff
-        m.lathe("paint", (x, 0.7605, z), [(0, 0), (0, 0.022), (h * 0.35, 0.034), (h * 0.7, 0.026), (h, 0.009)], 12, 1, tint)
-        m.lathe("brass", (x, 0.7605 + h, z), [(0, 0.011), (0.014, 0.011), (0.016, 0)], 8, 1)
-        m.tube("brass", [(x, 0.768 + h, z), (x - 0.004, 0.768 + h, z + 0.045)], 0.003, 5, (0, 1, 0))
-        m.lathe("linen", (x - 0.004, 0.768 + h, z + 0.043), [(0, 0.006), (0.012, 0.017), (0.028, 0.017), (0.038, 0.004)], 8, 2, CORAL)
-    m.box("paint", (x, 0.785, 2.77), (0.095, 0.05, 0.17), 0.006, 2, 0x8C4036)  # the box, left open
-    m.box("brass", (x - 0.0485, 0.787, 2.77), (0.004, 0.022, 0.02), 0.001, 1)
-    with m.at((x + 0.046, 0.812, 2.77), roll=0.25):
+    # A little shelf beside it, off the table where mice walk.
+    x, top = EAST - 0.057, 1.36
+    m.box("paint", (x + 0.002, top - 0.010, 3.36), (0.108, 0.020, 0.62), 0.005, 2, GOLD, "+x")
+    for z in (3.14, 3.58):
+        m.box("brass", (x + 0.018, top - 0.050, z), (0.07, 0.06, 0.014), 0.003, 1, None, "+x+y")
+    for z, h, tint in ((3.12, 0.075, VIOLET), (3.55, 0.06, 0x4E9A8C)):  # scent, with a puff
+        m.lathe("paint", (x, top, z), [(0, 0), (0, 0.022), (h * 0.35, 0.034), (h * 0.7, 0.026), (h, 0.009)], 12, 1, tint)
+        m.lathe("brass", (x, top + h, z), [(0, 0.011), (0.014, 0.011), (0.016, 0)], 8, 1)
+        m.tube("brass", [(x, top + 0.0075 + h, z), (x - 0.004, top + 0.0075 + h, z + 0.045)], 0.003, 5, (0, 1, 0))
+        m.lathe("linen", (x - 0.004, top + 0.0075 + h, z + 0.043), [(0, 0.006), (0.012, 0.017), (0.028, 0.017), (0.038, 0.004)], 8, 2, CORAL)
+    m.box("paint", (x, top + 0.0245, 3.33), (0.095, 0.05, 0.17), 0.006, 2, 0x8C4036)  # the box, left open
+    m.box("brass", (x - 0.0485, top + 0.0265, 3.33), (0.004, 0.022, 0.02), 0.001, 1)
+    with m.at((x + 0.046, top + 0.0515, 3.33), roll=0.25):
         m.box("paint", (0, 0.047, 0), (0.012, 0.095, 0.17), 0.004, 2, 0x8C4036)
     q = np.linspace(0, 1, 10)
-    beads(m, np.stack([x - 0.02 - 0.022 * np.sin(q * PI), 0.812 + 0.006 * np.sin(q * 9) - 0.044 * (np.clip(q, 0.72, 1) - 0.72) / 0.28, 2.70 + 0.16 * q], -1), 0.007, 0xF2B8A6)
+    beads(m, np.stack([x - 0.02 - 0.022 * np.sin(q * PI), top + 0.0515 + 0.006 * np.sin(q * 9) - 0.044 * (np.clip(q, 0.72, 1) - 0.72) / 0.28, 3.26 + 0.16 * q], -1), 0.007, 0xF2B8A6)
     # On the wardrobe: boxes for hats, and the hat.
     for z, rad, h, a_, b_ in ((3.05, 0.20, 0.20, CORAL, WARM), (3.52, 0.17, 0.16, 0x4F74B8, WHITE)):
         n = 8 if low else 16
@@ -241,4 +245,4 @@ def bedroom(low):
 PAGES = pages()
 
 if __name__ == "__main__":
-    export("bedroom", bedroom, sheet, shine=0.9)
+    export("bedroom", bedroom, sheet, shine=0.9, merge=("paint", "wool", "brass"))

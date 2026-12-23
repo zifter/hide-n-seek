@@ -113,28 +113,28 @@ def rolled(m, x, y, z, r, long, tint):
 
 def shower(m, x, z):
     """A rose on a pipe from the ceiling, and a ring with a short striped curtain, all out of reach."""
-    m.tube("brass", [(x, 2.56, z), (x, 2.20, z)], 0.016, 8, (1, 0, 0))
+    m.tube("brass", [(x, 2.56, z), (x, 2.40, z)], 0.016, 8, (1, 0, 0))
     m.lathe("brass", (x, 2.545, z), [(-0.014, 0.018), (-0.010, 0.05), (0.004, 0.055)], 16, 1)
-    m.lathe("brass", (x, 2.115, z), [(0, 0), (0, 0.135), (0.012, 0.142), (0.024, 0.13), (0.05, 0.045), (0.09, 0.018)], 24, 1)
+    m.lathe("brass", (x, 2.33, z), [(0, 0), (0, 0.135), (0.012, 0.142), (0.024, 0.13), (0.05, 0.045), (0.09, 0.018)], 24, 1)
     if not m.low:
         for r, n in ((0.045, 8), (0.095, 14)):
             for k in range(n):
                 a = k * TAU / n
-                m.box("paint", (x + r * math.cos(a), 2.1146, z + r * math.sin(a)), (0.009, 0.001, 0.009), 0, 0, 0x4A3A28, "+y")
-    a_, b_ = 0.98, 0.52
+                m.box("paint", (x + r * math.cos(a), 2.3296, z + r * math.sin(a)), (0.009, 0.001, 0.009), 0, 0, 0x4A3A28, "+y")
+    a_, b_ = 0.72, 0.46
     n = 16 if m.low else 40
     q = np.linspace(0, TAU, n, endpoint=False)
-    m.tube("brass", np.stack([x + a_ * np.cos(q), np.full(n, 2.47), z + b_ * np.sin(q)], -1), 0.010, 6, (0, 1, 0), closed=True)
+    m.tube("brass", np.stack([x + a_ * np.cos(q), np.full(n, 2.52), z + b_ * np.sin(q)], -1), 0.010, 6, (0, 1, 0), closed=True)
     for k in range(4):
         w = PI / 4 + k * PI / 2
         c = (x + a_ * math.cos(w), z + b_ * math.sin(w))
-        m.tube("brass", [(c[0], 2.47, c[1]), (c[0], 2.56, c[1])], 0.006, 5, (1, 0, 0))
+        m.tube("brass", [(c[0], 2.52, c[1]), (c[0], 2.56, c[1])], 0.006, 5, (1, 0, 0))
     parts = 28
     for i in range(parts):
         w = np.linspace(TAU * i / parts, TAU * (i + 1) / parts, 3 if m.low else 5)
         k = np.linspace(0, 1, 2 if m.low else 5)
         rad = 1 + 0.018 * np.sin(w * parts * 1.0)[None] * (0.3 + k[:, None])
-        Y = 2.462 - (0.30 + 0.022 * np.abs(np.sin((w - w[0]) / (w[-1] - w[0]) * PI)))[None] * k[:, None]
+        Y = 2.512 - (0.185 + 0.012 * np.abs(np.sin((w - w[0]) / (w[-1] - w[0]) * PI)))[None] * k[:, None]
         P = np.stack([x + a_ * np.cos(w)[None] * rad, Y, z + b_ * np.sin(w)[None] * rad], -1)
         n_ = (P - [x, 0, z]) * [1 / a_**2, 0, 1 / b_**2]
         for sign in (1, -1):
@@ -144,7 +144,7 @@ def shower(m, x, z):
 def bathroom(low):
     m = Mesh(low)
     p = PAGES
-    shower(m, 3.0, 2.90)
+    shower(m, 2.62, 2.90)
     # The whale along the east wall, framed by a line of tile.
     with wall(m, "e", 2.45, 1.62, 0.010, 0, EAST):
         frame(m, p["whale"], 2.56, 1.06, SEA, 0.05, 0.022)
@@ -174,22 +174,22 @@ def bathroom(low):
             x = 0.70 - i * 0.28
             m.tube("brass", [(x, 0.05, 0.02), (x, 0.035, 0.055), (x, 0.06, 0.072)], 0.006, 6, (1, 0, 0), caps=True)
         for x, w, long, t, b, sd in ((0.70, 0.24, 0.66, TEAL, WHITE, 1), (0.42, 0.24, 0.50, YELLOW, WHITE, 2), (-0.14, 0.25, 0.62, CORAL, CREAM, 3)):
-            cloth(m, "linen", [(x - w / 2, 0.0, -long + 0.03), (x - w * 0.2, 0.035, -long), (x, 0.055, -long), (x + w * 0.2, 0.035, -long), (x + w / 2, 0.0, -long + 0.03)], t, 0.045, 2.6, 0.014, 6, False, [(0.74, 0.80, b), (0.85, 0.95, b)], sd, 0.004, 2)
+            cloth(m, "linen", [(x - w / 2, 0.0, -long + 0.03), (x - w * 0.2, 0.035, -long), (x, 0.055, -long), (x + w * 0.2, 0.035, -long), (x + w / 2, 0.0, -long + 0.03)], t, 0.030, 2.6, 0.012, 6, False, [(0.74, 0.80, b), (0.85, 0.95, b)], sd, 0.004, 2)
         x = 0.14  # the brush for the back
         m.box("paint", (x, -0.20, 0.045), (0.024, 0.42, 0.016), 0.006, 1, WOOD), m.box("paint", (x, -0.45, 0.040), (0.085, 0.15, 0.022), 0.010, 1, WOOD), m.box("linen", (x, -0.45, 0.066), (0.068, 0.13, 0.030), 0.006, 1, CREAM, "-z")
         x = -0.42  # a net with a sponge
         m.tube("linen", [(x, 0.05, 0.05), (x, -0.12, 0.045)], 0.004, 5, (0, 0, 1), CREAM)
-        m.lathe("linen", (x, -0.26, 0.055), [(-0.075, 0), (-0.07, 0.035), (-0.03, 0.058), (0.02, 0.062), (0.07, 0.045), (0.11, 0.015), (0.14, 0.005)], 9, 1, YELLOW, squash=(1.2, 0.8))
-        m.lathe("linen", (-0.70, -0.02, 0.050), [(-0.10, 0.02), (-0.085, 0.085), (-0.075, 0.092), (-0.06, 0.080), (0.0, 0.075), (0.05, 0.035), (0.06, 0)], 12, 1, 0xF0C9D2, squash=(1.1, 0.5))  # a cap
+        m.lathe("linen", (x, -0.26, 0.040), [(-0.075, 0), (-0.07, 0.035), (-0.03, 0.058), (0.02, 0.062), (0.07, 0.045), (0.11, 0.015), (0.14, 0.005)], 9, 1, YELLOW, squash=(0.62, 1.1))
+        m.lathe("linen", (-0.70, -0.02, 0.042), [(-0.10, 0.02), (-0.085, 0.085), (-0.075, 0.092), (-0.06, 0.080), (0.0, 0.075), (0.05, 0.035), (0.06, 0)], 12, 1, 0xF0C9D2, squash=(0.42, 1.1))  # a cap
     # Rolled towels on a shelf over the hamper.
     with wall(m, "s", 4.42, 1.72, 0.004, 0, SOUTH):
-        m.box("paint", (0, -0.012, 0.10), (0.80, 0.024, 0.19), 0.005, 0, WOOD, "-z")
+        m.box("paint", (0, -0.012, 0.058), (0.80, 0.024, 0.112), 0.005, 0, WOOD, "-z")
         for s in (-1, 1):
-            m.box("brass", (s * 0.30, -0.055, 0.05), (0.016, 0.066, 0.09), 0.003, 1, None, "-z+y")
+            m.box("brass", (s * 0.30, -0.055, 0.035), (0.016, 0.066, 0.06), 0.003, 1, None, "-z+y")
         for i in range(4):
-            rolled(m, -0.255 + i * 0.17, 0.082, 0.012, 0.081, 0.165, (CORAL, WHITE, TEAL, YELLOW)[i])
+            rolled(m, -0.255 + i * 0.17, 0.082, 0.008, 0.081, 0.104, (CORAL, WHITE, TEAL, YELLOW)[i])
         for i in range(3):
-            rolled(m, -0.17 + i * 0.17, 0.222, 0.012, 0.081, 0.165, (WHITE, YELLOW, CORAL)[i])
+            rolled(m, -0.17 + i * 0.17, 0.222, 0.008, 0.081, 0.104, (WHITE, YELLOW, CORAL)[i])
     for page, x, t in (("rules", 0.62, CORAL), ("horse", 1.45, TEAL)):
         with wall(m, "n", x, 1.60, 0.010, 0, NORTH):
             frame(m, p[page], 0.50, 0.68, t, 0.035)
@@ -235,4 +235,4 @@ def bathroom(low):
 PAGES = pages()
 
 if __name__ == "__main__":
-    export("bathroom", bathroom, sheet)
+    export("bathroom", bathroom, sheet, merge=("paint", "brass"))

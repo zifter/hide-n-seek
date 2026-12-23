@@ -173,7 +173,7 @@ def teddy(m):
 
 
 def toy_shelf(m):
-    """On the wall over the free floor: the bear, a train, a drum and rings on a stick."""
+    """High on the wall over the letters: the bear, a train, a drum and rings on a stick."""
     m.box("paint", (0, -0.012, 0.10), (1.36, 0.024, 0.19), 0.005, 0, RED, "-z")
     for x in (-0.5, 0.5):
         m.box("paint", (x, -0.075, 0.055), (0.024, 0.104, 0.10), 0.005, 1, BLUE, "-z+y")
@@ -201,17 +201,17 @@ def nursery(low):
     # The sky under the ceiling.
     top = 2.545
     thread = lambda x, y, z: m.tube("paint", [(x, y, z), (x, top, z)], 0.0018, 3, (1, 0, 0), WHITE)
-    with m.at((3.15, 2.20, 2.95), yaw=0.75, roll=0.10):
-        biplane(m, 1.25)
-    thread(3.15, 2.28, 2.95)
-    for x, z, w, yaw in ((2.45, 2.35, 0.52, 0.2), (3.95, 2.45, 0.44, -0.3), (2.35, 4.15, 0.40, 0.1)):
-        with m.at((x, 2.26, z), yaw=yaw):
+    with m.at((3.15, 2.345, 2.95), yaw=0.75, roll=0.08):
+        biplane(m, 1.12)
+    thread(3.15, 2.42, 2.95)
+    for x, z, w, yaw in ((2.35, 2.35, 0.50, 0.2), (3.95, 2.45, 0.44, -0.3), (2.35, 4.15, 0.40, 0.1)):
+        with m.at((x, 2.36, z), yaw=yaw):
             cloud(m, w)
-        thread(x, 2.26 + 0.30 * w, z)
+        thread(x, 2.36 + 0.24 * w, z)
     for i, (x, z, yaw, s, t) in enumerate(((3.80, 1.55, 2.4, 1.0, WHITE), (2.75, 1.75, 0.6, 0.9, 0xF3C6B4), (3.95, 4.55, -0.9, 1.0, 0xBFDDEB), (3.05, 4.85, 2.0, 0.85, WHITE), (4.35, 2.95, 1.2, 0.8, 0xF6E0A0))):
-        with m.at((x, 2.13 + 0.06 * (i % 3), z), yaw=yaw, roll=0.12):
+        with m.at((x, 2.29 + 0.05 * (i % 3), z), yaw=yaw, roll=0.12):
             dart(m, s, t)
-        thread(x, 2.135 + 0.06 * (i % 3), z)
+        thread(x, 2.295 + 0.05 * (i % 3), z)
     # The town, taped up over the castle.
     with wall(m, "e", 3.28, 1.56, 0.012, -0.018, EAST):
         picture(m, p["town"], 2.24, 0.824, 0, 0.012)
@@ -242,7 +242,7 @@ def nursery(low):
         with wall(m, "n", 0.42 + i * 0.335, 1.56 + 0.03 * math.sin(i * 2.2), 0.012, 0.05 * math.sin(i * 3.1), NORTH):
             picture(m, p[f"abc{i}"], 0.27, 0.342)
             m.lathe("paint", (0, 0.145, 0), [(0, 0.004), (0.006, 0.011), (0.013, 0.011), (0.015, 0)], 7, 2, (BLUE, RED, GREEN)[i % 3])
-    with wall(m, "n", 4.28, 1.40, 0.0, 0, NORTH):
+    with wall(m, "n", 1.26, 1.92, 0.0, 0, NORTH):
         toy_shelf(m)
     for page, side, face, x, y, a in (("castle", "n", NORTH, 1.05, 0.50, 0.05), ("flight", "n", NORTH, 4.20, 0.50, -0.04)):
         with wall(m, side, x, y, 0.014, a, face):

@@ -219,8 +219,18 @@ def lit(m, centre, profile, colour, sides=12, ribs=0.0):
     m.grid("glow", P + np.asarray(centre), P * [1, 0, 1] + [0, 1e-6, 0], uv, None, None, shift=False)
 
 
-def export(room, model, sheet, reach=0.1, shine=0.0, **more):
-    """shine: how strongly the parts made with lit() glow; 0 if there are none."""
+def on_sheet(m, keys, spot):
+    """Moves the pieces of small materials to the sheet: each material of a model is a draw call. They lie on its white
+    spot and have their colour from the vertices."""
+    for key in [k for k in keys if k in m.parts]:
+        for P, N, uv, colour, tri in m.parts.pop(key):
+            m.parts.setdefault("prints", []).append((P, N, np.tile(spot, (len(P), 1)), np.clip(colour * kit.MATERIALS[key]["color"], 0, 1), tri))
+    return m
+
+
+def export(room, model, sheet, reach=0.1, shine=0.0, merge=("paint", "wool", "brass", "linen"), **more):
+    """shine: how strongly the parts made with lit() glow; 0 if there are none. merge: what needs no material of its own."""
     if shine:
         more["glow"] = {"glow": {"image": glow_sheet(), "strength": shine}}
-    kit.export("life/life-" + room, {"life-" + room: model}, reach=reach, prints={"prints": sheet.webp()}, snap=True, **more)
+    spot = sheet.white()
+    kit.export("life/life-" + room, {"life-" + room: lambda low: on_sheet(model(low), merge, spot)}, reach=reach, prints={"prints": sheet.webp()}, snap=True, **more)

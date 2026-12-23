@@ -315,8 +315,8 @@ def landing(low):
         with wall(m, side, x, y, 0.004, 0, face):
             frame(m, p[page], w, h, tint, 0.04)
     # Washing under the ceiling.
-    washing(m, 6.05, [("sheet", -0.86, 0.74, 0.40, WHITE, [(0.72, 0.80, TEAL), (0.86, 0.90, TEAL)]), ("shirt", -0.18, 0.44, CORAL), ("sheet", 0.32, 0.36, 0.38, SKY, [(0.80, 1.0, WHITE)]), ("sheet", 0.90, 0.62, 0.39, 0xF1D79A, [(0.0, 0.16, WHITE), (0.84, 1.0, WHITE)])], 10)
-    washing(m, 8.20, [("shirt", -1.02, 0.42, TEAL), ("sheet", -0.38, 0.62, 0.39, ROSE, [(0.80, 0.88, WHITE)]), ("shirt", 0.24, 0.40, MUSTARD), ("sheet", 0.88, 0.70, 0.40, WHITE, [(0.10, 0.20, SKY), (0.30, 0.40, SKY), (0.50, 0.60, SKY), (0.70, 0.80, SKY), (0.90, 1.0, SKY)])], 30)
+    washing(m, 2.35, [("sheet", -0.86, 0.74, 0.40, WHITE, [(0.72, 0.80, TEAL), (0.86, 0.90, TEAL)]), ("shirt", -0.18, 0.44, CORAL), ("sheet", 0.32, 0.36, 0.38, SKY, [(0.80, 1.0, WHITE)]), ("sheet", 0.90, 0.62, 0.39, 0xF1D79A, [(0.0, 0.16, WHITE), (0.84, 1.0, WHITE)])], 10)
+    washing(m, 3.40, [("shirt", -1.02, 0.42, TEAL), ("sheet", -0.38, 0.62, 0.39, ROSE, [(0.80, 0.88, WHITE)]), ("shirt", 0.24, 0.40, MUSTARD), ("sheet", 0.88, 0.70, 0.40, WHITE, [(0.10, 0.20, SKY), (0.30, 0.40, SKY), (0.50, 0.60, SKY), (0.70, 0.80, SKY), (0.90, 1.0, SKY)])], 30)
     # On top of the cupboard.
     basket(m, 4.05, 2.002, 0.31)
     folded(m, 4.72, 2.002, 0.31, 0.50, 0.36, [(0.075, TEAL), (0.07, CREAM), (0.065, CORAL), (0.06, 0xF1D79A)], seed=3)
@@ -324,4 +324,4 @@ def landing(low):
 
 
 if __name__ == "__main__":
-    export("landing", landing, sheet)
+    export("landing", landing, sheet, merge=("paint", "wool", "brass"))
