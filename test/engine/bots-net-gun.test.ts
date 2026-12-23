@@ -76,7 +76,7 @@ describe("a bot cat with a net gun", () => {
 });
 
 describe("a bot mouse and a net", () => {
-  const claims: SpotClaims = { claim: () => undefined, takenBy: () => null, run: () => false, home: () => undefined, light: () => false };
+  const claims: SpotClaims = { claim: () => undefined, takenBy: () => null, run: () => false, home: () => undefined, light: () => false, rescue: { run: () => true, home: () => undefined }, leave: () => undefined };
   const eye: Vec3 = [AT[0], AT[1] + 0.88, AT[2]];
   const net = { id: "n1", from: eye, at: 0, ...(() => { const { to, ms } = netWay(MAP, eye, YAW, Math.atan2(-0.7, 5)); return { to, endAt: ms }; })() };
 

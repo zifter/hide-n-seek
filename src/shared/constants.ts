@@ -2,7 +2,7 @@
 // module). Times are in milliseconds, distances in meters, angles in degrees unless named *Rad.
 
 /** Wire protocol version; changes whenever messages, the shared movement or the maps change. */
-export const PROTOCOL_VERSION = 15;
+export const PROTOCOL_VERSION = 16;
 
 export const ROOM = {
   codeLength: 4,
@@ -90,6 +90,8 @@ export const SCORE = {
   cheeseTeam: 1,
   /** For the cat, per mouse caught with cheese. */
   recovery: 1,
+  /** For the mouse that opened the cage, however many were in it. */
+  rescue: 2,
 } as const;
 
 /** The last stretch of seeking (spec finale). */
@@ -176,6 +178,33 @@ export const CHEESE = {
   /** Crumbs a carrier leaves: one per this distance, m, and how long each lies. */
   crumbStep: 0.35,
   crumbMs: 8_000,
+} as const;
+
+/** The cage for caught mice (OpenSpec cage-rescue). */
+export const CAGE = {
+  /** How long a friend holds the control to open it, ms. */
+  openMs: 4_000,
+  /** Freed mice cannot be caught for this long. */
+  safeMs: 2_000,
+  /** A mouse may leave the cage as a ghost this long after it came in. */
+  ghostAfterMs: 30_000,
+  /** The control is held for this long to become a ghost: there is no way back, ms. */
+  ghostHoldMs: 800,
+  /** How far from its side a mouse can stand to open it, m, and in height. */
+  range: 0.6,
+  rangeUp: 0.5,
+  /** What bodies run into: a square, and how high it is, m. */
+  size: 1.0,
+  height: 1.4,
+  /** The model's cushions and the shelf in the middle: how high mice sit on them, and how far from the middle, m. */
+  cushion: 0.145,
+  shelf: 0.6,
+  seatRing: 0.3,
+  shelfRing: 0.17,
+  /** Freed mice stand this far from its side, m. */
+  exitGap: 0.08,
+  /** No mouse starts a round nearer than this, m. */
+  spawnDistance: 2.5,
 } as const;
 
 /** The net (spec seeker-tagging). */
@@ -303,12 +332,12 @@ export const MESSAGE_RATE_LIMIT = 30;
  * that the cat makes something of one wobble it saw, `tailNotice` the chance per second while a tail
  * tip shows. `maskChance` is how often a mouse uses a charge when it could; `maskNerve` is how close
  * the cat may come, m, before a disguised mouse runs. `cheeseCalmMs` is how long a mouse has to go without
- * seeing the cat before it dares to fetch cheese.
+ * seeing the cat before it dares to fetch cheese, `rescueCalmMs` the same for opening the cage.
  */
 export const BOT_LEVEL = {
-  easy: { reactionMs: 460, viewRange: 8, aimErrorDeg: 58, fleeDistance: 2.5, memory: 6, swingRange: 1.3, searchSpeed: 0.6, chaseSpeed: 0.8, lookMs: 1100, swingDelayMs: 450, missPauseMs: 1100, patienceMs: 7_000, wobbleNotice: 0.15, tailNotice: 0.05, maskChance: 0.4, maskNerve: 1.6, cheeseCalmMs: 25_000 },
-  normal: { reactionMs: 450, viewRange: 8, aimErrorDeg: 58, fleeDistance: 3.5, memory: 6, swingRange: 1.5, searchSpeed: 0.55, chaseSpeed: 0.8, lookMs: 1100, swingDelayMs: 450, missPauseMs: 1000, patienceMs: 5_500, wobbleNotice: 0.35, tailNotice: 0.15, maskChance: 0.7, maskNerve: 1.0, cheeseCalmMs: 15_000 },
-  hard: { reactionMs: 430, viewRange: 12, aimErrorDeg: 56, fleeDistance: 4.5, memory: 9, swingRange: 1.6, searchSpeed: 0.53, chaseSpeed: 0.84, lookMs: 800, swingDelayMs: 350, missPauseMs: 900, patienceMs: 6_500, wobbleNotice: 0.6, tailNotice: 0.35, maskChance: 0.9, maskNerve: 0.7, cheeseCalmMs: 13_000 },
+  easy: { reactionMs: 460, viewRange: 8, aimErrorDeg: 58, fleeDistance: 2.5, memory: 6, swingRange: 1.3, searchSpeed: 0.6, chaseSpeed: 0.8, lookMs: 1100, swingDelayMs: 450, missPauseMs: 1100, patienceMs: 7_000, wobbleNotice: 0.15, tailNotice: 0.05, maskChance: 0.4, maskNerve: 1.6, cheeseCalmMs: 25_000, rescueCalmMs: 26_000 },
+  normal: { reactionMs: 450, viewRange: 8, aimErrorDeg: 58, fleeDistance: 3.5, memory: 6, swingRange: 1.5, searchSpeed: 0.55, chaseSpeed: 0.8, lookMs: 1100, swingDelayMs: 450, missPauseMs: 1000, patienceMs: 5_500, wobbleNotice: 0.35, tailNotice: 0.15, maskChance: 0.7, maskNerve: 1.0, cheeseCalmMs: 15_000, rescueCalmMs: 22_000 },
+  hard: { reactionMs: 430, viewRange: 12, aimErrorDeg: 56, fleeDistance: 4.5, memory: 9, swingRange: 1.6, searchSpeed: 0.53, chaseSpeed: 0.84, lookMs: 800, swingDelayMs: 350, missPauseMs: 900, patienceMs: 6_500, wobbleNotice: 0.6, tailNotice: 0.35, maskChance: 0.9, maskNerve: 0.7, cheeseCalmMs: 13_000, rescueCalmMs: 18_000 },
 } as const;
 
 /**
@@ -320,8 +349,11 @@ export const BOT_LEVEL = {
  * cat's own, and `notice` is how many chances the cat gets where it had one to notice a disguise.
  * `chaseSpeed` stays below a mouse's 3 m/s and `searchSpeed` below `BOT_TUNING.chargeSpeed`, or mouse bots
  * would run from a cat that only walks by.
+ * `cage`: with the cage most mice have to be caught twice. From `from` mice on the cat gets surer, all the way
+ * at `full`, and mouse bots wait `calm` times as long before they go to open it: there are more of them to do it.
  */
 export const BOT_ROOM = {
+  cage: { from: 3, full: 9, reaction: 0.6, swingDelay: 0.6, aim: 0.6, look: 0.8, calm: 2.5 },
   crowd: { from: 0.26, full: 0.45, reaction: 0.3 },
   far: { from: 55, full: 115, share: { easy: 0.45, normal: 1, hard: 1 }, reaction: 0.35, look: 0.75, swingDelay: 0.7, aim: 0.62, patience: 1.5, notice: 2, searchSpeed: 0.64, chaseSpeed: 0.88, cheeseCalm: 2.5, cheeseMost: 1.8 },
 } as const;
@@ -414,6 +446,11 @@ export const BOT_TUNING = {
   fuseDetour: 16,
   fuseChance: 0.5,
   lampRestMs: 12_000,
+  /** A mouse bot out of the cage hides at least this far from it (m). A cat it knows this near to the cage keeps mouse bots away. */
+  freedAway: 4,
+  /** After one of them was there, nobody sets out for this many calm times. */
+  rescueRest: 1.8,
+  cageGuarded: 6,
 } as const;
 
 /** The cat's items and bots: how many a bot cat buys at most, and how often a bot mouse buys a spare mask when it can. */
@@ -470,6 +507,18 @@ export const BOT_FINALE = {
   easy: { hurry: 0.5, calm: 1, wary: 1 },
   normal: { hurry: 1, calm: 0.7, wary: 1.1 },
   hard: { hurry: 1, calm: 0.5, wary: 1.2 },
+} as const;
+
+/**
+ * The cage and bots. A mouse bot goes to open it when it is calm (`rescueCalmMs`), if the way is no longer than `wayMost` m, one
+ * bot at a time; it does not go while it knows the cat near the cage. A cat bot goes to look with the chance `listen` when it
+ * hears the door, and while somebody is in the cage, places to search within `BOT_TUNING.cageGuarded` m of it are `keeps` times
+ * as far to it as they are.
+ */
+export const BOT_CAGE = {
+  easy: { wayMost: 25, listen: 0.6, keeps: 0.7 },
+  normal: { wayMost: 35, listen: 0.8, keeps: 0.5 },
+  hard: { wayMost: 45, listen: 1, keeps: 0.4 },
 } as const;
 
 /** Route searches all bots of a room may make in one tick (spec bot-players, bounded bot work). */

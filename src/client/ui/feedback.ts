@@ -7,7 +7,7 @@
 export type Cue =
   | "tap" | "toggle" | "tick" | "go" | "catch" | "caught" | "cheese" | "delivered" | "replay" | "applause" | "win" | "lose"
   // World sounds.
-  | "stepMouse" | "stepCat" | "jump" | "land" | "thud" | "swing" | "squeak" | "poof" | "mask" | "cord" | "fuse" | "snap" | "set" | "toss" | "netShot" | "netHit" | "pop" | "echo" | "echoPass" | "echoFound" | "finale";
+  | "stepMouse" | "stepCat" | "jump" | "land" | "thud" | "swing" | "squeak" | "poof" | "mask" | "cord" | "fuse" | "snap" | "set" | "toss" | "netShot" | "netHit" | "pop" | "creak" | "cageOpen" | "cageShut" | "echo" | "echoPass" | "echoFound" | "finale";
 
 /** Vibration patterns in ms (D6). */
 export const HAPTICS: Partial<Record<Cue, number | number[]>> = {
@@ -144,6 +144,24 @@ export const CUES: Record<Cue, Tone[]> = {
     { type: "noise", from: 0, to: 0, ms: 90, gain: 0.45, attack: 1, filter: { type: "bandpass", from: 1500, to: 500, q: 0.9 } },
     { type: "triangle", from: 1250, to: 900, ms: 30, gain: 0.2, delay: 60, attack: 1 },
     { type: "triangle", from: 1450, to: 1000, ms: 30, gain: 0.16, delay: 115, attack: 1 },
+  ],
+  // The door of the cage while a friend turns the fish on it: old iron that groans up and gives a little.
+  creak: [
+    { type: "sawtooth", from: 168, to: 262, ms: 420, gain: 0.22, attack: 70, filter: { type: "bandpass", from: 700, to: 1350, q: 5 } },
+    { type: "sawtooth", from: 251, to: 392, ms: 380, gain: 0.12, delay: 40, attack: 90, filter: { type: "bandpass", from: 1500, to: 2300, q: 6 } },
+    { type: "triangle", from: 1250, to: 820, ms: 30, gain: 0.16, delay: 440, attack: 1 },
+  ],
+  // It springs open: the bolt, and the door that rings against the bars.
+  cageOpen: [
+    { type: "triangle", from: 760, to: 210, ms: 60, gain: 0.45, attack: 1 },
+    { type: "noise", from: 0, to: 0, ms: 70, gain: 0.4, attack: 1, filter: { type: "bandpass", from: 2400, to: 900, q: 1.1 } },
+    { type: "triangle", from: 1046, to: 1040, ms: 420, gain: 0.14, delay: 130, attack: 2 },
+    { type: "sine", from: 1568, to: 1560, ms: 460, gain: 0.09, delay: 150, attack: 2 },
+  ],
+  cageShut: [
+    { type: "triangle", from: 520, to: 130, ms: 80, gain: 0.45, attack: 1 },
+    { type: "noise", from: 0, to: 0, ms: 60, gain: 0.35, attack: 1, filter: { type: "bandpass", from: 1800, to: 700, q: 1.1 } },
+    { type: "triangle", from: 830, to: 820, ms: 260, gain: 0.1, delay: 60, attack: 2 },
   ],
   // A popper: a cork, and paper that rustles down.
   pop: [

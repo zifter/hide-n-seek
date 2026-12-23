@@ -22,8 +22,11 @@
 .map-mark svg.i { width: 18px; height: 18px; color: var(--cheese); vertical-align: 0; }
 .map-mark[data-mark="cheese"] { opacity: 0.75; }
 .map-mark[data-mark="hole"] { border: 1px solid rgba(242, 181, 58, 0.75); }
+.map-mark[data-mark="cage"] { border: 1px solid rgba(242, 181, 58, 0.75); }
 .map-mark[hidden] { display: none; }
 .pip-mouse { display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: var(--paper); box-shadow: 0 0 0 1.5px rgba(23, 19, 15, 0.5); }
+/* In the cage: behind bars. */
+.pip-mouse.caged { background: repeating-linear-gradient(90deg, var(--cheese) 0 2px, rgba(23, 19, 15, 0.55) 2px 4px); box-shadow: 0 0 0 1.5px var(--cheese); }
 .pip-mouse.out { background: rgba(23, 19, 15, 0.25); box-shadow: inset 0 0 0 2px var(--paper-2); }
 .hud-feed { white-space: pre-line; font: 500 var(--fs-15) / 1.6 var(--font); margin-top: var(--s2); }
 
@@ -109,13 +112,13 @@
 .tbtn.active .tlabel { color: var(--ink-900); }
 /* Recharge: the tile darkens from the top and clears as the action gets ready. */
 .tbtn-net, .tbtn-transform, .tbtn-prank, .tbtn-echo, .tbtn-item, .tbtn-cheese { background-image: linear-gradient(rgba(23, 19, 15, 0.55), rgba(23, 19, 15, 0.55)); background-repeat: no-repeat; background-size: 100% calc((1 - var(--progress, 1)) * 100%); }
-.tbtn-cheese { background-image: linear-gradient(0deg, rgba(242, 181, 58, 0.45), rgba(242, 181, 58, 0.45)); background-position: bottom; background-size: 100% calc(var(--progress, 0) * 100%); }
+.tbtn-cheese, .tbtn-toGhost { background-repeat: no-repeat; background-image: linear-gradient(0deg, rgba(242, 181, 58, 0.45), rgba(242, 181, 58, 0.45)); background-position: bottom; background-size: 100% calc(var(--progress, 0) * 100%); }
 .tbtn-pause { top: max(var(--s2), var(--safe-t)); right: max(var(--s3), var(--safe-r)); width: var(--target); height: var(--target); }
 .tbtn-pause .tlabel { display: none; }
 .tbtn-pause svg.i { width: 20px; height: 20px; }
 /* Main action of each role: 80 px at the right thumb; the rest 64 px around it. */
-.tbtn-net, .tbtn-transform, .touch[data-role="ghost"] .tbtn-prank { right: max(var(--s4), calc(var(--safe-r) + 12px)); bottom: max(var(--s4), calc(var(--safe-b) + 10px)); width: 80px; height: 80px; }
-.tbtn-net svg.i, .tbtn-transform svg.i, .touch[data-role="ghost"] .tbtn-prank svg.i { width: 32px; height: 32px; }
+.tbtn-net, .tbtn-transform, .tbtn-toGhost, .touch[data-role="ghost"] .tbtn-prank { right: max(var(--s4), calc(var(--safe-r) + 12px)); bottom: max(var(--s4), calc(var(--safe-b) + 10px)); width: 80px; height: 80px; }
+.tbtn-net svg.i, .tbtn-transform svg.i, .tbtn-toGhost svg.i, .touch[data-role="ghost"] .tbtn-prank svg.i { width: 32px; height: 32px; }
 .touch[data-role="hider"] .tbtn-transform { width: 64px; height: 64px; right: max(108px, calc(var(--safe-r) + 104px)); }
 .touch[data-role="hider"] .tbtn-jump { right: max(var(--s4), calc(var(--safe-r) + 12px)); bottom: max(var(--s4), calc(var(--safe-b) + 10px)); width: 80px; height: 80px; }
 /* Turning the object: a small pair above the mask button, only while disguised. */

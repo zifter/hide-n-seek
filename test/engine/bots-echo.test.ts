@@ -91,7 +91,7 @@ describe("a bot cat", () => {
 });
 
 describe("a bot mouse", () => {
-  const claims: SpotClaims = { claim: () => undefined, takenBy: () => null, run: () => false, home: () => undefined, light: () => false };
+  const claims: SpotClaims = { claim: () => undefined, takenBy: () => null, run: () => false, home: () => undefined, light: () => false, rescue: { run: () => true, home: () => undefined }, leave: () => undefined };
   /** How many of 200 mice at their spot run after a wave. */
   const runs = (difficulty: Difficulty, reached: boolean, masked = false) => {
     let ran = 0;

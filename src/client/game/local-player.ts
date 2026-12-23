@@ -28,6 +28,8 @@ export class LocalPlayer {
   pitch = 0.25;
   /** Movement frozen (the cat during hiding). */
   frozen = false;
+  /** In the cage: it only looks around. */
+  caged = false;
   /** The finale is on: the cat runs faster (spec finale). */
   finale = false;
   /** A mouse looking like an object: slow on the ground, a little faster in a jump (spec hider-disguise). */
@@ -105,6 +107,10 @@ export class LocalPlayer {
   }
 
   private fixedStep(input: InputState, map: Collision): void {
+    if (this.caged) {
+      this.speed = this.jumpWait = 0;
+      return;
+    }
     const fx = Math.sin(this.yaw);
     const fz = Math.cos(this.yaw);
     // Right of the view: (cos yaw, -sin yaw).

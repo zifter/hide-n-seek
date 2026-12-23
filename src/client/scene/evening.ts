@@ -64,7 +64,7 @@ export function createEveningView(show: (dark: Darkness) => void, switches: Swit
       const viewer: Darkness["viewer"] =
         role === "seeker"
           ? { role: "cat", pos: cat?.pos ?? eye, sight: LIGHTS.lantern }
-          : role === "hider"
+          : role === "hider" || role === "caged"
             ? { role: "mouse", pos: eye, sight: LIGHTS.mouseSight }
             : null;
       const lantern = cat && { pos: lanternAt(cat, boxes), reach: LIGHTS.lantern + SOFT_EDGE };

@@ -1,5 +1,6 @@
 // The room protocol: versioned JSON over one WebSocket per player (spec realtime-sync). Times are
 // server milliseconds; clients show deadlines relative to the server clock they learn from `now`.
+import type { CageEvent, CageView } from "./cage";
 import type { CheeseView } from "./cheese";
 import { ITEM_KINDS, type ItemKind } from "./constants";
 import type { PropState } from "./disguise";
@@ -12,7 +13,8 @@ import type { Light, LightsEvent, LightsView } from "./lights";
 import type { PrankedObject, PrankError } from "./pranks";
 
 export type Phase = "lobby" | "hiding" | "seeking" | "results";
-export type Role = "seeker" | "hider" | "ghost" | "spectator" | "none";
+/** `caged`: a caught mouse in the cage, which a friend may still free. */
+export type Role = "seeker" | "hider" | "caged" | "ghost" | "spectator" | "none";
 export type Difficulty = "easy" | "normal" | "hard";
 /** Who seeks: take turns (default), always the host, never the host. */
 export type SeekerMode = "turns" | "host" | "notHost";
@@ -54,6 +56,8 @@ export interface ResultLine {
   role: "seeker" | "hider";
   /** Pieces of cheese it brought to a mouse hole. */
   cheese: number;
+  /** How many times it opened the cage; absent if never. */
+  rescues?: number;
 }
 
 export interface Results {
@@ -148,6 +152,10 @@ export type ClientMsg =
   | { t: "prank" }
   /** As the cat: call the echo. */
   | { t: "echo" }
+  /** Start opening the cage I stand at; the server finishes it after the hold time unless I let go (`letGo`). */
+  | { t: "open" }
+  /** In the cage: no longer wait for a friend, but become a ghost. */
+  | { t: "toGhost" }
   /** Buy an item in the shop. */
   | { t: "buy"; item: ItemKind }
   /** Put a mousetrap down, or throw a popper this way. */
@@ -167,8 +175,8 @@ export type ServerMsg =
   | { t: "snap"; now: number; states: PlayerState[] }
   /** A swing started at server time `at` (clients play it in step with the delayed pose). */
   | { t: "swing"; id: string; yaw: number; at: number }
-  /** `cheese`: one of them had cheese, or had dropped it a moment before. */
-  | { t: "catch"; ids: string[]; by: string; left: number; pos?: Vec3; cheese?: true }
+  /** `cheese`: one of them had cheese, or had dropped it a moment before; `caged`: who of them went into the cage. */
+  | { t: "catch"; ids: string[]; by: string; left: number; pos?: Vec3; cheese?: true; caged?: string[] }
   | { t: "correct"; pos: Vec3; yaw?: number; turn?: number }
   /** My disguise and charges changed, or a transform was refused with `error`. */
   | { t: "mask"; mask: MaskState; error?: MaskError }
@@ -195,6 +203,8 @@ export type ServerMsg =
   | { t: "items"; items: ItemsView; event?: ItemEvent; error?: ItemError }
   /** Who hid where in the round that is over; never sent before its end. */
   | { t: "hiding"; story: HidingStory }
+  /** The cage as I may know it, and what just happened to it; never sent to a restricted spectator. */
+  | { t: "cage"; cage: CageView; event?: CageEvent }
   /** My take was refused or cancelled. */
   | { t: "takeOff" }
   /** Send your current movement state now, even when standing still (after a rejoin or a wake). */
@@ -258,6 +268,8 @@ export function parseClientMsg(raw: string): ClientMsg | null {
     case "drop":
     case "prank":
     case "echo":
+    case "open":
+    case "toGhost":
     case "start":
     case "toLobby":
       return { t: o.t };

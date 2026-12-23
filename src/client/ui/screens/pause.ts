@@ -1,11 +1,12 @@
 // Pause (redesign-game-ui D4.20, interface v3): the round keeps running. Live timer, resume, settings, the
 // controls of the current role, and leaving with a confirmation.
+import { cageOn } from "../../../shared/cage-switch";
 import { onLangChange, t, type MessageKey } from "../i18n";
 import { controlItems } from "../controls";
 import { clear, h } from "../dom";
 import { iconButton } from "./common";
 
-export type PauseRole = "seeker" | "hider" | "ghost" | "spectator" | "none";
+export type PauseRole = "seeker" | "hider" | "caged" | "ghost" | "spectator" | "none";
 
 export interface PauseHandlers {
   resume(): void;
@@ -38,12 +39,13 @@ export function renderPause(root: HTMLElement, handlers: PauseHandlers): PauseVi
     let body: Node[];
     if (mode === "rules") {
       const role = handlers.role();
-      const playing = role === "seeker" || role === "hider" || role === "ghost" ? role : null;
+      const playing = role === "seeker" || role === "hider" || role === "caged" || role === "ghost" ? role : null;
       const goal: MessageKey | null = playing === "seeker" ? "reveal.catGoal" : playing === "hider" ? "reveal.mouseGoal" : null;
       body = [
         h("h3", { text: t("pause.rules") }),
         ...(goal ? [h("p", { text: t(goal) })] : []),
         ...(playing ? [h("p", { class: "muted", text: t(`rules.tip.${playing}`) })] : []),
+        ...(cageOn() && (playing === "hider" || playing === "seeker") ? [h("p", { class: "muted", text: t(playing === "hider" ? "rules.tip.cageHider" : "rules.tip.cageSeeker") })] : []),
         h("ul", { class: "rules" }, ...(playing ? controlItems(playing, handlers.touch, "li") : [])),
         h("button", { type: "button", class: "secondary big", onclick: () => ((mode = "main"), render()), text: t("join.back") }),
       ];

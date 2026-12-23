@@ -41,12 +41,13 @@ async function wholeRound(code: string, before: (e: RoomEngine, sinceSeeking: nu
     const e = room.engine!;
     const t0 = Date.now();
     const ticks: number[] = [];
-    // A change of shape and of the cheese, a prank and a call of the echo is saved at once, for bots as for people; the people here make none.
+    // A change of shape and of the cheese, a prank, a call of the echo and an opened cage is saved at once, for bots as for people; the people here make none.
     let changes = 0;
     const shapes = new Map<string, boolean>();
     let cheese = 0;
     let prank: number | null = null;
     let echo: number | null = null;
+    let rescues = 0;
     const started = performance.now();
     for (let now = t0; now <= t0 + ROUND.hidingMs + e.state.seekingMs + 200 && e.state.phase !== "results"; now += 50) {
       before(e, now - (e.state.seekingStartedAt ?? Infinity), now);
@@ -62,6 +63,9 @@ async function wholeRound(code: string, before: (e: RoomEngine, sinceSeeking: nu
       const call: number | null = e.state.echo?.wave?.at ?? echo;
       if (call !== echo) changes++;
       echo = call;
+      const opened = e.players.reduce((n, p) => n + (p.rescues ?? 0), 0);
+      changes += Math.max(0, opened - rescues);
+      rescues = opened;
       for (const p of e.players) {
         if ((shapes.get(p.id) ?? false) !== !!p.mask) changes++;
         shapes.set(p.id, !!p.mask);

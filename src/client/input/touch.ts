@@ -3,7 +3,7 @@
 // lands, drag to look with the right thumb, and the role's buttons under the right thumb: the net
 // the echo and jump for the cat, the disguise, the cheese and jump for a mouse, up, down and the prank for a ghost, and pause for everyone. Every
 // interruption (pointercancel, blur, a hidden page) lets go of everything.
-import { CHEESE, DISGUISE } from "../../shared/constants";
+import { CAGE, CHEESE, DISGUISE } from "../../shared/constants";
 import { echoOn } from "../../shared/echo-switch";
 import { pranksOn } from "../../shared/pranks-switch";
 import type { Role } from "../../shared/protocol";
@@ -12,12 +12,12 @@ import { onLangChange, t, type MessageKey } from "../ui/i18n";
 import { icon, type IconName } from "../ui/icons";
 import { emptyInput, TURN_HOLD_MS, type InputSource, type InputState } from "./input";
 
-type Act = "pause" | "jump" | "net" | "transform" | "turnLeft" | "turnRight" | "cheese" | "lamp" | "item" | "echo" | "up" | "down" | "prank";
+type Act = "pause" | "jump" | "net" | "transform" | "turnLeft" | "turnRight" | "cheese" | "lamp" | "item" | "echo" | "up" | "down" | "prank" | "toGhost";
 /** Shown only while I am an object. */
 const TURNS: ReadonlySet<Act> = new Set(["turnLeft", "turnRight"]);
 
 const BUTTONS: { act: Act; icon: IconName; label: MessageKey; roles: Role[] }[] = [
-  { act: "pause", icon: "pause", label: "touch.pause", roles: ["seeker", "hider", "ghost", "spectator", "none"] },
+  { act: "pause", icon: "pause", label: "touch.pause", roles: ["seeker", "hider", "caged", "ghost", "spectator", "none"] },
   { act: "net", icon: "net", label: "touch.net", roles: ["seeker"] },
   { act: "transform", icon: "mask", label: "touch.transform", roles: ["hider"] },
   { act: "turnLeft", icon: "turnLeft", label: "touch.turnLeft", roles: ["hider"] },
@@ -29,11 +29,15 @@ const BUTTONS: { act: Act; icon: IconName; label: MessageKey; roles: Role[] }[] 
   { act: "jump", icon: "jump", label: "touch.jump", roles: ["seeker", "hider"] },
   { act: "up", icon: "up", label: "touch.up", roles: ["ghost"] },
   { act: "down", icon: "down", label: "touch.down", roles: ["ghost"] },
+  { act: "toGhost", icon: "ghost", label: "touch.toGhost", roles: ["caged"] },
   { act: "prank", icon: "prank", label: "touch.prank", roles: ["ghost"] },
 ];
 
 /** Buttons that act while they are held, and how long a click-only (assistive) activation holds them, ms. */
-const HOLD_MS: Partial<Record<Act, number>> = { up: 300, down: 300, turnLeft: 300, turnRight: 300, cheese: CHEESE.holdMs + 300 };
+const HOLD_MS: Partial<Record<Act, number>> = { up: 300, down: 300, turnLeft: 300, turnRight: 300, cheese: CHEESE.holdMs + 300, toGhost: CAGE.ghostHoldMs + 300 };
+
+/** What the cheese button does instead of the cheese, where I stand: a light cord, the fuse box or the cage. */
+export type AtHand = "off" | "on" | "fuse" | "cage" | null;
 
 /** A finger that slides this far on the item button chooses the next item and uses none, px. */
 export const SWIPE_PX = 22;
@@ -92,7 +96,9 @@ export class TouchInput implements InputSource {
   private echoSeconds = 0;
   private carrying = false;
   /** At a light cord that would work now: the cat gets a button for it, the mouse has the cheese button. */
-  private lamp: "off" | "on" | "fuse" | null = null;
+  private lamp: AtHand = null;
+  /** I have waited long enough in the cage to become a ghost. */
+  private mayGhost = false;
   private off: (() => void)[] = [];
   /** Up, down and cheese held from the keyboard on a focused button, by key. */
   private held = new Map<string, Act>();
@@ -137,7 +143,7 @@ export class TouchInput implements InputSource {
       const act = b.dataset.act as Act;
       // A click-only activation (assistive tech) is a bounded hold.
       const hold = HOLD_MS[act];
-      if (hold) this.clickHold = { act, until: performance.now() + hold };
+      if (hold) this.clickHold = { act, until: performance.now() + (act === "cheese" && this.lamp === "cage" ? CAGE.openMs + 500 : hold) };
       this.tap(act);
     });
     on(this.el, "keydown", (e) => {
@@ -173,7 +179,7 @@ export class TouchInput implements InputSource {
     this.playable = playable;
     this.el.dataset.role = role;
     this.el.hidden = !visible;
-    for (const b of BUTTONS) this.buttons.get(b.act)!.hidden = b.act === "pause" ? false : !playable || !b.roles.includes(role) || (TURNS.has(b.act) && !this.disguised) || (b.act === "lamp" && !this.lamp) || (b.act === "item" && !this.inHand) || (b.act === "prank" && !pranksOn()) || (b.act === "echo" && !echoOn());
+    for (const b of BUTTONS) this.buttons.get(b.act)!.hidden = b.act === "pause" ? false : !playable || !b.roles.includes(role) || (TURNS.has(b.act) && !this.disguised) || (b.act === "lamp" && !this.lamp) || (b.act === "item" && !this.inHand) || (b.act === "toGhost" && !this.mayGhost) || (b.act === "prank" && !pranksOn()) || (b.act === "echo" && !echoOn());
     this.base.hidden = !playable || !(role === "seeker" || role === "hider" || role === "ghost");
     if (!visible) this.reset();
     // Thumbs that were put down before the controls came work from now on (the cat before "Go").
@@ -183,7 +189,7 @@ export class TouchInput implements InputSource {
   private relabel(): void {
     for (const b of BUTTONS) {
       const btn = this.buttons.get(b.act)!;
-      const label = t(b.act === "transform" && this.disguised ? "touch.back" : b.act === "cheese" && this.carrying ? "touch.drop" : b.act === "cheese" && this.lamp ? (this.lamp === "fuse" ? "touch.fuse" : "touch.lightOff") : b.label);
+      const label = t(b.act === "transform" && this.disguised ? "touch.back" : b.act === "cheese" && this.carrying ? "touch.drop" : b.act === "cheese" && this.lamp ? (this.lamp === "cage" ? "touch.cage" : this.lamp === "fuse" ? "touch.fuse" : "touch.lightOff") : b.label);
       if (b.act === "item") {
         const name = this.inHand ? t(this.inHand.label) : label;
         btn.setAttribute("aria-label", this.inHand ? t("item.hud", { item: name, n: this.inHand.left }) : name);
@@ -280,9 +286,9 @@ export class TouchInput implements InputSource {
 
   /**
    * The cheese button: how far a take is (0..1), `ready` when it does something, or put down what I carry. `lamp`: a
-   * light cord is in reach, and the button (the cat's own one) pulls that.
+   * light cord, or the cage, is in reach, and the button (the cat's own one) is for that.
    */
-  setCheese(carrying: boolean, progress: number, ready: boolean, lamp: "off" | "on" | "fuse" | null = null): void {
+  setCheese(carrying: boolean, progress: number, ready: boolean, lamp: AtHand = null): void {
     const b = this.buttons.get("cheese")!;
     b.style.setProperty("--progress", progress.toFixed(2));
     b.classList.toggle("disabled", !ready && !lamp);
@@ -291,8 +297,17 @@ export class TouchInput implements InputSource {
     if (carrying === this.carrying && lamp === this.lamp) return;
     this.carrying = carrying;
     this.lamp = lamp;
-    b.querySelector("use")!.setAttribute("href", `#i-${carrying ? "cheese-fill" : lamp ? "lamp" : "cheese"}`);
+    b.querySelector("use")!.setAttribute("href", `#i-${carrying ? "cheese-fill" : lamp === "cage" ? "rescue" : lamp ? "lamp" : "cheese"}`);
     this.relabel();
+  }
+
+  /** The button of a mouse in the cage: there once it may become a ghost, and how much of the hold is done. */
+  setToGhost(may: boolean, held: number): void {
+    const b = this.buttons.get("toGhost")!;
+    b.style.setProperty("--progress", held.toFixed(2));
+    if (may === this.mayGhost) return;
+    this.mayGhost = may;
+    b.hidden = !may || !this.playable || this.role !== "caged";
   }
 
   /** The item button: what it uses now, or null to hide it. `more`: a swipe has another one to choose. */
@@ -420,7 +435,7 @@ export class TouchInput implements InputSource {
     }
     s.up = held.has("up");
     s.down = held.has("down");
-    s.take = this.take || held.has("cheese");
+    s.take = this.take || held.has("cheese") || held.has("toGhost");
     s.use = this.use;
     s.item = this.item;
     s.echo = this.echo;

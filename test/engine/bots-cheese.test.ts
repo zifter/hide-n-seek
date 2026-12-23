@@ -66,7 +66,7 @@ describe("mouse bots and the cheese", () => {
   it("nearly at a hole it runs for it, with the cat right there; farther off it lets go", () => {
     const drops = (x: number, catX: number) => {
       const spot = FLAT.hidingSpots[0]!;
-      const b = new MouseBrain(FLAT, spot, "m1", { claim: () => undefined, takenBy: () => null, run: () => true, home: () => undefined, light: () => true }, rng(2));
+      const b = new MouseBrain(FLAT, spot, "m1", { claim: () => undefined, takenBy: () => null, run: () => true, home: () => undefined, light: () => true, rescue: { run: () => true, home: () => undefined }, leave: () => undefined }, rng(2));
       const body: Body = { pos: [x, 0, 8.4], vy: 0, onGround: true };
       const cat = { kind: "cat" as const, pos: [catX, 0, 8.4] as Vec3, yaw: -Math.PI / 2, track: 1 };
       return [0, 50, 100, 150, 200].some((now) => b.think(percept(now, body, Math.PI / 2, { carrying: true }, [cat]), body).drop);

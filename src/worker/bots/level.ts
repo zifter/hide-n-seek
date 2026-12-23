@@ -32,24 +32,27 @@ export function wayRound(map: MapDef): number {
 /** The level for a round with `mice` mice on this map. */
 export function levelFor(map: MapDef, mice: number, difficulty: Difficulty): BotLevel {
   const base = BOT_LEVEL[difficulty];
-  const { crowd, far } = BOT_ROOM;
+  const { cage, crowd, far } = BOT_ROOM;
   const way = Math.max(0, (wayRound(map) - far.from) / (far.full - far.from));
   const long = Math.min(1, way) * far.share[difficulty];
   const to = (value: number, factor: number) => value * (1 + (factor - 1) * long);
   const full = Math.max(0, Math.min(1, (mice / map.hidingSpots.length - crowd.from) / (crowd.full - crowd.from)));
   const slower = 1 + full * crowd.reaction;
+  const twice = map.cage ? Math.max(0, Math.min(1, (mice - cage.from) / (cage.full - cage.from))) : 0;
+  const surer = (factor: number) => 1 + (factor - 1) * twice;
   const chances = (chance: number) => chance + (1 - chance) * (1 - (1 - chance) ** ((far.notice - 1) * long));
   return {
     ...base,
-    reactionMs: to(base.reactionMs, far.reaction) * slower,
-    swingDelayMs: to(base.swingDelayMs, far.swingDelay) * slower,
-    aimErrorDeg: to(base.aimErrorDeg, far.aim),
+    reactionMs: to(base.reactionMs, far.reaction) * slower * surer(cage.reaction),
+    swingDelayMs: to(base.swingDelayMs, far.swingDelay) * slower * surer(cage.swingDelay),
+    aimErrorDeg: to(base.aimErrorDeg, far.aim) * surer(cage.aim),
     patienceMs: to(base.patienceMs, far.patience),
     searchSpeed: base.searchSpeed + (Math.max(base.searchSpeed, far.searchSpeed) - base.searchSpeed) * long,
     chaseSpeed: base.chaseSpeed + (Math.max(base.chaseSpeed, far.chaseSpeed) - base.chaseSpeed) * long,
     wobbleNotice: chances(base.wobbleNotice),
     tailNotice: chances(base.tailNotice),
-    lookMs: to(base.lookMs, far.look),
+    lookMs: to(base.lookMs, far.look) * surer(cage.look),
     cheeseCalmMs: base.cheeseCalmMs * (1 + (far.cheeseCalm - 1) * Math.min(far.cheeseMost, way)),
+    rescueCalmMs: base.rescueCalmMs * surer(cage.calm),
   };
 }

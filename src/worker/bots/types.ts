@@ -16,6 +16,8 @@ export interface Observation {
   track: number;
   /** A mouse with cheese over its head. */
   cheese?: boolean;
+  /** Just out of the cage: it blinks, and the net would not get it. */
+  safe?: boolean;
 }
 
 /** What a bot knows of the cheese: what a person in its place would see on the screen. */
@@ -77,6 +79,18 @@ export interface EchoPercept {
   wave: { at: number; pos: Vec3; reached: boolean } | null;
 }
 
+/** The cage (OpenSpec cage-rescue): where it stands everybody knows. */
+export interface CagePercept {
+  /** How many mice are in it. */
+  inside: number;
+  /** A door that creaks, since when. */
+  creak: number | null;
+  /** A mouse bot could open it where it stands. */
+  can: boolean;
+  /** Since when it does. */
+  opening: number | null;
+}
+
 export interface Percept {
   phase: Phase;
   /** Server time, ms. */
@@ -108,6 +122,10 @@ export interface Percept {
   finale?: boolean;
   /** During seeking, while the cat has its echo. */
   echo?: EchoPercept;
+  /** During seeking, in a round with the cage. */
+  cage?: CagePercept;
+  /** How long the round still goes on, ms. */
+  left?: number;
 }
 
 export interface Intent {
@@ -125,6 +143,8 @@ export interface Intent {
   drop?: boolean;
   /** Pull this light cord, or the lever of the fuse box. */
   pull?: string;
+  /** Open the cage (every tick until it is open). */
+  open?: boolean;
   /** Call the echo. */
   echo?: boolean;
   /** Put down a trap, throw a popper or shoot a net, that way. */

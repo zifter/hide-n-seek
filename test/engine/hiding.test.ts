@@ -1,5 +1,6 @@
 // The record of who hid where (OpenSpec hiding-places): what it keeps, and that nothing of it is told before the end.
 import { describe, expect, it } from "vitest";
+import { cageExits } from "../../src/shared/cage";
 import { ECONOMY, ROUND } from "../../src/shared/constants";
 import { propSources } from "../../src/shared/disguise";
 import type { Vec3 } from "../../src/shared/geom";
@@ -12,7 +13,7 @@ import { drain, join, sent, T0 } from "./helpers";
 const FAR: Vec3 = [7, 0, 8];
 const HOME: Vec3 = [2, 0, 4.5];
 
-function round(names = ["A", "B", "C"], opts: { hiding?: boolean; economy?: boolean } = {}) {
+function round(names = ["A", "B", "C"], opts: { hiding?: boolean; economy?: boolean; cage?: boolean } = {}) {
   let n = 0;
   const e = new RoomEngine(RoomEngine.create("ABCD", "ticket", T0, FLAT).state, FLAT, { botsEnabled: true, random: () => `tok${++n}`, ...opts });
   names.forEach((name, i) => join(e, `c${i}`, name, i, T0, i === 0 ? { ticket: "ticket" } : {}));
@@ -54,6 +55,29 @@ describe("the hiding places of a round", () => {
     expect(story!.partial).toBeUndefined();
     expect(of(story, mouse).places[0]!.pos).toEqual(HOME);
     expect(Math.abs(of(story, mouse).places[0]!.ms - e.state.seekingMs)).toBeLessThan(300);
+  });
+
+  it("go on for a mouse that a friend lets out of the cage; the cage itself is no hiding place", () => {
+    const { e, cat, mouse, other, go, end, now } = round(["A", "B", "C"], { cage: true });
+    go(20);
+    // Caught at home, over the house where nothing else is in reach.
+    cat.pos = [HOME[0] - 0.6, HOME[1], HOME[2]];
+    e.startSwing(cat, Math.PI / 2, now());
+    go(1);
+    expect(mouse.role).toBe("caged");
+    cat.pos = [...FAR];
+    const seat = [...mouse.pos];
+    go(10);
+    Object.assign(other, { pos: [...cageExits(e.map)[0]!.pos], groundY: 0 });
+    e.message(other.id, { t: "open" }, now());
+    go(5);
+    expect(mouse.role).toBe("hider");
+    mouse.pos = [9, 0, 1];
+    go(15);
+    const { places } = of(end(), mouse);
+    expect(places.map((p) => p.pos)).toContainEqual(HOME);
+    expect(places.map((p) => p.pos)).toContainEqual([9, 0, 1]);
+    expect(places.some((p) => Math.hypot(p.pos[0] - seat[0]!, p.pos[2] - seat[2]!) < 0.3 && p.pos[1] > 0.1)).toBe(false);
   });
 
   it("are the longest ones, the time in one place counts together, and a short stop is none", () => {

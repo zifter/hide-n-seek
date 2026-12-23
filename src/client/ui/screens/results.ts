@@ -48,7 +48,7 @@ const clock = (ms: number) => {
 
 export function statusText(e: ResultLine): string {
   const status = fateText(e);
-  return e.cheese > 0 ? `${status} · ${t("results.cheeseCount", { n: e.cheese })}` : status;
+  return [status, ...(e.cheese > 0 ? [t("results.cheeseCount", { n: e.cheese })] : []), ...(e.rescues ? [t("results.rescues", { n: e.rescues })] : [])].join(" · ");
 }
 
 function fateText(e: ResultLine): string {

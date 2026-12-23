@@ -3,13 +3,16 @@
 // moments in a round, and the lobby and results screens between rounds. Caught mice fly as ghosts.
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Matrix, Vector3 } from "@babylonjs/core/Maths/math.vector";
-import { BODY, CHEESE, ECONOMY, MOVE, NET, NET_GUN, PALETTE } from "../../shared/constants";
+import { BODY, CAGE, CHEESE, ECONOMY, MOVE, NET, NET_GUN, PALETTE } from "../../shared/constants";
 import { disguisedCollision, nearestSource, turnToward, type PropBody } from "../../shared/disguise";
 import type { Collision, Vec3 } from "../../shared/geom";
 import type { HidingStory } from "../../shared/hiding";
 import type { Light, LightsEvent, LightsView } from "../../shared/lights";
 import { lineOfSight } from "../../shared/los";
+import { cameraBoxes, mapWithCage, type CageEvent, type CageView } from "../../shared/cage";
+import { cageOn } from "../../shared/cage-switch";
 import { MAPS } from "../../shared/maps/active";
+import type { MapDef } from "../../shared/maps/types";
 import { bodyBlocked, ghostStart } from "../../shared/physics";
 import { finaleMs, inFinale } from "../../shared/finale";
 import { echoOn } from "../../shared/echo-switch";
@@ -53,6 +56,7 @@ import type { ItemEvent } from "../../shared/items";
 import { levelsAt } from "./background";
 import { CATCH_MOMENT, CATCH_MOMENT_MS, replayView, shotAt, ShotRecorder, type Shot } from "./catch-moment";
 import type { CheesePiece } from "../scene/cheese";
+import { CageSide } from "./cage";
 import { CheeseHands } from "./cheese";
 import { EchoSide } from "./echo";
 import { INTERP_DELAY_MS, swingDue, Track } from "./interp";
@@ -131,6 +135,10 @@ const GUN_AWAY_MS = 450;
 const GUN_SHOWN_MS = 1500;
 /** A tap opens the results only this long after the round's end: a last swing or jump does not. */
 const SKIP_AFTER_MS = 400;
+/** How far to the right of a mouse in the cage its camera looks from, m. */
+const CAGED_SIDE = 0.35;
+/** How often a mouse freed from the cage blinks, softly: well under three times a second. */
+const BLINK_HZ = 2;
 
 export class GameSession {
   readonly socket: RoomSocket;
@@ -163,6 +171,7 @@ export class GameSession {
   private readonly lamps: LampHands;
   private readonly pranks: PrankHands;
   private readonly echo: EchoSide;
+  private readonly cage: CageSide;
   /** When my last prank worked, for the ghost's nod. */
   private prankedAt = -Infinity;
   /** The line about the cords was said in this evening round. */
@@ -260,15 +269,16 @@ export class GameSession {
     readonly code: string,
     join: JoinInfo,
   ) {
-    this.sounds = new RoundSounds((name, at) => ctx.cue(name, at), ctx.world.map.boxes);
+    this.sounds = new RoundSounds((name, at) => ctx.cue(name, at), this.arena.boxes);
     this.tone = new RoomTone(() => ctx.speaker());
     this.music = new FinaleMusic(() => ctx.speaker());
     document.addEventListener("visibilitychange", this.onHidden);
     this.effects = createEffects(ctx.stage.scene);
-    this.hands = new CheeseHands(() => ctx.world.map.boxes, (m) => this.send(m));
-    this.lamps = new LampHands(() => ctx.world.map, (m) => this.send(m));
-    this.pranks = new PrankHands(() => ctx.world.map, (m) => this.send(m));
+    this.hands = new CheeseHands(() => this.arena.boxes, (m) => this.send(m));
+    this.lamps = new LampHands(() => this.arena, (m) => this.send(m));
+    this.pranks = new PrankHands(() => this.arena, (m) => this.send(m));
     this.echo = new EchoSide((m) => this.send(m));
+    this.cage = new CageSide(() => this.arena, (m) => this.send(m));
     this.marks = new Marks(this.labels);
     ctx.root.append(this.screen, this.labels, this.hud.el, this.moments.el, this.hidingBlock, this.hidingShop, this.conn, this.pauseRoot);
     this.socket = new RoomSocket(code, join, (m) => this.onMessage(m), (s) => this.onConn(s));
@@ -320,6 +330,16 @@ export class GameSession {
     return this.room?.phase === "hiding" || this.room?.phase === "seeking";
   }
 
+  /** The map on screen as the round has it: with the cage, once that is switched on. */
+  private get arena(): MapDef {
+    return mapWithCage(this.ctx.world.map, cageOn());
+  }
+
+  /** How many mice are in the cage. */
+  private inside(): number {
+    return this.room?.players.filter((p) => p.role === "caged").length ?? 0;
+  }
+
   private myView(): PlayerView | undefined {
     return this.room?.players.find((p) => p.id === this.me);
   }
@@ -339,6 +359,7 @@ export class GameSession {
       case "welcome": {
         this.me = m.you;
         this.hands.forget();
+        this.cage.forget();
         this.shots.clear();
         this.clock.sample(m.now);
         // A solo start sends the start position and the mask before the welcome: entering the round must
@@ -350,7 +371,7 @@ export class GameSession {
         if (this.moment) {
           this.clearWorld();
           // Still the same round for `applyRoom`, which does not enter it again: its light stays.
-          if (phaseInRound(m.room) && m.room.round === this.lastRound) this.ctx.world.evening.round(this.ctx.world.map, m.room.light);
+          if (phaseInRound(m.room) && m.room.round === this.lastRound) this.ctx.world.evening.round(this.arena, m.room.light);
         }
         // What is pranked now follows, if anything is.
         this.pranks.reset();
@@ -393,13 +414,16 @@ export class GameSession {
           this.fpNet?.hit();
         }
         this.catchEffects(m.ids, m.pos);
+        this.items.hide(m.ids);
         // A caught mouse leaves the living players' view at once; ghosts see it react.
-        if (this.myRole() !== "ghost") for (const id of m.ids) this.dropRemote(id);
-        else for (const id of m.ids) this.remotes.get(id)?.avatar.caught();
+        // One that goes into the cage is drawn there from the next snapshot on, for everybody.
+        for (const id of m.ids)
+          if (this.myRole() !== "ghost" || m.caged?.includes(id)) this.dropRemote(id);
+          else this.remotes.get(id)?.avatar.caught();
         // A restricted spectator gets no notice of a catch at all (spec game-ui).
         const spectator = this.myRole() === "spectator" || this.myRole() === "none";
         const other = m.ids.find((id) => id !== this.me);
-        if (!spectator) this.moments.caught(names, m.left, m.ids.includes(this.me), other ? displayName(this.room?.players.find((p) => p.id === other)) : null, m.cheese);
+        if (!spectator) this.moments.caught(names, m.left, m.ids.includes(this.me), other ? displayName(this.room?.players.find((p) => p.id === other)) : null, m.cheese, m.caged?.length ? (m.caged.includes(this.me) ? "me" : "other") : null);
         if (m.ids.includes(this.me)) {
           this.lastCatch = m.left === 0;
           this.startMoment();
@@ -457,6 +481,9 @@ export class GameSession {
         if (this.local) this.sounds.at("echoPass", this.local.body.pos);
         this.say(t(m.spot ? "notice.echoBlurred" : "notice.echoSeen"));
         return;
+      case "cage":
+        if (this.me && this.inRound()) this.cageNews(m.cage, m.event);
+        return;
       case "purse":
         this.purse = m.purse;
         this.items.setHave(m.purse.items);
@@ -481,6 +508,7 @@ export class GameSession {
         return;
       case "resync":
         this.hands.forget();
+        this.cage.restart();
         this.forceUpload = true;
         return;
       case "notice": {
@@ -515,6 +543,27 @@ export class GameSession {
     if (mine || (role !== "hider" && role !== "ghost")) return;
     if (e.kind === "taken") this.say(t("notice.pickup", { name }));
     if (e.kind === "dropped") this.say(t("notice.cheeseDropped"));
+  }
+
+  /** Somebody is at the cage, or it is open. */
+  private cageNews(view: CageView, event?: CageEvent): void {
+    const site = this.arena.cage;
+    const cut = this.cage.news(view, event, this.me);
+    if (!event || !site) return;
+    const at: Vec3 = [site.pos[0], site.pos[1] + 0.7, site.pos[2]];
+    if (cut) this.say(t("notice.cageStopped"));
+    if (event.kind === "in") this.sounds.at("cageShut", at);
+    if (event.kind !== "opened") return;
+    this.sounds.at("cageOpen", at);
+    const name = event.by === this.me ? t("lobby.you") : displayName(this.room?.players.find((p) => p.id === event.by));
+    const free = event.ids?.includes(this.me);
+    // The cat is not told who it was.
+    this.say(t(!event.by ? "notice.cageOpenedCat" : event.by === this.me ? "notice.cageOpenedYou" : "notice.cageOpened", { name, n: event.ids?.length ?? 0 }));
+    if (!free) return;
+    // Nobody watches the replay of a catch that is undone.
+    if (this.moment) this.endMoment();
+    this.ctx.cue("go");
+    this.moments.free();
   }
 
   private setPranks(objects: readonly PrankedObject[]): void {
@@ -617,7 +666,7 @@ export class GameSession {
   /** Draws the map of the round that begins; false if this page does not have it and must be reloaded. */
   private showMap(id: string, light: Light): boolean {
     if (this.ctx.showMap(id, light)) {
-      this.sounds.boxes = this.ctx.world.map.boxes;
+      this.sounds.boxes = this.arena.boxes;
       return true;
     }
     // Nothing more is sent or taken: a body moved on the old map's walls would be wrong.
@@ -645,7 +694,7 @@ export class GameSession {
     this.room = room;
     const role = this.myRole();
     // The ghost view waits for the caught player's replay (a final catch has none).
-    if (this.moment && role === "ghost" && phaseInRound(room)) return;
+    if (this.moment && (role === "ghost" || role === "caged") && phaseInRound(room)) return;
     const roleChanged = role !== this.lastRole;
     const phase = room.phase;
     if (phase === "hiding" || phase === "seeking") {
@@ -764,7 +813,7 @@ export class GameSession {
     if (!m.view) {
       this.ctx.stage.scene.animationsEnabled = true;
       this.effects.clear();
-      const v = (m.view = replayView(last.me.pos, last.others.find((o) => o.id === cat?.[0])?.pos ?? null, this.ctx.world.map.boxes));
+      const v = (m.view = replayView(last.me.pos, last.others.find((o) => o.id === cat?.[0])?.pos ?? null, this.arena.boxes));
       placeCamera(this.ctx.stage.camera, v.eye, v.yaw, v.pitch);
       this.marks.update([], this.ctx.stage.camera, 0, 0);
     }
@@ -898,7 +947,8 @@ export class GameSession {
     this.maskAsked = this.maskNext = this.maskError = null;
     void this.ctx.world.props.preload();
     void this.ctx.world.cheese.preload();
-    this.ctx.world.evening.round(this.ctx.world.map, this.room!.light);
+    if (cageOn()) void this.ctx.world.cage.preload();
+    this.ctx.world.evening.round(this.arena, this.room!.light);
     if (role !== "seeker" && role !== "hider") return;
     const first = firstReveal(this.code, this.room!.round);
     this.newcomer = first ? startRound(this.code, this.room!.round) : helped(this.code, this.room!.round);
@@ -908,8 +958,8 @@ export class GameSession {
 
   /** The local body for my role in this round. */
   private setLocalRole(role: Role): void {
-    const map = this.ctx.world.map;
-    const lr: LocalRole | null = role === "seeker" ? "cat" : role === "hider" ? "mouse" : role === "ghost" ? "ghost" : null;
+    const map = this.arena;
+    const lr: LocalRole | null = role === "seeker" ? "cat" : role === "hider" || role === "caged" ? "mouse" : role === "ghost" ? "ghost" : null;
     this.dropMyBody();
     if (role !== "hider") this.mask = null;
     this.ctx.input.reset();
@@ -995,6 +1045,8 @@ export class GameSession {
     this.lamps.reset();
     this.pranks.reset();
     this.echo.reset();
+    this.cage.reset();
+    this.ctx.world.cage.update(null, 0, null);
     this.ctx.world.echo.clear();
     this.prankedAt = -Infinity;
     this.ctx.world.pranks.clear();
@@ -1079,7 +1131,7 @@ export class GameSession {
     const raw = this.ctx.input.read();
     const input = blocked ? emptyInput() : raw;
     const now = this.clock.now();
-    const map = this.ctx.world.map;
+    const map = this.arena;
     // Touch: pause stays reachable in every round state; the gameplay controls only while the view
     // is playable (not the cat's blackout, not a phone held upright behind the rotate hint).
     const portrait = this.ctx.touch && innerHeight > innerWidth;
@@ -1103,7 +1155,7 @@ export class GameSession {
       const pos = local.body.pos;
       if (role === "hider") {
         const was = local.frozen;
-        local.frozen = this.items.holds(this.me, pos, now, slot === null ? this.ctx.world.map.boxes : null);
+        local.frozen = this.items.holds(this.me, pos, now, slot === null ? this.arena.boxes : null);
         // The server has to see the step onto the trap.
         if (local.frozen && !was) this.forceUpload = true;
       }
@@ -1125,11 +1177,16 @@ export class GameSession {
           this.forceUpload = true;
           this.upload(local, now);
         });
-      this.hands.update({ held: input.take, able: role === "hider" && room.phase === "seeking" && !this.mask?.prop && !this.maskAsked, pos, onGround: local.body.onGround, speed: local.speed, now }, this.me, () => {
+      const mouse = role === "hider" && room.phase === "seeking";
+      const upload = () => {
         // The server judges by where it last saw me.
         this.forceUpload = true;
         this.upload(local, now);
-      });
+      };
+      local.caged = role === "caged";
+      if (local.caged) this.cage.wait(input.take, now);
+      else this.cage.update({ held: input.take, free: mouse, masked: !!this.mask?.prop || !!this.maskAsked, carrying: this.hands.carrying(this.me), stuck: local.frozen, pos, onGround: local.body.onGround, speed: local.speed, inside: this.inside(), now }, upload);
+      this.hands.update({ held: input.take && !this.cage.takes, able: role === "hider" && room.phase === "seeking" && !this.mask?.prop && !this.maskAsked, pos, onGround: local.body.onGround, speed: local.speed, now }, this.me, upload);
       local.carrying = role === "hider" && this.hands.loaded(this.me, now);
       local.finale = room.phase === "seeking" && inFinale(room.finaleAt, now);
       const prop = this.mask?.prop ?? null;
@@ -1139,7 +1196,7 @@ export class GameSession {
       }
       local.update(dt, input, slot === null ? map : this.disguisedMap(slot, prop ? this.turner.turn : 0));
       this.hands.look(local.body.pos);
-      const free = role === "hider" && !this.mask?.prop && !this.maskAsked && !this.hands.near && this.hands.progress(now) === null && !this.hands.carrying(this.me);
+      const free = role === "hider" && !this.mask?.prop && !this.maskAsked && !this.hands.near && !this.cage.takes && this.hands.progress(now) === null && !this.hands.carrying(this.me);
       // From where this frame's step ended: that is the place the server is told.
       const pulled = this.lamps.update({ pressed: input.use, as: room.phase !== "seeking" ? null : role === "seeker" ? "cat" : free ? "mouse" : null, pos: local.body.pos, now }, () => {
         this.forceUpload = true;
@@ -1161,11 +1218,15 @@ export class GameSession {
       const p = local.drawPos();
       this.myAvatar?.setCarrying(this.hands.carrying(this.me));
       this.myAvatar?.setPose(p, local.yaw, local.speed, !local.body.onGround);
-      this.rig.update(stage.camera, local.role, { feet: p, yaw: local.yaw, pitch: local.pitch + this.nod(), stepped: local.stepped, landed: local.landed }, map.boxes, dt, reducedMotion());
+      // In the cage the pole in its middle would be right behind me: the view goes past it.
+      const side = local.caged ? CAGED_SIDE : 0;
+      const feet: Vec3 = [p[0] + Math.cos(local.yaw) * side, p[1], p[2] - Math.sin(local.yaw) * side];
+      this.rig.update(stage.camera, local.role, { feet, yaw: local.yaw, pitch: local.pitch + this.nod(), stepped: local.stepped, landed: local.landed }, local.caged ? map.boxes : cameraBoxes(map), dt, reducedMotion());
       this.myAvatar?.setVisible(this.rig.showsBody);
       // The server has to see every landing: the next jump may start before the next regular upload.
       if (local.landed !== null) this.forceUpload = true;
       this.myDisguise?.update({ prop: prop && { ...prop, turn: this.turner.turn }, pos: p, air: !local.body.onGround, now, visible: true, tooNear: !this.rig.showsObject, outline: 0 });
+      if (role === "hider" && !prop) this.blink(this.me, this.myAvatar, now);
       this.listen();
       if (local.role !== "ghost") this.sounds.body(this.me, local.disguised ? "object" : local.role, p, local.speed, !local.body.onGround, true);
       this.upload(local, now);
@@ -1177,7 +1238,7 @@ export class GameSession {
       this.listen();
     }
     const ghostView = this.myRole() === "ghost";
-    const hiderView = this.myRole() === "hider";
+    const hiderView = this.myRole() === "hider" || this.myRole() === "caged";
     const eye = stage.camera.position;
     const shown = now - INTERP_DELAY_MS;
     for (const [id, r] of this.remotes) {
@@ -1203,6 +1264,7 @@ export class GameSession {
         if (room.players.find((p) => p.id === id)?.role !== "ghost") this.sounds.body(id, pose.prop ? "object" : r.kind, pose.pos, pose.speed, pose.air);
       } else this.sounds.forget(id);
       r.disguise?.update({ prop: pose?.prop ?? null, pos: pose?.pos ?? [0, 0, 0], air: pose?.air ?? false, now, visible, outline: ghostView || hiderView ? OUTLINE : 0 });
+      if (!pose?.prop) this.blink(id, r.avatar, now);
       // Mice know a disguised friend by name, but not through walls.
       const friend = hiderView && visible && !!pose?.prop && lineOfSight([eye.x, eye.y, eye.z], [pose.pos[0], pose.pos[1] + 0.3, pose.pos[2]], map.boxes);
       this.placeLabel(id, r, pose && visible && (ghostView || friend) ? pose.pos : null);
@@ -1227,10 +1289,22 @@ export class GameSession {
     this.ctx.world.pranks.frame(now, reducedMotion());
     this.ctx.world.echo.frame(now, reducedMotion());
     this.drawItems(shown, now);
+    this.drawCage(now);
     if (room.light === "evening") this.ctx.world.evening.frame({ serverNow: now, role: this.myRole(), eye: [eye.x, eye.y, eye.z], cat: this.catPose(shown, now) });
     if (local && this.poseKnown && this.myRole() === "hider" && room.phase === "seeking") this.shoot(local, shown, now, cheese);
     this.sounds.countdown(room.phase, this.myRole(), room.deadline ? this.clock.secondsTo(room.deadline) : 0);
     this.drawHud(room, this.myRole(), now);
+  }
+
+  private drawCage(now: number): void {
+    const site = this.arena.cage ?? null;
+    this.ctx.world.cage.update(site, this.cage.progress(now) ?? 0, this.cage.opened(now));
+    if (site && this.cage.creaks(now)) this.sounds.at("creak", [site.pos[0], site.pos[1] + 0.7, site.pos[2]]);
+  }
+
+  /** A mouse freed a moment ago blinks: the net does not get it. */
+  private blink(id: string, avatar: Avatar | null, now: number): void {
+    if (this.cage.isSafe(id, now)) avatar?.setShape(1, reducedMotion() ? 0.6 : 0.65 + 0.3 * Math.sin((now / 1000) * 2 * Math.PI * BLINK_HZ));
   }
 
   /** A ghost sees through its own eyes: its prank is a short nod of the view. */
@@ -1260,8 +1334,11 @@ export class GameSession {
       this.ctx.touchControls?.setMask(mask.disguised, 1 - g.ring, g.ready, g.left);
     }
     const hands = this.handsHud(now, tnow);
-    const lamp = !this.lamps.near ? null : role === "seeker" ? "on" : role === "hider" ? (this.lamps.near === this.ctx.world.map.fuseBox ? "fuse" : "off") : null;
-    this.ctx.touchControls?.setCheese(hands?.carrying ?? false, hands?.progress ?? 0, !!hands && (hands.carrying || hands.near), lamp);
+    const lamp = !this.lamps.near ? null : role === "seeker" ? "on" : role === "hider" ? (this.lamps.near === this.arena.fuseBox ? "fuse" : "off") : null;
+    const cage = cageOn() && !replay && (role === "seeker" || role === "hider" || role === "caged") && room.phase === "seeking" ? this.cage.hud(now, this.inside(), role === "caged") : null;
+    this.ctx.touchControls?.setToGhost(role === "caged" && cage?.ghostIn === 0, cage?.ghostHold ?? 0);
+    const atDoor = role === "hider" && !!cage && (cage.mine || (cage.near && !cage.no));
+    this.ctx.touchControls?.setCheese(hands?.carrying ?? false, atDoor ? (cage.mine ? (cage.progress ?? 0) : 0) : (hands?.progress ?? 0), !!hands && (hands.carrying || hands.near), atDoor ? "cage" : lamp);
     const prank = role === "ghost" && pranksOn() ? this.pranks.hud(now) : null;
     if (prank) this.ctx.touchControls?.setPrank(prankGauge(prank));
     const echo = role === "seeker" && echoOn() ? this.echo.hud(now) : null;
@@ -1295,6 +1372,7 @@ export class GameSession {
         lamp,
         prank,
         echo,
+        cage: cage && { ...cage, by: cage.by && displayName(room.players.find((p) => p.id === cage.by)) },
         items: kinds.map((kind) => ({ kind, left: this.items.have[kind]!, selected: kind === inHand, wait: kind === "netgun" ? this.items.loading(now) : 0 })),
         aim: this.aim(now),
         heldMs: heldUntil && heldUntil - now,
@@ -1323,7 +1401,7 @@ export class GameSession {
     // The server judges by where it last saw me.
     this.forceUpload = true;
     this.upload(local, now);
-    this.maskAsked = { at: now, slot: on ? (nearestSource(this.ctx.world.map, local.body.pos)?.placement.slot ?? null) : null };
+    this.maskAsked = { at: now, slot: on ? (nearestSource(this.arena, local.body.pos)?.placement.slot ?? null) : null };
     this.send({ t: "mask", on });
   }
 
@@ -1337,12 +1415,12 @@ export class GameSession {
   }
 
   private disguisedMap(slot: string, turn = 0): Collision {
-    return disguisedCollision(this.ctx.world.map, { slot, turn }, this.others());
+    return disguisedCollision(this.arena, { slot, turn }, this.others());
   }
 
   /** What a disguise at `pos` would give. */
   private nearby(pos: Vec3): MaskHud["next"] {
-    const s = nearestSource(this.ctx.world.map, pos);
+    const s = nearestSource(this.arena, pos);
     if (!s) return "nothingNear";
     return bodyBlocked(this.disguisedMap(s.placement.slot).boxes, pos, BODY.mouse) ? "noRoom" : s.kind;
   }
@@ -1375,7 +1453,7 @@ export class GameSession {
     this.ctx.world.cheese.update(items, performance.now());
     const { engine, camera } = this.ctx.stage;
     const scale = engine.getHardwareScalingLevel();
-    this.marks.update(this.myRole() === "seeker" ? [...this.trapMarks(shown, this.clock.now()), ...this.echoMarks(this.clock.now())] : this.cheeseMarks(), camera, engine.getRenderWidth() * scale, engine.getRenderHeight() * scale, this.ctx.touch);
+    this.marks.update(this.myRole() === "seeker" ? [...this.trapMarks(shown, this.clock.now()), ...this.echoMarks(this.clock.now()), ...this.cageMarks()] : [...this.cheeseMarks(), ...this.cageMarks()], camera, engine.getRenderWidth() * scale, engine.getRenderHeight() * scale, this.ctx.touch);
     return items;
   }
 
@@ -1386,10 +1464,21 @@ export class GameSession {
     if (!view || !local || this.myRole() !== "hider") return [];
     const at = local.body.pos;
     const far = (p: Vec3) => Math.hypot(p[0] - at[0], p[1] - at[1], p[2] - at[2]);
-    if (this.hands.carrying(this.me)) return this.ctx.world.map.mouseHoles.map((o) => ({ id: o.id, kind: "hole", at: [o.pos[0], o.pos[1] + 0.35, o.pos[2]], distance: far(o.pos), keep: true }));
+    if (this.hands.carrying(this.me)) return this.arena.mouseHoles.map((o) => ({ id: o.id, kind: "hole", at: [o.pos[0], o.pos[1] + 0.35, o.pos[2]], distance: far(o.pos), keep: true }));
     // The one my paws reach has the prompt instead. The nearest one shows which way to go also out of view.
     const free = view.pieces.filter((p) => p.by === undefined).sort((a, b) => far(a.pos) - far(b.pos));
     return free.filter((p) => p.id !== this.hands.near?.id).map((p, i) => ({ id: p.id, kind: "cheese", at: [p.pos[0], p.pos[1] + 0.3, p.pos[2]], distance: far(p.pos), keep: i === 0 }));
+  }
+
+  /** Where the cage is: to a free mouse while a friend is in it, to the cat while the door creaks. */
+  private cageMarks(): Mark[] {
+    const site = this.arena.cage;
+    const at = this.local?.body.pos;
+    const role = this.myRole();
+    if (!site || !at || this.room?.phase !== "seeking") return [];
+    if (role === "seeker" ? this.cage.progress(this.clock.now()) === null : role !== "hider" || !this.inside() || this.cage.takes) return [];
+    const [x, y, z] = site.pos;
+    return [{ id: "cage", kind: "cage", at: [x, y + CAGE.height + 0.15, z], distance: Math.hypot(x - at[0], y - at[1], z - at[2]), keep: true }];
   }
 
   /** The traps and poppers for this frame, and the mice a popper shows me through the walls. */
@@ -1415,7 +1504,7 @@ export class GameSession {
       const pose = track && !track.stale(now) ? track.at(shown) : null;
       return pose ? [{ id, pos: pose.pos, yaw: pose.yaw, left: until - now }] : [];
     });
-    view.update(this.ctx.world.map, nets, under, now, this.myRole() === "hider" ? 0 : INTERP_DELAY_MS);
+    view.update(this.arena, nets, under, now, this.myRole() === "hider" ? 0 : INTERP_DELAY_MS);
     const late = this.room?.light === "evening";
     // The last net has left the gun: it stays in the paw until the kick is over.
     const ago = now - this.items.shotAt;
@@ -1436,7 +1525,7 @@ export class GameSession {
     if (!local || this.myRole() !== "seeker" || this.room?.phase !== "seeking" || this.items.selected !== "netgun") return null;
     if (this.items.loading(now)) return "loading";
     const [x, y, z] = local.body.pos;
-    const { ms } = netWay(this.ctx.world.map, [x, y + CAT_EYE, z], local.yaw, -local.pitch);
+    const { ms } = netWay(this.arena, [x, y + CAT_EYE, z], local.yaw, -local.pitch);
     return ms >= (NET_GUN.range / NET_GUN.speed) * 1000 - 5 ? "far" : "ready";
   }
 
@@ -1474,7 +1563,7 @@ export class GameSession {
     if (t - this.toneAt < TONE_MS) return;
     this.toneAt = t;
     const { ear } = this.sounds;
-    this.tone.update(ear && this.inRound() ? levelsAt(this.ctx.world.map, ear.pos) : {});
+    this.tone.update(ear && this.inRound() ? levelsAt(this.arena, ear.pos) : {});
     const { room } = this;
     const now = this.clock.now();
     // Without a connection nobody says that the round is over: the music ends with its time, or with a page that is out for good.
@@ -1484,11 +1573,12 @@ export class GameSession {
     this.music.update(k !== null && k < 1 ? k : null);
   }
 
-  /** No frames are drawn out of sight, so nothing would turn it down there. */
+  /** No frames are drawn out of sight, so nothing would turn the sound down there or let go of the cage. */
   private readonly onHidden = (): void => {
     if (!document.hidden) return;
     this.tone.stop();
     this.music.stop();
+    this.cage.letGo();
   };
 
   /** Ghosts see every player's name above the avatar, through walls (spec ghost-spectators). */
@@ -1527,7 +1617,7 @@ export class GameSession {
   /** Sends my movement state when it changed, at most 10 times a second (spec realtime-sync). */
   private upload(local: LocalPlayer, now: number): void {
     const role = this.myRole();
-    if (role !== "seeker" && role !== "hider" && role !== "ghost") return;
+    if (role !== "seeker" && role !== "hider" && role !== "caged" && role !== "ghost") return;
     const pos = local.body.pos;
     const last = this.lastSent;
     const turn = this.mask?.prop ? this.turner.turn : null;

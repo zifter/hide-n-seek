@@ -137,11 +137,12 @@ export class Hud {
     }
     this.show(this.mice, v.mice !== null);
     if (v.mice) {
-      const key = `${v.mice.left}/${v.mice.total}`;
+      const { left, caged, total } = v.mice;
+      const key = `${left}/${total}${caged ? ` ${caged}` : ""}`;
       if (key !== this.miceKey) {
         this.miceKey = key;
-        this.miceDots.replaceChildren(...Array.from({ length: v.mice.total }, (_, i) => h("i", { class: `pip-mouse${i < v.mice!.left ? "" : " out"}` })));
-        this.mice.setAttribute("aria-label", `${t("hud.miceLabel")}: ${key}`);
+        this.miceDots.replaceChildren(...Array.from({ length: total }, (_, i) => h("i", { class: `pip-mouse${i < left ? "" : i < left + caged ? " caged" : " out"}` })));
+        this.mice.setAttribute("aria-label", `${t("hud.miceLabel")}: ${left}/${total}${caged ? `, ${t("hud.caged", { n: caged })}` : ""}`);
         this.onWrite();
       }
     }

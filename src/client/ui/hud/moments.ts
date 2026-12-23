@@ -9,7 +9,7 @@ import { h } from "../dom";
 import { icon } from "../icons";
 import { play } from "../motion";
 
-export const MOMENT_MS = { reveal: 1600, firstReveal: 5000, banner: 1200, catchLine: 2000, finale: 2000, hitMark: 360 } as const;
+export const MOMENT_MS = { reveal: 1600, firstReveal: 5000, banner: 1200, free: 1600, catchLine: 2000, finale: 2000, hitMark: 360 } as const;
 
 export class Moments {
   readonly el = h("div", { class: "moments" });
@@ -70,14 +70,20 @@ export class Moments {
     this.show(h("div", { class: `moment banner${below}`, "data-moment": "finale" }, h("div", { class: "plate banner-text", text: t("moment.finale", { s: seconds }) })), MOMENT_MS.finale, "plateIn");
   }
 
+  /** A friend has opened the cage I was in. */
+  free(): void {
+    this.clear();
+    this.show(h("div", { class: "moment banner", "data-moment": "free" }, h("div", { class: "plate banner-text", text: t("moment.free") })), MOMENT_MS.free, "plateIn");
+  }
+
   /**
    * A catch: who went into the net and how many are left. The caught player reads "you", and the
-   * name of the `other` one if two went in together.
+   * name of the `other` one if two went in together. `caged`: I, or somebody else, went into the cage.
    */
-  caught(names: string[], left: number, me = false, other: string | null = null, cheese = false): void {
+  caught(names: string[], left: number, me = false, other: string | null = null, cheese = false, caged: "me" | "other" | null = null): void {
     const who = me ? (names.length === 2 && other ? t("catch.youAnd", { name: other }) : t("notice.caughtYou")) : names.length === 1 ? t("catch.one", { name: names[0]! }) : names.length === 2 ? t("catch.two", { a: names[0]!, b: names[1]! }) : t("catch.many", { n: names.length });
     const title = cheese ? `${who} ${t("catch.withCheese")}` : who;
-    const line = h("div", { class: "plate catch-line" }, icon("net"), h("div", {}, h("div", { class: "catch-title", text: title }), h("div", { class: "caption", text: t("catch.left", { n: left }) })));
+    const line = h("div", { class: "plate catch-line" }, icon("net"), h("div", {}, h("div", { class: "catch-title", text: title }), h("div", { class: "caption", text: caged === "me" ? t("catch.cagedYou") : caged ? `${t("catch.caged")} · ${t("catch.left", { n: left })}` : t("catch.left", { n: left }) })));
     const below = this.el.querySelector('[data-moment="finale"]') ? " below" : "";
     this.show(h("div", { class: `moment-catch${below}`, "data-moment": "catch" }, line), MOMENT_MS.catchLine, "plateIn");
   }

@@ -1,7 +1,8 @@
 // Bot brains (spec bot-players, rebuild-on-babylon D8). They decide from the anonymous percept only:
 // this module must not import the room engine, the room or the perception code (a test checks).
 // Movement follows the map's waypoint links with the same steering the map test walks.
-import { BODY, BOT_ECHO, BOT_FINALE, BOT_GUN, BOT_ITEMS, BOT_LEVEL, BOT_TUNING, BOT_VIEW_HALF_DEG, BOT_VIEW_HALF_V_DEG, ECHO, ECONOMY, FINALE, LIGHTS, MOVE, NET, NET_GUN } from "../../shared/constants";
+import { BODY, BOT_CAGE, BOT_ECHO, BOT_FINALE, BOT_GUN, BOT_ITEMS, BOT_LEVEL, BOT_TUNING, BOT_VIEW_HALF_DEG, BOT_VIEW_HALF_V_DEG, CAGE, ECHO, ECONOMY, FINALE, LIGHTS, MOVE, NET, NET_GUN } from "../../shared/constants";
+import { cageExits } from "../../shared/cage";
 import { reachable } from "../../shared/cheese";
 import { yawTo, type Box, type Vec3 } from "../../shared/geom";
 import type { BodyTag, HidingSpot, LightSwitch, MapDef } from "../../shared/maps/types";
@@ -13,7 +14,7 @@ import type { FlyingNet } from "../../shared/net-gun";
 import { swingCatches, swingCatchesBox } from "../../shared/net-check";
 import type { Body } from "../../shared/physics";
 import { busyPlaces } from "./busy";
-import type { BotLevel, CheesePercept, EchoPercept, Intent, ItemsPercept, Percept } from "./types";
+import type { BotLevel, CagePercept, CheesePercept, EchoPercept, Intent, ItemsPercept, Percept } from "./types";
 
 /** A small seeded random source (bots draw only from seeds of the room, round and bot). */
 export function rng(seed: number): () => number {
@@ -208,6 +209,7 @@ interface Target {
   pos: Vec3;
   track: number;
   box?: Box;
+  safe?: boolean;
 }
 
 /** What the cat knows about an object while it stays in view. */
@@ -308,6 +310,10 @@ export class SeekerBrain implements Brain {
   private fuseHeard = false;
   /** The last time it saw the lamps go down. */
   private dimmed = -1;
+  /** The last time it heard the door of the cage. */
+  private creaked = -Infinity;
+  /** How much nearer places by the cage are to it now; 1 while it is empty. */
+  private keeps = 1;
   private readonly sway: number;
 
   constructor(
@@ -349,6 +355,13 @@ export class SeekerBrain implements Brain {
     if (knock && !(this.knock && p.now < this.knock.from + KNOCK_MS && flat(this.knock.pos, knock.pos) < BOT_TUNING.heardWithin)) this.knock = { pos: knock.pos, from: p.now + lvl.reactionMs, went: false };
     if (p.items) this.watchItems(p, p.items, body.pos, lvl.reactionMs);
     if (p.echo) this.watchEcho(p, p.echo, body.pos);
+    this.keeps = p.cage?.inside ? BOT_CAGE[p.difficulty].keeps : 1;
+    const door = this.map.cage && p.cage?.creak;
+    if (door && door !== this.creaked) {
+      this.creaked = door;
+      // A mouse it is after is worth more. It goes there once, looks around near it and searches on.
+      if (!this.chase && this.random() < BOT_CAGE[p.difficulty].listen) this.knock = { pos: this.map.cage!.pos, from: p.now + lvl.reactionMs, went: false, echo: true };
+    }
     const suspect = this.watchObjects(p, body.pos);
     if (this.swung) {
       const t = p.now - this.swung.at;
@@ -559,7 +572,7 @@ export class SeekerBrain implements Brain {
     const yaw = turnToward(p.self.yaw, want, 0.35);
     const catchable = d < NET.reach && (box ? swingCatchesBox(body.pos, want, box, this.map.boxes, false) : swingCatches(body.pos, want, mouse, this.map.boxes, false));
     const standOff = box ? BOT_TUNING.objectStandOff : BOT_TUNING.standOff;
-    if (catchable && d <= Math.max(lvl.swingRange, standOff + 0.05)) c.inReachSince ??= now;
+    if (catchable && !target.safe && d <= Math.max(lvl.swingRange, standOff + 0.05)) c.inReachSince ??= now;
     else c.inReachSince = null;
     c.barredSince = !catchable && d < NET.reach ? (c.barredSince ?? now) : null;
     if (c.inReachSince !== null && now - c.inReachSince >= lvl.swingDelayMs && Math.abs(angleDiff(want, yaw)) < 0.45) {
@@ -828,7 +841,7 @@ export class SeekerBrain implements Brain {
     // Nearest first, the same room before the others, with some randomness so two rounds differ.
     const told = (s: HidingSpot) => this.tips.some((t) => now >= t.from && apart(t.pos, s.pos) < BOT_TUNING.heardWithin);
     const shown = this.tips.length ? this.map.hidingSpots.filter(told) : [];
-    const scored = (shown.length ? shown : pool).map((s) => ({ s, d: (apart(s.pos, around) + (s.room === room ? 0 : 5)) * (0.6 + this.random() * 0.8) }));
+    const scored = (shown.length ? shown : pool).map((s) => ({ s, d: (apart(s.pos, around) + (s.room === room ? 0 : 5)) * (0.6 + this.random() * 0.8) * (this.keeps < 1 && apart(s.pos, this.map.cage!.pos) < BOT_TUNING.cageGuarded ? this.keeps : 1) }));
     scored.sort((a, b) => a.d - b.d);
     const next = scored[0]?.s ?? null;
     if (shown.length) this.tips = this.tips.filter((t) => apart(t.pos, next!.pos) >= BOT_TUNING.heardWithin);
@@ -849,12 +862,32 @@ export interface SpotClaims {
   /** One mouse bot at a time goes for cheese, `rest` ms after the last one: true when it may, and `home` when it is done. */
   run(bot: string, now: number, rest: number): boolean;
   home(bot: string, now: number): void;
+  /** The same for the way to the cage. */
+  rescue: { run(bot: string, now: number, rest: number): boolean; home(bot: string, now: number): void };
+  /** It is in the cage: its spot is free. */
+  leave(bot: string): void;
   /** Whether a mouse bot may go for a light cord now, or (`pulls`) pull one: not soon after another one did. */
   light(now: number, pulls?: boolean): boolean;
 }
 
 /** A piece it could not get by then is left, ms after setting out. */
 const ERRAND_MS = 25_000;
+const doors = new WeakMap<MapDef, { pos: Vec3; near: string; last: number }[]>();
+
+/** The places beside the cage, each with the waypoint a mouse walks to it from, and how far that is. */
+function doorsOf(map: MapDef): readonly { pos: Vec3; near: string; last: number }[] {
+  let list = doors.get(map);
+  if (!list)
+    doors.set(
+      map,
+      (list = cageExits(map).flatMap(({ pos }) => {
+        const w = reachableWaypoint(map, pos, "mouse");
+        return w && clearWalk(map, "mouse", w.pos, pos) ? [{ pos, near: w.id, last: flat(w.pos, pos) }] : [];
+      })),
+    );
+  return list;
+}
+
 /** A cord it did not get to by then is left, ms. */
 const LAMP_MS = 10_000;
 /** How long a mouse on its way for cheese steers clear of where it last saw the cat, ms. */
@@ -874,6 +907,7 @@ const CLOSING_MS = 400;
  * object nearby while no cat is close; then it lets the cat come much closer before it runs.
  * When it has not seen the cat for its calm time it fetches a piece of cheese, one bot at a time,
  * carries it to a mouse hole without a jump, and hides again. With the cat near it lets go and runs.
+ * When friends sit in the cage and it has not seen the cat for a while, it goes to let them out, one bot at a time.
  * In an evening round it sometimes puts the light out: before a cheese run, when the cat comes into its
  * room, or when it runs past a cord (spec lights-out). The fuse box is one more cord to it, once.
  */
@@ -898,6 +932,9 @@ export class MouseBrain implements Brain {
   /** When it last saw the cat (or the search began), and how much longer than others it waits. */
   private calmFrom: number | null = null;
   private patience: number;
+  /** The place beside the cage it goes to, to let a friend out, and how often it did not get there. */
+  private rescue: { pos: Vec3; way: PathFollower; since: number } | null = null;
+  private rescueFails = 0;
   /** The cord it goes to, and whether it has thought of one for this cheese run. */
   private lamp: { cord: LightSwitch; way: PathFollower; since: number } | null = null;
   private litOnce = false;
@@ -946,7 +983,7 @@ export class MouseBrain implements Brain {
     if (p.items) this.watchTraps(p.items, body.pos);
     const aside = p.items?.nets && this.stepAside(p, p.items.nets, body);
     if (aside) return aside;
-    const scared = !!cat && !this.nearlyHome(p, body, cat.pos) && (this.threatened(p, body, cat.pos, cat.yaw) || this.caughtOut(p, body, cat.pos, cat.yaw));
+    const scared = !!cat && !this.nearlyHome(p, body, cat.pos) && !this.nearlyOpen(p, body, cat.pos) && (this.threatened(p, body, cat.pos, cat.yaw) || this.caughtOut(p, body, cat.pos, cat.yaw));
     if (scared && p.now - this.fledAt > RETHINK_MS) this.flee(p, body, cat!.pos, work);
     else if (p.echo?.wave) this.hearEcho(p, p.echo.wave, body, work);
     // It needs its paws to run.
@@ -956,6 +993,10 @@ export class MouseBrain implements Brain {
     if (!cat) this.catWas = [];
     const lamp = p.lights && this.toLamp(p, p.lights, body, work, cat?.pos ?? null);
     if (lamp) return lamp;
+    if (p.cage && !this.fleeing) {
+      const going = this.toRescue(p, p.cage, body, work);
+      if (going) return going;
+    }
     if (p.cheese && p.phase === "seeking" && !this.fleeing) {
       const going = this.fetch(p, p.cheese, body, work);
       if (going) return going;
@@ -1005,7 +1046,7 @@ export class MouseBrain implements Brain {
 
   /** On its way with or for cheese it does not wait for the cat to come at it: looking its way is enough. */
   private caughtOut(p: Percept, body: Body, cat: Vec3, catYaw: number): boolean {
-    if (!this.errand && !this.lamp && !p.cheese?.carrying) return false;
+    if (!this.errand && !this.lamp && !this.rescue && !p.cheese?.carrying) return false;
     const d = flat(cat, body.pos);
     if (d > levelOf(p).fleeDistance + BOT_TUNING.errandCare) return false;
     return d <= BOT_TUNING.tooClose || Math.abs(angleDiff(catYaw, yawTo(cat[0], cat[2], body.pos[0], body.pos[2]))) <= 1;
@@ -1014,6 +1055,79 @@ export class MouseBrain implements Brain {
   /** Nearly there with a piece: whatever the cat does, it makes a run for the hole. */
   private nearlyHome(p: Percept, body: Body, cat: Vec3): boolean {
     return !!p.cheese?.carrying && this.map.mouseHoles.some((h) => apart(h.pos, body.pos) < flat(cat, body.pos) * 0.5);
+  }
+
+  /** The door is about to open: it holds on if that is quicker than the cat. */
+  private nearlyOpen(p: Percept, body: Body, cat: Vec3, seenAt = p.now): boolean {
+    const since = p.cage?.opening;
+    if (since == null) return false;
+    const cats = Math.max(0, flat(cat, body.pos) - NET.reach) / MOVE.catSpeed + NET.windUpMs / 1000;
+    // Out of sight it may have come nearer since.
+    return (since + CAGE.openMs - seenAt) / 1000 < cats;
+  }
+
+  /** The way to the cage and the opening of it: what to do now, or null to leave it at that. */
+  private toRescue(p: Percept, c: CagePercept, body: Body, work: Work): Intent | null {
+    const yaw = p.self.yaw;
+    const site = this.map.cage;
+    const calmMs = levelOf(p).rescueCalmMs;
+    const { wayMost } = BOT_CAGE[p.difficulty];
+    if (!site) return null;
+    if (this.rescue) {
+      const r = this.rescue;
+      if (!c.inside || r.way.stuck || p.now - r.since > ERRAND_MS || (this.guarded(p.now, site.pos) && !this.nearlyOpen(p, body, this.catAt!.pos, this.catAt!.at))) {
+        if (r.way.stuck) this.rescueFails++;
+        this.stopRescue(p.now);
+        return null;
+      }
+      if (c.can && (c.opening !== null || flat(body.pos, r.pos) < 0.15)) return { ...STILL, yaw: turnToward(yaw, yawTo(body.pos[0], body.pos[2], site.pos[0], site.pos[2]), 0.2), open: true };
+      if (r.way.done) {
+        // It stands there and cannot open it.
+        this.rescueFails++;
+        this.stopRescue(p.now);
+        return null;
+      }
+      const input = r.way.next(body, p.now);
+      return { ...input, yaw: Math.hypot(input.vx, input.vz) > 0.1 ? Math.atan2(input.vx, input.vz) : yaw, swing: false };
+    }
+    if (!c.inside || this.path || this.errand || this.lamp || p.cheese?.carrying || this.rescueFails > 2 || this.guarded(p.now, site.pos)) return null;
+    // The more of them wait, the sooner it dares, and also when nobody else is left to do it.
+    const need = (p.miceLeft === 1 ? 0.6 : 1) * (c.inside > 1 ? 0.8 : 1);
+    if (this.calmFrom === null || p.now - this.calmFrom < (calmMs + this.patience * 0.5) * need) return null;
+    if (!this.claims.rescue.run(this.id, p.now, calmMs * BOT_TUNING.rescueRest)) return null;
+    const { ids, exit, far } = this.wayToCage(p, body, work) ?? {};
+    if (!ids || !exit || far! > wayMost || (p.left !== undefined && p.left < (far! / MOVE.mouseSpeed) * 1000 + CAGE.openMs + CAGE.safeMs)) {
+      this.claims.rescue.home(this.id, p.now);
+      return null;
+    }
+    if (p.mask.on) return { ...STILL, yaw, mask: false };
+    this.rescue = { pos: exit, way: new PathFollower(this.map, "mouse", ids, exit, p.now), since: p.now };
+    this.at = null;
+    this.maskAt = null;
+    return { ...STILL, yaw };
+  }
+
+  /** Whether it knows the cat near the cage. */
+  private guarded(now: number, cage: Vec3): boolean {
+    return !!this.catAt && now - this.catAt.at < CAT_MEMORY_MS && apart(this.catAt.pos, cage) < BOT_TUNING.cageGuarded;
+  }
+
+  /** The shortest way it likes to one of the places beside the cage. */
+  private wayToCage(p: Percept, body: Body, work: Work): { ids: string[]; exit: Vec3; far: number } | null {
+    if (!work.search()) return null;
+    const start = this.at?.near ?? reachableWaypoint(this.map, body.pos, "mouse")?.id;
+    const routes = start ? routesFrom(this.map, "mouse", start, this.shy(p.now)) : null;
+    const best = routes && doorsOf(this.map).map((d) => ({ ...d, far: (routes.dist.get(d.near) ?? Infinity) + d.last })).sort((a, b) => a.far - b.far)[0];
+    const ids = best && best.far < Infinity ? routeTo(routes, best.near) : null;
+    return ids && { ids, exit: best!.pos, far: best!.far };
+  }
+
+  private stopRescue(now: number): void {
+    // It may have had the way for itself and not have set out yet.
+    this.claims.rescue.home(this.id, now);
+    if (!this.rescue) return;
+    this.rescue = null;
+    this.calmFrom = now;
   }
 
   /** At a cord that would work now: the one it went for, or one on its way, once, if it feels like it. */
@@ -1168,6 +1282,8 @@ export class MouseBrain implements Brain {
       // The errand stays its own: it plans the way again.
       if (this.way?.crosses(at, t.pos)) this.errand = this.way = null;
       if (this.lamp?.way.crosses(at, t.pos)) this.lamp = null;
+      // The way to the cage, too: it is still its own.
+      if (this.rescue?.way.crosses(at, t.pos)) this.rescue = null;
     }
   }
 
@@ -1288,6 +1404,7 @@ export class MouseBrain implements Brain {
     this.at = null;
     this.fleeing = true;
     this.maskAt = null;
+    this.stopRescue(p.now);
     this.stopErrand(p.now);
   }
 }

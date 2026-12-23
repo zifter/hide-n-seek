@@ -23,6 +23,8 @@ export interface Seeable {
   plain?: boolean;
   /** It carries cheese. */
   cheese?: boolean;
+  /** Just out of the cage. */
+  safe?: boolean;
 }
 
 /** A real object of the map, or a disguised mouse with its flaws: the wobble it makes and its tail tip. */
@@ -121,7 +123,7 @@ export class Sight {
   private updated = -Infinity;
 
   update(now: number, visible: Seeable[], reactionMs: number): Observation[] {
-    return this.noticed(now, visible, reactionMs).map(({ v, track }) => ({ kind: v.kind, pos: [...v.pos] as Vec3, yaw: v.yaw ?? 0, track, ...(v.cheese ? { cheese: true } : {}) }));
+    return this.noticed(now, visible, reactionMs).map(({ v, track }) => ({ kind: v.kind, pos: [...v.pos] as Vec3, yaw: v.yaw ?? 0, track, ...(v.cheese ? { cheese: true } : {}), ...(v.safe ? { safe: true } : {}) }));
   }
 
   /** The same for objects; `tail` says whether an object's tail tip shows. Keep a separate Sight for them. */

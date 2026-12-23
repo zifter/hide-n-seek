@@ -147,7 +147,7 @@ describe("a bot cat in the dark", () => {
 describe("mouse bots and the cords", () => {
   it("one that hides again after its cord leaves the cheese run to the others", () => {
     const calls: string[] = [];
-    const claims: SpotClaims = { claim: () => undefined, takenBy: () => null, run: () => (calls.push("run"), true), home: () => void calls.push("home"), light: () => true };
+    const claims: SpotClaims = { claim: () => undefined, takenBy: () => null, run: () => (calls.push("run"), true), home: () => void calls.push("home"), light: () => true, rescue: { run: () => true, home: () => undefined }, leave: () => undefined };
     const spot = MAP.hidingSpots.find((s) => s.room === "kitchen")!;
     // Always in the mood for a cord.
     const brain = new MouseBrain(MAP, spot, "b1", claims, () => 0.01);

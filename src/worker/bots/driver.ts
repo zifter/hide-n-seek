@@ -13,6 +13,7 @@ import { netAt } from "../../shared/net-gun";
 import { roomAt } from "../../shared/lights";
 import { insideForGhost, step, stepGhost, type Body } from "../../shared/physics";
 import { isPranked, prankTargets } from "../../shared/pranks";
+import { canOpen, inCage, isSafe, openers } from "../cage";
 import { hash, type Player, type RoomEngine } from "../engine";
 import { lampsView } from "../lamps";
 import { assignSpots, MouseBrain, rng, SeekerBrain, type Brain, type SpotClaims, type Work } from "./brain";
@@ -46,6 +47,8 @@ export class BotDriver {
   private seenAt = new Map<string, { pos: Vec3; movedAt: number }>();
   /** Which disguised mice were in the air, to hear them take off and land. */
   private inAir = new Map<string, boolean>();
+  /** What the room's mouse bots share. */
+  private claims: SpotClaims | null = null;
   /** The last echo everybody heard. */
   private wave: EchoWave | null = null;
   private wobbles = new Map<string, number>();
@@ -82,7 +85,7 @@ export class BotDriver {
     const others: Seeable[] = e.players
       .filter((p) => !p.left && (p.role === "seeker" || p.role === "hider"))
       .filter((p) => !p.mask)
-      .map((p) => ({ id: p.id, kind: p.role === "seeker" ? "cat" : "mouse", pos: p.pos, yaw: p.yaw, ...(e.carriedBy(p) ? { cheese: true } : {}) }));
+      .map((p) => ({ id: p.id, kind: p.role === "seeker" ? "cat" : "mouse", pos: p.pos, yaw: p.yaw, ...(e.carriedBy(p) ? { cheese: true } : {}), ...(isSafe(p, now) ? { safe: true } : {}) }));
     for (const o of others) {
       const was = this.seenAt.get(o.id);
       const moved = !was || Math.hypot(o.pos[0] - was.pos[0], o.pos[1] - was.pos[1], o.pos[2] - was.pos[2]) > 0.02;
@@ -92,17 +95,22 @@ export class BotDriver {
     this.searchesLeft = BOT_SEARCHES_PER_TICK;
     const lvl = BOT_LEVEL[s.settings.difficulty];
     // Everyone who was a mouse when the round began counts, the caught ones too.
-    const level = levelFor(e.map, Math.max(1, e.players.filter((p) => p.role === "hider" || p.role === "ghost").length), s.settings.difficulty);
+    const level = levelFor(e.map, Math.max(1, e.players.filter((p) => p.role === "hider" || p.role === "caged" || p.role === "ghost").length), s.settings.difficulty);
     // A disguised mouse hides what is behind it, as a real object does.
     const solid = [...e.map.boxes, ...e.hidersInPlay().flatMap((h) => (h.mask ? [{ ...propBox(e.map, { slot: h.mask.slot, pos: h.pos, turn: h.mask.turn })!, slot: `mouse:${h.id}` }] : []))];
     const objects = s.phase === "seeking" && e.bots().some((b) => b.role === "seeker") ? this.objectsIn(e, now) : [];
 
     const hops = this.hops(e);
     const miceLeft = e.hidersInPlay().length;
+    const inside = inCage(e).length;
+    const creak = Math.min(...openers(e).map((p) => p.opening!.at), Infinity);
     for (const bot of e.bots()) {
       const st = this.bots.get(bot.id);
       if (!st || bot.left) continue;
       if (bot.role !== st.role) {
+        // Out of the cage it begins anew: it needs another place to hide.
+        if (bot.role === "hider") st.brain = this.freed(e, bot);
+        if (bot.role === "caged") this.claims?.leave(bot.id);
         st.role = bot.role;
         st.sight.reset();
         st.objects.reset();
@@ -148,12 +156,15 @@ export class BotDriver {
       const lights = s.lamps ? { ...lampsView(s.lamps, e.map), cord: e.pullableBy(bot, now)?.id ?? null } : undefined;
       const items = e.economy && s.phase === "seeking" ? this.itemsOf(e, bot, st, cover, lvl.reactionMs, now) : undefined;
       const echo = s.echo && s.phase === "seeking" ? this.echoOf(e, bot, now) : undefined;
-      const intent = st.brain.think({ taken, phase: s.phase, now, self: { pos: bot.pos, yaw: bot.yaw, onGround: st.body.onGround }, seen, objects: things, knocks, ...(dim ? { dim } : {}), mask, cheese, miceLeft, difficulty: s.settings.difficulty, level, ...(lights ? { lights } : {}), ...(items ? { items } : {}), ...(echo ? { echo } : {}), finale: inFinale(e.finaleAt, now) }, st.body, this.work);
+      const cage = e.cage && e.map.cage && s.phase === "seeking" ? { inside, creak: creak === Infinity ? null : creak, can: bot.role === "hider" && (!!bot.opening || canOpen(e, bot, now)), opening: bot.opening?.at ?? null } : undefined;
+      const intent = st.brain.think({ taken, phase: s.phase, now, self: { pos: bot.pos, yaw: bot.yaw, onGround: st.body.onGround }, seen, objects: things, knocks, ...(dim ? { dim } : {}), mask, cheese, miceLeft, difficulty: s.settings.difficulty, level, ...(lights ? { lights } : {}), ...(items ? { items } : {}), ...(echo ? { echo } : {}), ...(cage ? { cage, left: s.deadline! - now } : {}), finale: inFinale(e.finaleAt, now) }, st.body, this.work);
       if (intent.mask !== undefined && intent.mask !== !!bot.mask) e.setMask(bot, intent.mask, now, intent.turn);
       // Holding the cheese control, or letting go of it.
       if (intent.take && !carrying) {
         if (bot.take?.piece !== intent.take) e.startTake(bot, intent.take, now);
       } else bot.take = null;
+      if (intent.open) e.startOpening(bot, now);
+      else e.stopOpening(bot, now);
       if (intent.drop) e.drop(bot, now);
       if (intent.pull) e.pull(bot, intent.pull, now);
       if (intent.echo) e.callEcho(bot, now);
@@ -311,6 +322,17 @@ export class BotDriver {
     if (pos.some((v, i) => Math.abs(v - bot.pos[i]!) > 1e-6)) e.move(bot, pos, bot.yaw, true, now);
   }
 
+  /** The mind of a mouse bot that a friend has freed: it runs to a hiding spot nobody has, not beside the cage. */
+  private freed(e: RoomEngine, bot: Player): Brain {
+    const random = rng(hash(`${e.state.code}:${e.state.round}:${bot.id}:freed`));
+    const site = e.map.cage?.pos ?? bot.pos;
+    const far = (p: Vec3) => Math.hypot(...p.map((v, i) => v - site[i]!));
+    const free = e.map.hidingSpots.filter((s) => far(s.pos) > BOT_TUNING.freedAway && !this.claims?.takenBy(s.id)).sort((a, b) => far(a.pos) - far(b.pos));
+    // One of the nearer half: a long way is a way to be seen on.
+    const spot = free[Math.floor(random() * Math.ceil(free.length / 2))] ?? e.map.hidingSpots[0]!;
+    return new MouseBrain(e.map, spot, bot.id, this.claims!, random);
+  }
+
   private newRound(e: RoomEngine): void {
     this.round = e.state.round;
     this.bots.clear();
@@ -320,38 +342,49 @@ export class BotDriver {
     this.wave = null;
     this.crumbs = [];
     this.crumbAt.clear();
-    let runner: string | null = null;
-    let homeAt = -Infinity;
     let pulledAt = -Infinity;
     const owners = new Map<string, string>();
+    // One bot at a time goes for something, and nobody for a while after it. Whoever was caught on its way leaves the way
+    // free, after the same rest.
+    const turns = () => {
+      let runner: string | null = null;
+      let homeAt = -Infinity;
+      return {
+        run: (bot: string, now: number, rest: number): boolean => {
+          if (runner && runner !== bot) {
+            if (e.player(runner)?.role === "hider") return false;
+            runner = null;
+            homeAt = now;
+          }
+          if (runner !== bot && now - homeAt < rest) return false;
+          runner = bot;
+          return true;
+        },
+        home: (bot: string, now: number): void => {
+          if (runner !== bot) return;
+          runner = null;
+          homeAt = now;
+        },
+      };
+    };
     const claims: SpotClaims = {
+      ...turns(),
+      rescue: turns(),
+      leave: (bot) => {
+        for (const [k, v] of owners) if (v === bot) owners.delete(k);
+      },
       claim: (bot, spot) => {
         for (const [k, v] of owners) if (v === bot) owners.delete(k);
         owners.set(spot, bot);
       },
       takenBy: (spot) => owners.get(spot) ?? null,
-      run: (bot, now, rest) => {
-        // Whoever was caught on its way leaves the way free, after the same rest.
-        if (runner && runner !== bot) {
-          if (e.player(runner)?.role === "hider") return false;
-          runner = null;
-          homeAt = now;
-        }
-        if (runner !== bot && now - homeAt < rest) return false;
-        runner = bot;
-        return true;
-      },
-      home: (bot, now) => {
-        if (runner !== bot) return;
-        runner = null;
-        homeAt = now;
-      },
       light: (now, pulls) => {
         const free = now - pulledAt >= BOT_TUNING.lampRestMs;
         if (free && pulls) pulledAt = now;
         return free;
       },
     };
+    this.claims = claims;
     // Each mouse bot gets a different hiding spot (spec bot-players, spread out), better ones for
     // harder bots.
     const mice = e.bots().filter((b) => b.role === "hider");
