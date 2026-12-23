@@ -60,16 +60,16 @@ describe("a light cord", () => {
     expect(told.round).toHaveBeenLastCalledWith(MAP, "evening");
     frame();
     expect(told.frame).toHaveBeenCalled();
-    input.take = true;
-    for (let i = 0; i < 5; i++) frame();
+    input.take = input.use = true;
+    frame();
+    input.use = false;
+    for (let i = 0; i < 4; i++) frame();
     expect(pulls()).toEqual([{ t: "pull", id: "cord-living" }]);
     expect(e.state.lamps!.dark.map((d) => d.room)).toEqual(["living"]);
     expect(told.set.mock.calls.at(-1)![0]).toMatchObject({ dark: [{ room: "living" }] });
     expect(told.set.mock.calls.at(-1)![1]).toMatchObject({ kind: "off", id: "cord-living" });
     // Pressing again at a dark room's cord asks for nothing.
-    input.take = false;
-    frame();
-    input.take = true;
+    input.use = true;
     frame();
     expect(pulls()).toHaveLength(1);
   });
@@ -80,17 +80,48 @@ describe("a light cord", () => {
     e.message(friend, { t: "pull", id: "cord-living" }, start);
     expect(e.state.lamps!.dark).toHaveLength(1);
     frame();
-    input.take = input.action = true;
+    input.use = input.action = true;
     frame();
     expect(pulls()).toHaveLength(1);
     expect(swings()).toBe(0);
     expect(e.state.lamps!.dark).toHaveLength(0);
-    input.take = input.action = false;
-    frame();
-    input.take = input.action = true;
     frame();
     expect(pulls()).toHaveLength(1);
     expect(swings()).toBe(1);
+  });
+
+  it("takes a second press while the answer is on its way, and a click still swings", () => {
+    const { e, friend, input, pulls, start } = evening("seeker");
+    const swings = () => h!.socket.sent.filter((m) => m.t === "swing").length;
+    e.message(friend, { t: "pull", id: "cord-living" }, start);
+    h!.deliver(e, "c1");
+    input.use = input.action = true;
+    // Two frames without a word from the room.
+    h!.frame();
+    h!.frame();
+    expect([pulls().length, swings()]).toEqual([1, 0]);
+    input.use = false;
+    h!.frame();
+    expect([pulls().length, swings()]).toEqual([1, 1]);
+  });
+
+  it("goes by where the cat is after the step of that frame, as the room does", () => {
+    for (const [z, move] of [[5.06, -1], [5.04, 1]] as const) {
+      const { e, friend, input, frame, pulls, start } = evening("seeker");
+      const swings = () => h!.socket.sent.filter((m) => m.t === "swing").length;
+      vi.spyOn(h!.session["ctx"].stage.engine, "getDeltaTime").mockReturnValue(34);
+      e.message(friend, { t: "pull", id: "cord-living" }, start);
+      e.seeker()!.pos = [4.3, 0, z];
+      h!.deliver(e, "c1");
+      h!.receive({ t: "correct", pos: [4.3, 0, z], yaw: 0 });
+      Object.assign(input, { moveZ: move, use: true, action: true });
+      frame();
+      const reached = move > 0;
+      expect([pulls().length, swings(), e.state.lamps!.dark.length], `from ${z}`).toEqual(reached ? [1, 0, 0] : [0, 1, 1]);
+      h!.dispose();
+      h = null;
+      vi.setSystemTime(T0);
+    }
   });
 
   it("is forgotten when the round is over", () => {
