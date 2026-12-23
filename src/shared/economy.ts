@@ -1,6 +1,7 @@
 // Coins and the shop (spec room-economy): what a player's own client is told, and the rules both sides share. The Worker
 // keeps the wallets (src/worker/economy.ts).
 import { ECONOMY, ITEM_KINDS, type ItemKind } from "./constants";
+import type { UsableItem } from "./items";
 import type { Outcome, ResultLine } from "./protocol";
 
 export type ShopRole = (typeof ECONOMY.items)[ItemKind]["role"];
@@ -24,6 +25,8 @@ export interface Purse {
   coins: number;
   /** On the results: how many of the coins for taking part went into the wallet, 0 if it was full; absent for who got none. */
   played?: number;
+  /** The cat in a round: what it still has to use. */
+  items?: Partial<Record<UsableItem, number>>;
   /** Null while the shop is closed for this player. */
   shop: ShopView | null;
 }

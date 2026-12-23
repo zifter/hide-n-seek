@@ -6,6 +6,7 @@ import type { MapDef, RoomId } from "../../shared/maps/types";
 import { type AmbientShade, createAmbientShade, mapLight, NO_LIGHT, type MapLight } from "./ambient-shade";
 import { createCheeseModels, type CheeseModels } from "./cheese";
 import { createPropModels, type PropModels } from "./disguise";
+import { createItemModels, type ItemModels } from "./item-models";
 import type { RoomFiles } from "./downloads";
 import { createDust } from "./dust";
 import { createEveningView, type EveningView } from "./evening";
@@ -30,6 +31,8 @@ export interface World {
   /** The objects a mouse can turn into. */
   props: PropModels;
   cheese: CheeseModels;
+  /** Mousetraps and poppers; their models are only fetched for a room with coins. */
+  items: ItemModels;
   /** Dark rooms and what else an evening round has. */
   evening: EveningView;
   /** What ghosts have pranked. */
@@ -74,6 +77,7 @@ export async function createWorld(stage: Stage, map: MapDef, quality: Quality, f
   const view = createMapView(stage.scene, map, lighting, manifest, shared, motion);
   const props = createPropModels(stage.scene, map, manifest, shared);
   const cheese = createCheeseModels(stage.scene, manifest);
+  const items = createItemModels(stage.scene, manifest, shared, motion);
   const switches = createSwitches(stage.scene, manifest, shared, motion);
   const pranks = createPrankView(() => shown, (slot, t) => view.pose(slot, t), (rooms) => void (down = rooms));
   const evening = createEveningView((next) => void (dark = next), switches);
@@ -144,6 +148,7 @@ export async function createWorld(stage: Stage, map: MapDef, quality: Quality, f
     view,
     props,
     cheese,
+    items,
     evening,
     pranks,
     setQuality(q, scale) {
@@ -161,6 +166,7 @@ export async function createWorld(stage: Stage, map: MapDef, quality: Quality, f
       disposed = true;
       stage.scene.onBeforeActiveMeshesEvaluationObservable.remove(looking);
       evening.dispose();
+      items.dispose();
       props.dispose();
       view.dispose();
       dust.dispose();

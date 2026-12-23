@@ -1,5 +1,5 @@
-// Marks over the scene for the cheese heist: where the pieces lie and, for a carrier, where the mouse
-// holes are. They show through walls, with the distance; a hole out of view waits at the edge of the
+// Marks over the scene: for the cheese heist where the pieces lie and, for a carrier, where the mouse
+// holes are; for the cat a mouse in one of its traps. They show through walls, with the distance; a hole out of view waits at the edge of the
 // screen on its side.
 import type { Camera } from "@babylonjs/core/Cameras/camera";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
@@ -9,7 +9,7 @@ import { icon } from "../icons";
 
 export interface Mark {
   id: string;
-  kind: "cheese" | "hole";
+  kind: "cheese" | "hole" | "trap";
   at: Vec3;
   /** From the player, m. */
   distance: number;

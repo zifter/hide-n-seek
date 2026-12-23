@@ -41,6 +41,25 @@ describe("DesktopInput", () => {
     expect(input.read().action).toBe(false);
   });
 
+  it("Q or the right button uses the cat's item, numbers and the wheel choose it", () => {
+    const canvas = document.createElement("canvas");
+    document.body.append(canvas);
+    input = new DesktopInput(canvas);
+    lockedTo(canvas);
+    window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyQ" }));
+    expect(input.read()).toMatchObject({ item: true, pick: null });
+    expect(input.read().item).toBe(false);
+    pointer(canvas, { pointerType: "mouse", button: 2 });
+    expect(input.read()).toMatchObject({ item: true, action: false });
+    window.dispatchEvent(new KeyboardEvent("keydown", { code: "Digit2" }));
+    canvas.dispatchEvent(new WheelEvent("wheel", { deltaY: 100 }));
+    expect(input.read()).toMatchObject({ item: false, pick: 2, cycle: 1 });
+    expect(input.read()).toMatchObject({ pick: null, cycle: 0 });
+    const menu = new Event("contextmenu", { cancelable: true });
+    canvas.dispatchEvent(menu);
+    expect(menu.defaultPrevented).toBe(true);
+  });
+
   it("Z, C and the wheel turn the object, not the view; Ctrl and the wheel still zoom the page", () => {
     const canvas = document.createElement("canvas");
     document.body.append(canvas);

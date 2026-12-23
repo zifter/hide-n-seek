@@ -26,6 +26,47 @@ one, and in a room with a fixed seeker, nobody pays more.
 - **WHEN** the host is the seeker in every round
 - **THEN** nobody pays more
 
+### Requirement: Mousetrap
+The seeker SHALL place a mousetrap on the floor in front of them, not within 2 m of a mouse hole on
+the same storey. Every player sees it, the seeker only where the dark does not hide it. A hider in
+play whose path crosses it is held in place for 4 seconds (a disguise ends, and none can begin) and
+the seeker sees a marker, unless the dark hides that hider. The trap then disappears.
+
+#### Scenario: Hider steps on a trap
+- **WHEN** a hider walks onto an armed mousetrap
+- **THEN** the hider cannot move for 4 seconds and the seeker sees a marker above them
+- **AND** the hider is not caught unless the seeker swings the net at them
+
+#### Scenario: Fast move across a trap
+- **WHEN** two consecutive position updates of a hider lie on opposite sides of a trap
+- **THEN** the trap still triggers, because the path between them is checked
+
+#### Scenario: Trap at a mouse hole
+- **WHEN** the seeker tries to place a trap 1 m from a mouse hole
+- **THEN** the placement is rejected and the item is not used
+
+#### Scenario: Ghost disarms a trap
+- **WHEN** a ghost prank picks an armed mousetrap as its target
+- **THEN** the trap snaps shut harmlessly and disappears
+
+#### Scenario: Second trap for the same ghost
+- **WHEN** a ghost that already disarmed a trap this round pranks near another armed trap
+- **THEN** the second trap is not a possible target for that ghost, and the prank picks another object or nothing
+
+### Requirement: Popper
+The seeker SHALL throw a popper up to 10 m ahead. Its flight is visible to every player. One
+second after landing it pops and shows the seeker, for 1 second, the silhouettes of all hiders in
+play within 5 m of it, through walls, except those the dark hides from the seeker. Every player
+sees it pop, and no hider is told who was shown.
+
+#### Scenario: Popper near two hiders
+- **WHEN** a popper pops 3 m from one hider and 7 m from another
+- **THEN** the seeker sees only the first hider's silhouette for 1 second
+
+#### Scenario: Hider runs away in time
+- **WHEN** a hider sees the popper land and moves more than 5 m away within the second before it pops
+- **THEN** that hider is not revealed
+
 ## ADDED Requirements
 
 ### Requirement: The pause alone with bots waits for the shop

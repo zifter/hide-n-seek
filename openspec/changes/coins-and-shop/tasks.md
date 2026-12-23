@@ -10,8 +10,8 @@
 - [x] 2.3 The spare mask: two charges and a cap of two for the round. Verify: engine and client tests.
 
 ## 3. Mousetrap and popper
-- [ ] 3.1 Placing, holding, throwing, popping, the dark, storeys. Verify: engine tests, every variant has places for a trap.
-- [ ] 3.2 Controls on keyboard, mouse and touch, models, sounds, marks. Verify: client tests, pictures.
+- [x] 3.1 Placing, holding, throwing, popping, the dark, storeys. Verify: engine tests, every variant has places for a trap.
+- [x] 3.2 Controls on keyboard, mouse and touch, models, sounds, marks. Verify: client tests, pictures.
 - [ ] 3.3 A ghost's prank can snap a trap, once per ghost and round. Verify: engine test.
 
 ## 4. Bots

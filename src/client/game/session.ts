@@ -3,7 +3,7 @@
 // moments in a round, and the lobby and results screens between rounds. Caught mice fly as ghosts.
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Matrix, Vector3 } from "@babylonjs/core/Maths/math.vector";
-import { BODY, CHEESE, MOVE, NET, PALETTE } from "../../shared/constants";
+import { BODY, CHEESE, ECONOMY, MOVE, NET, PALETTE } from "../../shared/constants";
 import { disguisedCollision, nearestSource, turnToward, type PropBody } from "../../shared/disguise";
 import type { Collision, Vec3 } from "../../shared/geom";
 import type { Light, LightsEvent, LightsView } from "../../shared/lights";
@@ -39,7 +39,9 @@ import { renderLobby } from "../ui/screens/lobby";
 import { firstReveal, helped, startRound } from "../ui/newcomer";
 import { renderPause, type PauseView } from "../ui/screens/pause";
 import { renderResults, type ResultsTab } from "../ui/screens/results";
-import { keepFocus, shopPanel } from "../ui/shop";
+import { ITEM_ICON, keepFocus, shopPanel } from "../ui/shop";
+import { RoundItems, SNAPPED_MS } from "./round-items";
+import type { ItemEvent } from "../../shared/items";
 import { levelsAt } from "./background";
 import { CATCH_MOMENT, CATCH_MOMENT_MS, replayView, shotAt, ShotRecorder, type Shot } from "./catch-moment";
 import type { CheesePiece } from "../scene/cheese";
@@ -151,6 +153,8 @@ export class GameSession {
   /** What a ghost can do was said in this round. */
   private ghostTold = false;
   private takeFailedUntil = 0;
+  /** Mousetraps and poppers, and what the cat has of them. */
+  private readonly items = new RoundItems();
   private readonly marks: Marks;
   private fpNet: FirstPersonNet | null = null;
   private remotes = new Map<string, Remote>();
@@ -411,9 +415,17 @@ export class GameSession {
         return;
       case "purse":
         this.purse = m.purse;
+        this.items.setHave(m.purse.items);
+        // Only a room with coins has these.
+        void this.ctx.world.items.preload();
         this.shopError = m.error ?? null;
         if (this.room && !this.inRound()) this.renderScreen();
         this.renderHidingShop();
+        return;
+      case "items":
+        if (m.error) this.say(t(`item.err.${m.error}`));
+        this.items.set(m.items, m.event, this.clock.now());
+        if (m.event) this.itemNews(m.event);
         return;
       case "takeOff":
         if (this.hands.refused(this.clock.now())) this.takeFailedUntil = performance.now() + MASK_ERROR_MS;
@@ -477,6 +489,19 @@ export class GameSession {
     // One that comes back by itself only ticks.
     this.sounds.at("cord", [cord.pos[0], cord.pos[1] + 0.8, cord.pos[2]], event.kind === "back" ? 0.25 : 1);
     if (event.kind !== "back") this.say(t(event.kind === "off" ? "notice.lightOff" : "notice.lightOn", { room: t(`room.${cord.room}`) }));
+  }
+
+  /** What a trap or a popper just did, as far as I was told. */
+  private itemNews(e: ItemEvent): void {
+    if (!this.inRound()) return;
+    const cat = this.myRole() === "seeker";
+    const sound = ({ placed: "set", snapped: "snap", disarmed: "snap", thrown: "toss", popped: "pop" } as const)[e.kind];
+    this.sounds.at(sound, e.pos);
+    if (e.kind === "snapped") {
+      this.sounds.at("squeak", e.pos, 0.7);
+      if (cat) this.say(t("notice.trapHit"));
+    }
+    if (e.kind === "popped" && cat && !e.ids?.length) this.say(t("notice.popperNone"));
   }
 
   /** The puff, the thump and the squeak where a mouse went into the net. */
@@ -910,6 +935,8 @@ export class GameSession {
     this.ctx.world.evening.round(null, "day");
     this.marks.update([], this.ctx.stage.camera, 0, 0);
     this.ctx.world.cheese.clear();
+    this.items.reset();
+    this.ctx.world.items.clear();
     this.poseKnown = false;
     this.pendingPose = null;
     this.lastRole = "none";
@@ -1006,6 +1033,21 @@ export class GameSession {
       const slot = role === "hider" ? (this.mask?.prop?.slot ?? this.maskAsked?.slot ?? null) : null;
       local.disguised = slot !== null;
       const pos = local.body.pos;
+      if (role === "hider") {
+        const was = local.frozen;
+        local.frozen = this.items.holds(this.me, pos, now);
+        // The server has to see the step onto the trap.
+        if (local.frozen && !was) this.forceUpload = true;
+      }
+      if (role === "seeker" && room.phase === "seeking") {
+        this.items.choose(input.pick, input.cycle);
+        const item = this.items.selected;
+        if (input.item && item) {
+          this.forceUpload = true;
+          this.upload(local, now);
+          this.send({ t: "use", item, yaw: local.yaw, pitch: -local.pitch });
+        }
+      }
       this.hands.update({ held: input.take, able: role === "hider" && room.phase === "seeking" && !this.mask?.prop && !this.maskAsked, pos, onGround: local.body.onGround, speed: local.speed, now }, this.me, () => {
         // The server judges by where it last saw me.
         this.forceUpload = true;
@@ -1096,6 +1138,7 @@ export class GameSession {
     }
     const cheese = this.drawCheese(shown);
     this.ctx.world.pranks.frame(now, reducedMotion());
+    this.drawItems(shown, now);
     if (room.light === "evening") this.ctx.world.evening.frame({ serverNow: now, role: this.myRole(), eye: [eye.x, eye.y, eye.z], cat: this.catPose(shown, now) });
     if (local && this.poseKnown && this.myRole() === "hider" && room.phase === "seeking") this.shoot(local, shown, now, cheese);
     this.sounds.countdown(room.phase, this.myRole(), room.deadline ? this.clock.secondsTo(room.deadline) : 0);
@@ -1133,6 +1176,10 @@ export class GameSession {
     this.ctx.touchControls?.setCheese(hands?.carrying ?? false, hands?.progress ?? 0, !!hands && (hands.carrying || hands.near), lamp);
     const prank = role === "ghost" && pranksOn() ? this.pranks.hud(now) : null;
     if (prank) this.ctx.touchControls?.setPrank(prankGauge(prank));
+    const kinds = role === "seeker" ? this.items.kinds : [];
+    const inHand = this.items.selected;
+    this.ctx.touchControls?.setItem(role === "seeker" && inHand ? { icon: ITEM_ICON[inHand], label: `item.${inHand}`, left: this.items.have[inHand]!, more: kinds.length > 1 } : null);
+    const heldUntil = role === "hider" ? this.items.heldUntil(this.me, now) : null;
     this.feed = this.feed.filter((f) => f.until > tnow);
     this.hud.update(
       hudView({
@@ -1152,6 +1199,8 @@ export class GameSession {
         hands,
         lamp,
         prank,
+        items: kinds.map((kind) => ({ kind, left: this.items.have[kind]!, selected: kind === inHand })),
+        heldMs: heldUntil && heldUntil - now,
         coins: this.purse?.coins ?? null,
       }),
     );
@@ -1228,7 +1277,7 @@ export class GameSession {
     this.ctx.world.cheese.update(items, performance.now());
     const { engine, camera } = this.ctx.stage;
     const scale = engine.getHardwareScalingLevel();
-    this.marks.update(this.cheeseMarks(), camera, engine.getRenderWidth() * scale, engine.getRenderHeight() * scale);
+    this.marks.update(this.myRole() === "seeker" ? this.trapMarks(shown, this.clock.now()) : this.cheeseMarks(), camera, engine.getRenderWidth() * scale, engine.getRenderHeight() * scale);
     return items;
   }
 
@@ -1243,6 +1292,29 @@ export class GameSession {
     // The one my paws reach has the prompt instead. The nearest one shows which way to go also out of view.
     const free = view.pieces.filter((p) => p.by === undefined).sort((a, b) => far(a.pos) - far(b.pos));
     return free.filter((p) => p.id !== this.hands.near?.id).map((p, i) => ({ id: p.id, kind: "cheese", at: [p.pos[0], p.pos[1] + 0.3, p.pos[2]], distance: far(p.pos), keep: i === 0 }));
+  }
+
+  /** The traps and poppers for this frame, and the mice a popper shows me through the walls. */
+  private drawItems(shown: number, now: number): void {
+    const { traps, poppers } = this.items.drawn(now);
+    this.ctx.world.items.update(traps, poppers, now, SNAPPED_MS);
+    const seen = this.items.revealed(now);
+    const mice = (seen?.ids ?? []).flatMap((id) => {
+      const track = this.remotes.get(id)?.track;
+      const pose = track && !track.stale(now) ? track.at(shown) : null;
+      return pose ? [{ id, pos: pose.pos, yaw: pose.yaw }] : [];
+    });
+    this.ctx.world.items.reveal(mice, seen?.left ?? 0, ECONOMY.revealMs);
+  }
+
+  /** Over every mouse in a trap that the cat may know of. */
+  private trapMarks(shown: number, now: number): Mark[] {
+    const at = this.local?.body.pos;
+    if (!at) return [];
+    return this.items.held(now).flatMap(({ id }): Mark[] => {
+      const p = this.remotes.get(id)?.track.at(shown)?.pos;
+      return p ? [{ id: `held-${id}`, kind: "trap", at: [p[0], p[1] + 0.65, p[2]], distance: Math.hypot(p[0] - at[0], p[1] - at[1], p[2] - at[2]), keep: true }] : [];
+    });
   }
 
   private handsHud(now: number, tnow: number): HandsHud | null {

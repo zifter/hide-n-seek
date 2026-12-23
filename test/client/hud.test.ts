@@ -35,6 +35,16 @@ describe("HUD view", () => {
     expect(v.actions[0]).toMatchObject({ id: "net", disabled: true, ring: 0.5 });
     expect(v.backstage).toBeNull();
   });
+  it("shows the cat its items with the key of the one in hand, and a mouse how long a trap holds it", () => {
+    const items = [{ kind: "mousetrap" as const, left: 2, selected: false }, { kind: "popper" as const, left: 1, selected: true }];
+    const cat = hudView({ ...base, room: room("seeking"), role: "seeker", items });
+    expect(cat.actions.map((a) => [a.id, a.key, a.badge, a.active])).toEqual([["item-mousetrap", "1", "×2", false], ["item-popper", "Q", "×1", true], ["net", expect.any(String), undefined, false]]);
+    expect(cat.hint).toMatch(/^Q/);
+    expect(hudView({ ...base, touch: true, room: room("seeking"), role: "seeker", items }).actions).toEqual([]);
+    const held = (touch: boolean) => hudView({ ...base, touch, room: room("seeking"), role: "hider", heldMs: 2100 });
+    expect(held(false).actions.at(-1)).toMatchObject({ id: "held", icon: "trap" });
+    for (const touch of [false, true]) expect(held(touch).prompt!.text).toContain("3");
+  });
   it("shows a mouse and the cat their coins, a ghost and a room without coins none", () => {
     const coins = (role: "hider" | "seeker" | "ghost", n: number | null | undefined) => hudView({ ...base, room: room("seeking"), role, coins: n }).coins;
     expect([coins("hider", 7), coins("seeker", 0), coins("ghost", 7), coins("hider", null), coins("hider", undefined)]).toEqual(["7", "0", null, null, null]);
