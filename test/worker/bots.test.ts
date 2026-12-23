@@ -59,7 +59,7 @@ async function wholeRound(code: string, before: (e: RoomEngine, sinceSeeking: nu
       const last = e.state.pranks?.last ?? null;
       if (last !== prank && last !== null) changes++;
       prank = last;
-      const call = e.state.echo?.wave?.at ?? echo;
+      const call: number | null = e.state.echo?.wave?.at ?? echo;
       if (call !== echo) changes++;
       echo = call;
       for (const p of e.players) {
