@@ -10,6 +10,7 @@ import { lineOfSight } from "../../shared/los";
 import { step, stepGhost, type Body } from "../../shared/physics";
 import { hash, type Player, type RoomEngine } from "../engine";
 import { assignSpots, MouseBrain, rng, SeekerBrain, type Brain, type SpotClaims, type Work } from "./brain";
+import { levelFor } from "./level";
 import { EYE, lookable, noticeTimes, objectOnScreen, pointOnScreen, pointsOnScreen, Sight, tailInView, type Seeable, type SeeableObject } from "./perceive";
 import type { CheesePercept } from "./types";
 
@@ -73,6 +74,8 @@ export class BotDriver {
     this.dropCrumbs(e, now);
     this.searchesLeft = BOT_SEARCHES_PER_TICK;
     const lvl = BOT_LEVEL[s.settings.difficulty];
+    // Everyone who was a mouse when the round began counts, the caught ones too.
+    const level = levelFor(e.map, Math.max(1, e.players.filter((p) => p.role === "hider" || p.role === "ghost").length), s.settings.difficulty);
     // A disguised mouse hides what is behind it, as a real object does.
     const solid = [...e.map.boxes, ...e.hidersInPlay().flatMap((h) => (h.mask ? [{ ...propBox(e.map, { slot: h.mask.slot, pos: h.pos, turn: h.mask.turn })!, slot: `mouse:${h.id}` }] : []))];
     const objects = s.phase === "seeking" && e.bots().some((b) => b.role === "seeker") ? this.objectsIn(e, now) : [];
@@ -104,17 +107,17 @@ export class BotDriver {
         const moving = now - this.seenAt.get(o.id)!.movedAt < 250;
         visible.push(kind === "cat" ? { ...o, notice: noticeTimes(Math.hypot(o.pos[0] - bot.pos[0], o.pos[2] - bot.pos[2]), lvl.viewRange, moving, points) } : o);
       }
-      const seen = st.sight.update(now, visible, lvl.reactionMs);
+      const seen = st.sight.update(now, visible, kind === "cat" ? level.reactionMs : lvl.reactionMs);
       const taken = kind === "mouse" ? this.takenSpots(e, bot) : [];
       const things =
         bot.role === "seeker"
-          ? st.objects.objects(now, objects.filter((o) => objectOnScreen(bot.pos, bot.yaw, o, cover, s.settings.difficulty)), lvl.reactionMs, (o) => tailInView(bot.pos, bot.yaw, o, cover))
+          ? st.objects.objects(now, objects.filter((o) => objectOnScreen(bot.pos, bot.yaw, o, cover, s.settings.difficulty)), level.reactionMs, (o) => tailInView(bot.pos, bot.yaw, o, cover))
           : [];
       const knocks = bot.role === "seeker" && s.phase === "seeking" ? hops.filter((h) => this.hears(e, bot, h)).map((h) => h.pos) : [];
       const carrying = !!e.carriedBy(bot);
       const cheese = this.cheeseOf(e, bot, carrying, cover);
       const mask = { on: !!bot.mask, ready: bot.role === "hider" && !bot.mask && !carrying && bot.charges > 0 && now >= bot.changeUntil && typeof e.maskFor(bot) === "string" };
-      const intent = st.brain.think({ taken, phase: s.phase, now, self: { pos: bot.pos, yaw: bot.yaw, onGround: st.body.onGround }, seen, objects: things, knocks, mask, cheese, miceLeft, difficulty: s.settings.difficulty }, st.body, this.work);
+      const intent = st.brain.think({ taken, phase: s.phase, now, self: { pos: bot.pos, yaw: bot.yaw, onGround: st.body.onGround }, seen, objects: things, knocks, mask, cheese, miceLeft, difficulty: s.settings.difficulty, level }, st.body, this.work);
       if (intent.mask !== undefined && intent.mask !== !!bot.mask) e.setMask(bot, intent.mask, now, intent.turn);
       // Holding the cheese control, or letting go of it.
       if (intent.take && !carrying) {

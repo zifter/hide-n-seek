@@ -1,6 +1,7 @@
 // What a bot brain sees and what it may do (spec bot-players). A percept is anonymous: kinds,
 // poses and local track numbers, never player ids, roles beyond what shows, or room state.
 import type { Box, Vec3 } from "../../shared/geom";
+import type { BOT_LEVEL } from "../../shared/constants";
 import type { Difficulty, Phase } from "../../shared/protocol";
 
 export interface Observation {
@@ -44,6 +45,9 @@ export interface ObjectObservation {
   tail: boolean;
 }
 
+/** The numbers of a bot level (`BOT_LEVEL`). */
+export type BotLevel = Record<keyof (typeof BOT_LEVEL)[Difficulty], number>;
+
 export interface Percept {
   phase: Phase;
   /** Server time, ms. */
@@ -58,6 +62,8 @@ export interface Percept {
   /** Mice left in play (the HUD counter everyone sees). */
   miceLeft: number;
   difficulty: Difficulty;
+  /** The level fitted to this room and map; the difficulty's own values without it. */
+  level?: BotLevel;
   /** Where objects took off or landed near enough for a seeker bot to hear: real ones never hop. */
   knocks?: Vec3[];
   /** Hiding spots where a mouse bot can see another mouse, a person's, sitting. */

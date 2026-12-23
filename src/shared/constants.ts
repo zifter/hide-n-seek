@@ -193,6 +193,21 @@ export const BOT_LEVEL = {
   hard: { reactionMs: 430, viewRange: 12, aimErrorDeg: 56, fleeDistance: 4.5, memory: 9, swingRange: 1.6, searchSpeed: 0.53, chaseSpeed: 0.84, lookMs: 800, swingDelayMs: 350, missPauseMs: 900, patienceMs: 6_500, wobbleNotice: 0.6, tailNotice: 0.35, maskChance: 0.9, maskNerve: 0.7, cheeseCalmMs: 13_000 },
 } as const;
 
+/**
+ * How a level fits itself to the room (worker/bots/level.ts). `BOT_LEVEL` holds for up to `crowd.from`
+ * mice per hiding spot; toward `crowd.full` the cat's reaction and swing get slower, by `reaction` at most.
+ * `far` is about the way a cat walks to look at every hiding spot: from `from` m on the level moves toward
+ * the values below, all the way at `full` m, times the difficulty's `share`; only the patience with cheese
+ * goes on growing, up to `cheeseMost` times that. Plain numbers are factors, speeds are fractions of the
+ * cat's own, and `notice` is how many chances the cat gets where it had one to notice a disguise.
+ * `chaseSpeed` stays below a mouse's 3 m/s and `searchSpeed` below `BOT_TUNING.chargeSpeed`, or mouse bots
+ * would run from a cat that only walks by.
+ */
+export const BOT_ROOM = {
+  crowd: { from: 0.26, full: 0.45, reaction: 0.3 },
+  far: { from: 55, full: 115, share: { easy: 0.45, normal: 1, hard: 1 }, reaction: 0.35, look: 0.75, swingDelay: 0.7, aim: 0.62, patience: 1.5, notice: 2, searchSpeed: 0.64, chaseSpeed: 0.88, cheeseCalm: 2.5, cheeseMost: 1.8 },
+} as const;
+
 /** The rest of the bots' tuning, the same for every difficulty. */
 export const BOT_TUNING = {
   /**
