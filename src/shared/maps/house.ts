@@ -15,7 +15,7 @@ import { door, hole, HOUSE, HouseBuilder, raised, sheet, shelves, lowShelves, sh
 import { HOUSE_LINKS } from "./house-links";
 import { HOUSE_VARIANTS, houseId, houseSizeFor, type HouseSize, type HouseVariant } from "./house-variants";
 import { findPath, pathLength } from "../nav";
-import type { HidingSpot, MapDef, MapRoom, Placement, RoomId, Spot, Waypoint, WaypointLink } from "./types";
+import type { HidingSpot, MapBox, MapDef, MapRoom, Placement, RoomId, Spot, Waypoint, WaypointLink } from "./types";
 
 export type { HouseSize } from "./house-variants";
 
@@ -695,7 +695,7 @@ export const HOUSE_CHEESE: (Spot & { room: RoomId })[] = [
 export const HOUSE_HOLES: (Spot & { room: RoomId })[] = [
   { id: "hall-hole", room: "hall", pos: [0.24, G, 9.2], near: "H-west" },
   { id: "stairs-hole", room: "stairs", pos: [13.75, G, 14.75], near: "S-ne" },
-  { id: "living-hole", room: "living", pos: [0.24, G, 1.75], near: "L-sw" },
+  { id: "living-hole", room: "living", pos: [0.24, G, 1.8], near: "L-sw" },
   { id: "bathroom-hole", room: "bathroom", pos: [17.76, U, 3.4], near: "T-basin" },
   { id: "kitchen-hole", room: "kitchen", pos: [8.24, G, 2.6], near: "K-w" },
   { id: "garden-hole", room: "garden", pos: [-4.26, G, 9.6], near: "G-hole" },
@@ -893,6 +893,7 @@ export function houseOf(v: Pick<HouseVariant, "id" | "rooms" | "cat" | "holes">)
     links: HOUSE_LINKS.filter((l) => ids.has(l.a) && ids.has(l.b)),
     seekingMs: (players) => HOUSE_SEEKING_MS[houseSizeFor(players)],
   };
+  map.placements.push(...v.holes.map((r) => mouseHome(HOUSE_HOLES.find((h) => h.room === r)!, m.boxes)));
   // Cheese lies only where the way home is long enough to be a risk and short enough to be worth it.
   map.cheeseSpots = here(HOUSE_CHEESE).filter((c) => {
     const d = cheeseRoute(map, c);
@@ -900,6 +901,24 @@ export function houseOf(v: Pick<HouseVariant, "id" | "rooms" | "cat" | "holes">)
   });
   cache.set(v.id, map);
   return map;
+}
+
+/**
+ * The little house front round a mouse hole: art only, on the face of the wall nearest to the hole, looking
+ * into the room. It has no boxes, so nobody walks against it.
+ */
+function mouseHome(hole: Spot & { room: RoomId }, boxes: readonly MapBox[]): Placement {
+  const [x, y, z] = hole.pos;
+  let best = { gap: Infinity, pos: hole.pos, yaw: 0 };
+  for (const b of boxes) {
+    if (b.kind !== "wall" || b.min[1] > y + 0.01 || b.max[1] < y + 0.8) continue;
+    if (b.min[2] <= z && b.max[2] >= z)
+      for (const [at, gap, yaw] of [[b.max[0], x - b.max[0], Math.PI / 2], [b.min[0], b.min[0] - x, -Math.PI / 2]] as const) if (gap >= 0 && gap < best.gap) best = { gap, pos: [at, y, z], yaw };
+    if (b.min[0] <= x && b.max[0] >= x)
+      for (const [at, gap, yaw] of [[b.max[2], z - b.max[2], 0], [b.min[2], b.min[2] - z, Math.PI]] as const) if (gap >= 0 && gap < best.gap) best = { gap, pos: [x, y, at], yaw };
+  }
+  if (best.gap > 0.4) throw new Error(`${hole.id} has no wall`);
+  return { slot: `home-${hole.id}`, asset: "house/mouse-home", class: "small", pos: best.pos, yaw: best.yaw, color: 0xf7c531, castsShadow: false, rooms: [hole.room] };
 }
 
 /** Metres a mouse carries the cheese to the nearest hole, Infinity if there is no way. */

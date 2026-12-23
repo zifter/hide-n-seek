@@ -56,6 +56,7 @@ export const ROOM_LIGHT: Record<RoomId, { soft: Rgb; direct: Rgb }> = {
 
 /** What glows, by asset, in the frame of its model: it adds to the soft light of what it can see. */
 const GLOWS: Record<string, readonly { at: Vec3; reach: number; color: Rgb }[]> = {
+  "house/mouse-home": [{ at: [0, 0.35, 0.2], reach: 1.4, color: [0.9, 0.5, 0.16] }],
   "house/boiler": [
     { at: [0, 0.7, -0.95], reach: 6, color: [1.7, 0.72, 0.2] },
     { at: [-0.9, 0.5, 0], reach: 2.2, color: [0.8, 0.3, 0.08] },
