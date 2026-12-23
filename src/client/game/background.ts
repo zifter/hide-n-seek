@@ -41,7 +41,8 @@ function ways(map: MapDef): Opening[] {
 
 /** What is heard at `ear`. Nothing outside the rooms, where only a ghost gets. */
 export function levelsAt(map: MapDef, ear: Vec3): Levels {
-  const own = map.rooms.find((r) => inside(ear, r));
+  // Where the plan's boxes overlap round a corner, the place belongs to the later room (rooms.ts).
+  const own = map.rooms.filter((r) => inside(ear, r)).at(-1);
   if (!own) return {};
   /** The nearest way into each room next to this one. */
   const next = new Map<RoomId, number>();

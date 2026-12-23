@@ -23,36 +23,39 @@ interface Layer {
   every: number;
 }
 
-/** Periods do not divide each other, so a bed never repeats in a way one hears. */
+/**
+ * Periods do not divide each other, so a bed never repeats in a way one hears. Measured at the output, in each band a bed
+ * is on average 10 dB below a mouse's step 2 m away (1 to 4 kHz) and a cat's 5 m away (below 250 Hz).
+ */
 export const BEDS: Record<Bed, readonly Layer[]> = {
   // A low even roar, and the draught above it.
   stove: [
-    { filter: "lowpass", hz: 130, q: 0.6, gain: 0.2, sway: 0.25, every: 7.3 },
-    { filter: "bandpass", hz: 420, q: 0.7, gain: 0.03, sway: 0.5, every: 4.1 },
+    { filter: "lowpass", hz: 130, q: 0.6, gain: 0.0085, sway: 0.25, every: 7.3 },
+    { filter: "bandpass", hz: 420, q: 0.7, gain: 0.011, sway: 0.5, every: 4.1 },
   ],
   leaves: [
-    { filter: "bandpass", hz: 900, q: 0.5, gain: 0.028, sway: 0.7, every: 9.7 },
-    { filter: "bandpass", hz: 1500, q: 0.8, gain: 0.014, sway: 0.9, every: 6.1 },
-    { filter: "lowpass", hz: 260, q: 0.5, gain: 0.05, sway: 0.4, every: 13.1 },
+    { filter: "bandpass", hz: 900, q: 0.5, gain: 0.0045, sway: 0.7, every: 9.7 },
+    { filter: "bandpass", hz: 1500, q: 0.8, gain: 0.0016, sway: 0.9, every: 6.1 },
+    { filter: "lowpass", hz: 260, q: 0.5, gain: 0.0065, sway: 0.4, every: 13.1 },
   ],
   // Far away and behind glass.
   street: [
-    { filter: "lowpass", hz: 210, q: 0.5, gain: 0.08, sway: 0.5, every: 17.3 },
-    { filter: "bandpass", hz: 520, q: 0.6, gain: 0.016, sway: 0.7, every: 11.9 },
+    { filter: "lowpass", hz: 210, q: 0.5, gain: 0.006, sway: 0.5, every: 17.3 },
+    { filter: "bandpass", hz: 520, q: 0.6, gain: 0.0065, sway: 0.7, every: 11.9 },
   ],
   cellar: [
-    { filter: "lowpass", hz: 95, q: 1.2, gain: 0.13, sway: 0.2, every: 19.1 },
-    { filter: "bandpass", hz: 300, q: 2.5, gain: 0.02, sway: 0.4, every: 12.7 },
+    { filter: "lowpass", hz: 95, q: 1.2, gain: 0.0065, sway: 0.2, every: 19.1 },
+    { filter: "bandpass", hz: 300, q: 2.5, gain: 0.012, sway: 0.4, every: 12.7 },
   ],
   // Round the roof: narrow bands that whistle a little.
   wind: [
-    { filter: "bandpass", hz: 340, q: 3, gain: 0.06, sway: 0.75, every: 8.9 },
-    { filter: "bandpass", hz: 610, q: 5, gain: 0.03, sway: 0.95, every: 14.3 },
-    { filter: "lowpass", hz: 170, q: 0.5, gain: 0.07, sway: 0.5, every: 10.7 },
+    { filter: "bandpass", hz: 340, q: 3, gain: 0.019, sway: 0.75, every: 8.9 },
+    { filter: "bandpass", hz: 610, q: 5, gain: 0.012, sway: 0.95, every: 14.3 },
+    { filter: "lowpass", hz: 170, q: 0.5, gain: 0.006, sway: 0.5, every: 10.7 },
   ],
   night: [
-    { filter: "lowpass", hz: 180, q: 0.5, gain: 0.05, sway: 0.4, every: 16.1 },
-    { filter: "bandpass", hz: 720, q: 0.6, gain: 0.01, sway: 0.8, every: 9.1 },
+    { filter: "lowpass", hz: 180, q: 0.5, gain: 0.007, sway: 0.4, every: 16.1 },
+    { filter: "bandpass", hz: 720, q: 0.6, gain: 0.0045, sway: 0.8, every: 9.1 },
   ],
 };
 
@@ -63,7 +66,7 @@ const FADE_S = 0.7;
 /** A bed that has been silent for this long is taken down, s. */
 const IDLE_S = 5;
 /** Water in the cellar: one soft high drop, never two in a rhythm, s. */
-export const DRIP = { least: 5, most: 14, gain: 0.03 } as const;
+export const DRIP = { least: 5, most: 14, gain: 0.009 } as const;
 
 interface Playing {
   level: GainNode;
@@ -199,7 +202,7 @@ export class RoomTone {
     if (now < this.nextDrip) return;
     this.nextDrip = now + wait;
     const { ctx, main } = this.on!;
-    const hz = 1250 + this.random() * 500;
+    const hz = 900 + this.random() * 400;
     // The drop, and what the vault gives back of it.
     for (const [after, part] of [[0, 1], [0.16, 0.35], [0.31, 0.14]] as const) {
       const t = now + 0.02 + after;
