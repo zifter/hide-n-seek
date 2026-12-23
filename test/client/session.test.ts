@@ -773,5 +773,10 @@ describe("the shop in a session (spec room-economy)", () => {
     join(e, "c1", "Me", 1, T0 + ROUND.hidingMs + e.state.seekingMs + 100, { token: e.player(me)!.token });
     h.deliver(e, "c1");
     expect(heard("shop").slice(2)).toEqual([{ t: "shop", open: true }, { t: "shop", open: true }]);
+    // The hiding places keep the round waiting as well: on the way there from the shop it is not let go.
+    h.receive({ t: "hiding", story: { round: e.state.round, mice: [{ id: "b1", places: [{ pos: [2, 0, 4], ms: 9000 }] }] } });
+    press("tab-hiding");
+    expect(document.querySelector<HTMLElement>(".results-screen")!.dataset.tab).toBe("hiding");
+    expect(heard("shop").slice(4)).toEqual([{ t: "shop", open: true }]);
   });
 });

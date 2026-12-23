@@ -6,8 +6,10 @@ import { Matrix, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { BODY, CHEESE, ECONOMY, MOVE, NET, PALETTE } from "../../shared/constants";
 import { disguisedCollision, nearestSource, turnToward, type PropBody } from "../../shared/disguise";
 import type { Collision, Vec3 } from "../../shared/geom";
+import type { HidingStory } from "../../shared/hiding";
 import type { Light, LightsEvent, LightsView } from "../../shared/lights";
 import { lineOfSight } from "../../shared/los";
+import { MAPS } from "../../shared/maps/active";
 import { bodyBlocked, ghostStart } from "../../shared/physics";
 import { pranksOn } from "../../shared/pranks-switch";
 import type { PrankedObject } from "../../shared/pranks";
@@ -38,6 +40,7 @@ import { RoomTone, type Speaker } from "../ui/room-tone";
 import { renderLobby } from "../ui/screens/lobby";
 import { firstReveal, helped, startRound } from "../ui/newcomer";
 import { renderPause, type PauseView } from "../ui/screens/pause";
+import type { HidingView } from "../ui/screens/hiding";
 import { renderResults, type ResultsTab } from "../ui/screens/results";
 import { ITEM_ICON, keepFocus, shopPanel } from "../ui/shop";
 import { RoundItems, SNAPPED_MS } from "./round-items";
@@ -135,6 +138,8 @@ export class GameSession {
   private purse: Purse | null = null;
   private shopError: BuyError | null = null;
   private resultsTab: ResultsTab = "board";
+  /** Who hid where in the last round. */
+  private story: HidingStory | null = null;
   /** A change asked for and not answered yet, by server time; the object it should give. */
   /** The angle of the object I look like. */
   private readonly turner = new Turner();
@@ -334,7 +339,7 @@ export class GameSession {
         this.applyRoom(m.room);
         // The server does not know what this connection has, also after a short drop.
         if (this.map.loaded) this.send({ t: "ready", map: this.map.id });
-        if (m.room.phase === "results" && this.resultsTab === "shop") this.send({ t: "shop", open: true });
+        if (m.room.phase === "results" && this.resultsTab !== "board") this.send({ t: "shop", open: true });
         if (start && !this.poseKnown) {
           this.pendingPose = start;
           this.mask = mask;
@@ -421,6 +426,10 @@ export class GameSession {
         this.shopError = m.error ?? null;
         if (this.room && !this.inRound()) this.renderScreen();
         this.renderHidingShop();
+        return;
+      case "hiding":
+        this.story = m.story;
+        if (this.room?.phase === "results") this.renderScreen();
         return;
       case "items":
         if (m.error) this.say(t(`item.err.${m.error}`));
@@ -792,17 +801,25 @@ export class GameSession {
         changeSettings: room.settings.solo && this.ctx.changeSolo ? () => this.ctx.changeSolo!(room, (m) => this.send(m)) : undefined,
         purse: this.purse,
         shopError: this.shopError,
+        hiding: this.hidingView(room),
         tab: this.resultsTab,
         onTab: (tab) => {
           if (tab === this.resultsTab) return;
           this.resultsTab = tab;
           this.shopError = null;
-          this.send({ t: "shop", open: tab === "shop" });
+          // The next round waits while one of these is open, so going from one to the other keeps it waiting.
+          this.send({ t: "shop", open: tab !== "board" });
           this.renderScreen();
         },
         autoNextIn: () => (this.room?.results?.autoNextAt ? this.clock.secondsTo(this.room.results.autoNextAt) : null),
       });
     }
+  }
+
+  /** The hiding places on the map of the round that is over. */
+  private hidingView(room: RoomView): HidingView | null {
+    const map = this.story && MAPS.byId(room.map);
+    return map ? { story: this.story!, map } : null;
   }
 
   /** The cat buys for this round while the mice hide. */

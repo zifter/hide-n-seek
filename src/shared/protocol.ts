@@ -5,6 +5,7 @@ import { ITEM_KINDS, type ItemKind } from "./constants";
 import type { PropState } from "./disguise";
 import type { BuyError, Purse } from "./economy";
 import type { Vec3 } from "./geom";
+import type { HidingStory } from "./hiding";
 import { USABLE, type ItemError, type ItemEvent, type ItemsView, type UsableItem } from "./items";
 import type { Light, LightsEvent, LightsView } from "./lights";
 import type { PrankedObject, PrankError } from "./pranks";
@@ -144,7 +145,7 @@ export type ClientMsg =
   | { t: "buy"; item: ItemKind }
   /** Put a mousetrap down, or throw a popper this way. */
   | { t: "use"; item: UsableItem; yaw: number; pitch: number }
-  /** I opened or closed the shop: alone with bots the next round waits for it. */
+  /** I opened or closed the shop or the hiding places on the results: alone with bots the next round waits for them. */
   | { t: "shop"; open: boolean }
   | { t: "start" }
   | { t: "toLobby" }
@@ -179,6 +180,8 @@ export type ServerMsg =
   | { t: "purse"; purse: Purse; error?: BuyError }
   /** The traps, poppers and held mice as I may know them, after a change, what happened, or why my item was refused. */
   | { t: "items"; items: ItemsView; event?: ItemEvent; error?: ItemError }
+  /** Who hid where in the round that is over; never sent before its end. */
+  | { t: "hiding"; story: HidingStory }
   /** My take was refused or cancelled. */
   | { t: "takeOff" }
   /** Send your current movement state now, even when standing still (after a rejoin or a wake). */
