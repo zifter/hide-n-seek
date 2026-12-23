@@ -12,6 +12,10 @@ not block movement or the net.
 - **WHEN** a hider looks around the kitchen
 - **THEN** they find real mugs and jars that a disguised hider can blend in with
 
+#### Scenario: Doors do not block
+- **WHEN** an object beside an open doorway wobbles or falls after a ghost prank
+- **THEN** players walk through the doorway and the net passes through it as before
+
 #### Scenario: A ghost in any room
 - **WHEN** a ghost flies into any open room of any variant of the house
 - **THEN** there is an object in that room that it can prank

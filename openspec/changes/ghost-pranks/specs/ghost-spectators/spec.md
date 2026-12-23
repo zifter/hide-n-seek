@@ -12,6 +12,10 @@ sound in the MVP.
 - **THEN** one of the three, chosen by the server, wobbles or falls with a short scripted animation, and the seeker and hiders see it
 - **AND** the ghost stays invisible
 
+#### Scenario: Ghost rattles a door
+- **WHEN** only a nailed-up door or an open doorway is within 2 m of a ghost
+- **THEN** it is not a possible target, because no door of the house can move
+
 #### Scenario: Ghost pranks a lamp
 - **WHEN** a ghost pranks the lamp of a lit room in an evening round
 - **THEN** the light of that room goes down once and comes back within 2 seconds, without a flash
