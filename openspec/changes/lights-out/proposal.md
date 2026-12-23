@@ -26,5 +26,5 @@ All numbers are in `LIGHTS` (`src/shared/constants.ts`). They are starting value
 ## Impact
 - New spec `lights-out`; changes to `realtime-sync` (who is sent to the cat) and `bot-players`.
 - Protocol version 8: open pages load the new version.
-- Everything is behind `LIGHTS_OUT` in `src/shared/lights-switch.ts` until all parts are in. `DEV_LIGHT=evening npm run dev`
-  plays evening rounds before that.
+- Everything was behind `LIGHTS_OUT` in `src/shared/lights-switch.ts` until all parts were in. Setting it to `false` makes all
+  rounds day rounds again. `DEV_LIGHT=evening npm run dev` plays only evening rounds.

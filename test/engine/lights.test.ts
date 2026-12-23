@@ -357,14 +357,21 @@ describe("the light of a round", () => {
     expect(turns.view()).toMatchObject({ light: "evening", nextLight: "evening" });
   });
 
-  it("is always day on a map without cords, and by default in the live game for now", () => {
+  it("is always day on a map without cords", () => {
     expect(seeking("evening", { ...FLAT, cheeseSpots: MAP.cheeseSpots } as MapDef).e.view().light).toBe("day");
+  });
+
+  it("is the evening in every second round of the live game", () => {
     let n = 0;
     const e = new RoomEngine(RoomEngine.create("ABCD", "ticket", T0, MAP, null).state, MAP, { botsEnabled: true, random: () => `t${++n}` });
     join(e, "c1", "Cat", 1, T0, { ticket: "ticket" });
-    e.state.round = 1;
-    e.advance(T0);
     join(e, "c2", "A", 2);
-    expect(e.view().nextLight).toBe("day");
+    const lights: string[] = [];
+    for (let i = 0; i < 4; i++) {
+      e.start(T0 + i * 2000);
+      lights.push(e.view().light!);
+      e.endRound("hiders", T0 + i * 2000 + 1000);
+    }
+    expect(lights).toEqual(["day", "evening", "day", "evening"]);
   });
 });
