@@ -2,6 +2,7 @@
 // server milliseconds; clients show deadlines relative to the server clock they learn from `now`.
 import type { CheeseView } from "./cheese";
 import type { PropState } from "./disguise";
+import type { Purse } from "./economy";
 import type { Vec3 } from "./geom";
 import type { Light, LightsEvent, LightsView } from "./lights";
 
@@ -56,6 +57,8 @@ export interface Results {
   lines: ResultLine[];
   /** When the next round starts by itself (rooms with bots), server ms. */
   autoNextAt: number | null;
+  /** Coins for taking part (economy.ts says who earned them); absent without coins in the room. */
+  coins?: number;
 }
 
 export interface RoomSettings {
@@ -156,6 +159,8 @@ export type ServerMsg =
   | { t: "cheese"; cheese: CheeseView; event?: CheeseEvent }
   /** Which rooms are dark in an evening round, at its start and with every change. */
   | { t: "lights"; lights: LightsView; event?: LightsEvent }
+  /** My coins, at the join and with every change; never sent without coins in the room, nor to anybody else. */
+  | { t: "purse"; purse: Purse }
   /** My take was refused or cancelled. */
   | { t: "takeOff" }
   /** Send your current movement state now, even when standing still (after a rejoin or a wake). */

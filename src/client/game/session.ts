@@ -9,6 +9,7 @@ import type { Collision, Vec3 } from "../../shared/geom";
 import type { Light, LightsEvent, LightsView } from "../../shared/lights";
 import { lineOfSight } from "../../shared/los";
 import { bodyBlocked, ghostStart } from "../../shared/physics";
+import type { Purse } from "../../shared/economy";
 import type { CheeseEvent, ClientMsg, JoinError, MaskError, MaskState, PlayerView, Role, RoomView, ServerMsg } from "../../shared/protocol";
 import { emptyInput, LOCK_KEPT_MS, type InputSource, type MouseLook } from "../input/input";
 import type { TouchInput } from "../input/touch";
@@ -122,6 +123,8 @@ export class GameSession {
   private myDisguise: DisguiseView | null = null;
   /** My disguise and charges, from the server (a mouse in play). */
   private mask: MaskState | null = null;
+  /** My coins; null in a room without them. */
+  private purse: Purse | null = null;
   /** A change asked for and not answered yet, by server time; the object it should give. */
   /** The angle of the object I look like. */
   private readonly turner = new Turner();
@@ -376,6 +379,10 @@ export class GameSession {
       case "lights":
         // Before the welcome this page is not in the round yet: the welcome brings them again.
         if (this.me && this.inRound()) this.lightsNews(m.lights, m.event);
+        return;
+      case "purse":
+        this.purse = m.purse;
+        if (this.room && !this.inRound()) this.renderScreen();
         return;
       case "takeOff":
         if (this.hands.refused(this.clock.now())) this.takeFailedUntil = performance.now() + MASK_ERROR_MS;
@@ -716,6 +723,7 @@ export class GameSession {
         lobby: () => this.send({ t: "toLobby" }),
         send: (m) => this.send(m),
         changeSettings: room.settings.solo && this.ctx.changeSolo ? () => this.ctx.changeSolo!(room, (m) => this.send(m)) : undefined,
+        coins: this.purse?.coins ?? null,
         autoNextIn: () => (this.room?.results?.autoNextAt ? this.clock.secondsTo(this.room.results.autoNextAt) : null),
       });
     }
@@ -1052,6 +1060,7 @@ export class GameSession {
         cheese: this.hands.view?.delivered ?? null,
         hands,
         lamp,
+        coins: this.purse?.coins ?? null,
       }),
     );
   }

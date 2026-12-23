@@ -13,11 +13,12 @@ const devVars = readDevVars(resolve(import.meta.dirname, ".dev.vars")) as Record
 const allowedHosts = ["localhost", "127.0.0.1", ...originsToHosts(devVars.DEV_ORIGINS)];
 
 export default defineConfig(({ command }) => ({
-  // One map for every round on a development server (src/shared/maps/active.ts), and evening rounds before they are
-  // in the live game (src/shared/lights-switch.ts).
+  // One map for every round on a development server (src/shared/maps/active.ts), and evening rounds and the
+  // shop before they are in the live game (src/shared/lights-switch.ts, economy-switch.ts).
   define: {
     __DEV_MAP__: JSON.stringify(command === "serve" ? (process.env.DEV_MAP ?? devVars.DEV_MAP ?? "") : ""),
     __DEV_LIGHT__: JSON.stringify(command === "serve" ? (process.env.DEV_LIGHT ?? devVars.DEV_LIGHT ?? "") : ""),
+    __DEV_SHOP__: JSON.stringify(command === "serve" ? (process.env.DEV_SHOP ?? devVars.DEV_SHOP ?? "") : ""),
   },
   plugins: [cloudflare(), sceneCodeInline(resolve(import.meta.dirname, "src/client/scene/scene-code.ts")), packModels(resolve(import.meta.dirname, "public")), clientSize()],
   server: { allowedHosts },
