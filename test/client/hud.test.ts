@@ -35,6 +35,10 @@ describe("HUD view", () => {
     expect(v.actions[0]).toMatchObject({ id: "net", disabled: true, ring: 0.5 });
     expect(v.backstage).toBeNull();
   });
+  it("shows a mouse and the cat their coins, a ghost and a room without coins none", () => {
+    const coins = (role: "hider" | "seeker" | "ghost", n: number | null | undefined) => hudView({ ...base, room: room("seeking"), role, coins: n }).coins;
+    expect([coins("hider", 7), coins("seeker", 0), coins("ghost", 7), coins("hider", null), coins("hider", undefined)]).toEqual(["7", "0", null, null, null]);
+  });
   it("shows a late spectator the timer and the watching note, no mice or goals", () => {
     const v = hudView({ ...base, room: room("seeking"), role: "spectator" });
     expect(v.mice).toBeNull();

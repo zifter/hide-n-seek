@@ -2,10 +2,12 @@
 // state and rules with explicit timestamps, no I/O. The Room Durable Object feeds it connections,
 // messages and the clock, and sends what it puts in the outbox. Bots are players without a
 // connection; their brains drive them through the same paths as humans (rebuild-on-babylon D8).
-import { BOTS, BODY, CHEESE, DISGUISE, LIGHTS, MOVE, NET, PALETTE, PROTOCOL_VERSION, ROOM, ROUND, SCORE, seekingMsFor } from "../shared/constants";
+import { BOTS, BODY, CHEESE, DISGUISE, ECONOMY, LIGHTS, MOVE, NET, PALETTE, PROTOCOL_VERSION, ROOM, ROUND, SCORE, seekingMsFor } from "../shared/constants";
 import { holeAt, isFree, piecesAt, reachable, stillAt, type CheeseView, type Piece, type Take } from "../shared/cheese";
 import { disguisedCollision, turningCollision, nearestSource, pickTail, propBox, propSources, turnFits, type PropBody, type PropState } from "../shared/disguise";
 import { wrapAngle, type Collision, type Vec3 } from "../shared/geom";
+import { earnsParticipation } from "../shared/economy";
+import { economyOn } from "../shared/economy-switch";
 import { dedupeName, isValidColor, sanitizeName } from "../shared/identity";
 import { isDark, pullable, type Light, type LightsEvent } from "../shared/lights";
 import { lightOf } from "../shared/lights-switch";
@@ -15,6 +17,7 @@ import { swingCatches, swingCatchesBox, survivalPoints } from "../shared/net-che
 import { bodyBlocked, ghostStart, insideForGhost, step, supportBelow, type Body } from "../shared/physics";
 import type { CheeseEvent, ClientMsg, MaskError, Outcome, Phase, PlayerState, PlayerView, ResultLine, Results, Role, RoomSettings, RoomView, ServerMsg, SoloSettings } from "../shared/protocol";
 import { CLOSE } from "../shared/protocol";
+import { addCoins, purseOf } from "./economy";
 import { fuseOut, houseOut, lampsView, lightBack, lightOut, newLamps, type Lamps } from "./lamps";
 
 /** What the server knows of a jump or a fall. */
@@ -50,6 +53,10 @@ export interface Player {
   caughtAt: number | null;
   forfeited: boolean;
   score: number;
+  /** Coins (spec room-economy); 0 while the room has none. */
+  wallet: number;
+  /** Coins for taking part in the last round that went into the wallet; null in a round, and for who got none. */
+  played: number | null;
   seeks: number;
   pos: Vec3;
   yaw: number;
@@ -148,6 +155,8 @@ export interface EngineOptions {
   loadWaitMs?: number;
   /** The light of a round (the first is 1) on a map with light cords, for tests and simulations. */
   light?: (round: number) => Light;
+  /** Coins and the shop, for tests and simulations (else src/shared/economy-switch.ts). */
+  economy?: boolean;
 }
 
 const DEFAULT_SETTINGS: RoomSettings = { bots: 0, difficulty: "normal", botsSeek: false, seekerMode: "turns", solo: false };
@@ -244,6 +253,9 @@ export class RoomEngine {
   /** The mice the cat saw a moment ago, and the pieces of cheese it was not told of. */
   private inLantern = new Set<string>();
   private cheeseHidden = "";
+  private readonly economy: boolean;
+  /** The purse each connection was last sent. */
+  private pursesSent = new Map<string, string>();
   /** The map of this round, or of the last one between rounds. */
   map: MapDef;
 
@@ -255,6 +267,7 @@ export class RoomEngine {
     this.maps = "boxes" in maps ? only(maps) : maps;
     this.loadWaitMs = opts.loadWaitMs ?? 0;
     this.light = opts.light ?? lightOf;
+    this.economy = opts.economy ?? economyOn();
     const known = state.map === undefined ? null : this.maps.byId(state.map);
     if (!known) state.map = this.maps.next(ROOM.minPlayersToStart, state.round + 1, hash(state.code));
     this.map = known ?? this.maps.byId(state.map!)!;
@@ -403,6 +416,7 @@ export class RoomEngine {
 
   private sendRoom(now: number): void {
     this.chooseMap(now);
+    this.sendPurses();
     const watching = this.players.filter((p) => !p.bot && p.conn && this.restricted(p)).map((p) => p.conn!);
     if (!watching.length) {
       this.out.push({ to: "all", msg: { t: "room", now, room: this.view() } });
@@ -411,6 +425,20 @@ export class RoomEngine {
     const others = this.players.filter((p) => !p.bot && p.conn && !this.restricted(p)).map((p) => p.conn!);
     if (others.length) this.out.push({ to: others, msg: { t: "room", now, room: this.view() } });
     this.out.push({ to: watching, msg: { t: "room", now, room: this.view(true) } });
+  }
+
+  /** Tells every player about their own coins if that changed. */
+  private sendPurses(): void {
+    if (!this.economy) return;
+    const now = new Map<string, string>();
+    for (const p of this.players) {
+      if (p.bot || !p.conn) continue;
+      const purse = purseOf(p);
+      const json = JSON.stringify(purse);
+      now.set(p.conn, json);
+      if (this.pursesSent.get(p.conn) !== json) this.toPlayer(p, { t: "purse", purse });
+    }
+    this.pursesSent = now;
   }
 
   private notice(code: string, params?: Record<string, string | number>): void {
@@ -534,6 +562,8 @@ export class RoomEngine {
       caughtAt: null,
       forfeited: false,
       score: 0,
+      wallet: 0,
+      played: null,
       seeks: 0,
       pos: [...this.map.catSpawn.pos] as Vec3,
       yaw: 0,
@@ -1309,6 +1339,7 @@ export class RoomEngine {
       p.role = !inRound ? "spectator" : p === seeker ? "seeker" : "hider";
       p.caughtAt = null;
       p.forfeited = false;
+      p.played = null;
       p.swing = null;
       p.nextSwingAt = 0;
       p.lastMoveAt = now;
@@ -1384,6 +1415,10 @@ export class RoomEngine {
       // Cheese points go with whatever a mouse gets for the round.
       if (p.role !== "seeker" && !p.forfeited && outcome !== "empty" && outcome !== "cold") pts += p.cheesePts;
       p.score += pts;
+      if (this.economy) {
+        addCoins(p, pts);
+        if (earnsParticipation(p, outcome)) p.played = addCoins(p, ECONOMY.participation);
+      }
       lines.push({
         id: p.id,
         name: p.name,
@@ -1607,6 +1642,8 @@ export class RoomEngine {
       p.droppedAt ??= null;
       p.delivered ??= 0;
       p.cheesePts ??= 0;
+      p.wallet ??= 0;
+      p.played ??= null;
       // Rooms saved before disguises, or with an object the map no longer has.
       p.mask = p.mask && propSources(map).has(p.mask.slot) ? p.mask : null;
       if (p.mask) p.mask.turn ??= 0;

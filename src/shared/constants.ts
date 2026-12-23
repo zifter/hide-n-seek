@@ -92,6 +92,14 @@ export const SCORE = {
   recovery: 1,
 } as const;
 
+/** Coins (spec room-economy). */
+export const ECONOMY = {
+  /** The most a wallet holds; points beyond that count for the score only. */
+  walletCap: 15,
+  /** For everyone who took part in a round. */
+  participation: 2,
+} as const;
+
 /** The cheese heist (spec cheese-heist). */
 export const CHEESE = {
   pieces: 3,

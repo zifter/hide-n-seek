@@ -1,5 +1,5 @@
 // What the HUD shows, computed from the room and the local player each frame (redesign-game-ui D5,
-// interface v3). There are no coins yet, so that part stays hidden.
+// interface v3).
 import { CHEESE, DISGUISE, NET, type PropKind } from "../../../shared/constants";
 import type { MaskError, Role, RoomView } from "../../../shared/protocol";
 import type { MouseLook } from "../../input/input";
@@ -67,6 +67,8 @@ export interface HudInput {
   cheese?: number | null;
   /** My hands (a mouse in play during seeking). */
   hands?: HandsHud | null;
+  /** My coins; null in a room without them. */
+  coins?: number | null;
   /** What E does at the light cord in reach. */
   lamp?: LampHud;
 }
@@ -181,7 +183,7 @@ export function hudView(i: HudInput): HudView {
     cheeseWarn,
     // A late joiner watches the cat and the timer only (spec realtime-sync, restricted spectator).
     mice: inRound && !spectator ? { left, total: hiders.length } : null,
-    coins: null,
+    coins: inRound && !i.replay && (role === "hider" || role === "seeker") && i.coins != null ? String(i.coins) : null,
     hint,
     prompt: prompt && { ...prompt, touch: i.touch },
     actions,

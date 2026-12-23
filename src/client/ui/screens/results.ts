@@ -2,6 +2,7 @@
 // (my row first). With bots the next round starts by itself after a few seconds, and the host's
 // button starts it at once (owner rule).
 import { PALETTE } from "../../../shared/constants";
+import type { Purse } from "../../../shared/economy";
 import type { ClientMsg, Outcome, ResultLine, RoomView } from "../../../shared/protocol";
 import { t, type MessageKey } from "../i18n";
 import { clear, colorHex, h } from "../dom";
@@ -23,6 +24,8 @@ export interface ResultsHandlers {
   send(msg: ClientMsg): void;
   /** Solo rooms: reopen the solo panel; its confirm sends the settings and the next round. */
   changeSettings?(): void;
+  /** My coins; null in a room without them. */
+  purse?: Purse | null;
   /** Seconds until the next round starts by itself, or null. */
   autoNextIn(): number | null;
 }
@@ -49,6 +52,17 @@ export function renderResults(root: HTMLElement, room: RoomView, selfId: string,
   const r = room.results;
   if (!r) return () => {};
   const isHost = room.players.find((p) => p.id === selfId)?.host ?? false;
+  // Everyone in the room with the most points, once somebody has any.
+  const top = Math.max(0, ...room.players.map((p) => p.score));
+  const purse =
+    !handlers.purse
+      ? null
+      : h(
+          "div",
+          { class: "results-sub" },
+          h("span", { class: "wallet", "aria-label": `${t("shop.coins")}: ${handlers.purse.coins}` }, icon("coin"), h("span", { text: String(handlers.purse.coins) })),
+          handlers.purse.played === undefined ? null : h("span", { class: "caption coins-note", text: handlers.purse.played ? t("results.coins", { n: handlers.purse.played }) : t("results.walletFull") }),
+        );
   const lines = [...r.lines].sort((a, b) => (a.id === selfId ? -1 : b.id === selfId ? 1 : b.round - a.round));
   const board = h("ol", { class: "board" }, h("li", { class: "board-head", "aria-hidden": "true" }, h("span", {}), h("span", { text: t("lobby.players") }), h("span", { class: "status", text: "" }), h("span", { class: "pts", text: t("results.round") }), h("span", { class: "total", text: t("results.total") })));
   for (const e of lines) {
@@ -61,7 +75,7 @@ export function renderResults(root: HTMLElement, room: RoomView, selfId: string,
         "li",
         { class: e.id === selfId ? "me" : "" },
         h("span", { class: "dot", style: `background:${colorHex(PALETTE[e.color] ?? 0xffffff)}` }),
-        h("span", { class: "pname", text: displayName(who) }, who.bot ? icon("bot", "i bot-mark", t("bot.badge")) : null),
+        h("span", { class: "pname", text: displayName(who) }, who.bot ? icon("bot", "i bot-mark", t("bot.badge")) : null, p && top > 0 && p.score === top ? h("span", { class: "mark", text: t("lobby.leader") }) : null),
         h("span", { class: "status" }, icon(statusIcon), h("span", { text: statusText(e) })),
         h("span", { class: "pts", text: `+${e.round}` }),
         h("span", { class: "total", text: String(p?.score ?? e.total) }),
@@ -91,7 +105,7 @@ export function renderResults(root: HTMLElement, room: RoomView, selfId: string,
     h(
       "div",
       { class: "results-screen", "data-tab": "board" },
-      h("header", { class: "results-head" }, h("span", { class: "caption", text: t("results.board", { n: r.round }) }), h("h2", { class: "results-title", text: t(OUTCOME_KEY[r.outcome]) })),
+      h("header", { class: "results-head" }, h("span", { class: "caption", text: t("results.board", { n: r.round }) }), h("h2", { class: "results-title", text: t(OUTCOME_KEY[r.outcome]) }), purse),
       h("div", { class: "results-cols" }, h("section", { class: "scoreboard" }, board), h("div", { class: "results-side" }, room.settings.solo ? null : botControls(room, selfId, botsAvailable, handlers.send))),
       buttons,
     ),

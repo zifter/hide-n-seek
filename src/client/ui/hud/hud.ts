@@ -143,7 +143,10 @@ export class Hud {
       }
     }
     this.show(this.coins, v.coins !== null);
-    if (v.coins !== null) this.text(this.coins.lastElementChild!, v.coins);
+    if (v.coins !== null) {
+      this.text(this.coins.lastElementChild!, v.coins);
+      this.attr(this.coins, "aria-label", `${t("shop.coins")}: ${v.coins}`);
+    }
     const hint = splitKeyHint(v.hint);
     this.text(this.hintKey, hint.key);
     this.show(this.hintKey, hint.key !== "");
