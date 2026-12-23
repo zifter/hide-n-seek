@@ -115,7 +115,7 @@ const vec2 YARD_AT = vec2(8.0, 7.0);
 const float YARD_NEAR = 16.0;
 const float YARD_FAR = 50.0;
 // The town lies lower than the house.
-const float YARD_LOW = 4.5;
+const float YARD_LOW = 3.0;
 const float YARD_TIMES = 3.0;
 const float YARD_WIDE = 1536.0;
 // A ring's picture is a quarter as high as it is wide.
@@ -186,7 +186,7 @@ vec3 yardThrough(vec3 eye, vec3 ray, float px) {
   if (hour > 1.5) {
     vec2 at = eye.xz + ray.xz * yardReach(eye.xz - YARD_AT, ray.xz, YARD_FAR) - YARD_AT;
     float who = yardHash(floor(vec2(atan(at.x, at.y) * 18.0, (eye.y + ray.y * 50.0) * 0.4)));
-    c = mix(c, vec3(1.0, 0.62, 0.20), pane * step(0.35, who));
+    c = mix(c, vec3(1.0, 0.62, 0.20), pane * step(0.12, who));
   }
   vec3 light = hour < 0.5 ? vec3(1.0) : hour < 1.5 ? vec3(1.05, 0.84, 0.62) : vec3(0.10, 0.15, 0.28);
   // The lawn, as far as the fence.
