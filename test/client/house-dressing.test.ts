@@ -30,13 +30,13 @@ const ALLOWED: Partial<Record<RoomId, { min: Vec3; max: Vec3; why: string }[]>> 
     { min: [1.38, 0.84, 5.67], max: [1.92, 0.93, 8.12], why: "its middle board" },
     { min: [1.38, 1.82, 1.18], max: [1.92, 1.91, 3.62], why: "its top board" },
     { min: [1.38, 1.82, 5.67], max: [1.92, 1.91, 8.12], why: "its top board" },
+    { min: [0.6, 1.98, 0.9], max: [3.1, 2.55, 9.15], why: "herbs, onions and garlic under the beams: soft, and only a cat jumping from a rack or a barrel brushes them" },
   ],
+  living: [{ min: [4.75, 1.98, 0.05], max: [6.0, 2.6, 5.0], why: "hanks of wool on a cord: soft, and only a cat jumping from the armchair or a table brushes them" }],
+  kitchen: [{ min: [4.4, 1.98, 1.5], max: [5.0, 2.55, 3.95], why: "towels under the ceiling: soft, and only a cat jumping from the table or a counter brushes them; the rods are over its head" }],
   stairs: [{ min: [0.37, 0.7, 1.35], max: [0.44, 1.0, 1.85], why: "the open music on the piano, 5 cm over the back ends of the keys" }],
   hall: [{ min: [0.05, 1.02, 0.05], max: [0.72, 2.0, 0.77], why: "the coat, the scarf and the hat on the coat stand in the corner, over the back of a cat on the floor; soft, and seen from outside only in a jump" }],
 };
-
-/** Rooms older than the second rule below, not yet held to it. */
-const OLDER: readonly RoomId[] = ["pantry", "hall", "living", "kitchen"];
 
 const EPS = 0.011;
 /** A drawing on the floor. */
@@ -167,7 +167,7 @@ describe("things nobody can touch", () => {
   }, 60000);
 
   // What `fault` leaves out: a run and a jump from the furniture beside it.
-  it.each(DRESSED.filter((room) => !OLDER.includes(room)).map((room) => [room]))("nobody jumps through the dressing of the %s", async (room) => {
+  it.each(DRESSED.map((room) => [room]))("nobody jumps through the dressing of the %s", async (room) => {
     const map = wholeHouse();
     const p = map.placements.find((x) => x.asset === `house/life-${room}`)!;
     const r = map.rooms.find((x) => x.id === room)!;
