@@ -10,6 +10,8 @@ interface Part {
   /** The material: a key of the shared ones, or the model's own name for it. */
   on: string;
   box: readonly [Vec3, Vec3];
+  /** What stands still in the box all the same. */
+  except?: readonly (readonly [Vec3, Vec3])[];
   /** Only what is painted in one of these colours. */
   tints?: readonly number[];
   /** Seconds for one swing or one turn. */
@@ -64,9 +66,12 @@ const curtains = (x: number): Move[] =>
 const lamp = (x: number, top: number, z: number, period: number): Move[] =>
   ["iron", "enamel"].map((on) => ({ on, box: [[x - 0.2, 2.1, z - 0.2], [x + 0.2, top, z + 0.2]], period, how: "swing", pivot: [x, top - 0.03, z], axis: [0.5, 0, 0.87], angle: 0.075 }));
 
+/** Dried herbs on a string. */
+const bunch = (min: Vec3, max: Vec3, pivot: Vec3, period: number): Move[] => ["paint", "canvas"].map((on) => ({ on, box: [min, max], period, how: "swing", pivot, axis: [0.6, 0, 0.8], angle: 0.08 }));
+
 const hand = (tint: number, box: Move["box"], pivot: Vec3, axis: Vec3, period: number, within: number): Move => ({ on: "paint", box, tints: [tint], period, how: "turn", pivot, axis, within });
 /** A wheel of the clock's work; they lie on the back wall. */
-const wheel = (x: number, y: number, r: number, period: number, back = false): Move => ({ on: "brass", box: [[x - r, y - r, -0.451], [x + r, y + r, -0.43]], period, how: "turn", pivot: [x, y, -0.45], axis: [0, 0, 1], back, within: r });
+const wheel = (x: number, y: number, r: number, period: number, back = false): Move => ({ on: "brass", box: [[x - r - 0.001, y - r - 0.001, -0.451], [x + r + 0.001, y + r + 0.001, -0.43]], period, how: "turn", pivot: [x, y, -0.45], axis: [0, 0, 1], back, within: r + 0.0002 });
 
 export const MOVING: Readonly<Record<string, Moving>> = {
   "house/clock-tower": {
@@ -74,10 +79,11 @@ export const MOVING: Readonly<Record<string, Moving>> = {
       { on: "brass", box: [[-0.13, 0.98, -0.452], [0.13, 3.06, -0.43]], period: 3, how: "swing", pivot: [0, 3.05, -0.45], axis: [0, 0, 1], angle: 0.06 },
       hand(DARK, [[-0.25, 3.5, -0.5064], [0.25, 4.1, -0.5052]], [0, 3.8, -0.5], [0, 0, -1], 720, 0.32),
       hand(DARK, [[-0.35, 3.4, -0.508], [0.35, 4.2, -0.5066]], [0, 3.8, -0.5], [0, 0, -1], 60, 0.33),
-      wheel(-0.13, 3.83, 0.262, 48),
-      wheel(0.225, 3.6, 0.165, 30, true),
-      wheel(0.27, 4.0, 0.195, 36, true),
-      wheel(0.37, 3.27, 0.13, 24),
+      // Two corners of the next wheel's teeth reach into this one.
+      { ...wheel(-0.13, 3.83, 0.25, 48), except: [[0.0991, 3.9292], [0.1033, 3.9197]].map(([x, y]): [Vec3, Vec3] => [[x! - 0.001, y! - 0.001, -1], [x! + 0.001, y! + 0.001, 0]]) },
+      wheel(0.225, 3.6, 0.155, 30, true),
+      wheel(0.27, 4.0, 0.185, 36, true),
+      wheel(0.37, 3.27, 0.12, 24),
     ],
     unshade: [{ on: "paint", box: [[-0.42, 3.38, -0.5042], [0.42, 4.22, -0.503]] }],
   },
@@ -108,10 +114,24 @@ export const MOVING: Readonly<Record<string, Moving>> = {
       { on: "linen", box: [[6.2, 0.95, 0.04], [6.44, 1.66, 0.15]], period: 7.2, how: "hang", top: 1.6, free: 0.97, by: [0.006, 0, 0.012], waves: [0.8, 0, 0], wall: true },
     ],
   },
+  "house/life-hall": {
+    moves: [{ on: "wool", box: [[2.43, 1.24, 0.06], [2.73, 1.83, 0.18]], period: 6, how: "hang", top: 1.8, free: 1.25, by: [0.026, 0, 0.008], waves: [0.4, 0, 0], wall: true }],
+  },
+  // Two bunches of herbs, and the towels on the wall over the stairs.
+  "house/life-pantry": {
+    moves: [
+      ...bunch([0.72, 2, 7.56], [1.38, 2.53, 8], [1.05, 2.52, 7.78], 4.5),
+      ...bunch([0.62, 2, 5.33], [1.28, 2.53, 5.8], [0.95, 2.52, 5.56], 5),
+      { on: "paint", box: [[3.91, 0.44, 3.34], [4, 1.01, 8.01]], period: 6, how: "hang", top: 0.99, free: 0.45, by: [-0.012, 0, 0.012], waves: [0, 0, 0.3], wall: true },
+    ],
+  },
   "house/walls-library": { moves: lamp(-1.3, 2.65, -0.35, 5) },
   "house/globe": { moves: [{ on: "paint", box: [[-0.35, 0.5, -0.35], [0.35, 1.25, 0.35]], period: 48, how: "turn", pivot: [0, 0.894, 0], axis: [-0.3986, 0.9171, 0] }] },
   "flat/plant": { moves: [{ on: "plant", box: [[-0.25, 0.2, -0.25], [0.25, 0.7, 0.25]], period: 6, how: "hang", top: 0.2, free: 0.6, by: [0.02, 0, 0.014], waves: [0.8, 0, 0.6] }] },
-  "house/walls-nursery": { moves: [{ on: "linen", box: [[-3, 2.1, -3], [3, 2.4, 3]], period: 5, how: "flutter", top: 2.37, free: 2.17, by: 0.03, room: [2.95, 2.95], waves: 0.45 }] },
+  "house/walls-nursery": {
+    // Not the curtains, which are the same cloth on the wall of the window.
+    moves: [{ on: "linen", box: [[-3, 2.1, -3], [3, 2.41, 3]], except: [[[-0.56, 2, -3], [-0.08, 2.5, -2.9]], [[1.96, 2, -3], [2.36, 2.5, -2.9]]], period: 5, how: "flutter", top: 2.37, free: 2.17, by: 0.03, room: [2.95, 2.95], waves: 0.45 }],
+  },
   "house/walls-bedroom": { moves: [{ on: "brass", box: [[-3.5, 1.1, -3], [3.5, 2.7, 3]], period: 8, how: "shine", spot: 0.25 }] },
   "house/walls-bathroom": { lights: [{ on: "paint", kind: "ripple", at: [0.5, 2.6, -0.1], reach: 1.9 }] },
   "house/bath": { lights: [{ on: "enamel", kind: "gleam", from: -0.6, to: 0.6, low: 0.3, high: 0.5 }] },

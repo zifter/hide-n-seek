@@ -57,6 +57,15 @@ describe("the table of what moves", () => {
     expect(plugged.size).toBeGreaterThan(0);
     const swaying = new Set(meshes.filter((m) => m.isVerticesDataPresent("sway")).map((m) => m.material));
     for (const m of meshes as Mesh[]) if (swaying.has(m.material)) expect(m.getVerticesData("sway")?.length).toBe(m.getTotalVertices() * 4);
+    // What turns, turns whole: no triangle between two wheels or between a wheel and the wall.
+    for (const m of meshes as Mesh[]) {
+      const sway = m.getVerticesData("sway");
+      const index = sway && m.getIndices();
+      if (index) for (let i = 0; i < index.length; i += 3) {
+        const w = [0, 1, 2].map((k) => Math.min(0, sway[index[i + k]! * 4 + 3]!));
+        expect(new Set(w).size, m.name).toBe(1);
+      }
+    }
     scene.dispose();
   });
 });

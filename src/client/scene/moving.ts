@@ -41,12 +41,14 @@ export function isTint(tint: number, r: number, g: number, b: number): boolean {
   return dot / (Math.hypot(...want) * Math.hypot(r, g, b) || 1) > 0.9975;
 }
 
+const within = (p: Vec3, [min, max]: readonly [Vec3, Vec3]) => p.every((v, i) => v >= min[i]! && v <= max[i]!);
+
 /**
  * How the vertex at `p` moves, in the model's frame: x, y, z and w. The whole part of w is the number of swings in a loop, the rest where in
  * a swing it is at the start. Below zero it turns, and x, y, z lead to it from the axis; from half a turn on, backwards.
  */
 export function swayAt(m: Move, p: Vec3): [number, number, number, number] | null {
-  for (const i of [0, 1, 2] as const) if (p[i] < m.box[0][i] || p[i] > m.box[1][i]) return null;
+  if (!within(p, m.box) || m.except?.some((b) => within(p, b))) return null;
   const count = Math.round(LOOP_S / m.period);
   switch (m.how) {
     case "swing": {
@@ -289,7 +291,7 @@ function unshade(meshes: readonly Mesh[], boxes: NonNullable<Moving["unshade"]>)
       const paint = m.getVerticesData(VertexBuffer.ColorKind);
       if (!at || !paint) continue;
       const wide = paint.length / (at.length / 3);
-      const inside = Array.from({ length: at.length / 3 }, (_, i) => i).filter((i) => [at[i * 3]!, at[i * 3 + 1]!, -at[i * 3 + 2]!].every((v, k) => v >= box[0][k]! && v <= box[1][k]!));
+      const inside = Array.from({ length: at.length / 3 }, (_, i) => i).filter((i) => within([at[i * 3]!, at[i * 3 + 1]!, -at[i * 3 + 2]!], box));
       const light = inside.reduce((best, i) => (paint[i * wide]! > paint[best * wide]! ? i : best), inside[0] ?? 0);
       const out = Float32Array.from(paint);
       for (const i of inside) for (let k = 0; k < 3; k++) out[i * wide + k] = paint[light * wide + k]!;
