@@ -19,7 +19,8 @@ import { loadPicture } from "./textures";
 
 /** Both rings, trees above and town below, each a third of a round (assets/blender/yard.py); its colours are multiplied by its alpha. */
 const PICTURE = "env/yard.webp";
-const TIMEOUT_MS = 15_000;
+/** Rooms with windows wait for it, so not long. */
+const TIMEOUT_MS = 5_000;
 
 interface Glass {
   /** Materials of the panes and of what is painted behind them. */
@@ -58,9 +59,15 @@ const pictures = new WeakMap<Scene, Promise<Texture | null>>();
 
 /** The picture for this model's windows, or null when it has none or the picture did not come: the old paint then stays. */
 export function yardFor(scene: Scene, asset: string): Promise<Texture | null> | null {
-  if (!GLASS[asset]) return null;
+  // WebGL 1 cannot choose a level of the picture.
+  if (!GLASS[asset] || scene.getEngine().version < 2) return null;
   let picture = pictures.get(scene);
-  if (!picture) pictures.set(scene, (picture = loadPicture(scene, PICTURE, { srgb: false, timeout: TIMEOUT_MS })));
+  if (!picture) {
+    picture = loadPicture(scene, PICTURE, { srgb: false, timeout: TIMEOUT_MS });
+    pictures.set(scene, picture);
+    // The next house asks again.
+    void picture.then((got) => got ?? pictures.delete(scene));
+  }
   return picture;
 }
 
@@ -203,11 +210,13 @@ const DRAW = `
 {
   vec3 yardRay = normalize(vPositionW - vEyePosition.xyz);
   float yardPx = length(fwidth(yardRay));
-  if (yardGlass > 0.02) {
+  // Not on the slope from the pane to its frame.
+  float glass = smoothstep(0.93, 0.99, yardGlass);
+  if (glass > 0.0) {
     vec3 yard = yardThrough(vEyePosition.xyz, yardRay, yardPx);
     // A little of the room in the glass, more at a flat angle.
     yard = mix(yard, finalColor.rgb, 0.05);
-    finalColor.rgb = mix(finalColor.rgb, yard, yardGlass);
+    finalColor.rgb = mix(finalColor.rgb, yard, glass);
   }
 }
 `;
