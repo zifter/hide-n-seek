@@ -11,7 +11,9 @@
 // furniture. Links between waypoints are generated (house-links.ts): `npm run house:links`.
 import { dressing } from "./house-dressing";
 import { tableBoxes, type LocalBox } from "./build";
+import { BODY } from "../constants";
 import type { Box, Vec3 } from "../geom";
+import { shrink } from "../ghost-space";
 import { door, hole, HOUSE, HouseBuilder, raised, sheet, shelves, lowShelves, shelvesBacked, SLAB, steps, STOREY, treads, tube, WALL_T, type Opening, type Rect } from "./house-kit";
 import { HOUSE_LINKS } from "./house-links";
 import { HOUSE_VARIANTS, houseId, houseSizeFor, type HouseSize, type HouseVariant } from "./house-variants";
@@ -289,9 +291,7 @@ function build(open: ReadonlySet<RoomId>): HouseBuilder {
   }
   if (on("attic")) {
     // The roof slopes down to the south: a low eave where only mice go.
-    m.box("wall", 0, A + 0.44, 3, 18, A + 2.5, 3.9, "walls-attic");
-    m.box("wall", 0, A + 1.1, 3.9, 18, A + 2.5, 4.5, "walls-attic");
-    m.box("wall", 0, A + 1.75, 4.5, 18, A + 2.5, 5.2, "walls-attic");
+    for (const [z0, z1, h] of EAVES.slice(0, -1)) m.box("wall", 0, A + h, z0, 18, A + 2.5, z1, "walls-attic");
     if (atticE) {
       m.shell("rail-attic-e", "house/rail-attic-e", 0x8a6a48);
       m.box("wall", 12.4, U + H, 9.95, 14, A + 0.95, 10, "rail-attic-e");
@@ -849,6 +849,53 @@ function shellFrame(slot: string, boxes: readonly Box[]): Vec3 {
   return [mid(0), room ? room.min[1] : Math.min(...boxes.map((b) => b.min[1])), mid(1)];
 }
 
+/** The attic under its sloped roof: from z, to z, the height over its floor. */
+const EAVES = [[3, 3.9, 0.44], [3.9, 4.5, 1.1], [4.5, 5.2, 1.75], [5.2, 10, 2.5]] as const;
+
+/**
+ * What is solid or shut up for good, so that nobody ever looks into it and nothing is drawn there: under the flights
+ * that reach the floor, the boarded-up stairwells, the foot of the attic stairs behind its locked door, and the
+ * walled-up corner over the drain of the vault.
+ */
+function shutUp(boxes: readonly MapBox[]): Box[] {
+  const of = (slot: string) => boxes.filter((b) => b.slot === slot);
+  /** A flight in steps of five, from the floor `base` up. */
+  const under = (slot: string, base?: number) => {
+    const treads = of(slot).filter((b) => b.kind === "floor");
+    return Array.from({ length: Math.ceil(treads.length / 5) }, (_, n) => treads.slice(n * 5, n * 5 + 5)).map(
+      (five): Box => ({
+        min: [0, 1, 2].map((i) => (i === 1 && base !== undefined ? base : Math.min(...five.map((b) => b.min[i]!)))) as Vec3,
+        max: [0, 1, 2].map((i) => Math.max(...five.map((b) => b.max[i]!))) as Vec3,
+      }),
+    );
+  };
+  const foot = (room: string, [x0, z0, x1, z1]: Rect): Box[] => (of(`attic-shut-${room}`).length ? [{ min: [x0, U, z0 - 0.05], max: [x1, U + H, z1] }] : []);
+  return [
+    ...["stairs-attic-e", "stairs-attic-w", "stairs-cellar", "stairs-pantry"].flatMap((slot) => under(slot)),
+    ...(of("cellar-shut").length ? under("stairs-main", G) : []),
+    ...foot("landing", ATTIC_WELL_E),
+    ...foot("library", ATTIC_WELL_W),
+    ...["vault-shut", "boiler-shut"].flatMap(of),
+    ...(of("floor-vault").length ? [{ min: [13.05, C, 7], max: [14, C + H, 10] } satisfies Box] : []),
+  ];
+}
+
+/** The open rooms as ghosts know them, with the floors between two of them: a ghost flies through those. */
+function ghostSpace(rooms: readonly MapRoom[], boxes: readonly MapBox[]): Box[] {
+  const air = rooms.flatMap(({ id, min, max }) =>
+    id === "attic"
+      ? EAVES.map(([z0, z1, h]): Box => ({ min: [min[0], min[1], z0], max: [max[0], min[1] + h, z1] }))
+      : FLOORS[id].map(([x0, z0, x1, z1]): Box => ({ min: [x0, min[1], z0], max: [x1, max[1], z1] })),
+  );
+  const floors = air.flatMap((a) =>
+    air.flatMap((b): Box[] => {
+      const [x0, z0, x1, z1] = [Math.max(a.min[0], b.min[0]), Math.max(a.min[2], b.min[2]), Math.min(a.max[0], b.max[0]), Math.min(a.max[2], b.max[2])];
+      return Math.abs(b.min[1] - a.max[1] - SLAB) < 1e-6 && x0 < x1 && z0 < z1 ? [{ min: [x0, a.max[1], z0], max: [x1, b.min[1], z1] }] : [];
+    }),
+  );
+  return shrink([...air, ...floors], BODY.ghostRadius, shutUp(boxes));
+}
+
 /** Places in a flight belong to the way between two rooms, not to a room. */
 function fits(open: ReadonlySet<RoomId>, id: string): boolean {
   if (id.startsWith("V-stair") && id !== "V-stair-foot") return open.has("stairs") && open.has("vault");
@@ -879,6 +926,7 @@ export function houseOf(v: Pick<HouseVariant, "id" | "rooms" | "cat" | "holes">)
     // The top lies over the ceiling slab: the client draws a plain ceiling there, which must not show, and the glass
     // roof of the winter garden goes far into its slab.
     bounds: { min: [edge(0, "min"), edge(1, "min"), edge(2, "min")], max: [edge(0, "max"), edge(1, "max") + SLAB / 2 + 0.02, edge(2, "max")] },
+    ghostSpace: ghostSpace(rooms, m.boxes),
     boxes: m.boxes,
     placements: m.placements.flatMap((p) => {
       const boxes = m.boxes.filter((b) => b.slot === p.slot);

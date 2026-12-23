@@ -9,6 +9,8 @@ import { createDust } from "./dust";
 import { createLighting, readEnvironment, type Lighting } from "./lights";
 import { createMapView, type MapView } from "./map-view";
 import { createTextureFiltering, refreezeMaterials } from "./materials";
+import type { Motion } from "./moving";
+import { LOOP_S } from "./moves";
 import type { Quality } from "./quality";
 import { SharedMaterials } from "./shared-materials";
 import type { Stage } from "./stage";
@@ -42,14 +44,20 @@ export async function createWorld(stage: Stage, map: MapDef, quality: Quality, f
   let dust = createDust(stage.scene, map, [x, y, z]);
   let level = quality;
   let calm = false;
-  const updateDust = () => dust.setOn(level !== "low" && !calm);
-  updateDust();
+  const motion: Motion = { time: 0, on: true, light: true };
+  const updateMotion = () => {
+    dust.setOn(level !== "low" && !calm);
+    motion.on = !calm;
+    motion.light = level !== "low";
+  };
+  updateMotion();
   const shared = new SharedMaterials(stage.scene, manifest.materials);
-  const view = createMapView(stage.scene, map, lighting, manifest, shared);
+  const view = createMapView(stage.scene, map, lighting, manifest, shared, motion);
   const props = createPropModels(stage.scene, map, manifest, shared);
   const cheese = createCheeseModels(stage.scene, manifest);
   // After the frame's camera is placed and before anything is drawn.
   const looking = stage.scene.onBeforeActiveMeshesEvaluationObservable.add(() => {
+    motion.time = (performance.now() / 1000) % LOOP_S;
     const { x, y, z } = stage.camera.position;
     view.look([x, y, z], stage.scene.getTransformMatrix().m);
     lighting.look(y);
@@ -83,7 +91,7 @@ export async function createWorld(stage: Stage, map: MapDef, quality: Quality, f
       lighting.setMap(m);
       dust.dispose();
       dust = createDust(stage.scene, m, [x, y, z]);
-      updateDust();
+      updateMotion();
       const next = shadeOf(m);
       shade.setLight(next.light ?? NO_LIGHT);
       refreezeMaterials(stage.scene);
@@ -103,11 +111,11 @@ export async function createWorld(stage: Stage, map: MapDef, quality: Quality, f
       lighting.setQuality(q);
       filtering.setQuality(q);
       level = q;
-      updateDust();
+      updateMotion();
     },
     setCalm(on) {
       calm = on;
-      updateDust();
+      updateMotion();
     },
     dispose() {
       disposed = true;

@@ -64,6 +64,7 @@ export function startSession(over: Partial<SessionContext> = {}): Harness {
     lockMouse: () => undefined,
     cue: (name) => void cues.push(name),
     hush: () => undefined,
+    speaker: () => null,
     botsAvailable: true,
     touch: false,
     leave: () => undefined,

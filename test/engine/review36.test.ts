@@ -3,8 +3,9 @@ import { describe, expect, it } from "vitest";
 import { BODY, MOVE, NET, ROOM, ROUND } from "../../src/shared/constants";
 import type { Vec3 } from "../../src/shared/geom";
 import { FLAT } from "../../src/shared/maps/flat";
+import { houseNamed } from "../../src/shared/maps/house";
 import { walkLink } from "../../src/shared/nav";
-import { step, type Body } from "../../src/shared/physics";
+import { ghostStart, insideForGhost, step, stepGhost, type Body } from "../../src/shared/physics";
 import { steer } from "../../src/shared/nav";
 import { RoomEngine } from "../../src/worker/engine";
 import { drain, join, newRoom, sent, T0 } from "./helpers";
@@ -404,5 +405,69 @@ describe("ghosts stay inside the house", () => {
     // Outside the map is still refused.
     e.message(g.id, { t: "move", pos: [3, -0.2, 3], yaw: 0, air: true }, t + 400);
     expect(e.out.some((o) => "msg" in o && o.msg.t === "correct")).toBe(true);
+  });
+
+  it("the server keeps one out of the closed parts of the house", () => {
+    const cellar = houseNamed("house:big-cellar");
+    const { e: flat, t } = seeking();
+    const e = new RoomEngine(flat.state, cellar);
+    const g = e.hidersInPlay()[0]!;
+    g.role = "ghost";
+    // Up from the living room: the bedroom above it is closed, though it is within the bounds of the map.
+    g.pos = [3, 2.3, 3];
+    g.lastMoveAt = t;
+    e.message(g.id, { t: "move", pos: [3, 3.2, 3], yaw: 0, air: true }, t + 300);
+    expect(g.pos[1]).toBeLessThan(2.6);
+  });
+
+  it("takes the first move of a ghost right after the catch, on stairs and in the drain too, and no more than that", () => {
+    const catches = [["garden-stairs", [6.72, 0.24, 14.3], [5.8, 0, 14.3]], ["cellar", [13.26, -2.88, 8.5], [12, -2.88, 8.5]]] as const;
+    for (const [id, mouse, at] of catches)
+      for (const farther of [0, 1]) {
+        const map = houseNamed(`house:${id}`);
+        const { e: flat, t } = seeking();
+        const e = new RoomEngine(flat.state, map);
+        const cat = e.seeker()!;
+        const [g, other] = e.hidersInPlay();
+        cat.pos = [...at];
+        g!.pos = [...mouse];
+        other!.pos = [...map.mouseSpawns[0]!];
+        e.startSwing(cat, Math.PI / 2, t + 1000);
+        const hit = t + 1000 + NET.windUpMs;
+        g!.lastMoveAt = hit - 30;
+        e.advance(hit);
+        expect(g!.role).toBe("ghost");
+        e.out = [];
+        // Its player sends the place of the ghost at once.
+        const start = ghostStart(g!.pos, map);
+        e.message(g!.id, { t: "move", pos: insideForGhost([start[0] - farther, start[1], start[2]], map), yaw: 0, air: true }, hit + 5);
+        expect(corrections(e)).toBe(farther);
+        if (!farther) expect(g!.pos).toEqual(start);
+      }
+  });
+
+  it("a ghost sliding along the closed parts is never pulled back", () => {
+    let s = 3;
+    const rnd = () => (s = (s * 48271) % 2147483647) / 2147483647;
+    for (const id of ["big-cellar", "long-chute", "attic"]) {
+      const map = houseNamed(`house:${id}`);
+      const { e: flat, t } = seeking();
+      const e = new RoomEngine(flat.state, map);
+      const g = e.hidersInPlay()[0]!;
+      g.role = "ghost";
+      let p: Vec3 = insideForGhost([9, 3.5, 8], map);
+      g.pos = p;
+      g.lastMoveAt = t;
+      e.out = [];
+      let v: Vec3 = [0, 0, 0];
+      // Full speed every way, 10 moves a second as the client sends them.
+      for (let i = 1; i <= 600; i++) {
+        if (i % 12 === 1) v = [rnd() - 0.5, rnd() - 0.5, rnd() - 0.5].map((x) => x * 40) as Vec3;
+        for (let k = 0; k < 0.1 / MOVE.dt - 1e-6; k++) p = stepGhost(p, v, MOVE.dt, map);
+        e.message(g.id, { t: "move", pos: p, yaw: 0, air: true }, t + i * 100);
+        expect(g.pos).toEqual(p);
+      }
+      expect(corrections(e)).toBe(0);
+    }
   });
 });

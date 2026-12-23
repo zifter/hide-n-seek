@@ -16,6 +16,7 @@ import { mergedBoxes } from "./boxes";
 import { sunReach, type Lighting } from "./lights";
 import { matte } from "./materials";
 import { Models, placeModel } from "./models";
+import type { Motion } from "./moving";
 import { openings, RoomSight, shadowRooms, storeys } from "./rooms";
 import { SharedMaterials } from "./shared-materials";
 import { mergeCasters } from "./still-shadows";
@@ -107,14 +108,14 @@ export function attachToSlot(scene: Scene, p: Pick<Placement, "slot" | "pos" | "
   return slot;
 }
 
-export function createMapView(scene: Scene, map: MapDef, lighting: Lighting, manifest: Manifest, shared = new SharedMaterials(scene, manifest.materials)): MapView {
+export function createMapView(scene: Scene, map: MapDef, lighting: Lighting, manifest: Manifest, shared = new SharedMaterials(scene, manifest.materials), motion: Motion = { time: 0, on: false, light: false }): MapView {
   const pieces = new Map<string, Piece>();
   let current = map;
   let next: MapDef | null = null;
   let ceiling: Mesh | null = null;
   let debug: Mesh | null = null;
 
-  const models = new Models(scene, manifest, shared);
+  const models = new Models(scene, manifest, shared, motion);
 
   /** The pieces of a map by what makes them the same in another map. */
   const wanted = (m: MapDef): Wanted => {

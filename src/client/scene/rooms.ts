@@ -21,6 +21,8 @@ const MARGIN = 0.02;
 export const SHELL = /^(?:floor|walls|lid|locked)/;
 /** Rooms this close to the eye count as the one it is in, m. */
 const NEAR = 0.03;
+/** An eye this close to a wall can be inside it, m: half of the wall and what the camera cuts off. A ghost there looks into both rooms. */
+const IN_WALL = 0.08;
 /** An opening closer than this is all round the eye, m: it cuts nothing off. */
 const AT_IT = 0.1;
 
@@ -169,7 +171,7 @@ export class RoomSight {
     const well = at(0, THICKEST);
     const inside = at(0, 0);
     if (!inside.length && well.length < 2) return { rooms: new Set(this.rooms.map((r) => r.id)), sees: () => true };
-    const start = inside.length ? at(NEAR, NEAR) : well;
+    const start = inside.length ? at(IN_WALL, NEAR) : well;
     /** The cones a room is seen in, one for each way there. */
     const seen = new Map<RoomId, Cone[]>();
     const path: RoomId[] = [];
