@@ -310,8 +310,20 @@ describe("noticing", () => {
     // Half hidden or far off, after a long time, or somewhere else, it is a new sight each time.
     const { plain: _, ...hidden } = m;
     expect(at(hidden, 700)).toBeNull();
-    expect(at(m, BOT_TUNING.glanceAwayMs + 100)).toBeNull();
+    expect(at(m, BOT_TUNING.glanceAwayMs)).toBeNull();
     expect(at(m, 700, 0.5)).toBeNull();
+  });
+
+  it("a mouse that leaves the view over the edge of the frame, where only a part of it shows, is not forgotten either", () => {
+    const s = new Sight();
+    const m = (plain: boolean) => ({ id: "m", kind: "mouse" as const, pos: [8, 0, 8] as Vec3, notice: plain ? 2 : 7, plain });
+    let noticed: number | null = null;
+    for (let now = 0; now < 5000 && noticed === null; now += 50) {
+      const t = now % 1000;
+      if (s.update(now, t < 300 ? [m(true)] : t < 350 ? [m(false)] : [], 400).length) noticed = now;
+    }
+    expect(noticed).toBeGreaterThanOrEqual(2000);
+    expect(noticed).toBeLessThan(3000);
   });
 
   it("a mouse in plain view that starts to run stays the same mouse", () => {

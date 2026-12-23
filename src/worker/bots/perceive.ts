@@ -115,7 +115,7 @@ export function noticeTimes(distance: number, viewRange: number, moving: boolean
  * it walks: a mouse in plain view that it has not noticed yet goes on being noticed at the next glance.
  */
 export class Sight {
-  private since = new Map<string, { at: number; track: number; noticed: boolean; plain: Vec3 | null; last: number }>();
+  private since = new Map<string, { at: number; track: number; noticed: boolean; last: number; plain: { pos: Vec3; at: number } | null }>();
   private nextTrack = 1;
   /** When it looked last. */
   private updated = -Infinity;
@@ -131,18 +131,21 @@ export class Sight {
 
   private noticed<T extends { id: string; pos: Vec3; notice?: number; plain?: boolean }>(now: number, visible: T[], reactionMs: number): { v: T; track: number }[] {
     const ids = new Set(visible.map((v) => v.id));
-    for (const [id, s] of this.since) if (!ids.has(id) && (s.noticed || !s.plain || now - s.last > BOT_TUNING.glanceAwayMs)) this.since.delete(id);
+    for (const [id, s] of this.since) if (!ids.has(id) && (s.noticed || !s.plain || now - s.plain.at > BOT_TUNING.glanceAwayMs)) this.since.delete(id);
     const out: { v: T; track: number }[] = [];
     for (const v of visible) {
       let s = this.since.get(v.id);
       const away = !!s && s.last < this.updated;
-      // Seen somewhere else than before the glance away, it is a new sight.
-      if (away && s!.plain && v.pos.some((x, i) => Math.abs(x - s!.plain![i]!) > 0.1)) s = undefined;
-      if (!s) this.since.set(v.id, (s = { at: now, track: this.nextTrack++, noticed: false, plain: null, last: now }));
+      const moved = !!s?.plain && v.pos.some((x, i) => Math.abs(x - s!.plain!.pos[i]!) > 0.1);
+      // Seen somewhere else than before the glance away, or too long after it, it is a new sight.
+      if (away && (moved || now - s!.plain!.at > BOT_TUNING.glanceAwayMs)) s = undefined;
+      if (!s) this.since.set(v.id, (s = { at: now, track: this.nextTrack++, noticed: false, last: now, plain: null }));
       // Only the time in view counts.
       else if (away) s.at += now - s.last;
       s.last = now;
-      s.plain = v.plain ? [...v.pos] : null;
+      // At the edge of the frame only a part of it shows: that does not undo the plain view before.
+      if (v.plain) s.plain = { pos: [...v.pos], at: now };
+      else if (moved) s.plain = null;
       // Once noticed, it stays noticed while it is in view.
       s.noticed ||= now - s.at >= reactionMs * (v.notice ?? 1);
       if (s.noticed) out.push({ v, track: s.track });

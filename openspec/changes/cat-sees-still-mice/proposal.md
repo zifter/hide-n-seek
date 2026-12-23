@@ -8,9 +8,10 @@ in 55% (easy), 34% (normal) and 24% (hard) of the passes. Often it walked right 
 - The cat looks level. From 0.9 m on a mouse on the floor is below its view.
 
 ## What Changes
-- What the cat has seen of a still mouse in plain view within 4 m counts on for 2 s after a glance away. The time away does not count.
+- What the cat has seen of a still mouse in plain view within 4 m counts on for 2 s after a glance away, also when
+  only a part of the mouse showed at the edge of the frame last. The time away does not count.
 - It looks down at a mouse within 0.7 m before its feet.
-- An easy cat looks around for 1130 ms instead of 1200 ms, so that it still stands less than a third of the time.
+- An easy cat looks around for 1100 ms instead of 1200 ms, so that it still stands less than a third of the time.
 
 A half-hidden mouse, one farther away, one behind the cat and one in disguise are noticed as before.
 
@@ -20,9 +21,9 @@ Main against this change, 432 rounds with a mouse at its start place, 432 with o
 
 | | easy | normal | hard |
 |---|---|---|---|
-| still mouse at the start place caught | 62% → 74% | 85% → 90% | 91% → 95% |
-| still mouse elsewhere in the open caught | 79% → 84% | 89% → 93% | 94% → 96% |
-| passes within 2 m that the cat ignored | 769 of 1398 → 539 of 1252 | 405 of 1186 → 252 of 1072 | 267 of 1104 → 180 of 1029 |
-| bot mice caught | 44% → 44% | 59% → 64% | 70% → 71% |
+| still mouse at the start place caught | 62% → 83% | 85% → 92% | 91% → 95% |
+| still mouse elsewhere in the open caught | 79% → 90% | 89% → 94% | 94% → 96% |
+| passes within 2 m that the cat ignored | 769 of 1398 → 331 of 1102 | 405 of 1186 → 183 of 1019 | 267 of 1104 → 134 of 987 |
+| bot mice caught | 43.5% → 46.3% | 58.6% → 63.5% | 69.6% → 70.6% |
 
 In the passes that are left the cat looked another way, or had the mouse in view for a shorter time than it needs.
