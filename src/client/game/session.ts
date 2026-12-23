@@ -7,7 +7,7 @@ import { BODY, CHEESE, MOVE, NET, PALETTE } from "../../shared/constants";
 import { disguisedCollision, nearestSource, turnToward, type PropBody } from "../../shared/disguise";
 import type { Collision, Vec3 } from "../../shared/geom";
 import { lineOfSight } from "../../shared/los";
-import { bodyBlocked } from "../../shared/physics";
+import { bodyBlocked, ghostStart } from "../../shared/physics";
 import type { CheeseEvent, ClientMsg, JoinError, MaskError, MaskState, PlayerView, Role, RoomView, ServerMsg } from "../../shared/protocol";
 import { emptyInput, LOCK_KEPT_MS, type InputSource, type MouseLook } from "../input/input";
 import type { TouchInput } from "../input/touch";
@@ -723,7 +723,7 @@ export class GameSession {
       const from = this.local.body.pos;
       this.local.setRole(lr);
       // A caught mouse rises a little as a ghost where it was caught; its pose is already known.
-      if (lr === "ghost") this.local.teleport([from[0], from[1] + 0.4, from[2]]);
+      if (lr === "ghost") this.local.teleport(ghostStart(from, map));
     }
     const color = this.myView()?.color ?? 0;
     if (lr === "mouse") {

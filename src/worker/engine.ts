@@ -10,7 +10,7 @@ import { dedupeName, isValidColor, sanitizeName } from "../shared/identity";
 import { only, type Maps } from "../shared/maps/active";
 import type { MapDef } from "../shared/maps/types";
 import { swingCatches, swingCatchesBox, survivalPoints } from "../shared/net-check";
-import { bodyBlocked, insideForGhost, step, supportBelow, type Body } from "../shared/physics";
+import { bodyBlocked, ghostStart, insideForGhost, step, supportBelow, type Body } from "../shared/physics";
 import type { CheeseEvent, ClientMsg, MaskError, Outcome, Phase, PlayerState, PlayerView, ResultLine, Results, Role, RoomSettings, RoomView, ServerMsg, SoloSettings } from "../shared/protocol";
 import { CLOSE } from "../shared/protocol";
 
@@ -727,7 +727,7 @@ export class RoomEngine {
     let cost: number;
     if (p.role === "ghost") {
       // Never on the shell of the house. Kept inside, not refused: one caught beside a wall starts there.
-      if (inBounds) pos = insideForGhost(pos, b);
+      if (inBounds) pos = insideForGhost(pos, this.map);
       const cap = MOVE.ghostSpeed * (MOVE.maxCreditMs / 1000) + MOVE.tolerance;
       refill = Math.min(cap, p.budget + MOVE.ghostSpeed * elapsed);
       cost = Math.hypot(pos[0] - from[0], pos[1] - from[1], pos[2] - from[2]);
@@ -1088,7 +1088,8 @@ export class RoomEngine {
       h.take = null;
       h.role = "ghost";
       h.caughtAt = t;
-      h.budget = 0;
+      // The way to where its ghost begins, and no more: its first move may come at once.
+      h.budget = Math.hypot(...ghostStart(h.pos, this.map).map((v, i) => v - h.pos[i]!));
       dropMask(h);
     }
     this.dirty = true;

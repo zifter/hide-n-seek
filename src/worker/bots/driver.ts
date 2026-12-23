@@ -7,7 +7,7 @@ import { BOT_LEVEL, BOT_SEARCHES_PER_TICK, BOT_TUNING, BODY, CHEESE, DISGUISE, H
 import { propBox, propSources, tailTip, wobbleAt } from "../../shared/disguise";
 import type { Vec3 } from "../../shared/geom";
 import { lineOfSight } from "../../shared/los";
-import { step, stepGhost, type Body } from "../../shared/physics";
+import { insideForGhost, step, stepGhost, type Body } from "../../shared/physics";
 import { hash, type Player, type RoomEngine } from "../engine";
 import { assignSpots, MouseBrain, rng, SeekerBrain, type Brain, type SpotClaims, type Work } from "./brain";
 import { levelFor } from "./level";
@@ -212,7 +212,7 @@ export class BotDriver {
   /** A caught bot drifts up above the furniture toward the middle of the map, out of everyone's way. */
   private ghost(e: RoomEngine, bot: Player, st: BotState, steps: number, now: number): void {
     const b = e.map.bounds;
-    const target: Vec3 = [(b.min[0] + b.max[0]) / 2, b.max[1] - 0.2, (b.min[2] + b.max[2]) / 2];
+    const target = insideForGhost([(b.min[0] + b.max[0]) / 2, b.max[1], (b.min[2] + b.max[2]) / 2], e.map);
     let pos: Vec3 = [...bot.pos] as Vec3;
     for (let i = 0; i < steps; i++) {
       const d: Vec3 = [target[0] - pos[0], target[1] - pos[1], target[2] - pos[2]];

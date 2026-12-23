@@ -126,10 +126,10 @@ export class CameraRig {
     this.lag = this.dip = this.dipSpeed = 0;
   }
 
-  update(camera: UniversalCamera, mode: CameraMode, b: Followed, map: readonly Box[], dt: number, still = false): void {
+  update(camera: UniversalCamera, mode: CameraMode, b: Followed, map: readonly SolidBox[], dt: number, still = false): void {
     if (mode === "ghost") {
       this.reset();
-      placeCamera(camera, b.feet, b.yaw, b.pitch);
+      placeCamera(camera, outOfFloor(b.feet, map), b.yaw, b.pitch);
       return;
     }
     this.lag = (this.lag - (b.stepped ?? 0)) * Math.exp(-dt / 0.06);
@@ -175,6 +175,28 @@ export class CameraRig {
 }
 
 /** Puts the camera somewhere at once. */
+/** A box of the map as the cameras know it: floors are told from the rest. */
+type SolidBox = Box & { kind?: string };
+
+/** How far from the face of a floor a ghost looks at least, m. */
+const FLOOR_GAP = 0.05;
+
+/**
+ * Where a ghost looks from: on its way through a floor from the nearer face of it, as from inside a floor
+ * there is nothing to see beyond the walls.
+ */
+export function outOfFloor(eye: Vec3, map: readonly SolidBox[]): Vec3 {
+  const [x, y, z] = eye;
+  const floors = map.filter((b) => b.kind === "floor" && x >= b.min[0] && x <= b.max[0] && z >= b.min[2] && z <= b.max[2]);
+  const at = floors.find((b) => y > b.min[1] - FLOOR_GAP && y < b.max[1] + FLOOR_GAP);
+  if (!at) return eye;
+  // The ceiling below and the floor above are two boxes, one on the other.
+  let [low, high] = [at.min[1], at.max[1]];
+  for (const b of [...floors].sort((p, q) => q.max[1] - p.max[1])) if (b.max[1] > low - FLOOR_GAP && b.min[1] < low) low = b.min[1];
+  for (const b of [...floors].sort((p, q) => p.min[1] - q.min[1])) if (b.min[1] < high + FLOOR_GAP && b.max[1] > high) high = b.max[1];
+  return [x, y < (low + high) / 2 ? low - FLOOR_GAP : high + FLOOR_GAP, z];
+}
+
 export function placeCamera(camera: UniversalCamera, eye: Vec3, yaw: number, pitch: number): void {
   camera.position.set(eye[0], eye[1], eye[2]);
   camera.rotation.set(pitch, yaw, 0);
