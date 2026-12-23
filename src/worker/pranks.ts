@@ -11,13 +11,20 @@ export interface Pranks {
   last: number | null;
   /** When each ghost may prank again, by player. */
   ready: Record<string, number>;
+  /** The pranks the cat has been told of (`prankKey`). */
+  told: string[];
 }
 
-export const newPranks = (): Pranks => ({ objects: [], last: null, ready: {} });
+/** One prank on an object: the same one may be pranked again later. */
+export const prankKey = (o: PrankedObject): string => `${o.id}@${o.at}`;
+
+export const newPranks = (): Pranks => ({ objects: [], last: null, ready: {}, told: [] });
 
 /** Forgets what is as it was before, and after a restart what the map no longer has. */
 export function settle(p: Pranks, map: MapDef, now: number): void {
-  if (p.objects.length) p.objects = p.objects.filter((o) => isPranked(o, now) && prankTargets(map).some((t) => t.id === o.id));
+  if (!p.objects.length) return;
+  p.objects = p.objects.filter((o) => isPranked(o, now) && prankTargets(map).some((t) => t.id === o.id));
+  p.told = p.told.filter((k) => p.objects.some((o) => prankKey(o) === k));
 }
 
 export const roomRests = (p: Pranks, now: number): boolean => p.last !== null && now < p.last + PRANK.roomMs;

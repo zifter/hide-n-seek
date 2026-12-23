@@ -18,7 +18,7 @@ import { pranksOn } from "../shared/pranks-switch";
 import type { CheeseEvent, ClientMsg, MaskError, Outcome, Phase, PlayerState, PlayerView, ResultLine, Results, Role, RoomSettings, RoomView, ServerMsg, SoloSettings } from "../shared/protocol";
 import { CLOSE } from "../shared/protocol";
 import { fuseOut, houseOut, lampsView, lightBack, lightOut, newLamps, type Lamps } from "./lamps";
-import { newPranks, prankOne, roomRests, settle, type Pranks } from "./pranks";
+import { newPranks, prankKey, prankOne, roomRests, settle, type Pranks } from "./pranks";
 
 /** What the server knows of a jump or a fall. */
 export interface Flight {
@@ -190,9 +190,6 @@ function dropMask(p: Player): void {
   p.changeUntil = 0;
 }
 
-/** One prank on an object: the same one may be pranked again later. */
-const prankKey = (o: PrankedObject) => `${o.id}@${o.at}`;
-
 /** How much an object that turns where it stands may touch what is beside it, m. */
 const TURN_SLACK = 0.005;
 /** A body this far from the ground it left is really in the air, m: the first moment of a jump is farther. */
@@ -255,8 +252,6 @@ export class RoomEngine {
   private inLantern = new Set<string>();
   private cheeseHidden = "";
   private readonly pranks: boolean;
-  /** The pranked objects the cat knows of. */
-  private catKnows = new Set<string>();
   /** The map of this round, or of the last one between rounds. */
   map: MapDef;
 
@@ -1195,8 +1190,8 @@ export class RoomEngine {
     if (!near.length) return refuse("nothing");
     if (roomRests(s, now)) return refuse("room");
     prankOne(s, this.map, near, hash(this.random()), now);
-    // Saved with the next checkpoint, like where everybody is: a prank alone writes nothing.
     s.ready[p.id] = now + PRANK.ghostMs;
+    this.dirty = true;
     this.toPlayer(p, { t: "prank", readyAt: s.ready[p.id]! });
     const cat = this.seeker();
     this.out.push({ to: this.players.filter((x) => x !== cat && !x.bot && x.conn).map((x) => x.conn!), msg: { t: "pranks", objects: s.objects.map((o) => ({ ...o })) } });
@@ -1212,11 +1207,12 @@ export class RoomEngine {
 
   /** The pranked objects a player may know of: the cat not of those the dark has hidden from it all the time. */
   pranksFor(p: Player): PrankedObject[] {
-    const all = this.state.pranks?.objects ?? [];
-    if (p.role !== "seeker") return all;
+    const s = this.state.pranks;
+    const all = s?.objects ?? [];
+    if (!s || p.role !== "seeker") return all;
     const targets = prankTargets(this.map);
     // Which rooms are lit everybody knows, and only their lamps go down.
-    return all.filter((o) => o.how === "dim" || this.catKnows.has(prankKey(o)) || !this.tooDark(p, targets.find((t) => t.id === o.id)!.at[0]!));
+    return all.filter((o) => o.how === "dim" || s.told.includes(prankKey(o)) || !this.tooDark(p, targets.find((t) => t.id === o.id)!.at[0]!));
   }
 
   /** The cat is told of an object when it could first see it. It gets no other message about pranks. */
@@ -1224,11 +1220,19 @@ export class RoomEngine {
     const s = this.state.pranks;
     const cat = this.seeker();
     if (s) settle(s, this.map, now);
-    if (!s?.objects.length || !cat) return this.catKnows.clear();
-    const objects = this.pranksFor(cat);
-    const news = objects.some((o) => !this.catKnows.has(prankKey(o)));
-    this.catKnows = new Set(objects.map(prankKey));
-    if (news) this.toPlayer(cat, { t: "pranks", objects: objects.map((o) => ({ ...o })) });
+    // While it is away it is told nothing: what it may know when it comes back is decided then.
+    if (!s?.objects.length || !cat?.conn) return;
+    if (this.pranksFor(cat).some((o) => !s.told.includes(prankKey(o)))) this.tellPranks(cat, s);
+  }
+
+  /** Everything this player may know of the pranked objects; for the cat it is kept what that was. */
+  private tellPranks(p: Player, s: Pranks): void {
+    const objects = this.pranksFor(p);
+    if (p.role === "seeker" && objects.length !== s.told.length) {
+      s.told = objects.map(prankKey);
+      this.dirty = true;
+    }
+    if (objects.length) this.toPlayer(p, { t: "pranks", objects: objects.map((o) => ({ ...o })) });
   }
 
   /** To somebody whose page may know nothing yet: the pranked objects, and a ghost's own time. */
@@ -1236,8 +1240,7 @@ export class RoomEngine {
     const s = this.state.pranks;
     if (!s) return;
     settle(s, this.map, now);
-    const objects = this.pranksFor(p);
-    if (objects.length) this.toPlayer(p, { t: "pranks", objects: objects.map((o) => ({ ...o })) });
+    this.tellPranks(p, s);
     if (p.role === "ghost" && (s.ready[p.id] ?? 0) > now) this.toPlayer(p, { t: "prank", readyAt: s.ready[p.id]! });
   }
 
@@ -1375,7 +1378,6 @@ export class RoomEngine {
     s.light = s.nextLight ?? "day";
     s.lamps = s.light === "evening" ? newLamps(this.map) : null;
     s.pranks = this.pranks ? newPranks() : null;
-    this.catKnows.clear();
     s.round++;
     s.phase = "hiding";
     s.deadline = now + ROUND.hidingMs;
@@ -1685,6 +1687,8 @@ export class RoomEngine {
     // Rooms saved before the cheese.
     s.cheese ??= [];
     s.recoveries ??= 0;
+    // Switched off since: nothing of them goes on.
+    if (!e.pranks) s.pranks = null;
     for (const p of s.players) {
       p.swing = null;
       p.take = null;
@@ -1724,7 +1728,9 @@ export class RoomEngine {
     }
     if (s.cheese.length) e.sendCheese();
     e.sendLights();
-    for (const p of s.players) if (!p.bot && p.conn) e.sendPranks(p, now);
+    // The cat may have been told on the way here.
+    const told = e.out.some((o) => "msg" in o && o.msg.t === "pranks");
+    for (const p of s.players) if (!p.bot && p.conn && !(told && p.role === "seeker")) e.sendPranks(p, now);
     return e;
   }
 }

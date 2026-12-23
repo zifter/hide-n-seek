@@ -46,8 +46,7 @@ describe("ghost pranks", () => {
     const { e, ghost, start, views, own, prank } = seeking();
     e.dirty = false;
     prank(ghost, start + 1000);
-    // It waits for the next checkpoint: many ghosts write no more than none.
-    expect(e.dirty).toBe(false);
+    expect(e.dirty).toBe(true);
     for (const c of ["c1", "c2", "c3", "c4"]) {
       expect(views(c)).toHaveLength(1);
       expect(views(c)[0]).toEqual([{ id: alone.slot, how: expect.stringMatching(/wobble|fall/), at: start + 1000 }]);
@@ -161,7 +160,7 @@ describe("ghost pranks", () => {
     expect(own("c5")).toEqual([]);
     e.endRound("hiders", start + 7000);
     expect(e.start(start + 8000)).toBe(true);
-    expect(e.state.pranks).toEqual({ objects: [], last: null, ready: {} });
+    expect(e.state.pranks).toEqual({ objects: [], last: null, ready: {}, told: [] });
   });
 
   it("a restart of the room keeps what lies and every time", () => {
@@ -171,11 +170,39 @@ describe("ghost pranks", () => {
     e.state.pranks!.objects = [o, { id: "gone-from-the-map", how: "fall", at: start + 1000 }];
     e.state.checkpointAt = start + 1000;
     const again = RoomEngine.restore(e.serialize(), MAP, start + 2000, new Set(["c1", "c2", "c3", "c4"]), opts);
-    const last = (conn: string) => sent(again, conn).flatMap((m) => (m.t === "pranks" ? [m.objects] : [])).at(-1);
-    for (const c of ["c1", "c2", "c3", "c4"]) expect(last(c)).toEqual([o]);
+    const told = (conn: string) => sent(again, conn).flatMap((m) => (m.t === "pranks" ? [m.objects] : []));
+    for (const c of ["c1", "c2", "c3", "c4"]) expect(told(c)).toEqual([[o]]);
     again.message(ghost.id, { t: "prank" }, start + 3000);
     expect(sent(again, "c3").at(-1)).toEqual({ t: "prank", readyAt: start + 1000 + PRANK.ghostMs, error: "cooldown" });
     expect(views("c1")).toHaveLength(1);
+  });
+
+  it("a restart loses nothing since the room was last written", () => {
+    const { e, ghost, start, prank, opts } = seeking();
+    e.state.checkpointAt = start;
+    // As the room does it: written whenever something has changed.
+    let stored = e.serialize();
+    e.dirty = false;
+    for (const act of [() => e.advance(start + 900), () => prank(ghost, start + 1000), () => e.advance(start + 1100)]) {
+      act();
+      if (e.dirty) stored = e.serialize();
+      e.dirty = false;
+    }
+    const again = RoomEngine.restore(stored, MAP, start + 1200, new Set(["c1", "c2", "c3", "c4"]), opts);
+    expect(again.state.pranks!.objects).toEqual(e.state.pranks!.objects);
+    expect(again.state.pranks!.last).toBe(start + 1000);
+    expect(again.state.pranks!.ready).toEqual({ [ghost.id]: start + 1000 + PRANK.ghostMs });
+  });
+
+  it("a round that goes on after pranks were switched off has none", () => {
+    const { e, ghost, start, prank, opts } = seeking();
+    prank(ghost, start + 1000);
+    e.state.checkpointAt = start + 1000;
+    const again = RoomEngine.restore(e.serialize(), MAP, start + 1200, new Set(["c1", "c2", "c3", "c4"]), { ...opts, pranks: false });
+    again.message(ghost.id, { t: "prank" }, start + 20_000);
+    again.advance(start + 20_050);
+    expect(again.state.pranks).toBeNull();
+    for (const c of ["c1", "c2", "c3", "c4"]) expect(sent(again, c).filter((m) => m.t === "pranks" || m.t === "prank")).toEqual([]);
   });
 });
 
@@ -220,6 +247,38 @@ describe("pranks in the evening", () => {
     e.state.lamps!.dark = [];
     e.advance(start + 8000);
     expect(views("c1")).toHaveLength(1);
+  });
+
+  it("what the cat knows is what it was sent: nothing new while it is away, and nothing lost at a restart", () => {
+    const dark = (start: number) => MAP.rooms.map((r) => ({ room: r.id, since: start, until: start + 90_000 }));
+    const o = (start: number): PrankedObject => ({ id: alone.slot, how: "fall", at: start + 1000 });
+    // Away while it is light, back in the dark and far from it.
+    const a = seeking("evening");
+    a.cat.pos = [by[0] + LIGHTS.lantern + 2.5, by[1], by[2]];
+    a.e.disconnect("c1", a.start + 500);
+    a.e.state.pranks!.objects = [o(a.start)];
+    a.e.advance(a.start + 1500);
+    a.e.state.lamps!.dark = dark(a.start);
+    a.e.advance(a.start + 2000);
+    join(a.e, "c9", "x", 5, a.start + 3000, { token: a.cat.token });
+    a.e.advance(a.start + 3050);
+    expect(a.views("c9")).toEqual([]);
+
+    // Told while it was light: it still knows after the lights went out and the room restarted, and after a reload.
+    const b = seeking("evening");
+    b.cat.pos = [by[0] + LIGHTS.lantern + 2.5, by[1], by[2]];
+    b.e.dirty = false;
+    b.e.state.pranks!.objects = [o(b.start)];
+    b.e.advance(b.start + 1500);
+    expect(b.views("c1")).toEqual([[o(b.start)]]);
+    expect(b.e.dirty).toBe(true);
+    b.e.state.lamps!.dark = dark(b.start);
+    b.e.state.checkpointAt = b.start + 1500;
+    const again = RoomEngine.restore(b.e.serialize(), MAP, b.start + 2000, new Set(["c1", "c2", "c3", "c4"]), b.opts);
+    expect(sent(again, "c1").flatMap((m) => (m.t === "pranks" ? [m.objects] : []))).toEqual([[o(b.start)]]);
+    again.disconnect("c1", b.start + 2500);
+    join(again, "c9", "x", 5, b.start + 3000, { token: b.cat.token });
+    expect(sent(again, "c9").flatMap((m) => (m.t === "pranks" ? [m.objects] : []))).toEqual([[o(b.start)]]);
   });
 
   it("the cat is told when the light comes back, and nothing once the object stands again", () => {

@@ -40,7 +40,7 @@ export interface ObjectObservation {
   yaw: number;
   box: Box;
   track: number;
-  /** The wobble it is making now, by number; null when it stands still. */
+  /** The wobble it is making now, by a number that says nothing about the object; null when it stands still. */
   wobble: number | null;
   /** A tail tip is in view, close enough to make out. */
   tail: boolean;
@@ -69,8 +69,8 @@ export interface Percept {
   level?: BotLevel;
   /** Where objects took off or landed near enough for a seeker bot to hear: real ones never hop. */
   knocks?: Vec3[];
-  /** Pranks that begin or go on in a seeker bot's view: where, and which one by a number. */
-  pranks?: { id: number; pos: Vec3 }[];
+  /** The lamps of the lit room a seeker bot is in go down: which time, and the floor below them. */
+  dim?: { id: number; pos: Vec3 };
   /** Hiding spots where a mouse bot can see another mouse, a person's, sitting. */
   taken?: string[];
   cheese?: CheesePercept;
