@@ -135,6 +135,8 @@ export const LIGHTS = {
   darkMs: 20_000,
   /** and its cord does nothing for this long after the light is back. */
   restMs: 15_000,
+  /** The fuse box puts out the whole house for this long, once per round. */
+  fuseMs: 15_000,
   /** How far from the cord a body can stand to pull it, m, over the floor and in height. */
   range: 0.9,
   rangeUp: 0.5,
@@ -289,10 +291,13 @@ export const BOT_TUNING = {
   lampWay: 16,
   /** and leaves it when the light would be back this soon after its arrival anyway, ms. */
   lampLeft: 4000,
-  /** How likely a mouse bot pulls a cord: before a cheese run, when the cat comes into its room, and passing by on the run. */
+  /** How likely a mouse bot pulls a cord or the lever of the fuse box: before a cheese run, when the cat comes into its room, and passing by on the run. */
   lampChance: { cheese: 0.35, cat: 0.35, passing: 0.5 },
   /** Mouse bots go this far (m) to a cord, and after one of them pulled, the others wait this long, ms. */
   lampDetour: 6,
+  /** The fuse box is worth more way to them (m), this often when they think of a cord. */
+  fuseDetour: 16,
+  fuseChance: 0.5,
   lampRestMs: 12_000,
 } as const;
 

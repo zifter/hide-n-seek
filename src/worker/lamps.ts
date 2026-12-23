@@ -2,19 +2,37 @@
 // in the engine; this only keeps the times.
 import { LIGHTS } from "../shared/constants";
 import type { DarkRoom, LightsView } from "../shared/lights";
-import type { LightSwitch } from "../shared/maps/types";
+import type { LightSwitch, MapDef } from "../shared/maps/types";
 
 export interface Lamps {
   /** Rooms made dark by their cord. */
   dark: DarkRoom[];
   /** Cords that do nothing until their time, by id. */
   resting: { id: string; until: number }[];
+  /** The fuse box: when it was used and until when the house is out by it; null where there is none. */
+  fuse: { since: number | null; until: number | null } | null;
 }
 
-export const newLamps = (): Lamps => ({ dark: [], resting: [] });
+export const newLamps = (map: Pick<MapDef, "fuseBox">): Lamps => ({ dark: [], resting: [], fuse: map.fuseBox && { since: null, until: null } });
 
-export function lampsView(l: Lamps): LightsView {
-  return { dark: l.dark.map((d) => ({ ...d })), resting: l.resting.map((r) => ({ ...r })), fuse: null };
+export function lampsView(l: Lamps, map: Pick<MapDef, "rooms">): LightsView {
+  const f = l.fuse;
+  const dark = l.dark.map((d) => ({ ...d }));
+  if (f?.since != null && f.until !== null)
+    for (const { id } of map.rooms) {
+      const own = dark.find((d) => d.room === id);
+      if (own) own.until = Math.max(own.until, f.until);
+      else dark.push({ room: id, since: f.since, until: f.until });
+    }
+  return { dark, resting: l.resting.map((r) => ({ ...r })), fuse: f && (f.until !== null ? "out" : f.since === null ? "ready" : "used") };
+}
+
+/** Whether the fuse box keeps the whole house dark now. */
+export const houseOut = (l: Lamps): boolean => !!l.fuse && l.fuse.until !== null;
+
+/** The fuse box puts out every light at `now`. */
+export function fuseOut(l: Lamps, now: number): void {
+  l.fuse = { since: now, until: now + LIGHTS.fuseMs };
 }
 
 /** The light in the cord's room goes out at `now`. */

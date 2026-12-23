@@ -10,8 +10,8 @@
 - [x] 2.4 Balance for small, medium and large, with and without. Verify: numbers from `scripts/house/sim.ts` in the PR.
 
 ## 3. Fuse box
-- [ ] 3.1 The whole house, once per round, with prompt, sound and bots. Verify: engine, client and bot tests.
-- [ ] 3.2 Balance again with both. Verify: numbers in the PR.
+- [x] 3.1 The whole house, once per round, with prompt, sound and bots. Verify: engine, client and bot tests.
+- [x] 3.2 Balance again with both. Verify: numbers in the PR.
 
 ## 4. The look (Rendering, Artist A)
 - [x] 4.1 Evening light, dusk outside, dark rooms, lantern, light through doorways. Verify: pictures, at most 150 draw calls

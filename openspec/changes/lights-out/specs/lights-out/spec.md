@@ -59,6 +59,7 @@ without sound.
 ### Requirement: Fuse box
 In an evening round one fuse box SHALL stand in one of the open rooms. Once per round a mouse in its own shape with free paws
 SHALL be able to put out the light in all rooms with it, for a time (15 s to begin with). Meanwhile no cord does anything.
+The lever SHALL be heard in the whole house, and a line on the screen SHALL say what happened.
 
 #### Scenario: The whole house
 - **WHEN** a mouse uses the fuse box

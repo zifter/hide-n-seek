@@ -417,8 +417,16 @@ export class GameSession {
   private lightsNews(lights: LightsView, event?: LightsEvent): void {
     this.lamps.set(lights);
     this.ctx.world.evening.set(lights, event, this.clock.now());
-    const cord = event && this.ctx.world.map.cords.find((c) => c.id === event.id);
-    if (!cord || !event) return;
+    if (!event) return;
+    const { cords, fuseBox } = this.ctx.world.map;
+    if (event.id === fuseBox?.id) {
+      const out = event.kind === "fuse";
+      this.sounds.at(out ? "fuse" : "cord", [fuseBox.pos[0], fuseBox.pos[1] + 1, fuseBox.pos[2]], out ? 1 : 0.25);
+      this.say(t(out ? "notice.fuse" : "notice.fuseBack"));
+      return;
+    }
+    const cord = cords.find((c) => c.id === event.id);
+    if (!cord) return;
     // One that comes back by itself only ticks.
     this.sounds.at("cord", [cord.pos[0], cord.pos[1] + 0.8, cord.pos[2]], event.kind === "back" ? 0.25 : 1);
     if (event.kind !== "back") this.say(t(event.kind === "off" ? "notice.lightOff" : "notice.lightOn", { room: t(`room.${cord.room}`) }));
@@ -1020,8 +1028,8 @@ export class GameSession {
       this.ctx.touchControls?.setMask(mask.disguised, 1 - g.ring, g.ready, g.left);
     }
     const hands = this.handsHud(now, tnow);
-    const lamp = !this.lamps.near ? null : role === "seeker" ? "on" : role === "hider" ? "off" : null;
-    this.ctx.touchControls?.setCheese(hands?.carrying ?? false, hands?.progress ?? 0, !!hands && (hands.carrying || hands.near), lamp !== null);
+    const lamp = !this.lamps.near ? null : role === "seeker" ? "on" : role === "hider" ? (this.lamps.near === this.ctx.world.map.fuseBox ? "fuse" : "off") : null;
+    this.ctx.touchControls?.setCheese(hands?.carrying ?? false, hands?.progress ?? 0, !!hands && (hands.carrying || hands.near), lamp);
     this.feed = this.feed.filter((f) => f.until > tnow);
     this.hud.update(
       hudView({

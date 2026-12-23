@@ -17,23 +17,21 @@ export interface DarkRoom {
 
 /** The lamps as everybody knows them in an evening round. */
 export interface LightsView {
-  /** The rooms that are dark now. */
+  /** The rooms that are dark now, by their cord or by the fuse box. */
   dark: DarkRoom[];
   /** Cords that do nothing yet after their light came back, and until when, server ms. */
   resting: { id: string; until: number }[];
-  /** The fuse box; null where there is none. */
-  fuse: "ready" | "used" | null;
+  /** The fuse box: not used yet, the whole house is out by it now, or used up; null where there is none. */
+  fuse: "ready" | "out" | "used" | null;
 }
 
-/** off, on: a cord was pulled; back: a light returned by itself; fuse: the box put out the whole house. */
+/** off, on: a cord was pulled; back: a light returned by itself, or all of them (the box); fuse: the box put out the whole house. */
 export interface LightsEvent {
   kind: "off" | "on" | "back" | "fuse";
   /** The cord or the box. */
   id: string;
   at: number;
 }
-
-export const NO_LIGHTS: LightsView = { dark: [], resting: [], fuse: null };
 
 /** Horizontal distance to a floor area, 0 on it. */
 const aside = (pos: Vec3, [x0, z0, x1, z1]: readonly [number, number, number, number]) => Math.hypot(Math.max(x0 - pos[0], pos[0] - x1, 0), Math.max(z0 - pos[2], pos[2] - z1, 0));
@@ -79,9 +77,12 @@ export function reaches(boxes: readonly Box[], at: Vec3, s: Pick<LightSwitch, "p
 
 /**
  * The cord a body at `at` can pull now: a mouse (in its own shape, with free paws) to put the light of a lit room out,
- * the cat to put that of a dark room on. Null when there is none, or a pull would do nothing.
+ * the cat to put that of a dark room on. For a mouse also the fuse box, once per round; no cord works while the house is
+ * out by it. Null when there is none, or a pull would do nothing.
  */
-export function pullable(map: Pick<MapDef, "boxes" | "cords">, lights: LightsView, as: "mouse" | "cat", at: Vec3, now: number): LightSwitch | null {
+export function pullable(map: Pick<MapDef, "boxes" | "cords" | "fuseBox">, lights: LightsView, as: "mouse" | "cat", at: Vec3, now: number): LightSwitch | null {
+  if (lights.fuse === "out") return null;
+  if (as === "mouse" && lights.fuse === "ready" && map.fuseBox && reaches(map.boxes, at, map.fuseBox)) return map.fuseBox;
   const cord = cordAt(map, at);
   if (!cord) return null;
   const dark = lights.dark.some((d) => d.room === cord.room);

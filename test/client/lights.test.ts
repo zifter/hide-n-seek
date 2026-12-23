@@ -83,6 +83,23 @@ describe("a light cord", () => {
     expect(pulls()).toHaveLength(1);
   });
 
+  it("the fuse box is said, heard and pulled with the same control", () => {
+    const { e, input, frame, pulls } = evening("hider");
+    const box = MAP.fuseBox!;
+    const at: Vec3 = [box.pos[0] + Math.sin(box.yaw) * 0.4, 0, box.pos[2]];
+    e.hidersInPlay()[0]!.pos = [...at] as Vec3;
+    h!.receive({ t: "correct", pos: at, yaw: 0 });
+    frame();
+    expect(document.querySelector(".hud-prompt")!.textContent).toContain("Put out the whole house");
+    input.use = true;
+    frame();
+    frame();
+    expect(pulls()).toEqual([{ t: "pull", id: box.id }]);
+    expect(h!.cues.filter((c) => c === "fuse")).toHaveLength(1);
+    expect(document.querySelector(".hud-feed")!.textContent).toContain("whole house is dark");
+    expect(h!.session["lamps"].near).toBeNull();
+  });
+
   it("is pulled by the cat's E instead of a swing, and only when the room is dark", () => {
     const { e, friend, input, frame, pulls, start } = evening("seeker");
     const swings = () => h!.socket.sent.filter((m) => m.t === "swing").length;

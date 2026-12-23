@@ -1,24 +1,35 @@
-// Bot rounds in the house: node scripts/run-ts.mjs scripts/house/sim.ts <players> <rounds> <difficulty> [seed] [--map <variant>|flat] [--seconds n] [--light evening]
+// Bot rounds in the house: node scripts/run-ts.mjs scripts/house/sim.ts <players> <rounds> <difficulty> [seed] [--map <variant>|flat] [--seconds n] [--light evening] [--fuse <s>] [--dark <room>]
+// --fuse: the fuse box is used in every round, at this second of seeking if no bot did before.
+// --dark: a round by day but for one room that stays dark all the time, to compare rooms.
 // Prints one JSON line with the round results, who was caught where, and where bodies went.
 import { RoomEngine } from "../../src/worker/engine";
 import { BotDriver } from "../../src/worker/bots/driver";
-import { PROTOCOL_VERSION } from "../../src/shared/constants";
+import { PROTOCOL_VERSION, ROUND } from "../../src/shared/constants";
 import type { Vec3 } from "../../src/shared/geom";
 import { FLAT } from "../../src/shared/maps/flat";
+import type { RoomId } from "../../src/shared/maps/types";
 import { houseNamed } from "../../src/shared/maps/house";
+import { isDark, roomAt as litRoomAt } from "../../src/shared/lights";
+import { fuseOut, houseOut } from "../../src/worker/lamps";
 import type { Difficulty } from "../../src/shared/protocol";
 
 const [players, rounds, difficulty, seed] = [Number(process.argv[2]), Number(process.argv[3]), process.argv[4] as Difficulty, Number(process.argv[5] ?? 1)];
 const flag = (n: string) => (process.argv.includes(n) ? process.argv[process.argv.indexOf(n) + 1]! : null);
 const which = flag("--map") ?? "garden-flat";
-const map = which === "flat" ? FLAT : houseNamed(`house:${which}`);
+const darkRoom = flag("--dark");
+const fuseAt = flag("--fuse");
+const whole = which === "flat" ? FLAT : houseNamed(`house:${which}`);
+// Without cords nobody can switch it on.
+const map = darkRoom ? { ...whole, cords: [], fuseBox: null } : whole;
 const evening = flag("--light") === "evening";
 const seconds = Number(flag("--seconds") ?? (players <= 5 ? 120 : players <= 8 ? 150 : 200));
 
 // Storeys are 0.28 m apart: a tolerance upwards would count the bedroom as the living room.
 const roomAt = (p: Vec3) => map.rooms.find((r) => p.every((v, i) => (i === 1 ? v >= r.min[1] - 0.2 && v < r.max[1] : v >= r.min[i]! - 0.3 && v <= r.max[i]! + 0.3)))?.id ?? "?";
 const bump = (o: Record<string, number>, k: string, n = 1) => (o[k] = (o[k] ?? 0) + n);
-const out = { map: map.id, players, difficulty, seconds, rounds, miceWin: 0, catWins: 0, mice: 0, caught: 0, caughtAt: [] as number[], firstCatch: [] as number[], stuck: [] as { who: string; at: string; s: number }[], catRoom: {} as Record<string, number>, catchRoom: {} as Record<string, number>, spotTime: {} as Record<string, number>, spotCaught: {} as Record<string, number>, waypoints: {} as Record<string, number>, cords: { off: 0, on: 0, back: 0, fuse: 0 }, ms: 0 };
+const out = { map: map.id, players, difficulty, seconds, rounds, miceWin: 0, catWins: 0, mice: 0, caught: 0, caughtAt: [] as number[], firstCatch: [] as number[], stuck: [] as { who: string; at: string; s: number }[], catRoom: {} as Record<string, number>, catchRoom: {} as Record<string, number>, spotTime: {} as Record<string, number>, spotCaught: {} as Record<string, number>, waypoints: {} as Record<string, number>, cords: { off: 0, on: 0, back: 0, fuse: 0 }, rooms: {} as Record<string, Record<"lit" | "dark", { mouseS: number; bothS: number; caught: number }>>, ms: 0 };
+/** Per room and light: how long mice were there, how long with the cat, and how many it caught. */
+const tally = (at: Vec3, dark: boolean) => (out.rooms[litRoomAt(map, at) ?? "?"] ??= { lit: { mouseS: 0, bothS: 0, caught: 0 }, dark: { mouseS: 0, bothS: 0, caught: 0 } })[dark ? "dark" : "lit"];
 const t0 = Date.now();
 
 for (let r = 0; r < rounds; r++) {
@@ -43,7 +54,15 @@ for (let r = 0; r < rounds; r++) {
   let now = T0;
   while (e.inRound() && now < T0 + 400_000) {
     now += 50;
+    const l = e.state.lamps;
+    if (fuseAt && l?.fuse?.since === null && e.state.phase === "seeking" && now - T0 >= ROUND.hidingMs + Number(fuseAt) * 1000) {
+      fuseOut(l, now);
+      out.cords.fuse++;
+    }
+    if (darkRoom) e.state.lamps ??= { dark: [{ room: darkRoom as RoomId, since: 0, until: Infinity }], resting: [], fuse: null };
     const before = new Map(e.players.map((p) => [p.id, p.role]));
+    const lamps = e.state.lamps;
+    const isOut = (at: Vec3) => !!lamps && (houseOut(lamps) || isDark(lamps, map, at));
     const where = new Map(e.players.map((p) => [p.id, [...p.pos] as Vec3]));
     e.advance(now);
     if (!e.inRound()) break;
@@ -54,11 +73,20 @@ for (let r = 0; r < rounds; r++) {
       if (!p.bot) continue;
       if (before.get(p.id) === "hider" && p.role === "ghost") {
         const at = where.get(p.id)!;
+        tally(at, isOut(at)).caught++;
         out.caughtAt.push(Math.round(p.caughtAt! / 1000));
         bump(out.catchRoom, roomAt(at));
         const s = map.hidingSpots.find((x) => Math.hypot(x.pos[0] - at[0], x.pos[1] - at[1], x.pos[2] - at[2]) < 0.35);
         bump(out.spotCaught, s?.id ?? "on the run");
         last.delete(p.id);
+      }
+    }
+    if ((now - T0) % 500 === 0 && e.state.phase === "seeking") {
+      const cat = e.seeker();
+      for (const h of e.hidersInPlay()) {
+        const t = tally(h.pos, isOut(h.pos));
+        t.mouseS += 0.5;
+        if (cat && litRoomAt(map, cat.pos) === litRoomAt(map, h.pos)) t.bothS += 0.5;
       }
     }
     if ((now - T0) % 500 === 0)

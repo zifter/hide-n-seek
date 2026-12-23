@@ -19,6 +19,12 @@ and the hops of an object. The net reaches 2.4 m at most, so a swing never catch
 A disguised mouse is withheld like any other. So that it does not appear out of nothing where a real mug would have been
 seen from afar, the picture shows the cat real objects in a dark room only within the same distance, with the same fade.
 
+## D3a The fuse box
+It is a time of its own beside the cords: `fuse` is `ready`, `out` or `used`. While it is out, `dark` lists every open room,
+so that whoever draws or asks for a dark room needs no second rule. A cord's own time runs on meanwhile: when it ends in
+the dark, nobody is told of a click, and a room whose cord lasts longer stays dark after the others. No cord does anything
+until the light is back, for the cat neither: it has its lantern, and 15 s.
+
 ## D4 The click
 Everybody gets the event with the id of the cord, and the client plays it at the cord, quieter with distance. It carries
 through the whole house: whoever is told which room is dark may as well hear it. A line in the feed names the room.
@@ -27,7 +33,8 @@ through the whole house: whoever is told which room is dark may as well hear it.
 The cat bot's percept has only mice it would be sent, and the dark limits its own view to the same distance for objects,
 cheese and crumbs. It hears the click like a person. If it is not chasing anybody and the way is short enough, it goes there,
 switches the light on and searches that room. A mouse bot near a cord uses it now and then: when the cat comes into its room,
-or before it goes for cheese.
+before it goes for cheese, or on the run past one. The fuse box is one more cord to a mouse bot. The cat bot goes to look at the
+box when it hears it, and waits for the light instead of going to cords.
 
 ## D6 Balance
 Darkness helps the mice, and larger houses are hard for the cat already. `scripts/house/sim.ts --light evening` plays the
