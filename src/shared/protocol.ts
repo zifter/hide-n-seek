@@ -80,6 +80,8 @@ export interface RoomView {
   deadline: number | null;
   /** Length of the seeking phase of the current round, ms. */
   seekingMs: number;
+  /** While seeking: when the finale begins, server ms. Absent where there is none. */
+  finaleAt?: number;
   players: PlayerView[];
   settings: RoomSettings;
   results: Results | null;

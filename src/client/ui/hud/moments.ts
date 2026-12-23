@@ -9,7 +9,7 @@ import { h } from "../dom";
 import { icon } from "../icons";
 import { play } from "../motion";
 
-export const MOMENT_MS = { reveal: 1600, firstReveal: 5000, banner: 1200, catchLine: 2000, hitMark: 360 } as const;
+export const MOMENT_MS = { reveal: 1600, firstReveal: 5000, banner: 1200, catchLine: 2000, finale: 2000, hitMark: 360 } as const;
 
 export class Moments {
   readonly el = h("div", { class: "moments" });
@@ -61,6 +61,12 @@ export class Moments {
     this.clear();
     const text = role === "seeker" ? t("moment.seek") : t("moment.catAwake");
     this.show(h("div", { class: "moment banner", "data-moment": "banner" }, h("div", { class: "plate banner-text", text })), MOMENT_MS.banner, "bannerIn");
+  }
+
+  /** The finale begins; the line under the timer says what is different in it. */
+  finale(seconds: number): void {
+    this.clear();
+    this.show(h("div", { class: "moment banner", "data-moment": "finale" }, h("div", { class: "plate banner-text", text: t("moment.finale", { s: seconds }) })), MOMENT_MS.finale, "plateIn");
   }
 
   /**

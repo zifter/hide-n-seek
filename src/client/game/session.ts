@@ -11,6 +11,7 @@ import type { Light, LightsEvent, LightsView } from "../../shared/lights";
 import { lineOfSight } from "../../shared/los";
 import { MAPS } from "../../shared/maps/active";
 import { bodyBlocked, ghostStart } from "../../shared/physics";
+import { finaleMs, inFinale } from "../../shared/finale";
 import { echoOn } from "../../shared/echo-switch";
 import { pranksOn } from "../../shared/pranks-switch";
 import type { PrankedObject } from "../../shared/pranks";
@@ -37,6 +38,7 @@ import { Moments } from "../ui/hud/moments";
 import { echoGauge, hudView, maskGauge, prankGauge, type HandsHud, type MaskHud } from "../ui/hud/view";
 import { t, tNotice } from "../ui/i18n";
 import { displayName, renderConn } from "../ui/panels";
+import { FinaleMusic } from "../ui/finale-music";
 import { RoomTone, type Speaker } from "../ui/room-tone";
 import { renderLobby } from "../ui/screens/lobby";
 import { firstReveal, helped, startRound } from "../ui/newcomer";
@@ -112,6 +114,8 @@ const FEED_MS = 4000;
 const OUTLINE = 0.22;
 /** How often the background of the rooms is adjusted, ms. */
 const TONE_MS = 100;
+/** The finale is announced up to this long after it has begun, ms. */
+const FINALE_NEWS_MS = 2000;
 /** How long a refused disguise says why, ms. */
 const MASK_ERROR_MS = 1600;
 /** The nod of a ghost that pranked: how long, ms, and how far down, rad. */
@@ -158,6 +162,7 @@ export class GameSession {
   private prankedAt = -Infinity;
   /** The line about the cords was said in this evening round. */
   private eveningTold = false;
+  private finaleTold = false;
   /** What a ghost can do was said in this round. */
   private ghostTold = false;
   private takeFailedUntil = 0;
@@ -168,6 +173,7 @@ export class GameSession {
   private remotes = new Map<string, Remote>();
   private readonly sounds: RoundSounds;
   private readonly tone: RoomTone;
+  private readonly music: FinaleMusic;
   private toneAt = 0;
   private readonly effects: Effects;
   private hud = new Hud();
@@ -249,6 +255,7 @@ export class GameSession {
   ) {
     this.sounds = new RoundSounds((name, at) => ctx.cue(name, at), ctx.world.map.boxes);
     this.tone = new RoomTone(() => ctx.speaker());
+    this.music = new FinaleMusic(() => ctx.speaker());
     document.addEventListener("visibilitychange", this.onHidden);
     this.effects = createEffects(ctx.stage.scene);
     this.hands = new CheeseHands(() => ctx.world.map.boxes, (m) => this.send(m));
@@ -284,6 +291,7 @@ export class GameSession {
     this.effects.dispose();
     document.removeEventListener("visibilitychange", this.onHidden);
     this.tone.stop();
+    this.music.stop();
     this.ctx.hush();
     this.ctx.input.reset();
     this.ctx.touchControls?.setRole("none", false);
@@ -489,7 +497,8 @@ export class GameSession {
     const mine = e.by === this.me;
     if (e.kind === "delivered") {
       this.ctx.cue("delivered");
-      this.say(t(e.by ? "notice.delivered" : "notice.deliveredAnon", { name, n: delivered, of: CHEESE.pieces }));
+      const line = t(e.by ? "notice.delivered" : "notice.deliveredAnon", { name, n: delivered, of: CHEESE.pieces });
+      this.say(this.purse && inFinale(this.room?.finaleAt, this.clock.now()) ? t("notice.deliveredFinale", { line }) : line);
       return;
     }
     if (mine && e.kind === "taken") this.ctx.cue("cheese");
@@ -868,7 +877,7 @@ export class GameSession {
     this.clearWorld();
     this.effects.clear();
     this.feed = [];
-    this.eveningTold = this.ghostTold = false;
+    this.eveningTold = this.ghostTold = this.finaleTold = false;
     this.nextSwingAt = 0;
     this.poseKnown = false;
     this.ctx.input.reset();
@@ -1103,6 +1112,7 @@ export class GameSession {
         this.upload(local, now);
       });
       local.carrying = role === "hider" && this.hands.loaded(this.me, now);
+      local.finale = room.phase === "seeking" && inFinale(room.finaleAt, now);
       const prop = this.mask?.prop ?? null;
       if (prop && slot) {
         const me = { slot, pos: local.body.pos, turn: this.turner.turn };
@@ -1180,6 +1190,14 @@ export class GameSession {
     if (room.light === "evening" && !this.eveningTold && (this.myRole() === "hider" || (this.myRole() === "seeker" && room.phase === "seeking"))) {
       this.eveningTold = true;
       this.say(t(this.myRole() === "hider" ? "notice.eveningMouse" : "notice.eveningCat"));
+    }
+    if (!this.finaleTold && room.phase === "seeking" && inFinale(room.finaleAt, now)) {
+      this.finaleTold = true;
+      // Not for somebody who comes back in the middle of it: the line under the timer says it too.
+      if (now - room.finaleAt! < FINALE_NEWS_MS) {
+        this.ctx.cue("finale");
+        this.moments.finale(finaleMs(room.seekingMs) / 1000);
+      }
     }
     if (this.myRole() === "ghost" && !this.ghostTold && pranksOn()) {
       this.ghostTold = true;
@@ -1398,11 +1416,16 @@ export class GameSession {
     this.toneAt = t;
     const { ear } = this.sounds;
     this.tone.update(ear && this.inRound() ? levelsAt(this.ctx.world.map, ear.pos) : {});
+    const { room } = this;
+    const now = this.clock.now();
+    this.music.update(room?.phase === "seeking" && inFinale(room.finaleAt, now) ? (now - room.finaleAt!) / finaleMs(room.seekingMs) : null);
   }
 
   /** No frames are drawn out of sight, so nothing would turn it down there. */
   private readonly onHidden = (): void => {
-    if (document.hidden) this.tone.stop();
+    if (!document.hidden) return;
+    this.tone.stop();
+    this.music.stop();
   };
 
   /** Ghosts see every player's name above the avatar, through walls (spec ghost-spectators). */

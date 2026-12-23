@@ -2,11 +2,13 @@
 // state and rules with explicit timestamps, no I/O. The Room Durable Object feeds it connections,
 // messages and the clock, and sends what it puts in the outbox. Bots are players without a
 // connection; their brains drive them through the same paths as humans (rebuild-on-babylon D8).
-import { BOTS, BODY, CHEESE, DISGUISE, ECHO, ECONOMY, LIGHTS, MOVE, NET, PALETTE, PRANK, PROTOCOL_VERSION, ROOM, ROUND, SCORE, seekingMsFor, type ItemKind } from "../shared/constants";
+import { BOTS, BODY, CHEESE, DISGUISE, ECHO, ECONOMY, FINALE, LIGHTS, MOVE, NET, PALETTE, PRANK, PROTOCOL_VERSION, ROOM, ROUND, SCORE, seekingMsFor, type ItemKind } from "../shared/constants";
 import { holeAt, isFree, piecesAt, reachable, stillAt, type CheeseView, type Piece, type Take } from "../shared/cheese";
 import { disguisedCollision, turningCollision, nearestSource, pickTail, propBox, propSources, turnFits, type PropBody, type PropState } from "../shared/disguise";
 import { wrapAngle, type Collision, type Vec3 } from "../shared/geom";
 import { echoOn } from "../shared/echo-switch";
+import { catSpeed, finaleMs, inFinale } from "../shared/finale";
+import { finaleOn } from "../shared/finale-switch";
 import type { HidingStory } from "../shared/hiding";
 import { HIDING_PLACES } from "../shared/hiding-switch";
 import { earnsParticipation, type BuyError } from "../shared/economy";
@@ -68,6 +70,8 @@ export interface Player {
   wallet: number;
   /** Coins for taking part in the last round that went into the wallet; null in a round, and for who got none. */
   played: number | null;
+  /** Coins from cheese delivered in the finale, on top of its points; after the round, what the wallet had room for. */
+  finaleCoins: number;
   /** Its page has the shop or the hiding places open on the results. */
   shopOpen?: boolean;
   /** Items paid for the next round, and those of this round. */
@@ -188,6 +192,8 @@ export interface EngineOptions {
   pranks?: boolean;
   /** The cat's echo, for tests and simulations. */
   echo?: boolean;
+  /** The finale of a round, for tests and simulations. */
+  finale?: boolean;
   /** Coins and the shop, for tests and simulations (else src/shared/economy-switch.ts). */
   economy?: boolean;
   /** The hiding places after a round, for tests and simulations (else src/shared/hiding-switch.ts). */
@@ -300,6 +306,7 @@ export class RoomEngine {
   private cheeseHidden = "";
   private readonly pranks: boolean;
   private readonly echo: boolean;
+  private readonly finale: boolean;
   readonly economy: boolean;
   readonly hiding: boolean;
   /** Who hides where in this round, and what is told of it on the results. Never stored. */
@@ -324,6 +331,7 @@ export class RoomEngine {
     this.light = opts.light ?? lightOf;
     this.pranks = opts.pranks ?? pranksOn();
     this.echo = opts.echo ?? echoOn();
+    this.finale = opts.finale ?? finaleOn();
     this.economy = opts.economy ?? economyOn();
     this.hiding = opts.hiding ?? HIDING_PLACES;
     const known = state.map === undefined ? null : this.maps.byId(state.map);
@@ -423,6 +431,12 @@ export class RoomEngine {
     return this.inRound() && (p.role === "spectator" || p.role === "none");
   }
 
+  /** When the finale of this round begins, server ms; null before the cat seeks and in rooms without one. */
+  get finaleAt(): number | null {
+    const { phase, deadline, seekingMs } = this.state;
+    return this.finale && phase === "seeking" && deadline !== null ? deadline - finaleMs(seekingMs) : null;
+  }
+
   /** The room as everyone sees it; for a restricted spectator a caught mouse still reads as a hider. */
   view(restricted = false): RoomView {
     const s = this.state;
@@ -432,6 +446,7 @@ export class RoomEngine {
       round: s.round,
       deadline: s.deadline,
       seekingMs: s.seekingMs,
+      ...(this.finaleAt === null ? {} : { finaleAt: this.finaleAt }),
       players: this.players
         .filter((p) => !p.left)
         .map((p): PlayerView => ({
@@ -624,6 +639,7 @@ export class RoomEngine {
       score: 0,
       wallet: 0,
       played: null,
+      finaleCoins: 0,
       reserved: [],
       items: [],
       seeks: 0,
@@ -880,7 +896,7 @@ export class RoomEngine {
       const off = (y: number, inAir: boolean) => inAir && Math.abs(y - p.groundY) > OFF_GROUND;
       const slow = !p.mask ? 1 : off(pos[1], air) || off(from[1], p.air) ? DISGUISE.airFactor : DISGUISE.speedFactor;
       const loaded = !!this.carriedBy(p);
-      const speed = p.role === "seeker" ? MOVE.catSpeed : loaded ? MOVE.carrierSpeed : MOVE.mouseSpeed * slow;
+      const speed = p.role === "seeker" ? catSpeed(inFinale(this.finaleAt, now)) : loaded ? MOVE.carrierSpeed : MOVE.mouseSpeed * slow;
       const dims = p.role === "seeker" ? BODY.cat : BODY.mouse;
       const turned = p.mask && turnTo !== undefined ? wrapAngle(turnTo) : null;
       const solid = turned === null ? this.collisionFor(p) : disguisedCollision(this.map, { slot: p.mask!.slot, turn: turned }, this.otherMasks(p));
@@ -1198,7 +1214,12 @@ export class RoomEngine {
     c.carrier = null;
     c.version++;
     p.delivered++;
-    for (const h of this.hidersInPlay()) h.cheesePts += h === p ? SCORE.courier : SCORE.cheeseTeam;
+    const more = inFinale(this.finaleAt, now) ? FINALE.coins - 1 : 0;
+    for (const h of this.hidersInPlay()) {
+      const pts = h === p ? SCORE.courier : SCORE.cheeseTeam;
+      h.cheesePts += pts;
+      h.finaleCoins += pts * more;
+    }
     if (p.charges < maxCharges(p)) this.chargeArrived(p, now, true);
     this.dirty = true;
     this.sendCheese(this.players, { kind: "delivered", by: p.id });
@@ -1614,6 +1635,7 @@ export class RoomEngine {
       p.caughtAt = null;
       p.forfeited = false;
       p.played = null;
+      p.finaleCoins = 0;
       p.swing = null;
       p.nextSwingAt = 0;
       p.lastMoveAt = now;
@@ -1699,10 +1721,12 @@ export class RoomEngine {
         pts = p.caughtAt !== null ? survivalPoints(p.caughtAt, seekingMs, false) : survivalPoints(elapsed, seekingMs, false);
       }
       // Cheese points go with whatever a mouse gets for the round.
-      if (p.role !== "seeker" && !p.forfeited && outcome !== "empty" && outcome !== "cold") pts += p.cheesePts;
+      const counts = p.role !== "seeker" && !p.forfeited && outcome !== "empty" && outcome !== "cold";
+      if (counts) pts += p.cheesePts;
       p.score += pts;
       if (this.economy) {
         addCoins(p, pts);
+        p.finaleCoins = counts ? addCoins(p, p.finaleCoins) : 0;
         if (earnsParticipation(p, outcome)) p.played = addCoins(p, ECONOMY.participation);
       }
       lines.push({
@@ -2015,6 +2039,7 @@ export class RoomEngine {
       p.cheesePts ??= 0;
       p.wallet ??= 0;
       p.played ??= null;
+      p.finaleCoins ??= 0;
       p.reserved ??= [];
       p.items ??= [];
       // Rooms saved before disguises, or with an object the map no longer has.

@@ -7,6 +7,7 @@ import { BOT_ITEMS, BOT_LEVEL, BOT_SEARCHES_PER_TICK, BOT_TUNING, BODY, CHEESE, 
 import { propBox, propSources, tailTip, wobbleAt } from "../../shared/disguise";
 import type { Vec3 } from "../../shared/geom";
 import type { EchoWave } from "../../shared/echo";
+import { inFinale } from "../../shared/finale";
 import { lineOfSight } from "../../shared/los";
 import { roomAt } from "../../shared/lights";
 import { insideForGhost, step, stepGhost, type Body } from "../../shared/physics";
@@ -143,7 +144,7 @@ export class BotDriver {
       const lights = s.lamps ? { ...lampsView(s.lamps, e.map), cord: e.pullableBy(bot, now)?.id ?? null } : undefined;
       const items = e.economy && s.phase === "seeking" ? this.itemsOf(e, bot, st, cover, lvl.reactionMs, now) : undefined;
       const echo = s.echo && s.phase === "seeking" ? this.echoOf(e, bot, now) : undefined;
-      const intent = st.brain.think({ taken, phase: s.phase, now, self: { pos: bot.pos, yaw: bot.yaw, onGround: st.body.onGround }, seen, objects: things, knocks, ...(dim ? { dim } : {}), mask, cheese, miceLeft, difficulty: s.settings.difficulty, level, ...(lights ? { lights } : {}), ...(items ? { items } : {}), ...(echo ? { echo } : {}) }, st.body, this.work);
+      const intent = st.brain.think({ taken, phase: s.phase, now, self: { pos: bot.pos, yaw: bot.yaw, onGround: st.body.onGround }, seen, objects: things, knocks, ...(dim ? { dim } : {}), mask, cheese, miceLeft, difficulty: s.settings.difficulty, level, ...(lights ? { lights } : {}), ...(items ? { items } : {}), ...(echo ? { echo } : {}), finale: inFinale(e.finaleAt, now) }, st.body, this.work);
       if (intent.mask !== undefined && intent.mask !== !!bot.mask) e.setMask(bot, intent.mask, now, intent.turn);
       // Holding the cheese control, or letting go of it.
       if (intent.take && !carrying) {

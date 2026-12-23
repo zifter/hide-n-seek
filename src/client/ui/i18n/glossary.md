@@ -26,6 +26,7 @@ never a player. English says the same in its own words, as briefly. Safe to stre
 | игроки | players | |
 | зрители | watching | Late joiners in a running round. |
 | тайники | hiding places | The tab with who hid where. |
+| финал | finale | The last 30 s (20 s) of seeking. |
 | повтор | replay | |
 | награды | awards | |
 

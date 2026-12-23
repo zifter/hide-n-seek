@@ -2,7 +2,7 @@
 // module). Times are in milliseconds, distances in meters, angles in degrees unless named *Rad.
 
 /** Wire protocol version; changes whenever messages, the shared movement or the maps change. */
-export const PROTOCOL_VERSION = 12;
+export const PROTOCOL_VERSION = 13;
 
 export const ROOM = {
   codeLength: 4,
@@ -90,6 +90,18 @@ export const SCORE = {
   cheeseTeam: 1,
   /** For the cat, per mouse caught with cheese. */
   recovery: 1,
+} as const;
+
+/** The last stretch of seeking (spec finale). */
+export const FINALE = {
+  /** It lasts this long, or `shortMs` where seeking is shorter than `shortBelowMs`. */
+  ms: 30_000,
+  shortMs: 20_000,
+  shortBelowMs: 120_000,
+  /** The cat runs this many times as fast. */
+  catSpeed: 1.15,
+  /** A piece delivered in it is worth this many times its coins; the points stay the same. */
+  coins: 2,
 } as const;
 
 /** What the shop sells (spec room-economy). */
@@ -420,6 +432,16 @@ export const BOT_ECHO = {
   easy: { waitMs: [30_000, 60_000], spots: 0, lost: false, suspect: 0.1, run: 0.6, runMasked: 0 },
   normal: { waitMs: [15_000, 35_000], spots: 0.25, lost: false, suspect: 0.1, run: 0.9, runMasked: 0 },
   hard: { waitMs: [4_000, 14_000], spots: 0.35, lost: true, suspect: 0.35, run: 1, runMasked: 0.05 },
+} as const;
+
+/**
+ * The finale and bots. A cat bot uses `hurry` of its extra speed. A mouse bot goes for cheese after `calm` of its usual wait,
+ * because of the coins, and runs from a cat this much (`wary`) farther away.
+ */
+export const BOT_FINALE = {
+  easy: { hurry: 0.5, calm: 1, wary: 1 },
+  normal: { hurry: 1, calm: 0.7, wary: 1.1 },
+  hard: { hurry: 1, calm: 0.5, wary: 1.2 },
 } as const;
 
 /** Route searches all bots of a room may make in one tick (spec bot-players, bounded bot work). */

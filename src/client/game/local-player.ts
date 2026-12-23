@@ -1,5 +1,6 @@
 // The local player's body, moved by the shared `step()` at a fixed 60 Hz (rebuild-on-babylon D3),
 // with the drawn pose interpolated between the last two steps so motion is smooth at any frame rate.
+import { catSpeed } from "../../shared/finale";
 import { BODY, DISGUISE, MOVE } from "../../shared/constants";
 import type { Collision, Vec3 } from "../../shared/geom";
 import { step, stepGhost, type Body } from "../../shared/physics";
@@ -27,6 +28,8 @@ export class LocalPlayer {
   pitch = 0.25;
   /** Movement frozen (the cat during hiding). */
   frozen = false;
+  /** The finale is on: the cat runs faster (spec finale). */
+  finale = false;
   /** A mouse looking like an object: slow on the ground, a little faster in a jump (spec hider-disguise). */
   disguised = false;
   /** Height of the ground it last stood on. */
@@ -120,7 +123,7 @@ export class LocalPlayer {
     const jump = this.jumpWait > 0 && was.onGround && !this.frozen && !this.carrying && this.landed === null;
     if (was.onGround) this.ground = was.pos[1];
     const slow = !this.disguised ? 1 : Math.abs(was.pos[1] - this.ground) < DISGUISE.airFrom ? DISGUISE.speedFactor : DISGUISE.airFactor;
-    const speed = this.frozen ? 0 : this.role === "cat" ? MOVE.catSpeed : this.carrying ? MOVE.carrierSpeed : MOVE.mouseSpeed * slow;
+    const speed = this.frozen ? 0 : this.role === "cat" ? catSpeed(this.finale) : this.carrying ? MOVE.carrierSpeed : MOVE.mouseSpeed * slow;
     const vx = dirX * speed;
     const vz = dirZ * speed;
     this.accelerate(vx, vz, !was.onGround ? ACCEL.air : vx || vz ? ACCEL.start : ACCEL.stop);

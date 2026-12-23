@@ -7,12 +7,13 @@
 export type Cue =
   | "tap" | "toggle" | "tick" | "go" | "catch" | "caught" | "cheese" | "delivered" | "replay" | "applause" | "win" | "lose"
   // World sounds.
-  | "stepMouse" | "stepCat" | "jump" | "land" | "thud" | "swing" | "squeak" | "poof" | "mask" | "cord" | "fuse" | "snap" | "set" | "toss" | "pop" | "echo" | "echoPass" | "echoFound";
+  | "stepMouse" | "stepCat" | "jump" | "land" | "thud" | "swing" | "squeak" | "poof" | "mask" | "cord" | "fuse" | "snap" | "set" | "toss" | "pop" | "echo" | "echoPass" | "echoFound" | "finale";
 
 /** Vibration patterns in ms (D6). */
 export const HAPTICS: Partial<Record<Cue, number | number[]>> = {
   tap: 8,
   tick: 10,
+  finale: [30, 40, 30],
   echo: 25,
   echoPass: [15, 30, 15],
   catch: 40,
@@ -158,6 +159,13 @@ export const CUES: Record<Cue, Tone[]> = {
   echoPass: [
     { type: "noise", from: 0, to: 0, ms: 360, gain: 0.3, attack: 120, filter: { type: "bandpass", from: 1900, to: 420, q: 1.1 } },
     { type: "sine", from: 660, to: 330, ms: 300, gain: 0.09, attack: 60 },
+  ],
+  // The finale begins: a call of three notes, the last one long.
+  finale: [
+    { type: "triangle", from: 440, to: 440, ms: 140, gain: 0.17 },
+    { type: "triangle", from: 523, to: 523, ms: 140, gain: 0.17, delay: 130 },
+    { type: "triangle", from: 659, to: 659, ms: 440, gain: 0.2, delay: 260 },
+    { type: "sine", from: 1318, to: 1318, ms: 440, gain: 0.05, delay: 260 },
   ],
   // Something answered.
   echoFound: [
