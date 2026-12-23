@@ -202,7 +202,8 @@ export function check(bytes, kind, id, hasReference = existsSync, shared = {}) {
         );
         const sheet = doc.textures[pbr.baseColorTexture?.index];
         assert(doc.images[sheet?.extensions?.EXT_texture_webp?.source]);
-        assert.equal(doc.accessors[attrs.COLOR_0]?.type, "VEC3");
+        assert.equal(doc.accessors[attrs.COLOR_0]?.count, vertices);
+        assert.equal(doc.accessors[attrs.COLOR_0].type, "VEC3");
         continue;
       }
       const sources = [

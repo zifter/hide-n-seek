@@ -24,7 +24,7 @@ const EPS = 0.011;
 const FLAT = 0.01;
 /** Out of reach of every body and over every head, from where one can stand. */
 const OVER = 2.0;
-/** From a wall: low down, and over the back of a cat. */
+/** From a wall: low down, and over the back of a cat or a mouse that jumps, from the floor or from the piece below. */
 const WALL = { low: 0.12, high: 0.22, from: 1.05 };
 /** Tops higher than this over the floor of their room are not reached by a jump. */
 const TOP = 1.75;
@@ -50,9 +50,10 @@ function fault(p: Vec3, floor: number, map: MapDef, near: MapBox[]): string | nu
   const under = Math.max(-Infinity, ...over.filter((b) => b.max[1] <= p[1] + EPS).map((b) => b.max[1]));
   if (over.some((b) => b.kind !== "wall" && b.kind !== "floor" && b.max[1] === under && under > floor + TOP)) return null;
   if (p[1] - under < FLAT) return null;
+  if (near.some((b) => b.kind === "wall" && p[1] < b.min[1] - EPS && b.min[1] - floor < 2.2 && [0, 2].every((k) => p[k]! > b.min[k]! + EPS && p[k]! < b.max[k]! - EPS))) return "is in a doorway";
   if (p[1] - under > OVER - EPS) return null;
   // On the face of a wall: straight in front of it, not beside its end in a doorway or a hole.
-  const far = p[1] - floor > WALL.from ? WALL.high : WALL.low;
+  const far = p[1] - Math.max(floor, under) > WALL.from ? WALL.high : WALL.low;
   for (const b of near) {
     if (b.kind !== "wall" || p[1] < b.min[1] - EPS || p[1] > b.max[1] + EPS) continue;
     for (const [k, along] of [[0, 2], [2, 0]] as const) {
