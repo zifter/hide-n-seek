@@ -2,7 +2,7 @@
 // (my row first), and the shop: beside them on a wide screen, behind a tab on a phone. With bots the next round starts by
 // itself after a few seconds, and the host's button starts it at once (owner rule). A player alone with them always gets the
 // tab: that round waits while the shop is open, so opening it is something the player does.
-import { PALETTE } from "../../../shared/constants";
+import { ECONOMY, PALETTE } from "../../../shared/constants";
 import type { BuyError, Purse } from "../../../shared/economy";
 import type { ClientMsg, Outcome, ResultLine, RoomView } from "../../../shared/protocol";
 import { t, type MessageKey } from "../i18n";
@@ -68,7 +68,7 @@ export function renderResults(root: HTMLElement, room: RoomView, selfId: string,
           "div",
           { class: "results-sub" },
           h("span", { class: "wallet", "aria-label": `${t("shop.coins")}: ${handlers.purse.coins}` }, icon("coin"), h("span", { text: String(handlers.purse.coins) })),
-          handlers.purse.played === undefined ? null : h("span", { class: "caption coins-note", text: handlers.purse.played ? t("results.coins", { n: handlers.purse.played }) : t("results.walletFull") }),
+          handlers.purse.played === undefined || (!handlers.purse.played && handlers.purse.coins < ECONOMY.walletCap) ? null : h("span", { class: "caption coins-note", text: handlers.purse.played ? t("results.coins", { n: handlers.purse.played }) : t("results.walletFull") }),
         );
   const lines = [...r.lines].sort((a, b) => (a.id === selfId ? -1 : b.id === selfId ? 1 : b.round - a.round));
   const board = h("ol", { class: "board" }, h("li", { class: "board-head", "aria-hidden": "true" }, h("span", {}), h("span", { text: t("lobby.players") }), h("span", { class: "status", text: "" }), h("span", { class: "pts", text: t("results.round") }), h("span", { class: "total", text: t("results.total") })));

@@ -33,6 +33,8 @@ describe("coins in the results", () => {
 
   it("says so when the wallet was full", () => {
     expect(text(show(room(), "a", { coins: 15, played: 0 }), ".coins-note")).toBe("Your wallet is full");
+    // Not any more once something is bought.
+    expect(text(show(room(), "a", { coins: 12, played: 0 }), ".coins-note")).toBeNull();
   });
 
   it("tells who got none only what they have, and shows nothing of coins in a room without them", () => {
