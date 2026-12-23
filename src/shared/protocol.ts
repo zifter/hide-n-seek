@@ -171,7 +171,7 @@ export type ServerMsg =
   /** All objects ghosts have pranked that are not as before yet, as far as I may know. */
   | { t: "pranks"; objects: PrankedObject[] }
   /** To a ghost alone: when it may prank again, server ms, and why its prank was refused. */
-  | { t: "prank"; readyAt: number; error?: PrankError }
+  | { t: "prank"; readyAt: number; error?: PrankError; /** This ghost has disarmed its one trap of the round. */ trap?: true }
   /**
    * My coins and my shop, at the join and with every change, or why a purchase was refused; never sent without coins in the
    * room, nor to anybody else.

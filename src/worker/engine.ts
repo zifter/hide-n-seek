@@ -16,7 +16,7 @@ import { only, type Maps } from "../shared/maps/active";
 import type { LightSwitch, MapDef } from "../shared/maps/types";
 import { swingCatches, swingCatchesBox, survivalPoints } from "../shared/net-check";
 import { bodyBlocked, ghostStart, insideForGhost, step, supportBelow, type Body } from "../shared/physics";
-import { prankTargets, freeTargets, inReach, type PrankedObject, type PrankError, type PrankTarget } from "../shared/pranks";
+import { prankTargets, freeTargets, inReach, trapTargets, type PrankedObject, type PrankError, type PrankTarget } from "../shared/pranks";
 import { pranksOn } from "../shared/pranks-switch";
 import type { CheeseEvent, ClientMsg, MaskError, Outcome, Phase, PlayerState, PlayerView, ResultLine, Results, Role, RoomSettings, RoomView, ServerMsg, SoloSettings } from "../shared/protocol";
 import { CLOSE } from "../shared/protocol";
@@ -63,6 +63,8 @@ export interface Player {
   wallet: number;
   /** Coins for taking part in the last round that went into the wallet; null in a round, and for who got none. */
   played: number | null;
+  /** Its page has the shop open on the results. */
+  shopOpen?: boolean;
   /** Items paid for the next round, and those of this round. */
   reserved: Bought[];
   items: Bought[];
@@ -637,6 +639,7 @@ export class RoomEngine {
     if (!p.bot) this.state.lastDisconnectAt = now;
     // With nobody here the bots stand still, and so do their paws.
     if (!this.connectedHumans().length) for (const b of this.bots()) b.take = null;
+    this.waitForShop(now);
     this.dirty = true;
     this.sendRoom(now);
     this.startIfLoaded(now);
@@ -1314,7 +1317,7 @@ export class RoomEngine {
     const trap = near[random % near.length]!;
     s.ready[p.id] = now + PRANK.ghostMs;
     this.dirty = true;
-    this.toPlayer(p, { t: "prank", readyAt: s.ready[p.id]! });
+    this.toPlayer(p, { t: "prank", readyAt: s.ready[p.id]!, ...(trap.kind === "trap" ? { trap: true } : {}) });
     if (trap.kind === "trap") {
       s.last = now;
       (s.disarmed ??= []).push(p.id);
@@ -1332,7 +1335,7 @@ export class RoomEngine {
   prankTargets(now: number, ghost: Player): PrankTarget[] {
     const l = this.state.lamps;
     const traps = this.state.pranks?.disarmed?.includes(ghost.id) ? [] : (this.state.items?.traps ?? []);
-    return [...freeTargets(this.map, l ? lampsView(l, this.map).dark : null, this.state.pranks?.objects ?? [], now), ...traps.map((t): PrankTarget => ({ id: t.id, kind: "trap", at: [t.pos] }))];
+    return [...freeTargets(this.map, l ? lampsView(l, this.map).dark : null, this.state.pranks?.objects ?? [], now), ...trapTargets(traps)];
   }
 
   /** The pranked objects a player may know of: the cat not of those the dark has hidden from it all the time. */
@@ -1371,7 +1374,8 @@ export class RoomEngine {
     if (!s) return;
     settlePranks(s, this.map, now);
     this.tellPranks(p, s);
-    if (p.role === "ghost" && (s.ready[p.id] ?? 0) > now) this.toPlayer(p, { t: "prank", readyAt: s.ready[p.id]! });
+    const trap = s.disarmed?.includes(p.id);
+    if (p.role === "ghost" && (trap || (s.ready[p.id] ?? 0) > now)) this.toPlayer(p, { t: "prank", readyAt: s.ready[p.id]!, ...(trap ? { trap } : {}) });
   }
 
   /** Whether a swing from `cat` reaches a mouse, by the body it has now: the object's or its own. */
@@ -1644,6 +1648,7 @@ export class RoomEngine {
     for (const p of this.players) {
       p.swing = null;
       p.items = [];
+      p.shopOpen = false;
       dropMask(p);
       dropCheese(p);
       if (p.role !== "spectator" && p.role !== "none") p.role = "none";
@@ -1674,13 +1679,27 @@ export class RoomEngine {
    */
   private setShopping(p: Player, open: boolean, now: number): void {
     const s = this.state;
-    if (!this.economy || s.phase !== "results" || s.starting || s.deadline === null || !s.results) return;
-    if (open ? s.shopping || this.connectedHumans().length !== 1 : s.shopping !== p.id) return;
-    s.shopping = open ? p.id : null;
-    s.deadline = s.results.autoNextAt = open ? s.endedAt! + ECONOMY.openShopMs : Math.max(now, s.endedAt! + ROUND.resultsWithBotsMs);
+    if (!this.economy || s.phase !== "results") return;
+    // Kept also with friends here: the last one may go while the shop is open.
+    p.shopOpen = open;
     this.dirty = true;
+    if (open ? !this.waitForShop(now) : s.shopping !== p.id || s.starting || !s.results) return;
+    if (!open) {
+      s.shopping = null;
+      s.deadline = s.results!.autoNextAt = Math.max(now, s.endedAt! + ROUND.resultsWithBotsMs);
+    }
     this.sendRoom(now);
     this.applyDue(now);
+  }
+
+  /** Lets the next round wait if the only one here has the shop open; whether that is new. */
+  private waitForShop(now: number): boolean {
+    const s = this.state;
+    const [alone, ...others] = this.connectedHumans();
+    if (!this.economy || s.phase !== "results" || s.starting || s.deadline === null || !s.results || s.shopping || others.length || !alone?.shopOpen) return false;
+    s.shopping = alone.id;
+    s.deadline = s.results.autoNextAt = Math.max(now, s.endedAt! + ECONOMY.openShopMs);
+    return true;
   }
 
   /**
@@ -1689,10 +1708,11 @@ export class RoomEngine {
    */
   private shopLetGo(p: Player, now: number): void {
     const s = this.state;
+    p.shopOpen = false;
     if (!s.shopping || s.phase !== "results" || s.starting || !s.results) return;
     const back = s.shopping === p.id ? ECONOMY.shopBackMs : 0;
     s.shopping = null;
-    s.deadline = s.results.autoNextAt = Math.max(now + back, s.endedAt! + ROUND.resultsWithBotsMs);
+    s.deadline = s.results.autoNextAt = Math.max(now, Math.min(now + back, s.endedAt! + ECONOMY.openShopMs), s.endedAt! + ROUND.resultsWithBotsMs);
   }
 
   // ---- Time ----------------------------------------------------------------------------------

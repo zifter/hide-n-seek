@@ -70,6 +70,11 @@ export class RoundItems {
     return h && h.until > now ? h.until : null;
   }
 
+  /** The armed ones. */
+  get traps(): readonly Trap[] {
+    return this.view.traps;
+  }
+
   /** The mice in a trap now, as far as I am told: a hold ends by the clock, also without a word from the server. */
   held(now: number): ItemsView["held"] {
     return this.view.held.filter((h) => h.until > now);

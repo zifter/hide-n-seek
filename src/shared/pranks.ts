@@ -3,6 +3,7 @@
 import { DISGUISE, PRANK } from "./constants";
 import { propSources } from "./disguise";
 import type { Vec3 } from "./geom";
+import type { Trap } from "./items";
 import { LAMPS, placeLamp } from "./lamps";
 import type { DarkRoom } from "./lights";
 import type { MapDef, RoomId } from "./maps/types";
@@ -68,6 +69,9 @@ export function freeTargets(map: MapDef, dark: readonly Pick<DarkRoom, "room">[]
   const busy = new Set(pranked.filter((o) => isPranked(o, now)).map((o) => o.id));
   return prankTargets(map).filter((t) => !busy.has(t.id) && (t.kind !== "lamps" || (!!dark && !dark.some((d) => d.room === t.room))));
 }
+
+/** Armed mousetraps as targets (spec room-economy): only for a ghost that has not disarmed one in this round. */
+export const trapTargets = (traps: readonly Trap[]): PrankTarget[] => traps.map((t) => ({ id: t.id, kind: "trap", at: [t.pos] }));
 
 /** Those of them in reach of a ghost at `from`. */
 export const inReach = (targets: readonly PrankTarget[], from: Vec3): PrankTarget[] => targets.filter((t) => wayTo(t, from) <= PRANK.range);

@@ -4,7 +4,8 @@ import { PRANK } from "../../shared/constants";
 import type { Vec3 } from "../../shared/geom";
 import type { DarkRoom } from "../../shared/lights";
 import type { MapDef } from "../../shared/maps/types";
-import { freeTargets, inReach, type PrankedObject, type PrankError } from "../../shared/pranks";
+import type { Trap } from "../../shared/items";
+import { freeTargets, inReach, trapTargets, type PrankedObject, type PrankError } from "../../shared/pranks";
 import type { ClientMsg } from "../../shared/protocol";
 
 /** An answer that never came is not waited for longer than this, ms. */
@@ -29,6 +30,8 @@ export class PrankHands {
   private near = false;
   private lookedAt = -Infinity;
   private askedAt = -Infinity;
+  /** I have disarmed a trap in this round: no other one is for me. */
+  private disarmed = false;
   private error: { code: PrankError; at: number } | null = null;
 
   constructor(
@@ -42,19 +45,20 @@ export class PrankHands {
   }
 
   /** The answer to me; true when I have just pranked something. */
-  answer(m: { readyAt: number; error?: PrankError }, now: number): boolean {
+  answer(m: { readyAt: number; error?: PrankError; trap?: true }, now: number): boolean {
     const asked = this.askedAt > -Infinity;
     this.askedAt = -Infinity;
     this.readyAt = m.readyAt;
+    this.disarmed ||= !!m.trap;
     this.error = m.error ? { code: m.error, at: now } : null;
     return asked && !m.error;
   }
 
-  /** One frame of a ghost at `pos`. `dark`: the rooms without light, null by day. `before` tells the server where I am. */
-  update(f: { pressed: boolean; pos: Vec3; dark: readonly DarkRoom[] | null; now: number }, before: () => void): void {
+  /** One frame of a ghost at `pos`. `dark`: the rooms without light, null by day; `traps`: the armed ones. `before` tells the server where I am. */
+  update(f: { pressed: boolean; pos: Vec3; dark: readonly DarkRoom[] | null; traps: readonly Trap[]; now: number }, before: () => void): void {
     if (Math.abs(f.now - this.lookedAt) >= LOOK_MS || f.pressed) {
       this.lookedAt = f.now;
-      this.near = inReach(freeTargets(this.map(), f.dark, this.objects, f.now), f.pos).length > 0;
+      this.near = inReach([...freeTargets(this.map(), f.dark, this.objects, f.now), ...(this.disarmed ? [] : trapTargets(f.traps))], f.pos).length > 0;
     }
     if (!f.pressed || f.now - this.askedAt < ANSWER_MS) return;
     // What could not work is not asked for, only said.
@@ -76,7 +80,7 @@ export class PrankHands {
   reset(): void {
     this.objects = [];
     this.readyAt = 0;
-    this.near = false;
+    this.near = this.disarmed = false;
     this.error = null;
     this.lookedAt = this.askedAt = -Infinity;
   }
