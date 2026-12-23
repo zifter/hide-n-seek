@@ -116,6 +116,18 @@ export const ECONOMY = {
   openShopMs: 30_000,
   /** The one who had it open came back on a new connection: this long to say that it still is, ms. */
   shopBackMs: 2000,
+  /** A trap lies this far in front of the cat, never this near a mouse hole; it reaches this far around, and this high, m. */
+  trapForward: 0.6,
+  trapHoleExclusion: 2,
+  trapRadius: 0.25,
+  trapHeight: 0.5,
+  trapHoldMs: 4000,
+  /** A popper flies this far at most and for this long, lies for its fuse and shows the mice around it for a moment. */
+  popperRange: 10,
+  popperFlightMs: 600,
+  popperFuseMs: 1000,
+  popperRadius: 5,
+  revealMs: 1000,
 } as const;
 
 /** The cheese heist (spec cheese-heist). */

@@ -24,12 +24,17 @@ export interface InputState {
   take: boolean;
   /** The same control went down since the last frame: a light cord takes one press. */
   use: boolean;
+  /** Use the item in hand (the cat): pressed since the last frame. */
+  item: boolean;
+  /** Choose an item: by its number, or the next one (+) or the one before (-), in notches of the wheel. */
+  pick: number | null;
+  cycle: number;
   /** Held (ghost flight). */
   up: boolean;
   down: boolean;
 }
 
-export const emptyInput = (): InputState => ({ moveX: 0, moveZ: 0, lookYaw: 0, lookPitch: 0, jump: false, action: false, mask: false, turn: 0, turnBy: 0, take: false, use: false, up: false, down: false });
+export const emptyInput = (): InputState => ({ moveX: 0, moveZ: 0, lookYaw: 0, lookPitch: 0, jump: false, action: false, mask: false, turn: 0, turnBy: 0, take: false, use: false, item: false, pick: null, cycle: 0, up: false, down: false });
 
 export interface InputSource {
   /** Returns the state for this frame and clears the one-shot parts. */
@@ -91,6 +96,9 @@ export class DesktopInput implements InputSource {
   private turnAt = { KeyZ: 0, KeyC: 0 };
   private take = false;
   private use = false;
+  private item = false;
+  private pick: number | null = null;
+  private cycle = 0;
   private refused = false;
   private lockedAt = -Infinity;
   /** The mouse button held on the game view without a lock: moving it turns the view. */
@@ -117,7 +125,10 @@ export class DesktopInput implements InputSource {
         this.turnBy += e.code === "KeyC" ? DISGUISE.turnNotch : -DISGUISE.turnNotch;
         this.turnAt[e.code] = performance.now();
       }
-      if (e.code === "KeyQ") this.mask = true;
+      // A mouse has the disguise on this key, the cat its items.
+      if (e.code === "KeyQ") this.mask = this.item = true;
+      const digit = /^(?:Digit|Numpad)([1-5])$/.exec(e.code);
+      if (digit) this.pick = Number(digit[1]);
     });
     on(window, "keyup", (e) => this.keys.delete(e.code));
     on(window, "blur", () => {
@@ -132,11 +143,15 @@ export class DesktopInput implements InputSource {
       if (document.pointerLockElement !== canvas) {
         // Every press asks again; until a lock is held, dragging turns the view.
         if (e.button === 0) this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, travel: 0, retry: this.refused };
+        // Where the browser refuses the lock, the right button still works.
+        if (e.button === 2 && this.refused) this.item = true;
         this.lock();
         return;
       }
       if (e.button === 0) this.action = true;
+      if (e.button === 2) this.item = true;
     });
+    on(canvas, "contextmenu", (e) => e.preventDefault());
     on(
       canvas,
       "wheel",
@@ -145,6 +160,7 @@ export class DesktopInput implements InputSource {
         if (e.ctrlKey) return;
         e.preventDefault();
         this.turnBy += wheelNotches(e) * DISGUISE.turnNotch;
+        this.cycle += wheelNotches(e);
       },
       { passive: false },
     );
@@ -206,14 +222,18 @@ export class DesktopInput implements InputSource {
     const x = (k("KeyD") || k("ArrowRight") ? 1 : 0) - (k("KeyA") || k("ArrowLeft") ? 1 : 0);
     const z = (k("KeyW") || k("ArrowUp") ? 1 : 0) - (k("KeyS") || k("ArrowDown") ? 1 : 0);
     const len = Math.hypot(x, z) || 1;
-    const s: InputState = { moveX: x / len, moveZ: z / len, lookYaw: this.yaw, lookPitch: this.pitch, jump: this.jump, action: this.action, mask: this.mask, turn: turning("KeyC") - turning("KeyZ"), turnBy: this.turnBy, take: this.take || k("KeyE"), use: this.use, up: k("Space"), down: k("ShiftLeft") || k("ShiftRight") };
+    const s: InputState = { moveX: x / len, moveZ: z / len, lookYaw: this.yaw, lookPitch: this.pitch, jump: this.jump, action: this.action, mask: this.mask, turn: turning("KeyC") - turning("KeyZ"), turnBy: this.turnBy, take: this.take || k("KeyE"), use: this.use, item: this.item, pick: this.pick, cycle: this.cycle, up: k("Space"), down: k("ShiftLeft") || k("ShiftRight") };
     this.yaw = this.pitch = this.turnBy = 0;
-    this.jump = this.action = this.mask = this.take = this.use = false;
+    this.jump = this.action = this.mask = this.take = this.use = this.item = false;
+    this.pick = null;
+    this.cycle = 0;
     return s;
   }
 
   dropPresses(): void {
-    this.jump = this.action = this.mask = this.take = this.use = false;
+    this.jump = this.action = this.mask = this.take = this.use = this.item = false;
+    this.pick = null;
+    this.cycle = 0;
     this.turnBy = 0;
     // A button that is down now goes on turning the view, but its release is no click.
     if (this.drag) this.drag.travel = Infinity;
@@ -223,7 +243,9 @@ export class DesktopInput implements InputSource {
     this.keys.clear();
     this.drag = null;
     this.yaw = this.pitch = this.turnBy = 0;
-    this.jump = this.action = this.mask = this.take = this.use = false;
+    this.jump = this.action = this.mask = this.take = this.use = this.item = false;
+    this.pick = null;
+    this.cycle = 0;
   }
 
   dispose(): void {
@@ -250,6 +272,9 @@ export class MergedInput implements InputSource {
       out.turnBy += s.turnBy;
       out.take ||= s.take;
       out.use ||= s.use;
+      out.item ||= s.item;
+      out.pick ??= s.pick;
+      out.cycle += s.cycle;
       out.up ||= s.up;
       out.down ||= s.down;
     }

@@ -5,6 +5,7 @@ import { ITEM_KINDS, type ItemKind } from "./constants";
 import type { PropState } from "./disguise";
 import type { BuyError, Purse } from "./economy";
 import type { Vec3 } from "./geom";
+import { USABLE, type ItemError, type ItemEvent, type ItemsView, type UsableItem } from "./items";
 import type { Light, LightsEvent, LightsView } from "./lights";
 
 export type Phase = "lobby" | "hiding" | "seeking" | "results";
@@ -138,6 +139,8 @@ export type ClientMsg =
   | { t: "pull"; id: string }
   /** Buy an item in the shop. */
   | { t: "buy"; item: ItemKind }
+  /** Put a mousetrap down, or throw a popper this way. */
+  | { t: "use"; item: UsableItem; yaw: number; pitch: number }
   /** I opened or closed the shop: alone with bots the next round waits for it. */
   | { t: "shop"; open: boolean }
   | { t: "start" }
@@ -167,6 +170,8 @@ export type ServerMsg =
    * room, nor to anybody else.
    */
   | { t: "purse"; purse: Purse; error?: BuyError }
+  /** The traps, poppers and held mice as I may know them, after a change, what happened, or why my item was refused. */
+  | { t: "items"; items: ItemsView; event?: ItemEvent; error?: ItemError }
   /** My take was refused or cancelled. */
   | { t: "takeOff" }
   /** Send your current movement state now, even when standing still (after a rejoin or a wake). */
@@ -219,6 +224,10 @@ export function parseClientMsg(raw: string): ClientMsg | null {
     case "buy": {
       const item = ITEM_KINDS.find((k) => k === o.item);
       return item ? { t: "buy", item } : null;
+    }
+    case "use": {
+      const item = USABLE.find((k) => k === o.item);
+      return item && num(o.yaw) && num(o.pitch) ? { t: "use", item, yaw: o.yaw, pitch: o.pitch } : null;
     }
     case "shop":
       return typeof o.open === "boolean" ? { t: "shop", open: o.open } : null;

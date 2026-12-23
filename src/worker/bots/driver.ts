@@ -11,6 +11,7 @@ import { insideForGhost, step, stepGhost, type Body } from "../../shared/physics
 import { hash, type Player, type RoomEngine } from "../engine";
 import { lampsView } from "../lamps";
 import { assignSpots, MouseBrain, rng, SeekerBrain, type Brain, type SpotClaims, type Work } from "./brain";
+import { isHeld } from "../items";
 import { levelFor } from "./level";
 import { EYE, lookable, noticeTimes, objectOnScreen, pointOnScreen, pointsOnScreen, Sight, tailInView, type Seeable, type SeeableObject } from "./perceive";
 import type { CheesePercept } from "./types";
@@ -107,6 +108,12 @@ export class BotDriver {
         // Humans report their place every 100 ms: a mouse counts as moving for a little longer.
         const moving = now - this.seenAt.get(o.id)!.movedAt < 250;
         visible.push(kind === "cat" ? { ...o, notice: noticeTimes(Math.hypot(o.pos[0] - bot.pos[0], o.pos[2] - bot.pos[2]), lvl.viewRange, moving, points) } : o);
+      }
+      if (isHeld(bot, now)) {
+        bot.take = null;
+        st.body = { pos: [...bot.pos] as Vec3, vy: 0, onGround: true };
+        e.move(bot, bot.pos, bot.yaw, false, now);
+        continue;
       }
       const seen = st.sight.update(now, visible, kind === "cat" ? level.reactionMs : lvl.reactionMs);
       const taken = kind === "mouse" ? this.takenSpots(e, bot) : [];

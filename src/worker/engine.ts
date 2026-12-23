@@ -11,6 +11,7 @@ import { economyOn } from "../shared/economy-switch";
 import { dedupeName, isValidColor, sanitizeName } from "../shared/identity";
 import { isDark, pullable, type Light, type LightsEvent } from "../shared/lights";
 import { lightOf } from "../shared/lights-switch";
+import type { ItemError, ItemEvent, UsableItem } from "../shared/items";
 import { only, type Maps } from "../shared/maps/active";
 import type { LightSwitch, MapDef } from "../shared/maps/types";
 import { swingCatches, swingCatchesBox, survivalPoints } from "../shared/net-check";
@@ -18,6 +19,7 @@ import { bodyBlocked, ghostStart, insideForGhost, step, supportBelow, type Body 
 import type { CheeseEvent, ClientMsg, MaskError, Outcome, Phase, PlayerState, PlayerView, ResultLine, Results, Role, RoomSettings, RoomView, ServerMsg, SoloSettings } from "../shared/protocol";
 import { CLOSE } from "../shared/protocol";
 import { addCoins, buy, fixLeaders, maxCharges, purseOf, settle, withoutShop, type Bought } from "./economy";
+import { eventFor, isHeld, itemsFor, newItems, popped, stepOnTrap, useItem, type Items } from "./items";
 import { fuseOut, houseOut, lampsView, lightBack, lightOut, newLamps, type Lamps } from "./lamps";
 
 /** What the server knows of a jump or a fall. */
@@ -83,6 +85,8 @@ export interface Player {
   /** Disguise charges left, and when the next one arrives (null at the cap). */
   charges: number;
   nextChargeAt: number | null;
+  /** In a mousetrap until then, ms. */
+  heldUntil?: number | null;
   /** No other change of shape is accepted before this. */
   changeUntil: number;
   /** The map this connection last said it has loaded. */
@@ -139,6 +143,8 @@ export interface RoomState {
   lamps?: Lamps | null;
   /** A start that waits until everybody has loaded the next map; `deadline` is when it stops waiting. */
   starting?: boolean;
+  /** The traps and poppers of this round; null without coins and between rounds. */
+  items?: Items | null;
   /** Who pays the leader's price in the shop. */
   leaders?: string[];
   /** When the last round ended, ms, and who keeps the next one waiting with the shop open. */
@@ -194,11 +200,14 @@ function propState(m: PropState): PropState {
 
 /** Ends a disguise and its charges with the player's part in the round. */
 function dropMask(p: Player): void {
+  p.heldUntil = null;
   p.mask = null;
   p.charges = 0;
   p.nextChargeAt = null;
   p.changeUntil = 0;
 }
+
+const NO_ITEMS = JSON.stringify({ traps: [], poppers: [], held: [] });
 
 /** How much an object that turns where it stands may touch what is beside it, m. */
 const TURN_SLACK = 0.005;
@@ -261,9 +270,11 @@ export class RoomEngine {
   /** The mice the cat saw a moment ago, and the pieces of cheese it was not told of. */
   private inLantern = new Set<string>();
   private cheeseHidden = "";
-  private readonly economy: boolean;
+  readonly economy: boolean;
   /** The purse each connection was last sent. */
   private pursesSent = new Map<string, string>();
+  /** The traps and poppers each connection was last told of. */
+  private itemsSent = new Map<string, string>();
   /** The map of this round, or of the last one between rounds. */
   map: MapDef;
 
@@ -715,6 +726,9 @@ export class RoomEngine {
         return this.buy(p, msg.item);
       case "shop":
         return this.setShopping(p, msg.open, now);
+      case "use":
+        this.use(p, msg.item, msg.yaw, msg.pitch, now);
+        return;
       case "start":
         if (!host || this.inRound() || this.state.starting) return;
         if (!this.start(now)) refuse("not_allowed");
@@ -782,6 +796,16 @@ export class RoomEngine {
       p.yaw = yaw;
       if (pos.some((v, i) => Math.abs(v - p.pos[i]!) > 1e-3)) correct();
       return;
+    }
+    if (isHeld(p, now)) {
+      if (Math.hypot(...pos.map((v, i) => v - p.pos[i]!)) > 0.05) correct();
+      else p.yaw = yaw;
+      return;
+    }
+    if (p.heldUntil) {
+      // Held time earns no way afterwards.
+      p.lastMoveAt = Math.max(p.lastMoveAt, p.heldUntil);
+      p.heldUntil = null;
     }
     const elapsed = Math.max(0, now - p.lastMoveAt) / 1000;
     const b = this.map.bounds;
@@ -856,7 +880,8 @@ export class RoomEngine {
     p.yaw = yaw;
     p.air = air;
     p.lastMoveAt = now;
-    if (p.take && !stillAt(p.take.from, pos)) this.cancelTake(p);
+    this.checkTraps(p, from, now);
+    if (p.take && !stillAt(p.take.from, p.pos)) this.cancelTake(p);
     this.deliverAt(p, now);
   }
 
@@ -979,7 +1004,7 @@ export class RoomEngine {
     // Asking to return after the time ran out just gets the state again.
     if (!on && !p.mask) return this.sendMask(p);
     if (on && this.carriedBy(p)) return refuse("carrying");
-    if (now < p.changeUntil || (on && p.mask)) return refuse("busy");
+    if (now < p.changeUntil || (on && (p.mask || isHeld(p, now)))) return refuse("busy");
     if (!on) return this.unmask(p, now);
     const slot = this.maskFor(p);
     if (typeof slot !== "string") return refuse(slot.error);
@@ -1159,7 +1184,7 @@ export class RoomEngine {
   }
 
   /** Whether the dark hides a mouse from the cat. One it sees already stays in sight a little farther. */
-  private hiddenFromCat(cat: Player, h: Player): boolean {
+  hiddenFromCat(cat: Player, h: Player): boolean {
     return this.tooDark(cat, h.pos, LIGHTS.lantern + (this.inLantern.has(h.id) ? LIGHTS.lanternEdge : 0));
   }
 
@@ -1208,6 +1233,50 @@ export class RoomEngine {
     if (!this.state.lamps) return;
     this.dirty = true;
     this.out.push({ to: "all", msg: { t: "lights", lights: lampsView(this.state.lamps, this.map), ...(event ? { event } : {}) } });
+  }
+
+  // ---- The cat's items (spec room-economy) ------------------------------------------------------
+
+  use(p: Player, item: UsableItem, yaw: number, pitch: number, now: number): ItemError | null {
+    const done = useItem(this, p, item, yaw, pitch, now);
+    if (typeof done === "string") {
+      this.toPlayer(p, { t: "items", items: itemsFor(this, p, now), error: done });
+      return done;
+    }
+    this.dirty = true;
+    this.sendPurses();
+    this.sendItems(now, done);
+    return null;
+  }
+
+  private checkTraps(p: Player, from: Vec3, now: number): void {
+    const event = stepOnTrap(this, p, from, now);
+    if (!event) return;
+    p.air = false;
+    p.groundY = p.pos[1];
+    p.groundAt = now;
+    p.landedByServer = true;
+    p.flight = null;
+    p.budget = 0;
+    if (p.mask) this.unmask(p, now);
+    this.dirty = true;
+    this.toPlayer(p, { t: "correct", pos: p.pos });
+    this.sendItems(now, event);
+  }
+
+  /** Tells every player what they may know of the items, if that changed or something happened. */
+  sendItems(now: number, event?: ItemEvent): void {
+    if (!this.economy) return;
+    const told = new Map<string, string>();
+    for (const p of this.players) {
+      if (p.bot || !p.conn) continue;
+      const items = itemsFor(this, p, now);
+      const json = JSON.stringify(items);
+      told.set(p.conn, json);
+      const heard = event ? eventFor(this, p, event) : null;
+      if (heard || (this.itemsSent.get(p.conn) ?? NO_ITEMS) !== json) this.toPlayer(p, { t: "items", items, ...(heard ? { event: heard } : {}) });
+    }
+    this.itemsSent = told;
   }
 
   /** Whether a swing from `cat` reaches a mouse, by the body it has now: the object's or its own. */
@@ -1393,6 +1462,7 @@ export class RoomEngine {
       if (p.role === "hider") p.charges = maxCharges(p);
     }
     s.cheese = [];
+    s.items = this.economy ? newItems() : null;
     s.recoveries = 0;
     s.hidersAtStart = participants.length - 1;
     this.dirty = true;
@@ -1470,6 +1540,7 @@ export class RoomEngine {
     s.endedAt = now;
     s.shopping = null;
     s.cheese = [];
+    s.items = null;
     s.lamps = null;
     for (const p of this.players) {
       p.swing = null;
@@ -1556,6 +1627,7 @@ export class RoomEngine {
     this.settleAirborne(now);
     this.applyDue(now);
     this.updateLantern();
+    this.sendItems(now);
   }
 
   private applyDue(now: number): void {
@@ -1592,6 +1664,7 @@ export class RoomEngine {
       }
       const fuseEnd = s.lamps?.fuse?.until ?? null;
       if (fuseEnd !== null && fuseEnd <= now) due.push({ at: fuseEnd, rank: 1.5, order: 1, run: () => this.returnHouse(fuseEnd) });
+      for (const x of s.items?.poppers ?? []) if (x.popAt <= now) due.push({ at: x.popAt, rank: 1.7, order: 0, run: () => ((this.dirty = true), this.sendItems(x.popAt, popped(this, x, x.popAt))) });
       for (const c of s.cheese) if (c.returnAt !== null && c.returnAt <= now) due.push({ at: c.returnAt, rank: 1.5, order: 0, run: () => this.goHome(c) });
       if (s.deadline !== null && s.deadline <= now) {
         const at = s.deadline;
@@ -1742,6 +1815,7 @@ export class RoomEngine {
     // Rooms saved before the shop.
     if (s.phase === "results") s.endedAt ??= (s.deadline ?? now) - ROUND.resultsWithBotsMs;
     if (!e.economy) withoutShop(e);
+    else if (e.inRound()) s.items ??= newItems();
     // A round whose positions are missing or stale ends cold before any deadline can score it.
     // So does one on a map this version of the game no longer has.
     const cold = e.inRound() && ((lastMap !== undefined && lastMap !== s.map) || !(typeof s.checkpointAt === "number" && now - s.checkpointAt <= ROUND.checkpointMaxAgeMs));
