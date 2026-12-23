@@ -9,6 +9,7 @@ import { createPropModels, type PropModels } from "./disguise";
 import { createItemModels, type ItemModels } from "./item-models";
 import type { RoomFiles } from "./downloads";
 import { createDust } from "./dust";
+import { createEchoView, type EchoView } from "./echo";
 import { createEveningView, type EveningView } from "./evening";
 import { lampMesh } from "./lamp-mesh";
 import { createLighting, readEnvironment, type Lighting } from "./lights";
@@ -37,6 +38,8 @@ export interface World {
   evening: EveningView;
   /** What ghosts have pranked. */
   pranks: PrankView;
+  /** The cat's echo. */
+  echo: EchoView;
   /** Gets the next map ready out of sight, in the light of its round; resolves when it can be shown as it should look. */
   load(map: MapDef, light?: Light): Promise<void>;
   /** Draws another map from now on, also one that is not all loaded yet. */
@@ -80,6 +83,7 @@ export async function createWorld(stage: Stage, map: MapDef, quality: Quality, f
   const items = createItemModels(stage.scene, manifest, shared, motion);
   const switches = createSwitches(stage.scene, manifest, shared, motion);
   const pranks = createPrankView(() => shown, (slot, t) => view.pose(slot, t), (rooms) => void (down = rooms));
+  const echo = createEchoView(stage.scene, (wave) => lamps.setWave(wave));
   const evening = createEveningView((next) => void (dark = next), switches);
   // After the frame's camera is placed and before anything is drawn.
   const looking = stage.scene.onBeforeActiveMeshesEvaluationObservable.add(() => {
@@ -120,6 +124,7 @@ export async function createWorld(stage: Stage, map: MapDef, quality: Quality, f
     show(m, light = "day") {
       if (m === shown && (light === "evening") === late) return;
       pranks.clear();
+      echo.clear();
       shown = m;
       late = light === "evening";
       dark = ALL_LIT;
@@ -151,6 +156,7 @@ export async function createWorld(stage: Stage, map: MapDef, quality: Quality, f
     items,
     evening,
     pranks,
+    echo,
     setQuality(q, scale) {
       stage.setQuality(q, scale);
       lighting.setQuality(q);
@@ -165,6 +171,7 @@ export async function createWorld(stage: Stage, map: MapDef, quality: Quality, f
     dispose() {
       disposed = true;
       stage.scene.onBeforeActiveMeshesEvaluationObservable.remove(looking);
+      echo.dispose();
       evening.dispose();
       items.dispose();
       props.dispose();

@@ -1,5 +1,5 @@
 // Marks over the scene: for the cheese heist where the pieces lie and, for a carrier, where the mouse
-// holes are; for the cat a mouse in one of its traps. They show through walls, with the distance; a hole out of view waits at the edge of the
+// holes are; for the cat a mouse in one of its traps and, at the edge, what its echo found. They show through walls, with the distance; a hole out of view waits at the edge of the
 // screen on its side.
 import type { Camera } from "@babylonjs/core/Cameras/camera";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
@@ -9,12 +9,14 @@ import { icon } from "../icons";
 
 export interface Mark {
   id: string;
-  kind: "cheese" | "hole" | "trap";
+  kind: "cheese" | "hole" | "trap" | "echo";
   at: Vec3;
   /** From the player, m. */
   distance: number;
   /** Stays on screen when its place is out of view. */
   keep: boolean;
+  /** Only while its place is out of view: there it is drawn itself. */
+  edge?: true;
 }
 
 /** Free of the timer, the pips and the controls: how far from the centre a kept mark goes (of half the screen). */
@@ -65,8 +67,9 @@ export class Marks {
       }
       const v = Vector3.TransformCoordinates(new Vector3(m.at[0], m.at[1], m.at[2]), view);
       const p = placeOnScreen([v.x, v.y, v.z], tan, width / Math.max(1, height), m.keep);
-      e.el.hidden = !p;
-      if (!p) continue;
+      const seen = m.edge && placeOnScreen([v.x, v.y, v.z], tan, width / Math.max(1, height), false);
+      e.el.hidden = !p || !!seen;
+      if (!p || seen) continue;
       const shown = String(Math.max(1, Math.round(m.distance)));
       if (shown !== e.shown) e.text.textContent = e.shown = shown;
       e.el.style.transform = `translate(${(((p.x + 1) / 2) * width).toFixed(1)}px, ${(((1 - p.y) / 2) * height).toFixed(1)}px) translate(-50%, -50%)`;

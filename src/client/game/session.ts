@@ -11,6 +11,7 @@ import type { Light, LightsEvent, LightsView } from "../../shared/lights";
 import { lineOfSight } from "../../shared/los";
 import { MAPS } from "../../shared/maps/active";
 import { bodyBlocked, ghostStart } from "../../shared/physics";
+import { echoOn } from "../../shared/echo-switch";
 import { pranksOn } from "../../shared/pranks-switch";
 import type { PrankedObject } from "../../shared/pranks";
 import type { BuyError, Purse } from "../../shared/economy";
@@ -33,7 +34,7 @@ import type { Cue, CueAt } from "../ui/feedback";
 import { Hud } from "../ui/hud/hud";
 import { Marks, type Mark } from "../ui/hud/marks";
 import { Moments } from "../ui/hud/moments";
-import { hudView, maskGauge, prankGauge, type HandsHud, type MaskHud } from "../ui/hud/view";
+import { echoGauge, hudView, maskGauge, prankGauge, type HandsHud, type MaskHud } from "../ui/hud/view";
 import { t, tNotice } from "../ui/i18n";
 import { displayName, renderConn } from "../ui/panels";
 import { RoomTone, type Speaker } from "../ui/room-tone";
@@ -49,6 +50,7 @@ import { levelsAt } from "./background";
 import { CATCH_MOMENT, CATCH_MOMENT_MS, replayView, shotAt, ShotRecorder, type Shot } from "./catch-moment";
 import type { CheesePiece } from "../scene/cheese";
 import { CheeseHands } from "./cheese";
+import { EchoSide } from "./echo";
 import { INTERP_DELAY_MS, swingDue, Track } from "./interp";
 import { LampHands } from "./lamps";
 import { PrankHands } from "./pranks";
@@ -151,6 +153,7 @@ export class GameSession {
   private readonly hands: CheeseHands;
   private readonly lamps: LampHands;
   private readonly pranks: PrankHands;
+  private readonly echo: EchoSide;
   /** When my last prank worked, for the ghost's nod. */
   private prankedAt = -Infinity;
   /** The line about the cords was said in this evening round. */
@@ -251,6 +254,7 @@ export class GameSession {
     this.hands = new CheeseHands(() => ctx.world.map.boxes, (m) => this.send(m));
     this.lamps = new LampHands(() => ctx.world.map, (m) => this.send(m));
     this.pranks = new PrankHands(() => ctx.world.map, (m) => this.send(m));
+    this.echo = new EchoSide((m) => this.send(m));
     this.marks = new Marks(this.labels);
     ctx.root.append(this.screen, this.labels, this.hud.el, this.moments.el, this.hidingBlock, this.hidingShop, this.conn, this.pauseRoot);
     this.socket = new RoomSocket(code, join, (m) => this.onMessage(m), (s) => this.onConn(s));
@@ -417,6 +421,20 @@ export class GameSession {
         return;
       case "prank":
         if (this.pranks.answer(m, this.clock.now())) this.prankedAt = performance.now();
+        return;
+      case "echo":
+        if (!this.me || !this.inRound()) return;
+        this.echo.news(m);
+        if (m.wave) {
+          this.ctx.world.echo.call(m.wave);
+          this.sounds.at("echo", m.wave.pos);
+        }
+        return;
+      case "echoed":
+        if (!this.inRound() || this.myRole() !== "seeker") return;
+        this.echo.show(m);
+        this.ctx.world.echo.show(m);
+        for (const pos of [...m.mice.map((x) => x.pos), ...m.spots]) this.sounds.at("echoFound", pos);
         return;
       case "purse":
         this.purse = m.purse;
@@ -948,6 +966,8 @@ export class GameSession {
     this.hands.reset();
     this.lamps.reset();
     this.pranks.reset();
+    this.echo.reset();
+    this.ctx.world.echo.clear();
     this.prankedAt = -Infinity;
     this.ctx.world.pranks.clear();
     this.ctx.world.evening.round(null, "day");
@@ -1066,6 +1086,11 @@ export class GameSession {
           this.send({ t: "use", item, yaw: local.yaw, pitch: -local.pitch });
         }
       }
+      if (input.echo && role === "seeker" && room.phase === "seeking" && echoOn())
+        this.echo.press(now, () => {
+          this.forceUpload = true;
+          this.upload(local, now);
+        });
       this.hands.update({ held: input.take, able: role === "hider" && room.phase === "seeking" && !this.mask?.prop && !this.maskAsked, pos, onGround: local.body.onGround, speed: local.speed, now }, this.me, () => {
         // The server judges by where it last saw me.
         this.forceUpload = true;
@@ -1156,6 +1181,7 @@ export class GameSession {
     }
     const cheese = this.drawCheese(shown);
     this.ctx.world.pranks.frame(now, reducedMotion());
+    this.drawEcho(now);
     this.drawItems(shown, now);
     if (room.light === "evening") this.ctx.world.evening.frame({ serverNow: now, role: this.myRole(), eye: [eye.x, eye.y, eye.z], cat: this.catPose(shown, now) });
     if (local && this.poseKnown && this.myRole() === "hider" && room.phase === "seeking") this.shoot(local, shown, now, cheese);
@@ -1194,6 +1220,11 @@ export class GameSession {
     this.ctx.touchControls?.setCheese(hands?.carrying ?? false, hands?.progress ?? 0, !!hands && (hands.carrying || hands.near), lamp);
     const prank = role === "ghost" && pranksOn() ? this.pranks.hud(now) : null;
     if (prank) this.ctx.touchControls?.setPrank(prankGauge(prank));
+    const echo = role === "seeker" && echoOn() ? this.echo.hud(now) : null;
+    if (echo) {
+      const g = echoGauge(echo);
+      this.ctx.touchControls?.setEcho(g.ring, g.left);
+    }
     const kinds = role === "seeker" ? this.items.kinds : [];
     const inHand = this.items.selected;
     this.ctx.touchControls?.setItem(role === "seeker" && inHand ? { icon: ITEM_ICON[inHand], label: `item.${inHand}`, left: this.items.have[inHand]!, more: kinds.length > 1 } : null);
@@ -1217,6 +1248,7 @@ export class GameSession {
         hands,
         lamp,
         prank,
+        echo,
         items: kinds.map((kind) => ({ kind, left: this.items.have[kind]!, selected: kind === inHand })),
         heldMs: heldUntil && heldUntil - now,
         coins: this.purse?.coins ?? null,
@@ -1295,7 +1327,7 @@ export class GameSession {
     this.ctx.world.cheese.update(items, performance.now());
     const { engine, camera } = this.ctx.stage;
     const scale = engine.getHardwareScalingLevel();
-    this.marks.update(this.myRole() === "seeker" ? this.trapMarks(shown, this.clock.now()) : this.cheeseMarks(), camera, engine.getRenderWidth() * scale, engine.getRenderHeight() * scale);
+    this.marks.update(this.myRole() === "seeker" ? [...this.trapMarks(shown, this.clock.now()), ...this.echoMarks(this.clock.now())] : this.cheeseMarks(), camera, engine.getRenderWidth() * scale, engine.getRenderHeight() * scale);
     return items;
   }
 
@@ -1323,6 +1355,28 @@ export class GameSession {
       return pose ? [{ id, pos: pose.pos, yaw: pose.yaw }] : [];
     });
     this.ctx.world.items.reveal(mice, seen?.left ?? 0, ECONOMY.revealMs);
+  }
+
+  /** The wave of the echo, and what it means to me: a mouse feels it go over, the cat hears when it found nobody. */
+  private drawEcho(now: number): void {
+    this.ctx.world.echo.frame(now, reducedMotion());
+    const local = this.local;
+    if (!local || !this.poseKnown) return;
+    if (local.role === "cat") {
+      if (this.echo.foundNobody(now)) this.say(t("notice.echoNone"));
+      return;
+    }
+    const at = local.body.pos;
+    if (this.myRole() !== "hider" || !this.echo.passes([at[0], at[1], at[2]], now)) return;
+    this.sounds.at("echoPass", at);
+    this.say(t(this.mask?.prop ? "notice.echoBlurred" : "notice.echoSeen"));
+  }
+
+  /** What the echo shows the cat out of its view waits at the edge of the screen. */
+  private echoMarks(now: number): Mark[] {
+    const at = this.local?.body.pos;
+    if (!at) return [];
+    return this.echo.shown(now).map(({ id, pos }) => ({ id, kind: "echo", at: pos, distance: Math.hypot(pos[0] - at[0], pos[1] - at[1], pos[2] - at[2]), keep: true, edge: true }));
   }
 
   /** Over every mouse in a trap that the cat may know of. */

@@ -126,7 +126,7 @@ describe("a bot cat with items", () => {
     brain["watchItems"](percept(1000, body, 0, none), { ...none, shown: [near.pos, far.pos] }, body.pos, 285);
     const first = brain["knock"]!.pos;
     const other = first === near.pos ? far : near;
-    const picks = (now: number) => new Set(Array.from({ length: 30 }, () => (brain["tips"] = brain["tips"].length ? brain["tips"] : [{ pos: other.pos, from: 1285, until: 16_000 }], brain["pickSpot"](body.pos, now)!.id)));
+    const picks = (now: number) => new Set(Array.from({ length: 30 }, () => (brain["tips"] = brain["tips"].length ? brain["tips"] : [{ pos: other.pos, from: 1285, until: 16_000, within: 0.7 }], brain["pickSpot"](body.pos, now)!.id)));
     expect(brain["knock"]!.from).toBe(1285);
     expect(brain["tips"]).toMatchObject([{ pos: other.pos, from: 1285 }]);
     expect(picks(1050).size).toBeGreaterThan(1);

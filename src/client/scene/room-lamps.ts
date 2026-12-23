@@ -1,10 +1,12 @@
 // Which lamps are on now (OpenSpec lights-out). The shader reads it from one small picture, so switching a room off
-// changes no material and costs nothing per draw: for each room its level and colours, then the player's sight and the lantern.
+// changes no material and costs nothing per draw: for each room its level and colours, then the player's sight and the lantern, and by day too the wave of the cat's echo.
 import { Constants } from "@babylonjs/core/Engines/constants";
 import { RawTexture } from "@babylonjs/core/Materials/Textures/rawTexture";
 import type { Scene } from "@babylonjs/core/scene";
+import { ECHO } from "../../shared/constants";
 import type { Vec3 } from "../../shared/geom";
 import type { MapDef, RoomId } from "../../shared/maps/types";
+import type { WaveLight } from "./echo";
 import { EVENING_SOFT } from "./lamps";
 
 /** What the picture shows of the lights. */
@@ -50,6 +52,8 @@ export interface RoomLamps {
   setMap(map: MapDef): void;
   /** Once per frame. `down`: how bright the lamps of a room are that a ghost has pranked, 0 to 1. */
   update(dark: Darkness, dt: number, down?: ReadonlyMap<RoomId, number>): void;
+  /** The wave of the cat's echo, by day too; null for none. */
+  setWave(wave: WaveLight | null): void;
   /** The grid of the map has come: it wants the light of the next rooms. */
   refresh(): void;
   dispose(): void;
@@ -132,6 +136,12 @@ export function createRoomLamps(scene: Scene, first: MapDef, send: (colors: read
       if (key === sent) return;
       sent = key;
       send(rooms.map((r, i) => EVENING_SOFT[r.id].map((c) => c * on[i]!)), rooms.map((_, i) => (i === at ? into : 0) + (i === from ? 1 - into : 0)));
+    },
+    setWave(wave) {
+      const row = (WIDTH * 2 + 4) * 4;
+      if (wave) data.set([...wave.pos, wave.front, ECHO.radius, wave.strength, wave.calm ? 1 : 0, 0], row);
+      else data.fill(0, row, row + 8);
+      texture.update(data);
     },
     dispose: () => texture.dispose(),
   };

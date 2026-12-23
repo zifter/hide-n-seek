@@ -1,7 +1,7 @@
 // Bot brains (spec bot-players, rebuild-on-babylon D8). They decide from the anonymous percept only:
 // this module must not import the room engine, the room or the perception code (a test checks).
 // Movement follows the map's waypoint links with the same steering the map test walks.
-import { BODY, BOT_ITEMS, BOT_LEVEL, BOT_TUNING, BOT_VIEW_HALF_DEG, BOT_VIEW_HALF_V_DEG, ECONOMY, LIGHTS, MOVE, NET } from "../../shared/constants";
+import { BODY, BOT_ECHO, BOT_ITEMS, BOT_LEVEL, BOT_TUNING, BOT_VIEW_HALF_DEG, BOT_VIEW_HALF_V_DEG, ECHO, ECONOMY, LIGHTS, MOVE, NET } from "../../shared/constants";
 import { reachable } from "../../shared/cheese";
 import { yawTo, type Box, type Vec3 } from "../../shared/geom";
 import type { BodyTag, HidingSpot, LightSwitch, MapDef } from "../../shared/maps/types";
@@ -12,7 +12,7 @@ import { arrived, clearWalk, findPath, linksFor, nearestWaypoint, reachableWaypo
 import { swingCatches, swingCatchesBox } from "../../shared/net-check";
 import type { Body } from "../../shared/physics";
 import { busyPlaces } from "./busy";
-import type { BotLevel, CheesePercept, Intent, ItemsPercept, Percept } from "./types";
+import type { BotLevel, CheesePercept, EchoPercept, Intent, ItemsPercept, Percept } from "./types";
 
 /** A small seeded random source (bots draw only from seeds of the room, round and bot). */
 export function rng(seed: number): () => number {
@@ -287,7 +287,13 @@ export class SeekerBrain implements Brain {
   private lamp: { cord: LightSwitch; path: PathFollower } | null = null;
   private darkKnown = new Map<string, { from: number; inside: boolean }>();
   /** Where a popper showed mice, besides the nearest one: it looks there next. */
-  private tips: { pos: Vec3; from: number; until: number }[] = [];
+  private tips: { pos: Vec3; from: number; until: number; within: number }[] = [];
+  /** Its echo: when it will call without a better reason, and what the last wave has shown so far. */
+  private callAt: number | null = null;
+  private echoed: { settleAt: number; found: { pos: Vec3; within: number }[] } | null = null;
+  private echoedUpTo = -Infinity;
+  /** The blurred spots it may swing into, and the places in them it has thought about. */
+  private blurs: { pos: Vec3; from: number; until: number; thought: Vec3[] }[] = [];
   /** The mouse in a trap it has been told of. */
   private heldAt: Vec3 | null = null;
   /** When a popper last showed it something. */
@@ -336,6 +342,7 @@ export class SeekerBrain implements Brain {
     // A mouse hopping on is one noise: the cat does not start over for every hop.
     if (knock && !(this.knock && p.now < this.knock.from + KNOCK_MS && flat(this.knock.pos, knock.pos) < BOT_TUNING.heardWithin)) this.knock = { pos: knock.pos, from: p.now + lvl.reactionMs, went: false };
     if (p.items) this.watchItems(p, p.items, body.pos, lvl.reactionMs);
+    if (p.echo) this.watchEcho(p, p.echo, body.pos);
     const suspect = this.watchObjects(p, body.pos);
     if (this.swung) {
       const t = p.now - this.swung.at;
@@ -366,7 +373,9 @@ export class SeekerBrain implements Brain {
       this.haunted(p, p.dim.pos);
     }
     this.watchCheese(p, body.pos);
+    const lost = this.lastSeen !== null;
     const next = this.switchOn(p, body, work) ?? this.search(p, body, work);
+    if (p.echo?.ready && this.callsNow(p, body.pos, lost)) return { ...next, echo: true };
     const use = p.items && this.trapHere(p.items, body, work);
     return use ? { ...next, use } : next;
   }
@@ -379,11 +388,41 @@ export class SeekerBrain implements Brain {
       this.shownAt = now;
       const [first, ...rest] = [...items.shown].sort((a, b) => apart(a, from) - apart(b, from));
       this.knock = { pos: first!, from: now + reactionMs, went: false };
-      this.tips = rest.map((pos) => ({ pos, from: now + reactionMs, until: now + BOT_ITEMS.tipMs }));
+      this.tips = rest.map((pos) => ({ pos, from: now + reactionMs, until: now + BOT_ITEMS.tipMs, within: BOT_TUNING.heardWithin }));
     }
     const held = [...items.held].sort((a, b) => apart(a, from) - apart(b, from))[0];
     if (held && !(this.heldAt && flat(this.heldAt, held) < BOT_TUNING.heardWithin)) this.knock = { pos: held, from: now + reactionMs, went: false };
     this.heldAt = held ?? null;
+  }
+
+  /** What its echo shows: it waits until the wave is over, then goes to the nearest and remembers some of the others. */
+  private watchEcho(p: Percept, echo: EchoPercept, from: Vec3): void {
+    const { now } = p;
+    this.blurs = this.blurs.filter((b) => b.until > now);
+    for (const f of echo.found) {
+      if (f.at <= this.echoedUpTo) continue;
+      this.echoedUpTo = f.at;
+      this.echoed ??= { settleAt: now + ECHO.waveMs, found: [] };
+      this.echoed.found.push(...f.mice.map((pos) => ({ pos, within: BOT_TUNING.heardWithin })), ...f.spots.map((pos) => ({ pos, within: ECHO.blur })));
+    }
+    if (!this.echoed || now < this.echoed.settleAt) return;
+    const [first, ...rest] = this.echoed.found.sort((a, b) => apart(a.pos, from) - apart(b.pos, from));
+    this.echoed = null;
+    const until = now + BOT_ITEMS.tipMs;
+    const known = [first!, ...rest.slice(0, BOT_ECHO[p.difficulty].tips)];
+    this.knock = { pos: first!.pos, from: now, went: false };
+    this.tips = known.slice(1).map((x) => ({ ...x, from: now, until }));
+    this.blurs = known.filter((x) => x.within === ECHO.blur).map((x) => ({ pos: x.pos, from: now, until, thought: [] }));
+  }
+
+  /** Whether to call the echo now, while it searches: after a wait of its own, or where it is worth it. */
+  private callsNow(p: Percept, from: Vec3, lost: boolean): boolean {
+    const { waitMs, spots, lost: atOnce } = BOT_ECHO[p.difficulty];
+    this.callAt ??= p.now + waitMs[0] + this.random() * (waitMs[1] - waitMs[0]);
+    const near = () => this.map.hidingSpots.filter((s) => !this.checked.includes(s.id) && Math.hypot(...s.pos.map((v, i) => v - from[i]!)) <= ECHO.radius).length;
+    if (!(lost && atOnce) && (p.now < this.callAt || near() < spots * this.map.hidingSpots.length)) return false;
+    this.callAt = null;
+    return true;
   }
 
   /** On its way over a place where mice pass, a little before it: a trap goes right there. */
@@ -638,6 +677,12 @@ export class SeekerBrain implements Brain {
       if (p.now < w.clearUntil && (!moved || w.barred)) continue;
       if (moved) w.suspect = true;
       if (heard && flat(o.pos, heard) < BOT_TUNING.heardWithin) w.suspect = true;
+      // Something in there is a mouse. It thinks about each object once, also when it comes into view again.
+      const blur = this.blurs.find((b) => flat(o.pos, b.pos) < ECHO.blur && Math.abs(o.pos[1] - b.pos[1]) < ECHO.blur && !b.thought.some((t) => apart(t, o.pos) < 0.1));
+      if (blur) {
+        blur.thought.push(o.pos);
+        if (this.random() < BOT_ECHO[p.difficulty].suspect) w.suspect = true;
+      }
       // Each wobble in view is one chance to notice, better from near.
       if (o.wobble !== null && o.wobble !== w.wobble) {
         w.wobble = o.wobble;
@@ -754,12 +799,12 @@ export class SeekerBrain implements Brain {
     const around = focused ? this.focus!.pos : from;
     const room = this.roomOf(around);
     // Nearest first, the same room before the others, with some randomness so two rounds differ.
-    const told = (s: HidingSpot) => this.tips.some((t) => now >= t.from && apart(t.pos, s.pos) < BOT_TUNING.heardWithin);
+    const told = (s: HidingSpot) => this.tips.some((t) => now >= t.from && apart(t.pos, s.pos) < t.within);
     const shown = this.tips.length ? this.map.hidingSpots.filter(told) : [];
     const scored = (shown.length ? shown : pool).map((s) => ({ s, d: (apart(s.pos, around) + (s.room === room ? 0 : 5)) * (0.6 + this.random() * 0.8) }));
     scored.sort((a, b) => a.d - b.d);
     const next = scored[0]?.s ?? null;
-    if (shown.length) this.tips = this.tips.filter((t) => apart(t.pos, next!.pos) >= BOT_TUNING.heardWithin);
+    if (shown.length) this.tips = this.tips.filter((t) => apart(t.pos, next!.pos) >= t.within);
     return next;
   }
 
@@ -836,7 +881,9 @@ export class MouseBrain implements Brain {
   private catRoom: string | null = null;
   /** The traps it has seen, also after it lost sight of them. */
   private traps = new Map<string, Vec3>();
-  /** Where it last saw the cat. */
+  /** The last wave of the echo it has made up its mind about. */
+  private waveAt = -Infinity;
+  /** Where it last saw or heard the cat. */
   private catAt: { pos: Vec3; at: number } | null = null;
 
   constructor(
@@ -869,6 +916,7 @@ export class MouseBrain implements Brain {
     if (p.items) this.watchTraps(p.items, body.pos);
     const scared = !!cat && !this.nearlyHome(p, body, cat.pos) && (this.threatened(p, body, cat.pos, cat.yaw) || this.caughtOut(p, body, cat.pos, cat.yaw));
     if (scared && p.now - this.fledAt > RETHINK_MS) this.flee(p, body, cat!.pos, work);
+    else if (p.echo?.wave) this.hearEcho(p, p.echo.wave, body, work);
     // It needs its paws to run.
     if (p.cheese?.carrying && this.fleeing) return { ...STILL, yaw, drop: true };
     // Out of the disguise first: an object is too slow to run.
@@ -908,6 +956,19 @@ export class MouseBrain implements Brain {
     const input = this.path.next(body, p.now);
     const moving = Math.hypot(input.vx, input.vz) > 0.1;
     return { ...input, yaw: moving ? Math.atan2(input.vx, input.vz) : yaw, swing: false };
+  }
+
+  /**
+   * The echo tells where the cat is. If the wave went over the mouse, the cat knows its place: it may run for another one,
+   * after the time it takes to think. In disguise it mostly trusts it, because the cat has only seen a blurred spot.
+   */
+  private hearEcho(p: Percept, w: NonNullable<EchoPercept["wave"]>, body: Body, work: Work): void {
+    if (w.at === this.waveAt || p.now < w.at + ECHO.waveMs + levelOf(p).reactionMs) return;
+    this.waveAt = w.at;
+    this.catAt = { pos: w.pos, at: w.at };
+    const { run, runMasked } = BOT_ECHO[p.difficulty];
+    if (!w.reached || this.fleeing || this.nearlyHome(p, body, w.pos) || this.random() >= (p.mask.on ? runMasked : run)) return;
+    this.flee(p, body, w.pos, work);
   }
 
   /** On its way with or for cheese it does not wait for the cat to come at it: looking its way is enough. */

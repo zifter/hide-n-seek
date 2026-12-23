@@ -7,12 +7,14 @@
 export type Cue =
   | "tap" | "toggle" | "tick" | "go" | "catch" | "caught" | "cheese" | "delivered" | "replay" | "applause" | "win" | "lose"
   // World sounds.
-  | "stepMouse" | "stepCat" | "jump" | "land" | "thud" | "swing" | "squeak" | "poof" | "mask" | "cord" | "fuse" | "snap" | "set" | "toss" | "pop";
+  | "stepMouse" | "stepCat" | "jump" | "land" | "thud" | "swing" | "squeak" | "poof" | "mask" | "cord" | "fuse" | "snap" | "set" | "toss" | "pop" | "echo" | "echoPass" | "echoFound";
 
 /** Vibration patterns in ms (D6). */
 export const HAPTICS: Partial<Record<Cue, number | number[]>> = {
   tap: 8,
   tick: 10,
+  echo: 25,
+  echoPass: [15, 30, 15],
   catch: 40,
   caught: [20, 40, 20],
   win: [30, 60, 30],
@@ -142,6 +144,25 @@ export const CUES: Record<Cue, Tone[]> = {
   mask: [
     { type: "sine", from: 260, to: 720, ms: 90, gain: 0.22, attack: 4 },
     { type: "noise", from: 0, to: 0, ms: 200, gain: 0.2, attack: 12, delay: 40, filter: { type: "lowpass", from: 2200, to: 500 } },
+  ],
+  // The cat's echo: a round call with a purr under it that swells away from the cat, and answers itself twice, softer.
+  echo: [
+    { type: "sine", from: 440, to: 587, ms: 300, gain: 0.34, attack: 30 },
+    { type: "triangle", from: 880, to: 1174, ms: 260, gain: 0.07, attack: 40 },
+    { type: "sine", from: 110, to: 73, ms: 520, gain: 0.3, attack: 25 },
+    { type: "noise", from: 0, to: 0, ms: 640, gain: 0.16, attack: 260, filter: { type: "bandpass", from: 350, to: 2100, q: 0.9 } },
+    { type: "sine", from: 587, to: 587, ms: 240, gain: 0.13, delay: 230, attack: 20 },
+    { type: "sine", from: 587, to: 587, ms: 230, gain: 0.05, delay: 430, attack: 20 },
+  ],
+  // The wave goes over a mouse: a breath from one side to the other.
+  echoPass: [
+    { type: "noise", from: 0, to: 0, ms: 360, gain: 0.3, attack: 120, filter: { type: "bandpass", from: 1900, to: 420, q: 1.1 } },
+    { type: "sine", from: 660, to: 330, ms: 300, gain: 0.09, attack: 60 },
+  ],
+  // Something answered.
+  echoFound: [
+    { type: "sine", from: 1174, to: 1174, ms: 120, gain: 0.16, attack: 6 },
+    { type: "sine", from: 1760, to: 1760, ms: 220, gain: 0.09, delay: 55, attack: 8 },
   ],
 };
 

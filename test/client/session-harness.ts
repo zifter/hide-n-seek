@@ -12,6 +12,7 @@ import { createCheeseModels } from "../../src/client/scene/cheese";
 import { createPropModels } from "../../src/client/scene/disguise";
 import { createItemModels } from "../../src/client/scene/item-models";
 import { createEveningView } from "../../src/client/scene/evening";
+import { createEchoView } from "../../src/client/scene/echo";
 import { createPrankView } from "../../src/client/scene/pranks";
 import { emptyInput } from "../../src/client/input/input";
 import type { RoomEngine } from "../../src/worker/engine";
@@ -58,7 +59,7 @@ export function startSession(over: Partial<SessionContext> = {}): Harness {
   const nothing: object = new Proxy({}, { get: () => () => undefined });
   const ctx: SessionContext = {
     stage: { scene, camera, engine: scene.getEngine() } as unknown as SessionContext["stage"],
-    world: { map: FLAT, lighting: nothing, props: createPropModels(scene, FLAT, { assets: {} }), cheese: createCheeseModels(scene, { assets: {} }), pranks: createPrankView(() => FLAT, () => undefined, () => undefined), items: createItemModels(scene, { assets: {} }), evening: createEveningView(() => {}, { preload: async () => {}, setMap() {}, pull() {}, setFuse() {}, look() {}, dispose() {} }) } as unknown as SessionContext["world"],
+    world: { map: FLAT, lighting: nothing, props: createPropModels(scene, FLAT, { assets: {} }), cheese: createCheeseModels(scene, { assets: {} }), pranks: createPrankView(() => FLAT, () => undefined, () => undefined), items: createItemModels(scene, { assets: {} }), echo: createEchoView(scene, () => undefined), evening: createEveningView(() => {}, { preload: async () => {}, setMap() {}, pull() {}, setFuse() {}, look() {}, dispose() {} }) } as unknown as SessionContext["world"],
     loadMap: () => Promise.resolve(true),
     showMap: () => true,
     root,

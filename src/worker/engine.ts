@@ -2,10 +2,11 @@
 // state and rules with explicit timestamps, no I/O. The Room Durable Object feeds it connections,
 // messages and the clock, and sends what it puts in the outbox. Bots are players without a
 // connection; their brains drive them through the same paths as humans (rebuild-on-babylon D8).
-import { BOTS, BODY, CHEESE, DISGUISE, ECONOMY, LIGHTS, MOVE, NET, PALETTE, PRANK, PROTOCOL_VERSION, ROOM, ROUND, SCORE, seekingMsFor, type ItemKind } from "../shared/constants";
+import { BOTS, BODY, CHEESE, DISGUISE, ECHO, ECONOMY, LIGHTS, MOVE, NET, PALETTE, PRANK, PROTOCOL_VERSION, ROOM, ROUND, SCORE, seekingMsFor, type ItemKind } from "../shared/constants";
 import { holeAt, isFree, piecesAt, reachable, stillAt, type CheeseView, type Piece, type Take } from "../shared/cheese";
 import { disguisedCollision, turningCollision, nearestSource, pickTail, propBox, propSources, turnFits, type PropBody, type PropState } from "../shared/disguise";
 import { wrapAngle, type Collision, type Vec3 } from "../shared/geom";
+import { echoOn } from "../shared/echo-switch";
 import type { HidingStory } from "../shared/hiding";
 import { HIDING_PLACES } from "../shared/hiding-switch";
 import { earnsParticipation, type BuyError } from "../shared/economy";
@@ -26,6 +27,7 @@ import { addCoins, buy, fixLeaders, maxCharges, purseOf, settle, withoutShop, ty
 import { botsBuy } from "./bots/shop";
 import { HidingRecord } from "./hiding";
 import { disarm, eventFor, isHeld, itemsFor, newItems, popped, stepOnTrap, useItem, type Items } from "./items";
+import { callEcho, newEcho, reach, type Echo } from "./echo";
 import { fuseOut, houseOut, lampsView, lightBack, lightOut, newLamps, type Lamps } from "./lamps";
 import { newPranks, prankKey, prankOne, roomRests, settlePranks, type Pranks } from "./pranks";
 
@@ -152,6 +154,8 @@ export interface RoomState {
   lamps?: Lamps | null;
   /** What ghosts have pranked this round; null between rounds and while pranks are switched off. */
   pranks?: Pranks | null;
+  /** The cat's echo this round; null between rounds and while it is switched off. */
+  echo?: Echo | null;
   /** A start that waits until everybody has loaded the next map; `deadline` is when it stops waiting. */
   starting?: boolean;
   /** The traps and poppers of this round; null without coins and between rounds. */
@@ -182,6 +186,8 @@ export interface EngineOptions {
   light?: (round: number) => Light;
   /** Ghost pranks, for tests and simulations. */
   pranks?: boolean;
+  /** The cat's echo, for tests and simulations. */
+  echo?: boolean;
   /** Coins and the shop, for tests and simulations (else src/shared/economy-switch.ts). */
   economy?: boolean;
   /** The hiding places after a round, for tests and simulations (else src/shared/hiding-switch.ts). */
@@ -195,6 +201,14 @@ export function hash(s: string): number {
   let h = 2166136261;
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
   return h >>> 0;
+}
+
+/** A number of 0..1 from a random string; every one takes a string of its own, so that none tells of another. */
+function fraction(s: string): number {
+  let h = hash(s);
+  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return ((h ^ (h >>> 16)) >>> 0) / 2 ** 32;
 }
 
 function shuffled<T>(arr: readonly T[], seed: number): T[] {
@@ -285,6 +299,7 @@ export class RoomEngine {
   private inLantern = new Set<string>();
   private cheeseHidden = "";
   private readonly pranks: boolean;
+  private readonly echo: boolean;
   readonly economy: boolean;
   readonly hiding: boolean;
   /** Who hides where in this round, and what is told of it on the results. Never stored. */
@@ -308,6 +323,7 @@ export class RoomEngine {
     this.loadWaitMs = opts.loadWaitMs ?? 0;
     this.light = opts.light ?? lightOf;
     this.pranks = opts.pranks ?? pranksOn();
+    this.echo = opts.echo ?? echoOn();
     this.economy = opts.economy ?? economyOn();
     this.hiding = opts.hiding ?? HIDING_PLACES;
     const known = state.map === undefined ? null : this.maps.byId(state.map);
@@ -637,6 +653,7 @@ export class RoomEngine {
     if (this.state.cheese.length) this.sendCheese([p]);
     if (this.state.lamps) this.toPlayer(p, { t: "lights", lights: lampsView(this.state.lamps, this.map) });
     this.sendPranks(p, now);
+    if (this.state.echo && p.role === "seeker") this.toPlayer(p, { t: "echo", readyAt: this.state.echo.readyAt });
     if (this.story) this.toPlayer(p, { t: "hiding", story: this.story });
   }
 
@@ -750,6 +767,9 @@ export class RoomEngine {
         return this.pull(p, msg.id, now);
       case "prank":
         this.prank(p, now);
+        return;
+      case "echo":
+        this.callEcho(p, now);
         return;
       case "buy":
         return this.buy(p, msg.item);
@@ -1391,6 +1411,35 @@ export class RoomEngine {
     if (p.role === "ghost" && (trap || (s.ready[p.id] ?? 0) > now)) this.toPlayer(p, { t: "prank", readyAt: s.ready[p.id]!, ...(trap ? { trap } : {}) });
   }
 
+  // ---- Echo (spec echolocation) ------------------------------------------------------------------
+
+  /** The cat calls its echo. Whether it did. */
+  callEcho(p: Player, now: number): boolean {
+    const echo = this.state.echo;
+    if (!echo || this.state.phase !== "seeking" || p.role !== "seeker") return false;
+    if (now < echo.readyAt) {
+      this.toPlayer(p, { t: "echo", readyAt: echo.readyAt });
+      return false;
+    }
+    const wave = callEcho(echo, p, now);
+    this.dirty = true;
+    const others = this.players.filter((x) => x !== p && !x.bot && x.conn).map((x) => x.conn!);
+    if (others.length) this.out.push({ to: others, msg: { t: "echo", wave } });
+    this.toPlayer(p, { t: "echo", wave, readyAt: echo.readyAt });
+    return true;
+  }
+
+  /** The wave spreads: the cat, and nobody else, is shown the mice it gets to. */
+  private updateEcho(now: number): void {
+    const echo = this.state.echo;
+    if (!echo || this.state.phase !== "seeking") return;
+    const found = reach(echo, this.hidersInPlay(), () => fraction(this.random()), now);
+    // Not saved for itself: after a restart in this second the cat may be shown the same again, which costs nobody anything.
+    if (!found) return;
+    const cat = this.seeker();
+    if (cat) this.toPlayer(cat, { t: "echoed", ...found });
+  }
+
   /** Whether a swing from `cat` reaches a mouse, by the body it has now: the object's or its own. */
   private reaches(cat: Player, h: Player): boolean {
     const object = h.mask ? propBox(this.map, { slot: h.mask.slot, pos: h.pos, turn: h.mask.turn }) : null;
@@ -1536,6 +1585,7 @@ export class RoomEngine {
     s.light = s.nextLight ?? "day";
     s.lamps = s.light === "evening" ? newLamps(this.map) : null;
     s.pranks = this.pranks ? newPranks() : null;
+    s.echo = this.echo ? newEcho(now + ROUND.hidingMs + ECHO.firstMs) : null;
     s.round++;
     s.phase = "hiding";
     s.deadline = now + ROUND.hidingMs;
@@ -1598,6 +1648,7 @@ export class RoomEngine {
     s.deadline = null;
     s.lamps = null;
     s.pranks = null;
+    s.echo = null;
     s.starting = false;
     s.shopping = null;
     s.results = null;
@@ -1665,6 +1716,7 @@ export class RoomEngine {
     s.items = null;
     s.lamps = null;
     s.pranks = null;
+    s.echo = null;
     for (const p of this.players) {
       p.swing = null;
       p.items = [];
@@ -1775,6 +1827,7 @@ export class RoomEngine {
     this.updateLantern();
     this.sendItems(now);
     this.updateCatPranks(now);
+    this.updateEcho(now);
   }
 
   private recordHiding(now: number): void {
@@ -1860,6 +1913,8 @@ export class RoomEngine {
       this.dirty = true;
       this.sendRoom(at);
       this.sendCheese();
+      const cat = this.seeker();
+      if (s.echo && cat) this.toPlayer(cat, { t: "echo", readyAt: s.echo.readyAt });
     } else if (s.phase === "seeking") {
       this.endRound("hiders", at);
     } else if (s.starting) {
@@ -1942,6 +1997,8 @@ export class RoomEngine {
     // Switched off since: nothing of them goes on.
     if (!e.pranks) s.pranks = null;
     else if (e.inRound()) s.pranks ??= newPranks();
+    if (!e.echo) s.echo = null;
+    else if (e.inRound()) s.echo ??= newEcho(0);
     for (const p of s.players) {
       p.swing = null;
       p.take = null;

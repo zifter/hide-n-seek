@@ -6,6 +6,7 @@ import { isFree } from "../../shared/cheese";
 import { BOT_ITEMS, BOT_LEVEL, BOT_SEARCHES_PER_TICK, BOT_TUNING, BODY, CHEESE, DISGUISE, ECONOMY, HOP_SOUND, MOVE } from "../../shared/constants";
 import { propBox, propSources, tailTip, wobbleAt } from "../../shared/disguise";
 import type { Vec3 } from "../../shared/geom";
+import { echoReaches, type EchoWave } from "../../shared/echo";
 import { lineOfSight } from "../../shared/los";
 import { roomAt } from "../../shared/lights";
 import { insideForGhost, step, stepGhost, type Body } from "../../shared/physics";
@@ -17,7 +18,7 @@ import { isHeld, itemsFor, left } from "../items";
 import { GhostBrain } from "./ghost";
 import { levelFor } from "./level";
 import { EYE, lookable, noticeTimes, objectOnScreen, pointOnScreen, pointsOnScreen, Sight, tailInView, type Seeable, type SeeableObject } from "./perceive";
-import type { CheesePercept, ItemsPercept } from "./types";
+import type { CheesePercept, EchoPercept, ItemsPercept } from "./types";
 
 interface BotState {
   brain: Brain;
@@ -41,6 +42,8 @@ export class BotDriver {
   private seenAt = new Map<string, { pos: Vec3; movedAt: number }>();
   /** Which disguised mice were in the air, to hear them take off and land. */
   private inAir = new Map<string, boolean>();
+  /** The last echo everybody heard. */
+  private wave: EchoWave | null = null;
   private wobbles = new Map<string, number>();
   /** The crumbs lying about, as the clients draw them, and where each carrier dropped its last one. */
   private crumbs: { pos: Vec3; at: number }[] = [];
@@ -138,7 +141,8 @@ export class BotDriver {
       const mask = { on: !!bot.mask, ready: bot.role === "hider" && !bot.mask && !carrying && bot.charges > 0 && now >= bot.changeUntil && typeof e.maskFor(bot) === "string" };
       const lights = s.lamps ? { ...lampsView(s.lamps, e.map), cord: e.pullableBy(bot, now)?.id ?? null } : undefined;
       const items = e.economy && s.phase === "seeking" ? this.itemsOf(e, bot, st, cover, lvl.reactionMs, now) : undefined;
-      const intent = st.brain.think({ taken, phase: s.phase, now, self: { pos: bot.pos, yaw: bot.yaw, onGround: st.body.onGround }, seen, objects: things, knocks, ...(dim ? { dim } : {}), mask, cheese, miceLeft, difficulty: s.settings.difficulty, level, ...(lights ? { lights } : {}), ...(items ? { items } : {}) }, st.body, this.work);
+      const echo = s.echo && s.phase === "seeking" ? this.echoOf(e, bot, now) : undefined;
+      const intent = st.brain.think({ taken, phase: s.phase, now, self: { pos: bot.pos, yaw: bot.yaw, onGround: st.body.onGround }, seen, objects: things, knocks, ...(dim ? { dim } : {}), mask, cheese, miceLeft, difficulty: s.settings.difficulty, level, ...(lights ? { lights } : {}), ...(items ? { items } : {}), ...(echo ? { echo } : {}) }, st.body, this.work);
       if (intent.mask !== undefined && intent.mask !== !!bot.mask) e.setMask(bot, intent.mask, now, intent.turn);
       // Holding the cheese control, or letting go of it.
       if (intent.take && !carrying) {
@@ -146,6 +150,7 @@ export class BotDriver {
       } else bot.take = null;
       if (intent.drop) e.drop(bot, now);
       if (intent.pull) e.pull(bot, intent.pull, now);
+      if (intent.echo) e.callEcho(bot, now);
       if (intent.use) e.use(bot, intent.use.item, intent.use.yaw, intent.use.pitch, now);
       // An object slides slowly, a mouse with cheese is slower, and neither jumps, for bots too
       // (an object could, but a bot does not: it would give it away).
@@ -223,6 +228,15 @@ export class BotDriver {
     return { have: {}, traps: seen.filter((t) => now - st.traps.get(t.id)! >= reactionMs), shown: [], held: [] };
   }
 
+  /** The echo as this bot's own screen has it: the cat what the server showed it, a mouse the wave. */
+  private echoOf(e: RoomEngine, bot: Player, now: number): EchoPercept {
+    const echo = e.state.echo!;
+    if (bot.role === "seeker") return { ready: now >= echo.readyAt, found: echo.found.map((f) => ({ at: f.at, mice: f.mice.map((m) => m.pos), spots: f.spots })), wave: null };
+    if (echo.wave && echo.wave.at !== this.wave?.at) this.wave = { at: echo.wave.at, pos: echo.wave.pos };
+    const over = this.wave && echoReaches(this.wave, bot.pos);
+    return { ready: false, found: [], wave: this.wave && { ...this.wave, reached: over !== null && now >= over } };
+  }
+
   /** The hiding spots where this mouse bot can see a person's mouse. */
   private takenSpots(e: RoomEngine, bot: Player): string[] {
     const eye: Vec3 = [bot.pos[0], bot.pos[1] + EYE.mouse, bot.pos[2]];
@@ -293,6 +307,7 @@ export class BotDriver {
     this.seenAt.clear();
     this.inAir.clear();
     this.wobbles.clear();
+    this.wave = null;
     this.crumbs = [];
     this.crumbAt.clear();
     let runner: string | null = null;

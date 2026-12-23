@@ -71,6 +71,32 @@ const EVENING = `
     if (lampsNow.y > 0.5) finalEmissive += step(0.6, surfaceAlbedo.r) * surfaceAlbedo * 1.5 * (lampsNow.y > 1.5 ? lantern.w : lampHere.x);
 `;
 
+/**
+ * The wave of the cat's echo (echo.ts), the same on everything it runs over: a mouse in disguise and a real object light up
+ * alike. A bright front, then rings in a wake that is darker and cooler than the warm rooms, and less of it all the farther
+ * it has come. With reduced motion only a tint.
+ */
+const ECHO_WAVE = `
+vec4 wave = texelFetch(lampState, ivec2(4, 2), 0);
+if (wave.w > 0.0) {
+  vec4 echo = texelFetch(lampState, ivec2(5, 2), 0);
+  float waveFar = distance(vPositionW, wave.xyz);
+  float behind = wave.w - waveFar;
+  float past = step(0.0, behind);
+  float front = smoothstep(-0.16, 0.0, behind) * exp(-3.6 * max(behind, 0.0)) * (0.35 + 0.65 * smoothstep(1.0, 4.0, waveFar));
+  float rings = past * exp(-0.5 * behind) * pow(0.5 + 0.5 * cos(behind * 7.0), 5.0);
+  float wake = past * exp(-0.4 * behind);
+  float fade = echo.y * step(waveFar, echo.x) * (1.0 - smoothstep(0.6, 1.0, waveFar / echo.x));
+  if (echo.z > 0.5) {
+    finalColor.rgb = mix(finalColor.rgb, finalColor.rgb * vec3(0.62, 0.95, 0.93) + vec3(0.0, 0.05, 0.05), 0.8 * fade);
+  } else {
+    finalColor.rgb = mix(finalColor.rgb, finalColor.rgb * vec3(0.30, 0.62, 0.66), wake * fade);
+    finalColor.rgb = mix(finalColor.rgb, vec3(0.22, 0.86, 0.78), rings * 0.6 * fade);
+    finalColor.rgb = mix(finalColor.rgb, vec3(0.95, 1.30, 1.12), front * 0.9 * fade);
+  }
+}
+`;
+
 class AmbientShadePlugin extends MaterialPluginBase {
   /** How strongly this shade applies to the environment light: less where a lightmap also does it. */
   ambient = 1;
@@ -153,7 +179,7 @@ if (nooksGrey > 0.0) {
   float greyLight = dot(finalColor.rgb, vec3(0.2126, 0.7152, 0.0722));
   finalColor.rgb = mix(finalColor.rgb, greyLight * vec3(0.72, 0.90, 1.28), nooksGrey * (1.0 - smoothstep(0.2, 0.6, greyLight)));
 }
-`,
+${ECHO_WAVE}`,
     };
   }
 }

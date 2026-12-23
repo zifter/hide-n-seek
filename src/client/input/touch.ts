@@ -1,9 +1,10 @@
 // Touch controls (rebuild-on-babylon D4, spec game-ui touch controls per role): an HTML layer in the
 // UI v3 style with Pointer Events and touch-action: none. A floating joystick where the left thumb
 // lands, drag to look with the right thumb, and the role's buttons under the right thumb: the net
-// and jump for the cat, the disguise, the cheese and jump for a mouse, up, down and the prank for a ghost, and pause for everyone. Every
+// the echo and jump for the cat, the disguise, the cheese and jump for a mouse, up, down and the prank for a ghost, and pause for everyone. Every
 // interruption (pointercancel, blur, a hidden page) lets go of everything.
 import { CHEESE, DISGUISE } from "../../shared/constants";
+import { echoOn } from "../../shared/echo-switch";
 import { pranksOn } from "../../shared/pranks-switch";
 import type { Role } from "../../shared/protocol";
 import { h } from "../ui/dom";
@@ -11,7 +12,7 @@ import { onLangChange, t, type MessageKey } from "../ui/i18n";
 import { icon, type IconName } from "../ui/icons";
 import { emptyInput, TURN_HOLD_MS, type InputSource, type InputState } from "./input";
 
-type Act = "pause" | "jump" | "net" | "transform" | "turnLeft" | "turnRight" | "cheese" | "lamp" | "item" | "up" | "down" | "prank";
+type Act = "pause" | "jump" | "net" | "transform" | "turnLeft" | "turnRight" | "cheese" | "lamp" | "item" | "echo" | "up" | "down" | "prank";
 /** Shown only while I am an object. */
 const TURNS: ReadonlySet<Act> = new Set(["turnLeft", "turnRight"]);
 
@@ -24,6 +25,7 @@ const BUTTONS: { act: Act; icon: IconName; label: MessageKey; roles: Role[] }[] 
   { act: "cheese", icon: "cheese", label: "touch.cheese", roles: ["hider"] },
   { act: "lamp", icon: "lamp", label: "touch.lightOn", roles: ["seeker"] },
   { act: "item", icon: "trap", label: "item.mousetrap", roles: ["seeker"] },
+  { act: "echo", icon: "echo", label: "touch.echo", roles: ["seeker"] },
   { act: "jump", icon: "jump", label: "touch.jump", roles: ["seeker", "hider"] },
   { act: "up", icon: "up", label: "touch.up", roles: ["ghost"] },
   { act: "down", icon: "down", label: "touch.down", roles: ["ghost"] },
@@ -77,6 +79,7 @@ export class TouchInput implements InputSource {
   private take = false;
   private use = false;
   private item = false;
+  private echo = false;
   private cycle = 0;
   /** What the item button uses, and how many are left; null without items. */
   private inHand: { icon: IconName; label: MessageKey; left: number; more: boolean } | null = null;
@@ -86,6 +89,7 @@ export class TouchInput implements InputSource {
   private disguised = false;
   private maskSeconds = 0;
   private prankSeconds = 0;
+  private echoSeconds = 0;
   private carrying = false;
   /** At a light cord that would work now: the cat gets a button for it, the mouse has the cheese button. */
   private lamp: "off" | "on" | "fuse" | null = null;
@@ -169,7 +173,7 @@ export class TouchInput implements InputSource {
     this.playable = playable;
     this.el.dataset.role = role;
     this.el.hidden = !visible;
-    for (const b of BUTTONS) this.buttons.get(b.act)!.hidden = b.act === "pause" ? false : !playable || !b.roles.includes(role) || (TURNS.has(b.act) && !this.disguised) || (b.act === "lamp" && !this.lamp) || (b.act === "item" && !this.inHand) || (b.act === "prank" && !pranksOn());
+    for (const b of BUTTONS) this.buttons.get(b.act)!.hidden = b.act === "pause" ? false : !playable || !b.roles.includes(role) || (TURNS.has(b.act) && !this.disguised) || (b.act === "lamp" && !this.lamp) || (b.act === "item" && !this.inHand) || (b.act === "prank" && !pranksOn()) || (b.act === "echo" && !echoOn());
     this.base.hidden = !playable || !(role === "seeker" || role === "hider" || role === "ghost");
     if (!visible) this.reset();
     // Thumbs that were put down before the controls came work from now on (the cat before "Go").
@@ -187,7 +191,7 @@ export class TouchInput implements InputSource {
         continue;
       }
       btn.setAttribute("aria-label", label);
-      btn.querySelector(".tlabel")!.textContent = b.act === "transform" && this.maskSeconds > 0 ? `${label} ${this.maskSeconds}` : b.act === "prank" && this.prankSeconds > 0 ? `${label} ${this.prankSeconds}` : label;
+      btn.querySelector(".tlabel")!.textContent = b.act === "transform" && this.maskSeconds > 0 ? `${label} ${this.maskSeconds}` : b.act === "prank" && this.prankSeconds > 0 ? `${label} ${this.prankSeconds}` : b.act === "echo" && this.echoSeconds > 0 ? `${label} ${this.echoSeconds}` : label;
     }
   }
 
@@ -200,6 +204,7 @@ export class TouchInput implements InputSource {
     if (act === "cheese") this.take = this.use = true;
     if (act === "lamp") this.use = true;
     if (act === "item") this.item = true;
+    if (act === "echo") this.echo = true;
     if (TURNS.has(act)) {
       this.turnBy += act === "turnRight" ? DISGUISE.turnNotch : -DISGUISE.turnNotch;
       this.turnAt = performance.now();
@@ -250,6 +255,16 @@ export class TouchInput implements InputSource {
     b.classList.toggle("disabled", !ready);
     if (left === this.prankSeconds) return;
     this.prankSeconds = left;
+    this.relabel();
+  }
+
+  /** The echo button: how much of the cat's rest is left (1 just called), and the seconds. */
+  setEcho(ring: number, left: number): void {
+    const b = this.buttons.get("echo")!;
+    b.style.setProperty("--progress", (1 - ring).toFixed(2));
+    b.classList.toggle("disabled", left > 0);
+    if (left === this.echoSeconds) return;
+    this.echoSeconds = left;
     this.relabel();
   }
 
@@ -380,7 +395,7 @@ export class TouchInput implements InputSource {
     const s = emptyInput();
     if (!this.playable) {
       this.yaw = this.pitch = this.cycle = 0;
-      this.jump = this.action = this.mask = this.take = this.use = this.item = false;
+      this.jump = this.action = this.mask = this.take = this.use = this.item = this.echo = false;
       this.turnBy = 0;
       return s;
     }
@@ -398,6 +413,7 @@ export class TouchInput implements InputSource {
     s.take = this.take || held.has("cheese");
     s.use = this.use;
     s.item = this.item;
+    s.echo = this.echo;
     s.cycle = this.cycle;
     this.cycle = 0;
     s.turnBy = this.turnBy;
@@ -408,7 +424,7 @@ export class TouchInput implements InputSource {
     s.action = this.action;
     s.mask = this.mask;
     this.yaw = this.pitch = 0;
-    this.jump = this.action = this.mask = this.take = this.use = this.item = false;
+    this.jump = this.action = this.mask = this.take = this.use = this.item = this.echo = false;
     this.turnBy = 0;
     return s;
   }
@@ -419,7 +435,7 @@ export class TouchInput implements InputSource {
   }
 
   dropPresses(): void {
-    this.jump = this.action = this.mask = this.take = this.use = this.item = false;
+    this.jump = this.action = this.mask = this.take = this.use = this.item = this.echo = false;
     this.turnBy = 0;
   }
 
@@ -428,7 +444,7 @@ export class TouchInput implements InputSource {
     this.held.clear();
     this.clickHold = null;
     this.yaw = this.pitch = this.cycle = 0;
-    this.jump = this.action = this.mask = this.take = this.use = this.item = false;
+    this.jump = this.action = this.mask = this.take = this.use = this.item = this.echo = false;
     this.turnBy = 0;
     for (const b of this.buttons.values()) b.classList.remove("pressed");
     this.releaseJoy();
