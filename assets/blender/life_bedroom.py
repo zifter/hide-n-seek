@@ -187,7 +187,7 @@ def bedroom(low):
     # A little shelf beside it, off the table where mice walk.
     x, top = EAST - 0.057, 1.36
     m.box("paint", (x + 0.002, top - 0.010, 3.36), (0.108, 0.020, 0.62), 0.005, 2, GOLD, "+x")
-    for z in (3.14, 3.58):
+    for z in () if low else (3.14, 3.58):
         m.box("brass", (x + 0.018, top - 0.050, z), (0.07, 0.06, 0.014), 0.003, 1, None, "+x+y")
     for z, h, tint in ((3.12, 0.075, VIOLET), (3.55, 0.06, 0x4E9A8C)):  # scent, with a puff
         m.lathe("paint", (x, top, z), [(0, 0), (0, 0.022), (h * 0.35, 0.034), (h * 0.7, 0.026), (h, 0.009)], 12, 1, tint)
@@ -195,7 +195,8 @@ def bedroom(low):
         m.tube("brass", [(x, top + 0.0075 + h, z), (x - 0.004, top + 0.0075 + h, z + 0.045)], 0.003, 5, (0, 1, 0))
         m.lathe("linen", (x - 0.004, top + 0.0075 + h, z + 0.043), [(0, 0.006), (0.012, 0.017), (0.028, 0.017), (0.038, 0.004)], 8, 2, CORAL)
     m.box("paint", (x, top + 0.0245, 3.33), (0.095, 0.05, 0.17), 0.006, 2, 0x8C4036)  # the box, left open
-    m.box("brass", (x - 0.0485, top + 0.0265, 3.33), (0.004, 0.022, 0.02), 0.001, 1)
+    if not low:
+        m.box("brass", (x - 0.0485, top + 0.0265, 3.33), (0.004, 0.022, 0.02), 0.001, 1)
     with m.at((x + 0.046, top + 0.0515, 3.33), roll=0.25):
         m.box("paint", (0, 0.047, 0), (0.012, 0.095, 0.17), 0.004, 2, 0x8C4036)
     q = np.linspace(0, 1, 10)
