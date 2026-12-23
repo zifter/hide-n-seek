@@ -17,6 +17,8 @@ export interface Bounds {
 export interface Collision {
   boxes: readonly Box[];
   bounds: Bounds;
+  /** Where a ghost may fly, when it is not all of the bounds: boxes that touch each other. */
+  ghostSpace?: readonly Box[];
 }
 
 /** Horizontal forward (x, z) for a yaw in radians: 0 looks toward +z, as Babylon's rotation.y. */
