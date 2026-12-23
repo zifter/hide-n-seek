@@ -6,6 +6,7 @@ import type { MapRoom, Placement, RoomId } from "./types";
 /** The rooms that have such a model, `house/life-<room>`. */
 export const DRESSED: readonly RoomId[] = [
   "landing",
+  "library",
 ];
 
 /** Its origin is the room's corner with the smallest x and z, at floor height; the axes are the map's. */

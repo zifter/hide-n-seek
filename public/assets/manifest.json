@@ -643,6 +643,10 @@
     "house/life-landing": {
       "file": "life/life-landing.glb",
       "lodDistance": 9
+    },
+    "house/life-library": {
+      "file": "life/life-library.glb",
+      "lodDistance": 9
     }
   },
   "materials": {

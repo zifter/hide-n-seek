@@ -138,3 +138,30 @@ def folded(m, x, y, z, w, d, sheets, key="linen", seed=0):
 
 def export(room, model, sheet, reach=0.1, **more):
     kit.export("life/life-" + room, {"life-" + room: model}, reach=reach, prints={"prints": sheet.webp()}, snap=True, **more)
+
+
+def flat_page(m, page, x, z, w, h, turn=0.0, y=0.004, tint=None):
+    """A page lying on a floor or a table, its upper edge away from a reader at +z when turn is 0."""
+    with m.at((x, y, z), yaw=turn):
+        with m.at(pitch=-PI / 2):
+            picture(m, page, w, h, tint=tint)
+
+
+def lying(m, x0, x1, y0, y1, z0, z1, tint, page=0xEFE4C8, key="paint"):
+    """A closed book on its side, its back at x1."""
+    t = 0.006
+    m.box(key, ((x0 + x1) / 2, y0 + t / 2, (z0 + z1) / 2), (x1 - x0, t, z1 - z0), 0, 0, tint, "-y")
+    m.box(key, ((x0 + x1) / 2, y1 - t / 2, (z0 + z1) / 2), (x1 - x0, t, z1 - z0), 0.002, 0, tint)
+    m.box(key, (x1 - 0.004, (y0 + y1) / 2, (z0 + z1) / 2), (0.008, y1 - y0 - 2 * t, z1 - z0), 0, 2, tint, "-y+y")
+    m.box(key, ((x0 + x1) / 2 - 0.002, (y0 + y1) / 2, (z0 + z1) / 2), (x1 - x0 - 0.018, y1 - y0 - 2 * t, z1 - z0 - 0.02), 0, 0, page, "-y+y+x")
+
+
+def roll(m, a, b, r, tint=0xEFE0BC, band=None, key="paint"):
+    """A rolled sheet from a to b."""
+    a, b = np.asarray(a, float), np.asarray(b, float)
+    d = (b - a) / np.linalg.norm(b - a)
+    up = (0, 1, 0) if abs(d[1]) < 0.9 else (1, 0, 0)
+    m.tube(key, [a, b], r, 8, up, tint, caps=True)
+    if band is not None:
+        c = (a + b) / 2
+        m.tube(key, [c - d * 0.008, c + d * 0.008], r * 1.08, 8, up, band)
