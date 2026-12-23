@@ -82,33 +82,35 @@ TUB = (2.90, 0.425)  # the middle of the tub in z, and half its width
 
 
 def tub_tap(m, x):
-    """On the inside of the tub's far wall, below the rim: two handles, a spout, a plug on its chain."""
-    with wall(m, "s", x, 0.445, 0.0, 0, TUB[0] - TUB[1] + 0.083):
-        m.box("brass", (0, 0, 0.006), (0.30, 0.060, 0.012), 0.005, 0, None, "-z")
+    """On the inside of the tub's far wall: two handles and a spout, a plug on its chain. Flat (3.5 cm) and close
+    under the rim, over the head of a mouse that stands in the tub (0.48 m)."""
+    with wall(m, "s", x, 0.505, 0.0, 0, TUB[0] - TUB[1] + 0.083):
+        m.box("brass", (0, 0, 0.005), (0.34, 0.046, 0.010), 0.004, 0, None, "-z")
         for s in (-1, 1):
-            m.lathe("brass", (s * 0.105, 0, 0.010), [(0, 0.022), (0.010, 0.020), (0.014, 0.011), (0.040, 0.011)], 10, 2)
+            m.lathe("brass", (s * 0.105, 0, 0.008), [(0, 0.020), (0.006, 0.018), (0.009, 0.010), (0.016, 0.010)], 10, 2)
             for k in range(2):
-                m.box("brass", (s * 0.105, 0, 0.052 + 0.001 * k), (0.082, 0.015, 0.015), 0.004, 0, roll=k * PI / 2 + 0.35 * s)
-            m.lathe("paint", (s * 0.105, 0, 0.060), [(0, 0.012), (0.004, 0.011), (0.005, 0)], 8, 2, (CORAL, SEA)[s > 0])
-        m.tube("brass", [(0, 0, 0.008), (0, 0.012, 0.050), (0, 0.002, 0.082), (0, -0.040, 0.090)], [0.021, 0.018, 0.017, 0.018], 10, (1, 0, 0), caps=True)
-        m.tube("brass", [(-0.19, 0.0, 0.006), (-0.19, -0.13, 0.008), (-0.185, -0.215, 0.008)], 0.004, 5, (0, 0, 1))
-        m.lathe("paint", (-0.185, -0.235, 0.004), [(0, 0.024), (0.010, 0.022), (0.010, 0)], 12, 2, 0x4A5A60)
+                m.box("brass", (s * 0.105, 0, 0.026 + 0.001 * k), (0.060, 0.013, 0.010), 0.003, 0, roll=k * PI / 2 + 0.35 * s)
+            m.lathe("paint", (s * 0.105, 0, 0.0315), [(0, 0.010), (0.003, 0.009), (0.0035, 0)], 8, 2, (CORAL, SEA)[s > 0])
+        m.box("brass", (0, 0.004, 0.0215), (0.074, 0.026, 0.027), 0.006, 0)
+        m.box("brass", (0, -0.016, 0.026), (0.060, 0.022, 0.012), 0.004, 0)
+        m.tube("brass", [(-0.158, -0.012, 0.012), (-0.158, -0.028, 0.0055), (-0.158, -0.15, 0.0045), (-0.155, -0.255, 0.0045)], 0.004, 5, (0, 0, 1))
+        m.lathe("paint", (-0.155, -0.275, 0.001), [(0, 0.024), (0.009, 0.022), (0.009, 0)], 12, 2, 0x4A5A60)
 
 
 def wet_trace(m, x):
     """One wet trace: down the tub's side, over the tiles and into the edge of the mat."""
-    side = [(0.535, 0.002), (0.52, 0.0), (0.485, 0.012), (0.45, 0.02), (0.36, 0.026), (0.2, 0.032), (0.08, 0.034), (0.05, 0.012), (0.012, 0.012)]
+    side = [(0.535, 0.002), (0.52, 0.0), (0.50, 0.004), (0.485, 0.012), (0.45, 0.02), (0.36, 0.026), (0.2, 0.032), (0.08, 0.034), (0.05, 0.012), (0.0055, 0.010)]
     y, back = np.array(side).T
-    for dx, w, end in ((-0.10, 0.018, 9), (0.0, 0.034, 9), (0.085, 0.014, 6)):
+    for dx, w, end in ((-0.10, 0.018, 10), (0.0, 0.034, 10), (0.085, 0.014, 7)):
         k = np.arange(end)
         wide = w * (0.55 + 0.45 * np.sin(k * 1.7 + dx * 30) ** 2)
         P = np.stack([np.stack([x + dx + 0.008 * np.sin(k * 1.3) + s * wide / 2, y[:end], TUB[0] + TUB[1] - back[:end] + 0.0025], -1) for s in (-1, 1)], 1)
         m.grid("paint", P, (0, 0, 1), None, 0xA9CBD6)
     t = np.linspace(0, TAU, 14 if m.low else 40, endpoint=False)
     rim = 1 + 0.10 * np.sin(3 * t + 0.6) + 0.06 * np.sin(5 * t)
-    for grow, lift, tint in ((1.0, 9 / 2048, 0x93B6BF), (0.80, 10 / 2048, 0x8BB0BA)):
-        P = np.stack([x + 0.24 * grow * rim * np.cos(t), np.full(len(t), lift), 3.425 + 0.088 * grow * np.minimum(rim, 1.05) * np.sin(t)], -1)
-        m.add("paint", np.concatenate([[[x, lift, 3.425]], P]), [(0, i + 1, (i + 1) % len(t) + 1) for i in range(len(t))], np.concatenate([[[x, 3.425]], P[:, [0, 2]]]), (0, 1, 0), tint, (0, 1, 0), shift=False)
+    for grow, lift, tint in ((1.0, 9 / 2048, 0xA6C4CB), (0.80, 10 / 2048, 0x9FBFC8)):
+        P = np.stack([x + 0.24 * grow * rim * np.cos(t), np.full(len(t), lift), 3.42 + 0.118 * grow * np.minimum(rim, 1.05) * np.sin(t)], -1)
+        m.add("paint", np.concatenate([[[x, lift, 3.42]], P]), [(0, i + 1, (i + 1) % len(t) + 1) for i in range(len(t))], np.concatenate([[[x, 3.42]], P[:, [0, 2]]]), (0, 1, 0), tint, (0, 1, 0), shift=False)
     for i, tint in enumerate((CORAL, CREAM)):  # the mat has drunk some of it
         z = np.linspace(0, 0.42 / 9, 2 if m.low else 5) + 0.42 / 9 * i
         half = 0.19 * np.sqrt(1 - (z / 0.0935) ** 2)
