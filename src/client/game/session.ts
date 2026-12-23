@@ -596,7 +596,6 @@ export class GameSession {
     if (phase === "hiding" || phase === "seeking") {
       if (!wasInRound) this.enterRound(role);
       if (role !== this.lastRole) this.setLocalRole(role);
-      if (!wasInRound) this.local?.lookLevel();
       if (prevPhase === "hiding" && phase === "seeking") {
         this.moments.seek(role === "seeker" ? "seeker" : role === "hider" ? "hider" : "other");
         this.ctx.cue("go");

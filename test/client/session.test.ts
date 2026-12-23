@@ -55,7 +55,7 @@ describe("a catch in a session", () => {
 });
 
 describe("the start of a round in a session", () => {
-  it("turns a mouse as the map says for its start place, and forgets where it looked up or down before", () => {
+  it("turns a mouse as the map says for its start place in every round, wherever it looked before", () => {
     const e = newRoom();
     const a = join(e, "c1", "Me", 1, T0, { ticket: "ticket" })!;
     join(e, "c2", "Friend", 2);

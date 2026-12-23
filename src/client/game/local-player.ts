@@ -20,14 +20,11 @@ export const ACCEL = { start: 32, stop: 45, air: 16 } as const;
 /** A jump pressed this shortly before landing still counts, s. */
 export const JUMP_BUFFER_S = 0.13;
 
-/** How far down each role looks when a round begins, rad. */
-const START_PITCH: Record<LocalRole, number> = { mouse: 0.25, cat: 0.1, ghost: 0.25 };
-
 export class LocalPlayer {
   body: Body;
   prev: Vec3;
   yaw: number;
-  pitch: number;
+  pitch = 0.25;
   /** Movement frozen (the cat during hiding). */
   frozen = false;
   /** A mouse looking like an object: slow on the ground, a little faster in a jump (spec hider-disguise). */
@@ -59,7 +56,7 @@ export class LocalPlayer {
     this.prev = [...spawn] as Vec3;
     this.ground = spawn[1];
     this.yaw = yaw;
-    this.pitch = START_PITCH[role];
+    if (role === "cat") this.pitch = 0.1;
   }
 
   /** Puts the player at a position (spawn, server correction, ghost start). */
@@ -77,11 +74,6 @@ export class LocalPlayer {
   /** Forgets a jump that was pressed and has not begun. */
   dropJump(): void {
     this.jumpWait = 0;
-  }
-
-  /** A new round: not looking up or down as at the end of the last one. */
-  lookLevel(): void {
-    this.pitch = START_PITCH[this.role];
   }
 
   setRole(role: LocalRole): void {
