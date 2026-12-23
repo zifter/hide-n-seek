@@ -7,12 +7,15 @@ import { holeAt, isFree, piecesAt, reachable, stillAt, type CheeseView, type Pie
 import { disguisedCollision, turningCollision, nearestSource, pickTail, propBox, propSources, turnFits, type PropBody, type PropState } from "../shared/disguise";
 import { wrapAngle, type Collision, type Vec3 } from "../shared/geom";
 import { dedupeName, isValidColor, sanitizeName } from "../shared/identity";
+import { reaches as switchInReach, type Light, type LightsEvent } from "../shared/lights";
+import { lightOf } from "../shared/lights-switch";
 import { only, type Maps } from "../shared/maps/active";
 import type { MapDef } from "../shared/maps/types";
 import { swingCatches, swingCatchesBox, survivalPoints } from "../shared/net-check";
 import { bodyBlocked, ghostStart, insideForGhost, step, supportBelow, type Body } from "../shared/physics";
 import type { CheeseEvent, ClientMsg, MaskError, Outcome, Phase, PlayerState, PlayerView, ResultLine, Results, Role, RoomSettings, RoomView, ServerMsg, SoloSettings } from "../shared/protocol";
 import { CLOSE } from "../shared/protocol";
+import { isResting, lampsView, lightBack, lightOut, newLamps, type Lamps } from "./lamps";
 
 /** What the server knows of a jump or a fall. */
 export interface Flight {
@@ -119,6 +122,11 @@ export interface RoomState {
   map?: string;
   /** The map of the next round, chosen as soon as one ends so that it loads behind the results. */
   nextMap?: string;
+  /** The light of this round, or of the last one between rounds, and of the next one. */
+  light?: Light;
+  nextLight?: Light;
+  /** The lamps of an evening round; null by day and between rounds. */
+  lamps?: Lamps | null;
   /** A start that waits until everybody has loaded the next map; `deadline` is when it stops waiting. */
   starting?: boolean;
   /** Times of bot roster changes in the last minute (at most ten, spec game-rooms). */
@@ -138,6 +146,8 @@ export interface EngineOptions {
   random?: () => string;
   /** How long a start waits for players who have not loaded its map, ms (none by default). */
   loadWaitMs?: number;
+  /** The light of a round (the first is 1) on a map with light cords, for tests and simulations. */
+  light?: (round: number) => Light;
 }
 
 const DEFAULT_SETTINGS: RoomSettings = { bots: 0, difficulty: "normal", botsSeek: false, seekerMode: "turns", solo: false };
@@ -230,6 +240,7 @@ export class RoomEngine {
   private readonly random: () => string;
   private readonly loadWaitMs: number;
   private readonly maps: Maps;
+  private readonly light: (round: number) => Light;
   /** The map of this round, or of the last one between rounds. */
   map: MapDef;
 
@@ -240,6 +251,7 @@ export class RoomEngine {
   ) {
     this.maps = "boxes" in maps ? only(maps) : maps;
     this.loadWaitMs = opts.loadWaitMs ?? 0;
+    this.light = opts.light ?? lightOf;
     const known = state.map === undefined ? null : this.maps.byId(state.map);
     if (!known) state.map = this.maps.next(ROOM.minPlayersToStart, state.round + 1, hash(state.code));
     this.map = known ?? this.maps.byId(state.map!)!;
@@ -363,6 +375,8 @@ export class RoomEngine {
       results: s.results,
       map: s.map!,
       nextMap: this.inRound() ? s.map! : s.nextMap!,
+      light: s.light ?? "day",
+      nextLight: (this.inRound() ? s.light : s.nextLight) ?? "day",
       starting: !!s.starting,
     };
   }
@@ -542,6 +556,7 @@ export class RoomEngine {
     this.chooseMap(now);
     this.out.push({ to: [conn], msg: { t: "welcome", you: p.id, token: p.token, now, room: this.view(this.restricted(p)), states: this.statesFor(p) } });
     if (this.state.cheese.length) this.sendCheese([p]);
+    if (this.state.lamps) this.toPlayer(p, { t: "lights", lights: lampsView(this.state.lamps) });
   }
 
   /** The connection closed. Only the player's current connection counts (stale ones are fenced). */
@@ -649,6 +664,8 @@ export class RoomEngine {
         return;
       case "drop":
         return this.drop(p, now);
+      case "pull":
+        return this.pull(p, msg.id, now);
       case "start":
         if (!host || this.inRound() || this.state.starting) return;
         if (!this.start(now)) refuse("not_allowed");
@@ -1055,6 +1072,34 @@ export class RoomEngine {
     if (this.state.cheese.every((x) => x.state === "delivered")) this.endRound("cheese", now);
   }
 
+  // ---- Light (spec lights-out) -----------------------------------------------------------------
+
+  /** A mouse puts the light out with the cord of its room, the cat puts it on again with the same one. */
+  pull(p: Player, id: string, now: number): void {
+    const l = this.state.lamps;
+    const cord = this.map.cords.find((c) => c.id === id);
+    if (!l || !cord || this.state.phase !== "seeking" || !switchInReach(this.map.boxes, p.pos, cord)) return;
+    const dark = l.dark.some((d) => d.room === cord.room);
+    if (p.role === "seeker" && dark) {
+      lightBack(l, cord, now);
+      this.sendLights({ kind: "on", id, at: now });
+    } else if (p.role === "hider" && !p.forfeited && !dark && !p.mask && !this.carriedBy(p) && !isResting(l, id, now)) {
+      lightOut(l, cord, now);
+      this.sendLights({ kind: "off", id, at: now });
+    }
+  }
+
+  private returnLight(cord: string, at: number): void {
+    lightBack(this.state.lamps!, this.map.cords.find((c) => c.id === cord)!, at);
+    this.sendLights({ kind: "back", id: cord, at });
+  }
+
+  private sendLights(event?: LightsEvent): void {
+    if (!this.state.lamps) return;
+    this.dirty = true;
+    this.out.push({ to: "all", msg: { t: "lights", lights: lampsView(this.state.lamps), ...(event ? { event } : {}) } });
+  }
+
   /** Whether a swing from `cat` reaches a mouse, by the body it has now: the object's or its own. */
   private reaches(cat: Player, h: Player): boolean {
     const object = h.mask ? propBox(this.map, { slot: h.mask.slot, pos: h.pos, turn: h.mask.turn }) : null;
@@ -1135,6 +1180,7 @@ export class RoomEngine {
     const seats = ROOM.maxPlayers - this.humans().length - (this.ticketLive(now) ? 1 : 0);
     const bots = this.botsEnabled ? Math.max(0, Math.min(s.settings.bots, seats)) : 0;
     s.nextMap = this.maps.next(Math.max(ROOM.minPlayersToStart, this.connectedHumans().length + bots), s.round + 1, hash(s.code));
+    s.nextLight = this.maps.byId(s.nextMap)?.cords.length ? this.light(s.round + 1) : "day";
   }
 
   private allLoaded(): boolean {
@@ -1185,6 +1231,8 @@ export class RoomEngine {
     s.starting = false;
     s.map = s.nextMap!;
     this.map = this.maps.byId(s.map)!;
+    s.light = s.nextLight ?? "day";
+    s.lamps = s.light === "evening" ? newLamps() : null;
     s.round++;
     s.phase = "hiding";
     s.deadline = now + ROUND.hidingMs;
@@ -1228,6 +1276,7 @@ export class RoomEngine {
     // Everyone starts from their own position.
     for (const p of this.players) if (p.role !== "spectator") this.toPlayer(p, { t: "correct", pos: p.pos, yaw: p.yaw });
     for (const p of this.players) if (p.role === "hider") this.sendMask(p);
+    this.sendLights();
     return true;
   }
 
@@ -1235,6 +1284,7 @@ export class RoomEngine {
     const s = this.state;
     s.phase = "lobby";
     s.deadline = null;
+    s.lamps = null;
     s.starting = false;
     s.results = null;
     for (const p of this.players) p.role = "none";
@@ -1287,6 +1337,7 @@ export class RoomEngine {
     }
     s.phase = "results";
     s.cheese = [];
+    s.lamps = null;
     for (const p of this.players) {
       p.swing = null;
       dropMask(p);
@@ -1325,7 +1376,7 @@ export class RoomEngine {
   /**
    * Applies every deadline that has passed by `now`, in time order (spec round-lifecycle): on a tie
    * grace expiries first by join order, then the phase deadline, then disguises that ran out and
-   * cheese (returns before takes), so a swing tests what a mouse is and has at that moment, then swing
+   * cheese (returns before takes) and light that comes back, so a swing tests what a mouse is and has at that moment, then swing
    * resolutions. Applying twice has no
    * extra effect.
    */
@@ -1357,6 +1408,10 @@ export class RoomEngine {
           const at = p.swing.at;
           due.push({ at, rank: 2, order: p.joinOrder, run: () => this.resolveSwing(p, at) });
         }
+      }
+      for (const d of s.lamps?.dark ?? []) {
+        const cord = this.map.cords.find((c) => c.room === d.room);
+        if (d.until <= now && cord) due.push({ at: d.until, rank: 1.5, order: 0, run: () => this.returnLight(cord.id, d.until) });
       }
       for (const c of s.cheese) if (c.returnAt !== null && c.returnAt <= now) due.push({ at: c.returnAt, rank: 1.5, order: 0, run: () => this.goHome(c) });
       if (s.deadline !== null && s.deadline <= now) {
@@ -1515,6 +1570,7 @@ export class RoomEngine {
       if (p.role === "hider") e.sendMask(p);
     }
     if (s.cheese.length) e.sendCheese();
+    e.sendLights();
     return e;
   }
 }

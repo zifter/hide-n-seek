@@ -663,7 +663,7 @@ describe("the map of the next round", () => {
     h = startSession({ loadMap });
     const ready = () => h!.socket.sent.filter((m) => m.t === "ready");
     h.deliver(e, "c1");
-    expect(loadMap.mock.calls).toEqual([["flat"]]);
+    expect(loadMap.mock.calls).toEqual([["flat", "day"]]);
     expect(ready()).toEqual([]);
     done();
     await Promise.resolve();

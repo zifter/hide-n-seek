@@ -1,11 +1,13 @@
 // The drawn world of one map: lights and shadows, the map's art or placeholders, and the quality
 // setting (rebuild-on-babylon 3.2, 3.3).
+import type { Light } from "../../shared/lights";
 import type { MapDef } from "../../shared/maps/types";
 import { createAmbientShade, mapLight, NO_LIGHT, type MapLight } from "./ambient-shade";
 import { createCheeseModels, type CheeseModels } from "./cheese";
 import { createPropModels, type PropModels } from "./disguise";
 import type { RoomFiles } from "./downloads";
 import { createDust } from "./dust";
+import { createEveningView, type EveningView } from "./evening";
 import { createLighting, readEnvironment, type Lighting } from "./lights";
 import { createMapView, type MapView } from "./map-view";
 import { createTextureFiltering, refreezeMaterials } from "./materials";
@@ -23,10 +25,12 @@ export interface World {
   /** The objects a mouse can turn into. */
   props: PropModels;
   cheese: CheeseModels;
-  /** Gets the next map ready out of sight; resolves when it can be shown as it should look. */
-  load(map: MapDef): Promise<void>;
+  /** Dark rooms and what else an evening round has. */
+  evening: EveningView;
+  /** Gets the next map ready out of sight, in the light of its round; resolves when it can be shown as it should look. */
+  load(map: MapDef, light?: Light): Promise<void>;
   /** Draws another map from now on, also one that is not all loaded yet. */
-  show(map: MapDef): void;
+  show(map: MapDef, light?: Light): void;
   setQuality(q: Quality, scale?: number): void;
   /** No moving decoration, for players who reduce motion. */
   setCalm(on: boolean): void;
@@ -55,6 +59,7 @@ export async function createWorld(stage: Stage, map: MapDef, quality: Quality, f
   const view = createMapView(stage.scene, map, lighting, manifest, shared, motion);
   const props = createPropModels(stage.scene, map, manifest, shared);
   const cheese = createCheeseModels(stage.scene, manifest);
+  const evening = createEveningView();
   // After the frame's camera is placed and before anything is drawn.
   const looking = stage.scene.onBeforeActiveMeshesEvaluationObservable.add(() => {
     motion.time = (performance.now() / 1000) % LOOP_S;
@@ -106,6 +111,7 @@ export async function createWorld(stage: Stage, map: MapDef, quality: Quality, f
     view,
     props,
     cheese,
+    evening,
     setQuality(q, scale) {
       stage.setQuality(q, scale);
       lighting.setQuality(q);
@@ -120,6 +126,7 @@ export async function createWorld(stage: Stage, map: MapDef, quality: Quality, f
     dispose() {
       disposed = true;
       stage.scene.onBeforeActiveMeshesEvaluationObservable.remove(looking);
+      evening.dispose();
       props.dispose();
       view.dispose();
       dust.dispose();
