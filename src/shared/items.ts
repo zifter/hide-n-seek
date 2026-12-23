@@ -35,8 +35,11 @@ export interface ItemsView {
   poppers: Popper[];
   /** Nets of the net gun on their way; absent when there are none. */
   nets?: FlyingNet[];
-  /** Mice in a trap or (`net`) under a net: every one it can see for the cat, itself for a mouse. Mice and ghosts see all nets. */
-  held: { id: string; until: number; net?: true }[];
+  /**
+   * Mice that cannot move, in a trap or under a net (until `net`): every one it can see for the cat, itself for a mouse. Mice and
+   * ghosts see all nets.
+   */
+  held: { id: string; until: number; net?: number }[];
 }
 
 /** What just happened. `ids`: for the cat only, the mice a popper shows it. */

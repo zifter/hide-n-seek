@@ -28,8 +28,9 @@ export function netWay(map: Pick<MapDef, "boxes" | "bounds">, eye: Vec3, yaw: nu
     if (Math.abs(dir[i]!) > 1e-9) far = Math.min(far, Math.max(0, room) / Math.abs(dir[i]!));
   }
   const at = (d: number) => eye.map((v, i) => v + dir[i]! * d) as Vec3;
+  const free = far * firstHitFraction(eye, at(far), map.boxes);
   // A little short of what it hits.
-  const d = Math.max(0, far * firstHitFraction(eye, at(far), map.boxes) - 0.02);
+  const d = free < NET_GUN.range ? Math.max(0, free - 0.02) : free;
   return { to: at(d), ms: (d / NET_GUN.speed) * 1000 };
 }
 
@@ -44,8 +45,8 @@ export function fromBox(p: Vec3, b: Pick<Box, "min" | "max">): number {
   return Math.hypot(...p.map((v, i) => Math.max(b.min[i]! - v, 0, v - b.max[i]!)));
 }
 
-/** The body of a mouse at `pos` as a box. */
-export function mouseBox([x, y, z]: Vec3): Box {
-  const { radius: r, height } = BODY.mouse;
-  return { min: [x - r, y, z - r], max: [x + r, y + height, z + r] };
+/** How far a point is from the body of a mouse at `pos`, m: it is round. */
+export function fromMouse(p: Vec3, pos: Vec3): number {
+  const up = Math.max(pos[1] - p[1], 0, p[1] - pos[1] - BODY.mouse.height);
+  return Math.hypot(Math.max(0, Math.hypot(p[0] - pos[0], p[2] - pos[2]) - BODY.mouse.radius), up);
 }

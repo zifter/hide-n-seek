@@ -7,9 +7,10 @@ import type { ItemEvent, ItemsView } from "../../src/shared/items";
 import type { Light } from "../../src/shared/lights";
 import { lineOfSight } from "../../src/shared/los";
 import { houseNamed } from "../../src/shared/maps/house";
-import { netAt, netWay } from "../../src/shared/net-gun";
+import { fromBox, fromMouse, netAt, netWay } from "../../src/shared/net-gun";
 import { EYE } from "../../src/worker/bots/perceive";
 import { RoomEngine, type Player } from "../../src/worker/engine";
+import { heldEnd, itemsFor } from "../../src/worker/items";
 import { drain, join, sent, T0 } from "./helpers";
 
 const MAP = houseNamed("house:garden-flat");
@@ -84,12 +85,12 @@ describe("a shot", () => {
     expect(sent(e, "c1").filter((m) => m.t === "purse").at(-1)).toMatchObject({ purse: { items: { netgun: 1 } } });
     drain(e);
     run(start + 1050, start + 1400);
-    expect(mouse.heldUntil ?? null).toBeNull();
+    expect(mouse.netUntil ?? null).toBeNull();
     run(start + 1450, start + 1600);
-    const until = mouse.heldUntil!;
+    const until = mouse.netUntil!;
     expect(until - NET_GUN.holdMs).toBeGreaterThan(start + 1400);
     expect(until - NET_GUN.holdMs).toBeLessThanOrEqual(start + 1550);
-    for (const c of ["c1", "c2", "c3"]) expect(told(c).find((m) => m.event)).toMatchObject({ event: { kind: "netted" }, items: { held: [{ id: mouse.id, until, net: true }] } });
+    for (const c of ["c1", "c2", "c3"]) expect(told(c).find((m) => m.event)).toMatchObject({ event: { kind: "netted" }, items: { held: [{ id: mouse.id, until, net: until }] } });
     // It cannot move, but it is not caught.
     e.message(mouse.id, { t: "move", pos: ahead(WAY, 0.3), yaw: 0, air: false }, until - 100);
     expect(mouse.pos).toEqual(ahead(WAY));
@@ -108,7 +109,7 @@ describe("a shot", () => {
     }
     expect(mouse.pos).toEqual(ahead(WAY, 0.81));
     run(start + 1450, start + 2500);
-    expect(mouse.heldUntil ?? null).toBeNull();
+    expect(mouse.netUntil ?? null).toBeNull();
     expect(e.state.items!.nets).toEqual([]);
   });
 
@@ -135,6 +136,7 @@ describe("a shot", () => {
         expect(lineOfSight(eye, to, MAP.boxes)).toBe(true);
         expect(to[1]).toBeGreaterThanOrEqual(MAP.bounds.min[1]);
       }
+    expect(netWay({ boxes: [], bounds: { min: [-10, 0, -10], max: [10, 3, 10] } }, [0, 1, 0], 0, 0)).toEqual({ to: [0, 1, NET_GUN.range], ms: 800 });
     // Every mouse a net has caught has a clear line from where the net was.
     const { e, mouse, start, shoot, run, put } = seeking();
     let through = 0;
@@ -149,7 +151,7 @@ describe("a shot", () => {
       const at = start + 1000 + through * 1100;
       shoot(at, down(d), Math.atan2(s.pos[0] - eye[0], s.pos[2] - eye[2]));
       run(at + 50, at + 1000);
-      expect(mouse.heldUntil ?? null, s.id).toBeNull();
+      expect(mouse.netUntil ?? null, s.id).toBeNull();
       through++;
     }
     expect(through).toBeGreaterThan(3);
@@ -162,7 +164,7 @@ describe("a shot", () => {
     shoot(start + 1000);
     run(start + 1050, start + 1700);
     expect(mouse.mask).toBeNull();
-    expect(mouse.netted).toBe(true);
+    expect(mouse.netUntil).toBeGreaterThan(start);
     const b = seeking();
     b.put(b.mouse, ahead(WAY));
     b.mouse.pos = [b.mouse.pos[0], b.mouse.pos[1] + 0.4, b.mouse.pos[2]];
@@ -170,7 +172,7 @@ describe("a shot", () => {
     b.mouse.groundAt = b.start + 1500;
     b.shoot(b.start + 1000);
     b.run(b.start + 1050, b.start + 1600);
-    expect(b.mouse.netted).toBe(true);
+    expect(b.mouse.netUntil).toBeGreaterThan(b.start);
     expect(b.mouse.air).toBe(false);
     expect(b.mouse.pos[1]).toBeCloseTo(AT[1], 2);
   });
@@ -180,10 +182,10 @@ describe("a shot", () => {
     put(friend, ahead(WAY, 0.1));
     shoot(start + 1000);
     run(start + 1050, start + 1700);
-    expect([mouse, friend].filter((m) => m.netted)).toHaveLength(1);
+    expect([mouse, friend].filter((m) => m.netUntil)).toHaveLength(1);
     shoot(start + 2000);
     run(start + 2050, start + 2700);
-    expect([mouse, friend].filter((m) => m.netted)).toHaveLength(2);
+    expect([mouse, friend].filter((m) => m.netUntil)).toHaveLength(2);
   });
 
   it("does nothing after the round has ended", () => {
@@ -191,7 +193,7 @@ describe("a shot", () => {
     const end = e.state.deadline!;
     shoot(end - 200);
     e.advance(end + 600);
-    expect(mouse.netted).toBeFalsy();
+    expect(mouse.netUntil).toBeFalsy();
     expect(e.state.phase).toBe("results");
   });
 
@@ -203,7 +205,111 @@ describe("a shot", () => {
     e.message(cat.id, { t: "swing", yaw: YAW }, start + 2000);
     e.advance(start + 2000 + NET.windUpMs);
     expect(mouse.role).toBe("ghost");
-    expect(mouse.netted).toBe(false);
+    expect(mouse.netUntil).toBeNull();
+  });
+});
+
+describe("a hit is where and when the net and the mouse meet", () => {
+  /** Runs the room in steps of `tick` with these uploads of the mouse, ms after the shot. */
+  const play = (s: ReturnType<typeof seeking>, tick: number, moves: [ms: number, pos: Vec3, air?: boolean][], until: number) => {
+    const t0 = s.start + 1000;
+    for (let t = tick; t <= until; t += tick) {
+      for (const [ms, pos, air] of moves) if (ms > t - tick && ms <= t) s.e.message(s.mouse.id, { t: "move", pos, yaw: 0, air: air ?? false }, t0 + ms);
+      s.e.advance(t0 + t);
+    }
+  };
+
+  it("a mouse that runs through the way of the net between two uploads is caught, however long a tick is", () => {
+    for (const tick of [10, 50, 100]) {
+      const s = seeking();
+      s.put(s.mouse, ahead(WAY, 0.86));
+      s.shoot(s.start + 1000);
+      play(s, tick, [[360, ahead(WAY, 0.86 - 0.02)], [460, ahead(WAY, 0.56)], [560, ahead(WAY, 0.26)], [660, ahead(WAY, -0.04)]], 900);
+      expect(s.mouse.netUntil, `${tick}`).toBeGreaterThan(s.start + 1000);
+      // Where it was then, not where it has got to.
+      const aside = (s.mouse.pos[0] - AT[0]) * forward(YAW)[1] - (s.mouse.pos[2] - AT[2]) * forward(YAW)[0];
+      expect(aside).toBeGreaterThan(0.26);
+      expect(aside).toBeLessThan(0.56);
+    }
+  });
+
+  it("a mouse that has just got out of the way is not caught where it was last seen", () => {
+    for (const tick of [10, 50, 100]) {
+      const s = seeking();
+      s.shoot(s.start + 1000);
+      play(s, tick, [[200, ahead(WAY, 0.25)], [300, ahead(WAY, 0.5)], [400, ahead(WAY, 0.75)]], 1200);
+      expect(s.mouse.netUntil ?? null, `${tick}`).toBeNull();
+    }
+  });
+
+  it("right at the muzzle too, however long a tick is", () => {
+    for (const tick of [1, 50, 100]) {
+      const s = seeking();
+      // In a jump, just below the line of the shot and a little beside it.
+      s.mouse.pos = [ahead(0.3, 0.3)[0], AT[1] + 0.5, ahead(0.3, 0.3)[2]];
+      s.mouse.air = true;
+      s.mouse.groundAt = s.start + 990;
+      s.shoot(s.start + 1000, 0.3);
+      play(s, tick, [], 100);
+      expect(s.mouse.netUntil, `${tick}`).toBeGreaterThan(0);
+    }
+  });
+
+  it("a mouse is round: the corner of the box around it is not hit", () => {
+    const at: Vec3 = [1, 0, 1];
+    const corner: Vec3 = [1.16 + 0.24, 0.18, 1.16 + 0.24];
+    expect(fromBox(corner, { min: [0.84, 0, 0.84], max: [1.16, 0.36, 1.16] })).toBeLessThan(NET_GUN.radius);
+    expect(fromMouse(corner, at)).toBeGreaterThan(NET_GUN.radius);
+    expect(fromMouse([1, 0.36 + 0.2, 1], at)).toBeCloseTo(0.2);
+    expect(fromMouse([1, 0.1, 1.05], at)).toBe(0);
+  });
+
+  it("a net that comes first stops the hands on the cheese, however long a tick is", () => {
+    for (const tick of [10, 50, 100]) {
+      const s = seeking();
+      const piece = s.e.state.cheese[0]!;
+      Object.assign(piece, { state: "dropped", pos: [...s.mouse.pos], returnAt: null });
+      s.e.message(s.mouse.id, { t: "take", piece: piece.id }, s.start + 475);
+      expect(s.mouse.take).not.toBeNull();
+      s.shoot(s.start + 1000);
+      play(s, tick, [], 800);
+      expect(s.mouse.netUntil! - NET_GUN.holdMs - s.start - 1000, `${tick}`).toBeLessThan(475);
+      expect([s.mouse.take, piece.carrier ?? null], `${tick}`).toEqual([null, null]);
+    }
+  });
+
+  it("a mouse that comes down on a trap is in it at once, not again when the net is gone", () => {
+    const s = seeking();
+    s.e.state.items!.traps.push({ id: "t", pos: ahead(WAY), yaw: 0 });
+    s.mouse.pos = [ahead(WAY)[0], AT[1] + 0.667, ahead(WAY)[2]];
+    s.mouse.air = true;
+    s.mouse.groundAt = s.start + 1200;
+    s.shoot(s.start + 1000, 0);
+    play(s, 50, [], 700);
+    expect(s.e.state.items!.traps).toEqual([]);
+    const contact = s.mouse.netUntil! - NET_GUN.holdMs;
+    expect(s.mouse.heldUntil).toBeCloseTo(contact + ECONOMY.trapHoldMs, 3);
+    s.e.message(s.mouse.id, { t: "move", pos: ahead(WAY, 0.1), yaw: 0, air: false }, contact + NET_GUN.holdMs + 100);
+    expect(s.mouse.pos).toEqual(ahead(WAY));
+    s.e.message(s.mouse.id, { t: "move", pos: ahead(WAY, 0.1), yaw: 0, air: false }, contact + ECONOMY.trapHoldMs + 100);
+    expect(s.mouse.pos).toEqual(ahead(WAY, 0.1));
+    expect(s.mouse.heldUntil).toBeNull();
+  });
+
+  it("a room that comes back without the gun lets the mouse go, but not out of a trap", () => {
+    for (const trap of [null, 2000]) {
+      const s = seeking();
+      s.shoot(s.start + 1000);
+      play(s, 50, [], 600);
+      expect(s.mouse.netUntil).toBeGreaterThan(0);
+      const now = s.start + 1610;
+      s.mouse.heldUntil = trap && now + trap;
+      s.e.state.checkpointAt = now;
+      const back = RoomEngine.restore(s.e.serialize(), MAP, now, new Set(["c1", "c2", "c3"]), { ...s.opts, netGun: false });
+      const m = back.player(s.mouse.id)!;
+      expect(heldEnd(m)).toBe(trap ? now + trap : 0);
+      expect(itemsFor(back, back.seeker()!, now).held).toEqual(trap ? [{ id: m.id, until: now + trap }] : []);
+    }
   });
 });
 
@@ -214,7 +320,7 @@ describe("who hears of a hit", () => {
     drain(e);
     shoot(start + 1000);
     run(start + 1050, start + 2200);
-    expect(mouse.netted).toBe(true);
+    expect(mouse.netUntil).toBeGreaterThan(start);
     const all = told("c9");
     expect(all.filter((m) => m.event).map((m) => m.event!.kind)).toEqual(["fired"]);
     expect(all.every((m) => !m.items.held.length)).toBe(true);
@@ -230,7 +336,7 @@ describe("who hears of a hit", () => {
       drain(s.e);
       s.shoot(s.start + 1000);
       s.run(s.start + 1050, s.start + 2200);
-      expect(!!s.mouse.netted).toBe(hit);
+      expect(!!s.mouse.netUntil).toBe(hit);
       return s.told("c1").map((m) => ({ nets: m.items.nets, held: m.items.held, kind: m.event?.kind }));
     };
     expect(LIGHTS.lantern).toBeLessThan(WAY);

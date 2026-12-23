@@ -107,6 +107,25 @@ describe("a bot mouse and a net", () => {
   });
 });
 
+it("a net counts for a mouse bot from when it comes into its view, not from the shot", () => {
+  let n = 0;
+  const e = new RoomEngine(RoomEngine.create("ABCD", "ticket", T0, MAP, { role: "seeker", bots: 1, difficulty: "normal" }).state, MAP, { botsEnabled: true, random: () => `tok${++n}`, economy: true, netGun: true, light: () => "day" });
+  join(e, "c1", "Me", 1, T0, { ticket: "ticket" });
+  e.advance(T0 + ROUND.hidingMs);
+  const bot = e.bots()[0]!;
+  const st = { traps: new Map(), nets: new Map() };
+  bot.pos = ahead(5);
+  const start = T0 + ROUND.hidingMs;
+  const eye: Vec3 = [AT[0], AT[1] + 0.88, AT[2]];
+  e.state.items!.nets = [{ id: "n1", from: eye, to: ahead(5), at: start, endAt: start + 10_000, clear: {}, met: [], full: false }];
+  const d = new BotDriver();
+  const wall = { min: [-100, -100, -100], max: [100, 100, 100] } as never;
+  const seen = (ms: number, cover: never[]) => d["itemsOf"](e, bot, st as never, cover, 250, start + ms).nets!.length;
+  expect([seen(0, [wall]), seen(300, [wall]), seen(350, []), seen(550, []), seen(600, [])]).toEqual([0, 0, 0, 0, 1]);
+  // Out of view for a moment: it has to notice it again.
+  expect([seen(650, [wall]), seen(700, []), seen(900, []), seen(950, [])]).toEqual([0, 0, 0, 1]);
+});
+
 describe("whole rounds", () => {
   it("bots buy it where the shop has it", () => {
     const bought = new Set<string>();
@@ -142,7 +161,7 @@ describe("whole rounds", () => {
         e.advance(now);
         e.player(me)!.pos = [500, 0, 500];
         d.tick(e, now);
-        for (const h of e.players) if (h.netted) under.add(`${h.id} ${h.heldUntil}`);
+        for (const h of e.players) if (h.netUntil) under.add(`${h.id} ${h.netUntil}`);
         most = Math.max(most, e.state.items?.count ?? 0);
         e.out = [];
       }

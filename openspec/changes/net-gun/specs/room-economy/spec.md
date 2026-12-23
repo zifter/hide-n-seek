@@ -23,6 +23,14 @@ SHALL be held in place for 3 seconds, and a disguise ends. The hider is not caug
 - **WHEN** the net reaches a hider that looks like an object
 - **THEN** it is a mouse again and is held
 
+#### Scenario: Running across
+- **WHEN** a hider runs through the path of the net between two of its updates
+- **THEN** it is held if its way and the net's way came within reach at the same moment, for 3 seconds from that moment
+
+#### Scenario: Down onto a mousetrap
+- **WHEN** a net brings a hider down onto an armed mousetrap
+- **THEN** the trap snaps at once, and the hider is free when the longer of the two holds ends
+
 #### Scenario: Two hiders side by side
 - **WHEN** the net reaches two hiders
 - **THEN** only the first one is held, and a second net does not take a hider that is under a net already

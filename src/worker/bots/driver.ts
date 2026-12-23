@@ -31,6 +31,8 @@ interface BotState {
   role: Player["role"];
   /** Since when a mouse bot has each trap in view. */
   traps: Map<string, number>;
+  /** The same for the nets of the net gun. */
+  nets: Map<string, number>;
   /** Its mind once it is caught. */
   ghost: GhostBrain;
 }
@@ -105,6 +107,7 @@ export class BotDriver {
         st.sight.reset();
         st.objects.reset();
         st.traps.clear();
+        st.nets.clear();
       }
       if (bot.role === "ghost") {
         this.ghost(e, bot, st, steps, now);
@@ -226,9 +229,14 @@ export class BotDriver {
     }
     const eye: Vec3 = [bot.pos[0], bot.pos[1] + EYE.mouse, bot.pos[2]];
     const seen = traps.filter((t) => Math.hypot(t.pos[0] - eye[0], t.pos[2] - eye[2]) <= BOT_ITEMS.trapSight && lineOfSight(eye, [t.pos[0], t.pos[1] + 0.05, t.pos[2]], cover));
-    for (const id of [...st.traps.keys()]) if (!seen.some((t) => t.id === id)) st.traps.delete(id);
-    for (const t of seen) if (!st.traps.has(t.id)) st.traps.set(t.id, now);
-    return { have: {}, traps: seen.filter((t) => now - st.traps.get(t.id)! >= reactionMs), shown: [], held: [], nets: nets.filter((n) => now - n.at >= reactionMs && lineOfSight(eye, netAt(n, now), cover)) };
+    const inView = nets.filter((n) => lineOfSight(eye, netAt(n, now), cover));
+    const since = (all: Map<string, number>, things: readonly { id: string }[]) => {
+      for (const id of [...all.keys()]) if (!things.some((t) => t.id === id)) all.delete(id);
+      for (const t of things) if (!all.has(t.id)) all.set(t.id, now);
+    };
+    since(st.traps, seen);
+    since(st.nets, inView);
+    return { have: {}, traps: seen.filter((t) => now - st.traps.get(t.id)! >= reactionMs), shown: [], held: [], nets: inView.filter((n) => now - st.nets.get(n.id)! >= reactionMs) };
   }
 
   /** The echo as this bot's own screen has it: the cat what the server showed it, a mouse the wave. */
@@ -354,7 +362,7 @@ export class BotDriver {
       // Ghosts (after a restore mid-round) only drift: no brain, no hiding spot, no claim.
       const brain: Brain =
         bot.role === "seeker" ? new SeekerBrain(e.map, random) : bot.role === "hider" && spots[next] ? new MouseBrain(e.map, spots[next++]!, bot.id, claims, random) : { think: (p) => ({ vx: 0, vz: 0, jump: false, swing: false, yaw: p.self.yaw }) };
-      this.bots.set(bot.id, { brain, body: { pos: [...bot.pos] as Vec3, vy: 0, onGround: true }, sight: new Sight(), objects: new Sight(), role: bot.role, traps: new Map(), ghost: new GhostBrain(rng(hash(`${e.state.code}:${e.state.round}:${bot.id}:ghost`)), (p) => insideForGhost(p, e.map)) });
+      this.bots.set(bot.id, { brain, body: { pos: [...bot.pos] as Vec3, vy: 0, onGround: true }, sight: new Sight(), objects: new Sight(), role: bot.role, traps: new Map(), nets: new Map(), ghost: new GhostBrain(rng(hash(`${e.state.code}:${e.state.round}:${bot.id}:ghost`)), (p) => insideForGhost(p, e.map)) });
     }
   }
 }

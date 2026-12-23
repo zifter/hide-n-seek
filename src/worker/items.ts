@@ -27,7 +27,10 @@ export const newItems = (): Items => ({ count: 0, traps: [], poppers: [], sprung
 /** How many of an item the cat still has this round; of a net gun, its shots. */
 export const left = (p: Player, item: UsableItem): number => p.items.filter((b) => b.item === item).reduce((n, b) => n + (item === "netgun" ? NET_GUN.shots - (b.used ?? 0) : 1), 0);
 
-export const isHeld = (p: Player, now: number): boolean => (p.heldUntil ?? 0) > now;
+/** Until when a mouse cannot move, in a trap or under a net, ms; 0 when nothing holds it. */
+export const heldEnd = (p: Player): number => Math.max(p.heldUntil ?? 0, p.netUntil ?? 0);
+
+export const isHeld = (p: Player, now: number): boolean => heldEnd(p) > now;
 
 /** The cat puts a trap down, throws a popper or shoots a net. A refused use costs nothing. */
 export function useItem(e: RoomEngine, p: Player, item: UsableItem, yaw: number, pitch: number, now: number): ItemError | ItemEvent {
@@ -76,7 +79,6 @@ export function stepOnTrap(e: RoomEngine, p: Player, from: Vec3, now: number): I
   const at: Vec3 = [hit.at[0], y, hit.at[2]];
   if (!bodyBlocked(e.map.boxes, at, BODY.mouse)) p.pos = at;
   p.heldUntil = now + ECONOMY.trapHoldMs;
-  p.netted = false;
   const gone = items.traps.filter((t) => t === hit.t || crossesTrap(p.pos, p.pos, t.pos));
   items.traps = items.traps.filter((t) => !gone.includes(t));
   items.sprung.push(...gone);
@@ -108,14 +110,16 @@ const restricted = (viewer: Player): boolean => viewer.role === "spectator" || v
 export function itemsFor(e: RoomEngine, viewer: Player, now: number): ItemsView {
   const { traps, poppers, sprung, nets } = e.state.items ?? newItems();
   const cat = viewer.role === "seeker";
-  const flying = nets?.length ? { nets: netsView(nets) } : {};
+  const flown = netsView(nets, now);
+  const flying = flown.length ? { nets: flown } : {};
+  const net = (h: Player) => (h.netUntil ?? 0) > now;
   if (restricted(viewer)) return { traps: [...traps, ...sprung].sort((a, b) => a.id.localeCompare(b.id)), poppers, ...flying, held: [] };
-  const known = cat ? e.hidersInPlay().filter((h) => !e.hiddenFromCat(viewer, h)) : e.hidersInPlay().filter((h) => h === viewer || h.netted);
+  const known = cat ? e.hidersInPlay().filter((h) => !e.hiddenFromCat(viewer, h)) : e.hidersInPlay().filter((h) => h === viewer || net(h));
   return {
     traps: cat ? traps.filter((t) => !e.tooDark(viewer, t.pos)) : traps,
     poppers,
     ...flying,
-    held: known.filter((h) => isHeld(h, now)).map((h) => ({ id: h.id, until: h.heldUntil!, ...(h.netted ? { net: true as const } : {}) })),
+    held: known.filter((h) => isHeld(h, now)).map((h) => ({ id: h.id, until: heldEnd(h), ...(net(h) ? { net: h.netUntil! } : {}) })),
   };
 }
 

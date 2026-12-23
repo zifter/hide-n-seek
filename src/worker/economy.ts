@@ -69,7 +69,7 @@ export function withoutShop(e: RoomEngine): void {
   const s = e.state;
   for (const p of s.players) {
     p.reserved = p.items = [];
-    p.heldUntil = null;
+    p.heldUntil = p.netUntil = null;
   }
   s.items = null;
   s.leaders = [];
