@@ -2,6 +2,7 @@
   "character": { "triangles": [15000, 4000], "size": 1500000, "texture": 1024 },
   "furniture": { "triangles": [6000, 1500], "size": 700000, "texture": 1024 },
   "prop": { "triangles": [1500, 400], "size": 200000, "texture": 512 },
+  "life": { "triangles": [12000, 3000], "size": 700000, "texture": 1024 },
   "room": { "triangles": [20000], "size": 1500000, "texture": 1024 },
   "material": { "size": 260000, "texture": 1024 }
 }

@@ -299,11 +299,13 @@ def _occlusion(P, N, F, reach, ground, darkest, rays=48):
     return 1 - (1 - darkest) * np.clip(out[inv.ravel()] * 1.35, 0, 1)
 
 
-def export(name, parts, reach=0.28, ground=True, darkest=0.32, out=None, glow=None):
+def export(name, parts, reach=0.28, ground=True, darkest=0.32, out=None, glow=None, prints=None, snap=False):
     """Write public/assets/<name>.glb. parts: {"seat": function(low) -> Mesh, or (lod0, lod1)}.
 
     glow: {key: {"image": WebP bytes, "strength": 2.0}}, light sources of the model's own. Name them in
-    MATERIALS first, with a tile size and a colour.
+    MATERIALS first, with a tile size and a colour. prints: {key: WebP bytes}, a sheet of pictures of the
+    model's own (prints.py), named the same way. snap: round places to
+    1/2 mm, and all else, in steps a packed file stores well: a third off the download.
     """
     path = out or os.path.join(ASSETS, name + ".glb")
     blob, views, acc, meshes, keys = bytearray(), [], [], [], []
@@ -343,6 +345,8 @@ def export(name, parts, reach=0.28, ground=True, darkest=0.32, out=None, glow=No
                 uv = np.concatenate([p[2] for p, _ in mine]) / MATERIALS[key]["size"]
                 col = np.concatenate([p[3] * light[b:b + len(p[0]), None] for p, b in mine])
                 tri = np.concatenate([p[4] + k for (p, _), k in zip(mine, n0)])
+                if snap:  # before equal vertices are joined
+                    pos, uv, nor, col = np.round(pos * 2048) / 2048, np.round(uv * 512) / 512, np.round(nor * 63) / 63, np.round(col * 51) / 51
                 # The game's z points at the viewer of the front; glTF's points away from it.
                 flipz = np.array([1, 1, -1])
                 pos, nor, tri = pos * flipz, nor * flipz, tri[:, ::-1]
@@ -385,11 +389,18 @@ def export(name, parts, reach=0.28, ground=True, darkest=0.32, out=None, glow=No
             materials.append({"name": k, "pbrMetallicRoughness": look, "emissiveFactor": [1, 1, 1],
                               "emissiveTexture": {"index": len(images) - 1},
                               "extensions": {"KHR_materials_emissive_strength": {"emissiveStrength": glow[k]["strength"]}}})
+        elif k in (prints or {}):
+            while len(blob) % 4:
+                blob.append(0)
+            views.append({"buffer": 0, "byteOffset": len(blob), "byteLength": len(prints[k])})
+            blob.extend(prints[k])
+            images.append({"mimeType": "image/webp", "bufferView": len(views) - 1})
+            materials.append({"name": k, "pbrMetallicRoughness": {**look, "baseColorFactor": [1, 1, 1, 1], "baseColorTexture": {"index": len(images) - 1}}})
         else:
             materials.append({"name": "nooks/" + k, "pbrMetallicRoughness": look})
     own = {}
     if images:
-        extensions += ["EXT_texture_webp", "KHR_materials_emissive_strength"]
+        extensions += ["EXT_texture_webp"] + (["KHR_materials_emissive_strength"] if glow else [])
         own = {"images": images, "textures": [{"extensions": {"EXT_texture_webp": {"source": i}}} for i in range(len(images))]}
     while len(blob) % 4:
         blob.append(0)

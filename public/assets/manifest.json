@@ -639,6 +639,10 @@
     "house/walls-hall": {
       "file": "room/walls-hall.glb",
       "lightmap": "room/walls-hall-light.webp"
+    },
+    "house/life-landing": {
+      "file": "life/life-landing.glb",
+      "lodDistance": 9
     }
   },
   "materials": {
