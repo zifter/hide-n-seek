@@ -1,17 +1,21 @@
 // The mousetrap and the popper in a round (spec room-economy, OpenSpec coins-and-shop). The engine calls this. What a player
 // is told goes through `itemsFor`: the cat never hears of what the dark hides from it.
-import { BODY, ECONOMY, MOVE } from "../shared/constants";
+import { BODY, ECONOMY, MOVE, NET_GUN } from "../shared/constants";
 import type { Vec3 } from "../shared/geom";
 import { crossesTrap, popperPath, trapPlace, type ItemError, type ItemEvent, type ItemsView, type Popper, type Trap, type UsableItem } from "../shared/items";
 import { bodyBlocked, supportBelow } from "../shared/physics";
 import { EYE } from "./bots/perceive";
 import type { Player, RoomEngine } from "./engine";
+import { netsView, shoot, type Net } from "./net-gun";
 
 export interface Items {
   /** For ids. */
   count: number;
   traps: Trap[];
   poppers: Popper[];
+  /** Nets of the net gun on their way, and when the cat can shoot again. */
+  nets?: Net[];
+  gunAt?: number;
   /** Where the last popper showed the cat mice, and when, for a bot cat. */
   shown?: { at: number; pos: Vec3[] };
   /** Traps that held a mouse: a restricted spectator still sees them, or their end would tell it where a mouse is. */
@@ -20,12 +24,12 @@ export interface Items {
 
 export const newItems = (): Items => ({ count: 0, traps: [], poppers: [], sprung: [] });
 
-/** How many of an item the cat still has this round. */
-export const left = (p: Player, item: UsableItem): number => p.items.filter((b) => b.item === item).length;
+/** How many of an item the cat still has this round; of a net gun, its shots. */
+export const left = (p: Player, item: UsableItem): number => p.items.filter((b) => b.item === item).reduce((n, b) => n + (item === "netgun" ? NET_GUN.shots - (b.used ?? 0) : 1), 0);
 
 export const isHeld = (p: Player, now: number): boolean => (p.heldUntil ?? 0) > now;
 
-/** The cat puts a trap down or throws a popper. A refused use costs nothing. */
+/** The cat puts a trap down, throws a popper or shoots a net. A refused use costs nothing. */
 export function useItem(e: RoomEngine, p: Player, item: UsableItem, yaw: number, pitch: number, now: number): ItemError | ItemEvent {
   const s = e.state;
   if (!e.economy || s.phase !== "seeking" || p.role !== "seeker" || !s.items) return "not_allowed";
@@ -38,6 +42,10 @@ export function useItem(e: RoomEngine, p: Player, item: UsableItem, yaw: number,
     if (typeof pos === "string") return pos;
     s.items.traps.push({ id, pos, yaw });
     event = { kind: "placed", id, pos, at: now };
+  } else if (item === "netgun") {
+    const shot = shoot(e, p, id, yaw, pitch, now);
+    if (typeof shot === "string") return shot;
+    event = shot;
   } else {
     const from: Vec3 = [p.pos[0], p.pos[1] + EYE.cat, p.pos[2]];
     const landAt = now + ECONOMY.popperFlightMs;
@@ -45,7 +53,9 @@ export function useItem(e: RoomEngine, p: Player, item: UsableItem, yaw: number,
     event = { kind: "thrown", id, pos: from, at: now };
   }
   s.items.count++;
-  p.items.splice(i, 1);
+  const b = p.items[i]!;
+  b.used = (b.used ?? 0) + 1;
+  if (item !== "netgun" || b.used >= NET_GUN.shots) p.items.splice(i, 1);
   return event;
 }
 
@@ -66,6 +76,7 @@ export function stepOnTrap(e: RoomEngine, p: Player, from: Vec3, now: number): I
   const at: Vec3 = [hit.at[0], y, hit.at[2]];
   if (!bodyBlocked(e.map.boxes, at, BODY.mouse)) p.pos = at;
   p.heldUntil = now + ECONOMY.trapHoldMs;
+  p.netted = false;
   const gone = items.traps.filter((t) => t === hit.t || crossesTrap(p.pos, p.pos, t.pos));
   items.traps = items.traps.filter((t) => !gone.includes(t));
   items.sprung.push(...gone);
@@ -95,22 +106,26 @@ const restricted = (viewer: Player): boolean => viewer.role === "spectator" || v
 
 /** The items as `viewer` may know them now. */
 export function itemsFor(e: RoomEngine, viewer: Player, now: number): ItemsView {
-  const { traps, poppers, sprung } = e.state.items ?? newItems();
+  const { traps, poppers, sprung, nets } = e.state.items ?? newItems();
   const cat = viewer.role === "seeker";
-  if (restricted(viewer)) return { traps: [...traps, ...sprung].sort((a, b) => a.id.localeCompare(b.id)), poppers, held: [] };
+  const flying = nets?.length ? { nets: netsView(nets) } : {};
+  if (restricted(viewer)) return { traps: [...traps, ...sprung].sort((a, b) => a.id.localeCompare(b.id)), poppers, ...flying, held: [] };
+  const known = cat ? e.hidersInPlay().filter((h) => !e.hiddenFromCat(viewer, h)) : e.hidersInPlay().filter((h) => h === viewer || h.netted);
   return {
     traps: cat ? traps.filter((t) => !e.tooDark(viewer, t.pos)) : traps,
     poppers,
-    held: (cat ? e.hidersInPlay().filter((h) => !e.hiddenFromCat(viewer, h)) : viewer.role === "hider" ? [viewer] : []).filter((h) => isHeld(h, now)).map((h) => ({ id: h.id, until: h.heldUntil! })),
+    ...flying,
+    held: known.filter((h) => isHeld(h, now)).map((h) => ({ id: h.id, until: h.heldUntil!, ...(h.netted ? { net: true as const } : {}) })),
   };
 }
 
 /** What `viewer` may hear of an event: names go to the cat only, and nothing of a trap that goes off where it cannot see. */
 export function eventFor(e: RoomEngine, viewer: Player, event: ItemEvent): ItemEvent | null {
   const { ids, ...bare } = event;
-  if (viewer.role !== "seeker") return bare.kind === "snapped" && restricted(viewer) ? null : bare;
+  const caught = bare.kind === "snapped" || bare.kind === "netted";
+  if (viewer.role !== "seeker") return caught && restricted(viewer) ? null : bare;
   if (bare.kind === "disarmed") return e.tooDark(viewer, bare.pos) ? null : bare;
-  if (bare.kind !== "snapped") return bare.kind === "popped" ? event : bare;
+  if (!caught) return bare.kind === "popped" ? event : bare;
   const hidden = e.tooDark(viewer, bare.pos) || ids?.some((id) => e.hiddenFromCat(viewer, e.player(id)!));
   return hidden ? null : bare;
 }

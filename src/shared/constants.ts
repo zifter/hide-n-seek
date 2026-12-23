@@ -105,7 +105,7 @@ export const FINALE = {
 } as const;
 
 /** What the shop sells (spec room-economy). */
-export const ITEM_KINDS = ["mousetrap", "popper", "spare"] as const;
+export const ITEM_KINDS = ["mousetrap", "popper", "netgun", "spare"] as const;
 export type ItemKind = (typeof ITEM_KINDS)[number];
 
 /** Coins and the shop (spec room-economy). */
@@ -118,6 +118,7 @@ export const ECONOMY = {
   items: {
     mousetrap: { price: 4, limit: 2, role: "seeker" },
     popper: { price: 5, limit: 1, role: "seeker" },
+    netgun: { price: 6, limit: 1, role: "seeker" },
     spare: { price: 3, limit: 1, role: "hider" },
   },
   /** The most the cat spends for one round. */
@@ -140,6 +141,20 @@ export const ECONOMY = {
   popperFuseMs: 1000,
   popperRadius: 5,
   revealMs: 1000,
+} as const;
+
+/** The cat's net gun (OpenSpec net-gun). */
+export const NET_GUN = {
+  shots: 2,
+  /** The net flies straight, this far at most, m, at this speed, m/s: from the middle of a room a mouse can still step aside. */
+  range: 8,
+  speed: 10,
+  /** It catches a mouse whose body comes this near its middle, m. */
+  radius: 0.35,
+  /** The mouse cannot move for this long, ms. */
+  holdMs: 3000,
+  /** Between two shots, ms. */
+  reloadMs: 1000,
 } as const;
 
 /** The cheese heist (spec cheese-heist). */
@@ -421,6 +436,19 @@ export const BOT_ITEMS = {
   trapSight: 5,
   /** and takes this much more way to go around one: on the run, and with time to choose, m. */
   trapDetour: { running: 4, calm: 30 },
+} as const;
+
+/**
+ * The net gun and bots. A bot cat shoots at a mouse it has chased for `afterMs`, from between `near` and `far` m, `errorDeg`
+ * off at most, and aims at where the mouse will be by `lead` of its speed. A mouse bot that sees a net come steps aside with
+ * the chance `dodge`.
+ */
+export const BOT_GUN = {
+  near: 2.2,
+  far: 7,
+  easy: { afterMs: 1500, errorDeg: 9, lead: 0, dodge: 0.15 },
+  normal: { afterMs: 900, errorDeg: 5, lead: 0.6, dodge: 0.4 },
+  hard: { afterMs: 500, errorDeg: 2.5, lead: 1, dodge: 0.7 },
 } as const;
 
 /**

@@ -19,6 +19,7 @@ export default defineConfig(({ command }) => ({
     __DEV_MAP__: JSON.stringify(command === "serve" ? (process.env.DEV_MAP ?? devVars.DEV_MAP ?? "") : ""),
     __DEV_PRANKS__: JSON.stringify(command === "serve" ? (process.env.DEV_PRANKS ?? devVars.DEV_PRANKS ?? "") : ""),
     __DEV_ECHO__: JSON.stringify(command === "serve" ? (process.env.DEV_ECHO ?? devVars.DEV_ECHO ?? "") : ""),
+    __DEV_NETGUN__: JSON.stringify(command === "serve" ? (process.env.DEV_NETGUN ?? devVars.DEV_NETGUN ?? "") : ""),
     __DEV_FINALE__: JSON.stringify(command === "serve" ? (process.env.DEV_FINALE ?? devVars.DEV_FINALE ?? "") : ""),
     __DEV_LIGHT__: JSON.stringify(command === "serve" ? (process.env.DEV_LIGHT ?? devVars.DEV_LIGHT ?? "") : ""),
     __DEV_SHOP__: JSON.stringify(command === "serve" ? (process.env.DEV_SHOP ?? devVars.DEV_SHOP ?? "") : ""),

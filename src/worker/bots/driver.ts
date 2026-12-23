@@ -9,6 +9,7 @@ import type { Vec3 } from "../../shared/geom";
 import type { EchoWave } from "../../shared/echo";
 import { inFinale } from "../../shared/finale";
 import { lineOfSight } from "../../shared/los";
+import { netAt } from "../../shared/net-gun";
 import { roomAt } from "../../shared/lights";
 import { insideForGhost, step, stepGhost, type Body } from "../../shared/physics";
 import { isPranked, prankTargets } from "../../shared/pranks";
@@ -218,16 +219,16 @@ export class BotDriver {
 
   /** What this bot knows of the cat's items: what its screen shows, a mouse only the traps it has had in view for a moment. */
   private itemsOf(e: RoomEngine, bot: Player, st: BotState, cover: Parameters<typeof pointOnScreen>[4], reactionMs: number, now: number): ItemsPercept {
-    const { traps, held } = itemsFor(e, bot, now);
+    const { traps, held, nets = [] } = itemsFor(e, bot, now);
     if (bot.role === "seeker") {
       const shown = e.state.items?.shown;
-      return { have: { mousetrap: left(bot, "mousetrap"), popper: left(bot, "popper") }, traps, shown: shown && now - shown.at < ECONOMY.revealMs ? shown.pos : [], held: held.map((h) => [...e.player(h.id)!.pos] as Vec3) };
+      return { have: { mousetrap: left(bot, "mousetrap"), popper: left(bot, "popper"), netgun: left(bot, "netgun") }, gunReady: now >= (e.state.items?.gunAt ?? 0), traps, shown: shown && now - shown.at < ECONOMY.revealMs ? shown.pos : [], held: held.map((h) => [...e.player(h.id)!.pos] as Vec3) };
     }
     const eye: Vec3 = [bot.pos[0], bot.pos[1] + EYE.mouse, bot.pos[2]];
     const seen = traps.filter((t) => Math.hypot(t.pos[0] - eye[0], t.pos[2] - eye[2]) <= BOT_ITEMS.trapSight && lineOfSight(eye, [t.pos[0], t.pos[1] + 0.05, t.pos[2]], cover));
     for (const id of [...st.traps.keys()]) if (!seen.some((t) => t.id === id)) st.traps.delete(id);
     for (const t of seen) if (!st.traps.has(t.id)) st.traps.set(t.id, now);
-    return { have: {}, traps: seen.filter((t) => now - st.traps.get(t.id)! >= reactionMs), shown: [], held: [] };
+    return { have: {}, traps: seen.filter((t) => now - st.traps.get(t.id)! >= reactionMs), shown: [], held: [], nets: nets.filter((n) => now - n.at >= reactionMs && lineOfSight(eye, netAt(n, now), cover)) };
   }
 
   /** The echo as this bot's own screen has it: the cat what the server showed it, a mouse the wave. */

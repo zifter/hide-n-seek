@@ -3,6 +3,7 @@
 import type { Box, Vec3 } from "../../shared/geom";
 import type { BOT_LEVEL } from "../../shared/constants";
 import type { UsableItem } from "../../shared/items";
+import type { FlyingNet } from "../../shared/net-gun";
 import type { LightsView } from "../../shared/lights";
 import type { Difficulty, Phase } from "../../shared/protocol";
 
@@ -58,9 +59,12 @@ export interface ItemsPercept {
   have: Partial<Record<UsableItem, number>>;
   /** Traps: for a mouse bot those in its view. */
   traps: { id: string; pos: Vec3 }[];
-  /** For a cat bot: the mice a popper shows it now, and the ones it is told sit in a trap. */
+  /** For a cat bot: the mice a popper shows it now, and the ones it is told sit in a trap or under a net. */
   shown: Vec3[];
   held: Vec3[];
+  /** For a cat bot: its net gun can shoot. For a mouse bot: the nets it has seen on their way for a moment. */
+  gunReady?: boolean;
+  nets?: FlyingNet[];
 }
 
 /** The cat's echo (spec echolocation). */
@@ -123,6 +127,6 @@ export interface Intent {
   pull?: string;
   /** Call the echo. */
   echo?: boolean;
-  /** Put down a trap or throw a popper, that way. */
+  /** Put down a trap, throw a popper or shoot a net, that way. */
   use?: { item: UsableItem; yaw: number; pitch: number };
 }
