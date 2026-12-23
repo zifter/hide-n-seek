@@ -3,10 +3,9 @@
 ### Requirement: Props and interactive objects
 The map SHALL place at least 4 real instances of each disguise object (mug, slipper, cactus in a
 pot, book, jar) where they make sense. The interactive objects for ghost pranks SHALL be those light
-props and, in an evening round, the lamps of each room. Every open room SHALL have at least one of
-those props. Doors that cannot move are not interactive. Disguise props SHALL stand at least 0.5 m
-from other decor and at least 6 m from the seeker spawn. These objects are decorative: they do
-not block movement or the net.
+props, at least one in every open room, and in an evening round the lamps. Disguise props SHALL
+stand at least 0.5 m from other decor and at least 6 m from the seeker spawn. They do not block
+movement or the net.
 
 #### Scenario: Kitchen props
 - **WHEN** a hider looks around the kitchen
