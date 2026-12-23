@@ -261,7 +261,8 @@ def hat(m, r, h, tint, band, brim=1.0, key="wool"):
         m.lathe(key, (0, 0, 0), [(-0.006, r * brim), (0.012, r * 0.62), (h * 0.9, r * 0.46), (h, 0)], 14, 1, tint, 50)
         return
     m.lathe(key, (0, 0, 0), [(0.0, r * 0.5), (-0.012, r * brim), (0.0, r * brim * 1.01), (0.012, r * 0.62), (h * 0.55, r * 0.56), (h * 0.9, r * 0.46), (h, r * 0.2), (h * 0.97, 0)], 18, 1, tint, 50)
-    m.lathe("linen", (0, 0, 0), [(0.014, r * 0.635), (h * 0.3, r * 0.605)], 18, 1, band)
+    if band is not None:
+        m.lathe("linen", (0, 0, 0), [(0.014, r * 0.635), (h * 0.3, r * 0.605)], 18, 1, band)
 
 
 def umbrella(m, h, tint, tip="brass", key="linen"):

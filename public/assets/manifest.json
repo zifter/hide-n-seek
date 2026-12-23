@@ -656,6 +656,18 @@
       "file": "life/life-kitchen.glb",
       "lodDistance": 9
     },
+    "house/life-boiler": {
+      "file": "life/life-boiler.glb",
+      "lodDistance": 9
+    },
+    "house/life-vault": {
+      "file": "life/life-vault.glb",
+      "lodDistance": 9
+    },
+    "house/life-garden": {
+      "file": "life/life-garden.glb",
+      "lodDistance": 9
+    },
     "house/life-landing": {
       "file": "life/life-landing.glb",
       "lodDistance": 9
