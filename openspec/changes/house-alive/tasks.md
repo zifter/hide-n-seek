@@ -7,10 +7,10 @@
 ## 2. Upper floor, stair hall and attic
 
 - [x] 2.1 Upper landing: washing day, the children's wall, the open linen cupboard.
-- [ ] 2.2 Library.
-- [ ] 2.3 Bedroom.
-- [ ] 2.4 Nursery.
-- [ ] 2.5 Bathroom.
+- [x] 2.2 Library.
+- [x] 2.3 Bedroom.
+- [x] 2.4 Nursery.
+- [x] 2.5 Bathroom.
 - [ ] 2.6 Stair hall with its gallery; the clock's pendulum is a node of its own.
 - [ ] 2.7 Attic.
 
