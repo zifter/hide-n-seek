@@ -6,6 +6,7 @@ import { Matrix, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { BODY, CHEESE, MOVE, NET, PALETTE } from "../../shared/constants";
 import { disguisedCollision, nearestSource, turnToward, type PropBody } from "../../shared/disguise";
 import type { Collision, Vec3 } from "../../shared/geom";
+import type { Light, LightsEvent, LightsView } from "../../shared/lights";
 import { lineOfSight } from "../../shared/los";
 import { bodyBlocked, ghostStart } from "../../shared/physics";
 import type { CheeseEvent, ClientMsg, JoinError, MaskError, MaskState, PlayerView, Role, RoomView, ServerMsg } from "../../shared/protocol";
@@ -40,6 +41,7 @@ import { CATCH_MOMENT, CATCH_MOMENT_MS, replayView, shotAt, ShotRecorder, type S
 import type { CheesePiece } from "../scene/cheese";
 import { CheeseHands } from "./cheese";
 import { INTERP_DELAY_MS, swingDue, Track } from "./interp";
+import { LampHands } from "./lamps";
 import { LocalPlayer, type LocalRole } from "./local-player";
 import { RoundSounds } from "./sounds";
 import { Turner } from "./turner";
@@ -47,10 +49,10 @@ import { Turner } from "./turner";
 export interface SessionContext {
   stage: Stage;
   world: World;
-  /** Loads a map in the background; resolves when a round on it can begin, false if this version has no such map. */
-  loadMap(id: string): Promise<boolean>;
+  /** Loads a map in the background, in the light of its round; resolves when a round on it can begin, false if this version has no such map. */
+  loadMap(id: string, light: Light): Promise<boolean>;
   /** Draws that map from now on; false if this version has no such map. */
-  showMap(id: string): boolean;
+  showMap(id: string, light: Light): boolean;
   /** The overlay root for this session's screens. */
   root: HTMLElement;
   input: InputSource;
@@ -129,6 +131,7 @@ export class GameSession {
   private maskUsed = remembered(MASK_USED_KEY);
   private readonly rig = new CameraRig();
   private readonly hands: CheeseHands;
+  private readonly lamps: LampHands;
   private takeFailedUntil = 0;
   private readonly marks: Marks;
   private fpNet: FirstPersonNet | null = null;
@@ -156,7 +159,7 @@ export class GameSession {
   private lastRole: Role = "none";
   private lastRound = 0;
   /** The next round's map as last asked for, and whether it is here. */
-  private map = { id: "", loaded: false };
+  private map: { id: string; light: Light; loaded: boolean } = { id: "", light: "day", loaded: false };
   private wasBlocked = false;
   /** What this seat drew lately, for the replay of its own catch. */
   private readonly shots = new ShotRecorder();
@@ -214,6 +217,7 @@ export class GameSession {
     document.addEventListener("visibilitychange", this.onHidden);
     this.effects = createEffects(ctx.stage.scene);
     this.hands = new CheeseHands(() => ctx.world.map.boxes, (m) => this.send(m));
+    this.lamps = new LampHands(() => ctx.world.map, (m) => this.send(m));
     this.marks = new Marks(this.labels);
     ctx.root.append(this.screen, this.labels, this.hud.el, this.moments.el, this.conn, this.pauseRoot);
     this.socket = new RoomSocket(code, join, (m) => this.onMessage(m), (s) => this.onConn(s));
@@ -362,6 +366,10 @@ export class GameSession {
         this.hands.set(m.cheese, this.me);
         if (m.event) this.cheeseNews(m.event, m.cheese.delivered);
         return;
+      case "lights":
+        // Before the welcome this page is not in the round yet: the welcome brings them again.
+        if (this.me && this.inRound()) this.lightsNews(m.lights, m.event);
+        return;
       case "takeOff":
         if (this.hands.refused(this.clock.now())) this.takeFailedUntil = performance.now() + MASK_ERROR_MS;
         return;
@@ -400,6 +408,12 @@ export class GameSession {
     if (mine || (role !== "hider" && role !== "ghost")) return;
     if (e.kind === "taken") this.say(t("notice.pickup", { name }));
     if (e.kind === "dropped") this.say(t("notice.cheeseDropped"));
+  }
+
+  /** Which rooms are dark, and what just happened to a lamp. */
+  private lightsNews(lights: LightsView, event?: LightsEvent): void {
+    this.lamps.set(lights);
+    this.ctx.world.evening.set(lights, event, this.clock.now());
   }
 
   /** The puff, the thump and the squeak where a mouse went into the net. */
@@ -447,19 +461,19 @@ export class GameSession {
   // ---- Room state ----------------------------------------------------------------------------
 
   /** Loads the next round's map early and tells the server, which starts the round when everybody has it. */
-  private prepareMap(id: string): void {
-    if (this.map.id === id) return;
-    const map = { id, loaded: false };
+  private prepareMap(id: string, light: Light): void {
+    if (this.map.id === id && this.map.light === light) return;
+    const map = { id, light, loaded: false };
     this.map = map;
-    void this.ctx.loadMap(id).then((known) => {
+    void this.ctx.loadMap(id, light).then((known) => {
       map.loaded = known;
       if (known && this.map === map) this.send({ t: "ready", map: id });
     });
   }
 
   /** Draws the map of the round that begins; false if this page does not have it and must be reloaded. */
-  private showMap(id: string): boolean {
-    if (this.ctx.showMap(id)) {
+  private showMap(id: string, light: Light): boolean {
+    if (this.ctx.showMap(id, light)) {
       this.sounds.boxes = this.ctx.world.map.boxes;
       return true;
     }
@@ -472,7 +486,7 @@ export class GameSession {
   }
 
   private applyRoom(room: RoomView): void {
-    this.prepareMap(room.nextMap);
+    this.prepareMap(room.nextMap, room.nextLight);
     const prevPhase = this.lastPhase;
     let wasInRound = prevPhase === "hiding" || prevPhase === "seeking";
     if (wasInRound && room.round !== this.lastRound) {
@@ -484,7 +498,7 @@ export class GameSession {
     // The round is over with my catch: its results are on the way, there is no ghost view before them.
     if (this.lastCatch && phaseInRound(room) && wasInRound) return;
     this.lastCatch = false;
-    if (phaseInRound(room) && !wasInRound && !this.showMap(room.map)) return;
+    if (phaseInRound(room) && !wasInRound && !this.showMap(room.map, room.light)) return;
     this.room = room;
     const role = this.myRole();
     // The ghost view waits for the caught player's replay (a final catch has none).
@@ -698,6 +712,7 @@ export class GameSession {
     this.maskAsked = this.maskNext = this.maskError = null;
     void this.ctx.world.props.preload();
     void this.ctx.world.cheese.preload();
+    this.ctx.world.evening.round(this.ctx.world.map, this.room!.light);
     if (role !== "seeker" && role !== "hider") return;
     const first = firstReveal(this.code, this.room!.round);
     this.newcomer = first ? startRound(this.code, this.room!.round) : helped(this.code, this.room!.round);
@@ -786,6 +801,8 @@ export class GameSession {
     this.local = null;
     this.mask = null;
     this.hands.reset();
+    this.lamps.reset();
+    this.ctx.world.evening.round(null, "day");
     this.marks.update([], this.ctx.stage.camera, 0, 0);
     this.ctx.world.cheese.clear();
     this.poseKnown = false;
@@ -895,7 +912,13 @@ export class GameSession {
         this.turner.update(dt, input.turn, input.turnBy, (to) => turnToward(map, me, to, this.others()));
       }
       local.update(dt, input, slot === null ? map : this.disguisedMap(slot, prop ? this.turner.turn : 0));
-      if (input.action && role === "seeker" && room.phase === "seeking" && now >= this.nextSwingAt) {
+      const free = role === "hider" && !this.mask?.prop && !this.maskAsked && !this.hands.near && !this.hands.loaded(this.me, now);
+      const pulled = this.lamps.update({ held: input.take, as: room.phase !== "seeking" ? null : role === "seeker" ? "cat" : free ? "mouse" : null, pos, now }, () => {
+        this.forceUpload = true;
+        this.upload(local, now);
+      });
+      // E is also the net: at a cord it pulls that.
+      if (input.action && !pulled && role === "seeker" && room.phase === "seeking" && now >= this.nextSwingAt) {
         this.send({ t: "swing", yaw: local.yaw });
         this.fpNet?.swing();
         this.ctx.cue("swing", { gain: 1 });
@@ -951,9 +974,18 @@ export class GameSession {
       this.placeLabel(id, r, pose && visible && (ghostView || friend) ? pose.pos : null);
     }
     const cheese = this.drawCheese(shown);
+    if (room.light === "evening") this.ctx.world.evening.frame({ serverNow: now, role: this.myRole(), eye: [eye.x, eye.y, eye.z], cat: this.catPose(shown, now) });
     if (local && this.poseKnown && this.myRole() === "hider" && room.phase === "seeking") this.shoot(local, shown, now, cheese);
     this.sounds.countdown(room.phase, this.myRole(), room.deadline ? this.clock.secondsTo(room.deadline) : 0);
     this.drawHud(room, this.myRole(), now);
+  }
+
+  /** Where the cat is drawn: my own body, or the remote one. */
+  private catPose(shown: number, now: number): { pos: Vec3; yaw: number } | null {
+    if (this.local?.role === "cat") return this.poseKnown ? { pos: this.local.drawPos(), yaw: this.local.yaw } : null;
+    const cat = [...this.remotes.values()].find((r) => r.kind === "cat");
+    const pose = cat && !cat.track.stale(now) ? cat.track.at(shown) : null;
+    return pose && { pos: pose.pos, yaw: pose.yaw };
   }
 
   private hideHud(): void {
@@ -1189,5 +1221,5 @@ function paletteOf(color: number): number {
 }
 
 function emptyRoom(): RoomView {
-  return { code: "", phase: "lobby", round: 0, deadline: null, seekingMs: 0, players: [], settings: { bots: 0, difficulty: "normal", botsSeek: false, seekerMode: "turns", solo: false }, results: null, map: "", nextMap: "", starting: false };
+  return { code: "", phase: "lobby", round: 0, deadline: null, seekingMs: 0, players: [], settings: { bots: 0, difficulty: "normal", botsSeek: false, seekerMode: "turns", solo: false }, results: null, map: "", nextMap: "", light: "day", nextLight: "day", starting: false };
 }

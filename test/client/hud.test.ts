@@ -17,6 +17,8 @@ const room = (phase: RoomView["phase"]): RoomView => ({
   results: null,
   map: "flat",
   nextMap: "flat",
+  light: "day",
+  nextLight: "day",
   starting: false,
 });
 

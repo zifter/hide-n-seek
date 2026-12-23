@@ -3,6 +3,7 @@
 import type { CheeseView } from "./cheese";
 import type { PropState } from "./disguise";
 import type { Vec3 } from "./geom";
+import type { Light, LightsEvent, LightsView } from "./lights";
 
 export type Phase = "lobby" | "hiding" | "seeking" | "results";
 export type Role = "seeker" | "hider" | "ghost" | "spectator" | "none";
@@ -80,6 +81,9 @@ export interface RoomView {
   map: string;
   /** Between rounds: the map of the next one, to be loaded early. During a round it is `map`. */
   nextMap: string;
+  /** The light of this round, or of the last one between rounds, and of the next one, known as early as its map. */
+  light: Light;
+  nextLight: Light;
   /** The round has been started and waits for players who are still loading `nextMap`. */
   starting: boolean;
 }
@@ -128,6 +132,8 @@ export type ClientMsg =
   | { t: "letGo" }
   /** Put the piece I carry down here. */
   | { t: "drop" }
+  /** Pull the light cord, or the lever of the fuse box, with this id. */
+  | { t: "pull"; id: string }
   | { t: "start" }
   | { t: "toLobby" }
   | { t: "settings"; bots?: number; difficulty?: Difficulty; botsSeek?: boolean; seekerMode?: SeekerMode }
@@ -148,6 +154,8 @@ export type ServerMsg =
   | { t: "mask"; mask: MaskState; error?: MaskError }
   /** The cheese as I may know it; none until seeking starts. */
   | { t: "cheese"; cheese: CheeseView; event?: CheeseEvent }
+  /** Which rooms are dark in an evening round, at its start and with every change. */
+  | { t: "lights"; lights: LightsView; event?: LightsEvent }
   /** My take was refused or cancelled. */
   | { t: "takeOff" }
   /** Send your current movement state now, even when standing still (after a rejoin or a wake). */
@@ -195,6 +203,8 @@ export function parseClientMsg(raw: string): ClientMsg | null {
       return typeof o.map === "string" ? { t: "ready", map: o.map.slice(0, 64) } : null;
     case "take":
       return typeof o.piece === "string" ? { t: "take", piece: o.piece.slice(0, 16) } : null;
+    case "pull":
+      return typeof o.id === "string" ? { t: "pull", id: o.id.slice(0, 32) } : null;
     case "letGo":
     case "drop":
     case "start":

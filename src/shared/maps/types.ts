@@ -53,12 +53,26 @@ export interface MapRoom {
   id: RoomId;
   min: Vec3;
   max: Vec3;
+  /** Its floor areas, [x0, z0, x1, z1], where it is not all of its box. */
+  floors?: readonly (readonly [number, number, number, number])[];
 }
 
 export interface Spot {
   id: string;
   pos: Vec3;
   /** The waypoint a bot walks from to reach the spot (and back); the map test walks that leg. */
+  near: string;
+}
+
+/** A light cord, or the fuse box. */
+export interface LightSwitch {
+  id: string;
+  room: RoomId;
+  /** On the face of its wall, at floor height: the origin of its model. */
+  pos: Vec3;
+  /** The way it faces, into the room. */
+  yaw: number;
+  /** The waypoint a mouse and a cat walk to it from. */
   near: string;
 }
 
@@ -101,6 +115,9 @@ export interface MapDef extends Collision {
   hidingSpots: HidingSpot[];
   cheeseSpots: Spot[];
   mouseHoles: Spot[];
+  /** One light cord in every room, and the fuse box (spec lights-out); a map without them has no evening. */
+  cords: LightSwitch[];
+  fuseBox: LightSwitch | null;
   waypoints: Waypoint[];
   links: WaypointLink[];
   /** Search time by players in the round, where the map needs its own. */

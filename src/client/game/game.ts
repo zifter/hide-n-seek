@@ -1,5 +1,6 @@
 // Everything that needs Babylon.js, behind one dynamic import (improve-rendering D10): the menus never
 // wait for it. main.ts asks for it as soon as the first screen is up.
+import type { Light } from "../../shared/lights";
 import { MAP, MAPS } from "../../shared/maps/active";
 import type { JoinInfo } from "../net/socket";
 import type { RoomFiles } from "../scene/downloads";
@@ -51,16 +52,16 @@ export async function createGame(canvas: HTMLCanvasElement, quality: Quality, fi
   const complete = whenComplete(stage.scene, world.view, since);
   // The server is told only what is true: it has its own limit for a slow player.
   const loaded = whenComplete(stage.scene, world.view, since, Infinity);
-  const loadMap = async (id: string): Promise<boolean> => {
+  const loadMap = async (id: string, light: Light): Promise<boolean> => {
     const map = MAPS.byId(id);
     if (!map) return false;
     if (map === MAP) await loaded;
-    await world.load(map);
+    await world.load(map, light);
     return true;
   };
-  const showMap = (id: string): boolean => {
+  const showMap = (id: string, light: Light): boolean => {
     const map = MAPS.byId(id);
-    if (map) world.show(map);
+    if (map) world.show(map, light);
     return !!map;
   };
   return {
