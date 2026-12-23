@@ -640,6 +640,14 @@
       "file": "room/walls-hall.glb",
       "lightmap": "room/walls-hall-light.webp"
     },
+    "house/life-pantry": {
+      "file": "life/life-pantry.glb",
+      "lodDistance": 8
+    },
+    "house/life-hall": {
+      "file": "life/life-hall.glb",
+      "lodDistance": 9
+    },
     "house/life-landing": {
       "file": "life/life-landing.glb",
       "lodDistance": 9

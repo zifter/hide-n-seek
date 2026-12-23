@@ -5,6 +5,8 @@ import type { MapRoom, Placement, RoomId } from "./types";
 
 /** The rooms that have such a model, `house/life-<room>`. */
 export const DRESSED: readonly RoomId[] = [
+  "pantry",
+  "hall",
   "landing",
 ];
 
