@@ -137,4 +137,4 @@ def folded(m, x, y, z, w, d, sheets, key="linen", seed=0):
 
 
 def export(room, model, sheet, reach=0.1, **more):
-    kit.export("life/life-" + room, {"life-" + room: model}, reach=reach, prints={"prints": sheet.webp()}, **more)
+    kit.export("life/life-" + room, {"life-" + room: model}, reach=reach, prints={"prints": sheet.webp()}, snap=True, **more)

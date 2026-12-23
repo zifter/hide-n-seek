@@ -167,7 +167,7 @@ class Sheet:
         """The colours at one sample per pixel, 0..255."""
         return np.clip(self.px, 0, 255).reshape(self.h, SS, self.w, SS, 3).mean((1, 3))
 
-    def webp(self, quality=82):
+    def webp(self, quality=74):
         return webp(self.image(), quality)
 
 
