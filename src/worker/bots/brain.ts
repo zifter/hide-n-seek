@@ -309,6 +309,8 @@ export class SeekerBrain implements Brain {
   private dimmed = -1;
   /** The last time it heard the door of the cage. */
   private creaked = -Infinity;
+  /** How much nearer places by the cage are to it now; 1 while it is empty. */
+  private keeps = 1;
   private readonly sway: number;
 
   constructor(
@@ -350,6 +352,7 @@ export class SeekerBrain implements Brain {
     if (knock && !(this.knock && p.now < this.knock.from + KNOCK_MS && flat(this.knock.pos, knock.pos) < BOT_TUNING.heardWithin)) this.knock = { pos: knock.pos, from: p.now + lvl.reactionMs, went: false };
     if (p.items) this.watchItems(p, p.items, body.pos, lvl.reactionMs);
     if (p.echo) this.watchEcho(p, p.echo, body.pos);
+    this.keeps = p.cage?.inside ? BOT_CAGE[p.difficulty].keeps : 1;
     const door = this.map.cage && p.cage?.creak;
     if (door && door !== this.creaked) {
       this.creaked = door;
@@ -811,7 +814,7 @@ export class SeekerBrain implements Brain {
     // Nearest first, the same room before the others, with some randomness so two rounds differ.
     const told = (s: HidingSpot) => this.tips.some((t) => now >= t.from && apart(t.pos, s.pos) < BOT_TUNING.heardWithin);
     const shown = this.tips.length ? this.map.hidingSpots.filter(told) : [];
-    const scored = (shown.length ? shown : pool).map((s) => ({ s, d: (apart(s.pos, around) + (s.room === room ? 0 : 5)) * (0.6 + this.random() * 0.8) }));
+    const scored = (shown.length ? shown : pool).map((s) => ({ s, d: (apart(s.pos, around) + (s.room === room ? 0 : 5)) * (0.6 + this.random() * 0.8) * (this.keeps < 1 && apart(s.pos, this.map.cage!.pos) < BOT_TUNING.cageGuarded ? this.keeps : 1) }));
     scored.sort((a, b) => a.d - b.d);
     const next = scored[0]?.s ?? null;
     if (shown.length) this.tips = this.tips.filter((t) => apart(t.pos, next!.pos) >= BOT_TUNING.heardWithin);
@@ -1034,7 +1037,8 @@ export class MouseBrain implements Brain {
   private toRescue(p: Percept, c: CagePercept, body: Body, work: Work): Intent | null {
     const yaw = p.self.yaw;
     const site = this.map.cage;
-    const { calmMs, restMs, wayMost } = BOT_CAGE[p.difficulty];
+    const calmMs = levelOf(p).rescueCalmMs;
+    const { wayMost } = BOT_CAGE[p.difficulty];
     if (!site) return null;
     if (this.rescue) {
       const r = this.rescue;
@@ -1057,7 +1061,7 @@ export class MouseBrain implements Brain {
     // The more of them wait, the sooner it dares, and also when nobody else is left to do it.
     const need = (p.miceLeft === 1 ? 0.6 : 1) * (c.inside > 1 ? 0.8 : 1);
     if (this.calmFrom === null || p.now - this.calmFrom < (calmMs + this.patience * 0.5) * need) return null;
-    if (!this.claims.rescue.run(this.id, p.now, restMs)) return null;
+    if (!this.claims.rescue.run(this.id, p.now, calmMs * BOT_TUNING.rescueRest)) return null;
     const { ids, exit, far } = this.wayToCage(p, body, work) ?? {};
     if (!ids || !exit || far! > wayMost || (p.left !== undefined && p.left < (far! / MOVE.mouseSpeed) * 1000 + CAGE.openMs + CAGE.safeMs)) {
       this.claims.rescue.home(this.id, p.now);

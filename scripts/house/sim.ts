@@ -172,13 +172,13 @@ function keepToCage(within: number): void {
   const site = mapWithCage(whole, true).cage!.pos;
   const far = (p: Vec3) => Math.hypot(...p.map((v, i) => v - site[i]!));
   proto.pickSpot = function (this: Any, from: unknown, now: unknown) {
-    if (!this.keeps) return pickSpot.call(this, from, now);
+    if (!this.camps) return pickSpot.call(this, from, now);
     const near = whole.hidingSpots.filter((s) => far(s.pos) < within);
     return near[Math.floor((this.random as unknown as () => number)() * near.length)] ?? pickSpot.call(this, from, now);
   };
   proto.search = function (this: Any, p: any, body: any, work: any) {
-    this.keeps = (p.cage?.inside ?? 0) > 0 as never;
-    if (!this.keeps || within) return search.call(this, p, body, work);
+    this.camps = ((p.cage?.inside ?? 0) > 0) as never;
+    if (!this.camps || within) return search.call(this, p, body, work);
     Object.assign(this, { lastSeen: null, focus: null, look: null, goal: null });
     const post = whole.waypoints.find((w) => w.id === catViewPoint(mapWithCage(whole, true), site))!;
     const to = Math.atan2(site[0] - body.pos[0], site[2] - body.pos[2]);
