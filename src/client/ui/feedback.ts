@@ -149,7 +149,8 @@ export class Feedback {
   /** Call from a user gesture: browsers start audio only then. */
   unlock(): void {
     if (!this.ctx) this.ctx = this.makeContext();
-    if (this.ctx && this.ctx.state === "suspended") void this.ctx.resume();
+    // Also "interrupted", which Safari has after a call or another app.
+    if (this.ctx && this.ctx.state !== "running" && this.ctx.state !== "closed") void this.ctx.resume().catch(() => {});
   }
 
   get canVibrate(): boolean {

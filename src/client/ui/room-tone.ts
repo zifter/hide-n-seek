@@ -72,7 +72,8 @@ interface Playing {
   level: GainNode;
   /** The loudness it moves to. */
   to: number;
-  stop(): void;
+  /** After so many seconds. */
+  stop(after?: number): void;
   silentSince: number | null;
 }
 
@@ -115,7 +116,7 @@ export class RoomTone {
     if (!this.on) this.start(speaker!);
     const { ctx, main } = this.on!;
     const now = ctx.currentTime;
-    if (speaker && speaker.volume !== this.volume) main.gain.setTargetAtTime((this.volume = speaker.volume), now, 0.1);
+    if (speaker && speaker.volume !== this.volume) main.gain.setTargetAtTime((this.volume = speaker.volume), now, 0.02);
     for (const bed of Object.keys(BEDS) as Bed[]) {
       const level = wanted[bed] ?? 0;
       let playing = this.beds.get(bed);
@@ -136,11 +137,15 @@ export class RoomTone {
     this.drip(wanted.cellar ?? 0, now);
   }
 
-  /** At once and wholly: leaving the room, or the page is out of sight. */
+  /** Wholly, and too fast to hear but without a click: leaving the room, or the page is out of sight. */
   stop(): void {
-    for (const p of this.beds.values()) p.stop();
+    if (this.on) {
+      const { main, ctx } = this.on;
+      main.gain.setTargetAtTime(0, ctx.currentTime, 0.02);
+      setTimeout(() => main.disconnect(), 300);
+    }
+    for (const p of this.beds.values()) p.stop(0.15);
     this.beds.clear();
-    this.on?.main.disconnect();
     this.on = null;
   }
 
@@ -188,9 +193,9 @@ export class RoomTone {
       level,
       to: 0,
       silentSince: null,
-      stop() {
-        for (const s of [from, ...waves]) s.stop();
-        level.disconnect();
+      stop(after = 0) {
+        for (const s of [from, ...waves]) s.stop(ctx.currentTime + after);
+        from.onended = () => level.disconnect();
       },
     };
   }
