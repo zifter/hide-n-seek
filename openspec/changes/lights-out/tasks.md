@@ -14,9 +14,9 @@
 - [ ] 3.2 Balance again with both. Verify: numbers in the PR.
 
 ## 4. The look (Rendering, Artist A)
-- [ ] 4.1 Evening light, dusk outside, dark rooms, lantern, light through doorways. Verify: pictures, at most 150 draw calls
+- [x] 4.1 Evening light, dusk outside, dark rooms, lantern, light through doorways. Verify: pictures, at most 150 draw calls
   on Low with six players.
-- [ ] 4.2 Models of the cord and the box. Verify: pictures in every room.
+- [x] 4.2 Models of the cord and the box. Verify: pictures in every room.
 
 ## 5. On
 - [ ] 5.1 `LIGHTS_OUT` on once 2 to 4 are in. Verify: an evening round played as a mouse and as the cat, with pictures.

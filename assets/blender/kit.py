@@ -299,13 +299,14 @@ def _occlusion(P, N, F, reach, ground, darkest, rays=48):
     return 1 - (1 - darkest) * np.clip(out[inv.ravel()] * 1.35, 0, 1)
 
 
-def export(name, parts, reach=0.28, ground=True, darkest=0.32, out=None, glow=None, prints=None, snap=False):
+def export(name, parts, reach=0.28, ground=True, darkest=0.32, out=None, glow=None, prints=None, snap=False, pivots=None):
     """Write public/assets/<name>.glb. parts: {"seat": function(low) -> Mesh, or (lod0, lod1)}.
 
     glow: {key: {"image": WebP bytes, "strength": 2.0}}, light sources of the model's own. Name them in
     MATERIALS first, with a tile size and a colour. prints: {key: WebP bytes}, a sheet of pictures of the
     model's own (prints.py), named the same way. snap: round places to
-    1/2 mm, and all else, in steps a packed file stores well: a third off the download.
+    1/2 mm, and all else, in steps a packed file stores well: a third off the download. pivots: {part: place}, for a part that the
+    game turns: it is modelled round its own origin and its node stands at that place.
     """
     path = out or os.path.join(ASSETS, name + ".glb")
     blob, views, acc, meshes, keys = bytearray(), [], [], [], []
@@ -408,7 +409,7 @@ def export(name, parts, reach=0.28, ground=True, darkest=0.32, out=None, glow=No
         "asset": {"version": "2.0", "generator": "Nooks assets/blender/kit.py"},
         "extensionsUsed": extensions, "extensionsRequired": [e for e in extensions if e != "KHR_materials_emissive_strength"],
         "scene": 0, "scenes": [{"nodes": list(range(len(meshes)))}],
-        "nodes": [{"name": m["name"], "mesh": i} for i, m in enumerate(meshes)], "meshes": meshes,
+        "nodes": [{"name": m["name"], "mesh": i, **({"translation": [p[0], p[1], -p[2]]} if (p := (pivots or {}).get(m["name"][:-5])) else {})} for i, m in enumerate(meshes)], "meshes": meshes,
         "materials": materials, **own,
         "accessors": acc, "bufferViews": views, "buffers": [{"byteLength": len(blob)}],
     }

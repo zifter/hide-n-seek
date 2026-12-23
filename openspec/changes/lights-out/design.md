@@ -37,3 +37,10 @@ size. Duration, rest and the reach of the lantern are what may be tuned for that
 ## D7 Who draws
 `EveningView` (`src/client/scene/evening.ts`) draws all that is new, from what the session tells it. Cords and box are in
 `map.cords` and `map.fuseBox`, not among the placements, so a round by day has no cord that does nothing.
+
+## D8 How a dark room is drawn
+The light grid of a map (improve-rendering) has an evening version: the lamps' light per room, dusk by the windows, the number
+of each cell's room, and how much of a neighbour's lamp gets in. Which lamps are on is a picture of 16 x 3 values that every
+material reads, so a switch changes no material and adds no draw call. Only the light that spills into next rooms is written
+into the grid anew, in eight steps while a lamp fades. The sun is off, and its shadows are drawn once. Pictures are never what
+keeps a mouse hidden: that is D3.

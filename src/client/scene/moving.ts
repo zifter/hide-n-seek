@@ -25,6 +25,8 @@ export interface Motion {
   on: boolean;
   /** Also light that wanders over large surfaces. */
   light: boolean;
+  /** Dusk outside the windows. */
+  evening?: boolean;
 }
 
 /** Of the paint material the vertex colours are relative to (assets/blender/kit.py). */

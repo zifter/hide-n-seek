@@ -9,6 +9,8 @@ import { type Matrix, Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vec
 import type { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Scene } from "@babylonjs/core/scene";
 import type { Box } from "../../shared/geom";
+import { kindOf } from "../../shared/disguise";
+import { fadesInDark } from "./ambient-shade";
 import { fetchAsset, loadAsset, type Manifest } from "./assets";
 import { applyLightmap, loadLightmap } from "./lightmap";
 import { type Motion, movingOf, setMoving } from "./moving";
@@ -91,7 +93,9 @@ export class Models {
     root.rotationQuaternion = null;
     root.rotation.setAll(0);
     const moving = movingOf(asset);
-    this.shared.apply(loaded, !!lightmap || !!moving || !!yard);
+    const mask = !!kindOf({ asset });
+    this.shared.apply(loaded, !!lightmap || !!moving || !!yard || mask);
+    if (mask) for (const m of loaded) if (!m.isAnInstance) fadesInDark(m.material);
     if (moving) setMoving(loaded, moving, this.motion);
     if (yard) setYard(loaded, asset, yard, this.motion);
     // Before the materials are frozen below.
