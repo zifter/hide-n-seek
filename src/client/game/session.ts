@@ -855,7 +855,8 @@ export class GameSession {
       return;
     }
     if (!this.local) {
-      this.local = new LocalPlayer(lr, lr === "cat" ? map.catSpawn.pos : map.mouseSpawns[0]!, lr === "cat" ? map.catSpawn.yaw : 0);
+      const start = lr === "cat" ? map.catSpawn : map.mouseSpawns[0]!;
+      this.local = new LocalPlayer(lr, start.pos, start.yaw);
       this.applyPose();
     } else {
       const from = this.local.body.pos;

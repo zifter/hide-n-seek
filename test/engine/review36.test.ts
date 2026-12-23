@@ -431,7 +431,7 @@ describe("ghosts stay inside the house", () => {
         const [g, other] = e.hidersInPlay();
         cat.pos = [...at];
         g!.pos = [...mouse];
-        other!.pos = [...map.mouseSpawns[0]!];
+        other!.pos = [...map.mouseSpawns[0]!.pos];
         e.startSwing(cat, Math.PI / 2, t + 1000);
         const hit = t + 1000 + NET.windUpMs;
         g!.lastMoveAt = hit - 30;

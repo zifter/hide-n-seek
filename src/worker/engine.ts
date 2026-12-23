@@ -1549,8 +1549,9 @@ export class RoomEngine {
         p.yaw = this.map.catSpawn.yaw;
         p.seeks++;
       } else if (inRound) {
-        p.pos = [...spawns[i++ % spawns.length]!] as Vec3;
-        p.yaw = 0;
+        const start = spawns[i++ % spawns.length]!;
+        p.pos = [...start.pos] as Vec3;
+        p.yaw = start.yaw;
       }
       p.groundY = p.pos[1];
       p.groundAt = now;

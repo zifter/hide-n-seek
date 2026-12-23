@@ -3,7 +3,7 @@
 // overlay with the collision boxes toggle. No server involved.
 import { PALETTE } from "../../shared/constants";
 import type { Vec3 } from "../../shared/geom";
-import type { RoomId } from "../../shared/maps/types";
+import type { RoomId, Start } from "../../shared/maps/types";
 import { createAvatar, type Avatar } from "../scene/avatar";
 import { createFirstPersonNet } from "../scene/fp-net";
 import { CameraRig } from "../scene/camera";
@@ -14,8 +14,8 @@ import { LocalPlayer, type LocalRole } from "./local-player";
 
 export function startWalkabout(stage: Stage, world: World, role: LocalRole): () => void {
   const map = world.map;
-  const spawn: Vec3 = role === "cat" ? map.catSpawn.pos : role === "ghost" ? [7, 1.5, 3] : map.mouseSpawns[0]!;
-  const player = new LocalPlayer(role, spawn, role === "cat" ? map.catSpawn.yaw : 0);
+  const start: Start = role === "cat" ? map.catSpawn : role === "ghost" ? { pos: [7, 1.5, 3], yaw: 0 } : map.mouseSpawns[0]!;
+  const player = new LocalPlayer(role, start.pos, start.yaw);
   const rig = new CameraRig();
   const input = new DesktopInput(stage.engine.getRenderingCanvas()!);
   const me: Avatar | null = role === "ghost" ? null : createAvatar(stage.scene, role, PALETTE[0], world.lighting, "me");

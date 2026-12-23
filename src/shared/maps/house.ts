@@ -19,7 +19,7 @@ import { HOUSE_CORDS, HOUSE_FUSE_BOXES } from "./house-lights";
 import { HOUSE_LINKS } from "./house-links";
 import { HOUSE_VARIANTS, houseId, houseSizeFor, type HouseSize, type HouseVariant } from "./house-variants";
 import { findPath, pathLength } from "../nav";
-import type { HidingSpot, MapBox, MapDef, MapRoom, Placement, RoomId, Spot, Waypoint, WaypointLink } from "./types";
+import type { HidingSpot, MapBox, MapDef, MapRoom, Placement, RoomId, Spot, Start, Waypoint, WaypointLink } from "./types";
 
 export type { HouseSize } from "./house-variants";
 
@@ -709,7 +709,7 @@ export const HOUSE_HOLES: (Spot & { room: RoomId })[] = [
   { id: "attic-hole", room: "attic", pos: [17.76, A, 7.4], near: "A-east" },
 ];
 
-const CAT_STARTS: Record<HouseVariant["cat"], { pos: Vec3; yaw: number }> = {
+const CAT_STARTS: Record<HouseVariant["cat"], Start> = {
   hall: { pos: [8.4, G, 8.2], yaw: -Math.PI / 2 },
   stairs: { pos: [12.4, G, 11.6], yaw: -Math.PI / 2 },
   gallery: { pos: [11.4, U, 10.8], yaw: -Math.PI / 2 },
@@ -793,17 +793,21 @@ export const HOUSE_WAYPOINTS: (Waypoint & { room: RoomId })[] = (() => {
   return out;
 })();
 
-const MOUSE_SPAWNS: { room: RoomId; pos: Vec3 }[] = (
+/**
+ * Where mice start and where they look, degrees (0 is north, 90 east): out into the room, with room for the camera
+ * behind them, whichever neighbours of the room are open (test/client/start-view.test.ts looks at each).
+ */
+const MOUSE_SPAWNS: (Start & { room: RoomId })[] = (
   [
-    ["living", 1.5, G, 2.4], ["living", 5.0, G, 4.6], ["living", 6.7, G, 1.4], ["kitchen", 9.0, G, 2.6], ["kitchen", 12.6, G, 4.6], ["kitchen", 11.4, G, 0.6],
-    ["hall", 2.4, G, 8.2], ["hall", 12.4, G, 8.0], ["hall", 4.4, G, 7.6], ["stairs", 7.4, G, 12.4], ["stairs", 6.0, G, 13.4], ["stairs", 13.0, G, 14.2],
-    ["garden", -2.1, G, 5.0], ["garden", -0.8, G, 8.8], ["garden", -2.9, G, 0.9], ["pantry", 14.8, G, 3.6], ["pantry", 16.3, G, 5.8], ["pantry", 16.4, G, 8.8],
-    ["boiler", 14.2, C, 2.4], ["boiler", 11.6, C, 5.4], ["boiler", 17.4, C, 2.0], ["vault", 7.6, C, 13.2], ["vault", 12.2, C, 8.6], ["vault", 11.6, C, 12.0],
-    ["landing", 8.4, U, 9.0], ["landing", 14.8, U, 8.6], ["landing", 17.0, U, 7.4], ["bedroom", 2.6, U, 3.6], ["bedroom", 5.8, U, 5.2], ["bedroom", 5.8, U, 1.4],
-    ["nursery", 9.0, U, 4.4], ["nursery", 10.4, U, 2.2], ["nursery", 8.9, U, 5.4], ["bathroom", 15.0, U, 5.0], ["bathroom", 17.0, U, 1.4], ["library", 4.6, U, 8.4], ["library", 2.2, U, 7.6], ["library", 6.4, U, 7.4],
-    ["attic", 3.2, A, 7.6], ["attic", 11.4, A, 5.6], ["attic", 15.6, A, 7.4], ["attic", 8.4, A, 8.0],
-  ] as [RoomId, number, number, number][]
-).map(([room, ...pos]) => ({ room, pos }));
+    ["living", 1.5, G, 2.4, 60], ["living", 5.0, G, 4.6, -105], ["living", 6.7, G, 1.4, -20], ["kitchen", 9.0, G, 2.6, 20], ["kitchen", 12.6, G, 4.6, -105], ["kitchen", 11.4, G, 0.6, -70],
+    ["hall", 2.4, G, 8.2, 105], ["hall", 12.4, G, 8.0, -95], ["hall", 4.4, G, 7.6, -80], ["stairs", 7.4, G, 12.4, 115], ["stairs", 6.0, G, 13.4, 145], ["stairs", 13.0, G, 13.6, -165],
+    ["garden", -1.9, G, 5.2, 10], ["garden", -1.0, G, 8.8, -140], ["garden", -2.9, G, 0.9, 80], ["pantry", 14.8, G, 3.6, 15], ["pantry", 16.3, G, 5.8, -20], ["pantry", 16.0, G, 8.4, -165],
+    ["boiler", 14.2, C, 2.4, 10], ["boiler", 11.6, C, 5.4, -170], ["boiler", 17.4, C, 2.0, -20], ["vault", 7.6, C, 13.2, -80], ["vault", 12.0, C, 8.4, -30], ["vault", 11.6, C, 12.0, -145],
+    ["landing", 8.4, U, 9.0, 125], ["landing", 15.2, U, 8.2, -95], ["landing", 16.6, U, 7.4, -90], ["bedroom", 2.6, U, 3.6, 85], ["bedroom", 5.8, U, 5.2, -120], ["bedroom", 5.8, U, 1.4, -15],
+    ["nursery", 9.0, U, 4.4, 150], ["nursery", 10.4, U, 2.2, -10], ["nursery", 8.9, U, 5.4, 105], ["bathroom", 15.0, U, 5.0, 130], ["bathroom", 17.0, U, 1.4, -5], ["library", 4.6, U, 8.4, 100], ["library", 2.0, U, 7.8, -135], ["library", 5.6, U, 7.6, -80],
+    ["attic", 3.2, A, 7.6, 125], ["attic", 11.4, A, 5.6, -30], ["attic", 15.6, A, 7.4, -170], ["attic", 8.4, A, 8.0, -130],
+  ] as [RoomId, number, number, number, number][]
+).map(([room, x, y, z, deg]) => ({ room, pos: [x, y, z], yaw: (deg * Math.PI) / 180 }));
 
 /** South windows, by the middle of their glass at floor height: the sun comes in only here. */
 const WINDOWS: { room: RoomId; x: number; y: number }[] = [
@@ -936,7 +940,7 @@ export function houseOf(v: Pick<HouseVariant, "id" | "rooms" | "cat" | "holes">)
     windows: here(WINDOWS).flatMap(({ x, y }) => panes(x, y)),
     rooms,
     catSpawn: CAT_STARTS[v.cat],
-    mouseSpawns: here(MOUSE_SPAWNS).map((x) => x.pos),
+    mouseSpawns: here(MOUSE_SPAWNS).map(({ pos, yaw }) => ({ pos, yaw })),
     hidingSpots: here(HOUSE_SPOTS),
     cheeseSpots: [],
     mouseHoles: v.holes.map((r) => HOUSE_HOLES.find((h) => h.room === r)!),

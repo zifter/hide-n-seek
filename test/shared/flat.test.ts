@@ -19,11 +19,11 @@ describe("the flat: data", () => {
 
   it("has one cat spawn and 10 distinct mouse spawns", () => {
     expect(map.mouseSpawns).toHaveLength(10);
-    expect(new Set(map.mouseSpawns.map((p) => p.join())).size).toBe(10);
+    expect(new Set(map.mouseSpawns.map((s) => s.pos.join())).size).toBe(10);
   });
 
   it("every spawn stands on a floor and fits its body", () => {
-    for (const p of map.mouseSpawns) {
+    for (const { pos: p } of map.mouseSpawns) {
       expect(standsOnFloor(p, BODY.mouse.radius), `mouse spawn ${p}`).toBe(true);
       expect(bodyBlocked(map.boxes, p, BODY.mouse), `mouse spawn ${p}`).toBe(false);
     }
@@ -113,7 +113,7 @@ describe("the flat: waypoints (spec bot-players, waypoints are tested)", () => {
   });
 
   it("a mouse can reach every waypoint from every spawn's nearest waypoint", () => {
-    for (const p of map.mouseSpawns) {
+    for (const { pos: p } of map.mouseSpawns) {
       const start = nearestWaypoint(map, p, "mouse")!;
       for (const w of map.waypoints) expect(findPath(map, "mouse", start.id, w.id), `${start.id} → ${w.id}`).not.toBeNull();
     }
@@ -137,7 +137,7 @@ describe("the flat: climbing (spec game-map)", () => {
   });
 
   it("a mouse standing still on a spawn stays put", () => {
-    const b: Body = { pos: [...map.mouseSpawns[0]!] as Vec3, vy: 0, onGround: true };
+    const b: Body = { pos: [...map.mouseSpawns[0]!.pos] as Vec3, vy: 0, onGround: true };
     expect(simulate(b, { vx: 0, vz: 0, jump: false }, 1, map, BODY.mouse).pos).toEqual(b.pos);
     expect(MOVE.dt).toBeGreaterThan(0);
   });

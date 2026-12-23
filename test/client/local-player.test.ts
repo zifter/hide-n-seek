@@ -12,7 +12,7 @@ import { join, newRoom, sent, T0 } from "../engine/helpers";
 
 describe("local player", () => {
   it("keeps a jump pressed on a 120 Hz frame without a fixed step", () => {
-    const p = new LocalPlayer("mouse", FLAT.mouseSpawns[0]!, 0);
+    const p = new LocalPlayer("mouse", FLAT.mouseSpawns[0]!.pos, 0);
     p.update(1 / 120, { ...emptyInput(), jump: true }, FLAT);
     p.update(1 / 120, emptyInput(), FLAT);
     expect(p.body.onGround).toBe(false);
@@ -262,7 +262,7 @@ describe("late uploads", () => {
     for (let seed = 1; seed <= 40; seed++) {
       const { e, me, start } = match();
       const rnd = late(seed + 100, 1);
-      const spots = [...FLAT.mouseSpawns, ...FLAT.waypoints.map((w) => w.pos)];
+      const spots = [...FLAT.mouseSpawns.map((s) => s.pos), ...FLAT.waypoints.map((w) => w.pos)];
       const at = spots[Math.floor(rnd() * spots.length)]!;
       const kind = seed % 4 === 0 ? "cat" : "mouse";
       const who = kind === "cat" ? e.seeker()! : me;
