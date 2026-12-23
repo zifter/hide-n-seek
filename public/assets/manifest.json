@@ -304,6 +304,70 @@
       "file": "room/rail-pantry.glb",
       "lightmap": "room/rail-pantry-light.webp"
     },
+    "house/floor-landing": {
+      "file": "room/floor-landing.glb",
+      "lightmap": "room/floor-landing-light.webp"
+    },
+    "house/walls-landing": {
+      "file": "room/walls-landing.glb",
+      "lightmap": "room/walls-landing-light.webp"
+    },
+    "house/floor-bedroom": {
+      "file": "room/floor-bedroom.glb",
+      "lightmap": "room/floor-bedroom-light.webp"
+    },
+    "house/walls-bedroom": {
+      "file": "room/walls-bedroom.glb",
+      "lightmap": "room/walls-bedroom-light.webp"
+    },
+    "house/floor-nursery": {
+      "file": "room/floor-nursery.glb",
+      "lightmap": "room/floor-nursery-light.webp"
+    },
+    "house/walls-nursery": {
+      "file": "room/walls-nursery.glb",
+      "lightmap": "room/walls-nursery-light.webp"
+    },
+    "house/floor-bathroom": {
+      "file": "room/floor-bathroom.glb",
+      "lightmap": "room/floor-bathroom-light.webp"
+    },
+    "house/walls-bathroom": {
+      "file": "room/walls-bathroom.glb",
+      "lightmap": "room/walls-bathroom-light.webp"
+    },
+    "house/floor-library": {
+      "file": "room/floor-library.glb",
+      "lightmap": "room/floor-library-light.webp"
+    },
+    "house/walls-library": {
+      "file": "room/walls-library.glb",
+      "lightmap": "room/walls-library-light.webp"
+    },
+    "house/stairs-attic-e": {
+      "file": "room/stairs-attic-e.glb",
+      "lightmap": "room/stairs-attic-e-light.webp"
+    },
+    "house/stairs-attic-w": {
+      "file": "room/stairs-attic-w.glb",
+      "lightmap": "room/stairs-attic-w-light.webp"
+    },
+    "house/attic-shut-landing": {
+      "file": "room/attic-shut-landing.glb",
+      "lightmap": "room/attic-shut-landing-light.webp"
+    },
+    "house/attic-shut-library": {
+      "file": "room/attic-shut-library.glb",
+      "lightmap": "room/attic-shut-library-light.webp"
+    },
+    "house/chimney-bedroom": {
+      "file": "room/chimney-bedroom.glb",
+      "lightmap": "room/chimney-bedroom-light.webp"
+    },
+    "house/chute-bathroom": {
+      "file": "room/chute-bathroom.glb",
+      "lightmap": "room/chute-bathroom-light.webp"
+    },
     "house/floor-boiler": {
       "file": "room/floor-boiler.glb",
       "lightmap": "room/floor-boiler-light.webp"

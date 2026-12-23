@@ -10,14 +10,15 @@ import { houseOf, wholeHouse } from "../../src/shared/maps/house";
 import { HOUSE_VARIANTS } from "../../src/shared/maps/house-variants";
 
 const manifest = JSON.parse(readFileSync("public/assets/manifest.json", "utf8")) as Manifest;
-/** Soft parts that may leave the boxes by `by` metres, where assets/HOUSE.md allows it: those between these heights over the model's foot. `post`: only up and down, and only at the ends of a box. */
-const SOFT: Record<string, { by: number; from: number; to: number; post?: true }> = {
+/** Soft parts that may leave the boxes by `by` metres, where assets/HOUSE.md allows it: those between these heights over the model's foot. `post`: only up and down, and only at the ends of a box. `at`: only within 0.2 m of this x and z in the house. */
+const SOFT: Record<string, { by: number; from: number; to: number; post?: true; at?: [number, number] }> = {
   "house/garland-beam": { by: 0.1, from: -1, to: 0.01 },
   // The posts at the ends of the railing, down to the gallery.
   "house/rail-stairs": { by: 0.42, from: -1, to: 3.3, post: true },
   "house/rail-garden": { by: 0.42, from: -1, to: 3.3, post: true },
   // The bulb that hangs from the ceiling.
-  "house/walls-pantry": { by: 0.48, from: 2.1, to: 2.61 },
+  "house/walls-pantry": { by: 0.48, from: 2.1, to: 2.61, at: [15.65, 5.1] },
+  "house/walls-library": { by: 0.48, from: 2.1, to: 2.66, at: [2.2, 7.65] },
   // As wide as the way under the main stairs; elsewhere its ends are in the wall.
   "house/hole-locked": { by: 0.034, from: -0.01, to: 0.43 },
   "house/rail-pantry": { by: 0.42, from: -1, to: 0.42, post: true },
@@ -60,7 +61,8 @@ describe("house art", () => {
               const q = Vector3.TransformCoordinates(new Vector3(v[i], v[i + 1], v[i + 2]), w).asArray();
               q.forEach((c, k) => ((lo[k] = Math.min(lo[k]!, c)), (hi[k] = Math.max(hi[k]!, c))));
               const y = q[1]! - p.pos[1];
-              const own = soft && y >= soft.from && y <= soft.to ? tol : TOL;
+              const near = !soft?.at || Math.hypot(q[0]! - soft.at[0], q[2]! - soft.at[1]) < 0.2;
+              const own = soft && near && y >= soft.from && y <= soft.to ? tol : TOL;
               if (!boxes.some((b) => q.every((c, k) => within(c, k, b.min[k]!, b.max[k]!, own)))) expect.fail(`${m.name} vertex ${q} is outside its boxes`);
             }
           }

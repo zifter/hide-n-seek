@@ -56,7 +56,7 @@ def make():
         dict(at=[at(x, y, 1.75) for x in xs for y in ys], color=SUNSET * 1.7, normal=(0, 0, 1)),
         dict(at=[at(0.9, 2.2, -1.9), at(-3.2, 2.2, -1.9), at(3.8, 2.2, 0.4)], color=SUNSET * 0.9),
     ]
-    return shell.Room("stairs", mood=(1.04, 0.90, 0.80), lights=lights)
+    return shell.Room("stairs", mood=(0.95, 0.93, 0.90), lights=lights)
 
 
 def wear(P, N):

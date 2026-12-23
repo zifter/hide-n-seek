@@ -1,0 +1,4 @@
+- [x] 1.1 Model and bake the sixteen pieces.
+- [x] 1.2 Test them against the collision boxes and with rays from inside each room.
+- [x] 1.3 Bake the stair hall, the winter garden and the pantry with a neutral tint.
+- [x] 2.1 Look at the rooms in the game from the mouse and the cat camera.
