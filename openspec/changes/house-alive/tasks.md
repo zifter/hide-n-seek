@@ -20,6 +20,6 @@
 - [x] 3.2 Entry hall: somebody came in from the rain with the post.
 - [x] 3.3 Living room: an afternoon of needlework, with dyed wool drying overhead and a half-done embroidery.
 - [x] 3.4 Kitchen: breakfast left half eaten, spilled milk, towels on the airer.
-- [ ] 3.5 Boiler room.
-- [ ] 3.6 Cellar.
-- [ ] 3.7 Winter garden.
+- [x] 3.5 Boiler room: socks on a line, a board of tools, coal and soot.
+- [x] 3.6 Cellar: wine drawn from the cask, bottles counted in chalk, hams and a lantern.
+- [x] 3.7 Winter garden with its balcony: hanging baskets and paper lanterns under the glass, the gardener's tools, spilled soil.

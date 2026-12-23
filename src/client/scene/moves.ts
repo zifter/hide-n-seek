@@ -119,6 +119,10 @@ export const MOVING: Readonly<Record<string, Moving>> = {
       { on: "linen", box: [[6.2, 0.95, 0.04], [6.44, 1.66, 0.15]], period: 7.2, how: "hang", top: 1.6, free: 0.97, by: [0.006, 0, 0.012], waves: [0.8, 0, 0], wall: true },
     ],
   },
+  // The lantern on its chain in the vault (assets/blender/life_cellar.py).
+  "house/life-vault": {
+    moves: [{ on: "paint", box: [[6.49, 2.1, 4.09], [6.71, 2.61, 4.31]], period: 4.5, how: "swing", pivot: [6.6, 2.6, 4.2], axis: [0.6, 0, 0.8], angle: 0.07 }],
+  },
   "house/life-hall": {
     moves: [{ on: "wool", box: [[2.13, 1.54, 0.06], [2.45, 2.15, 0.18]], period: 6, how: "hang", top: 2.12, free: 1.55, by: [0.026, 0, 0.008], waves: [0.4, 0, 0], wall: true }],
   },
