@@ -2,7 +2,7 @@
 
 ## Why
 
-Scans of all 18 variants found four places where two shells draw a face in the same place, which flickers, and six where a
+Scans of all 18 variants found four places where two shells visibly flicker, because both draw a face there, and six where a
 beam, a skirting or a floor stone ends in the air with an open edge, or a small face is missing, which shows as a black slit. The
 house goes live only without them.
 
@@ -15,6 +15,7 @@ house goes live only without them.
 - The wall beside the west attic stairs gets the top it lacked, and a face under the foot of the vault walls closes the joints
   of its floor.
 - A test compares the shells of the whole house and of every variant and fails where two draw a face in the same place.
+  On the old models it names six pairs of shells: the four places (the closed attic stairs are two) and one that no player sees.
 
 The collision boxes stay as they are.
 

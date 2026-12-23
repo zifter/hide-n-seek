@@ -22,7 +22,7 @@ interface Face {
 const manifest = JSON.parse(readFileSync("public/assets/manifest.json", "utf8")) as Manifest;
 /** Faces closer than this look the same to the depth buffer from across a room, m. */
 const NEAR = 0.0005;
-/** Less than this is no more than a shared edge, m². */
+/** Two pieces that share less than this in all only touch, m². */
 const AREA = 0.00002;
 
 /** The triangles of a model that lie square to an axis, in the house. Only those of two models can fall together. */
@@ -116,7 +116,7 @@ function doubled(a: Placement, b: Placement): string[] {
         if (Math.abs(f.at - g.at) > NEAR || f.span[2]! <= g.span[0]! || g.span[2]! <= f.span[0]! || f.span[3]! <= g.span[1]! || g.span[3]! <= f.span[1]!) continue;
         const shared = common(f.corners, g.corners);
         const size = shared.length > 2 ? area(shared) : 0;
-        if (size < AREA) continue;
+        if (size < 1e-9) continue;
         total += size;
         for (const [u, v] of shared) {
           const q = [0, 0, 0] as Point;
@@ -126,7 +126,7 @@ function doubled(a: Placement, b: Placement): string[] {
       }
     }
   }
-  if (total) out.push(`${a.slot} and ${b.slot}: ${(total * 1e4).toFixed(1)} cm² between ${lo.map((c) => c.toFixed(3))} and ${hi.map((c) => c.toFixed(3))}`);
+  if (total > AREA) out.push(`${a.slot} and ${b.slot}: ${(total * 1e4).toFixed(1)} cm² between ${lo.map((c) => c.toFixed(3))} and ${hi.map((c) => c.toFixed(3))}`);
   return out;
 }
 
