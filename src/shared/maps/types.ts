@@ -101,6 +101,11 @@ export interface WaypointLink {
   drop?: boolean;
 }
 
+export interface Start {
+  pos: Vec3;
+  yaw: number;
+}
+
 export interface MapDef extends Collision {
   id: string;
   version: number;
@@ -110,8 +115,9 @@ export interface MapDef extends Collision {
   /** Glass openings drawn on the outer walls, through the wall: sunlight enters here (client only). */
   windows: Box[];
   rooms: MapRoom[];
-  catSpawn: { pos: Vec3; yaw: number };
-  mouseSpawns: Vec3[];
+  /** Start places. Whoever starts there looks along `yaw`: into the room, and a mouse with room for its camera behind it. */
+  catSpawn: Start;
+  mouseSpawns: Start[];
   hidingSpots: HidingSpot[];
   cheeseSpots: Spot[];
   mouseHoles: Spot[];

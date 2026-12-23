@@ -143,7 +143,7 @@ describe.each(LAYOUTS)("the house, layout %s", (_name, map) => {
 
   it("has a cat spawn and at least 10 mouse spawns where bodies fit and stay put", () => {
     expect(map.mouseSpawns.length).toBeGreaterThanOrEqual(10);
-    for (const [p, tag] of [[map.catSpawn.pos, "cat"], ...map.mouseSpawns.map((s) => [s, "mouse"])] as [Vec3, BodyTag][]) {
+    for (const [p, tag] of [[map.catSpawn.pos, "cat"], ...map.mouseSpawns.map((s) => [s.pos, "mouse"])] as [Vec3, BodyTag][]) {
       expect(bodyBlocked(map.boxes, p, dimsOf(tag)), `${tag} ${p}`).toBe(false);
       expect(simulate({ pos: [...p] as Vec3, vy: 0, onGround: true }, { vx: 0, vz: 0, jump: false }, 0.5, map, dimsOf(tag)).pos, `${tag} ${p}`).toEqual(p);
     }

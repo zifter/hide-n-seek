@@ -160,7 +160,7 @@ function flood(tag: "mouse" | "cat", starts: Vec3[]): Map<string, Cell> {
   return out;
 }
 const t0 = Date.now();
-const mice = flood("mouse", map.mouseSpawns);
+const mice = flood("mouse", map.mouseSpawns.map((s) => s.pos));
 const cats = [...flood("cat", [map.catSpawn.pos]).values()];
 const catGrid = new Map<number, Vec3[]>();
 for (const c of cats) {

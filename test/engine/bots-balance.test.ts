@@ -330,7 +330,7 @@ describe("a bot mouse keeps its nerve", () => {
     const home = spot("under-kitchen-table");
     const claimed: string[] = [];
     const b = new MouseBrain(FLAT, home, "m1", { claim: (_, s) => void claimed.push(s), takenBy: () => null, run: () => true, home: () => undefined, light: () => true }, rng(2));
-    const body = at(FLAT.mouseSpawns[0]!);
+    const body = at(FLAT.mouseSpawns[0]!.pos);
     // It waits its own moment first.
     for (let now = 0; now < 2600; now += 50) b.think({ ...percept(now, body, 0, []), phase: "hiding", taken: [home.id] }, body);
     expect(claimed).toHaveLength(2);

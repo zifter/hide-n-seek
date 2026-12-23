@@ -67,7 +67,7 @@ describe("the camera over time (OpenSpec movement-feel)", () => {
     const random = rng(7);
     const { at, cam } = camera();
     for (const spawn of FLAT.mouseSpawns.slice(0, 4)) {
-      const p = new LocalPlayer("mouse", spawn, random() * 6);
+      const p = new LocalPlayer("mouse", spawn.pos, random() * 6);
       const rig = new CameraRig();
       let turn = 0;
       for (let i = 0; i < 1800; i++) {

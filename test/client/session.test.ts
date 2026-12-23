@@ -54,6 +54,35 @@ describe("a catch in a session", () => {
   });
 });
 
+describe("the start of a round in a session", () => {
+  it("turns a mouse as the map says for its start place, and forgets where it looked up or down before", () => {
+    const e = newRoom();
+    const a = join(e, "c1", "Me", 1, T0, { ticket: "ticket" })!;
+    join(e, "c2", "Friend", 2);
+    h = startSession();
+    let now = T0;
+    for (const round of [1, 2, 3]) {
+      e.message(e.state.hostId!, { t: "start" }, now);
+      h.deliver(e, "c1");
+      const me = e.player(a)!;
+      const local = h.session["local"]!;
+      const starts = me.role === "seeker" ? [FLAT.catSpawn] : FLAT.mouseSpawns;
+      const mine = starts.find((s) => s.pos.join() === local.body.pos.join());
+      expect(mine, `round ${round}`).toBeDefined();
+      expect(local.yaw, `round ${round}`).toBe(mine!.yaw);
+      expect(local.pitch, `round ${round}`).toBe(me.role === "seeker" ? 0.1 : 0.25);
+      // To the end of the round, looking at the ceiling and away.
+      local.pitch = -1;
+      local.yaw = 1;
+      e.advance((now += ROUND.hidingMs));
+      e.advance((now = e.state.deadline!));
+      expect(e.state.phase).toBe("results");
+      h.deliver(e, "c1");
+      now += 1000;
+    }
+  });
+});
+
 describe("a disguise in a session (spec hider-disguise)", () => {
   /** Me and a friend as mice, and a cat, in the hiding phase; `keys` is what I press next frame. */
   function threeOf(role: "hider" | "seeker") {
