@@ -86,7 +86,7 @@ describe("a bot cat with items", () => {
       placed.push([body.pos[0] + Math.sin(i.use.yaw) * ECONOMY.trapForward, body.pos[1], body.pos[2] + Math.cos(i.use.yaw) * ECONOMY.trapForward]);
     });
     expect(placed).toHaveLength(2);
-    const busy = MAP.waypoints.filter((w) => busyPlaces(MAP).has(w.id));
+    const busy = MAP.waypoints.filter((w) => busyPlaces(MAP)!.has(w.id));
     for (const p of placed) expect(Math.min(...busy.map((w) => Math.hypot(w.pos[0] - p[0], w.pos[2] - p[2])))).toBeLessThan(0.1);
     expect(Math.hypot(placed[0]![0] - placed[1]![0], placed[0]![2] - placed[1]![2])).toBeGreaterThan(3);
   });
@@ -94,8 +94,8 @@ describe("a bot cat with items", () => {
   it("every house has places where mice pass", () => {
     for (const v of HOUSE_VARIANTS) {
       const map = houseById(houseId(v))!;
-      expect(busyPlaces(map).size / map.waypoints.length, v.id).toBeGreaterThan(0.03);
-      expect(busyPlaces(map).size / map.waypoints.length, v.id).toBeLessThan(0.5);
+      expect(busyPlaces(map)!.size / map.waypoints.length, v.id).toBeGreaterThan(0.03);
+      expect(busyPlaces(map)!.size / map.waypoints.length, v.id).toBeLessThan(0.5);
     }
   });
 
@@ -117,6 +117,34 @@ describe("a bot cat with items", () => {
     );
     expect(from).not.toBeNull();
     expect(Math.hypot(end.pos[0] - shown[0], end.pos[2] - shown[2])).toBeLessThan(2.5);
+  });
+
+  it("everything a popper shows waits for its reaction time", () => {
+    const [near, far] = [MAP.hidingSpots.find((s) => s.id === "behind-tree")!, MAP.hidingSpots.find((s) => s.id === "on-balcony")!];
+    const brain = new SeekerBrain(MAP, rng(31));
+    const body = at(MAP.catSpawn.pos);
+    brain["watchItems"](percept(1000, body, 0, none), { ...none, shown: [near.pos, far.pos] }, body.pos, 285);
+    const first = brain["knock"]!.pos;
+    const other = first === near.pos ? far : near;
+    const picks = (now: number) => new Set(Array.from({ length: 30 }, () => (brain["tips"] = brain["tips"].length ? brain["tips"] : [{ pos: other.pos, from: 1285, until: 16_000 }], brain["pickSpot"](body.pos, now)!.id)));
+    expect(brain["knock"]!.from).toBe(1285);
+    expect(brain["tips"]).toMatchObject([{ pos: other.pos, from: 1285 }]);
+    expect(picks(1050).size).toBeGreaterThan(1);
+    expect([...picks(1300)]).toEqual([other.id]);
+  });
+
+  it("goes to a mouse in its trap, also where it has just been because of a sound", () => {
+    const brain = new SeekerBrain(MAP, rng(7));
+    const body = at(MAP.catSpawn.pos);
+    const held = MAP.hidingSpots[0]!.pos;
+    brain["knock"] = { pos: [held[0] + 0.5, held[1], held[2]], from: 500, went: true };
+    const watch = (now: number, h: Vec3[]) => brain["watchItems"](percept(now, body, 0, none), { ...none, held: h }, body.pos, 285);
+    watch(1000, [held]);
+    expect(brain["knock"]).toEqual({ pos: held, from: 1285, went: false });
+    // Told once, not again and again.
+    brain["knock"]!.went = true;
+    watch(1050, [held]);
+    expect(brain["knock"]!.went).toBe(true);
   });
 
   it("does not throw one into the dark, nor without having one", () => {

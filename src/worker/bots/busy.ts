@@ -8,9 +8,11 @@ const SHARE = 0.15;
 
 const known = new WeakMap<MapDef, ReadonlySet<string>>();
 
-export function busyPlaces(map: MapDef): ReadonlySet<string> {
+/** Null while the tick's allowance (`work`) has no searches left for it. */
+export function busyPlaces(map: MapDef, work?: { search(n?: number): boolean }): ReadonlySet<string> | null {
   let busy = known.get(map);
   if (busy) return busy;
+  if (work && !work.search(map.mouseHoles.length)) return null;
   const ends = [...map.hidingSpots, ...map.cheeseSpots].map((s) => s.near);
   const count = new Map<string, number>();
   let ways = 0;
