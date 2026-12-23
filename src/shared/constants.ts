@@ -366,7 +366,7 @@ export const BOT_TUNING = {
 
 /** The cat's items and bots: how many a bot cat buys at most, and how often a bot mouse buys a spare mask when it can. */
 export const BOT_SHOP = {
-  items: { easy: 1, normal: 2, hard: 3 },
+  items: { easy: 1, normal: 1, hard: 2 },
   spare: { easy: 0.3, normal: 0.5, hard: 0.7 },
 } as const;
 
