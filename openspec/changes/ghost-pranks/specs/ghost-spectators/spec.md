@@ -65,7 +65,12 @@ once it is within the reach of the lantern, as for mice (spec lights-out).
 
 ### Requirement: What a pranked object does
 A prop SHALL fall only where nothing is in its way and what it stands on also holds it lying; elsewhere it wobbles. The lamps of a
-room SHALL dim once, softly, and come back. They SHALL NOT flicker or flash.
+room SHALL dim once, softly, and come back. They SHALL NOT flicker or flash. A wobble SHALL look like the wobble of a disguised
+hider and last as long.
+
+#### Scenario: Two books
+- **WHEN** a ghost makes a real book wobble beside a hider disguised as a book
+- **THEN** the seeker sees the same short twitch of both, also with reduced motion
 
 #### Scenario: Slipper against a wall
 - **WHEN** the server picks a slipper that has no room to fall over

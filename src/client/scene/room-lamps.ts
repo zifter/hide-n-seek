@@ -48,8 +48,8 @@ export interface RoomLamps {
   /** How lit the lantern is, 0 to 1. */
   readonly lantern: number;
   setMap(map: MapDef): void;
-  /** Once per frame. */
-  update(dark: Darkness, dt: number): void;
+  /** Once per frame. `down`: how bright the lamps of a room are that a ghost has pranked, 0 to 1. */
+  update(dark: Darkness, dt: number, down?: ReadonlyMap<RoomId, number>): void;
   /** The grid of the map has come: it wants the light of the next rooms. */
   refresh(): void;
   dispose(): void;
@@ -61,6 +61,8 @@ export function createRoomLamps(scene: Scene, first: MapDef, send: (colors: read
   const texture = new RawTexture(data, WIDTH, ROWS, Constants.TEXTUREFORMAT_RGBA, scene, false, false, Constants.TEXTURE_NEAREST_SAMPLINGMODE, Constants.TEXTURETYPE_FLOAT);
   let rooms = first.rooms;
   let levels: number[] = [];
+  /** What pranks leave of the light of each room. */
+  let downs: number[] = [];
   let lantern = 0;
   /** The room the lantern is in, the one it came from, and how far it is from that to this, 0 to 1. */
   let [at, from, moved] = [-1, -1, 1];
@@ -70,6 +72,7 @@ export function createRoomLamps(scene: Scene, first: MapDef, send: (colors: read
   const setMap = (map: MapDef) => {
     rooms = map.rooms;
     levels = rooms.map(() => 1);
+    downs = rooms.map(() => 1);
     lantern = 0;
     [at, from, moved] = [-1, -1, 1];
     fresh = true;
@@ -89,13 +92,15 @@ export function createRoomLamps(scene: Scene, first: MapDef, send: (colors: read
     },
     setMap,
     refresh: () => void (sent = ""),
-    update(dark, dt) {
+    update(dark, dt, down) {
       let changed = fresh || !sent;
       rooms.forEach((r, i) => {
         const to = dark.rooms.has(r.id) ? 0 : 1;
-        if (levels[i] === to && !fresh) return;
+        const pranked = down?.get(r.id) ?? 1;
+        if (levels[i] === to && downs[i] === pranked && !fresh) return;
         levels[i] = step(levels[i]!, to, dt);
-        data[i * 4] = smooth(levels[i]!);
+        downs[i] = pranked;
+        data[i * 4] = smooth(levels[i]!) * pranked;
         changed = true;
       });
       const now = dark.lantern ? roomIndex(rooms, dark.lantern.pos) : at;
@@ -121,7 +126,7 @@ export function createRoomLamps(scene: Scene, first: MapDef, send: (colors: read
       data.set([Math.max(0, at), dark.lantern?.reach ?? 1, Math.max(0, from), moved], row + 12);
       texture.update(data);
       // In a few steps while a lamp goes out: the grid is large.
-      const on = levels.map((l) => Math.round(smooth(l) * 8) / 8);
+      const on = levels.map((l, i) => Math.round(smooth(l) * downs[i]! * 8) / 8);
       const into = Math.round(moved * 8) / 8;
       const key = [...on, at, from, into].join();
       if (key === sent) return;

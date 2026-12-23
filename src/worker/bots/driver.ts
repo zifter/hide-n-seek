@@ -247,7 +247,7 @@ export class BotDriver {
     const pranked = new Map((e.state.pranks?.objects ?? []).filter((o) => isPranked(o, now)).map((o) => [o.id, o]));
     for (const [slot, src] of propSources(e.map)) {
       const o = pranked.get(slot);
-      out.push({ id: `map:${slot}`, own: slot, pos: src.placement.pos, yaw: src.placement.yaw, box: propBox(e.map, { slot, pos: src.placement.pos, turn: 0 })!, wobble: o?.how === "wobble" && now - o.at <= DISGUISE.wobbleMs ? this.wobbleNo(`${slot} ${o.at}`) : null, tail: null, ...(o?.how === "fall" ? { lying: true } : {}) });
+      out.push({ id: `map:${slot}`, own: slot, pos: src.placement.pos, yaw: src.placement.yaw, box: propBox(e.map, { slot, pos: src.placement.pos, turn: 0 })!, wobble: o?.how === "wobble" && now >= o.at ? this.wobbleNo(`${slot} ${o.at}`) : null, tail: null, ...(o?.how === "fall" ? { lying: true } : {}) });
     }
     for (const h of e.hidersInPlay()) {
       if (!h.mask) continue;

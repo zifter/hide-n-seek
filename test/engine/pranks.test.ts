@@ -49,7 +49,9 @@ describe("ghost pranks", () => {
     expect(e.dirty).toBe(true);
     for (const c of ["c1", "c2", "c3", "c4"]) {
       expect(views(c)).toHaveLength(1);
-      expect(views(c)[0]).toEqual([{ id: alone.slot, how: expect.stringMatching(/wobble|fall/), at: start + 1000 }]);
+      expect(views(c)[0]).toEqual([{ id: alone.slot, how: expect.stringMatching(/wobble|fall/), at: expect.any(Number) }]);
+      const o = views(c)[0]![0]!;
+      expect(o.at).toBe(start + 1000 + (o.how === "wobble" ? PRANK.wobbleLeadMs : 0));
     }
     expect(own("c3")).toEqual([{ t: "prank", readyAt: start + 1000 + PRANK.ghostMs }]);
     for (const c of ["c1", "c2", "c4"]) expect(own(c)).toEqual([]);
@@ -192,6 +194,19 @@ describe("ghost pranks", () => {
     expect(again.state.pranks!.objects).toEqual(e.state.pranks!.objects);
     expect(again.state.pranks!.last).toBe(start + 1000);
     expect(again.state.pranks!.ready).toEqual({ [ghost.id]: start + 1000 + PRANK.ghostMs });
+  });
+
+  it("a round that began before pranks were switched on has them after the restart", () => {
+    const { e, ghost, start, opts } = seeking("day", false);
+    expect(e.state.pranks).toBeNull();
+    e.state.checkpointAt = start;
+    const again = RoomEngine.restore(e.serialize(), MAP, start + 200, new Set(["c1", "c2", "c3", "c4"]), { ...opts, pranks: true });
+    again.message(ghost.id, { t: "prank" }, start + 700);
+    expect(sent(again, "c3").at(-1)).toMatchObject({ t: "pranks" });
+    expect(again.state.pranks!.objects).toHaveLength(1);
+    // Between rounds there are none.
+    e.endRound("hiders", start + 100);
+    expect(RoomEngine.restore(e.serialize(), MAP, start + 200, new Set(["c1"]), { ...opts, pranks: true }).state.pranks).toBeNull();
   });
 
   it("a round that goes on after pranks were switched off has none", () => {

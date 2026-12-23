@@ -2,7 +2,7 @@
 // module). Times are in milliseconds, distances in meters, angles in degrees unless named *Rad.
 
 /** Wire protocol version; changes whenever messages, the shared movement or the maps change. */
-export const PROTOCOL_VERSION = 9;
+export const PROTOCOL_VERSION = 10;
 
 export const ROOM = {
   codeLength: 4,
@@ -193,7 +193,8 @@ export const PRANK = {
   /** How long a ghost waits after its prank, and everybody after anybody's. */
   ghostMs: 10_000,
   roomMs: 3_000,
-  wobbleMs: 800,
+  /** A wobble is the one of a disguise. It begins this long after the prank, so that it reaches every screen in time. */
+  wobbleLeadMs: 300,
   /** An object that fell stands up again this long after it began to fall, and takes this long for it. */
   lieMs: 20_000,
   riseMs: 700,

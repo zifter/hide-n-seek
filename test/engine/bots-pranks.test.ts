@@ -70,7 +70,7 @@ describe("a bot cat and pranks", () => {
     w.run(700);
     w.seen.length = 0;
     w.e.state.pranks!.objects = [{ id: slot, how: "wobble", at: w.now() }];
-    w.run(PRANK.wobbleMs + 500);
+    w.run(DISGUISE.wobbleMs + 500);
     const wobbles = w.seen.flatMap((p) => p.objects.filter((o) => o.wobble !== null));
     expect(wobbles.length).toBeGreaterThan(0);
     for (const o of wobbles) {
@@ -88,7 +88,7 @@ describe("a bot cat and pranks", () => {
     w.run(700);
     w.seen.length = 0;
     w.e.state.pranks!.objects = [{ id: slot, how: "wobble", at: w.now() }];
-    w.run(PRANK.wobbleMs + 500);
+    w.run(DISGUISE.wobbleMs + 500);
     expect(w.seen.flatMap((p) => p.objects.filter((o) => o.wobble !== null))).toEqual([]);
   });
 

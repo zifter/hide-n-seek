@@ -3,7 +3,7 @@
 // frozen. A development toggle draws every collision box over the art.
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
-import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import { CreatePlane } from "@babylonjs/core/Meshes/Builders/planeBuilder";
 import type { Mesh } from "@babylonjs/core/Meshes/mesh";
@@ -12,6 +12,7 @@ import type { Scene } from "@babylonjs/core/scene";
 import { kindOf } from "../../shared/disguise";
 import type { Box, Vec3 } from "../../shared/geom";
 import type { MapBox, MapDef, Placement, RoomId } from "../../shared/maps/types";
+import type { Toppled } from "../../shared/topple";
 import { fadesInDark } from "./ambient-shade";
 import type { Manifest } from "./assets";
 import { mergedBoxes } from "./boxes";
@@ -37,6 +38,8 @@ export interface MapView {
   show(map: MapDef): void;
   /** Draws only what is in the rooms seen from the eye, and the shadows that fall into them. */
   look(eye: Vec3, viewProjection: ArrayLike<number>): void;
+  /** Moves the art of an object of the map on screen from where it stands, in the frame of its placement; null puts it back. */
+  pose(slot: string, t: Toppled | null): void;
   /** The rooms seen at the last look; null on a map that does not say which rooms things are in. */
   readonly rooms: ReadonlySet<RoomId> | null;
   setBoxesVisible(on: boolean): void;
@@ -47,10 +50,13 @@ export interface MapView {
 /** One placement of the current or the next map. */
 interface Piece {
   slot: string;
+  at: Pick<Placement, "pos" | "yaw">;
   asset: string;
   /** Its boxes while there is no art. */
   placeholder: Mesh | null;
   art: TransformNode | null;
+  /** Where its art is now, when a ghost has pranked it. */
+  pose: Toppled | null;
   /** It belongs to the map on screen. */
   shown: boolean;
   /** Where it is: its boxes, then its art. */
@@ -149,9 +155,17 @@ export function createMapView(scene: Scene, map: MapDef, lighting: Lighting, man
       freeze(placeholder);
     }
     const asked = models.has(p.asset);
-    const piece: Piece = { slot: p.slot, asset: p.asset, placeholder, art: null, bounds: boundsOf(boxes), shown: false, seen: true, parts: [], casting: [], gone: false, pending: asked, asked, loaded: Promise.resolve() };
+    const piece: Piece = { slot: p.slot, at: p, asset: p.asset, placeholder, art: null, pose: null, bounds: boundsOf(boxes), shown: false, seen: true, parts: [], casting: [], gone: false, pending: asked, asked, loaded: Promise.resolve() };
     if (asked) piece.loaded = loadArt(piece, p).finally(() => (piece.pending = false));
     return piece;
+  };
+
+  /** Where its art is now. */
+  const measure = (piece: Piece, art: TransformNode) => {
+    const { min, max } = art.getHierarchyBoundingVectors();
+    const more = MOVING[piece.asset] ? SWAY : 0; // its leaves and flags go beyond where they hang still
+    piece.bounds = { min: [min.x - more, min.y - more, min.z - more], max: [max.x + more, max.y + more, max.z + more] };
+    return { min, max };
   };
 
   const loadArt = async (piece: Piece, p: Placement): Promise<void> => {
@@ -159,13 +173,34 @@ export function createMapView(scene: Scene, map: MapDef, lighting: Lighting, man
     if (!parts || piece.gone) return;
     piece.art = slotNode(scene, p);
     const meshes = placeModel(parts, piece.art);
-    const { min, max } = piece.art.getHierarchyBoundingVectors();
-    const more = MOVING[p.asset] ? SWAY : 0; // its leaves and flags go beyond where they hang still
-    piece.bounds = { min: [min.x - more, min.y - more, min.z - more], max: [max.x + more, max.y + more, max.z + more] };
+    const { min, max } = measure(piece, piece.art);
     if (meshes.length > 1 && Math.max(max.x - min.x, max.y - min.y, max.z - min.z) > LARGE) piece.parts = meshes.map((mesh) => ({ mesh, boxes: clusters(mesh, MOVING[p.asset] ? SWAY : 0.01) }));
+    if (piece.pose) move(piece);
     apply(piece);
     dropPlaceholder(piece);
     cast();
+  };
+
+  /** Puts the art where its pose says, and lets it rest there again. Small objects cast no shadow, so nothing else follows. */
+  const move = (piece: Piece): void => {
+    const { art, pose, at } = piece;
+    if (!art) return;
+    const turn = Quaternion.RotationYawPitchRoll(at.yaw, 0, 0);
+    art.position.set(...at.pos);
+    if (pose) {
+      art.position.addInPlace(new Vector3(...pose.pos).applyRotationQuaternion(turn));
+      turn.multiplyInPlace(Quaternion.RotationAxis(new Vector3(...pose.axis), pose.angle));
+    }
+    art.rotationQuaternion = turn;
+    art.computeWorldMatrix(true);
+    for (const m of art.getChildMeshes(false)) {
+      m.unfreezeWorldMatrix();
+      m.doNotSyncBoundingInfo = false;
+      m.computeWorldMatrix(true);
+      m.freezeWorldMatrix();
+      m.doNotSyncBoundingInfo = true;
+    }
+    measure(piece, art);
   };
 
   const dropPlaceholder = (piece: Piece): void => {
@@ -373,6 +408,12 @@ export function createMapView(scene: Scene, map: MapDef, lighting: Lighting, man
       if (before && view.rooms.size === before.size && [...view.rooms].every((r) => before.has(r))) return;
       seen = view.rooms;
       cast();
+    },
+    pose(slot, t) {
+      const piece = shownPieces().find((p) => p.slot === slot);
+      if (!piece) return;
+      piece.pose = t;
+      move(piece);
     },
     get rooms() {
       return seen;

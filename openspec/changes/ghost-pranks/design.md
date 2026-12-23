@@ -17,6 +17,10 @@ Where an object can fall (`fallWay` in `src/shared/topple.ts`: it stays on what 
 of the time. That depends on the furniture alone, never on who sits there. Collision stays as it is: a lying object blocks
 nothing new, and a net or a body passes through as before.
 
+A wobble is drawn by the function that also draws the wobble of a disguise (`leanAt`), also with reduced motion, so on screen
+there is no difference. It begins 300 ms after the prank: a wobble of a mouse is known to every client beforehand, and one that
+arrived late and was cut short would look different.
+
 ## D4 What the cat is sent
 Everybody but the cat gets all states. The cat gets those it could see by the rules of the dark: in a dark room only once
 it is within the lantern's reach. It is sent nothing at all about others, not even that there was a prank. What it has been told
@@ -44,3 +48,6 @@ for each size of the house, by day and in the evening.
 The objects are pieces of the map view with matrices that do not change. A pranked one is thawed while it moves and frozen
 again. A lamp's level is in the picture of light levels per room (lights-out D8), so dimming adds no draw call. With reduced
 motion lamps dim less, and objects go straight to where they end.
+
+The game's mouse model has no ghost prank clip, and a ghost plays in first person and is not drawn on its own screen. So the
+ghost sees its prank as a short nod of its view, which reduced motion leaves out.

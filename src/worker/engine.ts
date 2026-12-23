@@ -1886,6 +1886,7 @@ export class RoomEngine {
     s.recoveries ??= 0;
     // Switched off since: nothing of them goes on.
     if (!e.pranks) s.pranks = null;
+    else if (e.inRound()) s.pranks ??= newPranks();
     for (const p of s.players) {
       p.swing = null;
       p.take = null;

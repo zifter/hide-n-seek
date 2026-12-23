@@ -22,6 +22,8 @@ game, with its house of 18 variants and its evening rounds.
 4. **An object falls only where there is room for it.** Elsewhere it wobbles, so nothing falls through a wall or off a shelf.
 5. **In a dark room the cat learns of a prank only within its lantern's light**, like everything else there.
 6. **Pranks are not counted for awards**, because the game has no awards now.
+7. **A wobble after a prank is the wobble of a disguise**: the same short twitch of 150 ms. A longer one would tell the cat that
+   this object is real and the one beside it a mouse.
 
 ## Out of scope
 - Mousetraps as targets: they come with the shop (`room-economy`).
