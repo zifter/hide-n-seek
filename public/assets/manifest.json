@@ -232,6 +232,58 @@
       "file": "furniture/root-bin.glb",
       "lodDistance": 6
     },
+    "house/floor-stairs": {
+      "file": "room/floor-stairs.glb",
+      "lightmap": "room/floor-stairs-light.webp"
+    },
+    "house/walls-stairs": {
+      "file": "room/walls-stairs.glb",
+      "lightmap": "room/walls-stairs-light.webp"
+    },
+    "house/stairs-main": {
+      "file": "room/stairs-main.glb",
+      "lightmap": "room/stairs-main-light.webp"
+    },
+    "house/rail-stairs": {
+      "file": "room/rail-stairs.glb",
+      "lightmap": "room/rail-stairs-light.webp"
+    },
+    "house/cellar-shut": {
+      "file": "room/cellar-shut.glb",
+      "lightmap": "room/cellar-shut-light.webp"
+    },
+    "house/floor-garden": {
+      "file": "room/floor-garden.glb",
+      "lightmap": "room/floor-garden-light.webp"
+    },
+    "house/walls-garden": {
+      "file": "room/walls-garden.glb",
+      "lightmap": "room/walls-garden-light.webp"
+    },
+    "house/stairs-iron": {
+      "file": "room/stairs-iron.glb",
+      "lightmap": "room/stairs-iron-light.webp"
+    },
+    "house/rail-garden": {
+      "file": "room/rail-garden.glb",
+      "lightmap": "room/rail-garden-light.webp"
+    },
+    "house/floor-pantry": {
+      "file": "room/floor-pantry.glb",
+      "lightmap": "room/floor-pantry-light.webp"
+    },
+    "house/walls-pantry": {
+      "file": "room/walls-pantry.glb",
+      "lightmap": "room/walls-pantry-light.webp"
+    },
+    "house/chute-pantry": {
+      "file": "room/chute-pantry.glb",
+      "lightmap": "room/chute-pantry-light.webp"
+    },
+    "house/rail-pantry": {
+      "file": "room/rail-pantry.glb",
+      "lightmap": "room/rail-pantry-light.webp"
+    },
     "house/floor-boiler": {
       "file": "room/floor-boiler.glb",
       "lightmap": "room/floor-boiler-light.webp"

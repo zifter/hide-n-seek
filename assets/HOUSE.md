@@ -274,7 +274,7 @@ house/settle (gallery-sofa)
 | `house/floor-stairs` | 9 x 3.02 x 5 | (9.5, 0, 12.5) | The floor of the room and its gallery or balcony above, with the holes for stairs. |
 | `house/walls-stairs` | 9.1 x 5.76 x 5.1 | (9.5, 0, 12.5) | The room's side of every wall (0.05 m, outer walls 0.10 m) with all its doorways and mouse holes open, and its ceiling. A room with windows lists its panes below; they are made as in the flat. |
 | `house/stairs-main` | 6 x 2.88 x 1.4 | (9.5, 0, 14.3) | Every step 0.12 m, flat and full width: bodies walk on the boxes. |
-| `house/rail-stairs` | 7.55 x 0.53 x 2.15 | (9.5, 0, 12.5) | Mice slip under it: free up to 0.42 m. |
+| `house/rail-stairs` | 7.55 x 0.53 x 2.15 | (9.5, 0, 12.5) | Mice slip under it: free up to 0.42 m. Its end posts may reach the floor, 5 cm thick. |
 | `house/cellar-shut` | 0.1 x 2.64 x 1.35 | (12.45, 0, 14.33) | Stands there instead of the stairs when the storey behind them is not part of the round. A locked door goes into its doorway. |
 
 <details><summary>Collision boxes of the shell, from its origin</summary>
@@ -423,7 +423,7 @@ house/pot-stack (pot-stack)
 | `house/floor-garden` | 4.5 x 3.02 x 10 | (-2.25, 0, 5) | The floor of the room and its gallery or balcony above, with the holes for stairs. |
 | `house/walls-garden` | 4.6 x 5.62 x 10.2 | (-2.25, 0, 5) | The room's side of every wall (0.05 m, outer walls 0.10 m) with all its doorways and mouse holes open, and its ceiling. A room with windows lists its panes below; they are made as in the flat. |
 | `house/stairs-iron` | 1 x 2.88 x 6 | (-4, 0, 5) | Every step 0.12 m, flat and full width: bodies walk on the boxes. |
-| `house/rail-garden` | 3.5 x 0.53 x 0.05 | (-2.25, 0, 5) | Mice slip under it: free up to 0.42 m. |
+| `house/rail-garden` | 3.5 x 0.53 x 0.05 | (-2.25, 0, 5) | Mice slip under it: free up to 0.42 m. Its end posts may reach the floor, 5 cm thick. |
 
 <details><summary>Collision boxes of the shell, from its origin</summary>
 
@@ -543,7 +543,7 @@ house/step-stool (ladder)
 | `house/floor-pantry` | 4 x 0.14 x 10 | (16, 0, 5) | The floor of the room, with its holes for stairs and shafts. |
 | `house/walls-pantry` | 4.1 x 2.88 x 10.2 | (16, 0, 5) | The room's side of every wall (0.05 m, outer walls 0.10 m) with all its doorways and mouse holes open, and its ceiling. A room with windows lists its panes below; they are made as in the flat. |
 | `house/chute-pantry` | 0.49 x 2.6 x 0.54 | (16, 0, 5) | The laundry chute. |
-| `house/rail-pantry` | 1.05 x 0.53 x 5.95 | (16, 0, 5) | Mice slip under it: free up to 0.42 m. |
+| `house/rail-pantry` | 1.05 x 0.53 x 5.95 | (16, 0, 5) | Mice slip under it: free up to 0.42 m. Its end posts may reach the floor, 5 cm thick. |
 
 <details><summary>Collision boxes of the shell, from its origin</summary>
 
