@@ -77,6 +77,24 @@ export function reaches(boxes: readonly Box[], at: Vec3, s: Pick<LightSwitch, "p
   return !segmentBlocked([at[0], at[1] + y, at[2]], end, boxes);
 }
 
+/**
+ * The cord a body at `at` can pull now: a mouse (in its own shape, with free paws) to put the light of a lit room out,
+ * the cat to put that of a dark room on. Null when there is none, or a pull would do nothing.
+ */
+export function pullable(map: Pick<MapDef, "boxes" | "cords">, lights: LightsView, as: "mouse" | "cat", at: Vec3, now: number): LightSwitch | null {
+  const cord = cordAt(map, at);
+  if (!cord) return null;
+  const dark = lights.dark.some((d) => d.room === cord.room);
+  if (as === "cat") return dark ? cord : null;
+  return dark || lights.resting.some((r) => r.id === cord.id && r.until > now) ? null : cord;
+}
+
+/** Where a body stands to pull it: right in front. */
+export function standAt(s: LightSwitch, body: "mouse" | "cat"): Vec3 {
+  const d = BODY[body].radius + 0.15;
+  return [s.pos[0] + Math.sin(s.yaw) * d, s.pos[1], s.pos[2] + Math.cos(s.yaw) * d];
+}
+
 /** The nearest cord in reach, or null. */
 export function cordAt(map: Pick<MapDef, "boxes" | "cords">, at: Vec3): LightSwitch | null {
   const far = (s: LightSwitch) => Math.hypot(s.pos[0] - at[0], s.pos[2] - at[2]);

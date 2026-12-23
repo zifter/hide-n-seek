@@ -67,7 +67,11 @@ export interface HudInput {
   cheese?: number | null;
   /** My hands (a mouse in play during seeking). */
   hands?: HandsHud | null;
+  /** What E does at the light cord in reach. */
+  lamp?: LampHud;
 }
+
+export type LampHud = "off" | "on" | null;
 
 export interface HandsHud {
   carrying: boolean;
@@ -140,8 +144,10 @@ export function hudView(i: HudInput): HudView {
   const cheeseWarn = role === "seeker" && cheese === CHEESE.pieces - 1;
   const firstKey: MessageKey | null = !i.newcomer ? null : role === "hider" ? (room.phase === "hiding" ? "hud.first.hide" : "hud.first.still") : role === "seeker" && room.phase === "seeking" ? "hud.first.seek" : null;
   const actions: HudAction[] = [];
+  const lamp = i.replay ? null : (i.lamp ?? null);
   if (role === "seeker" && room.phase === "seeking" && !i.touch) {
     const cd = Math.max(0, i.nextSwingAt - i.now);
+    if (lamp) actions.push({ id: "lamp", key: "E", icon: "lamp", label: t("touch.lightOn"), tone: "accent", ring: 0, disabled: false, active: false });
     actions.push({ id: "net", key: t("key.lmb"), icon: "net", label: cd > 0 ? t("hud.netCooldown", { s: (cd / 1000).toFixed(1) }) : t("hud.net"), tone: "accent", ring: Math.min(1, cd / NET.missCooldownMs), disabled: cd > 0, active: false });
   }
   const mask = role === "hider" && inRound && !i.replay ? (i.mask ?? null) : null;
@@ -150,10 +156,12 @@ export function hudView(i: HudInput): HudView {
     actions.push({ id: "mask", key: "Q", icon: mask.disguised ? "mouse" : "mask", label: t(mask.disguised ? "touch.back" : "touch.transform"), tone: "accent", ring: g.ring, disabled: !g.ready, active: mask.disguised, ...(g.left > 0 ? { badge: String(g.left) } : {}) });
   }
   const hands = role === "hider" && room.phase === "seeking" && !i.replay ? (i.hands ?? null) : null;
-  if (hands && !i.touch)
+  // One key for the cheese and the cord: the tile shows what it does here.
+  if (hands && lamp && !i.touch) actions.push({ id: "cheese", key: "E", icon: "lamp", label: t("touch.lightOff"), tone: "accent", ring: 0, disabled: false, active: false });
+  else if (hands && !i.touch)
     actions.push({ id: "cheese", key: "E", icon: hands.carrying ? "cheese-fill" : "cheese", label: t(hands.carrying ? "touch.drop" : "touch.cheese"), tone: "accent", ring: hands.progress === null ? 0 : 1 - hands.progress, disabled: !hands.carrying && !hands.near, active: hands.carrying || hands.progress !== null });
   // A refused disguise says why first; then the cheese, which is only sometimes in reach.
-  const said = (mask?.error ? maskPrompt(mask, i.now, i.touch) : null) ?? (hands ? cheesePrompt(hands, mask?.disguised ?? false) : null) ?? (mask ? maskPrompt(mask, i.now, i.touch) : null);
+  const said = (mask?.error ? maskPrompt(mask, i.now, i.touch) : null) ?? (hands ? cheesePrompt(hands, mask?.disguised ?? false) : null) ?? (lamp ? { text: t(lamp === "off" ? "hint.lightOff" : "hint.lightOn"), tone: "accent" as const } : null) ?? (mask ? maskPrompt(mask, i.now, i.touch) : null);
   const prompt = i.touch && i.portrait ? null : said;
   const keys = role === "seeker" ? t("hint.keysSeeker") : role === "ghost" ? t("hint.keysGhost") : role === "hider" ? t("hint.keysHider") : "";
   // Until the game view holds the mouse, the hint starts with how to look around.

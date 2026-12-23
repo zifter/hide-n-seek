@@ -7,7 +7,7 @@
 export type Cue =
   | "tap" | "toggle" | "tick" | "go" | "catch" | "caught" | "cheese" | "delivered" | "replay" | "applause" | "win" | "lose"
   // World sounds.
-  | "stepMouse" | "stepCat" | "jump" | "land" | "thud" | "swing" | "squeak" | "poof" | "mask";
+  | "stepMouse" | "stepCat" | "jump" | "land" | "thud" | "swing" | "squeak" | "poof" | "mask" | "cord";
 
 /** Vibration patterns in ms (D6). */
 export const HAPTICS: Partial<Record<Cue, number | number[]>> = {
@@ -108,6 +108,13 @@ export const CUES: Record<Cue, Tone[]> = {
     { type: "sine", from: 2700, to: 1700, ms: 150, gain: 0.18, delay: 75, attack: 8 },
   ],
   poof: [{ type: "noise", from: 0, to: 0, ms: 280, gain: 0.3, attack: 25, filter: { type: "lowpass", from: 1800, to: 300 } }],
+  // A light cord: the switch clicks over in its housing and the handle swings against the wall.
+  cord: [
+    { type: "triangle", from: 1500, to: 700, ms: 28, gain: 0.5, attack: 1 },
+    { type: "noise", from: 0, to: 0, ms: 34, gain: 0.55, attack: 1, filter: { type: "bandpass", from: 3200, to: 1800, q: 1.4 } },
+    { type: "triangle", from: 980, to: 520, ms: 45, gain: 0.42, delay: 95, attack: 1 },
+    { type: "noise", from: 0, to: 0, ms: 40, gain: 0.3, delay: 95, attack: 1, filter: { type: "bandpass", from: 2200, to: 1200, q: 1.4 } },
+  ],
   // A mouse turns into an object or back: a cork and a breath of dust, for those close by.
   mask: [
     { type: "sine", from: 260, to: 720, ms: 90, gain: 0.22, attack: 4 },

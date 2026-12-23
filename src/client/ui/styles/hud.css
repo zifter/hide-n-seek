@@ -114,7 +114,7 @@
 .tbtn-turnLeft .tlabel, .tbtn-turnRight .tlabel { display: none; }
 .touch[data-role="hider"] .tbtn-cheese { right: max(24px, calc(var(--safe-r) + 20px)); bottom: max(104px, calc(var(--safe-b) + 102px)); }
 .touch[data-role="seeker"] .tbtn-jump { right: max(108px, calc(var(--safe-r) + 104px)); bottom: max(var(--s4), calc(var(--safe-b) + 10px)); }
-.touch[data-role="seeker"] .tbtn-item { right: max(24px, calc(var(--safe-r) + 20px)); bottom: max(104px, calc(var(--safe-b) + 102px)); }
+.touch[data-role="seeker"] .tbtn-item, .tbtn-lamp { right: max(24px, calc(var(--safe-r) + 20px)); bottom: max(104px, calc(var(--safe-b) + 102px)); }
 .touch[data-role="ghost"] .tbtn-up { right: max(24px, calc(var(--safe-r) + 20px)); bottom: max(104px, calc(var(--safe-b) + 102px)); }
 .touch[data-role="ghost"] .tbtn-down { right: max(108px, calc(var(--safe-r) + 104px)); bottom: max(var(--s4), calc(var(--safe-b) + 10px)); }
 .tbtn[hidden] { display: none; }

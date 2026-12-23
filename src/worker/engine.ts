@@ -2,20 +2,20 @@
 // state and rules with explicit timestamps, no I/O. The Room Durable Object feeds it connections,
 // messages and the clock, and sends what it puts in the outbox. Bots are players without a
 // connection; their brains drive them through the same paths as humans (rebuild-on-babylon D8).
-import { BOTS, BODY, CHEESE, DISGUISE, MOVE, NET, PALETTE, PROTOCOL_VERSION, ROOM, ROUND, SCORE, seekingMsFor } from "../shared/constants";
+import { BOTS, BODY, CHEESE, DISGUISE, LIGHTS, MOVE, NET, PALETTE, PROTOCOL_VERSION, ROOM, ROUND, SCORE, seekingMsFor } from "../shared/constants";
 import { holeAt, isFree, piecesAt, reachable, stillAt, type CheeseView, type Piece, type Take } from "../shared/cheese";
 import { disguisedCollision, turningCollision, nearestSource, pickTail, propBox, propSources, turnFits, type PropBody, type PropState } from "../shared/disguise";
 import { wrapAngle, type Collision, type Vec3 } from "../shared/geom";
 import { dedupeName, isValidColor, sanitizeName } from "../shared/identity";
-import { reaches as switchInReach, type Light, type LightsEvent } from "../shared/lights";
+import { isDark, pullable, type Light, type LightsEvent } from "../shared/lights";
 import { lightOf } from "../shared/lights-switch";
 import { only, type Maps } from "../shared/maps/active";
-import type { MapDef } from "../shared/maps/types";
+import type { LightSwitch, MapDef } from "../shared/maps/types";
 import { swingCatches, swingCatchesBox, survivalPoints } from "../shared/net-check";
 import { bodyBlocked, ghostStart, insideForGhost, step, supportBelow, type Body } from "../shared/physics";
 import type { CheeseEvent, ClientMsg, MaskError, Outcome, Phase, PlayerState, PlayerView, ResultLine, Results, Role, RoomSettings, RoomView, ServerMsg, SoloSettings } from "../shared/protocol";
 import { CLOSE } from "../shared/protocol";
-import { isResting, lampsView, lightBack, lightOut, newLamps, type Lamps } from "./lamps";
+import { lampsView, lightBack, lightOut, newLamps, type Lamps } from "./lamps";
 
 /** What the server knows of a jump or a fall. */
 export interface Flight {
@@ -241,6 +241,9 @@ export class RoomEngine {
   private readonly loadWaitMs: number;
   private readonly maps: Maps;
   private readonly light: (round: number) => Light;
+  /** The mice the cat saw a moment ago, and the pieces of cheese it was not told of. */
+  private inLantern = new Set<string>();
+  private cheeseHidden = "";
   /** The map of this round, or of the last one between rounds. */
   map: MapDef;
 
@@ -390,7 +393,7 @@ export class RoomEngine {
     if (viewer.role === "ghost") return true;
     if (viewer.role === "spectator" || viewer.role === "none") return target.role === "seeker";
     if (target.role === "ghost") return false;
-    if (viewer.role === "seeker" && phase === "hiding") return false;
+    if (viewer.role === "seeker") return phase !== "hiding" && !this.hiddenFromCat(viewer, target);
     return true;
   }
 
@@ -982,20 +985,22 @@ export class RoomEngine {
   cheeseFor(viewer: Player): CheeseView {
     const all = this.state.cheese;
     const only = this.restricted(viewer);
+    const cat = viewer.role === "seeker";
     return {
       delivered: all.filter((c) => c.state === "delivered").length,
-      pieces: all.filter((c) => c.state === "home" || (!only && c.state !== "delivered")).map((c) => ({ id: c.id, pos: c.pos, home: c.state === "home", ...(c.carrier ? { by: c.carrier } : {}) })),
+      pieces: all.filter((c) => (c.state === "home" || (!only && c.state !== "delivered")) && !(cat && this.cheeseInDark(viewer, c))).map((c) => ({ id: c.id, pos: cat ? this.shownAt(viewer, c) : c.pos, home: c.state === "home", ...(c.carrier ? { by: c.carrier } : {}) })),
     };
   }
 
   /**
    * Tells players about the cheese. A restricted spectator gets a delivery without the name, and
-   * nothing at all when a piece it cannot see changes.
+   * nothing at all when a piece it cannot see changes. Neither does the cat of `piece` in the dark: if one it
+   * saw is gone with that, `updateLantern` tells it, without a word of who and how.
    */
-  private sendCheese(to: readonly Player[] = this.players, event?: CheeseEvent, unseen = false): void {
+  private sendCheese(to: readonly Player[] = this.players, event?: CheeseEvent, unseen = false, piece?: Piece): void {
     for (const p of to) {
       const only = this.restricted(p);
-      if (only && unseen) continue;
+      if ((only && unseen) || (piece && p.role === "seeker" && this.cheeseInDark(p, piece))) continue;
       const e = !event || !only ? event : event.kind === "delivered" ? { kind: event.kind } : undefined;
       this.toPlayer(p, { t: "cheese", cheese: this.cheeseFor(p), ...(e ? { event: e } : {}) });
     }
@@ -1029,7 +1034,7 @@ export class RoomEngine {
     c.version++;
     c.returnAt = null;
     this.dirty = true;
-    this.sendCheese(this.players, { kind: "taken", by: p.id }, !fromSpot);
+    this.sendCheese(this.players, { kind: "taken", by: p.id }, !fromSpot, c);
     this.deliverAt(p, at);
   }
 
@@ -1045,7 +1050,7 @@ export class RoomEngine {
     c.returnAt = now + CHEESE.returnMs;
     p.droppedAt = now;
     this.dirty = true;
-    this.sendCheese(this.players, { kind: "dropped", by: p.id }, true);
+    this.sendCheese(this.players, { kind: "dropped", by: p.id }, true, c);
   }
 
   private goHome(c: Piece): void {
@@ -1054,7 +1059,7 @@ export class RoomEngine {
     c.version++;
     c.returnAt = null;
     this.dirty = true;
-    this.sendCheese(this.players, { kind: "back" });
+    this.sendCheese(this.players, { kind: "back" }, false, c);
   }
 
   /** A carrier in a mouse hole's zone delivers: points wait for the round's end, the charge comes at once. */
@@ -1077,16 +1082,58 @@ export class RoomEngine {
   /** A mouse puts the light out with the cord of its room, the cat puts it on again with the same one. */
   pull(p: Player, id: string, now: number): void {
     const l = this.state.lamps;
-    const cord = this.map.cords.find((c) => c.id === id);
-    if (!l || !cord || this.state.phase !== "seeking" || !switchInReach(this.map.boxes, p.pos, cord)) return;
-    const dark = l.dark.some((d) => d.room === cord.room);
-    if (p.role === "seeker" && dark) {
-      lightBack(l, cord, now);
-      this.sendLights({ kind: "on", id, at: now });
-    } else if (p.role === "hider" && !p.forfeited && !dark && !p.mask && !this.carriedBy(p) && !isResting(l, id, now)) {
-      lightOut(l, cord, now);
-      this.sendLights({ kind: "off", id, at: now });
+    const cord = this.pullableBy(p, now);
+    if (!l || cord?.id !== id) return;
+    if (p.role === "seeker") lightBack(l, cord, now);
+    else lightOut(l, cord, now);
+    this.sendLights({ kind: p.role === "seeker" ? "on" : "off", id, at: now });
+  }
+
+  /** The cord this player can pull where it stands, or null. */
+  pullableBy(p: Player, now: number): LightSwitch | null {
+    const l = this.state.lamps;
+    if (!l || this.state.phase !== "seeking") return null;
+    if (p.role === "seeker") return pullable(this.map, lampsView(l), "cat", p.pos, now);
+    return p.role === "hider" && !p.forfeited && !p.mask && !this.carriedBy(p) ? pullable(this.map, lampsView(l), "mouse", p.pos, now) : null;
+  }
+
+  /** Whether a place in a dark room is beyond the light of the cat's lantern. */
+  tooDark(cat: Player, pos: Vec3, reach: number = LIGHTS.lantern): boolean {
+    const l = this.state.lamps;
+    return !!l?.dark.length && Math.hypot(pos[0] - cat.pos[0], pos[1] - cat.pos[1], pos[2] - cat.pos[2]) > reach && isDark(l, this.map, pos);
+  }
+
+  /** Whether the dark hides a mouse from the cat. One it sees already stays in sight a little farther. */
+  private hiddenFromCat(cat: Player, h: Player): boolean {
+    return this.tooDark(cat, h.pos, LIGHTS.lantern + (this.inLantern.has(h.id) ? LIGHTS.lanternEdge : 0));
+  }
+
+  /** Which mice the cat sees now; the cheese goes with them. */
+  private updateLantern(): void {
+    const cat = this.seeker();
+    if (!cat || !this.state.lamps) {
+      this.inLantern.clear();
+      this.cheeseHidden = "";
+      return;
     }
+    this.inLantern = new Set(this.hidersInPlay().filter((h) => !this.hiddenFromCat(cat, h)).map((h) => h.id));
+    const hidden = this.state.cheese.filter((c) => this.cheeseInDark(cat, c)).map((c) => c.id).join();
+    if (hidden === this.cheeseHidden) return;
+    this.cheeseHidden = hidden;
+    this.sendCheese([cat]);
+  }
+
+  /** A piece the cat cannot see in the dark: one that lies there, at its spot too, or goes with a mouse it cannot see. */
+  private cheeseInDark(cat: Player, c: Piece): boolean {
+    if (c.state === "delivered") return false;
+    const by = c.state === "carried" && c.carrier ? this.player(c.carrier) : undefined;
+    return by ? this.hiddenFromCat(cat, by) : this.tooDark(cat, c.pos);
+  }
+
+  /** A carried piece keeps the place where it lay; if that is in the dark, the cat gets where it is now. */
+  private shownAt(cat: Player, c: Piece): Vec3 {
+    const by = c.state === "carried" && c.carrier ? this.player(c.carrier) : undefined;
+    return by && this.tooDark(cat, c.pos) ? by.pos : c.pos;
   }
 
   private returnLight(cord: string, at: number): void {
@@ -1382,6 +1429,11 @@ export class RoomEngine {
    */
   advance(now: number): void {
     this.settleAirborne(now);
+    this.applyDue(now);
+    this.updateLantern();
+  }
+
+  private applyDue(now: number): void {
     for (let guard = 0; guard < 200; guard++) {
       if (this.expired) return;
       const s = this.state;

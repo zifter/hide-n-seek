@@ -49,7 +49,8 @@ switch a light off.
 
 ### Requirement: The click is heard
 Pulling a cord SHALL make a click at the cord that is heard in the whole house, quieter with distance, so that the cat can
-tell where it was.
+tell where it was. A line on the screen SHALL name the room whose light went out or on by a cord, for those who play
+without sound.
 
 #### Scenario: Cat two rooms away
 - **WHEN** a mouse pulls a cord two rooms away from the cat
@@ -69,12 +70,17 @@ SHALL be able to put out the light in all rooms with it, for a time (15 s to beg
 
 ### Requirement: Seeing in the dark
 In a dark room the cat SHALL see only what is near, by its lantern, and mice SHALL see somewhat farther, with little colour.
+Objects that a mouse can turn into SHALL be no better visible to the cat there than a disguised mouse at the same place.
 Walls and shapes near the player SHALL stay readable on phones and for people who see poorly. Light SHALL change by a fade,
 never with a flash or a flicker, and with reduced motion nothing in it moves.
 
 #### Scenario: Cat enters a dark room
 - **WHEN** the cat walks into a dark room
 - **THEN** its lantern lights up, and it can make out walls and furniture around it and mice within the lantern's reach
+
+#### Scenario: Walking up to a mug in the dark
+- **WHEN** the cat walks up to a real mug and to a disguised mouse in a dark room
+- **THEN** both come into view at the same distance and in the same way
 
 #### Scenario: Turning up the screen
 - **WHEN** a cat player raises the brightness while a mouse sits at the far end of a dark room

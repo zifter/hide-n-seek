@@ -100,7 +100,7 @@ export class BotDriver {
       const visible: Seeable[] = [];
       const cover = bot.mask ? solid.filter((x) => x.slot !== `mouse:${bot.id}`) : solid;
       for (const o of lookable(bot.role, s.phase, others)) {
-        if (o.id === bot.id) continue;
+        if (o.id === bot.id || !e.canSee(bot, e.player(o.id)!)) continue;
         const points = pointsOnScreen(kind, bot.pos, bot.yaw, o, cover, s.settings.difficulty);
         if (!points) continue;
         // Humans report their place every 100 ms: a mouse counts as moving for a little longer.
@@ -111,19 +111,21 @@ export class BotDriver {
       const taken = kind === "mouse" ? this.takenSpots(e, bot) : [];
       const things =
         bot.role === "seeker"
-          ? st.objects.objects(now, objects.filter((o) => objectOnScreen(bot.pos, bot.yaw, o, cover, s.settings.difficulty)), level.reactionMs, (o) => tailInView(bot.pos, bot.yaw, o, cover))
+          ? st.objects.objects(now, objects.filter((o) => !e.tooDark(bot, o.pos) && objectOnScreen(bot.pos, bot.yaw, o, cover, s.settings.difficulty)), level.reactionMs, (o) => tailInView(bot.pos, bot.yaw, o, cover))
           : [];
-      const knocks = bot.role === "seeker" && s.phase === "seeking" ? hops.filter((h) => this.hears(e, bot, h)).map((h) => h.pos) : [];
+      const knocks = bot.role === "seeker" && s.phase === "seeking" ? hops.filter((h) => !e.tooDark(bot, h.pos) && this.hears(e, bot, h)).map((h) => h.pos) : [];
       const carrying = !!e.carriedBy(bot);
       const cheese = this.cheeseOf(e, bot, carrying, cover);
       const mask = { on: !!bot.mask, ready: bot.role === "hider" && !bot.mask && !carrying && bot.charges > 0 && now >= bot.changeUntil && typeof e.maskFor(bot) === "string" };
-      const intent = st.brain.think({ taken, phase: s.phase, now, self: { pos: bot.pos, yaw: bot.yaw, onGround: st.body.onGround }, seen, objects: things, knocks, mask, cheese, miceLeft, difficulty: s.settings.difficulty, level }, st.body, this.work);
+      const lights = s.lamps ? { dark: s.lamps.dark, resting: s.lamps.resting, cord: e.pullableBy(bot, now)?.id ?? null } : undefined;
+      const intent = st.brain.think({ taken, phase: s.phase, now, self: { pos: bot.pos, yaw: bot.yaw, onGround: st.body.onGround }, seen, objects: things, knocks, mask, cheese, miceLeft, difficulty: s.settings.difficulty, level, ...(lights ? { lights } : {}) }, st.body, this.work);
       if (intent.mask !== undefined && intent.mask !== !!bot.mask) e.setMask(bot, intent.mask, now, intent.turn);
       // Holding the cheese control, or letting go of it.
       if (intent.take && !carrying) {
         if (bot.take?.piece !== intent.take) e.startTake(bot, intent.take, now);
       } else bot.take = null;
       if (intent.drop) e.drop(bot, now);
+      if (intent.pull) e.pull(bot, intent.pull, now);
       // An object slides slowly, a mouse with cheese is slower, and neither jumps, for bots too
       // (an object could, but a bot does not: it would give it away).
       const loaded = !!e.carriedBy(bot);
@@ -180,8 +182,8 @@ export class BotDriver {
     if (bot.role !== "seeker") return { delivered, carrying, pieces: all.filter(isFree).map((c) => ({ id: c.id, pos: c.pos })), spots: [], crumbs: [] };
     if (!all.length) return { delivered, carrying, pieces: [], spots: [], crumbs: [] };
     const range = BOT_LEVEL[e.state.settings.difficulty].viewRange;
-    const spots = e.map.cheeseSpots.filter((s) => pointOnScreen(bot.pos, bot.yaw, [s.pos[0], s.pos[1] + 0.1, s.pos[2]], range, cover)).map((s) => ({ id: s.id, full: all.some((c) => c.spot === s.id && c.state === "home") }));
-    const crumbs = this.crumbs.filter((c) => pointOnScreen(bot.pos, bot.yaw, [c.pos[0], c.pos[1] + 0.02, c.pos[2]], BOT_TUNING.crumbSight, cover)).map((c) => c.pos);
+    const spots = e.map.cheeseSpots.filter((s) => !e.tooDark(bot, s.pos) && pointOnScreen(bot.pos, bot.yaw, [s.pos[0], s.pos[1] + 0.1, s.pos[2]], range, cover)).map((s) => ({ id: s.id, full: all.some((c) => c.spot === s.id && c.state === "home") }));
+    const crumbs = this.crumbs.filter((c) => !e.tooDark(bot, c.pos) && pointOnScreen(bot.pos, bot.yaw, [c.pos[0], c.pos[1] + 0.02, c.pos[2]], BOT_TUNING.crumbSight, cover)).map((c) => c.pos);
     return { delivered, carrying, pieces: [], spots, crumbs: crumbs.sort((a, b) => a[0] - b[0] || a[2] - b[2]) };
   }
 
@@ -234,6 +236,7 @@ export class BotDriver {
     this.crumbAt.clear();
     let runner: string | null = null;
     let homeAt = -Infinity;
+    let pulledAt = -Infinity;
     const owners = new Map<string, string>();
     const claims: SpotClaims = {
       claim: (bot, spot) => {
@@ -256,6 +259,11 @@ export class BotDriver {
         if (runner !== bot) return;
         runner = null;
         homeAt = now;
+      },
+      light: (now, pulls) => {
+        const free = now - pulledAt >= BOT_TUNING.lampRestMs;
+        if (free && pulls) pulledAt = now;
+        return free;
       },
     };
     // Each mouse bot gets a different hiding spot (spec bot-players, spread out), better ones for

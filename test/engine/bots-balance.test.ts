@@ -16,7 +16,7 @@ import { RoomEngine } from "../../src/worker/engine";
 import { join, T0 } from "./helpers";
 
 const spot = (id: string) => FLAT.hidingSpots.find((s) => s.id === id)!;
-const free: SpotClaims = { claim: () => undefined, takenBy: () => null, run: () => true, home: () => undefined };
+const free: SpotClaims = { claim: () => undefined, takenBy: () => null, run: () => true, home: () => undefined, light: () => true };
 const percept = (now: number, body: Body, yaw: number, seen: Observation[], difficulty: Difficulty = "normal"): Percept => ({ phase: "seeking", now, self: { pos: body.pos, yaw, onGround: body.onGround }, seen, objects: [], mask: { on: false, ready: false }, miceLeft: 3, difficulty });
 const at = (pos: Vec3): Body => ({ pos: [...pos] as Vec3, vy: 0, onGround: true });
 
@@ -329,7 +329,7 @@ describe("a bot mouse keeps its nerve", () => {
   it("goes to another spot when it sees a person sitting in its own", () => {
     const home = spot("under-kitchen-table");
     const claimed: string[] = [];
-    const b = new MouseBrain(FLAT, home, "m1", { claim: (_, s) => void claimed.push(s), takenBy: () => null, run: () => true, home: () => undefined }, rng(2));
+    const b = new MouseBrain(FLAT, home, "m1", { claim: (_, s) => void claimed.push(s), takenBy: () => null, run: () => true, home: () => undefined, light: () => true }, rng(2));
     const body = at(FLAT.mouseSpawns[0]!);
     // It waits its own moment first.
     for (let now = 0; now < 2600; now += 50) b.think({ ...percept(now, body, 0, []), phase: "hiding", taken: [home.id] }, body);
@@ -340,7 +340,7 @@ describe("a bot mouse keeps its nerve", () => {
   it("keeps its plan when the room's searches for this tick are used up", () => {
     const home = spot("under-kitchen-table");
     const claimed: string[] = [];
-    const b = new MouseBrain(FLAT, home, "m1", { claim: (_, s) => void claimed.push(s), takenBy: () => null, run: () => true, home: () => undefined }, rng(2));
+    const b = new MouseBrain(FLAT, home, "m1", { claim: (_, s) => void claimed.push(s), takenBy: () => null, run: () => true, home: () => undefined, light: () => true }, rng(2));
     const body = at(home.pos);
     const cat: Observation = { kind: "cat", pos: [10.8, 0, 3.6], yaw: Math.PI, track: 1 };
     for (let now = 0; now < 1000; now += 50) expect(b.think(percept(now, body, 0, [cat]), body, { search: () => false })).toMatchObject({ vx: 0, vz: 0 });

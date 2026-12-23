@@ -132,6 +132,8 @@ export class GameSession {
   private readonly rig = new CameraRig();
   private readonly hands: CheeseHands;
   private readonly lamps: LampHands;
+  /** The line about the cords was said in this evening round. */
+  private eveningTold = false;
   private takeFailedUntil = 0;
   private readonly marks: Marks;
   private fpNet: FirstPersonNet | null = null;
@@ -316,6 +318,7 @@ export class GameSession {
       case "snap": {
         this.clock.sample(m.now);
         for (const s of m.states) this.remote(s.id)?.track.push(m.now, s.pos, s.yaw, s.air, s.prop ?? null);
+        for (const [id, r] of this.remotes) if (!m.states.some((s) => s.id === id)) r.track.lost();
         return;
       }
       case "swing": {
@@ -414,6 +417,11 @@ export class GameSession {
   private lightsNews(lights: LightsView, event?: LightsEvent): void {
     this.lamps.set(lights);
     this.ctx.world.evening.set(lights, event, this.clock.now());
+    const cord = event && this.ctx.world.map.cords.find((c) => c.id === event.id);
+    if (!cord || !event) return;
+    // One that comes back by itself only ticks.
+    this.sounds.at("cord", [cord.pos[0], cord.pos[1] + 0.8, cord.pos[2]], event.kind === "back" ? 0.25 : 1);
+    if (event.kind !== "back") this.say(t(event.kind === "off" ? "notice.lightOff" : "notice.lightOn", { room: t(`room.${cord.room}`) }));
   }
 
   /** The puff, the thump and the squeak where a mouse went into the net. */
@@ -705,6 +713,7 @@ export class GameSession {
     this.clearWorld();
     this.effects.clear();
     this.feed = [];
+    this.eveningTold = false;
     this.nextSwingAt = 0;
     this.poseKnown = false;
     this.ctx.input.reset();
@@ -916,7 +925,8 @@ export class GameSession {
         this.turner.update(dt, input.turn, input.turnBy, (to) => turnToward(map, me, to, this.others()));
       }
       local.update(dt, input, slot === null ? map : this.disguisedMap(slot, prop ? this.turner.turn : 0));
-      const free = role === "hider" && !this.mask?.prop && !this.maskAsked && !this.hands.near && !this.hands.loaded(this.me, now);
+      this.hands.look(local.body.pos);
+      const free = role === "hider" && !this.mask?.prop && !this.maskAsked && !this.hands.near && this.hands.progress(now) === null && !this.hands.carrying(this.me);
       // From where this frame's step ended: that is the place the server is told.
       const pulled = this.lamps.update({ pressed: input.use, as: room.phase !== "seeking" ? null : role === "seeker" ? "cat" : free ? "mouse" : null, pos: local.body.pos, now }, () => {
         this.forceUpload = true;
@@ -978,6 +988,10 @@ export class GameSession {
       const friend = hiderView && visible && !!pose?.prop && lineOfSight([eye.x, eye.y, eye.z], [pose.pos[0], pose.pos[1] + 0.3, pose.pos[2]], map.boxes);
       this.placeLabel(id, r, pose && visible && (ghostView || friend) ? pose.pos : null);
     }
+    if (room.light === "evening" && !this.eveningTold && (this.myRole() === "hider" || (this.myRole() === "seeker" && room.phase === "seeking"))) {
+      this.eveningTold = true;
+      this.say(t(this.myRole() === "hider" ? "notice.eveningMouse" : "notice.eveningCat"));
+    }
     const cheese = this.drawCheese(shown);
     if (room.light === "evening") this.ctx.world.evening.frame({ serverNow: now, role: this.myRole(), eye: [eye.x, eye.y, eye.z], cat: this.catPose(shown, now) });
     if (local && this.poseKnown && this.myRole() === "hider" && room.phase === "seeking") this.shoot(local, shown, now, cheese);
@@ -1006,7 +1020,8 @@ export class GameSession {
       this.ctx.touchControls?.setMask(mask.disguised, 1 - g.ring, g.ready, g.left);
     }
     const hands = this.handsHud(now, tnow);
-    this.ctx.touchControls?.setCheese(hands?.carrying ?? false, hands?.progress ?? 0, !!hands && (hands.carrying || hands.near));
+    const lamp = !this.lamps.near ? null : role === "seeker" ? "on" : role === "hider" ? "off" : null;
+    this.ctx.touchControls?.setCheese(hands?.carrying ?? false, hands?.progress ?? 0, !!hands && (hands.carrying || hands.near), lamp !== null);
     this.feed = this.feed.filter((f) => f.until > tnow);
     this.hud.update(
       hudView({
@@ -1024,6 +1039,7 @@ export class GameSession {
         replay,
         cheese: this.hands.view?.delivered ?? null,
         hands,
+        lamp,
       }),
     );
   }

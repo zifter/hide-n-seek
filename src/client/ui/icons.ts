@@ -41,6 +41,8 @@ const P = {
   // Game
   cheese: poly(WEDGE, true) + solid(ngon(15.5, 13.6, 1.5, 1.5, 6, 0)) + solid(ngon(9, 15.6, 1.2, 1.2, 6, 0)),
   "cheese-fill": `<polygon points="${pts(WEDGE)}" fill="currentColor"/>` + cut(ngon(15.5, 13.6, 1.6, 1.6, 6, 0)) + cut(ngon(9, 15.6, 1.3, 1.3, 6, 0)),
+  // A hanging lamp and its cord with the handle.
+  lamp: line(11, 2, 11, 5.5) + poly([[7.5, 5.5], [14.5, 5.5], [19, 13.5], [3, 13.5]], true) + solid([[8.5, 13.5], [13.5, 13.5], [12.5, 16.5], [9.5, 16.5]]) + line(17, 13.5, 17, 19) + diamond(17, 20.3, 2),
   hole: line(2, 20, 22, 20) + solid(arch(6.5, 17.5, 20, 12.5)),
   net: poly(ngon(9, 7.5, 6.5, 2.8), true) + poly([[2.5, 7.5], [4.5, 14], [9, 17.5], [13.5, 14], [15.5, 7.5]]) + line(3.6, 11.8, 14.4, 11.8) + line(9, 10.3, 9, 17.5) + line(15.2, 6.2, 21.5, 2.5),
   mask: poly(MASK, true) + diamond(8, 11, 1.9) + diamond(16, 11, 1.9),
