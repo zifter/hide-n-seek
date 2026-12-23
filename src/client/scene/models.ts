@@ -4,9 +4,11 @@
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { InstancedMesh } from "@babylonjs/core/Meshes/instancedMesh";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import { VertexBuffer } from "@babylonjs/core/Buffers/buffer";
 import { type Matrix, Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Scene } from "@babylonjs/core/scene";
+import type { Box } from "../../shared/geom";
 import { fetchAsset, loadAsset, type Manifest } from "./assets";
 import { applyLightmap, loadLightmap } from "./lightmap";
 import { type Motion, movingOf, setMoving } from "./moving";
@@ -111,10 +113,10 @@ export class Models {
   }
 }
 
-/** Puts a model at a slot. */
-export function placeModel(parts: readonly Part[], slot: TransformNode): void {
+/** Puts a model at a slot; returns its meshes there. */
+export function placeModel(parts: readonly Part[], slot: TransformNode): InstancedMesh[] {
   slot.computeWorldMatrix(true);
-  for (const { mesh, at } of parts) {
+  return parts.map(({ mesh, at }) => {
     const copy = mesh.createInstance(mesh.name);
     copy.parent = slot;
     copy.scaling.copyFrom(at.scale);
@@ -123,7 +125,36 @@ export function placeModel(parts: readonly Part[], slot: TransformNode): void {
     copy.computeWorldMatrix(true);
     copy.freezeWorldMatrix();
     copy.doNotSyncBoundingInfo = true;
+    return copy;
+  });
+}
+
+/** Triangles whose middles are in one cube of this size share a box, m. */
+const CLUSTER = 1;
+/** What moves by itself leaves its place by less than this, m (moves.ts; moving.test.ts). */
+export const SWAY = 0.2;
+
+/** Boxes round the triangles of a mesh where it stands, larger by `by`. Together they hold all of it, and far less air than one box. */
+export function clusters(mesh: AbstractMesh, by: number): Box[] {
+  const [at, index] = [mesh.getVerticesData(VertexBuffer.PositionKind), mesh.getIndices()];
+  if (!at || !index) return [];
+  const world = mesh.computeWorldMatrix(true);
+  const points = new Float32Array(at.length);
+  const v = new Vector3();
+  for (let i = 0; i < at.length; i += 3) Vector3.TransformCoordinatesFromFloatsToRef(at[i]!, at[i + 1]!, at[i + 2]!, world, v).toArray(points, i);
+  const out = new Map<string, Box>();
+  for (let i = 0; i < index.length; i += 3) {
+    const corners = [0, 1, 2].map((k) => index[i + k]! * 3);
+    const cell = [0, 1, 2].map((k) => Math.floor(corners.reduce((sum, c) => sum + points[c + k]!, 0) / 3 / CLUSTER)).join();
+    let box = out.get(cell);
+    if (!box) out.set(cell, (box = { min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] }));
+    for (const c of corners)
+      for (const k of [0, 1, 2] as const) {
+        box.min[k] = Math.min(box.min[k], points[c + k]! - by);
+        box.max[k] = Math.max(box.max[k], points[c + k]! + by);
+      }
   }
+  return [...out.values()];
 }
 
 /** Compiles the shaders of models before they are drawn, so that showing them does not stop the picture. */

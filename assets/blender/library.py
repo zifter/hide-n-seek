@@ -19,6 +19,31 @@ WOOD, DEEP, GREEN = 0x6E4528, 0x4C2D1A, 0x3E6B4C
 SEA, LANDS = 0x3F7A8C, (0xC9A45C, 0x8FA25A, 0xB9774A, 0xD0B878, 0x7F9660)
 
 
+ISLAND = (-0.25, 5.90)  # latitude and longitude of the place somebody wants to go to; the map in life_library.py shows it too
+
+
+def lands():
+    """The continents: latitude, longitude, size (radians)."""
+    return [(0.3, 0.2, 0.55), (0.65, 1.5, 0.42), (-0.35, 1.0, 0.45), (0.15, 2.5, 0.5), (0.75, 3.7, 0.5), (-0.1, 4.0, 0.42), (-0.7, 4.9, 0.36), (0.35, 5.2, 0.38), (1.35, 0.4, 0.28), (-1.35, 2.0, 0.3)]
+
+
+def around(lat, lon, w, t):
+    """Points at the angles w from a place, in the directions t."""
+    c = np.array([math.cos(lat) * math.cos(lon), math.sin(lat), math.cos(lat) * math.sin(lon)])
+    e = kit.unit(np.cross([0, 1.0, 0], c))
+    f = np.cross(c, e)
+    d = np.broadcast_to(w, t.shape)[:, None]
+    return np.cos(d) * c + np.sin(d) * (np.cos(t)[:, None] * e + np.sin(t)[:, None] * f)
+
+
+def coast(i, n, q=1.0):
+    """The shore of continent i on a sphere of radius 1; q draws it in towards its middle."""
+    lat, lon, size = lands()[i]
+    ph = np.random.default_rng(8).uniform(0, TAU, (len(lands()), 4))[i]
+    t = np.linspace(0, TAU, n + 1)
+    return around(lat, lon, q * size * (0.76 + 0.16 * np.sin(2 * t + ph[0]) + 0.11 * np.sin(3 * t + ph[1]) + 0.05 * np.sin(5 * t + ph[2])), t)
+
+
 def globe(low):
     """The landmark: an invented world in a brass ring under a small roof, on a stand one hides under."""
     m = kit.Mesh(low)
@@ -34,22 +59,18 @@ def globe(low):
         k = 7 if low else 17
         a = np.linspace(-PI / 2, PI / 2, k + 1)
         m.lathe("paint", (0, 0, 0), np.stack([np.sin(a) * R, np.cos(a) * R], -1), 36, 1, SEA, 80)
-        r = np.random.default_rng(8)
-        lands = [(0.3, 0.2, 0.55), (0.65, 1.5, 0.42), (-0.35, 1.0, 0.45), (0.15, 2.5, 0.5), (0.75, 3.7, 0.5), (-0.1, 4.0, 0.42), (-0.7, 4.9, 0.36), (0.35, 5.2, 0.38), (1.35, 0.4, 0.28), (-1.35, 2.0, 0.3)]
-        for i, (lat, lon, size) in enumerate(lands):
-            n = 8 if low else 24
-            t = np.linspace(0, TAU, n + 1)
-            ph = r.uniform(0, TAU, 4)
-            w = size * (0.76 + 0.16 * np.sin(2 * t + ph[0]) + 0.11 * np.sin(3 * t + ph[1]) + 0.05 * np.sin(5 * t + ph[2]))
-            c = np.array([math.cos(lat) * math.cos(lon), math.sin(lat), math.cos(lat) * math.sin(lon)])
-            e = kit.unit(np.cross([0, 1.0, 0], c))
-            f = np.cross(c, e)
-            rows = []
-            for q, lift in ((1.0, -0.001), (0.975, 0.0035), (0.5, 0.005), (0.0, 0.005)):
-                d = (w * q)[:, None]
-                rows.append((np.cos(d) * c + np.sin(d) * (np.cos(t)[:, None] * e + np.sin(t)[:, None] * f)) * (R + lift))
-            P = np.stack(rows)
+        for i, (lat, lon, size) in enumerate(lands()):
+            P = np.stack([coast(i, 7 if low else 20, q) * (R + lift) for q, lift in ((1.0, -0.001), (0.975, 0.0035), (0.5, 0.005), (0.0, 0.005))])
             m.grid("paint", P, P, None, 0xEDEBDD if abs(lat) > 1.2 else LANDS[i % 5], P / np.linalg.norm(P, axis=-1, keepdims=True))
+        # The island, ringed in red, and the way there.
+        t = np.linspace(0, TAU, 6 if low else 14)
+        P = np.stack([around(*ISLAND, w, t) * (R + lift) for w, lift in ((0.075, -0.001), (0.06, 0.005), (0.0, 0.006))])
+        m.grid("paint", P, P, None, LANDS[0], P / np.linalg.norm(P, axis=-1, keepdims=True))
+        ring = around(*ISLAND, 0.19, t[:-1])
+        m.tube("paint", ring * (R + 0.001), 0.007, 5, ring, 0xC8402C, closed=True, arc=TAU * 0.7)
+        for k in range(2 if low else 5):
+            q = np.array([around(-0.25 - 0.06 * k, 5.62 - 0.13 * k - e, 0.0, np.zeros(1))[0] for e in (0, 0.07)])
+            m.tube("paint", q * (R + 0.001), 0.006, 4, q, 0xC8402C, arc=TAU * 0.7)
         # The ring with its pins.
         t = PI / 2 - tilt + np.linspace(0, TAU, 14 if low else 40, endpoint=False)  # one point at the very top
         ring = np.stack([np.cos(t), np.sin(t), 0 * t], -1)
@@ -74,7 +95,7 @@ def globe(low):
                     P = np.array([[0, 0, 0], [s * 0.036, 0.055, 0], [0, r, 0]])
                     m.add("brass" if s > 0 else "leather", P, [(0, 1, 2) if s > 0 else (0, 2, 1)], P[:, :2], (0, 0, 1), None if s > 0 else GREEN, (0, 0, 1))
     # The foot of the ring.
-    m.lathe("brass", (0, 0.535, 0), [(0, 0.05), (0.008, 0.05), (0.016, 0.02), (0.02, 0.018)], 16, 1)
+    m.lathe("brass", (0, 0.535, 0), [(0, 0.05), (0.008, 0.05), (0.016, 0.02), (0.02, 0.018)], 12, 1)
     return m
 
 
