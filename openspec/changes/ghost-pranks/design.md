@@ -44,3 +44,6 @@ for each size of the house, by day and in the evening.
 The objects are pieces of the map view with matrices that do not change. A pranked one is thawed while it moves and frozen
 again. A lamp's level is in the picture of light levels per room (lights-out D8), so dimming adds no draw call. With reduced
 motion lamps dim less, and objects go straight to where they end.
+
+The game's mouse model has no ghost prank clip, and a ghost plays in first person and is not drawn on its own screen. So the
+ghost sees its prank as a short nod of its view, which reduced motion leaves out.

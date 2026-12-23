@@ -2,7 +2,7 @@
 // setting (rebuild-on-babylon 3.2, 3.3).
 import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import type { Light } from "../../shared/lights";
-import type { MapDef } from "../../shared/maps/types";
+import type { MapDef, RoomId } from "../../shared/maps/types";
 import { type AmbientShade, createAmbientShade, mapLight, NO_LIGHT, type MapLight } from "./ambient-shade";
 import { createCheeseModels, type CheeseModels } from "./cheese";
 import { createPropModels, type PropModels } from "./disguise";
@@ -15,6 +15,7 @@ import { createMapView, type MapView } from "./map-view";
 import { createTextureFiltering, refreezeMaterials } from "./materials";
 import type { Motion } from "./moving";
 import { LOOP_S } from "./moves";
+import { createPrankView, type PrankView } from "./pranks";
 import type { Quality } from "./quality";
 import { ALL_LIT, createRoomLamps, type Darkness } from "./room-lamps";
 import { SharedMaterials } from "./shared-materials";
@@ -31,6 +32,8 @@ export interface World {
   cheese: CheeseModels;
   /** Dark rooms and what else an evening round has. */
   evening: EveningView;
+  /** What ghosts have pranked. */
+  pranks: PrankView;
   /** Gets the next map ready out of sight, in the light of its round; resolves when it can be shown as it should look. */
   load(map: MapDef, light?: Light): Promise<void>;
   /** Draws another map from now on, also one that is not all loaded yet. */
@@ -58,6 +61,7 @@ export async function createWorld(stage: Stage, map: MapDef, quality: Quality, f
   let late = false;
   let dark = ALL_LIT;
   let glass: Mesh | null = null;
+  let down: ReadonlyMap<RoomId, number> = new Map();
   const motion: Motion = { time: 0, on: true, light: true };
   const updateMotion = () => {
     dust.setOn(level !== "low" && !calm && !late);
@@ -71,6 +75,7 @@ export async function createWorld(stage: Stage, map: MapDef, quality: Quality, f
   const props = createPropModels(stage.scene, map, manifest, shared);
   const cheese = createCheeseModels(stage.scene, manifest);
   const switches = createSwitches(stage.scene, manifest, shared, motion);
+  const pranks = createPrankView(() => shown, (slot, t) => view.pose(slot, t), (rooms) => void (down = rooms));
   const evening = createEveningView((next) => void (dark = next), switches);
   // After the frame's camera is placed and before anything is drawn.
   const looking = stage.scene.onBeforeActiveMeshesEvaluationObservable.add(() => {
@@ -80,7 +85,7 @@ export async function createWorld(stage: Stage, map: MapDef, quality: Quality, f
     lighting.look(y);
     if (!late) return;
     const dt = stage.engine.getDeltaTime() / 1000;
-    lamps.update(dark, dt);
+    lamps.update(dark, dt, down);
     switches.look(view.rooms, dt);
   });
   let shown = map;
@@ -110,6 +115,7 @@ export async function createWorld(stage: Stage, map: MapDef, quality: Quality, f
     },
     show(m, light = "day") {
       if (m === shown && (light === "evening") === late) return;
+      pranks.clear();
       shown = m;
       late = light === "evening";
       dark = ALL_LIT;
@@ -139,6 +145,7 @@ export async function createWorld(stage: Stage, map: MapDef, quality: Quality, f
     props,
     cheese,
     evening,
+    pranks,
     setQuality(q, scale) {
       stage.setQuality(q, scale);
       lighting.setQuality(q);
