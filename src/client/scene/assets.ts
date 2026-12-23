@@ -30,10 +30,34 @@ export interface Manifest {
   materials?: Record<string, MaterialEntry>;
 }
 
+/** Only a build has the gzipped models (scripts/pack-models.ts), and only newer browsers can unpack them. */
+const PACKED = import.meta.env.PROD && typeof DecompressionStream === "function";
+
+/** Starts with "glTF"; an error page does not. */
+const isModel = (b: Uint8Array) => b[0] === 0x67 && b[1] === 0x6c && b[2] === 0x54 && b[3] === 0x46;
+
+/** The gzipped copy of a model, unpacked; null when it cannot be had, and the plain file must do. */
+export async function fetchPacked(url: string, init: RequestInit = {}): Promise<Uint8Array | null> {
+  try {
+    const res = await fetch(`${url}.gz`, init);
+    if (!res.ok) return null;
+    const got = new Uint8Array(await res.arrayBuffer());
+    // Something on the way may have unpacked it already.
+    if (isModel(got)) return got;
+    const unpacked = new Uint8Array(await new Response(new Blob([got]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
+    return isModel(unpacked) ? unpacked : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Downloads one asset file; null if it failed (the placeholder stays). */
 export async function fetchAsset(file: string, priority: RequestPriority = "auto", signal?: AbortSignal): Promise<Uint8Array | null> {
+  const url = `/assets/${file}`;
+  const init: RequestInit = { priority, ...(signal ? { signal } : {}) };
   try {
-    return await fetchPatiently(`/assets/${file}`, async (res) => new Uint8Array(await res.arrayBuffer()), { priority, ...(signal ? { signal } : {}) });
+    const packed = PACKED && file.endsWith(".glb") ? await fetchPacked(url, init) : null;
+    return packed ?? (await fetchPatiently(url, async (res) => new Uint8Array(await res.arrayBuffer()), init));
   } catch (e) {
     console.warn(`asset ${file} failed to download`, e);
     return null;

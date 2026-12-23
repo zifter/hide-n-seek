@@ -113,7 +113,8 @@ in its own plain colours.
 
 ### Requirement: Draw calls in the house
 The game SHALL draw only the rooms that can be seen from the camera, and SHALL NOT leave out anything that can
-be seen. A view of the house on Low SHALL stay within 150 draw calls with furniture, without characters.
+be seen. A view of the house on Low SHALL stay within 150 draw calls, shadows included, and 250 thousand triangles in the
+picture, also with 6 players on the screen.
 
 #### Scenario: Boiler room
 - **WHEN** a player stands in the boiler room of the largest cellar variant and looks around
@@ -134,3 +135,11 @@ change through a wall. A player SHALL be easy to tell from the background in eve
 #### Scenario: Someone upstairs
 - **WHEN** a cat walks on the storey above a mouse
 - **THEN** the mouse sees no shadow of the cat on its own floor or walls
+
+### Requirement: Size of the models
+A production build SHALL serve the models compressed. A browser that cannot unpack them, or does not get the compressed
+file, SHALL load the plain model.
+
+#### Scenario: Older browser
+- **WHEN** a browser without stream decompression opens the game
+- **THEN** it shows the same rooms from the plain files

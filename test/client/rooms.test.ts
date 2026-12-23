@@ -13,7 +13,7 @@ const cellar = houseById("house-big-cellar")!;
 function camera(eye: Vec3, to: Vec3, aspect = 1.8): ArrayLike<number> {
   return Matrix.LookAtLH(new Vector3(...eye), new Vector3(...to), Vector3.Up()).multiply(Matrix.PerspectiveFovLH(1.1, aspect, 0.03, 60)).m;
 }
-const see = (map: MapDef, eye: Vec3, to: Vec3) => [...new RoomSight(map.rooms, openings(map)).from(eye, camera(eye, to))].sort();
+const see = (map: MapDef, eye: Vec3, to: Vec3) => [...new RoomSight(map.rooms, openings(map)).from(eye, camera(eye, to)).rooms].sort();
 
 describe("openings between rooms", () => {
   it("are the doorways, mouse holes and stair wells of the plan", () => {
@@ -78,7 +78,7 @@ describe("rooms on the screen", () => {
             const room = roomAt(p);
             if (!room) continue;
             if (room !== r.id) through++;
-            if (!seen.has(room)) expect.fail(`${map.id}: ${room} is seen from ${r.id} at ${eye} towards ${at}`);
+            if (!seen.sees([room], { min: p, max: p })) expect.fail(`${map.id}: ${room} is seen from ${r.id} at ${eye} towards ${at}`);
           }
         }
       }

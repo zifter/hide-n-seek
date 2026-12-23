@@ -9,11 +9,11 @@ import { CreatePlane } from "@babylonjs/core/Meshes/Builders/planeBuilder";
 import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Scene } from "@babylonjs/core/scene";
-import type { Vec3 } from "../../shared/geom";
+import type { Box, Vec3 } from "../../shared/geom";
 import type { MapBox, MapDef, Placement, RoomId } from "../../shared/maps/types";
 import type { Manifest } from "./assets";
 import { mergedBoxes } from "./boxes";
-import type { Lighting } from "./lights";
+import { sunReach, type Lighting } from "./lights";
 import { matte } from "./materials";
 import { Models, placeModel } from "./models";
 import { openings, RoomSight, shadowRooms, storeys } from "./rooms";
@@ -47,7 +47,9 @@ interface Piece {
   art: TransformNode | null;
   /** It belongs to the map on screen. */
   shown: boolean;
-  /** One of its rooms is seen; always, on a map that does not say which rooms it is in. */
+  /** Where it is: its boxes, then its art. */
+  bounds: Box;
+  /** It can be on the screen; always, on a map that does not say which rooms it is in. */
   seen: boolean;
   /** What casts its shadow by itself now: nothing once its room's shadows are one mesh. */
   casting: AbstractMesh[];
@@ -58,11 +60,13 @@ interface Piece {
   loaded: Promise<void>;
 }
 
-/** The shadows of the pieces on one storey of a room, in one mesh when all of them have loaded. */
+/** The shadows of the pieces on one storey of a room, those in the sun apart from the others, in one mesh when all of them have loaded. */
 interface RoomShadows {
   pieces: Piece[];
   /** The rooms they fall into; null: any. */
   rooms: ReadonlySet<RoomId> | null;
+  /** The sun can reach some of them. */
+  sun: boolean;
   shown: boolean;
   gone: boolean;
   ready: boolean;
@@ -133,7 +137,7 @@ export function createMapView(scene: Scene, map: MapDef, lighting: Lighting, man
       freeze(placeholder);
     }
     const asked = models.has(p.asset);
-    const piece: Piece = { slot: p.slot, asset: p.asset, placeholder, art: null, shown: false, seen: true, casting: [], gone: false, pending: asked, asked, loaded: Promise.resolve() };
+    const piece: Piece = { slot: p.slot, asset: p.asset, placeholder, art: null, bounds: boundsOf(boxes), shown: false, seen: true, casting: [], gone: false, pending: asked, asked, loaded: Promise.resolve() };
     if (asked) piece.loaded = loadArt(piece, p).finally(() => (piece.pending = false));
     return piece;
   };
@@ -143,6 +147,8 @@ export function createMapView(scene: Scene, map: MapDef, lighting: Lighting, man
     if (!parts || piece.gone) return;
     piece.art = slotNode(scene, p);
     placeModel(parts, piece.art);
+    const { min, max } = piece.art.getHierarchyBoundingVectors();
+    piece.bounds = { min: [min.x, min.y, min.z], max: [max.x, max.y, max.z] };
     apply(piece);
     dropPlaceholder(piece);
     cast();
@@ -181,22 +187,26 @@ export function createMapView(scene: Scene, map: MapDef, lighting: Lighting, man
   };
 
   const syncShadows = (now: Wanted, coming: Wanted | null): void => {
-    const all = new Map<string, { map: MapDef; keys: string[]; shown: boolean }>();
+    const all = new Map<string, { map: MapDef; keys: string[]; sun: boolean; shown: boolean }>();
     for (const [map, list] of [[current, now], [next, coming]] as const) {
       if (!map || !list) continue;
       const byRoom = new Map<string, string[]>();
       const floors = storeys(map);
-      for (const [key, { p }] of list) {
+      const { x, y, z } = lighting.sun.direction;
+      const inSun = sunReach(map, [x, y, z]);
+      const SUN = "sun ";
+      for (const [key, { p, boxes }] of list) {
         if (!p.castsShadow) continue;
         // A gallery apart from the floor below it: seen from there, it casts no key shadow (lights.ts).
-        const place = p.rooms ? `${p.rooms[0]} ${floors.filter((y) => y < p.pos[1] + 0.1).length}` : "";
+        const sun = boxes.some(inSun) ? SUN : "";
+        const place = sun + (p.rooms ? `${p.rooms[0]} ${floors.filter((y) => y < p.pos[1] + 0.1).length}` : "");
         byRoom.set(place, [...(byRoom.get(place) ?? []), key]);
       }
       // The rooms of the map are part of the key: they decide where the shadows fall.
       const ids = map.rooms.map((r) => r.id).join();
       for (const [room, keys] of byRoom) {
         const key = [room, ids, ...keys].join("|");
-        if (!all.has(key)) all.set(key, { map, keys, shown: map === current });
+        if (!all.has(key)) all.set(key, { map, keys, sun: room.startsWith(SUN), shown: map === current });
       }
     }
     for (const [key, s] of shadows)
@@ -204,28 +214,28 @@ export function createMapView(scene: Scene, map: MapDef, lighting: Lighting, man
         dropShadows(s);
         shadows.delete(key);
       }
-    for (const [key, { map, keys, shown }] of all) {
+    for (const [key, { map, keys, sun, shown }] of all) {
       let s = shadows.get(key);
-      if (!s) shadows.set(key, (s = makeShadows(map, keys, map === current ? now : coming!)));
+      if (!s) shadows.set(key, (s = makeShadows(map, keys, sun, map === current ? now : coming!)));
       s.shown = shown;
     }
     cast();
   };
 
-  const makeShadows = (map: MapDef, keys: string[], list: Wanted): RoomShadows => {
+  const makeShadows = (map: MapDef, keys: string[], sun: boolean, list: Wanted): RoomShadows => {
     const lights = [lighting.key, lighting.sun].map(({ direction: { x, y, z } }): Vec3 => [x, y, z]);
     const parts = keys.map((key) => list.get(key)!);
     const rooms = parts.every(({ p }) => p.rooms)
       ? new Set(parts.flatMap(({ p, boxes }) => [...p.rooms!, ...lights.flatMap((l) => boxes.flatMap((b) => [...shadowRooms(b, l, map.rooms)]))]))
       : null;
-    const s: RoomShadows = { pieces: keys.map((key) => pieces.get(key)!), rooms, shown: false, gone: false, ready: false, mesh: null, done: Promise.resolve() };
+    const s: RoomShadows = { pieces: keys.map((key) => pieces.get(key)!), rooms, sun, shown: false, gone: false, ready: false, mesh: null, done: Promise.resolve() };
     s.done = Promise.all(s.pieces.map((p) => p.loaded))
       // Rooms that are complete at the same time are merged in turns, not all in one frame.
       .then(() => new Promise((resolve) => setTimeout(resolve)))
       .then(() => {
         if (s.gone) return;
         s.mesh = mergeCasters(scene, `shadows-${parts[0]!.p.rooms?.[0] ?? "map"}`, s.pieces.flatMap(meshesOf), black);
-        if (s.mesh) lighting.addCaster(s.mesh);
+        if (s.mesh) lighting.addCaster(s.mesh, s.sun);
         s.ready = true;
         cast();
       });
@@ -335,15 +345,16 @@ export function createMapView(scene: Scene, map: MapDef, lighting: Lighting, man
     },
     look(eye, viewProjection) {
       if (!sight) return;
-      const now = sight.from(eye, viewProjection);
-      if (seen && now.size === seen.size && [...now].every((r) => seen!.has(r))) return;
-      seen = now;
+      const view = sight.from(eye, viewProjection);
       for (const { piece, rooms } of placed) {
-        const on = rooms.some((r) => now.has(r));
+        const on = view.sees(rooms, piece.bounds);
         if (on === piece.seen) continue;
         piece.seen = on;
         apply(piece);
       }
+      const before = seen;
+      if (before && view.rooms.size === before.size && [...view.rooms].every((r) => before.has(r))) return;
+      seen = view.rooms;
       cast();
     },
     get boxesVisible() {
@@ -378,6 +389,17 @@ export function createMapView(scene: Scene, map: MapDef, lighting: Lighting, man
   sync();
   makeCeiling(map);
   return view;
+}
+
+/** The box round all of these. */
+function boundsOf(boxes: readonly Box[]): Box {
+  const out: Box = { min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] };
+  for (const b of boxes)
+    for (const i of [0, 1, 2] as const) {
+      out.min[i] = Math.min(out.min[i], b.min[i]);
+      out.max[i] = Math.max(out.max[i], b.max[i]);
+    }
+  return out;
 }
 
 function meets(a: ReadonlySet<RoomId>, b: ReadonlySet<RoomId>): boolean {

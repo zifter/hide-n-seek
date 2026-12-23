@@ -2,6 +2,7 @@ import { resolve } from "node:path";
 import { cloudflare } from "@cloudflare/vite-plugin";
 import { defineConfig } from "vite";
 import { clientSize } from "./scripts/client-size";
+import { packModels } from "./scripts/pack-models";
 import { sceneCodeInline } from "./scripts/scene-code-inline";
 // @ts-expect-error plain ESM helper without type declarations
 import { originsToHosts, readDevVars } from "./scripts/dev-vars.mjs";
@@ -14,7 +15,7 @@ const allowedHosts = ["localhost", "127.0.0.1", ...originsToHosts(devVars.DEV_OR
 export default defineConfig(({ command }) => ({
   // The grey-box house on a development server only (src/shared/maps/active.ts).
   define: { __DEV_MAP__: JSON.stringify(command === "serve" ? (process.env.DEV_MAP ?? devVars.DEV_MAP ?? "") : "") },
-  plugins: [cloudflare(), sceneCodeInline(resolve(import.meta.dirname, "src/client/scene/scene-code.ts")), clientSize()],
+  plugins: [cloudflare(), sceneCodeInline(resolve(import.meta.dirname, "src/client/scene/scene-code.ts")), packModels(resolve(import.meta.dirname, "public")), clientSize()],
   server: { allowedHosts },
   // Only the game entry; archived OpenSpec prototypes hold html files that import three.js.
   optimizeDeps: { entries: ["index.html"] },
