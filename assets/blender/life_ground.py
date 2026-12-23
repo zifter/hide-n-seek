@@ -114,14 +114,15 @@ def pantry(low):
     gap = [("none", 0.05)]
     apples, eggs, onions = (0x9DB64A, 0xC4483A, 0xB7C25A), (0xF1E3CB, 0xE4C9A2, 0xF6EFE0), (0xC98A4A, 0x8E3B5A, 0xD6A263)
     # East wall, over the stairs: two long shelves.
-    with m.close_to("e", 4.0):
-        with on_wall(m, "e", 5.95, 1.32, 4.0):
-            shelf(m, 5.5, 0.115, brackets=6)
+    with on_wall(m, "e", 5.95, 1.32, 4.0):
+        shelf(m, 5.5, 0.115, brackets=6)
+        with m.close_to("e", 4.0):
             goods(m, jams(4, BERRY) + gap + [("sack", 0.17, 0xD9CBA8, 0.42, BLUE)] + gap + bottles(4, (GLASS_GREEN, GLASS_BLUE), 0.30) + gap + [("basket", 0.105, apples)]
                   + gap + [("crock", 0.108, WHITE, BLUE, 0.32), ("crock", 0.098, WHITE, BLUE, 0.25)] + gap + jams(3, PLUM) + gap + [("sack", 0.16, 0xCBB98E, 0.38, RED), ("sack", 0.15, 0xE0D4B6, 0.34, GREEN)]
                   + gap + bottles(4, (GLASS_BLUE, WHITE, GLASS_GREEN), 0.28) + gap + [("basket", 0.105, eggs)] + gap + jams(3, 0xC4472E) + gap + [("crock", 0.106, TEAL, WHITE, 0.30)], -2.72, 0.004, 3)
-        with on_wall(m, "e", 5.95, 1.88, 4.0):
-            shelf(m, 5.5, 0.115, brackets=6)
+    with on_wall(m, "e", 5.95, 1.88, 4.0):
+        shelf(m, 5.5, 0.115, brackets=6)
+        with m.close_to("e", 4.0):
             goods(m, [("crock", 0.108, BLUE, WHITE, 0.33), ("crock", 0.10, WHITE, BLUE, 0.27)] + gap + bottles(4, (GLASS_BLUE, GLASS_GREEN, 0x6C4A7E), 0.32) + gap + [("basket", 0.105, onions)] + gap + jams(4, 0x55803F, 0.13)
                   + gap + [("sack", 0.17, 0xE0D4B6, 0.40, TEAL)] + gap + jams(3, BERRY) + gap + [("crock", 0.106, TEAL, WHITE, 0.31), ("crock", 0.095, WHITE, TEAL, 0.24)] + gap + [("basket", 0.105, apples)]
                   + gap + bottles(4, (GLASS_GREEN, WHITE), 0.3) + gap + jams(3, 0x7E3A66, 0.13), -2.72, 0.004, 8)
@@ -177,9 +178,9 @@ def pantry(low):
             with m.at((-0.02, -0.02, 0.10)):
                 jelly_bag(m)
     # North wall: braids of onions and garlic round a shelf of baskets.
-    with m.close_to("n", 10.0):
-        with on_wall(m, "n", 2.35, 1.72, 10.0):
-            shelf(m, 1.5, 0.115, brackets=3)
+    with on_wall(m, "n", 2.35, 1.72, 10.0):
+        shelf(m, 1.5, 0.115, brackets=3)
+        with m.close_to("n", 10.0):
             for x, r, h, load in ((-0.55, 0.10, 0.16, eggs), (-0.28, 0.095, 0.14, None), (0.05, 0.10, 0.17, apples), (0.52, 0.10, 0.15, onions)):
                 with m.at((x, 0.001, 0.004)):
                     L.basket(m, r, h, 0xA9763E if load is None else 0xC79A5C, load is None)
