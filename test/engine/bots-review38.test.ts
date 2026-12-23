@@ -94,10 +94,10 @@ describe("fleeing mice", () => {
 });
 
 describe("cat perception at close range", () => {
-  it("does not see a mouse right behind it or below the frame at its feet", () => {
+  it("does not see a mouse right behind it or below the frame a step away", () => {
     const cat: Vec3 = [7, 0, 8];
     expect(onScreen("cat", cat, 0, { id: "m", kind: "mouse", pos: [7, 0, 7.75] }, FLAT.boxes, "hard")).toBe(false);
-    expect(onScreen("cat", cat, 0, { id: "m", kind: "mouse", pos: [7, 0, 8.3] }, FLAT.boxes, "hard")).toBe(false);
+    expect(onScreen("cat", cat, 0, { id: "m", kind: "mouse", pos: [7, 0, 8.8] }, FLAT.boxes, "hard")).toBe(false);
     expect(onScreen("cat", cat, 0, { id: "m", kind: "mouse", pos: [7, 0, 9.3] }, FLAT.boxes, "hard")).toBe(true);
   });
 });

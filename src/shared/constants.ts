@@ -263,7 +263,7 @@ export const MESSAGE_RATE_LIMIT = 30;
  * seeing the cat before it dares to fetch cheese.
  */
 export const BOT_LEVEL = {
-  easy: { reactionMs: 460, viewRange: 8, aimErrorDeg: 58, fleeDistance: 2.5, memory: 6, swingRange: 1.3, searchSpeed: 0.6, chaseSpeed: 0.8, lookMs: 1200, swingDelayMs: 450, missPauseMs: 1100, patienceMs: 7_000, wobbleNotice: 0.15, tailNotice: 0.05, maskChance: 0.4, maskNerve: 1.6, cheeseCalmMs: 25_000 },
+  easy: { reactionMs: 460, viewRange: 8, aimErrorDeg: 58, fleeDistance: 2.5, memory: 6, swingRange: 1.3, searchSpeed: 0.6, chaseSpeed: 0.8, lookMs: 1100, swingDelayMs: 450, missPauseMs: 1100, patienceMs: 7_000, wobbleNotice: 0.15, tailNotice: 0.05, maskChance: 0.4, maskNerve: 1.6, cheeseCalmMs: 25_000 },
   normal: { reactionMs: 450, viewRange: 8, aimErrorDeg: 58, fleeDistance: 3.5, memory: 6, swingRange: 1.5, searchSpeed: 0.55, chaseSpeed: 0.8, lookMs: 1100, swingDelayMs: 450, missPauseMs: 1000, patienceMs: 5_500, wobbleNotice: 0.35, tailNotice: 0.15, maskChance: 0.7, maskNerve: 1.0, cheeseCalmMs: 15_000 },
   hard: { reactionMs: 430, viewRange: 12, aimErrorDeg: 56, fleeDistance: 4.5, memory: 9, swingRange: 1.6, searchSpeed: 0.53, chaseSpeed: 0.84, lookMs: 800, swingDelayMs: 350, missPauseMs: 900, patienceMs: 6_500, wobbleNotice: 0.6, tailNotice: 0.35, maskChance: 0.9, maskNerve: 0.7, cheeseCalmMs: 13_000 },
 } as const;
@@ -292,7 +292,12 @@ export const BOT_TUNING = {
    */
   stillFar: 6,
   stillPeek: 5,
-  /** The cat looks at a hiding spot from at least this far (m): closer, a mouse is below its view. */
+  /** Of a still mouse nearer than this (m) that shows more of itself, what the cat saw counts on after a glance away of up to so many ms. */
+  plainWithin: 4,
+  glanceAwayMs: 2000,
+  /** The cat looks down at a mouse nearer than this (m) before its feet, which is below its level view. */
+  lookDown: 0.7,
+  /** The cat looks at a hiding spot from at least this far (m): closer, a mouse is below its level view. */
   lookFrom: 1.3,
   /** After a look at a spot it walks on and keeps looking to both sides for this long, */
   glanceMs: 1600,
@@ -300,7 +305,7 @@ export const BOT_TUNING = {
   sameLook: 3,
   /** The cat stops this far (m) from a mouse the net can reach, for the same reason. */
   standOff: 1.15,
-  /** It remembers a mouse that did drop below its view for this long. */
+  /** It remembers a mouse that did drop out of its view at its feet for this long. */
   atFeetMs: 900,
   /** A mouse within the net's distance but out of its way (a high shelf) is left after this long, */
   barredMs: 1500,

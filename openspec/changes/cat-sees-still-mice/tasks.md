@@ -1,0 +1,3 @@
+- [x] 1 What was seen of a still mouse in plain view counts on after a glance away. Verify: `test/engine/bots-balance.test.ts`, "noticing".
+- [x] 2 The cat looks down right before its feet. Verify: the same, and `test/engine/bots-review38.test.ts`.
+- [x] 3 The balance over all 18 variants and three levels, before and after. Verify: the numbers in the proposal and the PR.
