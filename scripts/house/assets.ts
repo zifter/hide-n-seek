@@ -159,12 +159,16 @@ const out: string[] = [
   "| --- | --- |",
   ...[...lids].sort().map(([asset, d]) => `| \`${asset}\` | ${d.map(n).join(" x ")} |`),
   "",
+  "## Home of the mice",
+  "",
+  "`house/mouse-home` (small, 0.41 x 0.70 m) hangs on the wall at both home holes of a round, where mice bring the cheese. The map finds the wall next to the hole (`mouseHome` in `src/shared/maps/house.ts`). It is art only and has no collision boxes, so below 0.36 m it stays within 5 cm of the wall, apart from the flat doormat.",
+  "",
 ];
 const shapeOf = new Map<string, string>();
 for (const room of ORDER) {
   const list = map.placements.filter((p) => p.class !== "roomkit" && !PROPS.test(p.asset) && roomOf(p.pos) === room);
   out.push(`## ${TITLE[room]}`, "", `${LOOK[room]} ${FROZEN[room] ? `**Furniture frozen ${FROZEN[room]}.**` : "Furniture not frozen yet."}`, "");
-  const fresh = list.filter((p) => !reuse(p));
+  const fresh = list.filter((p) => !reuse(p) && p.asset !== "house/mouse-home");
   if (room === "hall") for (const asset of ["house/door-locked", "house/gate-locked", "house/hole-locked"]) fresh.push({ ...shut.placements.find((p) => p.asset === asset)!, slot: asset });
   if (fresh.length) out.push("| Asset | Size x, y, z (m) | Places: position, yaw | Mouse access |", "| --- | --- | --- | --- |");
   const shapes: string[] = [];

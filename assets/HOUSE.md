@@ -22,6 +22,10 @@ A lid closes a hole in a floor and in the ceiling below it when the way through 
 | `house/lid-pantry` | 1 x 0.14 x 6 |
 | `house/lid-shaft` | 0.44 x 0.14 x 0.45 |
 
+## Home of the mice
+
+`house/mouse-home` (small, 0.41 x 0.70 m) hangs on the wall at both home holes of a round, where mice bring the cheese. The map finds the wall next to the hole (`mouseHome` in `src/shared/maps/house.ts`). It is art only and has no collision boxes, so below 0.36 m it stays within 5 cm of the wall, apart from the flat doormat.
+
 ## Living room
 
 The flat's living room; its furniture has its models already. Furniture not frozen yet.

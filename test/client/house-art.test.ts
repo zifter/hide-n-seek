@@ -27,6 +27,8 @@ const SOFT: Record<string, { by: number; from: number; to: number; post?: true; 
   "house/planting-table-short": { by: 0.16, from: 0.81, to: 2 },
 };
 const TOL = 0.011;
+/** The front round a mouse hole: art without collision, tested on its own below. */
+const HOME = "house/mouse-home";
 
 describe("house art", () => {
   // A piece has the same place in every variant (test/shared/house.test.ts), so each is checked once.
@@ -34,7 +36,7 @@ describe("house art", () => {
   for (const map of [wholeHouse(), ...HOUSE_VARIANTS.map(houseOf)]) {
     for (const p of map.placements) {
       const entry = manifest.assets[p.asset];
-      if (!entry || !p.asset.startsWith("house/") || done.has(p.slot)) continue;
+      if (!entry || !p.asset.startsWith("house/") || p.asset === HOME || done.has(p.slot)) continue;
       done.add(p.slot);
       it(`${map.id} ${p.slot}: ${p.asset}`, async () => {
         const scene = new Scene(new NullEngine());
@@ -75,4 +77,37 @@ describe("house art", () => {
       });
     }
   }
+
+  it("the home of the mice hangs on a free wall at every hole and is in nobody's way", async () => {
+    const scene = new Scene(new NullEngine());
+    const entry = manifest.assets[HOME]!;
+    const meshes = (await loadAsset(scene, entry, new Uint8Array(readFileSync(`public/assets/${entry.file}`))))!;
+    for (const map of [wholeHouse(), ...HOUSE_VARIANTS.map(houseOf)]) {
+      const homes = map.placements.filter((p) => p.asset === HOME);
+      expect(homes.map((p) => p.slot)).toEqual(map.mouseHoles.map((h) => `home-${h.id}`));
+      for (const [i, p] of homes.entries()) {
+        const hole = map.mouseHoles[i]!;
+        expect(map.boxes.some((b) => b.slot === p.slot)).toBe(false);
+        expect(Math.hypot(p.pos[0] - hole.pos[0], p.pos[2] - hole.pos[2]), p.slot).toBeLessThan(0.3);
+        const slot = attachToSlot(scene, p, meshes[0]!);
+        const out = [Math.sin(p.yaw), Math.cos(p.yaw)] as const;
+        for (const m of meshes) {
+          const w = m.computeWorldMatrix(true);
+          const v = m.getVerticesData("position") ?? [];
+          for (let k = 0; k < v.length; k += 3) {
+            const q = Vector3.TransformCoordinates(new Vector3(v[k], v[k + 1], v[k + 2]), w).asArray();
+            const [far, up] = [(q[0]! - p.pos[0]) * out[0] + (q[2]! - p.pos[2]) * out[1], q[1]! - p.pos[1]];
+            // Flat on the floor, close to the wall as high as a mouse, and a little further above its head.
+            if (far < -0.005 || (up > 0.01 && far > (up < 0.36 ? 0.055 : 0.11))) expect.fail(`${map.id} ${p.slot}: ${q} sticks out`);
+            const at = q.map((c, k) => (k === 1 ? c : c + out[k ? 1 : 0] * 0.006)) as [number, number, number];
+            const b = map.boxes.find((b) => b.min.every((c, k) => at[k]! > c + 0.002 && at[k]! < b.max[k]! - 0.002));
+            if (b) expect.fail(`${map.id} ${p.slot}: ${q} is in ${b.slot}`);
+          }
+        }
+        meshes[0]!.parent = null;
+        slot.dispose();
+      }
+    }
+    scene.dispose();
+  });
 });

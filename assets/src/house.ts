@@ -19,7 +19,7 @@ import type { MapDef } from "../../src/shared/maps/types";
 
 declare global {
   interface ImportMeta {
-    env: { DEV: boolean };
+    env: { DEV: boolean; PROD: boolean };
   }
 }
 const canvas = document.querySelector("canvas")!;

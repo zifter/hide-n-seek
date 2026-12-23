@@ -1,0 +1,4 @@
+- [x] 1.1 Model the front.
+- [x] 1.2 Place it at the mouse holes of every variant, from the map.
+- [x] 1.3 Test that it hangs on a free wall, has no collision and is in no other piece.
+- [x] 2.1 Look at it in the game from mouse and cat height.
