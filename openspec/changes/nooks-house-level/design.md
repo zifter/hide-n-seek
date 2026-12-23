@@ -91,7 +91,7 @@ must reload.
 ## D7. Loading and frame cost
 
 A variant lists only its own pieces, each with the rooms it belongs to, so the client loads the next variant's new
-models while players wait in the room. Opening the page loads 5.5 MB before compression of the scripts (menu, living room,
-characters). The first round of a visit then adds its variant: 2-9 MB for 2-5 players, up to about 13 MB for 9-10; later rounds load only
-what is new. The grey-box draws 118-276 calls and 58-250 thousand triangles per frame, over the 150 calls allowed on
+models while players wait in the room. Opening the page takes about 2.5 MB (menu, living room,
+characters; scripts and models packed). The first round of a visit adds its variant, 1.3-3.0 MB for 2-5 players and up to 4.7 MB
+for 9-10, so page and first round together stay under 8 MB. Later rounds load only what is new. The grey-box draws 118-276 calls and 58-250 thousand triangles per frame, over the 150 calls allowed on
 Low: only the current room and what is seen through its open doors should be drawn.
