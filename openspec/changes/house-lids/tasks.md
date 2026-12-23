@@ -1,0 +1,3 @@
+- [x] 1.1 Model the five pieces.
+- [x] 1.2 Test them against the collision boxes at every place the map uses them.
+- [x] 2.1 Look at them in the game where a player can see them.

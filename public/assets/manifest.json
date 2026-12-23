@@ -176,6 +176,26 @@
       "file": "furniture/gate-locked.glb",
       "lodDistance": 6
     },
+    "house/hole-locked": {
+      "file": "furniture/hole-locked.glb",
+      "lodDistance": 6
+    },
+    "house/lid-attic": {
+      "file": "furniture/lid-attic.glb",
+      "lodDistance": 6
+    },
+    "house/lid-cellar": {
+      "file": "furniture/lid-cellar.glb",
+      "lodDistance": 6
+    },
+    "house/lid-pantry": {
+      "file": "furniture/lid-pantry.glb",
+      "lodDistance": 6
+    },
+    "house/lid-shaft": {
+      "file": "furniture/lid-shaft.glb",
+      "lodDistance": 6
+    },
     "house/boiler": {
       "file": "furniture/boiler.glb",
       "lodDistance": 6
