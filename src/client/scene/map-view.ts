@@ -155,7 +155,8 @@ export function createMapView(scene: Scene, map: MapDef, lighting: Lighting, man
     piece.art = slotNode(scene, p);
     const meshes = placeModel(parts, piece.art);
     const { min, max } = piece.art.getHierarchyBoundingVectors();
-    piece.bounds = { min: [min.x, min.y, min.z], max: [max.x, max.y, max.z] };
+    const more = MOVING[p.asset] ? SWAY : 0; // its leaves and flags go beyond where they hang still
+    piece.bounds = { min: [min.x - more, min.y - more, min.z - more], max: [max.x + more, max.y + more, max.z + more] };
     if (meshes.length > 1 && Math.max(max.x - min.x, max.y - min.y, max.z - min.z) > LARGE) piece.parts = meshes.map((mesh) => ({ mesh, boxes: clusters(mesh, MOVING[p.asset] ? SWAY : 0.01) }));
     apply(piece);
     dropPlaceholder(piece);
