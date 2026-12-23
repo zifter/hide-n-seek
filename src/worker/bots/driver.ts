@@ -120,7 +120,8 @@ export class BotDriver {
         if (!points) continue;
         // Humans report their place every 100 ms: a mouse counts as moving for a little longer.
         const moving = now - this.seenAt.get(o.id)!.movedAt < 250;
-        visible.push(kind === "cat" ? { ...o, notice: noticeTimes(Math.hypot(o.pos[0] - bot.pos[0], o.pos[2] - bot.pos[2]), lvl.viewRange, moving, points) } : o);
+        const far = Math.hypot(o.pos[0] - bot.pos[0], o.pos[2] - bot.pos[2]);
+        visible.push(kind === "cat" ? { ...o, notice: noticeTimes(far, lvl.viewRange, moving, points), plain: !moving && points > 2 && far < BOT_TUNING.plainWithin } : o);
       }
       if (isHeld(bot, now)) {
         bot.take = null;
