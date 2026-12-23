@@ -12,4 +12,5 @@
 
 ## 3. Outside the windows (third PR)
 
-- [ ] 3.1 One yard behind all windows.
+- [x] 3.1 One yard behind all windows. Verify: unit test that all panes of the real models are found; pictures from each room; draw
+  calls and frame time before and after.

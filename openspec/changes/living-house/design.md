@@ -29,3 +29,15 @@ no beat, only a rare soft drop in the cellar. Beds fade over about 2 s and are t
 Loudness is measured by band: on average a bed is 10 dB below a mouse's step 2 m away (1 to 4 kHz) and a cat's 5 m away
 (below 250 Hz), so it covers neither. It knows only where the listener is, follows volume and mute, ends with the
 round, and stops while the page is out of sight.
+
+## D3. One yard behind all glass
+
+The panes draw what is outside themselves (`scene/yard.ts`): for each pixel of glass the line from the eye through the pane is
+followed to a ring of trees 16 m away, a ring with the town at 50 m, the lawn or the sky. So near things pass before far
+ones as one walks, each window shows its own side of the same yard, and it needs no mesh, no draw call and no new bake. The
+light that a window gives to its room stays as it was. The rings are one picture of our own (`assets/blender/yard.py`, 85 KB, a
+third of a round, three times around); sky, clouds, stars and moon are computed. Clouds go round in 720 s and stand still with reduced
+motion. Without the picture the painted panes of the model show, as before.
+
+Hours follow the light that is baked into the rooms: day, late afternoon in the attic, night in the bedroom. The stained
+window over the stairs stays a picture. Nobody is ever seen outside, and the glass shows nothing of any player.
