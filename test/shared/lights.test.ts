@@ -10,6 +10,8 @@ import type { LightSwitch, MapDef } from "../../src/shared/maps/types";
 import { clearWalk, linksFor } from "../../src/shared/nav";
 import { bodyBlocked } from "../../src/shared/physics";
 
+/** The flights between two rooms, four waypoints each, with the room below and the one above. */
+const FLIGHTS = [["P-stair", "boiler", "pantry"], ["V-stair", "vault", "stairs"], ["A-up-e", "landing", "attic"], ["A-up-w", "library", "attic"]] as const;
 const maps = [...HOUSE_VARIANTS.map((v) => houseNamed(`house:${v.id}`)), wholeHouse()];
 const from = (s: LightSwitch, d: number): Vec3 => [s.pos[0] + Math.sin(s.yaw) * d, s.pos[1], s.pos[2] + Math.cos(s.yaw) * d];
 
@@ -56,7 +58,7 @@ describe("the room a body is in", () => {
   it("is known at every waypoint, and on stairs and in doorways too", () => {
     const map = wholeHouse();
     for (const w of map.waypoints) {
-      const known = houseRoomAt(w.pos);
+      const known = FLIGHTS.some(([way]) => w.id.startsWith(way)) ? null : houseRoomAt(w.pos);
       if (known) expect(roomAt(map, w.pos), w.id).toBe(known);
       else expect(roomAt(map, w.pos), w.id).not.toBeNull();
     }
@@ -65,6 +67,16 @@ describe("the room a body is in", () => {
     expect(isDark({ dark: [{ room: "vault", since: 0, until: 1 }] }, map, [12, -2.88, 8])).toBe(true);
     expect(isDark({ dark: [{ room: "vault", since: 0, until: 1 }] }, map, [12, -2.88, 6])).toBe(false);
     expect(isDark({ dark: [] }, map, [12, -2.88, 8])).toBe(false);
+  });
+});
+
+describe("a flight of stairs", () => {
+  it("belongs to the nearer storey, and a high shelf to the room it stands in", () => {
+    for (const [way, low, high] of FLIGHTS) {
+      const steps = [1, 2, 3, 4].map((n) => wholeHouse().waypoints.find((w) => w.id === `${way}${n}`)!);
+      expect(steps.map((w) => roomAt(wholeHouse(), w.pos)), way).toEqual([low, low, high, high]);
+    }
+    for (const map of maps) for (const s of map.hidingSpots) expect(roomAt(map, s.pos), `${map.id} ${s.id}`).toBe(s.room);
   });
 });
 

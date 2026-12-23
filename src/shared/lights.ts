@@ -3,7 +3,7 @@
 import { BODY, LIGHTS } from "./constants";
 import type { Box, Vec3 } from "./geom";
 import { segmentBlocked } from "./los";
-import type { LightSwitch, MapDef, RoomId } from "./maps/types";
+import type { LightSwitch, MapDef, MapRoom, RoomId } from "./maps/types";
 
 /** The light of a round: lamps can only be switched off in the evening. */
 export type Light = "day" | "evening";
@@ -35,23 +35,34 @@ export interface LightsEvent {
 
 export const NO_LIGHTS: LightsView = { dark: [], resting: [], fuse: null };
 
-/** The open room a body at `pos` is in; on the way between two of them the nearer one. */
-export function roomAt(map: Pick<MapDef, "rooms">, pos: Vec3): RoomId | null {
-  let best: RoomId | null = null;
+/** Horizontal distance to a floor area, 0 on it. */
+const aside = (pos: Vec3, [x0, z0, x1, z1]: readonly [number, number, number, number]) => Math.hypot(Math.max(x0 - pos[0], pos[0] - x1, 0), Math.max(z0 - pos[2], pos[2] - z1, 0));
+const floorsOf = (r: MapRoom) => r.floors ?? ([[r.min[0], r.min[2], r.max[0], r.max[2]]] as const);
+
+/** The open room a body at `pos` is in; on the way between two of them, stairs too, the nearer one. */
+export function roomAt(map: Pick<MapDef, "rooms" | "boxes">, pos: Vec3): RoomId | null {
+  let best: MapRoom | null = null;
   let least = Infinity;
   for (const r of map.rooms) {
     // A step may lie a hair under the floor.
     const dy = Math.max(r.min[1] - pos[1] - 0.05, pos[1] - r.max[1], 0);
-    for (const [x0, z0, x1, z1] of r.floors ?? [[r.min[0], r.min[2], r.max[0], r.max[2]]]) {
-      const d = Math.hypot(Math.max(x0 - pos[0], pos[0] - x1, 0), dy, Math.max(z0 - pos[2], pos[2] - z1, 0));
-      if (d < least) [best, least] = [r.id, d];
+    for (const f of floorsOf(r)) {
+      const d = Math.hypot(aside(pos, f), dy);
+      if (d < least) [best, least] = [r, d];
     }
   }
-  return best;
+  if (!best) return null;
+  // High up on a flight of stairs: nearer to the floor above, and no ceiling in between as over a shelf.
+  const low = pos[1] - best.min[1];
+  const up = map.rooms.find((r) => {
+    const rise = r.min[1] - pos[1];
+    return rise > 0 && rise < low && floorsOf(r).some((f) => aside(pos, f) === 0) && !segmentBlocked([pos[0], pos[1] + 0.05, pos[2]], [pos[0], r.min[1] + 0.05, pos[2]], map.boxes);
+  });
+  return (up ?? best).id;
 }
 
 /** Whether a body at `pos` stands in a dark room. */
-export function isDark(lights: Pick<LightsView, "dark"> | null | undefined, map: Pick<MapDef, "rooms">, pos: Vec3): boolean {
+export function isDark(lights: Pick<LightsView, "dark"> | null | undefined, map: Pick<MapDef, "rooms" | "boxes">, pos: Vec3): boolean {
   if (!lights?.dark.length) return false;
   const room = roomAt(map, pos);
   return lights.dark.some((d) => d.room === room);
