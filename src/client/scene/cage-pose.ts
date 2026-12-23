@@ -6,7 +6,7 @@ import type { Vec3 } from "../../shared/geom";
 export const CAGE_MODEL = "house/mouse-cage";
 
 /** `door` turns about y, outwards; `lock`, a brass fish, turns about `lockAxis` until it is upright. Radians and s. */
-export const CAGE_POSE = { door: 1.95, lock: Math.PI / 2, lockAxis: [-0.5, 0, Math.sqrt(3) / 2] as Vec3, swing: 0.55, bounce: 0.35 } as const;
+export const CAGE_POSE = { door: 1.95, lock: Math.PI / 2, lockAxis: [-0.5300, 0, 0.8480] as Vec3, swing: 0.55, bounce: 0.35 } as const;
 
 const seat = (radius: number, y: number, degrees: number): { pos: Vec3; yaw: number } => {
   const yaw = (degrees * Math.PI) / 180;
@@ -15,7 +15,7 @@ const seat = (radius: number, y: number, degrees: number): { pos: Vec3; yaw: num
 /** Where the feet of nine mice are and which way they look, out of the cage: six on cushions, three on the shelf. The best seen come first. */
 export const CAGE_SEATS: readonly { pos: Vec3; yaw: number }[] = [
   ...[30, -30, 90, -90, 150, -150].map((a) => seat(0.3, 0.145, a)),
-  ...[0, 120, -120].map((a) => seat(0.145, 0.6, a)),
+  ...[0, 120, -120].map((a) => seat(0.17, 0.6, a)),
 ];
 
 export interface CagePose {

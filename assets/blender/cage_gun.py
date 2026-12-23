@@ -27,7 +27,9 @@ PI, TAU = math.pi, 2 * math.pi
 WALL, FLOOR, RAIL, HALF = 0.45, 0.10, 0.77, math.radians(30)
 DOOR_H = 0.62
 HINGE = (WALL * math.sin(HALF), FLOOR, WALL * math.cos(HALF))
-LOCK = (-0.474 * math.sin(HALF), 0.42, 0.474 * math.cos(HALF))
+# On the post, so that the door passes it when it is upright.
+LATCH = HALF + 0.035
+LOCK = (-0.474 * math.sin(LATCH), 0.42, 0.474 * math.cos(LATCH))
 # Six cushions in a ring, and a round shelf over them for three more: src/client/scene/cage-pose.ts.
 RING, CUSHION, SHELF = 0.30, 0.045, 0.60
 
@@ -86,6 +88,7 @@ def cage(low):
     hoop(m, q, float(y), 0.022, 0.024, BRASS, sides=ring - 8)
     # The crown: a cap with a cat's ears.
     top = 1.205
+    m.lathe("paint", (0, top, 0), [(0, 0), (0, 0.105)], 18 if low else 24, 1, CORAL)  # for those who look up
     m.lathe("paint", (0, top, 0), [(0, 0.105), (0, 0.142), (0.022, 0.147), (0.036, 0.136)], 18 if low else 24, 1, BRASS, 40)
     m.lathe("paint", (0, top + 0.034, 0), [(0, 0.136), (0.042, 0.126), (0.078, 0.092), (0.098, 0.046), (0.102, 0)], 18 if low else 24, 1, TEAL, 60)
     for s in (-1, 1):
@@ -112,7 +115,11 @@ def fish(m, tint, thick):
     """Lies along x, its nose at -x."""
     body = [(0.062 * math.cos(t), 0.031 * math.sin(t)) for t in np.linspace(0, TAU, 9 if m.low else 16, endpoint=False)]
     prism(m, "paint", body, -thick, thick, tint)
-    prism(m, "paint", [(0.050, 0), (0.102, 0.038), (0.102, -0.038)], -thick * 0.8, thick * 0.8, tint)
+    tail = [(0.050, 0), (0.102, 0.038), (0.102, -0.038)]
+    prism(m, "paint", tail, -thick * 0.8, thick * 0.8, tint)
+    with m.at(yaw=PI):  # seen through the cage
+        plate(m, "paint", [(-x, y) for x, y in body], thick, tint)
+        plate(m, "paint", [(-x, y) for x, y in tail], thick * 0.8, tint)
     plate(m, "paint", oval(-0.034, 0.009, 0.0075, n=6 if m.low else 10), thick + 0.0008, INK)
     if not m.low:
         for x in (-0.010, 0.022):
@@ -122,7 +129,7 @@ def fish(m, tint, thick):
 def door(low):
     """Modelled round its hinge: it follows the wall of the cage to -x."""
     m = kit.Mesh(low)
-    edge = HALF - 0.045
+    edge = HALF - 0.078  # clear of the posts
     top, foot = DOOR_H - 0.015, 0.016
     with m.at((-HINGE[0], 0, -HINGE[2])):
         for s in (-1, 1):
@@ -134,7 +141,7 @@ def door(low):
             b = -edge + k * 2 * edge / 4
             m.tube("paint", around(WALL, np.array([foot, top]), b), 0.0085, 5, around(1, 0, b), CREAM)
         for y in (0.12, 0.50):  # hinges
-            m.lathe("paint", tuple(around(WALL + 0.004, y, edge + 0.024)), [(-0.028, 0), (-0.028, 0.020), (0.028, 0.020), (0.028, 0)], 10, 1, BRASS)
+            m.lathe("paint", tuple(around(WALL + 0.004, y, edge + 0.039)), [(-0.028, 0), (-0.028, 0.020), (0.028, 0.020), (0.028, 0)], 10, 1, BRASS)
         # A sign with a mouse's round ears, on both sides.
         for face in (0, PI):
             with m.at((0, 0.44, WALL), yaw=face):
@@ -151,7 +158,7 @@ def door(low):
 
 def lock(low):
     m = kit.Mesh(low)
-    with m.at(yaw=-HALF):
+    with m.at(yaw=-LATCH):
         fish(m, BRASS, 0.009)
         m.lathe("paint", (0, 0, 0), [(-0.024, 0.011), (0.013, 0.011), (0.016, 0.008), (0.016, 0)], 10, 2, DEEP, 40)
     return m
@@ -271,8 +278,10 @@ def cover(low):
         y -= 0.030 * math.exp(-((k - 0.12) / 0.12) ** 2) * math.sin(a) ** 2  # it sags between the ears
         return np.array([r * math.cos(a), y, r * math.sin(a)])
 
+    # On corners of the rim, of which the low one has 14 (every other weight is left out there).
+    rim = [k * TAU / 14 for k in (0, 0, 4, 4, 7, 7, 11, 11)] if low else [i * TAU / 8 for i in range(8)]
     cords(m, place, lambda a: (math.cos(a), 0.6, math.sin(a)), 3 if low else 7, 7 if low else 8, (0, 1, 0))
-    weights(m, [place(1, i * TAU / 8) * [1.05, 0, 1.05] + [0, 0.022, 0] for i in range(8)], 0.022)
+    weights(m, [place(1, a) * [1.05, 0, 1.05] + [0, 0.022, 0] for a in rim], 0.022)
     return m
 
 

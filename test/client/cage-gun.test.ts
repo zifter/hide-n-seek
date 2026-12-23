@@ -51,6 +51,10 @@ describe("the cage", () => {
       expect(open.filter((p) => Math.abs(p.x) < BODY.mouse.radius && p.z > 0.3)).toEqual([]);
       for (let t = 0.2; t < CAGE_POSE.door; t += 0.2) expect(Math.min(...turned(door, Vector3.Up(), t).map((p) => (away(p) < 0.4 ? -1 : 1)))).toBe(1);
       const fish = turned(parts.get(`lock_LOD${lod}`)!, new Vector3(...CAGE_POSE.lockAxis), CAGE_POSE.lock);
+      // The door passes the upright fish and the posts, and the fish has a back.
+      const near = (a: Vector3[], b: Vector3[]) => Math.min(...a.map((p) => Math.min(...b.map((q) => Vector3.Distance(p, q)))));
+      const latch = door.points.filter((p) => p.x < -0.1);
+      for (let t = 0; t < 0.5; t += 0.05) expect(near(turned({ points: latch, pos: door.pos }, Vector3.Up(), t), fish), `door at ${t}`).toBeGreaterThan(0.002);
       const size = (k: "x" | "y") => Math.max(...fish.map((p) => p[k])) - Math.min(...fish.map((p) => p[k]));
       expect(size("y")).toBeGreaterThan(size("x") * 1.5);
     }
@@ -61,7 +65,7 @@ describe("the cage", () => {
     CAGE_SEATS.forEach(({ pos, yaw }, i) => {
       expect(Math.hypot(pos[0], pos[2])).toBeLessThan(0.31);
       expect(Math.sin(yaw) * pos[0] + Math.cos(yaw) * pos[2]).toBeGreaterThan(0.1);
-      for (const other of CAGE_SEATS.slice(0, i)) expect(Math.hypot(pos[0] - other.pos[0], (pos[1] - other.pos[1]) * 2, pos[2] - other.pos[2])).toBeGreaterThan(0.24);
+      for (const other of CAGE_SEATS.slice(0, i)) expect(Math.hypot(pos[0] - other.pos[0], (pos[1] - other.pos[1]) * 2, pos[2] - other.pos[2])).toBeGreaterThan(0.28);
     });
   });
 
