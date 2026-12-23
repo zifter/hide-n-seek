@@ -214,8 +214,7 @@ const DRAW = `
   float glass = smoothstep(0.93, 0.99, yardGlass);
   if (glass > 0.0) {
     vec3 yard = yardThrough(vEyePosition.xyz, yardRay, yardPx);
-    // A little of the room in the glass, more at a flat angle.
-    yard = mix(yard, finalColor.rgb, 0.05);
+    // Nothing of finalColor: there is the town that was painted here before, which would show through the trees.
     finalColor.rgb = mix(finalColor.rgb, yard, glass);
   }
 }
