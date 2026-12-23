@@ -133,7 +133,7 @@ def stair_panels(m, z):
         joints = [k for k, end in ((1, b < 3), (3, a > -3.2)) if end]
         strip = lambda key, lo, hi, h0, h1, tint, u=a, v=b: prism(m, key, band(lo, hi, u, v), h0, h1, tint, 2, z, -1, way, joints if (u, v) == (a, b) else ())
         if a < -3:
-            prism(m, "walnut", [(a, 0), (b, 0), (b, yb + HIGH), (a, ya + HIGH)], 0, 0.004, WOOD, 2, z, -1, way, joints)
+            prism(m, "walnut", [(a, 0), (b, 0), (b, yb + HIGH), (a, ya + HIGH)], 0, 0.004, WOOD, 2, z, -1, way, [0, *joints])  # it stands on the floor
         else:
             strip("walnut", -0.14, HIGH, 0, 0.004, WOOD)
             # Under the steps, over the way down to the cellar, plain boards.
@@ -148,6 +148,8 @@ def stair_panels(m, z):
 def walls(room):
     p = room.piece("house/walls-stairs")
     p.wear = wear
+    # In the doorways of the gallery the floor lies over the wall.
+    p.surfaces = [s for s in p.surfaces if s.kind != "sill" or abs(s.at - UP) > 0.01]
     for whole in p.of("wall"):
         a, bottom, b, top = whole.box
         low, high, outer = bottom < 1, top > 5, whole.name == "-z"
@@ -291,6 +293,9 @@ def spindles(m, xs, zs, at):
 def cellar_shut(room):
     p = room.piece("house/cellar-shut")
     for s in p.surfaces:
+        if s.kind == "wall" and s.name == "+x":
+            # Here the boards on the wall behind it end; their edge closes the last 4 mm.
+            s.mask = shell.subtract(s.mask, [(0.666, -9, 9, 2.6)])
         if s.kind == "wall":
             stripes(s)
             for o in s.openings:

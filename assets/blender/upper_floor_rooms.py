@@ -323,6 +323,8 @@ def attic_shut(name):
 
     def build(room):
         p = room.piece("house/attic-shut-" + name)
+        # One post stands inside the wall of the room, which shows there itself.
+        p.surfaces = [s for s in p.surfaces if not (s.kind == "reveal" and s.name == "-z" and s.at > 1.5)]
         for s in p.surfaces:
             if s.kind == "wall":
                 s.paint(None, "paint", style["wall"][0])

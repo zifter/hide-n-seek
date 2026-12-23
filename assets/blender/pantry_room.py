@@ -39,7 +39,7 @@ def wear(P, N):
     return np.clip(1 - foot + 0.04 * np.sin(1.5 * x + 1.2 * z) * np.sin(1.3 * y + 0.7 * z), 0.4, 1.1)[:, None]
 
 
-def boards(s, a, b, taken, seed):
+def boards(s, a, b, taken, seed, foot=-9):
     """Upright boards of uneven tone, a skirting and a shelf rail with pegs above them."""
     rng = np.random.default_rng(seed)
     for p, q in gaps(a, b, taken):
@@ -48,8 +48,8 @@ def boards(s, a, b, taken, seed):
         x0, x1 = p - (1 if p <= s.box[0] + 1e-3 else 0), q + (1 if q >= s.box[2] - 1e-3 else 0)
         s.paint((x0, 0, x1, DADO), "oak", DARK, 0, cell=3)
         for i in range(n):
-            s.paint((p + w * i + 0.004, -9, p + w * (i + 1) - 0.004, DADO), "oak", HONEY[rng.integers(4)], 0.005, 0.004, "v", tuple(rng.random(2) * 3), cell=3)
-        s.paint((x0, -9, x1, 0.13), "oak", POST, 0.0095, 0.006, cell=3)
+            s.paint((p + w * i + 0.004, foot, p + w * (i + 1) - 0.004, DADO), "oak", HONEY[rng.integers(4)], 0.005, 0.004, "v", tuple(rng.random(2) * 3), cell=3)
+        s.paint((x0, foot, x1, 0.13), "oak", POST, 0.0095, 0.006, cell=3)
 
 
 def walls(room):
@@ -65,7 +65,8 @@ def walls(room):
                 continue
             s.paint(None, "paint", PLASTER, cell=3)
             if s.box[1] < 0.5:
-                boards(s, a, b, cut, round(whole.at * 10) + 60)
+                # Beside the stairs down the skirting ends in the air: there it slopes back to the wall.
+                boards(s, a, b, cut, round(whole.at * 10) + 60, 0 if whole.box[1] < -0.01 else -9)
             else:
                 for u, v in gaps(a, b, cut):
                     s.paint((u if u > a + 1e-3 else -9, DADO, v if v < b - 1e-3 else 9, DADO + 0.07), "oak", POST, 0.0095, 0.007)
