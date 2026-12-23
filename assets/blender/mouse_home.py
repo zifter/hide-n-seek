@@ -79,7 +79,7 @@ def lantern(m, x, y):
 def home(low):
     m = kit.Mesh(low)
     # The front: a gable of painted boards.
-    prism(m, "paint", [(-W, 0), (W, 0), (W, EAVES + 0.016), (0, PEAK + 0.016), (-W, EAVES + 0.016)], 0.0, 0.020, FRONT, along=(0, 1))
+    prism(m, "paint", [(-W, 0), (W, 0), (W, EAVES + 0.020), (0, PEAK + 0.020), (-W, EAVES + 0.020)], 0.0, 0.020, FRONT, along=(0, 1))
     if not low:
         for x in (-0.114, -0.038, 0.038, 0.114):
             m.box("paint", (x, 0.505, 0.0201), (0.003, 0.11, 0.0012), 0, 1, 0xCDBB95, "-z")
