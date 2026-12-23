@@ -1068,7 +1068,7 @@ export class GameSession {
         this.upload(local, now);
       });
       if (role === "ghost" && pranksOn())
-        this.pranks.update({ pressed: input.action, pos: local.body.pos, dark: this.lamps.view?.dark ?? null, now }, () => {
+        this.pranks.update({ pressed: input.action, pos: local.body.pos, dark: this.lamps.view?.dark ?? null, traps: this.items.traps, now }, () => {
           this.forceUpload = true;
           this.upload(local, now);
         });

@@ -16,7 +16,7 @@ import { only, type Maps } from "../shared/maps/active";
 import type { LightSwitch, MapDef } from "../shared/maps/types";
 import { swingCatches, swingCatchesBox, survivalPoints } from "../shared/net-check";
 import { bodyBlocked, ghostStart, insideForGhost, step, supportBelow, type Body } from "../shared/physics";
-import { prankTargets, freeTargets, inReach, type PrankedObject, type PrankError, type PrankTarget } from "../shared/pranks";
+import { prankTargets, freeTargets, inReach, trapTargets, type PrankedObject, type PrankError, type PrankTarget } from "../shared/pranks";
 import { pranksOn } from "../shared/pranks-switch";
 import type { CheeseEvent, ClientMsg, MaskError, Outcome, Phase, PlayerState, PlayerView, ResultLine, Results, Role, RoomSettings, RoomView, ServerMsg, SoloSettings } from "../shared/protocol";
 import { CLOSE } from "../shared/protocol";
@@ -1314,7 +1314,7 @@ export class RoomEngine {
     const trap = near[random % near.length]!;
     s.ready[p.id] = now + PRANK.ghostMs;
     this.dirty = true;
-    this.toPlayer(p, { t: "prank", readyAt: s.ready[p.id]! });
+    this.toPlayer(p, { t: "prank", readyAt: s.ready[p.id]!, ...(trap.kind === "trap" ? { trap: true } : {}) });
     if (trap.kind === "trap") {
       s.last = now;
       (s.disarmed ??= []).push(p.id);
@@ -1332,7 +1332,7 @@ export class RoomEngine {
   prankTargets(now: number, ghost: Player): PrankTarget[] {
     const l = this.state.lamps;
     const traps = this.state.pranks?.disarmed?.includes(ghost.id) ? [] : (this.state.items?.traps ?? []);
-    return [...freeTargets(this.map, l ? lampsView(l, this.map).dark : null, this.state.pranks?.objects ?? [], now), ...traps.map((t): PrankTarget => ({ id: t.id, kind: "trap", at: [t.pos] }))];
+    return [...freeTargets(this.map, l ? lampsView(l, this.map).dark : null, this.state.pranks?.objects ?? [], now), ...trapTargets(traps)];
   }
 
   /** The pranked objects a player may know of: the cat not of those the dark has hidden from it all the time. */
@@ -1371,7 +1371,8 @@ export class RoomEngine {
     if (!s) return;
     settlePranks(s, this.map, now);
     this.tellPranks(p, s);
-    if (p.role === "ghost" && (s.ready[p.id] ?? 0) > now) this.toPlayer(p, { t: "prank", readyAt: s.ready[p.id]! });
+    const trap = s.disarmed?.includes(p.id);
+    if (p.role === "ghost" && (trap || (s.ready[p.id] ?? 0) > now)) this.toPlayer(p, { t: "prank", readyAt: s.ready[p.id]!, ...(trap ? { trap } : {}) });
   }
 
   /** Whether a swing from `cat` reaches a mouse, by the body it has now: the object's or its own. */
