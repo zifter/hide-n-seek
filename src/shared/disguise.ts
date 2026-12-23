@@ -222,6 +222,12 @@ function noise(seed: number, k: number): number {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 
+/** How an object leans at `k` (0 to 1) of its wobble `id`, rad, about an axis of its own frame. Each wobble leans another way. */
+export function leanAt(id: number, k: number): { axis: Vec3; angle: number } {
+  return { axis: [Math.cos(id * 2.4), 0, Math.sin(id * 2.4)], angle: (Math.sin(k * Math.PI * 2) * DISGUISE.wobbleTiltDeg * Math.PI) / 180 };
+}
+export const UPRIGHT: { axis: Vec3; angle: number } = { axis: [1, 0, 0], angle: 0 };
+
 /**
  * The wobble at server time `now`: which one it is and how far into it, 0..1; null between wobbles.
  * There is one per slot with a random shift, so they come 3 to 7 s apart, at the same moments for

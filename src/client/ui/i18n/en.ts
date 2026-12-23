@@ -64,7 +64,6 @@ export const en = {
   "hud.chargeIn": "Disguise in {s}",
   "hud.disguised": "Disguised as {s}",
   "hud.held": "Trapped {s}",
-  "hud.prankIn": "Prank in {s}",
   "hud.clickToPlay": "Click to play",
   "hud.fps": "{fps} fps",
 
@@ -325,7 +324,7 @@ export const en = {
   "rules.touchMove": "left side: move",
   "rules.touchLook": "drag on the right: look",
   "rules.tip.hider": "Hide under, behind or on top of things. A mouse that moves is easy to spot: sit still when the cat is near, or turn into an object. When the cat is far, take cheese to a mouse hole: three pieces win the round",
-  "rules.tip.seeker": "Look under tables and behind furniture. An object that twitches or has a tail is a mouse, and crumbs lead to a mouse with cheese. A missed swing takes a second to recover from",
+  "rules.tip.seeker": "Look under tables and behind furniture. An object with a tail is a mouse. One that twitches is a mouse too, or a ghost is fooling you. Crumbs lead to a mouse with cheese. A missed swing takes a second to recover from",
   "rules.tip.ghost": "You’re out until the next round. Fly through walls and knock things over to fool the cat, or give it a hint",
   "hud.first.hide": "Hide under, behind or on top of things",
   "hud.first.still": "Sit still when the cat is near. When it is far, go for the cheese",

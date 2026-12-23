@@ -4,13 +4,13 @@
 import type { AssetContainer } from "@babylonjs/core/assetContainer";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
-import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import { CreateTube } from "@babylonjs/core/Meshes/Builders/tubeBuilder";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Scene } from "@babylonjs/core/scene";
 import { DISGUISE } from "../../shared/constants";
-import { propSources, tailEdge, wobbleAt, type PropState } from "../../shared/disguise";
+import { leanAt, propSources, tailEdge, UPRIGHT, wobbleAt, type PropState } from "../../shared/disguise";
 import type { Vec3 } from "../../shared/geom";
 import type { MapDef } from "../../shared/maps/types";
 import { fadesInDark } from "./ambient-shade";
@@ -212,10 +212,8 @@ export function createPropModels(scene: Scene, map: MapDef, manifest: Manifest, 
           turned.rotation.y = turn;
           const w = wobbleAt(prop.seed, now);
           const swing = w ? Math.sin(w.k * Math.PI * 2) : 0;
-          const angle = (swing * DISGUISE.wobbleTiltDeg * Math.PI) / 180;
-          // Each wobble leans another way.
-          const lean = w ? w.id * 2.4 : 0;
-          tilt.rotation.set(angle * Math.cos(lean), 0, angle * Math.sin(lean));
+          const { angle, axis } = w ? leanAt(w.id, w.k) : UPRIGHT;
+          tilt.rotationQuaternion = Quaternion.RotationAxis(new Vector3(...axis), angle);
           tip.rotation.y = prop.tail + swing * 0.35;
         },
         setHop({ stretch, lean, toward }) {

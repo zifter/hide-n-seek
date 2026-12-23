@@ -34,7 +34,8 @@ export function prankOne(p: Pranks, map: MapDef, targets: readonly PrankTarget[]
   const t = targets[random % targets.length]!;
   // The bits above decide whether it falls: half of the time where it can.
   const falls = t.kind === "prop" && fallWay(map, t.id) !== null && Math.floor(random / targets.length) % 2 === 0;
-  const o: PrankedObject = { id: t.id, how: t.kind === "lamps" ? "dim" : falls ? "fall" : "wobble", at: now };
+  const how = t.kind === "lamps" ? "dim" : falls ? "fall" : "wobble";
+  const o: PrankedObject = { id: t.id, how, at: how === "wobble" ? now + PRANK.wobbleLeadMs : now };
   p.objects = [...p.objects.filter((x) => x.id !== t.id), o];
   p.last = now;
   return o;
