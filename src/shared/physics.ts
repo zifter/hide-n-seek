@@ -93,8 +93,8 @@ function fits(map: Collision, pos: Vec3, dims: BodyDims): boolean {
 const FIT_REACH = 4;
 const FIT_STEP = 0.1;
 
-/** The nearest place to stand for a body that is inside something at `pos`, on this side of the walls; null if there is none near. */
-export function nearestFit(map: Collision, pos: Vec3, dims: BodyDims): Vec3 | null {
+/** The nearest place to stand for a body that is inside something at `pos`, on this side of the walls; null if there is none near. `allowed` can rule places out. */
+export function nearestFit(map: Collision, pos: Vec3, dims: BodyDims, allowed: (p: Vec3) => boolean = () => true): Vec3 | null {
   const around = map.boxes.filter((b) => !bodyBlocked([b], pos, dims));
   const eye = (p: Vec3): Vec3 => [p[0], p[1] + dims.height / 2, p[2]];
   const { min, max } = map.bounds;
@@ -107,7 +107,7 @@ export function nearestFit(map: Collision, pos: Vec3, dims: BodyDims): Vec3 | nu
       if (x < min[0] + dims.radius || x > max[0] - dims.radius || z < min[2] + dims.radius || z > max[2] - dims.radius) continue;
       const p: Vec3 = [x, supportBelow(map.boxes, x, z, dims.radius, pos[1] + MOVE.stepUp) ?? min[1], z];
       const d = Math.hypot(r, p[1] - pos[1]);
-      if (d >= far || !fits(map, p, dims) || segmentBlocked(eye(pos), eye(p), around)) continue;
+      if (d >= far || !fits(map, p, dims) || segmentBlocked(eye(pos), eye(p), around) || !allowed(p)) continue;
       [best, far] = [p, d];
     }
   return best;
