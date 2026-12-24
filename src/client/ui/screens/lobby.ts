@@ -61,7 +61,7 @@ export function renderLobby(root: HTMLElement, room: RoomView, selfId: string, b
         ),
         h("p", { class: "muted small", text: t("lobby.help") }),
         room.settings.mode === "infection"
-          ? h("ul", { class: "how" }, rule("net", "lobby.rule.infectionCat"), rule("mouse", "lobby.rule.infectionWin"), rule("hole", "lobby.rule.infectionCheese"), rule("mask", "lobby.rule.mask"))
+          ? h("ul", { class: "how" }, rule("net", "lobby.rule.infectionCat"), rule("mouse", "lobby.rule.infectionWin"), rule("hole", lacks(rulesOf(room.settings.rules)).shop ? "lobby.rule.infectionCheeseOnly" : "lobby.rule.infectionCheese"), rule("mask", "lobby.rule.mask"))
           : h("ul", { class: "how" }, rule("hole", "lobby.rule.cheese"), rule("mask", "lobby.rule.mask"), rule("net", lacks(rulesOf(room.settings.rules)).cage ? "lobby.rule.net" : "lobby.rule.cage")),
       ),
       h(

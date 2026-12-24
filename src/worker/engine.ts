@@ -655,7 +655,8 @@ export class RoomEngine {
         this.toPlayer(back, { t: "resync" });
         if (back.role === "hider") this.sendMask(back);
       }
-      this.sendRoom(now);
+      // Back before the others: perhaps everybody who is here has pressed Next by now.
+      if (!this.startIfReady(now)) this.sendRoom(now);
       return { ok: true, playerId: back.id };
     }
     if (msg.token) {
@@ -2198,12 +2199,14 @@ export class RoomEngine {
 
   /**
    * Somebody connected, perhaps on a fresh page: what they had open is closed now. If it is not, their page says so again,
-   * and has a moment for that.
+   * and has a moment for that. Whoever comes to somebody who reads alone finds the pause as long as it was.
    */
   private arrived(p: Player, now: number): void {
-    const back = this.state.shopping === p.id ? ECONOMY.shopBackMs : 0;
+    const s = this.state;
+    const reader = s.shopping === p.id;
     p.shopOpen = false;
-    this.setPause(now, back);
+    if (!reader && s.phase === "results" && s.deadline !== null) s.pauseEnds = Math.max(s.pauseEnds ?? 0, s.deadline);
+    this.setPause(now, reader ? ECONOMY.shopBackMs : 0);
   }
 
   // ---- Time ----------------------------------------------------------------------------------

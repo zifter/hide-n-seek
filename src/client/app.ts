@@ -20,7 +20,7 @@ import { friendsScreen } from "./ui/screens/friends";
 import { joinForm } from "./ui/screens/join";
 import { settingsSheet } from "./ui/screens/settings";
 import { titleScreen } from "./ui/screens/title";
-import { soloPanel } from "./ui/solo";
+import { soloOf, soloPanel } from "./ui/solo";
 
 export interface AppDeps {
   /** The engine and the room, loading behind the menus; rejects if the code cannot be loaded (asking again retries). */
@@ -282,13 +282,14 @@ export class App {
   }
 
   /** Solo results: the panel in "change settings" mode; confirming sends the settings and the next round. */
-  private changeSolo(_room: RoomView, send: (m: ClientMsg) => void, closed: () => void): void {
+  private changeSolo(room: RoomView, send: (m: ClientMsg) => void, closed: () => void): void {
     if (this.d.router.overlayNames.includes("solo-change")) return;
     let stop: (() => void) | null = null;
     this.openOverlay("solo-change", () => {
       const el = h("div", { class: "overlay" });
       stop = soloPanel(el, {
         change: true,
+        now: soloOf(room.settings),
         start: async (s) => {
           send({ t: "soloNext", solo: s });
           this.closeOverlay("solo-change");

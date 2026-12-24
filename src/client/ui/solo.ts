@@ -2,7 +2,7 @@
 // bots, difficulty and the rules of the round, remembered on the device.
 import { INFECTION } from "../../shared/constants";
 import { infectionOn } from "../../shared/infection-switch";
-import type { Difficulty, RoundMode, SoloRole, SoloSettings } from "../../shared/protocol";
+import type { Difficulty, RoomSettings, RoundMode, SoloRole, SoloSettings } from "../../shared/protocol";
 import { changedRules, parseRules, rulesOf, type RoomRules } from "../../shared/room-rules";
 import { onLangChange, t, type MessageKey } from "./i18n";
 import { clear, h } from "./dom";
@@ -18,6 +18,8 @@ export interface SoloHandlers {
   back(): void;
   /** "Change settings" on the results screen: the confirm button starts the next round. */
   change?: boolean;
+  /** What to show instead of what this device remembers: the room may have been changed since. */
+  now?: SoloSettings;
   /** A message to show at once (the panel rebuilt after a refusal). */
   error?: string;
 }
@@ -38,6 +40,12 @@ export function loadSoloSettings(): SoloSettings {
   return { role, bots, difficulty, ...(infectionOn() && saved.mode === "infection" ? { mode: "infection" as const } : {}), ...withRules(parseRules(saved.rules)) };
 }
 
+/** The settings of a practice room as this panel has them. */
+export function soloOf({ seekerMode, bots, difficulty, mode, rules }: RoomSettings): SoloSettings {
+  const role: SoloRole = seekerMode === "host" ? "seeker" : seekerMode === "notHost" ? "mouse" : "turns";
+  return { role, bots: Math.min(9, Math.max(1, bots)), difficulty, ...(mode ? { mode } : {}), ...(rules ? { rules } : {}) };
+}
+
 /** Only what differs from the usual rules. */
 function withRules(chosen: Partial<RoomRules>): Pick<SoloSettings, "rules"> {
   const rules = changedRules(chosen);
@@ -54,7 +62,7 @@ export function saveSoloSettings(s: SoloSettings): void {
 
 /** The solo panel (add-solo-bots 5.1): mode, role, bots and the rules of the round, remembered. */
 export function soloPanel(root: HTMLElement, handlers: SoloHandlers): () => void {
-  let { role, bots, difficulty, mode = "hide", rules: chosen = {} } = loadSoloSettings();
+  let { role, bots, difficulty, mode = "hide", rules: chosen = {} } = handlers.now ?? loadSoloSettings();
   let open = false;
   /** Infection needs so many bots beside me; the wish for it stays when there are fewer. */
   const needs = INFECTION.minPlayers - 1;

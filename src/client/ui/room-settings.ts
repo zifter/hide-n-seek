@@ -4,6 +4,7 @@
 import { cageOn } from "../../shared/cage-switch";
 import { INFECTION, ROUND } from "../../shared/constants";
 import { echoOn } from "../../shared/echo-switch";
+import { economyOn } from "../../shared/economy-switch";
 import { infectionOn } from "../../shared/infection-switch";
 import { parseChoice, type ClientMsg, type RoomChoice, type RoomView } from "../../shared/protocol";
 import { changedRules, DEFAULT_RULES, LIGHT_RULES, PAUSES, rulesOf, SEEK_TIMES, type Pause, type RoomRules, type RuleName } from "../../shared/room-rules";
@@ -35,7 +36,7 @@ export function saveRoomChoice(choice: RoomChoice): void {
 const pauseText = (p: Pause): string => (p === "auto" ? t("room.pause.auto") : t("room.seconds", { n: p }));
 
 /** What a round by these rules does not have, for the controls and the rules that are told. */
-export const lacks = (rules: RoomRules, infection = false): Without => ({ ...(cageOn() && rules.cage && !infection ? {} : { cage: true }), ...(echoOn() && rules.echo ? {} : { echo: true }) });
+export const lacks = (rules: RoomRules, infection = false): Without => ({ ...(cageOn() && rules.cage && !infection ? {} : { cage: true }), ...(echoOn() && rules.echo ? {} : { echo: true }), ...(economyOn() && rules.shop ? {} : { shop: true }) });
 
 /** What is not as usual, in one line. */
 export function rulesSummary(chosen: Partial<RoomRules> | undefined): string {

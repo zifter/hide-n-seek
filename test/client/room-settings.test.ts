@@ -6,12 +6,12 @@ import type { ClientMsg, PlayerView, RoomSettings, RoomView } from "../../src/sh
 import { DEFAULT_RULES } from "../../src/shared/room-rules";
 import { emptyInput } from "../../src/client/input/input";
 import { createRoom } from "../../src/client/net/api";
-import { setLang } from "../../src/client/ui/i18n";
+import { setLang, t } from "../../src/client/ui/i18n";
 import { renderLobby } from "../../src/client/ui/screens/lobby";
 import { renderPause } from "../../src/client/ui/screens/pause";
 import { renderResults, type ResultsHandlers } from "../../src/client/ui/screens/results";
-import { loadRoomChoice, roomSettings, rulesSummary, saveRoomChoice } from "../../src/client/ui/room-settings";
-import { loadSoloSettings, soloPanel } from "../../src/client/ui/solo";
+import { lacks, loadRoomChoice, roomSettings, rulesSummary, saveRoomChoice } from "../../src/client/ui/room-settings";
+import { loadSoloSettings, saveSoloSettings, soloOf, soloPanel } from "../../src/client/ui/solo";
 import { goOn, join, newRoom, T0 } from "../engine/helpers";
 import { startSession, type Harness } from "./session-harness";
 
@@ -78,6 +78,26 @@ describe("the settings of a room", () => {
     draw();
     expect(find(root, "seek-long")).not.toBeNull();
     expect(root.querySelector(".how")!.textContent).toContain("until a friend opens it");
+  });
+});
+
+describe("what is told without the shop", () => {
+  it("cheese brings no coins in Infection, in the lobby and in the rules", () => {
+    const text = (shop: boolean) => {
+      const lobby = document.createElement("div");
+      renderLobby(lobby, room({}, { mode: "infection", rules: { shop } }), "a", true, { start() {}, copyLink: async () => true, send() {}, fold: { open: false, toggle() {} } }, false);
+      const rules = document.createElement("div");
+      const pause = renderPause(rules, { resume() {}, settings() {}, leave() {}, secondsLeft: () => 9, role: () => "hider", infection: () => ({ first: false }), without: () => lacks({ ...DEFAULT_RULES, shop }, true), touch: false });
+      [...rules.querySelectorAll("button")].find((b) => b.textContent === t("pause.rules"))!.click();
+      const said = [lobby.querySelector(".how")!.textContent!, rules.textContent!];
+      pause.close();
+      return said;
+    };
+    for (const [lang, coins, points] of [["en", "coins", "points"], ["ru", "монеты", "очки"]] as const) {
+      setLang(lang);
+      expect(text(true).map((s) => s.includes(coins))).toEqual([true, true]);
+      expect(text(false).map((s) => [s.includes(coins), s.includes(points)])).toEqual([[false, true], [false, true]]);
+    }
   });
 });
 
@@ -187,6 +207,23 @@ describe("the practice screen", () => {
   });
 });
 
+describe("Change settings in a practice room", () => {
+  it("shows what the room has, not what the device remembers", async () => {
+    saveSoloSettings({ role: "seeker", bots: 3, difficulty: "easy", rules: { echo: false } });
+    // Changed with a friend, who has left since.
+    const now = soloOf({ bots: 0, difficulty: "hard", botsSeek: true, seekerMode: "notHost", solo: true, mode: "infection", rules: { cage: false, pause: 30 } });
+    expect(now).toEqual({ role: "mouse", bots: 1, difficulty: "hard", mode: "infection", rules: { cage: false, pause: 30 } });
+    const root = document.createElement("div");
+    const started: unknown[] = [];
+    const settings = { ...now, bots: 5 };
+    stop = soloPanel(root, { change: true, now: settings, start: async (s) => (started.push(s), null), back: () => undefined });
+    expect(find(root, "rules")!.textContent).toBe("Rules of the roundpause 30 s · no cage");
+    [...root.querySelectorAll("button")].find((b) => b.textContent === "Next with these settings")!.click();
+    await Promise.resolve();
+    expect(started).toEqual([settings]);
+  });
+});
+
 describe("the rules in a session", () => {
   function play(rules: Partial<typeof DEFAULT_RULES>) {
     const e = newRoom({ role: "seeker", bots: 2, difficulty: "easy", rules }, true);
@@ -240,6 +277,25 @@ describe("the rules in a session", () => {
     goOn(e, e.state.endedAt! + 200);
     h!.deliver(e, "c1");
     expect(h!.session.room!.phase).toBe("hiding");
+  });
+
+  it("the host of a practice room reads no longer when the settings go with the friend", () => {
+    const { e } = play({});
+    e.advance(e.state.deadline!);
+    const end = e.state.endedAt!;
+    join(e, "c2", "Friend", 2, end + 1000);
+    h!.deliver(e, "c1");
+    h!.session["openResults"]();
+    find(document, "tab-settings")!.click();
+    expect(heard("shop")).toEqual([{ t: "shop", open: true }]);
+    e.message(h!.session["me"], { t: "shop", open: true }, end + 2000);
+    e.disconnect("c2", end + 3000);
+    expect(e.state.deadline).toBe(end + 30_000);
+    h!.deliver(e, "c1");
+    expect(find(document, "tab-settings")).toBeNull();
+    expect(heard("shop").at(-1)).toEqual({ t: "shop", open: false });
+    e.message(h!.session["me"], { t: "shop", open: false }, end + 3100);
+    expect(e.state.deadline).toBe(end + ROUND.resultsFriendsMs);
   });
 
   it("the solo sheet over the results keeps the next round waiting until it is closed", () => {

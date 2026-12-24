@@ -340,15 +340,15 @@ describe("the pause alone with bots", () => {
     off.shop(true, 3);
     expect(off.phaseAt(6)).toBe("results");
   });
-  it("a friend who joins ends the wait, also while the one with the shop is away", () => {
+  it("a friend who joins finds the wait as it was, also while the one with the shop is away", () => {
     for (const away of [false, true]) {
       const { e, shop, phaseAt, at } = alone();
       shop(true, 1);
       if (away) e.disconnect("c1", at(1.5));
       join(e, "c2", "Friend", 2, at(2));
-      // Whoever is away does not count as a friend here.
-      expect(e.state.results!.autoNextAt).toBe(at(away ? 6 : 15));
-      expect(phaseAt(away ? 5.9 : 14.9)).toBe("results");
+      // A running pause never gets shorter (OpenSpec room-settings).
+      expect(e.state.results!.autoNextAt).toBe(at(30));
+      expect([phaseAt(29.9), phaseAt(30)]).toEqual(["results", "hiding"]);
     }
   });
   it("waits for a shop that is open when the last friend goes", () => {

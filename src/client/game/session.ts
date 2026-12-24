@@ -982,6 +982,10 @@ export class GameSession {
           this.tellReading();
           this.renderScreen();
         },
+        shown: (tab) => {
+          this.resultsTab = tab;
+          this.tellReading();
+        },
         autoNextIn: () => (this.room?.results?.autoNextAt ? this.clock.secondsTo(this.room.results.autoNextAt) : null),
       });
     }

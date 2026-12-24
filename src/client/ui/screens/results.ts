@@ -47,6 +47,8 @@ export interface ResultsHandlers {
   hiding?: HidingView | null;
   tab?: ResultsTab;
   onTab?(tab: ResultsTab): void;
+  /** The tab that is shown: the chosen one may have gone, like the settings when the friend leaves a practice room. */
+  shown?(tab: ResultsTab): void;
   /** Seconds until the next round starts by itself, or null. */
   autoNextIn(): number | null;
 }
@@ -120,6 +122,7 @@ export function renderResults(root: HTMLElement, room: RoomView, selfId: string,
   const settings = solo ? null : roomSettings(room, selfId, botsAvailable, handlers.send);
   const kinds: ResultsTab[] = ["board", ...(hiding ? (["hiding"] as const) : []), ...(shop ? (["shop"] as const) : []), ...(settings ? (["settings"] as const) : [])];
   const tab = handlers.tab && kinds.includes(handlers.tab) ? handlers.tab : "board";
+  handlers.shown?.(tab);
   const alone = room.players.some((p) => p.bot) && room.players.filter((p) => !p.bot && p.connected).length === 1;
   const tabs = kinds.length > 1
     ? h(

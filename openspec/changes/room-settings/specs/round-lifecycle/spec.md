@@ -18,6 +18,14 @@ running SHALL never get shorter.
 - **WHEN** a friend joins 4 s after the round of a person alone with bots
 - **THEN** the pause lasts 15 s from the end of the round, and the friend has to be ready too
 
+#### Scenario: Somebody comes to a person who reads
+- **WHEN** a person alone with bots has kept the pause going by reading, and a friend joins or comes back 20 s after the round
+- **THEN** the pause goes on to its 30 s as before, and the friend has to be ready too
+
+#### Scenario: The first one back is ready
+- **WHEN** everybody has lost the connection and the first one back had pressed "Next"
+- **THEN** the next round starts at once
+
 #### Scenario: Back after a short drop
 - **WHEN** somebody who was ready loses the connection and comes back
 - **THEN** they are still ready

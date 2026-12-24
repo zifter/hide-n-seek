@@ -302,3 +302,10 @@ svg.pip-cheese.on { color: var(--cheese); }
   .solo .solo-map .seg { flex-wrap: wrap; }
   .settings-section .seg button, .solo .seg button, .rules-of-round .seg button, .panel-section.bots .seg button, .panel-section.mode .seg button { flex: 1 1 auto; padding: 0 6px; font-size: 14px; min-width: var(--target); }
 }
+/* «Дальше с этими настройками» fits in its button. */
+@media (max-width: 380px) { .solo.sheet > button.big { padding: 0 var(--s2); font-size: 16px; } }
+/* The smallest phones: the three kinds of light still fit side by side. */
+@media (max-width: 340px) {
+  .solo.sheet { padding-left: var(--s3); padding-right: var(--s3); }
+  .solo .seg button, .rules-of-round .seg button { padding: 0 3px; font-size: 13px; }
+}

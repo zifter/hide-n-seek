@@ -107,6 +107,45 @@ describe("the pause after a round", () => {
     expect(e.player(late)!.role).not.toBe("spectator");
   });
 
+  it("does not get shorter when a friend joins or comes back while the one who was alone reads", () => {
+    const { e, ids, next, at, wait } = results(1, { bots: 2 });
+    e.message(ids[0]!, { t: "shop", open: true }, at(1));
+    const late = join(e, "late", "Late", 9, at(20))!;
+    expect([e.state.phase, wait()]).toEqual(["results", 30]);
+    next(0, 21);
+    expect(e.state.phase).toBe("results");
+    e.message(late, { t: "next" }, at(22));
+    expect(e.state.phase).toBe("hiding");
+    // Back after a drop, also when the reader has gone meanwhile; closing what was open changes nothing for two.
+    for (const gone of [false, true]) {
+      const r = results(2, { bots: 2 });
+      const token = r.e.player(r.ids[1]!)!.token;
+      r.e.disconnect("c1", r.at(2));
+      r.e.message(r.ids[0]!, { t: "shop", open: true }, r.at(3));
+      if (gone) r.e.disconnect("c0", r.at(19));
+      join(r.e, "again", "Bob", 1, r.at(20), { token });
+      expect([r.e.state.phase, r.wait()]).toEqual(["results", 30]);
+      if (!gone) r.e.message(r.ids[0]!, { t: "shop", open: false }, r.at(21));
+      expect([r.wait(), r.phaseAt(29.9), r.phaseAt(30)]).toEqual([30, "results", "hiding"]);
+    }
+  });
+
+  it("is over when the first one back is the one who was ready", () => {
+    const { e, ids, next, at } = results(2, { bots: 2 });
+    const token = e.player(ids[0]!)!.token;
+    next(0, 1);
+    e.disconnect("c0", at(2));
+    e.disconnect("c1", at(3));
+    expect(e.state.phase).toBe("results");
+    drain(e);
+    join(e, "again", "Ann", 0, at(4), { token });
+    expect([e.state.phase, e.state.round]).toEqual(["hiding", 2]);
+    // The page first hears who it is, then of the round.
+    const kinds = sent(e, "again").map((m) => m.t);
+    expect(kinds.indexOf("welcome")).toBeLessThan(kinds.lastIndexOf("room"));
+    expect(kinds).toContain("welcome");
+  });
+
   it("does not get shorter when a friend leaves", () => {
     const { e, at, wait } = results(2, { bots: 2 });
     e.disconnect("c1", at(2));

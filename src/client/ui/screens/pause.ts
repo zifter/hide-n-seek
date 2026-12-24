@@ -47,7 +47,7 @@ export function renderPause(root: HTMLElement, handlers: PauseHandlers): PauseVi
       const infection = handlers.infection?.() ?? null;
       const without: Without = { ...handlers.without?.(), ...(infection ? { cage: true } : {}), ...(infection && !infection.first ? { echo: true } : {}) };
       const goal: MessageKey | null = playing === "seeker" ? (infection ? (infection.first ? "reveal.infectionCat" : "reveal.turnedGoal") : "reveal.catGoal") : playing === "hider" ? (infection ? "reveal.infectionMouse" : "reveal.mouseGoal") : null;
-      const tip = playing && (infection && playing === "hider" ? "rules.tip.infectionHider" : infection && playing === "seeker" ? "rules.tip.infectionSeeker" : (`rules.tip.${playing}` as const));
+      const tip = playing && (infection && playing === "hider" ? (without.shop ? "rules.tip.infectionHiderNoCoins" : "rules.tip.infectionHider") : infection && playing === "seeker" ? "rules.tip.infectionSeeker" : (`rules.tip.${playing}` as const));
       body = [
         h("h3", { text: t("pause.rules") }),
         ...(goal ? [h("p", { text: t(goal) })] : []),
