@@ -22,6 +22,8 @@ export interface Effects {
    * and leaves the middle to see, or covers it (`cover`: a change of shape happens under it).
    */
   poof(at: Vec3, color: Color3, cover?: boolean): void;
+  /** A ring of dust on the floor, without sparks: a net came down here and got nothing. */
+  dust(at: Vec3): void;
   update(dt: number): void;
   /** Hides everything at once (a new round, leaving). */
   clear(): void;
@@ -41,6 +43,8 @@ interface Burst {
   at: Vec3;
   t: number;
   cover: boolean;
+  /** Only dust. */
+  plain: boolean;
 }
 
 function flat(scene: Scene, name: string, color: Color3): StandardMaterial {
@@ -79,22 +83,28 @@ export function createEffects(scene: Scene): Effects {
       const up = spark ? 1.1 + (i % 3) * 0.4 : 0.4 + (i % 3) * 0.5;
       bits.push({ mesh, dir: [Math.cos(a), up, Math.sin(a)], size: spark ? 0.026 : 0.075 + (i % 3) * 0.02, spark });
     }
-    bursts.push({ bits, sparks, at: [0, 0, 0], t: -1, cover: false });
+    bursts.push({ bits, sparks, at: [0, 0, 0], t: -1, cover: false, plain: false });
   }
   const hide = (b: Burst) => {
     b.t = -1;
     for (const x of b.bits) x.mesh.setEnabled(false);
   };
+  const start = (at: Vec3, cover: boolean, plain: boolean): Burst => {
+    // The free burst, or the one that has played longest.
+    const b = bursts.find((x) => x.t < 0) ?? bursts.reduce((p, c) => (c.t > p.t ? c : p));
+    Object.assign(b, { at: [at[0], at[1] + (plain ? 0.08 : 0.16), at[2]], t: 0, cover, plain });
+    for (const x of b.bits) x.mesh.setEnabled(!plain || !x.spark);
+    return b;
+  };
   return {
     poof(at, color, cover = false) {
-      // The free burst, or the one that has played longest.
-      const b = bursts.find((x) => x.t < 0) ?? bursts.reduce((p, c) => (c.t > p.t ? c : p));
-      b.at = [at[0], at[1] + 0.16, at[2]];
-      b.t = 0;
-      b.cover = cover;
+      const b = start(at, cover, false);
       // A dark coat still sparks: lifted toward white.
       b.sparks.emissiveColor = Color3.Lerp(color, Color3.White(), 0.35);
-      for (const x of b.bits) x.mesh.setEnabled(true);
+      this.update(0);
+    },
+    dust(at) {
+      start(at, false, true);
       this.update(0);
     },
     update(dt) {
@@ -117,7 +127,7 @@ export function createEffects(scene: Scene): Effects {
           const up = ring ? x.dir[1] * r * 0.45 - 0.08 : x.dir[1] * r - fall;
           x.mesh.position.set(b.at[0] + x.dir[0] * side, Math.max(0.01, b.at[1] + up), b.at[2] + x.dir[2] * side);
           const fade = 1 - Math.max(0, k - 0.35) / 0.65;
-          x.mesh.scaling.setAll(x.size * (ring ? 0.62 : 1) * Math.min(1, k / 0.15) * (x.spark ? fade : 0.7 + 0.3 * fade));
+          x.mesh.scaling.setAll(x.size * (b.plain ? 0.32 : ring ? 0.62 : 1) * Math.min(1, k / 0.15) * (x.spark ? fade : 0.7 + 0.3 * fade));
           x.mesh.visibility = x.spark ? 1 : fade * 0.92;
         }
       }

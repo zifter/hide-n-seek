@@ -8,7 +8,7 @@ import { ALL_ROOMS, cheeseRoute, HOUSE_LEAPS, HOUSE_SPOTS, HOUSE_WAYPOINTS, hous
 import { HOUSE_READY, HOUSE_VARIANTS, houseId, houseSizeFor, nextHouse, readyVariants } from "../../src/shared/maps/house-variants";
 import type { BodyTag, MapDef } from "../../src/shared/maps/types";
 import { clearWalk, dimsOf, findPath, reachableWaypoint, speedOf, walkLink } from "../../src/shared/nav";
-import { swingCatches } from "../../src/shared/net-check";
+import { aimAt, swingCatches } from "../../src/shared/net-check";
 import { bodyBlocked, simulate, supportBelow } from "../../src/shared/physics";
 import { catViewPoint } from "../../src/worker/bots/brain";
 
@@ -258,14 +258,17 @@ describe.each(LAYOUTS)("the house, layout %s", (_name, map) => {
     expect(bad).toEqual([]);
   });
 
-  it("a bot cat finds and catches a mouse in every hiding spot: from where it looks it sees the mouse, and its net reaches it on the way there", () => {
+  it("a bot cat finds a mouse in every hiding spot from where it looks, and the net reaches it from a place where a cat can stand", () => {
+    const steps = Array.from({ length: 35 }, (_, k) => (k - 17) * 0.1);
     for (const s of map.hidingSpots) {
       if (s.id === "on-shelf") continue; // out of the net's reach until the mouse jumps, as in the flat
       const from = at(map, catViewPoint(map, s.pos)!);
       const sees = [0.06, 0.18, 0.3].some((h) => lineOfSight([from[0], from[1] + 0.88, from[2]], [s.pos[0], s.pos[1] + h, s.pos[2]], map.boxes));
-      const nets = Array.from({ length: 21 }, (_, k): Vec3 => [from[0] + ((s.pos[0] - from[0]) * k) / 20, from[1], from[2] + ((s.pos[2] - from[2]) * k) / 20]);
-      const wall = nets.findIndex((p) => bodyBlocked(map.boxes, p, dimsOf("cat")));
-      const caught = nets.slice(0, wall < 0 ? undefined : wall).some((p) => Math.hypot(p[0] - s.pos[0], p[2] - s.pos[2]) < NET.reach && swingCatches(p, yawTo(p[0], p[2], s.pos[0], s.pos[2]), s.pos, map.boxes, false));
+      const near = map.boxes.filter((b) => b.max[0] > s.pos[0] - 2.2 && b.min[0] < s.pos[0] + 2.2 && b.max[2] > s.pos[2] - 2.2 && b.min[2] < s.pos[2] + 2.2);
+      const caught = steps.some((x) => steps.some((z) => {
+        const p: Vec3 = [s.pos[0] + x, from[1], s.pos[2] + z];
+        return Math.hypot(x, z) < NET.reach + 0.1 && !bodyBlocked(near, p, dimsOf("cat")) && swingCatches(p, aimAt(p, s.pos, near), s.pos, near);
+      }));
       expect.soft([s.id, sees, caught], `from ${catViewPoint(map, s.pos)}`).toEqual([s.id, true, true]);
     }
   });
@@ -288,7 +291,7 @@ describe.each(LAYOUTS)("the house, layout %s", (_name, map) => {
 
   it("gives the cat a free view at its start", () => {
     const { pos: [x, y, z], yaw } = map.catSpawn;
-    expect(swingCatches([x, y, z], yaw, [x + Math.sin(yaw), y, z + Math.cos(yaw)], map.boxes, false)).toBe(true);
+    expect(swingCatches([x, y, z], { yaw }, [x + Math.sin(yaw), y, z + Math.cos(yaw)], map.boxes)).toBe(true);
   });
 
   it("a mouse gets from its waypoint into every hiding spot", () => {

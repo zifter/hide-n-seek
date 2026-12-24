@@ -238,7 +238,7 @@ describe("in a session", () => {
     h = null;
   });
 
-  it("Q shoots where I look, not again before the gun is ready, and the last net leaves the hand empty", () => {
+  it("Q shoots where I look, not again before the gun is ready, and after the last net the hand net is back", () => {
     let input = emptyInput();
     let n = 0;
     const e = new RoomEngine(RoomEngine.create("ABCD", "ticket", T0, FLAT, { role: "seeker", bots: 1, difficulty: "easy" }).state, FLAT, { botsEnabled: true, random: () => `tok${++n}`, economy: true, netGun: true });
@@ -279,7 +279,8 @@ describe("in a session", () => {
     h.deliver(e, "c1");
     h.frame();
     expect(h.session["items"].kinds).toEqual([]);
-    expect(document.querySelector<HTMLElement>(".hud-aim")!.hidden).toBe(true);
+    // The hand net has only a dot there.
+    expect(document.querySelector<HTMLElement>(".hud-aim")!.dataset.aim).toBe("hoop");
   });
 
   it("a mouse under a net stands still and is told so", () => {

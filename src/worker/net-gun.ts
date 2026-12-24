@@ -4,9 +4,7 @@ import { MOVE, NET_GUN } from "../shared/constants";
 import { propBox } from "../shared/disguise";
 import type { Vec3 } from "../shared/geom";
 import type { ItemError, ItemEvent } from "../shared/items";
-import { lineOfSight } from "../shared/los";
-import { boxSamples, mouseSamples } from "../shared/net-check";
-import { fromBox, fromMouse, netAt, netWay, type FlyingNet } from "../shared/net-gun";
+import { netCatches, netWay, type FlyingNet } from "../shared/net-gun";
 import { EYE } from "./bots/perceive";
 import { isSafe } from "./cage";
 import { addCoins } from "./economy";
@@ -90,13 +88,6 @@ export function shoot(e: RoomEngine, cat: Player, id: string, yaw: number, pitch
   return { kind: "fired", id, pos: from, at: now };
 }
 
-/** Whether the net at `net` reaches a mouse that is at `pos`: beside it, not behind a wall. */
-function reaches(e: RoomEngine, net: Vec3, h: Player, pos: Vec3): boolean {
-  const object = h.mask ? propBox(e.map, { slot: h.mask.slot, pos, turn: h.mask.turn }) : null;
-  if ((object ? fromBox(net, object) : fromMouse(net, pos)) > NET_GUN.radius) return false;
-  return (object ? boxSamples(object) : mouseSamples(pos, net)).some((s) => lineOfSight(net, s, e.map.boxes));
-}
-
 /**
  * Lets the nets fly on to `until`; the next mouse one of them has caught by then, or null. The engine asks in the order of
  * time, so everything else that happened before `until` has been done.
@@ -121,7 +112,8 @@ export function nextContact(e: RoomEngine, until: number): Contact | null {
           // One that is under a net already is flown past, and one just freed from the cage.
           if (at < (h.netUntil ?? 0) || isSafe(h, at)) continue;
           const pos = e.trails.at(h, at);
-          if (!reaches(e, netAt(net, at), h, pos)) continue;
+          const object = h.mask && propBox(e.map, { slot: h.mask.slot, pos, turn: h.mask.turn });
+          if (!netCatches(net, at, object ?? pos, e.map.boxes)) continue;
           net.met.push({ id: h.id, at, pos: [...pos] as Vec3 });
           break;
         }

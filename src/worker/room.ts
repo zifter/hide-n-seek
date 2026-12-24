@@ -147,6 +147,7 @@ export class Room extends DurableObject<Env> {
     this.bots.tick(e, now);
     if (e.inRound() && now - this.lastSnapAt >= ROUND.snapshotIntervalMs) {
       this.lastSnapAt = now;
+      e.shown.note(e.hidersInPlay(), now);
       for (const p of e.players) {
         if (p.bot || !p.conn) continue;
         e.out.push({ to: [p.conn], msg: { t: "snap", now, states: e.statesFor(p) } });

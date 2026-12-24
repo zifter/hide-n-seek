@@ -58,12 +58,15 @@
 .hud-prompt[data-tone="off"] { color: var(--paper-2); }
 .hud-hint:not(:has(.key:not([hidden]))) { padding-left: var(--s4); }
 
-/* The middle: where the net of the net gun goes. Thin and see-through: it lies on what the cat looks at. */
+/* The middle: where a net goes. Thin and see-through: it lies on what the cat looks at. */
 .hud-aim { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; border: 2px solid var(--paper); box-shadow: 0 0 0 1px rgba(23, 19, 15, 0.55), inset 0 0 0 1px rgba(23, 19, 15, 0.55); }
 .hud-aim::after { content: ""; position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%; background: var(--paper); box-shadow: 0 0 0 1px rgba(23, 19, 15, 0.55); }
 .hud-aim[data-aim="far"] { border-style: dashed; opacity: 0.55; }
 .hud-aim[data-aim="loading"] { opacity: 0.35; }
 .hud-aim[data-aim="loading"]::after { display: none; }
+/* The hand net needs no ring: the hoop itself comes down there. */
+.hud-aim[data-aim="hoop"] { border-color: transparent; box-shadow: none; }
+.hud-aim[data-aim="hoop"]::after { width: 6px; height: 6px; margin: -3px 0 0 -3px; }
 .hud-aim[hidden] { display: none; }
 
 /* Bottom left: action tiles */
