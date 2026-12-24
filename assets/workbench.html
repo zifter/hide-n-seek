@@ -1,15 +1,31 @@
-<!doctype html>
-<meta charset="utf-8" />
-<title>Characters</title>
+<!doctype html><meta charset="utf-8" /><title>Nooks character stage</title>
 <style>
   body {
     margin: 0;
+    background: #171931;
+    color: white;
+    font: 18px system-ui;
   }
   canvas {
     display: block;
-    width: 100vw;
-    height: 100vh;
+    width: min(100vw, 90vh);
+  }
+  a {
+    color: inherit;
   }
 </style>
-<canvas></canvas>
-<script type="module" src="/stage.js"></script>
+<canvas width="840" height="840"></canvas>
+<select>
+  <option>front</option>
+  <option>three-quarter</option>
+  <option>rear</option>
+  <option>close-up</option>
+  <option>lod1</option>
+  <option>idle</option>
+  <option>run</option>
+  <option>walk</option>
+  <option>jump</option>
+  <option>action</option>
+</select>
+<a>Download GLB</a>
+<script src="/stage.js"></script>

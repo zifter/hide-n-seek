@@ -1,17 +1,24 @@
-# Character workbench
+# The characters
 
-Install Blender 5.3 with `blender` on PATH. The baker samples the named Blender actions in [performance.py](blender/performance.py) before exporting the existing skinned geometry. From this directory run `npm ci`, then `npx playwright install chromium` and `npm run bake`. The development dependencies stay separate from the game. The baker runs a loopback-only server, builds both characters, validates each GLB with the Khronos validator and captures the reimported models under a directional key with PCF shadows, hemispheric fill and ACES. It replaces both GLBs and their WebP references.
+The cat and the mouse are made by scripts in [blender](blender/README.md#the-cat-and-the-mouse), without outside input. Needs Blender 5.3 with `blender` on PATH. From the repository root:
 
-Use `npm run bake -- --serve` to inspect [mouse](http://127.0.0.1:4174/workbench.html?asset=mouse) or [cat](http://127.0.0.1:4174/workbench.html?asset=cat) locally. The selector switches poses, angle and LOD. The download link saves the generated GLB. Run `npm test` here for checker regression tests and `npm run assets:check` at the repository root for the shipped files.
+```sh
+blender -b --factory-startup --python-exit-code 1 -P assets/blender/characters.py -- cat     # shape, maps and clips, about 3 minutes
+blender -b --factory-startup --python-exit-code 1 -P assets/blender/performance.py -- cat    # the clips alone, seconds
+npm --prefix assets run characters                                                           # the reference pictures
+```
+
+Without a name both are made. `--draft --out /tmp/x` gives a rough model fast. For the pictures run `npm ci` and `npx playwright install chromium` in this directory first; its development dependencies stay separate from the game. `npm run characters` also runs the Khronos validator and draws the shipped GLBs in the light of the rooms ([stage.ts](src/stage.ts)); with `-- --shots shots.json` it takes any other view. Run `npm test` here for the clips and the checker, and `npm run assets:check` at the root for the shipped files.
 
 ## Runtime integration
 
 - Load `/assets/character/{mouse,cat}.glb` in metres. Forward is −Z in the right-handed authoring scene. The feet sit at ground level.
-- Both LODs share a skin. Babylon imports the two materials as child meshes per LOD. Pair matching primitive suffixes under `<id>_LOD0` and `<id>_LOD1` when wiring LODs. Only show one level at a time.
-- Clone the PBR material named `player` per avatar and set its linear `albedoColor`. It tints the mouse scarf and pack or cat collar. The darker trim comes from the atlas.
+- Both LODs share a skin. How far away the lighter one takes over depends on the graphics level (`CHARACTER_LOD_DISTANCE`). Babylon imports the two materials as child meshes per LOD. Pair matching primitive suffixes under `<id>_LOD0` and `<id>_LOD1` when wiring LODs. Only show one level at a time.
+- Clone the PBR material named `player` per avatar and set its linear `albedoColor`. It tints the scarf of both and the pack of the mouse. The darker trim comes from the maps.
 - Loop `idle`, `walk` and `run`. Play `jump`, mouse `caught` and cat `catch` once. The catch keys at 4.5, 8.25 and 12 frames at 30 fps mark wind-up end, mid-sweep and sweep end. The animation lasts 830 ms. Gameplay owns movement, collision and hit testing.
 - The mouse has two 300 ms one-shots. Play `transform` into the object and `revert` on return, with the prop swap at the small end of each clip. The rig stays at positive scale throughout.
-- Loop `carry` (500 ms) when moving with cheese or `carryIdle` (2 seconds) when stopped. The overhead cheese is a separate gameplay prop. The workbench shows the mouse alone.
+- The first-person paw and net are cut out of the cat's own LOD0 (`src/client/scene/fp-net.ts`) by the bones `grip`, `bag`, `hand1`, `fingers1` and `forearm1`. A gun hangs on `grip`, whose −Z runs along the stick.
+- Loop `carry` (500 ms) when moving with cheese or `carryIdle` (2 seconds) when stopped. The overhead cheese is a separate gameplay prop. The pictures show the mouse alone.
 - Owner review of `design/assets/{mouse,cat}/` precedes placement in a map.
 
 # Map assets: slots for the GLBs

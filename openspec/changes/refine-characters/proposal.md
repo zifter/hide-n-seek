@@ -1,10 +1,16 @@
 ## Why
 
-The small mouse loses its face across a room and both characters have little detail from behind. Improve recognition during play while preserving the original cast.
+The small mouse loses its face across a room, and both characters are plain from behind. The owner asked for better models of the cat and the mouse. They are what everybody looks at all round.
 
 ## What Changes
 
-Rebuild the two skinned models, their surface maps and movement in the Blender pipeline. Match the first-person net and paw. Gameplay, hit volumes, cameras and networking are out of scope.
+- New models of the same two characters: the ginger cat with the striped blue nightcap and the net, the grey mouse with the scarf and the backpack in the player's colour. Real shoulders, hips and paws with toes, fur, wool, canvas, leather and metal.
+- New clips for everything they do, with weight, blinks, and ears, tail, cap, scarf and net that follow late.
+- The first-person paw and net are those of the cat model.
+- Ghosts are see-through and a mouse that has just turned into a cat blinks, as the specs already said. The materials ignored it.
+- The lighter model takes over sooner on Medium and Low.
+
+Rules, sizes, hit shapes, eye heights and the network stay as they are.
 
 ## Capabilities
 
@@ -12,8 +18,8 @@ Rebuild the two skinned models, their surface maps and movement in the Blender p
 
 ### Modified Capabilities
 
-- `character-performance` — retain identity and articulated detail across player views and both skin levels.
+- `character-performance`: identity from all sides and at both levels of detail, clips on the ground, and what a character may cost.
 
 ## Impact
 
-Character source, GLBs, workbench views and local avatar rendering. No new runtime dependency.
+`assets/blender` (the old bake through the browser goes), both character GLBs, `src/client/scene/{avatar,characters,fp-net,world}.ts`. No new dependency.

@@ -80,8 +80,9 @@ class Player(Act):
             self.turn("lid" + n, shut + (own - shut) * o - own)
             self.turn("low" + n, (0.2 - low) * np.clip(1 - o, 0, 1) + squint)
             up = np.asarray(brow, float) + (wry if s < 0 else -0.3 * wry)
-            self.move("brow" + n, 0, 34 * up, -4 * np.abs(up))
-            self.turn("brow" + n, 0, 0, s * np.asarray(cross, float))
+            # The forehead of the mouse slopes back: a raised brow slides up along it.
+            self.move("brow" + n, 0, 34 * up, -4 * np.abs(up) if self.cat else 42 * np.maximum(up, 0) - 4 * np.maximum(-up, 0))
+            self.turn("brow" + n, 0 if self.cat else 0.6 * np.maximum(up, 0), 0, s * np.asarray(cross, float))
             self.turn("eye" + n, look[1], -np.asarray(look[0], float))
         self.turn("jaw", -np.asarray(jaw, float))
 

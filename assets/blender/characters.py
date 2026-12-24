@@ -540,6 +540,11 @@ def cat(draft):
             total = t.S[-1]
             edge = np.where((D == i) & (np.abs(s - total + 34) < 8), 1, edge)
             edge = np.where((D == i) & (np.abs(s - total + 60) < 4), 1, edge)
+        # A dark edge below each turn: without it an orange scarf is lost on the ginger fur.
+        round_ = np.arctan2(p[:, 0], -(p[:, 2] + 22))
+        for i, (y, r, tilt, roll) in enumerate(((655, 39, -13, 9), (697, 34, -8, -10))):
+            below = (y + tilt * np.cos(round_) + roll * np.sin(round_) - p[:, 1]) / r
+            edge = np.where((D == i) & (below > 0.4), 1, edge)
         return lerp(flat(p, (0.93, 0.93, 0.93)), (0.36, 0.36, 0.36), edge)
 
     knit = Knit(lambda p: (lambda s, a, D: (a / 13, s / 11, s, D))(*threads(p)), wool_player, 2.4)

@@ -61,11 +61,19 @@ curves.highlightsHue = 35;
 curves.highlightsDensity = 22;
 ip.colorCurves = curves;
 ip.colorCurvesEnabled = true;
-const env = new CubeTexture("/assets/env/room.env", scene, { prefiltered: true, createPolynomials: true, forcedExtension: ".env" });
+const env = new CubeTexture("/assets/env/room.env", scene, {
+  prefiltered: true,
+  createPolynomials: true,
+  forcedExtension: ".env",
+});
 env.gammaSpace = false;
 env.rotationY = Math.PI / 2;
 scene.environmentTexture = env;
-const key = new DirectionalLight("key", new V(-0.45, -1, 0.55).normalize(), scene);
+const key = new DirectionalLight(
+  "key",
+  new V(-0.45, -1, 0.55).normalize(),
+  scene,
+);
 key.position = new V(2, 5, -2.5);
 key.intensity = 2.4;
 key.diffuse = new Color3(1, 0.93, 0.82);
@@ -75,7 +83,11 @@ const shadows = new ShadowGenerator(2048, key);
 shadows.usePercentageCloserFiltering = true;
 shadows.bias = 0.002;
 shadows.normalBias = 0.008;
-const floor = MeshBuilder.CreateGround("floor", { width: 60, height: 60 }, scene);
+const floor = MeshBuilder.CreateGround(
+  "floor",
+  { width: 60, height: 60 },
+  scene,
+);
 floor.receiveShadows = true;
 const ground = new PBRMaterial("floor", scene);
 ground.metallic = 0;
@@ -105,16 +117,23 @@ async function stand(shot: Shot): Promise<void> {
   figures = [];
   let i = 0;
   for (const file of shot.files) {
-    if (!files.has(file)) files.set(file, SceneLoader.LoadAssetContainerAsync("", file, scene, undefined, ".glb"));
+    if (!files.has(file))
+      files.set(
+        file,
+        SceneLoader.LoadAssetContainerAsync("", file, scene, undefined, ".glb"),
+      );
     const container = await files.get(file)!;
     const made = container.instantiateModelsToScene((n) => n, true);
     const holder = new TransformNode("holder", scene);
     holder.position.x = -(i - (shot.files.length - 1) / 2) * (shot.apart ?? 1);
     for (const r of made.rootNodes) r.parent = holder;
-    const meshes = holder.getChildMeshes(false).filter((m) => m.getTotalVertices());
+    const meshes = holder
+      .getChildMeshes(false)
+      .filter((m) => m.getTotalVertices());
     for (const m of meshes) {
       const mat = m.material as PBRMaterial;
-      if (/player$/.test(mat.name) && shot.tint) mat.albedoColor = Color3.FromHexString(shot.tint).toLinearSpace();
+      if (/player$/.test(mat.name) && shot.tint)
+        mat.albedoColor = Color3.FromHexString(shot.tint).toLinearSpace();
       if (shot.clay) {
         mat.albedoTexture = null;
         mat.albedoColor = new Color3(0.5, 0.48, 0.46);
@@ -132,17 +151,24 @@ async function stand(shot: Shot): Promise<void> {
 /** Draws one picture. */
 async function take(shot: Shot): Promise<void> {
   await stand(shot);
-  ground.albedoColor = Color3.FromHexString(shot.floor ?? "#a8713f").toLinearSpace();
+  ground.albedoColor = Color3.FromHexString(
+    shot.floor ?? "#a8713f",
+  ).toLinearSpace();
   const rad = Math.PI / 180;
   for (const f of figures) {
-    for (const m of f.meshes) m.setEnabled(m.name.includes(`LOD${shot.lod ?? 0}`));
+    for (const m of f.meshes)
+      m.setEnabled(m.name.includes(`LOD${shot.lod ?? 0}`));
     for (const c of f.clips) c.stop();
-    const clip = f.clips.find((c) => c.name === (shot.clip ?? "idle")) ?? f.clips[0];
+    const clip =
+      f.clips.find((c) => c.name === (shot.clip ?? "idle")) ?? f.clips[0];
     if (clip) {
       clip.start(true);
       clip.pause();
       const fps = clip.targetedAnimations[0]!.animation.framePerSecond;
-      clip.goToFrame(clip.from + (((shot.time ?? 0) * fps) % Math.max(1e-6, clip.to - clip.from)));
+      clip.goToFrame(
+        clip.from +
+          (((shot.time ?? 0) * fps) % Math.max(1e-6, clip.to - clip.from)),
+      );
     }
     f.holder.rotation.y = (shot.yaw ?? 0) * rad;
   }

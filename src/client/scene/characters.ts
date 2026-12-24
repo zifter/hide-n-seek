@@ -21,7 +21,7 @@ export type Clip = "idle" | "walk" | "run" | "jump" | "caught" | "catch" | "tran
 export type Action = "catch" | "caught" | "transform" | "revert";
 
 /** Distance at which a character switches to its lighter model, m, by quality level. */
-export const CHARACTER_LOD_DISTANCE: Record<Quality, number> = { high: 8, medium: 6, low: 3 };
+export const CHARACTER_LOD_DISTANCE: Record<Quality, number> = { high: 8, medium: 5, low: 2 };
 
 /** The characters of a scene that switch, and where. */
 const lods = new WeakMap<Scene, { distance: number; meshes: Set<Mesh> }>();

@@ -234,10 +234,12 @@ def write(path, name, pieces, skeleton, rest, size, air, scale, over=1, quality=
                 v = np.round(np.clip(v, -1, 1) * 32767).astype("<i2")
                 return np.hstack([v, np.zeros((len(v), 4 - v.shape[1]), "<i2")])
 
+            # A byte is fine enough for the tangents: they only turn the normal map.
+            x8 = np.round(np.clip(c["X"], -1, 1) * 127).astype("i1")
             prims.append({"attributes": {
                 "POSITION": accessor(pos, 5126, "VEC3", 34962, min=pos.min(0).tolist(), max=pos.max(0).tolist()),
                 "NORMAL": accessor(s16(c["N"]), 5122, "VEC3", 34962, True, 8),
-                "TANGENT": accessor(s16(c["X"]), 5122, "VEC4", 34962, True),
+                "TANGENT": accessor(x8, 5120, "VEC4", 34962, True),
                 "TEXCOORD_0": accessor(np.round(np.clip(c["UV"], 0, 1) * 65535).astype("<u2"), 5123, "VEC2", 34962, True, 4),
                 "JOINTS_0": accessor(four.astype("u1"), 5121, "VEC4", 34962),
                 "WEIGHTS_0": accessor(w8.astype("u1"), 5121, "VEC4", 34962, True),

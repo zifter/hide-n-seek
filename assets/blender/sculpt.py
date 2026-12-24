@@ -650,6 +650,9 @@ def corners(piece):
     np.add.at(X, inv, np.repeat(U, 3, 0))
     N = piece.N[v]
     X = unit(X - N * (X * N).sum(1, keepdims=True))
+    # A sliver has no direction of its own: any one along the surface.
+    none = (X ** 2).sum(1) < 0.5
+    X[none] = unit(np.cross(N[none], np.eye(3, dtype=F)[np.abs(N[none]).argmin(1)]))
     return dict(P=P[v], N=N, W=piece.W[v], UV=uv.reshape(-1, 2)[first], X=np.column_stack([X, -np.repeat(side, 3)[first]]), T=inv.reshape(-1, 3))
 
 
