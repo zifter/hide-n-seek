@@ -96,6 +96,11 @@ const levelAt = (t: number): number => {
 /** One clip goes over into the next in about seven frames. The changes into an object and back start and end at their own size, at once. */
 const BLEND_PER_FRAME = 0.15;
 const AT_ONCE = /(^|[_.])(transform|revert)$/;
+/**
+ * The catch goes over in this time instead, ms: its wind-up is all the warning a mouse gets, however few frames there are. At
+ * once would be a jerk in a cat that runs at 60 frames a second.
+ */
+const CATCH_BLEND_MS = 50;
 /** Clips with steps, and how many times each foot steps in one round. The right foot stands a quarter into each. */
 const STEPS: Partial<Record<Clip, number>> = { walk: 1, run: 1, carry: 2 };
 
@@ -260,7 +265,12 @@ export function instantiateCharacter(container: AssetContainer, name: string, co
       w.act.onAnimationGroupEndObservable.clear();
       w.act.stop();
       const from = Math.min(w.act.to, w.act.from + (offsetMs / 1000) * fps(w.act));
-      w.act.start(false, 1, from, w.act.to, false);
+      if (action === "catch") {
+        for (const { animation } of w.act.targetedAnimations) animation.blendingSpeed = Math.min(1, (scene.deltaTime || 16) / CATCH_BLEND_MS);
+        w.act.start(false, 1, w.act.from, w.act.to, false);
+        // The first step of blending changes nothing. It is done here, so that the swing shows on this frame, not on the next.
+        w.act.goToFrame(from);
+      } else w.act.start(false, 1, from, w.act.to, false);
       const act = w.act;
       w.act.onAnimationGroupEndObservable.addOnce(() => {
         if (wanted().act !== act) return;

@@ -7,7 +7,7 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import type { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { Scene } from "@babylonjs/core/scene";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MOVE, NET } from "../../src/shared/constants";
 import { swingCatches } from "../../src/shared/net-check";
 import { createAvatar, type Avatar } from "../../src/client/scene/avatar";
@@ -71,6 +71,52 @@ describe("the net of another cat", () => {
         a.dispose();
       }
     });
+
+  /** How far its hoop is from that of a cat that does not swing, and how far it went since the last frame, m, on each frame of the wind-up. */
+  const windUp = async (speed: number, before: number, first: number, frame: number) => {
+    scene.useConstantAnimationDeltaTime = false;
+    vi.useFakeTimers({ toFake: ["performance", "Date"] });
+    try {
+      // Of one name: they breathe and step together.
+      const [a, idle] = [0, 1].map(() => createAvatar(scene, "cat", 0xffffff, null, "c")) as [Avatar, Avatar];
+      await Promise.resolve();
+      const draw = (ms: number, swing = false) => {
+        vi.advanceTimersByTime(ms);
+        if (swing) a.swing(ms);
+        for (const x of [a, idle]) x.setPose([0, 0, 0], 0, speed, false);
+        scene.render();
+      };
+      const at = (x: Avatar) => hoopAt(node(x, "hoop")).middle;
+      for (let t = 0; t < before; t += frame) draw(frame);
+      const seen: { off: number; step: number }[] = [];
+      let last = at(a);
+      for (let t = first; t < NET.windUpMs; t += frame) {
+        draw(t === first ? first : frame, t === first);
+        seen.push({ off: Vector3.Distance(at(a), at(idle)), step: Vector3.Distance(at(a), last) });
+        last = at(a);
+      }
+      a.dispose();
+      idle.dispose();
+      return seen;
+    } finally {
+      vi.useRealTimers();
+    }
+  };
+
+  it("has visibly moved on the first frame after the message at 20 frames a second", async () => {
+    for (const [first, least] of [[10, 0.05], [40, 0.15]] as const)
+      for (const before of [1000, 1300]) expect((await windUp(0, before, first, 50))[0]!.off, `${first} ms after the message`).toBeGreaterThan(least);
+  });
+
+  it("begins its swing without a jerk at 60 frames a second, also when the cat runs", async () => {
+    for (const speed of [0, 1.6, MOVE.catSpeed])
+      for (const before of [1000, 1130, 1260, 1390]) {
+        const [one, two, three] = await windUp(speed, before, 16, 16);
+        // It gathers speed.
+        expect(one!.step, `speed ${speed}, ${before}`).toBeLessThan(two!.step);
+        expect(two!.step, `speed ${speed}, ${before}`).toBeLessThan(three!.step);
+      }
+  });
 
   it("its lantern hangs straight down in every clip and never sinks into the floor", async () => {
     const a = createAvatar(scene, "cat", 0xffffff, null, "c");

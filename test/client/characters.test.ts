@@ -83,9 +83,14 @@ describe("GLB characters", () => {
     a.action("catch");
     g().goToFrame(g().from + 12);
     a.action("catch");
-    expect(g().animatables[0]!.fromFrame).toBeLessThan(g().from + 1);
+    expect(g().animatables[0]!.masterFrame).toBeLessThan(g().from + 1);
     a.action("catch", 300);
-    expect(g().animatables[0]!.fromFrame).toBeCloseTo(g().from + 0.3 * g().targetedAnimations[0]!.animation.framePerSecond, 0);
+    const late = () => expect(g().animatables[0]!.masterFrame).toBeCloseTo(g().from + 0.3 * g().targetedAnimations[0]!.animation.framePerSecond, 0);
+    late();
+    // Not twice as far in on the frame that shows it.
+    new FreeCamera("c", Vector3.Zero(), scene);
+    scene.render();
+    late();
     // Rest pose: run moves the legs; a clip that does not key a node puts it back.
     const run = a.clips.get("run")!;
     const leg = [...run.targetedAnimations].map((t) => t.target as { name: string; rotationQuaternion: { toString(): string } | null }).find((t) => t.name === "leg-1")!;

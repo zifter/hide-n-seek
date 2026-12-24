@@ -12,4 +12,5 @@
 - [x] 8 The Easy cat catches as many mice as before now that narrow parts count (it aims less well and swings a little later).
   Verify: `test/engine/bots-balance.test.ts`, numbers in the PR.
 - [x] 9 The swing of another cat, its sound and the gun in its paw show on the first frame after the message, not on the delayed
-  clock of its body. Verify: `test/client/session.test.ts` (16 and 50 ms a frame), `test/client/net-gun.test.ts`.
+  clock of its body. Verify: `test/client/session.test.ts` (16 and 50 ms a frame), `test/client/net-gun.test.ts`,
+  `test/client/cat-net.test.ts` (the hoop has moved on that frame at 20 a second, and does not jerk at 60).
