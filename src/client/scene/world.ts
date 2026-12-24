@@ -22,6 +22,7 @@ import type { Motion } from "./moving";
 import { LOOP_S } from "./moves";
 import { createPrankView, type PrankView } from "./pranks";
 import type { Quality } from "./quality";
+import { setCharacterQuality } from "./characters";
 import { ALL_LIT, createRoomLamps, type Darkness } from "./room-lamps";
 import type { Avatar } from "./avatar";
 import { SharedMaterials } from "./shared-materials";
@@ -76,6 +77,7 @@ export async function createWorld(stage: Stage, map: MapDef, quality: Quality, f
   const [manifest, environment] = await downloads;
   const lighting = createLighting(stage.scene, map, quality, environment);
   const filtering = createTextureFiltering(stage.scene, quality);
+  setCharacterQuality(stage.scene, quality);
   const { x, y, z } = lighting.sun.direction;
   let dust = createDust(stage.scene, map, [x, y, z]);
   let level = quality;
@@ -190,6 +192,7 @@ export async function createWorld(stage: Stage, map: MapDef, quality: Quality, f
       stage.setQuality(q, scale);
       lighting.setQuality(q);
       filtering.setQuality(q);
+      setCharacterQuality(stage.scene, q);
       level = q;
       updateMotion();
     },

@@ -45,7 +45,7 @@ export function startWalkabout(stage: Stage, world: World, role: LocalRole): () 
     fpNet?.setLantern(true);
     extras[0]!.setLantern(true);
   }
-  if (import.meta.env.DEV) Object.assign(window, { __walk: player, __net: fpNet, __camera: stage.camera, __dark: dark, __cat: extras[0], __mouse: extras[1] });
+  if (import.meta.env.DEV) Object.assign(window, { __walk: player, __net: fpNet, __camera: stage.camera, __dark: dark, __cat: extras[0], __mouse: extras[1], __world: world });
   const obs = stage.scene.onBeforeRenderObservable.add(() => {
     const dt = stage.engine.getDeltaTime() / 1000;
     const s = input.read();

@@ -1,4 +1,5 @@
-import type { Point } from "./model";
+/** x, y and z in metres. */
+type Point = [number, number, number];
 export const [
   oak,
   walnut,

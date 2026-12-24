@@ -2,7 +2,7 @@
 // (rebuild-on-babylon 4.3, loaded by characters.ts), with a small placeholder built from primitives
 // while they load or if they fail. The player colour tints each. The game talks to the Avatar
 // interface only.
-import type { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
+import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { CreateCapsule } from "@babylonjs/core/Meshes/Builders/capsuleBuilder";
@@ -57,11 +57,14 @@ export interface Avatar {
   dispose(): void;
 }
 
-/** The model of the cat faces the other way. */
-const HALF_TURN = Quaternion.RotationAxis(Vector3.Up(), Math.PI);
+/** From the frame of a gun (up +y, its way +z) to that of the paw, where the stick of the net runs along -z and its bag hangs at +y. */
+const GUN_TURN = Quaternion.RotationAxis(new Vector3(0, 1, -1).normalize(), Math.PI);
 
-/** Where the lantern hangs, in the frame of the paw that holds the net. */
-const LANTERN_AT: Vec3 = [0.165, 0.43, -0.09];
+/** Where the lantern hangs, from the end of the stick, just under the hoop. It hangs straight down (`plumb`). */
+const LANTERN_AT: Vec3 = [0.02, -0.05, -0.016];
+
+/** A ghost lets the room through, but its colour still tells who it is. */
+const GHOST_OPACITY = 0.55;
 
 const GINGER = new Color3(0.89, 0.49, 0.17);
 const MOUSE_GREY = new Color3(0.62, 0.6, 0.58);
@@ -188,9 +191,11 @@ export function createAvatar(scene: Scene, kind: AvatarKind, color: number, ligh
   let lit = false;
   let lantern: InstancedMesh | null = null;
   let gun: TransformNode | null = null;
-  /** The frame of the paw that holds the net. */
-  const gripNow = () => model?.entries.rootNodes.flatMap((r) => (r as TransformNode).getChildTransformNodes(false)).find((n) => /(^| )grip$/.test(n.name)) ?? null;
+  const boneNow = (name: string) => model?.entries.rootNodes.flatMap((r) => (r as TransformNode).getChildTransformNodes(false)).find((n) => n.name === name) ?? null;
+  /** The frame of the paw that holds the net, and the end of its stick. */
   let grip: TransformNode | null = null;
+  let hoop: TransformNode | null = null;
+  const up = new Vector3();
   /** The net is part of the cat's mesh: its paw shrinks it to nothing. No clip touches that. */
   const hold = () => {
     if (!grip) return;
@@ -200,26 +205,56 @@ export function createAvatar(scene: Scene, kind: AvatarKind, color: number, ligh
     gun.setEnabled(true);
     gun.rotationQuaternion ??= new Quaternion();
     gun.position.copyFrom(grip.position);
-    (grip.rotationQuaternion ?? Quaternion.Identity()).multiplyToRef(HALF_TURN, gun.rotationQuaternion);
+    (grip.rotationQuaternion ?? Quaternion.Identity()).multiplyToRef(GUN_TURN, gun.rotationQuaternion);
   };
   /** On the model's grip, once it is there; it goes with the model. */
   const hang = () => {
-    grip = gripNow();
+    grip = boneNow("grip");
+    hoop = boneNow("hoop");
     hold();
     if (!grip) return;
     if (lit && !lantern) {
       lantern = lanternCopy(scene);
-      lantern.parent = grip;
+      lantern.parent = hoop;
       lantern.position.set(...LANTERN_AT);
+      lantern.rotationQuaternion = new Quaternion();
       lantern.scaling.setAll(1.6);
     }
     lantern?.setEnabled(lit);
   };
-  const opacityNow = () => (ghost ? 0.35 : 1) * opacity;
+  /** However the paw turns, the lantern hangs down, and where the net lies on the floor it stands beside it. The model is mirrored on import, and so is the lantern (lamp-mesh.ts). */
+  const plumb = () => {
+    if (!lit || !lantern || !hoop) return;
+    // Up in the world, seen from the stick. The rows as they are: getRotationMatrixToRef would take the mirror out of them.
+    const m = hoop.computeWorldMatrix(true).m;
+    up.set(m[1]!, m[5]!, m[9]!);
+    const scale = up.length();
+    up.scaleInPlace(1 / scale);
+    Quaternion.FromUnitVectorsToRef(Vector3.UpReadOnly, up, lantern.rotationQuaternion!);
+    const [x, y, z] = LANTERN_AT;
+    const foot = x * m[1]! + y * m[5]! + z * m[9]! + m[13]! + lantern.getBoundingInfo().minimum.y * lantern.scaling.y * scale;
+    lantern.position.set(x, y, z).addInPlace(up.scaleInPlace(Math.max(0, root.position.y - foot) / scale));
+  };
+  const opacityNow = () => (ghost ? GHOST_OPACITY : 1) * opacity;
+  /** The materials of a model say themselves whether they are see-through, and then `visibility` alone changes nothing. */
+  let clear = false;
+  const setClear = (on: boolean) => {
+    if (!model || on === clear) return;
+    clear = on;
+    for (const m of new Set(model.meshes.map((x) => x.material as PBRMaterial | null))) {
+      if (!m) continue;
+      const cut = m.needAlphaTesting();
+      if (on) m.transparencyMode = cut ? PBRMaterial.PBRMATERIAL_ALPHATESTANDBLEND : PBRMaterial.PBRMATERIAL_ALPHABLEND;
+      else m.transparencyMode = cut ? PBRMaterial.PBRMATERIAL_ALPHATEST : PBRMaterial.PBRMATERIAL_OPAQUE;
+      // Its depth first: nobody sees the far side of a body, or its teeth, through the near one. It has no shadow then, so it is no draw more.
+      m.needDepthPrePass = on;
+    }
+  };
   /** Applies the ghost look and the disguise to the meshes there are now. */
   const refresh = () => {
     const meshes = [...parts, ...(model?.meshes ?? [])];
     for (const m of meshes) m.visibility = opacityNow();
+    setClear(opacityNow() < 1);
     const cast = !ghost && opacity === 1;
     if (cast !== casting) setCasting(meshes, cast);
     casting = cast;
@@ -248,6 +283,7 @@ export function createAvatar(scene: Scene, kind: AvatarKind, color: number, ligh
         m.visibility = opacityNow();
         if (own) mine(m as Mesh);
       }
+      setClear(opacityNow() < 1);
       if (casting) setCasting(model.meshes, true);
       // The placeholder goes.
       setCasting(parts, false);
@@ -280,6 +316,7 @@ export function createAvatar(scene: Scene, kind: AvatarKind, color: number, ligh
         const clip = clipNow(speed, airborne);
         const pace = clip === "run" ? MOVE.mouseSpeed : clip === "carry" ? MOVE.carrierSpeed : 1.6;
         if (gun) hold();
+        plumb();
         model.play(clip, clip === "walk" || clip === "run" || clip === "carry" ? Math.max(0.6, Math.min(1.6, speed / pace)) : 1);
         return;
       }

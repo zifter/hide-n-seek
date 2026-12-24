@@ -82,3 +82,13 @@ npm --prefix assets run house -- room/walls-boiler room/floor-boiler
 The closed ways (`cellar-shut`, lids, locked doors) stand only in some variants; `room.piece()` finds them too.
 
 A shell has one level of detail. List it in `manifest.json` with its `lightmap`.
+
+## The cat and the mouse
+
+[characters.py](characters.py) sculpts both, [performance.py](performance.py) moves them; the commands are in [the assets README](../README.md).
+
+- `sculpt.py`: a body is a distance field of balls, boxes and tubes that melt into each other. It becomes a mesh, is thinned to its share of triangles, unwrapped, and gets its fine shape back as a normal map. Units are those of the rig: 1 mm for the cat, 0.36 mm for the mouse; +y up, the face to −z, bones with the suffix `1` on its right.
+- `characters.py`: the parts and their paint. A paint is a function of the point on the surface, so stripes and stitches follow the shape and not the map. Small pieces such as whiskers and fringes have their own meshes. `labels` and `seams` say where a piece is cut for the map.
+- `skin.py`: both detail levels, the three maps with occlusion measured against all pieces together, and the file. Two materials: `coat`, and `player`, which is near white and takes the player's colour. The clips lie last in the file, so `performance.py` replaces them without a new bake.
+- `motion.py`: curves, two-bone limbs that reach for a point, and springs. Ears, tail, cap, scarf and the bag of the net are not keyed: springs drag them after the body, twice round a loop so that it closes.
+- `performance.py`: the clips. A foot on the ground moves back at exactly the speed the game moves the body forward. Tests measure that (`assets/motion.test.mjs`), where the net comes down (`test/client/cat-net.test.ts`) and the paws under the cheese (`test/client/characters.test.ts`). The moments of the catch (150 and 400 ms) belong to the game.

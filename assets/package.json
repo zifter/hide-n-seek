@@ -2,7 +2,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "bake": "node bake.mjs",
+    "characters": "node characters.mjs",
     "test": "vitest run",
     "typecheck": "tsc --ignoreConfig --noEmit --target es2022 --moduleResolution bundler --module esnext --skipLibCheck src/*.ts",
     "apartment": "node apartment.mjs",
@@ -11,7 +11,6 @@
   "devDependencies": {
     "@babylonjs/core": "^9.40.0",
     "@babylonjs/loaders": "^9.40.0",
-    "@babylonjs/serializers": "^9.40.0",
     "esbuild": "^0.28.2",
     "gltf-validator": "^2.0.0-dev.3.10",
     "playwright": "^1.58.2",
