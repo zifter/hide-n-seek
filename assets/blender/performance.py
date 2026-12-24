@@ -192,6 +192,9 @@ def steps(a, speed, ground, lift, beat=1, reach=0.8, kick=1.0, wide=0.0, heel=1.
     travel = speed / SCALE[a.kind] * lap
     down = ground / travel
     for s in SIDES:
+        # A stand is short: these moments make it straight.
+        middle = 0.25 if s > 0 else 0.75
+        a.keep += [(turn + middle + down * k) / beat * a.seconds for turn in range(beat) for k in (-0.5, -0.3, -0.1, 0.1, 0.3, 0.5)]
         q = np.mod(a.f * beat - (0.25 if s > 0 else 0.75) + 0.5, 1) - 0.5
         on = np.abs(q) <= down / 2
         u = np.mod(q - down / 2, 1) / (1 - down)
@@ -216,12 +219,12 @@ def cat_run(kind, bones, walk=False):
     beat2, side = np.cos(2 * TAU * (f - 0.25)), np.cos(TAU * (f - 0.25))
     fore = np.cos(TAU * (f - 0.06))
     k = 0.5 if walk else 1.0
-    a.move("pose", 10 * side, (-34 if walk else -48) - (13 if walk else 27) * np.cos(2 * TAU * (f - 0.27)), -10 * k)
+    a.move("pose", 10 * side, (-62 if walk else -64) - (10 if walk else 24) * np.cos(2 * TAU * (f - 0.27)), -10 * k)
     a.turn("pose", -0.1 * k, (0.16 if walk else 0.24) * fore, 0.06 * side)
     a.turn("torso", (-0.06 if walk else -0.2) - 0.05 * k * beat2, -0.22 * k * fore, -0.07 * side)
     a.turn("chest", (-0.02 if walk else -0.1) - 0.05 * k * np.cos(2 * TAU * (f - 0.32)), -0.26 * k * fore, -0.04 * side)
     a.turn("head", (0.08 if walk else 0.34) + 0.07 * k * np.cos(2 * TAU * (f - 0.36)), 0.24 * k * fore, 0.05 * side)
-    steps(a, speed, 300, 105 if walk else 150, reach=0.62 if walk else 0.86, kick=0.9 if walk else 1.35, wide=22, heel=0.7 if walk else 1)
+    steps(a, speed, 312, 105 if walk else 150, reach=0.62 if walk else 0.86, kick=0.9 if walk else 1.35, wide=22, heel=0.7 if walk else 1)
     bounce = np.cos(2 * TAU * (f - 0.36))
     a.hand(1, a._rows(246 + 8 * side, 540 - 22 * k * bounce, -128 - 40 * k * fore), net=a._rows(0.36 + 0.06 * side, 1, (-0.12 if walk else 0.02) - 0.12 * k * bounce), bag=(-0.15, 0.4, 1))
     pump = -fore
@@ -242,12 +245,12 @@ def mouse_run(kind, bones, walk=False):
     f = a.f
     k = 0.5 if walk else 1.0
     beat2, side, fore = np.cos(2 * TAU * (f - 0.25)), np.cos(TAU * (f - 0.25)), np.cos(TAU * (f - 0.06))
-    a.move("pose", 8 * side, (-40 if walk else -48) - (16 if walk else 26) * np.cos(2 * TAU * (f - 0.27)), -16 * k)
+    a.move("pose", 8 * side, (-50 if walk else -68) - (13 if walk else 22) * np.cos(2 * TAU * (f - 0.27)), -16 * k)
     a.turn("pose", -0.1 * k, 0.22 * k * fore, 0.05 * side)
     a.turn("torso", (-0.1 if walk else -0.24) - 0.04 * beat2, -0.26 * k * fore, -0.06 * side)
     a.turn("chest", (-0.02 if walk else -0.08) - 0.05 * k * np.cos(2 * TAU * (f - 0.33)), -0.28 * k * fore, -0.04 * side)
     a.turn("head", (0.1 if walk else 0.36) + 0.06 * k * np.cos(2 * TAU * (f - 0.38)), 0.26 * k * fore, 0.05 * side)
-    steps(a, speed, 270 if walk else 290, 95 if walk else 165, reach=0.62 if walk else 0.85, kick=0.8 if walk else 1.35, wide=16, heel=0.8 if walk else 1)
+    steps(a, speed, 280 if walk else 312, 95 if walk else 165, reach=0.62 if walk else 0.85, kick=0.8 if walk else 1.35, wide=16, heel=0.8 if walk else 1)
     for s in SIDES:
         pump = -s * fore
         ahead, behind = np.maximum(pump, 0), np.maximum(-pump, 0)
@@ -268,7 +271,7 @@ def mouse_carry(kind, bones, moving):
     f = a.f * beat
     if moving:
         beat2, side, fore = np.cos(2 * TAU * (f - 0.25)), np.cos(TAU * (f - 0.25)), np.cos(TAU * (f - 0.06))
-        a.move("pose", 12 * side, -48 - 17 * np.cos(2 * TAU * (f - 0.27)), 0)
+        a.move("pose", 12 * side, -56 - 15 * np.cos(2 * TAU * (f - 0.27)), 0)
         a.turn("pose", -0.02, 0.12 * fore, 0.06 * side)
         a.turn("torso", 0.02 - 0.03 * beat2, -0.1 * fore, -0.09 * side)
         a.turn("chest", 0.04, -0.05 * fore, -0.05 * side)
@@ -361,14 +364,14 @@ def caught(kind, bones, idle):
     thud = np.exp(-np.clip(a.t - 0.355, 0, 1) * 16) * np.cos(TAU * 6 * (a.t - 0.355)) * (a.t > 0.355)
     dizzy = np.clip((a.t - 0.36) / 0.05, 0, 1) * np.clip((0.72 - a.t) / 0.1, 0, 1)
     turn = TAU * 2.4 * (a.t - 0.36)
-    a.move("pose", 0, 290 * np.maximum(up, 0) + 60 * np.minimum(up, 0) - 176 * sit, 70 * sit)
+    a.move("pose", 0, 215 * np.maximum(up, 0) + 60 * np.minimum(up, 0) - 176 * sit, 70 * sit)
     a.size("pose", 1 + 0.07 * thud - 0.05 * star, 1 - 0.13 * thud + 0.09 * star, 1 + 0.07 * thud - 0.05 * star)
     a.turn("pose", 0.2 * star * 0.6 + 0.1 * sit, 0.22 * star, 0.12 * star)
     a.turn("torso", 0.18 * star - 0.12 * sit, 0, 0.05 * dizzy * np.sin(turn))
     a.turn("chest", 0.12 * star - 0.12 * sit + 0.04 * dizzy * np.cos(turn), 0, 0.06 * dizzy * np.sin(turn))
     a.turn("head", 0.3 * star - 0.1 * sit + 0.16 * dizzy * np.cos(turn), 0, 0.22 * dizzy * np.sin(turn))
     for s in SIDES:
-        a.foot(s, x=s * (150 * star + 58 * sit), y=290 * np.maximum(up, 0) + (70 + 24 * s) * star + 10 * sit, z=-30 * star - 176 * sit, pitch=0.3 * star + 1.05 * sit, yaw=-s * (0.5 * star + 0.25 * sit), out=0.9, roll=-0.2 * star)
+        a.foot(s, x=s * (150 * star + 58 * sit), y=215 * np.maximum(up, 0) + (70 + 24 * s) * star + 10 * sit, z=-30 * star - 176 * sit, pitch=0.3 * star + 1.05 * sit, yaw=-s * (0.5 * star + 0.25 * sit), out=0.9, roll=-0.2 * star)
         a.hand(s, a._rows(182 + 96 * star + 26 * sit, 380 + 330 * star - 50 * sit, -40 + 20 * star + 66 * sit), pole=(0.4, -0.7 + 0.5 * star, 0.7), turn=(0, 0, -0.7 * star))
         a.turn(f"ear{s}", 0, 0, s * (0.35 * star - 0.5 * dizzy))
     a.turn("tail", -0.75 * star - 0.25 * sit, 0.2 * star)

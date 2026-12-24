@@ -269,7 +269,7 @@ def cat(draft):
     b.add(Ball((0, 318, 14), (172, 108, 150), flow=(0, -1, 0.3)), {"pose": 0.5, "torso": 0.5}, tag="torso")
     b.add(Ball((0, 398, -26), (202, 150, 184), flow=(0, -1, 0.15)), "torso", k=60, tag="torso")
     b.add(Ball((0, 566, -4), (134, 118, 116), flow=(0, -1, 0)), "chest", k=110, tag="torso")
-    b.add(Tube([(0, 628, -12, 92), (0, 700, -26, 84), (0, 760, -36, 84)]), ["chest", {"chest": 1, "head": 1}, "head"], k=50, tag="neck")
+    b.add(Tube([(0, 628, -12, 84), (0, 700, -26, 72), (0, 760, -36, 84)]), ["chest", {"chest": 1, "head": 1}, "head"], k=50, tag="neck")
     hand = limbs(b, True)
     # Haunches that run into the body, a knee, an ankle.
     leg = b.add(Tube([(84, 352, 12, 84), (96, 286, 4, 90), (100, 222, -10, 70), (99, 180, -18, 57), (98, 122, -6, 49), (98, 74, 4, 49)]),
@@ -324,19 +324,19 @@ def cat(draft):
         # Bands from the spine round the sides, each a wedge that runs out.
         round_ = np.arctan2(x, np.maximum(z + 40, -300))
         for y0, wide, far in ((604, 19, 1.6), (522, 23, 1.95), (438, 25, 2.05), (356, 22, 1.9)):
-            half = wide * (1 - smooth(round_, 0.2, far)) + 1.5 * (round_ < far)
-            out = np.maximum(out, body * (1 - smooth(np.abs(y - y0 + 26 * round_**2 * 0.5) - half, -4, 4)) * (round_ < far))
+            half = wide * (1 - smooth(round_, 0.2, far))
+            out = np.maximum(out, body * smooth(half, 3, 9) * (1 - smooth(np.abs(y - y0 + 26 * round_**2 * 0.5) - half, -4, 4)) * (round_ < far))
         spine = body * (1 - smooth(np.abs(x) - 13, -5, 5)) * (z > 0) * (y > 330)
         out = np.maximum(out, spine)
         limb = (q[:, 0] > 150) & (q[:, 1] > 330) & (q[:, 1] < 640) & (c.tag == "arm")
         t = (p - hand["shoulder"]) @ ARM_DOWN
         side = smooth(unit(c.n) @ unit(np.array([0.7, 0.5, 0.35])), -0.35, 0.3)
         for t0 in (44, 118, 190):
-            out = np.maximum(out, limb * (1 - smooth(np.abs(t - t0) - 14 * side, -5, 4)) * (side > 0.05))
+            out = np.maximum(out, limb * smooth(side, 0.2, 0.5) * (1 - smooth(np.abs(t - t0) - 14 * side, -5, 4)) * (side > 0.05))
         low = c.tag == "leg"
         side = smooth(unit(c.n) @ unit(np.array([0.8, 0, 0.6])), -0.3, 0.35)
         for y0 in (240, 158):
-            out = np.maximum(out, low * (1 - smooth(np.abs(y - y0 + 12 * (1 - side)) - 14 * side, -5, 4)) * (side > 0.05))
+            out = np.maximum(out, low * smooth(side, 0.2, 0.5) * (1 - smooth(np.abs(y - y0 + 12 * (1 - side)) - 14 * side, -5, 4)) * (side > 0.05))
         s = tail.param(p)[0]
         on = c.tag == "tail"
         for s0 in (150, 250, 350, 446):
@@ -348,11 +348,11 @@ def cat(draft):
             out = np.maximum(out, up * (1 - smooth(np.abs(x - x0 - lean * (y - 930)) - w * smooth(y, 888, 936), -3, 4)))
         for y0, rise in ((846, 0.10), (806, -0.12)):
             half = 13 * smooth(x, 128, 186)
-            out = np.maximum(out, head * (z < 60) * (1 - smooth(np.abs(y - y0 - rise * (x - 150)) - half, -4, 4)) * (x > 128))
+            out = np.maximum(out, head * smooth(half, 2, 6) * (z < 60) * (1 - smooth(np.abs(y - y0 - rise * (x - 150)) - half, -4, 4)) * (x > 128))
         rear = head & (q[:, 2] > 20)
         for y0 in (900, 842, 784):
             half = 14 * (1 - smooth(x, 60, 190))
-            out = np.maximum(out, rear * (1 - smooth(np.abs(y - y0 + 0.0016 * x * x) - half, -5, 5)) * (x < 185))
+            out = np.maximum(out, rear * smooth(half, 2, 6) * (1 - smooth(np.abs(y - y0 + 0.0016 * x * x) - half, -5, 5)) * (x < 185))
         return out
 
     def dye(p, c, q):
@@ -481,7 +481,7 @@ def cat(draft):
         k = np.mod(s - 58, 92) / 92
         return lerp(flat(p, blue), pale, smooth(np.abs(k - 0.5), 0.30, 0.33))
 
-    pieces.append(model(caps, "cap", (-340, 850, -200), (170, 1190, 180), 4 * d, 1400, names, Knit(lambda p: (lambda s, a, _: (a * 60 / TAU, s / 11, s))(*path.param(p)), bands), density=0.8, low=0.27,
+    pieces.append(model(caps, "cap", (-340, 850, -200), (170, 1190, 180), 4 * d, 1400, names, Knit(lambda p: (lambda s, a: (a * 60 / TAU, s / 11, s))(path.way(p), path.param(p)[1]), bands), density=0.8, low=0.27,
                         seams=lambda p: path.param(p)[1], labels=lambda p, n: (path.param(p)[0] < 6).astype(int)))
     cuff = Sculpt(mirror=False)
     ring = [(150 * math.sin(a), 950 + 9 * math.cos(a) - 10 * math.sin(a), -36 - 134 * math.cos(a), 33) for a in np.linspace(0, TAU, 17)]

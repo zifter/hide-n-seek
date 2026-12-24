@@ -31,7 +31,7 @@ describe("GLB characters", () => {
     const scene = new Scene(new NullEngine());
     const c = (await loadCharacter(scene, "cat", new Uint8Array(readFileSync("public/assets/character/cat.glb"))))!;
     const g = c.animationGroups.find((x) => /catch$/.test(x.name))!;
-    const grip = g.targetedAnimations.find((t) => (t.target as { name?: string }).name === "grip")!;
+    const grip = g.targetedAnimations.find((t) => (t.target as { name?: string }).name === "hand1")!; // the paw that holds the net
     const fps = grip.animation.framePerSecond;
     const ms = grip.animation.getKeys().map((k) => Math.round(((k.frame - g.from) / fps) * 1000));
     for (const want of [NET.windUpMs, NET.windUpMs + NET.swingMs]) expect(ms.some((m) => Math.abs(m - want) <= 5), `${want} in ${ms}`).toBe(true);
@@ -94,7 +94,7 @@ describe("GLB characters, re-review of PR #40", () => {
     // Every animatable left belongs to the whole run clip: nothing paused or stale.
     const runTargets = new Set(a.clips.get("run")!.targetedAnimations.map((t) => t.target));
     expect(scene.animatables.every((x) => runTargets.has(x.target))).toBe(true);
-    expect(scene.animatables.length).toBe(runTargets.size);
+    expect(scene.animatables.length).toBe(a.clips.get("run")!.targetedAnimations.length);
     void paused;
   });
 

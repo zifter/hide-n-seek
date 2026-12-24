@@ -6,15 +6,17 @@ import type { Camera } from "@babylonjs/core/Cameras/camera";
 import { Constants } from "@babylonjs/core/Engines/constants";
 import { RawTexture } from "@babylonjs/core/Materials/Textures/rawTexture";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
-import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { Matrix, Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { CreateCylinder } from "@babylonjs/core/Meshes/Builders/cylinderBuilder";
 import { CreateRibbon } from "@babylonjs/core/Meshes/Builders/ribbonBuilder";
 import { CreateTorus } from "@babylonjs/core/Meshes/Builders/torusBuilder";
-import type { Mesh } from "@babylonjs/core/Meshes/mesh";
+import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
+import type { AssetContainer } from "@babylonjs/core/assetContainer";
 import type { Scene } from "@babylonjs/core/scene";
 import { NET } from "../../shared/constants";
 import { lanternMesh } from "./lamp-mesh";
+import { loadCharacter } from "./characters";
 import { matte } from "./materials";
 
 /** Rendering group of first-person view models. */
@@ -33,11 +35,18 @@ export interface FirstPersonNet {
   dispose(): void;
 }
 
-/** Turns of the whole net at rest: held up at the right, the opening half turned to the view. */
-const REST = { x: 0.3, y: -0.5, z: -0.22 } as const;
-/** The same when it is down in front of the cat. */
-const DOWN = { x: 1.42, y: -0.22, z: 0.3 } as const;
-const HOOP = { radius: 0.17, height: 0.86 } as const;
+/** Where the paw is and how it is turned at rest: up at the right, the opening half turned away from the view. */
+const REST = { at: [0.36, -0.36, 0.72], turn: [0.24, 0.42, -0.2] } as const;
+/** The same when it is down in front of the cat, the bag over what it caught. */
+const DOWN = { at: [0.17, -0.34, 0.6], turn: [1.5, -0.12, 0.1] } as const;
+/** From the paw to the middle of the hoop, as on the cat (assets/blender/characters.py). */
+const HOOP = { radius: 0.19, height: 0.612 } as const;
+/** The way from the wrist to the elbow, in the frame of the model, where the stick runs along -z. */
+const FOREARM = new Vector3(-0.22, -0.34, 0.92);
+/** So much longer than on the cat: its end is never in the view. */
+const LONG = 3;
+/** What of the cat is seen in first person: the net and the paw that holds it. */
+const PAW = /^(grip|bag|hand1|fingers1|forearm1)$/;
 
 const WIND = NET.windUpMs / 1000;
 const LIFT = WIND * 0.55;
@@ -75,37 +84,31 @@ function cord(scene: Scene): RawTexture {
   return tex;
 }
 
-/** A butterfly net: a wooden handle, a brass hoop and a deep bag of cord that hangs down behind it. */
-function build(scene: Scene): TransformNode {
-  const net = new TransformNode("fp-net-grip", scene);
+/** The net until the cat's model is there, or without it: a wooden handle, a red hoop and a bag of cord. The paw is at y = 0. */
+function placeholder(scene: Scene): Mesh[] {
   const wood = matte(scene, "fp-net-wood", new Color3(0.27, 0.12, 0.04), 0.6);
-  const brass = matte(scene, "fp-net-brass", new Color3(0.62, 0.36, 0.09), 0.35);
-  brass.metallic = 0.6;
+  const red = matte(scene, "fp-net-hoop", new Color3(0.42, 0.03, 0.02), 0.4);
   const cords = matte(scene, "fp-net-cord", new Color3(0.86, 0.8, 0.66), 0.95);
   cords.albedoTexture = cord(scene);
   cords.useAlphaFromAlbedoTexture = true;
   cords.transparencyMode = 2;
   cords.backFaceCulling = false;
-  const handle = CreateCylinder("fp-net-handle", { height: 0.7, diameterTop: 0.028, diameterBottom: 0.036, tessellation: 12 }, scene);
+  const handle = CreateCylinder("fp-net-handle", { height: 0.52, diameterTop: 0.024, diameterBottom: 0.034, tessellation: 12 }, scene);
   handle.material = wood;
-  handle.position.y = 0.34;
-  const collar = CreateCylinder("fp-net-collar", { height: 0.05, diameter: 0.042, tessellation: 12 }, scene);
-  collar.material = brass;
-  collar.position.y = 0.675;
-  const hoop = CreateTorus("fp-net-hoop", { diameter: HOOP.radius * 2, thickness: 0.02, tessellation: 32 }, scene);
-  hoop.material = brass;
+  handle.position.y = 0.16;
+  const hoop = CreateTorus("fp-net-hoop", { diameter: HOOP.radius * 2, thickness: 0.026, tessellation: 32 }, scene);
+  hoop.material = red;
   hoop.position.y = HOOP.height;
   hoop.rotation.x = Math.PI / 2;
   const rings: Vector3[][] = [];
-  const depth = 0.34;
+  const depth = 0.3;
   for (let i = 0; i <= 8; i++) {
     const k = i / 8;
     const r = HOOP.radius * Math.sqrt(Math.max(0, 1 - k ** 2.6)) + 0.004;
     rings.push(
       Array.from({ length: 25 }, (_, j) => {
         const a = (j / 24) * Math.PI * 2;
-        // The bag reaches back and droops under its own weight.
-        return new Vector3(Math.cos(a) * r, HOOP.height + Math.sin(a) * r - 0.16 * k * k, depth * k);
+        return new Vector3(Math.cos(a) * r, HOOP.height + Math.sin(a) * r, -depth * k);
       }),
     );
   }
@@ -115,31 +118,105 @@ function build(scene: Scene): TransformNode {
   const uv: number[] = [];
   for (let i = 0; i <= 8; i++) for (let j = 0; j <= 24; j++) uv.push((j / 24) * 16, (i / 8) * 7);
   bag.setVerticesData("uv", uv);
-  for (const m of [handle, collar, hoop, bag]) {
-    m.parent = net;
-    m.renderingGroupId = VIEW_MODEL_GROUP;
-    // In the shade behind a wall the net gets no sun either.
-    m.receiveShadows = true;
+  return [handle, hoop, bag];
+}
+
+/** The paw with the net out of the cat's own model, as one mesh with the cat's own fur and wood: what other players see is what I hold. */
+export function pawOf(container: AssetContainer, scene: Scene): Mesh | null {
+  const from = container.meshes.find((m) => /_LOD0(_primitive\d+)?$/.test(m.name) && /(^|\.)coat$/.test(m.material?.name ?? ""));
+  const bones = from?.skeleton?.bones;
+  const [position, weight, index] = ["position", "matricesWeights", "matricesIndices"].map((kind) => from?.getVerticesData(kind));
+  const triangles = from?.getIndices();
+  const grip = bones?.find((b) => b.name === "grip");
+  if (!from || !bones || !position || !weight || !index || !triangles || !grip) return null;
+  const at = (name: string) => Vector3.TransformCoordinates(Vector3.ZeroReadOnly, bones.find((b) => b.name === name)!.getAbsoluteInverseBindMatrix().clone().invert());
+  const [origin, wrist, elbow] = [at("grip"), at("hand1"), at("forearm1")];
+  // The model lies with its arm out to the side: here the arm comes from below, out of the view.
+  const arm = bones.map((b) => /^(fore)?arm1$/.test(b.name));
+  const [is, want] = [elbow.subtract(wrist).normalize(), FOREARM.normalizeToNew()];
+  const axis = Vector3.Cross(is, want).normalize();
+  const angle = Math.acos(Vector3.Dot(is, want));
+  const bent = (kind: string, v: number, at: Vector3): Vector3 => {
+    const k = [0, 1, 2, 3].reduce((sum, i) => sum + (arm[index[v * 4 + i]!] ? weight[v * 4 + i]! : 0), 0);
+    const turn = Matrix.RotationAxis(axis, angle * k);
+    if (kind !== "position") return Vector3.TransformNormal(at, turn);
+    const from = at.subtract(wrist);
+    from.addInPlace(is.scale(Math.max(0, Vector3.Dot(from, is)) * (LONG - 1) * k));
+    return Vector3.TransformNormal(from, turn).add(wrist).subtract(origin);
+  };
+  const mine = bones.map((b) => PAW.test(b.name));
+  const inPaw = (v: number) => [0, 1, 2, 3].reduce((sum, k) => sum + (mine[index[v * 4 + k]!] ? weight[v * 4 + k]! : 0), 0) > 0.5;
+  const place = new Map<number, number>();
+  const indices: number[] = [];
+  for (let i = 0; i < triangles.length; i += 3) {
+    const corner = [triangles[i]!, triangles[i + 1]!, triangles[i + 2]!];
+    if (!corner.every(inPaw)) continue;
+    for (const v of corner) {
+      if (!place.has(v)) place.set(v, place.size);
+      indices.push(place.get(v)!);
+    }
   }
-  return net;
+  const mesh = new Mesh("fp-net-paw", scene);
+  for (const [kind, n] of [["position", 3], ["normal", 3], ["tangent", 4], ["uv", 2]] as const) {
+    const all = from.getVerticesData(kind);
+    if (!all) continue;
+    mesh.setVerticesData(
+      kind,
+      [...place.keys()].flatMap((v) => {
+        const own = Array.from(all.slice(v * n, v * n + n));
+        return kind === "uv" ? own : [...bent(kind, v, Vector3.FromArray(own)).asArray(), ...own.slice(3)];
+      }),
+    );
+  }
+  mesh.setIndices(indices);
+  mesh.material = from.material;
+  // The file is right-handed, and there the stick runs forwards, with the bag up.
+  mesh.scaling.z = -1;
+  mesh.rotation.x = -Math.PI / 2;
+  return mesh;
 }
 
 export function createFirstPersonNet(scene: Scene, camera: Camera): FirstPersonNet {
   scene.setRenderingAutoClearDepthStencil(VIEW_MODEL_GROUP, true, true, false);
   const net = new TransformNode("fp-net", scene);
   net.parent = camera;
-  const grip = build(scene);
+  const grip = new TransformNode("fp-net-grip", scene);
   grip.parent = net;
   net.scaling.setAll(0.8);
+  let disposed = false;
+  const take = (meshes: readonly Mesh[]) => {
+    for (const m of meshes) {
+      m.parent = grip;
+      m.isPickable = false;
+      m.renderingGroupId = VIEW_MODEL_GROUP;
+      // In the shade behind a wall the net gets no sun either.
+      m.receiveShadows = true;
+    }
+  };
+  const first = placeholder(scene);
+  take(first);
+  void loadCharacter(scene, "cat").then((container) => {
+    const paw = container && !disposed && pawOf(container, scene);
+    if (!paw) return;
+    take([paw]);
+    for (const m of first) m.dispose(false, true);
+  });
   let t = -1;
   let hold = HOLD;
   let lantern: Mesh | null = null;
   const place = (k: number, shake = 0) => {
-    net.position.set(0.34 - 0.06 * k, -0.74 + 0.22 * k, 0.72 - 0.17 * k);
-    // The wrist turns the opening down on the way: the bag comes over the mouse.
-    grip.rotation.y = Math.PI * Math.max(0, Math.min(1, k));
-    net.rotation.set(REST.x + (DOWN.x - REST.x) * k + shake, REST.y + (DOWN.y - REST.y) * k, REST.z + (DOWN.z - REST.z) * k - shake);
+    const at = (i: 0 | 1 | 2) => REST.at[i] + (DOWN.at[i] - REST.at[i]) * k;
+    const turn = (i: 0 | 1 | 2) => REST.turn[i] + (DOWN.turn[i] - REST.turn[i]) * k;
+    net.position.set(at(0), at(1), at(2));
+    net.rotation.set(turn(0) + shake, turn(1), turn(2) - shake);
   };
+  /** However the net turns, the lantern hangs down. */
+  const plumb = () => {
+    if (!lantern?.isEnabled()) return;
+    const m = grip.computeWorldMatrix(true).m;
+    Quaternion.FromUnitVectorsToRef(Vector3.UpReadOnly, up.set(m[1]!, m[5]!, m[9]!).normalize(), lantern.rotationQuaternion!);
+  };
+  const up = new Vector3();
   place(0);
   return {
     get busy() {
@@ -154,6 +231,7 @@ export function createFirstPersonNet(scene: Scene, camera: Camera): FirstPersonN
       hold = Math.max(t - WIND, 0) + HIT_HOLD;
     },
     update(dt) {
+      plumb();
       if (t < 0) return;
       t += dt;
       const caught = hold > HOLD && t > WIND && t < WIND + hold;
@@ -170,15 +248,20 @@ export function createFirstPersonNet(scene: Scene, camera: Camera): FirstPersonN
       if (on && !lantern) {
         lantern = lanternMesh(scene);
         lantern.parent = grip;
-        // Under the collar of the hoop, on the side of the view.
-        lantern.position.set(-0.035, 0.66, -0.03);
+        // Under the hoop, on the side of the view.
+        lantern.position.set(-0.03, 0.4, -0.03);
+        lantern.rotationQuaternion = new Quaternion();
         lantern.scaling.setAll(1.15);
         lantern.renderingGroupId = VIEW_MODEL_GROUP;
       }
       lantern?.setEnabled(on);
     },
     dispose() {
-      net.dispose(false, true);
+      disposed = true;
+      // The paw wears the fur of all cats: only what is the net's own goes.
+      for (const m of first) if (!m.isDisposed()) m.dispose(false, true);
+      lantern?.dispose(false, true);
+      net.dispose();
     },
   };
 }

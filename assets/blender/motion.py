@@ -95,10 +95,11 @@ def curve(t, keys, period=None, ends=None):
 
 class Act:
     def __init__(self, skeleton, name, seconds, stand, loop=True, every=8, keep=()):
+        """`every`: one moment of so many goes into the file, and those of `keep` for sure, s."""
         self.names = [b[0] for b in skeleton]
         self.parent = {b: p for b, p, _ in skeleton}
         self.at = {b: np.array(p, float) for b, _, p in skeleton}
-        self.name, self.seconds, self.loop, self.every, self.keep = name, seconds, loop, every, keep
+        self.name, self.seconds, self.loop, self.every, self.keep = name, seconds, loop, every, list(keep)
         n = max(1, round(seconds * RATE / every)) * every
         self.t = np.linspace(0, seconds, n + 1)
         self.f = self.t / seconds
@@ -240,7 +241,8 @@ class Act:
             self.moves[b] = self.moves[b] + (other.moves[b][0] - self.moves[b]) * k[:, None]
 
     def clip(self, scale, bones):
-        pick = slice(None, None, self.every)
+        n = len(self.t) - 1
+        pick = sorted({*range(0, n + 1, self.every), *(min(n, max(0, round(t / self.dt))) for t in self.keep)})
         tracks = {}
         for b in self.names:
             q = quaternion(self.local(b))[pick]

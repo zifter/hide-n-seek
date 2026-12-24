@@ -8,18 +8,39 @@ import type { AssetContainer, InstantiatedEntries } from "@babylonjs/core/assetC
 import type { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import type { Color3 } from "@babylonjs/core/Maths/math.color";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
+import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import type { Scene } from "@babylonjs/core/scene";
 import { NET } from "../../shared/constants";
 import { fetchAsset, wireLods } from "./assets";
 import { LoadAssetContainerAsync } from "./gltf";
+import type { Quality } from "./quality";
 
 export type CharacterKind = "mouse" | "cat";
 export type Clip = "idle" | "walk" | "run" | "jump" | "caught" | "catch" | "transform" | "revert" | "carry" | "carryIdle";
 /** One-shot clips. The cat's catch runs on the upper body, the others take the whole body. */
 export type Action = "catch" | "caught" | "transform" | "revert";
 
-/** Distance at which a character switches to LOD1, m. */
-export const CHARACTER_LOD_DISTANCE = 8;
+/** Distance at which a character switches to its lighter model, m, by quality level. */
+export const CHARACTER_LOD_DISTANCE: Record<Quality, number> = { high: 8, medium: 6, low: 3 };
+
+/** The characters of a scene that switch, and where. */
+const lods = new WeakMap<Scene, { distance: number; meshes: Set<Mesh> }>();
+const lodsOf = (scene: Scene) => {
+  let l = lods.get(scene);
+  if (!l) lods.set(scene, (l = { distance: CHARACTER_LOD_DISTANCE.high, meshes: new Set() }));
+  return l;
+};
+
+/** Sets where the characters of this scene get lighter, also of those that are there. */
+export function setCharacterQuality(scene: Scene, quality: Quality): void {
+  const l = lodsOf(scene);
+  l.distance = CHARACTER_LOD_DISTANCE[quality];
+  for (const m of l.meshes)
+    for (const { mesh } of m.getLODLevels().slice()) {
+      m.removeLODLevel(mesh!);
+      m.addLODLevel(l.distance, mesh);
+    }
+}
 
 /**
  * The clip for a moving character: idle, walk or run by speed (m/s), jump in the air. With cheese
@@ -42,7 +63,13 @@ export const CATCH_SWEEP_END_MS = 400;
 void NET;
 
 /** Bone and node names of the legs: they keep walking while the cat swings (upper-body action). */
-const LOWER_BODY = /^(pose|leg-?1|shin-?1|foot-?1|tail|tip)$/;
+const LOWER_BODY = /^(pose|leg-?1|shin-?1|foot-?1|toes-?1|tail[23]?|tip)$/;
+
+/** One clip goes over into the next in about seven frames. The changes into an object and back start and end at their own size, at once. */
+const BLEND_PER_FRAME = 0.15;
+const AT_ONCE = /(^|[_.])(transform|revert)$/;
+/** Clips with steps, and how many times each foot steps in one round. The right foot stands a quarter into each. */
+const STEPS: Partial<Record<Clip, number>> = { walk: 1, run: 1, carry: 2 };
 
 const containers = new WeakMap<Scene, Map<CharacterKind, Promise<AssetContainer | null>>>();
 
@@ -61,7 +88,14 @@ export function loadCharacter(scene: Scene, kind: CharacterKind, bytes?: Uint8Ar
         return LoadAssetContainerAsync(file, scene, { pluginExtension: ".glb", pluginOptions: { gltf: { animationStartMode: 0 } } });
       })
       .then((c) => {
-        for (const g of c.animationGroups) g.stop();
+        for (const g of c.animationGroups) {
+          g.stop();
+          const soft = !AT_ONCE.test(g.name);
+          for (const { animation } of g.targetedAnimations) {
+            animation.enableBlending = soft;
+            animation.blendingSpeed = BLEND_PER_FRAME;
+          }
+        }
         return c;
       })
       .catch((e: unknown) => {
@@ -122,10 +156,13 @@ export function instantiateCharacter(container: AssetContainer, name: string, co
   for (const m of meshes) {
     if (isPlayerPart(m)) (m.material as PBRMaterial).albedoColor = color;
   }
-  wireLods(meshes, CHARACTER_LOD_DISTANCE);
+  const scene = (entries.rootNodes[0] as TransformNode).getScene();
+  const near = lodsOf(scene);
+  wireLods(meshes, near.distance);
+  const switching = meshes.filter((m) => (m as Mesh).hasLODLevels) as Mesh[];
+  for (const m of switching) near.meshes.add(m);
   for (const r of entries.rootNodes) r.name = `${name}-${r.name}`;
   for (const g of entries.animationGroups) g.stop();
-  const scene = (entries.rootNodes[0] as TransformNode).getScene();
   const clips = new Map(entries.animationGroups.map((g) => [g.name.replace(/^Clone of /, "").replace(/^.*[_.]/, ""), g]));
   // Rest values of every animated property, and which properties each group keys.
   const channels = new Map<string, Channel>();
@@ -170,11 +207,26 @@ export function instantiateCharacter(container: AssetContainer, name: string, co
     if (action) return { gait: null, act: clips.get(action) ?? null };
     return { gait: clips.get(gait) ?? null, act: null };
   };
+  /** How far the feet are in their round, 0..1. */
+  let step = 0;
+  /** Not all of a crowd breathe and look round together. */
+  const ownStart = [...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 997, 7) / 997;
+  /** Where in its round a gait starts: the feet go on from where they are. */
+  const startOf = (clip: Clip) => (clip === "idle" ? ownStart : STEPS[clip] ? step / STEPS[clip] : 0);
+  let running: { clip: Clip; group: AnimationGroup } | null = null;
   const apply = (restartAct: boolean, offsetMs = 0) => {
     const w = wanted();
     const next = new Set([w.gait, w.act].filter((g): g is AnimationGroup => !!g));
+    const steps = running && STEPS[running.clip];
+    const at = running?.group.animatables[0]?.masterFrame;
+    if (running && steps && at !== undefined) step = (((at - running.group.from) / (running.group.to - running.group.from)) * steps) % 1;
     for (const g of playing) if (!next.has(g)) g.stop();
-    if (w.gait && !playing.has(w.gait)) w.gait.start(gait !== "jump", speed, w.gait.from, w.gait.to, false);
+    if (w.gait && !playing.has(w.gait)) {
+      w.gait.start(gait !== "jump", speed, w.gait.from, w.gait.to, false);
+      const from = startOf(gait);
+      if (from) w.gait.goToFrame(w.gait.from + from * (w.gait.to - w.gait.from));
+    }
+    running = w.gait && { clip: gait, group: w.gait };
     if (w.act && (restartAct || !playing.has(w.act))) {
       // The old swing's end must not be heard: it would put the full gait back over the new swing.
       w.act.onAnimationGroupEndObservable.clear();
@@ -223,6 +275,7 @@ export function instantiateCharacter(container: AssetContainer, name: string, co
       return [...playing].map((g) => g.name);
     },
     dispose() {
+      for (const m of switching) near.meshes.delete(m);
       for (const g of [...entries.animationGroups, ...own]) g.dispose();
       for (const sk of entries.skeletons) sk.dispose();
       for (const r of entries.rootNodes) r.dispose(false, true);

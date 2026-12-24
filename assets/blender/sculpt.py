@@ -238,6 +238,18 @@ class Tube:
         d, i, t = self._near(p)
         return (d, *self._param(p, i, t)[:2])
 
+    def way(self, p, h=9.0):
+        """The way along the path without a jump in the inside of a bend, where two parts of the path are as near."""
+        total, sum_ = np.full(len(p), 1e-12, F), np.zeros(len(p), F)
+        best = self._near(p)[0]
+        for i in range(len(self.P) - 1):
+            a, ab = self.P[i], self.P[i + 1] - self.P[i]
+            t = np.clip((p - a) @ ab / max(float(ab @ ab), 1e-9), 0, 1)
+            w = np.exp(-np.minimum((self._gap(p - a - t[:, None] * ab, i, t) - best) / h, 50))
+            total += w
+            sum_ += w * mix(self.S[i], self.S[i + 1], t)
+        return sum_ / total
+
     def _param(self, p, i, t):
         j = i + 1
         c = mix(self.P[i], self.P[j], t[:, None])
@@ -531,6 +543,14 @@ def dome(r, start=0.0, end=math.pi, rows=8):
 
 # ---- unwrapping
 
+def folded(mesh):
+    """How many triangles lie upside down in the unwrap."""
+    uv = np.empty(len(mesh.loops) * 2, F)
+    mesh.uv_layers[0].data.foreach_get("uv", uv)
+    uv = uv.reshape(-1, 3, 2)
+    return int((np.cross(uv[:, 1] - uv[:, 0], uv[:, 2] - uv[:, 0]) < 0).sum())
+
+
 def unwrap(pieces, size, gap=5, shape="CONCAVE"):
     """Lays all pieces out on one square. Sets piece.T3 (triangles), piece.uv3 (uv per corner)."""
     obs = []
@@ -570,6 +590,12 @@ def unwrap(pieces, size, gap=5, shape="CONCAVE"):
         bpy.ops.uv.select_all(action="SELECT")
         bpy.ops.uv.unwrap(method="ANGLE_BASED", margin=0.0)
         bpy.ops.object.mode_set(mode="OBJECT")
+        if folded(ob.data):
+            # Two triangles on the same bit of the picture would each spoil the paint of the other.
+            bpy.ops.object.mode_set(mode="EDIT")
+            bpy.ops.uv.unwrap(method="MINIMUM_STRETCH", margin=0.0, iterations=30, no_flip=True)
+            bpy.ops.object.mode_set(mode="OBJECT")
+            print(piece.name, "unwrapped again, still folded:", folded(ob.data), flush=True)
         ob.select_set(False)
     # Even scale over all, then more for what is looked at.
     for ob, piece in zip(obs, pieces):

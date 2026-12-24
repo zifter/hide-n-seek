@@ -4,7 +4,7 @@
 // interface only.
 import type { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
-import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { Matrix, Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { CreateCapsule } from "@babylonjs/core/Meshes/Builders/capsuleBuilder";
 import { CreateCylinder } from "@babylonjs/core/Meshes/Builders/cylinderBuilder";
 import { CreateSphere } from "@babylonjs/core/Meshes/Builders/sphereBuilder";
@@ -57,10 +57,10 @@ export interface Avatar {
   dispose(): void;
 }
 
-/** The model of the cat faces the other way. */
-const HALF_TURN = Quaternion.RotationAxis(Vector3.Up(), Math.PI);
+/** From the frame of a gun (up +y, its way +z) to that of the paw, where the stick of the net runs along -z and its bag hangs at +y. */
+const GUN_TURN = Quaternion.RotationAxis(new Vector3(0, 1, -1).normalize(), Math.PI);
 
-/** Where the lantern hangs, in the frame of the paw that holds the net: the stick runs forwards (-z), so up is -z too. */
+/** Where the lantern hangs, in the frame of the paw that holds the net: just under the hoop. It hangs straight down (`plumb`). */
 const LANTERN_AT: Vec3 = [0.02, -0.05, -0.42];
 
 const GINGER = new Color3(0.89, 0.49, 0.17);
@@ -191,6 +191,8 @@ export function createAvatar(scene: Scene, kind: AvatarKind, color: number, ligh
   /** The frame of the paw that holds the net. */
   const gripNow = () => model?.entries.rootNodes.flatMap((r) => (r as TransformNode).getChildTransformNodes(false)).find((n) => /(^| )grip$/.test(n.name)) ?? null;
   let grip: TransformNode | null = null;
+  const paw = new Matrix();
+  const up = new Vector3();
   /** The net is part of the cat's mesh: its paw shrinks it to nothing. No clip touches that. */
   const hold = () => {
     if (!grip) return;
@@ -200,7 +202,7 @@ export function createAvatar(scene: Scene, kind: AvatarKind, color: number, ligh
     gun.setEnabled(true);
     gun.rotationQuaternion ??= new Quaternion();
     gun.position.copyFrom(grip.position);
-    (grip.rotationQuaternion ?? Quaternion.Identity()).multiplyToRef(HALF_TURN, gun.rotationQuaternion);
+    (grip.rotationQuaternion ?? Quaternion.Identity()).multiplyToRef(GUN_TURN, gun.rotationQuaternion);
   };
   /** On the model's grip, once it is there; it goes with the model. */
   const hang = () => {
@@ -211,11 +213,19 @@ export function createAvatar(scene: Scene, kind: AvatarKind, color: number, ligh
       lantern = lanternCopy(scene);
       lantern.parent = grip;
       lantern.position.set(...LANTERN_AT);
-      lantern.rotationQuaternion = null;
-      lantern.rotation.set(-Math.PI / 2, 0, 0);
+      lantern.rotationQuaternion = new Quaternion();
       lantern.scaling.setAll(1.6);
     }
     lantern?.setEnabled(lit);
+  };
+  /** However the paw turns, the lantern hangs down. The model is mirrored on import, and so is the lantern (lamp-mesh.ts). */
+  const plumb = () => {
+    if (!lit || !lantern || !grip) return;
+    grip.computeWorldMatrix(true).getRotationMatrixToRef(paw);
+    const m = paw.m;
+    // Up in the world, seen from the paw.
+    up.set(m[1]!, m[5]!, m[9]!).normalize();
+    Quaternion.FromUnitVectorsToRef(Vector3.UpReadOnly, up, lantern.rotationQuaternion!);
   };
   const opacityNow = () => (ghost ? 0.35 : 1) * opacity;
   /** Applies the ghost look and the disguise to the meshes there are now. */
@@ -282,6 +292,7 @@ export function createAvatar(scene: Scene, kind: AvatarKind, color: number, ligh
         const clip = clipNow(speed, airborne);
         const pace = clip === "run" ? MOVE.mouseSpeed : clip === "carry" ? MOVE.carrierSpeed : 1.6;
         if (gun) hold();
+        plumb();
         model.play(clip, clip === "walk" || clip === "run" || clip === "carry" ? Math.max(0.6, Math.min(1.6, speed / pace)) : 1);
         return;
       }
