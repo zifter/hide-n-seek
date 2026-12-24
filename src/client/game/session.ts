@@ -65,7 +65,7 @@ import { EchoSide } from "./echo";
 import { turnedUntil } from "../../shared/infection";
 import { HolesAhead, type HoleAhead } from "./holes";
 import { landing } from "./hoop";
-import { INTERP_DELAY_MS, swingDue, Track } from "./interp";
+import { INTERP_DELAY_MS, swingOffset, Track } from "./interp";
 import { LampHands } from "./lamps";
 import { PrankHands } from "./pranks";
 import { LocalPlayer, type LocalRole } from "./local-player";
@@ -117,7 +117,7 @@ interface Remote {
   track: Track;
   kind: "mouse" | "cat";
   label: HTMLElement | null;
-  /** A swing's server start time, waiting for the delayed render clock to reach it. */
+  /** The server start time of a swing that shows from the next frame on. */
   pendingSwing: number | null;
 }
 
@@ -518,7 +518,7 @@ export class GameSession {
         return;
       }
       case "swing": {
-        // Played on the next render whose delayed clock has reached the swing's start (below).
+        // Played from the next frame on (below).
         const r = this.remotes.get(m.id);
         if (m.id !== this.me && r) r.pendingSwing = m.at;
         return;
@@ -1421,16 +1421,15 @@ export class GameSession {
     const shown = now - INTERP_DELAY_MS;
     for (const [id, r] of this.remotes) {
       if (r.pendingSwing !== null) {
-        // The remote cat is drawn on the delayed clock: the swing starts that far in, or is skipped
-        // if it is already over.
-        const due = swingDue(r.pendingSwing, shown, CATCH_CLIP_MS);
-        if (typeof due === "number") {
-          r.avatar.swing(due);
+        // At once, though the cat itself is drawn on the delayed clock.
+        const offset = swingOffset(r.pendingSwing, now, CATCH_CLIP_MS);
+        if (offset !== null) {
+          r.avatar.swing(offset);
           this.catSwungAt = r.pendingSwing;
           const from = r.track.at(shown);
           if (from) this.sounds.at("swing", from.pos);
         }
-        if (due !== null) r.pendingSwing = null;
+        r.pendingSwing = null;
       }
       const pose = r.track.at(shown);
       const visible = !!pose && !r.track.stale(now);
@@ -1747,9 +1746,9 @@ export class GameSession {
     view.hand(this.ctx.stage.camera, mine === null ? null : Math.min(mine, NET_GUN.shots), ago, late);
     this.fpNet?.setVisible(mine === null);
     const cat = this.myRole() === "seeker" ? undefined : [...this.remotes.values()].find((r) => r.kind === "cat");
-    // On the delayed clock of the cat it is seen with; a swing needs the net.
-    const since = shown - this.items.shotAt;
-    if (cat && since > 0 && since < GUN_SHOWN_MS && !(this.catSwungAt > this.items.shotAt)) view.paw(cat.avatar, Math.max(0, NET_GUN.shots - this.items.shots), late);
+    // From the shot on, like the net that leaves it; a swing needs the net.
+    const since = now - this.items.shotAt;
+    if (cat && since < GUN_SHOWN_MS && !(this.catSwungAt > this.items.shotAt)) view.paw(cat.avatar, Math.max(0, NET_GUN.shots - this.items.shots), late);
     else view.paw(null, 0, false);
   }
 

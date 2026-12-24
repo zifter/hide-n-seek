@@ -349,6 +349,55 @@ describe("pause", () => {
   });
 });
 
+describe("the swing of another cat (spec seeker-tagging)", () => {
+  beforeEach(() => vi.useFakeTimers({ toFake: ["performance", "setTimeout", "clearTimeout", "Date"], now: T0 }));
+  afterEach(() => void vi.useRealTimers());
+
+  // Frames every 16 ms, and every 50 ms with the first one 10 ms after the message.
+  for (const [frame, first] of [[16, 16], [50, 10]] as const)
+    it(`is seen and heard on the first frame after its message, ${frame} ms a frame, also when its catch ends the round`, () => {
+      const e = newRoom();
+      const ids = [1, 2].map((n) => join(e, `c${n}`, `P${n}`, n, T0, n === 1 ? { ticket: "ticket" } : {})!);
+      e.message(ids[0]!, { t: "start" }, T0);
+      const seeking = T0 + ROUND.hidingMs;
+      e.advance(seeking);
+      const mouse = e.hidersInPlay()[0]!;
+      const cat = e.seeker()!;
+      mouse.pos = [7, 0, 7.2];
+      cat.pos = [7, 0, 8];
+      e.out = [];
+      vi.setSystemTime(seeking);
+      h = startSession();
+      h.receive({ t: "welcome", you: mouse.id, token: "t", now: seeking, room: e.view(), states: e.statesFor(mouse) });
+      h.receive({ t: "correct", pos: mouse.pos, yaw: 0 });
+      for (let i = 1; i <= 10; i++) {
+        vi.advanceTimersByTime(50);
+        if (i % 2) h.receive({ t: "snap", now: Date.now(), states: e.statesFor(mouse) });
+        h.frame();
+      }
+      const swing = vi.spyOn(h.session["remotes"].get(cat.id)!.avatar, "swing");
+      const heard = () => h!.cues.filter((c) => c === "swing").length;
+      const at = Date.now();
+      e.startSwing(cat, Math.PI, at);
+      h.deliver(e, mouse.conn!);
+      expect([swing.mock.calls, heard()]).toEqual([[], 0]);
+      vi.advanceTimersByTime(first);
+      h.frame();
+      expect([swing.mock.calls, heard()]).toEqual([[[first]], 1]);
+      for (let t = first + frame; t < NET.windUpMs; t += frame) {
+        vi.advanceTimersByTime(frame);
+        h.frame();
+      }
+      vi.setSystemTime(at + NET.windUpMs);
+      e.advance(at + NET.windUpMs);
+      expect(e.state.phase).toBe("results");
+      h.deliver(e, mouse.conn!);
+      h.frame();
+      // Once, and the cat stays in the picture with it.
+      expect([swing.mock.calls.length, heard(), h.session["remotes"].has(cat.id)]).toEqual([1, 1, true]);
+    });
+});
+
 describe("the own catch", () => {
   beforeEach(() => vi.useFakeTimers({ toFake: ["performance", "setTimeout", "clearTimeout", "Date"], now: T0 }));
   afterEach(() => {

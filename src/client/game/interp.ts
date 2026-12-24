@@ -88,11 +88,10 @@ export class Track {
 }
 
 /**
- * A remote swing that started at server time `at`, on a render whose delayed clock shows `shown`:
- * not yet (null), skip it (already over), or the offset into the clip to start from.
+ * How far into its clip the swing of another cat that began at server time `at` starts on this frame, ms: the wind-up is all the
+ * warning there is and does not wait for the delayed clock. Null when it is over.
  */
-export function swingDue(at: number, shown: number, clipMs: number): number | "skip" | null {
-  if (shown < at) return null;
-  const offset = shown - at;
-  return offset < clipMs ? offset : "skip";
+export function swingOffset(at: number, now: number, clipMs: number): number | null {
+  const offset = Math.max(0, now - at);
+  return offset < clipMs ? offset : null;
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Track } from "../../src/client/game/interp";
+import { swingOffset, Track } from "../../src/client/game/interp";
 
 describe("remote interpolation", () => {
   it("moves smoothly between snapshots at constant speed", () => {
@@ -50,12 +50,12 @@ describe("remote interpolation", () => {
   });
 });
 
-describe("remote swings on the delayed clock", async () => {
-  const { swingDue } = await import("../../src/client/game/interp");
-  it("waits, starts mid-clip after a stall, and skips a swing that is over", () => {
-    expect(swingDue(1000, 900, 830)).toBeNull();
-    expect(swingDue(1000, 1000, 830)).toBe(0);
-    expect(swingDue(1000, 1300, 830)).toBe(300);
-    expect(swingDue(1000, 1900, 830)).toBe("skip");
+describe("the swing of another cat", () => {
+  it("starts as far in as it is old, whatever the delay of the body, and is left out once it is over", () => {
+    expect(swingOffset(1000, 1010, 830)).toBe(10);
+    // The clock of this page may be a little behind.
+    expect(swingOffset(1000, 998, 830)).toBe(0);
+    expect(swingOffset(1000, 1300, 830)).toBe(300);
+    expect(swingOffset(1000, 1830, 830)).toBeNull();
   });
 });

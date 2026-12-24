@@ -4,6 +4,7 @@
 - [x] 1.3 Every rule does what it says, also in Infection; rematch, new host, restart, limits. Verify: the same file.
 - [x] 1.4 A new room begins with what the device of its host remembers. Verify: `test/worker/rooms.test.ts`.
 - [x] 1.5 With the defaults nothing else changed. Verify: 291 seeded rounds, 94 of them Infection, give the same messages.
+- [x] 1.6 Of two friends without bots, "Next" survives a short drop of either. Verify: `test/engine/room-settings.test.ts`.
 
 ## 2. The game
 - [x] 2.1 The settings in the lobby, on the results and on the practice screen, in both languages. Verify:
