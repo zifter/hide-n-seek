@@ -201,8 +201,11 @@ export function pawOf(container: AssetContainer, scene: Scene): Net | null {
   const long = new MorphTarget("longer", 0, scene);
   const at0 = mesh.getVerticesData("position")!;
   long.setPositions(Float32Array.from(at0, (x, i) => (i % 3 === 2 ? x - farOut(vertices[(i - 2) / 3]!) : x)));
-  mesh.morphTargetManager = new MorphTargetManager(scene);
-  mesh.morphTargetManager.addTarget(long);
+  const targets = new MorphTargetManager(scene);
+  targets.addTarget(long);
+  mesh.morphTargetManager = targets;
+  // The scene keeps it, and the places in it, for longer than the mesh.
+  mesh.onDisposeObservable.addOnce(() => targets.dispose());
   mesh.material = from.material;
   // The file is right-handed, and there the stick runs forwards, with the bag up.
   mesh.scaling.z = -1;

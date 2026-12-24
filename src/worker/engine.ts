@@ -955,8 +955,9 @@ export class RoomEngine {
         if (!this.start(now)) refuse("not_allowed");
         return;
       case "next":
-        if (this.state.phase !== "results" || this.state.starting || p.next) return;
+        if (this.state.phase !== "results" || this.state.starting) return;
         if (!this.canStart(now)) return refuse("not_allowed");
+        if (p.next) return;
         p.next = true;
         this.dirty = true;
         if (!this.startIfReady(now)) this.sendRoom(now);
@@ -990,7 +991,10 @@ export class RoomEngine {
         if (msg.seekerMode) st.seekerMode = msg.seekerMode;
         if (msg.mode) this.setMode(msg.mode);
         if (msg.rules) this.setRules(msg.rules);
+        const could = this.canStart(now);
         if (msg.bots !== undefined) this.setBotCount(msg.bots, now);
+        // Next was pressed for a round with a friend who is away, not for one with these bots.
+        if (!could && this.canStart(now)) for (const x of this.connectedHumans()) x.next = false;
         this.setPause(now);
         this.dirty = true;
         this.sendRoom(now);
@@ -2181,7 +2185,7 @@ export class RoomEngine {
     if (!this.canStart(now)) {
       s.pauseEnds = null;
       s.deadline = null;
-      for (const p of this.players) p.next = false;
+      this.forgetReady(now);
     } else {
       if (s.pauseEnds == null) s.endedAt = now;
       s.pauseEnds = Math.max(s.pauseEnds ?? 0, s.endedAt! + pauseMs(this.rules.pause, others.length + 1));
@@ -2191,6 +2195,12 @@ export class RoomEngine {
     }
     s.results.autoNextAt = s.deadline;
     if (s.deadline !== before) this.dirty = true;
+  }
+
+  /** Who had pressed Next did so for a round that cannot be any more. While somebody may still come back to it, it can. */
+  private forgetReady(now: number): void {
+    if (this.canStart(now) || this.humans().some((p) => p.graceUntil !== null)) return;
+    for (const p of this.players) p.next = false;
   }
 
   /** Whether a round could start with those who are here. */
@@ -2415,6 +2425,7 @@ export class RoomEngine {
       }
     } else {
       this.removePlayer(p);
+      this.forgetReady(at);
       this.notice("left", { name: p.name });
     }
     if (wasHost) {

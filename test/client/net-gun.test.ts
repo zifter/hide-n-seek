@@ -309,6 +309,34 @@ describe("in a session", () => {
     expect(document.querySelector<HTMLElement>(".hud-aim")!.dataset.aim).toBe("hoop");
   });
 
+  it("another cat has the gun in its paw on the first frame after the shot, and is heard", () => {
+    let n = 0;
+    const e = new RoomEngine(RoomEngine.create("ABCD", "ticket", T0, FLAT, { role: "mouse", bots: 1, difficulty: "easy" }).state, FLAT, { botsEnabled: true, random: () => `tok${++n}`, economy: true, netGun: true });
+    const me = join(e, "c1", "Me", 1, T0, { ticket: "ticket" })!;
+    vi.useFakeTimers({ toFake: ["performance", "Date"], now: T0 });
+    try {
+      h = startSession();
+      const start = T0 + ROUND.hidingMs;
+      e.advance(start);
+      const cat = e.seeker()!;
+      const pos: Vec3 = [cat.pos[0], cat.pos[1], cat.pos[2] - 1];
+      e.out.push({ to: ["c1"], msg: { t: "correct", pos, yaw: 0 } }, { to: ["c1"], msg: { t: "snap", now: start, states: e.statesFor(e.player(me)!) } });
+      vi.setSystemTime(start);
+      h.deliver(e, "c1");
+      h.frame();
+      const paw = vi.spyOn(h.session["ctx"].world.netGun, "paw");
+      cat.items = [{ item: "netgun", paid: 6 }];
+      e.use(cat, "netgun", 0, 0, start);
+      h.deliver(e, "c1");
+      vi.advanceTimersByTime(10);
+      h.frame();
+      expect(paw.mock.lastCall![0]).toBe(h.session["remotes"].get(cat.id)!.avatar);
+      expect(h.cues).toContain("netShot");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("a mouse under a net stands still and is told so", () => {
     let n = 0;
     const e = new RoomEngine(RoomEngine.create("ABCD", "ticket", T0, FLAT, { role: "mouse", bots: 1, difficulty: "easy" }).state, FLAT, { botsEnabled: true, random: () => `tok${++n}`, economy: true, netGun: true });

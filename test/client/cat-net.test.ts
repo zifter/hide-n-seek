@@ -94,6 +94,45 @@ describe("the net of another cat", () => {
   });
 });
 
+describe("what is over leaves nothing in the scene", () => {
+  const LISTS = ["meshes", "transformNodes", "geometries", "materials", "textures", "skeletons", "animationGroups", "morphTargetManagers", "lights"] as const;
+  const kept = () => Object.fromEntries(LISTS.map((k) => [k, scene[k].length]));
+  /** The same as after the first time, however often it comes and goes. */
+  const cycles = async (once: () => Promise<void>) => {
+    await once();
+    const after = kept();
+    for (let i = 0; i < 8; i++) await once();
+    expect(kept()).toEqual(after);
+  };
+
+  it("the cat's own net", async () => {
+    await cycles(async () => {
+      const net = createFirstPersonNet(scene, camera);
+      net.setLantern(true);
+      await Promise.resolve();
+      expect(scene.meshes.some((m) => m.name === "fp-net-paw")).toBe(true);
+      net.dispose();
+    });
+    expect(scene.morphTargetManagers).toHaveLength(0);
+  });
+
+  for (const kind of ["cat", "mouse"] as const)
+    it(`a ${kind}`, async () => {
+      if (kind === "mouse") await loadCharacter(scene, "mouse", new Uint8Array(readFileSync("public/assets/character/mouse.glb")));
+      await cycles(async () => {
+        const a = createAvatar(scene, kind, 0xffffff, null, "x");
+        a.setLantern(true);
+        await Promise.resolve();
+        a.setPose([0, 0, 0], 0, 1.6, false);
+        a.swing();
+        a.caught();
+        scene.render();
+        a.setGhost(true);
+        a.dispose();
+      });
+    });
+});
+
 describe("the net in the cat's own view", () => {
   /** The points of the rim, as they are drawn: the part of the net that is farthest out. */
   const drawn = (mesh: Mesh): Vector3[] => {

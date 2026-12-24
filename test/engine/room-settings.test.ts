@@ -157,13 +157,43 @@ describe("the pause after a round", () => {
     next(0, 1);
     e.disconnect("c1", at(2));
     expect([e.state.phase, wait(), e.state.results!.autoNextAt]).toEqual(["results", null, null]);
-    // What was pressed before is not kept for a round that could not be.
-    expect(e.view().players.some((p) => p.next)).toBe(false);
+    // What was pressed before is kept while the friend may still come back, though nothing more can be pressed.
+    expect(e.view().players.map((p) => !!p.next)).toEqual([true, false]);
     drain(e);
     next(0, 20);
     expect(sent(e, "c0")).toEqual([{ t: "error", code: "not_allowed" }]);
     join(e, "c5", "Eve", 5, at(21));
     expect([e.state.phase, wait()]).toEqual(["results", 36]);
+  });
+
+  it("of two friends without bots keeps what each has pressed over a short drop of either", () => {
+    // The one who pressed drops out, or the other one.
+    for (const gone of [0, 1]) {
+      const { e, ids, next, at } = results(2);
+      const token = e.player(ids[gone]!)!.token;
+      next(0, 1);
+      e.disconnect(`c${gone}`, at(2));
+      e.advance(at(2) + ROOM.graceMs - 1000);
+      join(e, "again", names[gone]!, gone, at(2) + ROOM.graceMs - 500, { token });
+      expect([e.state.phase, e.view().players.map((p) => !!p.next)], `gone ${gone}`).toEqual(["results", [true, false]]);
+      next(1, 32);
+      expect([e.state.phase, e.state.round], `gone ${gone}`).toEqual(["hiding", 2]);
+    }
+  });
+
+  it("forgets it once the friend cannot come back, and when bots come instead", () => {
+    const { e, next, at } = results(2);
+    next(0, 1);
+    e.disconnect("c1", at(2));
+    e.advance(at(2) + ROOM.graceMs);
+    expect(e.view().players.map((p) => !!p.next)).toEqual([false]);
+    const r = results(2);
+    r.next(0, 1);
+    r.e.disconnect("c1", r.at(2));
+    r.e.message(r.host, { t: "settings", bots: 1 }, r.at(5));
+    expect([r.e.state.phase, !!r.e.player(r.host)!.next]).toEqual(["results", false]);
+    r.next(0, 6);
+    expect(r.e.state.phase).toBe("hiding");
   });
 
   it("starts with the first bot, and ends with the last", () => {
