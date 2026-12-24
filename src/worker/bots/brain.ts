@@ -31,7 +31,7 @@ export function rng(seed: number): () => number {
 const levelOf = (p: Percept): BotLevel => p.level ?? BOT_LEVEL[p.difficulty];
 
 /** How fast the cat can go now: not every cat makes the most of the finale. */
-const pace = (p: Percept): number => MOVE.catSpeed * (p.finale ? 1 + (FINALE.catSpeed - 1) * BOT_FINALE[p.difficulty].hurry : 1);
+const pace = (p: Percept): number => MOVE.catSpeed * (p.finale ? 1 + (FINALE.catSpeed - 1) * BOT_FINALE[p.difficulty].hurry : 1) * (p.speed ?? 1);
 
 const STILL: Omit<Intent, "yaw"> = { vx: 0, vz: 0, jump: false, swing: false };
 

@@ -1,12 +1,13 @@
 // Bots in the mode Infection (OpenSpec infection-mode, spec bot-players): bot cats share the house, bot mice flee from every cat.
 import { describe, expect, it } from "vitest";
-import { BODY, BOT_PACK, MOVE } from "../../src/shared/constants";
+import { BODY, BOT_PACK, INFECTION, MOVE } from "../../src/shared/constants";
 import type { Vec3 } from "../../src/shared/geom";
 import { standAt } from "../../src/shared/lights";
 import { houseNamed } from "../../src/shared/maps/house";
 import { step, type Body } from "../../src/shared/physics";
 import { apart, MouseBrain, rng, SeekerBrain, type Pack, type SpotClaims } from "../../src/worker/bots/brain";
 import { BotDriver } from "../../src/worker/bots/driver";
+import { levelFor, packLevel } from "../../src/worker/bots/level";
 import type { Observation, Percept } from "../../src/worker/bots/types";
 import { RoomEngine } from "../../src/worker/engine";
 import { join, T0 } from "./helpers";
@@ -280,5 +281,35 @@ describe("whole rounds", () => {
     }
     console.log(`bot cats within 1.5 m of another one: ${(near / all).toFixed(2)} of the time`);
     expect(near / all).toBeLessThan(0.25);
+  });
+});
+
+describe("the balance of several cats", () => {
+  it("with each cat more every cat bot is slower to notice and to swing, less so on easy", () => {
+    const base = levelFor(MAP, 6, "normal");
+    expect(packLevel(base, 1, "normal")).toEqual(base);
+    const [two, four] = [packLevel(base, 2, "normal"), packLevel(base, 4, "normal")];
+    expect(two.reactionMs).toBeGreaterThan(base.reactionMs);
+    expect(four.reactionMs).toBeGreaterThan(two.reactionMs);
+    expect(four.swingDelayMs).toBeGreaterThan(two.swingDelayMs);
+    expect(packLevel(base, 4, "easy").reactionMs).toBeLessThan(four.reactionMs);
+  });
+
+  it("a cat that has turned runs slower than the first one, but not slower than a mouse", () => {
+    expect(INFECTION.newCatSpeed).toBeLessThan(1);
+    expect(MOVE.catSpeed * INFECTION.newCatSpeed).toBeGreaterThan(MOVE.mouseSpeed);
+    const run = (speed?: number) => {
+      const brain = new SeekerBrain(BIG, rng(1));
+      let body = at(BIG.catSpawn.pos);
+      let [yaw, way] = [BIG.catSpawn.yaw, 0];
+      for (let now = 0; now < 5000; now += 50) {
+        const i = brain.think(percept(now, body, yaw, [], speed ? { speed } : {}), body);
+        way = Math.max(way, Math.hypot(i.vx, i.vz));
+        yaw = i.yaw;
+        for (let k = 0; k < 3; k++) body = step(body, { vx: i.vx, vz: i.vz, jump: false }, MOVE.dt, BIG, BODY.cat);
+      }
+      return way;
+    };
+    expect(run(INFECTION.newCatSpeed)).toBeCloseTo(run() * INFECTION.newCatSpeed, 3);
   });
 });
