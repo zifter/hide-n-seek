@@ -7,7 +7,8 @@ import type { ItemEvent, ItemsView } from "../../src/shared/items";
 import type { Light } from "../../src/shared/lights";
 import { lineOfSight } from "../../src/shared/los";
 import { houseNamed } from "../../src/shared/maps/house";
-import { fromBox, fromMouse, netAt, netWay } from "../../src/shared/net-gun";
+import { nearestOn, type Catchable } from "../../src/shared/net-check";
+import { netAt, netWay } from "../../src/shared/net-gun";
 import { EYE } from "../../src/worker/bots/perceive";
 import { RoomEngine, type Player } from "../../src/worker/engine";
 import { heldEnd, itemsFor } from "../../src/worker/items";
@@ -245,8 +246,8 @@ describe("a hit is where and when the net and the mouse meet", () => {
   it("right at the muzzle too, however long a tick is", () => {
     for (const tick of [1, 50, 100]) {
       const s = seeking();
-      // In a jump, just below the line of the shot and a little beside it.
-      s.mouse.pos = [ahead(0.3, 0.3)[0], AT[1] + 0.5, ahead(0.3, 0.3)[2]];
+      // In a jump, just below the line of the shot and a little beside it: the net is still small there.
+      s.mouse.pos = [ahead(0.3, 0.2)[0], AT[1] + 0.5, ahead(0.3, 0.2)[2]];
       s.mouse.air = true;
       s.mouse.groundAt = s.start + 990;
       s.shoot(s.start + 1000, 0.3);
@@ -258,10 +259,11 @@ describe("a hit is where and when the net and the mouse meet", () => {
   it("a mouse is round: the corner of the box around it is not hit", () => {
     const at: Vec3 = [1, 0, 1];
     const corner: Vec3 = [1.16 + 0.24, 0.18, 1.16 + 0.24];
-    expect(fromBox(corner, { min: [0.84, 0, 0.84], max: [1.16, 0.36, 1.16] })).toBeLessThan(NET_GUN.radius);
-    expect(fromMouse(corner, at)).toBeGreaterThan(NET_GUN.radius);
-    expect(fromMouse([1, 0.36 + 0.2, 1], at)).toBeCloseTo(0.2);
-    expect(fromMouse([1, 0.1, 1.05], at)).toBe(0);
+    const far = (p: Vec3, body: Catchable) => Math.hypot(...nearestOn(p, body).map((v, i) => v - p[i]!));
+    expect(far(corner, { min: [0.84, 0, 0.84], max: [1.16, 0.36, 1.16] })).toBeLessThan(NET_GUN.radius);
+    expect(far(corner, at)).toBeGreaterThan(NET_GUN.radius);
+    expect(far([1, 0.36 + 0.2, 1], at)).toBeCloseTo(0.2);
+    expect(far([1, 0.1, 1.05], at)).toBe(0);
   });
 
   it("a net that comes first stops the hands on the cheese, however long a tick is", () => {
@@ -269,11 +271,11 @@ describe("a hit is where and when the net and the mouse meet", () => {
       const s = seeking();
       const piece = s.e.state.cheese[0]!;
       Object.assign(piece, { state: "dropped", pos: [...s.mouse.pos], returnAt: null });
-      s.e.message(s.mouse.id, { t: "take", piece: piece.id }, s.start + 475);
+      s.e.message(s.mouse.id, { t: "take", piece: piece.id }, s.start + 510);
       expect(s.mouse.take).not.toBeNull();
       s.shoot(s.start + 1000);
       play(s, tick, [], 800);
-      expect(s.mouse.netUntil! - NET_GUN.holdMs - s.start - 1000, `${tick}`).toBeLessThan(475);
+      expect(s.mouse.netUntil! - NET_GUN.holdMs - s.start - 1000, `${tick}`).toBeLessThan(510);
       expect([s.mouse.take, piece.carrier ?? null], `${tick}`).toEqual([null, null]);
     }
   });

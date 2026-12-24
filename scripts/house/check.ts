@@ -8,7 +8,7 @@ import { lineOfSight } from "../../src/shared/los";
 import { houseNamed, HOUSE_WAYPOINTS } from "../../src/shared/maps/house";
 import type { BodyTag } from "../../src/shared/maps/types";
 import { findPath, linksFor, pathLength, walkLink } from "../../src/shared/nav";
-import { swingCatches } from "../../src/shared/net-check";
+import { aimAt, swingCatches } from "../../src/shared/net-check";
 import { bodyBlocked } from "../../src/shared/physics";
 
 const size = process.argv[2] ?? "all";
@@ -188,7 +188,7 @@ function netted(p: Vec3, every: number): boolean {
   // The likeliest first: the closest, then the ones half a net away (they see further under things).
   cand.sort((a, b) => Math.abs(a.d - 0.9) - Math.abs(b.d - 0.9));
   const bs = around(p[0], p[2]);
-  return cand.some(({ c }) => swingCatches(c, yawTo(c[0], c[2], p[0], p[2]), p, bs, false));
+  return cand.some(({ c }) => swingCatches(c, aimAt(c, p, bs), p, bs));
 }
 for (const { p } of mice.values()) if (!netted(p, 8) && !netted(p, 1)) dead.push(p);
 const roomAt = (p: Vec3) => map.rooms.find((r) => p.every((v, i) => v >= r.min[i]! - 0.11 && v <= r.max[i]! + 0.11))?.id ?? "?";
@@ -228,7 +228,7 @@ const seen = map.hidingSpots.map((s, i) => {
   return { id: s.id, area: Math.round(n * 10) / 10, far: Math.round(far * 10) / 10, reach, view: view[i] };
 });
 function swingable(p: Vec3): boolean {
-  return cats.some(({ p: c }) => Math.hypot(c[0] - p[0], c[2] - p[2]) <= NET.reach && Math.abs(c[1] - p[1]) < 1.4 && swingCatches(c, yawTo(c[0], c[2], p[0], p[2]), p, around(p[0], p[2]), false));
+  return cats.some(({ p: c }) => Math.hypot(c[0] - p[0], c[2] - p[2]) <= NET.reach && Math.abs(c[1] - p[1]) < 1.4 && swingCatches(c, aimAt(c, p, around(p[0], p[2])), p, around(p[0], p[2])));
 }
 for (const s of seen) say(`  ${s.id}: seen from ${s.area} m2, up to ${s.far} m${s.reach ? "" : "  ! NOT REACHABLE BY THE NET"}`);
 const j = process.argv.indexOf("--json");

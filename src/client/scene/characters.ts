@@ -3,6 +3,7 @@
 // instance with its own skeleton, animations and a clone of the `player` material tinted with the
 // player's colour. See assets/README.md, "Runtime integration".
 import { AnimationGroup } from "@babylonjs/core/Animations/animationGroup";
+import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { AssetContainer, InstantiatedEntries } from "@babylonjs/core/assetContainer";
 import type { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
@@ -64,6 +65,33 @@ void NET;
 
 /** Bone and node names of the legs: they keep walking while the cat swings (upper-body action). */
 const LOWER_BODY = /^(pose|leg-?1|shin-?1|foot-?1|toes-?1|tail[23]?|tip)$/;
+
+/**
+ * The catch is made for a cat that stands upright, and its hoop comes down flat on the floor. Legs that run lean the body
+ * and let it sink, which would drive the net into the floor. This takes the lean out of the upper body by `k` (0..1) and
+ * shares what is left of the way down between the waist, the elbow and the wrist, so that no joint opens. Call it after the
+ * animations of a frame: they set all of this again in the next.
+ */
+export function levelSwing(node: (name: string) => TransformNode, waist: Vector3, k: number): void {
+  const [pose, torso] = [node("pose"), node("torso")];
+  const lean = pose.rotationQuaternion!;
+  torso.position.copyFrom(waist);
+  Quaternion.SlerpToRef(torso.rotationQuaternion!, lean.conjugate().multiply(torso.rotationQuaternion!), k, torso.rotationQuaternion!);
+  const share = waist.subtract(waist.applyRotationQuaternion(lean)).subtract(pose.position).scale(k / 3);
+  for (const joint of [torso, node("forearm1"), node("hand1")]) {
+    let turn = Quaternion.Identity();
+    for (let n = joint.parent as TransformNode; ; n = n.parent as TransformNode) {
+      turn = n.rotationQuaternion!.multiply(turn);
+      if (n === pose) break;
+    }
+    joint.position.addInPlace(share.applyRotationQuaternion(turn.conjugate()));
+  }
+}
+/** Level from the end of the wind-up until the net is off the floor again, s. */
+const levelAt = (t: number): number => {
+  const k = Math.max(0, Math.min(1, t / 0.15, (CATCH_CLIP_MS / 1000 - t) / 0.2));
+  return k * k * (3 - 2 * k);
+};
 
 /** One clip goes over into the next in about seven frames. The changes into an object and back start and end at their own size, at once. */
 const BLEND_PER_FRAME = 0.15;
@@ -247,6 +275,17 @@ export function instantiateCharacter(container: AssetContainer, name: string, co
     for (const [k, c] of channels) if (!live.has(k)) setValue(c.target, c.prop, c.rest);
   };
 
+  const nodes = new Map(entries.rootNodes.flatMap((r) => (r as TransformNode).getChildTransformNodes(false)).map((n) => [n.name, n]));
+  const waist = nodes.get("torso")?.position.clone();
+  let levelled = false;
+  const level = catchUpper && waist && scene.onAfterAnimationsObservable.add(() => {
+    const at = action === "catch" ? catchUpper.animatables[0]?.masterFrame : undefined;
+    if (at !== undefined) levelSwing((n) => nodes.get(n)!, waist, levelAt((at - catchUpper.from) / fps(catchUpper)));
+    // No clip moves the waist itself.
+    else if (levelled) nodes.get("torso")!.position.copyFrom(waist);
+    levelled = at !== undefined;
+  });
+
   return {
     entries,
     meshes,
@@ -275,6 +314,7 @@ export function instantiateCharacter(container: AssetContainer, name: string, co
       return [...playing].map((g) => g.name);
     },
     dispose() {
+      if (level) scene.onAfterAnimationsObservable.remove(level);
       for (const m of switching) near.meshes.delete(m);
       for (const g of [...entries.animationGroups, ...own]) g.dispose();
       for (const sk of entries.skeletons) sk.dispose();

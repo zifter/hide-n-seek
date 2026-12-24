@@ -1,7 +1,7 @@
 // The cat's net in first person (spec player-controls): drawn in its own rendering group with the
 // depth buffer cleared first, so a wall right in front never hides it, and swung by the same action
-// that starts a server swing. The hoop is down in front of the cat at the moment the server judges
-// the catch (NET.windUpMs), and stays there a little longer when it caught something.
+// that starts a server swing. The hoop is down in the middle of the view, as far away as it reaches there and as big as it
+// catches, at the moment the server judges the catch by (NET.windUpMs), and stays there a little longer when it caught something.
 import type { Camera } from "@babylonjs/core/Cameras/camera";
 import { Constants } from "@babylonjs/core/Engines/constants";
 import { RawTexture } from "@babylonjs/core/Materials/Textures/rawTexture";
@@ -11,6 +11,8 @@ import { CreateCylinder } from "@babylonjs/core/Meshes/Builders/cylinderBuilder"
 import { CreateRibbon } from "@babylonjs/core/Meshes/Builders/ribbonBuilder";
 import { CreateTorus } from "@babylonjs/core/Meshes/Builders/torusBuilder";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import { MorphTarget } from "@babylonjs/core/Morph/morphTarget";
+import { MorphTargetManager } from "@babylonjs/core/Morph/morphTargetManager";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { AssetContainer } from "@babylonjs/core/assetContainer";
 import type { Scene } from "@babylonjs/core/scene";
@@ -24,6 +26,8 @@ export const VIEW_MODEL_GROUP = 1;
 
 export interface FirstPersonNet {
   swing(): void;
+  /** How far away the hoop comes down, m: before it is down. */
+  aim(distance: number): void;
   /** The last swing caught something: the net stays down and shakes. */
   hit(): void;
   update(dt: number): void;
@@ -35,18 +39,27 @@ export interface FirstPersonNet {
   dispose(): void;
 }
 
-/** Where the paw is and how it is turned at rest: up at the right, the opening half turned away from the view. */
-const REST = { at: [0.36, -0.36, 0.72], turn: [0.24, 0.42, -0.2] } as const;
-/** The same when it is down in front of the cat, the bag over what it caught. */
-const DOWN = { at: [0.17, -0.34, 0.6], turn: [1.5, -0.12, 0.1] } as const;
-/** From the paw to the middle of the hoop, as on the cat (assets/blender/characters.py). */
-const HOOP = { radius: 0.19, height: 0.612 } as const;
+/** Turns of the net at rest: held up at the right, the opening half turned away from the view. */
+const REST = { x: 0.24, y: 0.42, z: -0.2 } as const;
+/** Where the paw is at rest and when the net is down, m in the frame of the camera. */
+const HAND = { rest: [0.36, -0.36, 0.72], down: [0.24, -0.46, 0.55] } as const;
+/** The net at rest is drawn this much smaller: it is there all the time. */
+const SMALL = 0.8;
+/** From the paw to the middle of the hoop, and its width, as on the cat (assets/blender/characters.py). */
+const HOOP = { radius: NET.hoop, height: 0.612 } as const;
+/** The paw stays this far behind the hoop, m, and nearer than the second the hoop does not come. */
+const BEHIND = 0.5;
+const NEAREST = 0.5;
+/** Where the lantern hangs: under the hoop, on the side of the view. */
+const LANTERN = [-0.03, 0.4, -0.03] as const;
 /** The way from the wrist to the elbow, in the frame of the model, where the stick runs along -z. */
 const FOREARM = new Vector3(-0.22, -0.34, 0.92);
 /** So much longer than on the cat: its end is never in the view. */
 const LONG = 3;
+/** What goes out with the hoop when the stick stretches; the wood between follows by its weights. */
+const FAR_END = /^(hoop|bag)$/;
 /** What of the cat is seen in first person: the net and the paw that holds it. */
-const PAW = /^(grip|bag|hand1|fingers1|forearm1)$/;
+const PAW = /^(grip|hoop|bag|hand1|fingers1|forearm1)$/;
 
 const WIND = NET.windUpMs / 1000;
 const LIFT = WIND * 0.55;
@@ -84,8 +97,14 @@ function cord(scene: Scene): RawTexture {
   return tex;
 }
 
+interface Net {
+  meshes: Mesh[];
+  /** Makes the stick this much longer, m. */
+  stretch(by: number): void;
+}
+
 /** The net until the cat's model is there, or without it: a wooden handle, a red hoop and a bag of cord. The paw is at y = 0. */
-function placeholder(scene: Scene): Mesh[] {
+function placeholder(scene: Scene): Net {
   const wood = matte(scene, "fp-net-wood", new Color3(0.27, 0.12, 0.04), 0.6);
   const red = matte(scene, "fp-net-hoop", new Color3(0.42, 0.03, 0.02), 0.4);
   const cords = matte(scene, "fp-net-cord", new Color3(0.86, 0.8, 0.66), 0.95);
@@ -95,7 +114,6 @@ function placeholder(scene: Scene): Mesh[] {
   cords.backFaceCulling = false;
   const handle = CreateCylinder("fp-net-handle", { height: 0.52, diameterTop: 0.024, diameterBottom: 0.034, tessellation: 12 }, scene);
   handle.material = wood;
-  handle.position.y = 0.16;
   const hoop = CreateTorus("fp-net-hoop", { diameter: HOOP.radius * 2, thickness: 0.026, tessellation: 32 }, scene);
   hoop.material = red;
   hoop.position.y = HOOP.height;
@@ -118,11 +136,18 @@ function placeholder(scene: Scene): Mesh[] {
   const uv: number[] = [];
   for (let i = 0; i <= 8; i++) for (let j = 0; j <= 24; j++) uv.push((j / 24) * 16, (i / 8) * 7);
   bag.setVerticesData("uv", uv);
-  return [handle, hoop, bag];
+  const stretch = (by: number) => {
+    handle.scaling.y = 1 + by / 0.52;
+    handle.position.y = 0.16 + by / 2;
+    hoop.position.y = HOOP.height + by;
+    bag.position.y = by;
+  };
+  stretch(0);
+  return { meshes: [handle, hoop, bag], stretch };
 }
 
 /** The paw with the net out of the cat's own model, as one mesh with the cat's own fur and wood: what other players see is what I hold. */
-export function pawOf(container: AssetContainer, scene: Scene): Mesh | null {
+export function pawOf(container: AssetContainer, scene: Scene): Net | null {
   const from = container.meshes.find((m) => /_LOD0(_primitive\d+)?$/.test(m.name) && /(^|\.)coat$/.test(m.material?.name ?? ""));
   const bones = from?.skeleton?.bones;
   const [position, weight, index] = ["position", "matricesWeights", "matricesIndices"].map((kind) => from?.getVerticesData(kind));
@@ -146,6 +171,8 @@ export function pawOf(container: AssetContainer, scene: Scene): Mesh | null {
   };
   const mine = bones.map((b) => PAW.test(b.name));
   const inPaw = (v: number) => [0, 1, 2, 3].reduce((sum, k) => sum + (mine[index[v * 4 + k]!] ? weight[v * 4 + k]! : 0), 0) > 0.5;
+  const far = bones.map((b) => FAR_END.test(b.name));
+  const farOut = (v: number) => [0, 1, 2, 3].reduce((sum, k) => sum + (far[index[v * 4 + k]!] ? weight[v * 4 + k]! : 0), 0);
   const place = new Map<number, number>();
   const indices: number[] = [];
   for (let i = 0; i < triangles.length; i += 3) {
@@ -157,23 +184,30 @@ export function pawOf(container: AssetContainer, scene: Scene): Mesh | null {
     }
   }
   const mesh = new Mesh("fp-net-paw", scene);
+  const vertices = [...place.keys()];
   for (const [kind, n] of [["position", 3], ["normal", 3], ["tangent", 4], ["uv", 2]] as const) {
     const all = from.getVerticesData(kind);
     if (!all) continue;
     mesh.setVerticesData(
       kind,
-      [...place.keys()].flatMap((v) => {
+      vertices.flatMap((v) => {
         const own = Array.from(all.slice(v * n, v * n + n));
         return kind === "uv" ? own : [...bent(kind, v, Vector3.FromArray(own)).asArray(), ...own.slice(3)];
       }),
     );
   }
   mesh.setIndices(indices);
+  // The same with the stick a metre longer: the drawing goes as far between the two as the stick is long.
+  const long = new MorphTarget("longer", 0, scene);
+  const at0 = mesh.getVerticesData("position")!;
+  long.setPositions(Float32Array.from(at0, (x, i) => (i % 3 === 2 ? x - farOut(vertices[(i - 2) / 3]!) : x)));
+  mesh.morphTargetManager = new MorphTargetManager(scene);
+  mesh.morphTargetManager.addTarget(long);
   mesh.material = from.material;
   // The file is right-handed, and there the stick runs forwards, with the bag up.
   mesh.scaling.z = -1;
   mesh.rotation.x = -Math.PI / 2;
-  return mesh;
+  return { meshes: [mesh], stretch: (by) => void (long.influence = by) };
 }
 
 export function createFirstPersonNet(scene: Scene, camera: Camera): FirstPersonNet {
@@ -182,7 +216,12 @@ export function createFirstPersonNet(scene: Scene, camera: Camera): FirstPersonN
   net.parent = camera;
   const grip = new TransformNode("fp-net-grip", scene);
   grip.parent = net;
-  net.scaling.setAll(0.8);
+  net.rotationQuaternion = Quaternion.Identity();
+  const rest = Quaternion.RotationYawPitchRoll(REST.y, REST.x, REST.z);
+  const down = Quaternion.Identity();
+  const hand = Vector3.FromArray(HAND.down);
+  /** How much longer the stick is when the hoop is down, m. */
+  let longer = 0;
   let disposed = false;
   const take = (meshes: readonly Mesh[]) => {
     for (const m of meshes) {
@@ -194,21 +233,38 @@ export function createFirstPersonNet(scene: Scene, camera: Camera): FirstPersonN
     }
   };
   const first = placeholder(scene);
-  take(first);
+  let drawn = first;
+  take(first.meshes);
   void loadCharacter(scene, "cat").then((container) => {
     const paw = container && !disposed && pawOf(container, scene);
     if (!paw) return;
-    take([paw]);
-    for (const m of first) m.dispose(false, true);
+    drawn = paw;
+    take(paw.meshes);
+    for (const m of first.meshes) m.dispose(false, true);
+    if (t < 0) place(0);
   });
   let t = -1;
   let hold = HOLD;
   let lantern: Mesh | null = null;
+  const aim = (distance: number) => {
+    const far = Math.max(NEAREST, distance);
+    hand.z = Math.min(HAND.down[2], far - BEHIND);
+    const way = new Vector3(0, 0, far).subtract(hand);
+    longer = way.length() - HOOP.height;
+    const y = way.normalize();
+    // The opening faces the floor, as far as the stick lets it.
+    const z = Vector3.Down().subtract(y.scale(-y.y)).normalize();
+    Quaternion.FromRotationMatrixToRef(Matrix.FromXYZAxesToRef(Vector3.Cross(y, z), y, z, new Matrix()), down);
+  };
+  aim(NET.reach);
   const place = (k: number, shake = 0) => {
-    const at = (i: 0 | 1 | 2) => REST.at[i] + (DOWN.at[i] - REST.at[i]) * k;
-    const turn = (i: 0 | 1 | 2) => REST.turn[i] + (DOWN.turn[i] - REST.turn[i]) * k;
-    net.position.set(at(0), at(1), at(2));
-    net.rotation.set(turn(0) + shake, turn(1), turn(2) - shake);
+    const on = Math.max(0, k);
+    net.position.set(...(hand.asArray().map((v, i) => HAND.rest[i]! + (v - HAND.rest[i]!) * k) as [number, number, number]));
+    net.scaling.setAll(SMALL + (1 - SMALL) * on);
+    grip.rotation.x = shake;
+    drawn.stretch(longer * on);
+    if (lantern) lantern.position.y = LANTERN[1] + longer * on;
+    Quaternion.SlerpToRef(rest, down, k, net.rotationQuaternion!);
   };
   /** However the net turns, the lantern hangs down. */
   const plumb = () => {
@@ -226,13 +282,15 @@ export function createFirstPersonNet(scene: Scene, camera: Camera): FirstPersonN
       t = 0;
       hold = HOLD;
     },
+    aim(distance) {
+      if (t < WIND) aim(distance);
+    },
     hit() {
       if (t < 0) t = WIND;
       hold = Math.max(t - WIND, 0) + HIT_HOLD;
     },
     update(dt) {
-      plumb();
-      if (t < 0) return;
+      if (t < 0) return plumb();
       t += dt;
       const caught = hold > HOLD && t > WIND && t < WIND + hold;
       place(swingPose(t, hold), caught ? Math.sin(t * 60) * 0.05 : 0);
@@ -240,6 +298,7 @@ export function createFirstPersonNet(scene: Scene, camera: Camera): FirstPersonN
         t = -1;
         place(0);
       }
+      plumb();
     },
     setVisible(on) {
       net.setEnabled(on);
@@ -248,8 +307,7 @@ export function createFirstPersonNet(scene: Scene, camera: Camera): FirstPersonN
       if (on && !lantern) {
         lantern = lanternMesh(scene);
         lantern.parent = grip;
-        // Under the hoop, on the side of the view.
-        lantern.position.set(-0.03, 0.4, -0.03);
+        lantern.position.set(...LANTERN);
         lantern.rotationQuaternion = new Quaternion();
         lantern.scaling.setAll(1.15);
         lantern.renderingGroupId = VIEW_MODEL_GROUP;
@@ -259,7 +317,7 @@ export function createFirstPersonNet(scene: Scene, camera: Camera): FirstPersonN
     dispose() {
       disposed = true;
       // The paw wears the fur of all cats: only what is the net's own goes.
-      for (const m of first) if (!m.isDisposed()) m.dispose(false, true);
+      for (const m of first.meshes) if (!m.isDisposed()) m.dispose(false, true);
       lantern?.dispose(false, true);
       net.dispose();
     },

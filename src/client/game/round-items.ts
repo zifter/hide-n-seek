@@ -3,9 +3,7 @@
 import type { Box, Vec3 } from "../../shared/geom";
 import { ECONOMY, NET_GUN } from "../../shared/constants";
 import { crossesTrap, USABLE, type ItemEvent, type ItemsView, type Popper, type Trap, type UsableItem } from "../../shared/items";
-import { lineOfSight } from "../../shared/los";
-import { mouseSamples } from "../../shared/net-check";
-import { fromMouse, NET_LIES_MS, netAt, type FlyingNet } from "../../shared/net-gun";
+import { netCatches, NET_LIES_MS, type FlyingNet } from "../../shared/net-gun";
 
 /** How long a trap that has snapped stays to be seen, ms. */
 export const SNAPPED_MS = ECONOMY.trapHoldMs;
@@ -139,8 +137,7 @@ export class RoundItems {
     if (from && Math.hypot(pos[0] - from[0], pos[2] - from[2]) < 0.5 && this.view.traps.some((t) => crossesTrap(from, pos, t.pos) && !crossesTrap(from, from, t.pos))) this.guess = now;
     for (const n of walls ? this.nets.values() : []) {
       if (n.id === this.inNet?.id || now < n.at || now > n.endAt) continue;
-      const at = netAt(n, now);
-      if (fromMouse(at, pos) > NET_GUN.radius - SURE || !mouseSamples(pos, at).some((s) => lineOfSight(at, s, walls!))) continue;
+      if (!netCatches(n, now, pos, walls!, SURE)) continue;
       this.inNet = { id: n.id, at: now };
     }
     return now - this.guess < GUESS_MS || this.netGuessed(now) !== null;

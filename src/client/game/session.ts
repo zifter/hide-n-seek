@@ -4,7 +4,7 @@
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Matrix, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { BODY, BOTS, CAGE, CHEESE, ECONOMY, MOVE, NET, NET_GUN, PALETTE } from "../../shared/constants";
-import { disguisedCollision, nearestSource, turnToward, type PropBody } from "../../shared/disguise";
+import { disguisedCollision, nearestSource, propBox, turnToward, type PropBody } from "../../shared/disguise";
 import type { Collision, Vec3 } from "../../shared/geom";
 import type { HidingStory } from "../../shared/hiding";
 import type { Light, LightsEvent, LightsView } from "../../shared/lights";
@@ -21,7 +21,7 @@ import { netWay, type FlyingNet } from "../../shared/net-gun";
 import { pranksOn } from "../../shared/pranks-switch";
 import type { PrankedObject } from "../../shared/pranks";
 import type { BuyError, Purse } from "../../shared/economy";
-import type { CheeseEvent, ClientMsg, JoinError, MaskError, MaskState, PlayerView, Role, RoomView, ServerMsg } from "../../shared/protocol";
+import type { CheeseEvent, ClientMsg, JoinError, MaskError, MaskState, PlayerView, Role, RoomView, ServerMsg, SwingAim } from "../../shared/protocol";
 import { emptyInput, LOCK_KEPT_MS, type InputSource, type MouseLook } from "../input/input";
 import type { TouchInput } from "../input/touch";
 import { ServerClock } from "../net/clock";
@@ -64,6 +64,7 @@ import { CheeseHands } from "./cheese";
 import { EchoSide } from "./echo";
 import { turnedUntil } from "../../shared/infection";
 import { HolesAhead, type HoleAhead } from "./holes";
+import { landing } from "./hoop";
 import { INTERP_DELAY_MS, swingDue, Track } from "./interp";
 import { LampHands } from "./lamps";
 import { PrankHands } from "./pranks";
@@ -203,6 +204,8 @@ export class GameSession {
   private readonly items = new RoundItems();
   private readonly marks: Marks;
   private fpNet: FirstPersonNet | null = null;
+  /** When the hoop of my swing is down, server ms; null when none is on its way. */
+  private swingDown: number | null = null;
   private remotes = new Map<string, Remote>();
   private readonly sounds: RoundSounds;
   private readonly tone: RoomTone;
@@ -1222,6 +1225,7 @@ export class GameSession {
     this.ctx.world.netGun.clear();
     this.poseKnown = false;
     this.pendingPose = null;
+    this.swingDown = null;
     this.lastRole = "none";
     this.shots.clear();
     if (this.moment) this.ctx.stage.scene.animationsEnabled = true;
@@ -1382,11 +1386,13 @@ export class GameSession {
         });
       // E is also the net: at a cord it pulls that.
       if (input.action && !pulled && role === "seeker" && room.phase === "seeking" && now >= this.nextSwingAt) {
-        this.send({ t: "swing", yaw: local.yaw });
+        this.send({ t: "swing", yaw: local.yaw, pitch: -local.pitch });
+        this.swingDown = now + NET.windUpMs;
         this.fpNet?.swing();
         this.ctx.cue("swing", { gain: 1 });
         this.nextSwingAt = now + NET.missCooldownMs;
       }
+      if (this.swingDown !== null) this.hoop(local, now);
       this.fpNet?.update(dt);
       const p = local.drawPos();
       this.myAvatar?.setCarrying(this.hands.carrying(this.me));
@@ -1748,10 +1754,11 @@ export class GameSession {
     else view.paw(null, 0, false);
   }
 
-  /** What the gun in my hand is aimed at: null without one. */
+  /** What the net in my hand is aimed at: null without one. */
   private aim(now: number): AimHud | null {
     const local = this.local;
-    if (!local || this.myRole() !== "seeker" || this.room?.phase !== "seeking" || this.items.selected !== "netgun") return null;
+    if (!local || this.myRole() !== "seeker" || this.room?.phase !== "seeking") return null;
+    if (this.items.selected !== "netgun") return "hoop";
     if (this.items.loading(now)) return "loading";
     const [x, y, z] = local.body.pos;
     const { ms } = netWay(this.arena, [x, y + CAT_EYE, z], local.yaw, -local.pitch);
@@ -1843,8 +1850,27 @@ export class GameSession {
     this.shots.add({ t: performance.now(), now, me: { pos: local.drawPos(), yaw: local.yaw, speed: local.speed, air: !local.body.onGround, look: this.myDisguise?.look ?? null }, others, cheese });
   }
 
+  /** My hoop is on its way to where I look; when it is down, the room hears where that was. */
+  private hoop(local: LocalPlayer, now: number): void {
+    if (this.myRole() !== "seeker" || this.room?.phase !== "seeking") return void (this.swingDown = null);
+    const seen = now - INTERP_DELAY_MS;
+    const mice = [...this.remotes.values()].flatMap((r) => {
+      const pose = r.kind === "mouse" && !r.track.stale(now) ? r.track.at(seen) : null;
+      return pose ? [(pose.prop && propBox(this.arena, { slot: pose.prop.slot, pos: pose.pos, turn: pose.prop.turn })) ?? pose.pos] : [];
+    });
+    const { far, meets, ground } = landing(this.arena, local.body.pos, local.yaw, -local.pitch, mice);
+    this.fpNet?.aim(far);
+    if (now < this.swingDown!) return;
+    this.swingDown = null;
+    this.forceUpload = true;
+    this.upload(local, now, { pitch: -local.pitch, seen });
+    if (meets || !ground) return;
+    this.effects.dust(ground);
+    this.sounds.at("land", ground, 0.7);
+  }
+
   /** Sends my movement state when it changed, at most 10 times a second (spec realtime-sync). */
-  private upload(local: LocalPlayer, now: number): void {
+  private upload(local: LocalPlayer, now: number, aim?: SwingAim): void {
     const role = this.myRole();
     if (role !== "seeker" && role !== "hider" && role !== "caged" && role !== "ghost") return;
     const pos = local.body.pos;
@@ -1854,7 +1880,7 @@ export class GameSession {
     if (!this.forceUpload && (!moved || now - last.at < MOVE.uploadIntervalMs)) return;
     this.forceUpload = false;
     this.lastSent = { at: now, pos: [pos[0], pos[1], pos[2]], yaw: local.yaw, turn: turn ?? 0 };
-    this.send({ t: "move", pos: [pos[0], pos[1], pos[2]], yaw: local.yaw, air: !local.body.onGround, ...(turn === null ? {} : { turn }) });
+    this.send({ t: "move", pos: [pos[0], pos[1], pos[2]], yaw: local.yaw, air: !local.body.onGround, ...(turn === null ? {} : { turn }), ...(aim ? { aim } : {}) });
   }
 }
 

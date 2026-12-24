@@ -10,7 +10,7 @@ import type { Scene } from "@babylonjs/core/scene";
 import { NET_GUN } from "../../shared/constants";
 import type { Vec3 } from "../../shared/geom";
 import type { MapDef } from "../../shared/maps/types";
-import { NET_LIES_MS, netAt, type FlyingNet } from "../../shared/net-gun";
+import { NET_LIES_MS, netAt, netOpen, type FlyingNet } from "../../shared/net-gun";
 import { supportBelow } from "../../shared/physics";
 import type { Manifest } from "./assets";
 import type { Avatar } from "./avatar";
@@ -27,8 +27,6 @@ export const GUN_NET = "house/gun-net";
 /** Stands over a mouse, origin on the floor. Node: net. */
 export const NET_COVER = "house/net-cover";
 
-/** A net opens in this time after the shot, ms. */
-const OPEN_MS = 160;
 const FALL = 9;
 /** The gun before my eyes, in the frame of the camera, m and rad. */
 const HAND = { at: [0.26, -0.27, 0.62], turn: [-0.06, -0.1, 0] } as const;
@@ -56,10 +54,10 @@ export function netPose(n: FlyingNet, floor: number, now: number, calm = false):
   const over = now - n.endAt;
   if (over >= NET_LIES_MS) return null;
   const pos = netAt(n, now);
-  const open = calm ? 1 : 0.3 + 0.7 * Math.min(1, Math.max(0, t) / OPEN_MS);
+  const open = calm ? 1 : netOpen(t);
   if (over <= 0) {
     // Out of the muzzle beside the eye, and onto its true line.
-    const aside = Math.max(0, 1 - t / 250);
+    const aside = Math.max(0, 1 - t / NET_GUN.openMs);
     const len = Math.hypot(n.to[0] - n.from[0], n.to[2] - n.from[2]) || 1;
     const [fx, fz] = [(n.to[0] - n.from[0]) / len, (n.to[2] - n.from[2]) / len];
     return { pos: [pos[0] + fz * MUZZLE[0] * aside, pos[1] + MUZZLE[1] * aside, pos[2] - fx * MUZZLE[0] * aside], size: open, spin: calm ? 0 : t * 0.006, down: 0 };

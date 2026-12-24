@@ -3,7 +3,7 @@
 ### Requirement: Net gun
 The shop SHALL sell the seeker a net gun: 6 coins, 1 per round, 2 shots, at least 1 second apart. A shot sends a net straight where
 the seeker looks, at 10 m/s, up to 8 m or to the first solid thing in its way. Every player SHALL see it fly. The first
-hider in play whose body, or whose object's body, comes within 0.35 m of the middle of the net with nothing solid between them
+hider in play whose body, or whose object's body, the net touches in the size it is drawn, up to 0.35 m in radius,
 SHALL be held in place for 3 seconds, and a disguise ends. The hider is not caught by it.
 
 #### Scenario: Hit
@@ -14,6 +14,10 @@ SHALL be held in place for 3 seconds, and a disguise ends. The hider is not caug
 #### Scenario: Dodged
 - **WHEN** a hider steps 0.8 m aside while the net is on its way
 - **THEN** the net flies past it
+
+#### Scenario: Right out of the gun
+- **WHEN** a net has flown for less than 160 ms
+- **THEN** it is still opening, from 0.1 m in radius on, and catches no more than it shows
 
 #### Scenario: Behind a wall
 - **WHEN** a hider is behind a wall or furniture, seen from the net

@@ -1,13 +1,8 @@
-// The net's swept volume and the line-of-sight rule (spec seeker-tagging), shared by the room server
-// and the bots.
+// What the nets of the cat catch (spec seeker-tagging): the hand net and the net of the net gun by one rule, on the server,
+// for the bots and for where the client draws the hoop.
 import { BODY, NET } from "./constants";
 import type { Box, Vec3 } from "./geom";
 import { lineOfSight } from "./los";
-
-/** Net origin: on the cat's body axis at chest height, never in front of the body. */
-export function netOrigin(feet: Vec3): Vec3 {
-  return [feet[0], feet[1] + BODY.cat.height * NET.chestFraction, feet[2]];
-}
 
 /** Five sample points of a mouse's body: head, centre, left, right (seen from `from`) and feet. */
 export function mouseSamples(feet: Vec3, from: Vec3): Vec3[] {
@@ -39,42 +34,80 @@ export function boxSamples(b: Box): Vec3[] {
   return out;
 }
 
-/**
- * Whether a point is inside the swept volume of a swing from `cat` facing `yaw`, with tolerances.
- * `slack` widens it by the size of the body around the sample points.
- */
-export function inSweep(cat: Vec3, yaw: number, p: Vec3, tolerant: boolean, slack: number = BODY.mouse.radius): boolean {
-  const reach = NET.reach + (tolerant ? NET.reachTolerance : 0) + slack;
-  const half = ((NET.halfAngleDeg + (tolerant ? NET.angleToleranceDeg : 0)) * Math.PI) / 180;
-  const dx = p[0] - cat[0];
-  const dz = p[2] - cat[2];
-  const dy = p[1] - cat[1];
-  if (dy < NET.heightMin || dy > NET.heightMax) return false;
-  const dist = Math.hypot(dx, dz);
-  if (dist > reach) return false;
-  if (dist < BODY.cat.radius + slack) return true;
-  const fx = Math.sin(yaw);
-  const fz = Math.cos(yaw);
-  const cos = (dx * fx + dz * fz) / dist;
-  // A body point this close to the cone's edge still counts.
-  const widen = Math.asin(Math.min(1, slack / dist));
-  return Math.acos(Math.max(-1, Math.min(1, cos))) <= half + widen;
+/** What a net can catch: a mouse by its feet, or the box of the object it is disguised as. */
+export type Catchable = Vec3 | Box;
+const isBox = (b: Catchable): b is Box => !Array.isArray(b);
+
+/** The point of a body nearest to `p`; `p` itself inside it. A mouse is a cylinder. */
+export function nearestOn(p: Vec3, body: Catchable): Vec3 {
+  if (isBox(body)) return p.map((v, i) => Math.max(body.min[i]!, Math.min(body.max[i]!, v))) as Vec3;
+  const [dx, dz] = [p[0] - body[0], p[2] - body[2]];
+  const k = Math.min(1, BODY.mouse.radius / (Math.hypot(dx, dz) || 1e-9));
+  return [body[0] + dx * k, Math.max(body[1], Math.min(body[1] + BODY.mouse.height, p[1])), body[2] + dz * k];
 }
 
+/** The way of a net is looked at in steps of this, m. */
+const STEP = 0.02;
+
 /**
- * Whether a swing catches a mouse standing at `mouse`: some sample point of its body is in the
- * swept volume and seen from the net origin past the map boxes.
+ * The one rule for both nets of the cat: a round net of radius `r` goes straight from `a` to `b`, open to the front. It gets
+ * a body when some point of it comes through the net on the way and can be seen from `a`. How far along the way that is, m,
+ * or null.
  */
-export function swingCatches(cat: Vec3, yaw: number, mouse: Vec3, boxes: readonly Box[], tolerant = true): boolean {
-  const origin = netOrigin(cat);
-  for (const s of mouseSamples(mouse, cat)) if (inSweep(cat, yaw, s, tolerant) && lineOfSight(origin, s, boxes)) return true;
-  return false;
+export function netMeets(a: Vec3, b: Vec3, r: number, body: Catchable, boxes: readonly Box[]): number | null {
+  const way = b.map((v, i) => v - a[i]!) as Vec3;
+  const len = Math.hypot(...way);
+  if (len < 1e-9) return null;
+  const dir = way.map((v) => v / len) as Vec3;
+  const through = (q: Vec3): number | null => {
+    const along = q.reduce((sum, v, i) => sum + (v - a[i]!) * dir[i]!, 0);
+    if (along < -1e-6 || along > len + 1e-6) return null;
+    return Math.hypot(...q.map((v, i) => v - a[i]! - dir[i]! * along)) <= r + 1e-6 && lineOfSight(a, q, boxes) ? along : null;
+  };
+  const steps = Math.ceil(len / STEP);
+  for (let i = 0; i <= steps; i++) {
+    const c = a.map((v, k) => v + (way[k]! * i) / steps) as Vec3;
+    const q = nearestOn(c, body);
+    if (Math.hypot(...q.map((v, k) => v - c[k]!)) > r) continue;
+    const along = through(q);
+    if (along !== null) return along;
+  }
+  // The middle may be behind a chair leg while its sides show.
+  for (const q of isBox(body) ? boxSamples(body) : mouseSamples(body, a)) {
+    const along = through(q);
+    if (along !== null) return along;
+  }
+  return null;
 }
 
-/** Whether a swing catches a disguised mouse: the same test on the object's box. */
-export function swingCatchesBox(cat: Vec3, yaw: number, object: Box, boxes: readonly Box[], tolerant = true): boolean {
-  const origin = netOrigin(cat);
-  return boxSamples(object).some((s) => inSweep(cat, yaw, s, tolerant, 0) && lineOfSight(origin, s, boxes));
+/** Where the cat looks when its net comes down. A client that does not tell `pitch` (up is positive) is taken to look at the right height. */
+export interface Aim {
+  yaw: number;
+  pitch?: number;
+}
+
+/** The way of the hoop: from the eye of the cat along its look, as far as the net reaches. */
+export function hoopWay(cat: Vec3, yaw: number, pitch: number): [from: Vec3, to: Vec3] {
+  const from: Vec3 = [cat[0], cat[1] + NET.eye, cat[2]];
+  const cos = Math.cos(pitch);
+  return [from, [from[0] + Math.sin(yaw) * cos * NET.reach, from[1] + Math.sin(pitch) * NET.reach, from[2] + Math.cos(yaw) * cos * NET.reach]];
+}
+
+/** How to look at a body from where the cat stands: at its middle, or among `boxes` at the first part of it that shows. */
+export function aimAt(cat: Vec3, body: Catchable, boxes: readonly Box[] = []): Required<Aim> {
+  const eye: Vec3 = [cat[0], cat[1] + NET.eye, cat[2]];
+  const mid: Vec3 = isBox(body) ? (body.min.map((v, i) => (v + body.max[i]!) / 2) as Vec3) : [body[0], body[1] + BODY.mouse.height / 2, body[2]];
+  // The side turned to the cat, low and at the middle: from under a bed only that much shows.
+  const front = [mid[1], isBox(body) ? body.min[1] : body[1] + 0.03].map((y) => nearestOn([eye[0], y, eye[2]], body));
+  const at = !boxes.length || lineOfSight(eye, mid, boxes) ? mid : ([...front, ...(isBox(body) ? boxSamples(body) : mouseSamples(body, eye))].find((q) => lineOfSight(eye, q, boxes)) ?? mid);
+  const [dx, dz] = [at[0] - eye[0], at[2] - eye[2]];
+  return { yaw: Math.atan2(dx, dz), pitch: Math.atan2(at[1] - eye[1], Math.hypot(dx, dz)) };
+}
+
+/** Whether a swing of the hand net catches this body: the hoop comes down where the cat looks. */
+export function swingCatches(cat: Vec3, aim: Aim, body: Catchable, boxes: readonly Box[]): boolean {
+  const [from, to] = hoopWay(cat, aim.yaw, aim.pitch ?? aimAt(cat, body).pitch);
+  return netMeets(from, to, NET.hoop, body, boxes) !== null;
 }
 
 /** Points for a hider: one per full sixth of seeking survived, plus the bonus for surviving it all. */
