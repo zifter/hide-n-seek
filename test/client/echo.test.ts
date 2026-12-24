@@ -2,6 +2,7 @@
 // The cat's echo on this player's side: the control, the wave, and what is drawn and heard.
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
+import type { InstancedMesh } from "@babylonjs/core/Meshes/instancedMesh";
 import { afterEach, describe, expect, it } from "vitest";
 import { EchoSide } from "../../src/client/game/echo";
 import { heard, RoundSounds } from "../../src/client/game/sounds";
@@ -12,6 +13,7 @@ import { createRoomLamps, WIDTH } from "../../src/client/scene/room-lamps";
 import { t } from "../../src/client/ui/i18n";
 import { echoGauge } from "../../src/client/ui/hud/view";
 import type { CueAt } from "../../src/client/ui/feedback";
+import { echoStrength } from "../../src/shared/echo";
 import { ECHO, ROUND } from "../../src/shared/constants";
 import type { Vec3 } from "../../src/shared/geom";
 import { FLAT } from "../../src/shared/maps/flat";
@@ -41,12 +43,25 @@ describe("the control", () => {
     expect(s.hud(2000)).toEqual({ left: 0, used: false });
   });
 
-  it("shows a find for its second", () => {
+  it("shows a find for its three seconds, and less and less clear", () => {
     const s = new EchoSide(() => undefined);
     s.news({ wave, readyAt: 31_000 });
     s.show({ at: 1300, mice: [], spots: [[3, 0, 0]] });
-    expect(s.shown(1400)).toEqual([{ id: "echo-0", pos: [3, 0, 0] }]);
+    expect(s.shown(1400)).toEqual([{ id: "echo-0", pos: [3, 0, 0], strength: 1 }]);
+    expect(s.shown(1300 + 2500)[0]!.strength).toBeCloseTo(echoStrength(2500));
     expect(s.shown(1300 + ECHO.showMs)).toEqual([]);
+  });
+});
+
+describe("how clear a find is", () => {
+  it("is clear for a second, then fades smoothly to nothing at three", () => {
+    expect([ECHO.clearMs, ECHO.showMs]).toEqual([1000, 3000]);
+    expect([-1, 0, 1000, 3000, 9000].map(echoStrength)).toEqual([0, 1, 1, 0, 0]);
+    const steps = Array.from({ length: 41 }, (_, i) => echoStrength(1000 + i * 50));
+    for (let i = 1; i < steps.length; i++) {
+      expect(steps[i]!).toBeLessThan(steps[i - 1]!);
+      expect(steps[i - 1]! - steps[i]!).toBeLessThan(0.06);
+    }
   });
 });
 
@@ -82,7 +97,7 @@ describe("the picture", () => {
     expect([...data.slice(row, row + 8)]).toEqual([0, 0, 0, 0, 0, 0, 0, 0]);
   });
 
-  it("figures and spots come, and go after their second", () => {
+  it("figures and spots come, stay where they were, fade, and go after three seconds", () => {
     const scene = new Scene(new NullEngine());
     const lights: (WaveLight | null)[] = [];
     const v = createEchoView(scene, (l) => lights.push(l));
@@ -92,17 +107,22 @@ describe("the picture", () => {
     v.frame(1600, false);
     expect(drawn().map((m) => [m.position.x, m.scaling.x])).toEqual([[3, 1], [5, 1]]);
     expect(lights.at(-1)).not.toBeNull();
+    const clear = () => drawn().map((m) => (m as InstancedMesh).instancedBuffers["color"].a as number);
+    expect(clear()).toEqual([1, 1]);
+    v.frame(1300 + 2500, false);
+    expect(drawn().map((m) => m.position.x)).toEqual([3, 5]);
+    for (const a of clear()) expect(a).toBeCloseTo(echoStrength(2500));
     v.frame(1300 + ECHO.showMs, false);
     expect(drawn()).toEqual([]);
-    v.frame(4000, false);
+    v.frame(4400, false);
     expect(lights.at(-1)).toBeNull();
     const n = lights.length;
-    v.frame(4100, false);
+    v.frame(4500, false);
     expect(lights).toHaveLength(n);
     v.show({ at: 5000, mice: [], spots: [[5, 0, 1]] });
     v.clear();
     expect(drawn()).toEqual([]);
-    expect([shownSize(0), shownSize(500), shownSize(ECHO.showMs)]).toEqual([0, 1, 0]);
+    expect([shownSize(0), shownSize(500), shownSize(ECHO.showMs)]).toEqual([0, 1, 1]);
     v.dispose();
   });
 });
