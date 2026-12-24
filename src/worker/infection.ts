@@ -5,7 +5,7 @@ import { BODY, INFECTION, SCORE } from "../shared/constants";
 import type { Vec3 } from "../shared/geom";
 import { roomAt } from "../shared/lights";
 import type { MapDef } from "../shared/maps/types";
-import { nearestWaypoint, wayOut } from "../shared/nav";
+import { wayOut } from "../shared/nav";
 import { survivalPoints } from "../shared/net-check";
 import { bodyBlocked, nearestFit } from "../shared/physics";
 import type { Outcome } from "../shared/protocol";
@@ -28,10 +28,14 @@ export function catPlace(map: MapDef, pos: Vec3): Vec3 {
   // A mouse close to a wall: the other side of it may be nearer than any place on this one.
   const near = fits ? pos : nearestFit(map, pos, BODY.cat, here);
   if (near && wayOut(map, near, "cat")) return near;
-  // Closed in: to the nearest place where cats walk, in this room if there is one, else on this floor.
-  const others = new Set(map.waypoints.filter((w) => !here(w.pos)).map((w) => w.id));
-  const way = nearestWaypoint(map, pos, "cat", 1.5, others) ?? nearestWaypoint(map, pos, "cat", 1.5) ?? nearestWaypoint(map, pos, "cat", Infinity);
-  return [...way?.pos ?? near ?? map.catSpawn.pos] as Vec3;
+  // Closed in, or high up on furniture: to the nearest place where cats walk, in this room if there is one.
+  const walked = new Set(map.links.filter((l) => l.bodies.includes("cat")).flatMap((l) => [l.a, l.b]));
+  const ways = map.waypoints.filter((w) => walked.has(w.id) && !bodyBlocked(map.boxes, w.pos, BODY.cat)).map((w) => w.pos);
+  const inRoom = ways.filter(here);
+  // Down from a cupboard rather than up through the stairs over its head.
+  const far = (p: Vec3) => Math.hypot(p[0] - pos[0], (p[1] - pos[1]) * (p[1] > pos[1] ? 4 : 1), p[2] - pos[2]);
+  const [way] = (inRoom.length ? inRoom : ways).sort((a, b) => far(a) - far(b));
+  return [...way ?? near ?? map.catSpawn.pos] as Vec3;
 }
 
 /** Everything a round's end or start takes away. */
