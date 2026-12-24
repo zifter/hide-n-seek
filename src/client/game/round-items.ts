@@ -13,6 +13,9 @@ const PAPER_MS = 1500;
 const GUESS_MS = 500;
 /** The server sees my way a little later than I do: a net counts as on me only this much further in, m. */
 const SURE = 0.12;
+/** Between two frames a net is looked at this often, ms. A longer pause than the second is not made up for: my way in it is not known. */
+const LOOK_MS = 10;
+const PAUSE_MS = 200;
 
 export interface DrawnTrap extends Trap {
   /** When it snapped, server ms; null while it is armed. */
@@ -36,6 +39,8 @@ export class RoundItems {
   /** The net I think I am in, and since when, until the server says whom it holds. */
   private inNet: { id: string; at: number } | null = null;
   private last: Vec3 | null = null;
+  /** The time of the last frame, server ms. */
+  private lastAt = -Infinity;
 
   setHave(have: Partial<Record<UsableItem, number>> = {}): void {
     this.have = have;
@@ -129,18 +134,30 @@ export class RoundItems {
   holds(me: string, pos: Vec3, now: number, walls: readonly Box[] | null = []): boolean {
     const from = this.last;
     this.last = [...pos] as Vec3;
+    // The clock may be set back a little between two frames.
+    const since = now >= this.lastAt && now - this.lastAt <= PAUSE_MS ? this.lastAt : now;
+    this.lastAt = now;
     if (this.heldUntil(me, now)) {
       this.guess = -Infinity;
       this.inNet = null;
       return true;
     }
     if (from && Math.hypot(pos[0] - from[0], pos[2] - from[2]) < 0.5 && this.view.traps.some((t) => crossesTrap(from, pos, t.pos) && !crossesTrap(from, from, t.pos))) this.guess = now;
-    for (const n of walls ? this.nets.values() : []) {
-      if (n.id === this.inNet?.id || now < n.at || now > n.endAt) continue;
-      if (!netCatches(n, now, pos, walls!, SURE)) continue;
-      this.inNet = { id: n.id, at: now };
-    }
+    for (const n of walls ? this.nets.values() : []) if (n.id !== this.inNet?.id && this.onMe(n, from ?? pos, since, pos, now, walls!)) this.inNet = { id: n.id, at: now };
     return now - this.guess < GUESS_MS || this.netGuessed(now) !== null;
+  }
+
+  /** Whether a net has come over my mouse on its way from `from` at `since`, the last frame, to `pos` now. */
+  private onMe(n: FlyingNet, from: Vec3, since: number, pos: Vec3, now: number, walls: readonly Box[]): boolean {
+    const [start, end] = [Math.max(n.at, since), Math.min(n.endAt, now)];
+    if (end < start) return false;
+    const steps = Math.ceil((end - start) / LOOK_MS);
+    for (let i = 0; i <= steps; i++) {
+      const at = steps ? start + ((end - start) * i) / steps : end;
+      const k = now > since ? (at - since) / (now - since) : 1;
+      if (netCatches(n, at, pos.map((v, j) => from[j]! + (v - from[j]!) * k) as Vec3, walls, SURE)) return true;
+    }
+    return false;
   }
 
   private netGuessed(now: number): string | null {
@@ -180,5 +197,6 @@ export class RoundItems {
     this.guess = -Infinity;
     this.inNet = null;
     this.last = null;
+    this.lastAt = -Infinity;
   }
 }

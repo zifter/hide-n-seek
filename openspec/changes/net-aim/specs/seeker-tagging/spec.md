@@ -81,10 +81,10 @@ rule, with its own size and way.
 - **THEN** both hiders are caught by that swing
 
 ### Requirement: Server validation of swings
-The server SHALL decide every swing. It SHALL accept a swing only in the seeking phase, from the
-seeker, and outside the cooldown. It SHALL catch only hiders in play (connected or in grace) that the hoop
-passes over where the seeker had them on its screen when the hoop came down, by the server's own record of what it sent, and
-at most 250 ms back. Nothing SHALL be added to the size or the reach of the hoop for latency.
+The server SHALL decide every swing, and accept one only in the seeking phase, from the seeker, outside the cooldown. It
+SHALL catch only hiders in play (connected or in grace) that the hoop passes over where the seeker had them on its screen when
+the hoop came down, by the snapshots it sent, at most 250 ms before it heard of the hoop, and from the seeker's place at that
+moment. Nothing SHALL be added to the hoop for latency.
 
 #### Scenario: Swing resolves after the round ended
 - **WHEN** the seeker starts a swing 0.1 seconds before the seeking deadline and it resolves after the deadline
@@ -102,9 +102,13 @@ at most 250 ms back. Nothing SHALL be added to the size or the reach of the hoop
 - **WHEN** a hider runs across the view, the way to the server and back takes 100 ms, and the hoop comes down on the hider on the seeker's screen
 - **THEN** the hider is caught, although it has got on since
 
+#### Scenario: The press is held up on its way
+- **WHEN** the press of a running seeker arrives 120 ms late and the news of the hoop in time
+- **THEN** the swing resolves one wind-up after the press arrived, by the seeker's place and the hiders on its screen when the hoop came down
+
 #### Scenario: A made-up time
 - **WHEN** a modified client says that it saw the hiders a second ago
-- **THEN** the server takes their places of 250 ms ago
+- **THEN** the server takes their places 250 ms before it heard of the hoop
 
 #### Scenario: Swing from a non-seeker
 - **WHEN** a hider or ghost sends a swing

@@ -71,6 +71,32 @@ describe("what I know of the nets", () => {
     expect(i.holds("m", near, 1900)).toBe(false);
   });
 
+  it("a net that flies past between two slow frames is noticed in the next one", () => {
+    const side: Vec3 = [0.2, 0.4, 3];
+    const first = (frame: number, offset: number, way: (t: number) => Vec3, n = net) => {
+      const i = new RoundItems();
+      i.set(view({ nets: [n] }), undefined, 1000);
+      for (let t = 1000 + offset; t < 1700; t += frame) if (i.holds("m", way(t), t)) return t;
+      return Infinity;
+    };
+    const across = (t: number): Vec3 => [-0.9 + ((t - 1000) / 1000) * 3, 0.4, 3];
+    // The last bit of its way, right before it comes to its end.
+    const short: FlyingNet = { ...net, to: [0, 0.66, 3], endAt: 1300 };
+    for (const [way, n] of [[() => side, net], [across, net], [() => side, short]] as const) {
+      const touch = first(2, 0, way, n);
+      expect(touch).toBeLessThan(1330);
+      for (const frame of [33, 50]) for (let offset = 0; offset < frame; offset += 3) {
+        const seen = first(frame, offset, way, n);
+        expect(seen, `${frame} ms, ${offset}`).toBeGreaterThan(touch - 5);
+        expect(seen, `${frame} ms, ${offset}`).toBeLessThan(touch + frame + 5);
+      }
+    }
+    // After a pause its way is not known: nothing is made up.
+    const i = new RoundItems();
+    i.set(view({ nets: [net] }), undefined, 1000);
+    expect([i.holds("m", side, 1010), i.holds("m", side, 1450)]).toEqual([false, false]);
+  });
+
   it("the net has taken the mouse beside mine: mine runs on at once, unless a trap holds it", () => {
     const start = (traps: ItemsView["traps"]) => {
       const i = new RoundItems();
