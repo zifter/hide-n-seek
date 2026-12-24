@@ -50,17 +50,26 @@ export interface InputSource {
 
 /**
  * Asks for pointer lock on the game view. A refusal (the window has no focus, too soon after Esc, no
- * user gesture, no support) throws nothing; `refused` is told.
+ * user gesture, no support) throws nothing; `refused` is told. True if the browser answers with a
+ * promise: its `pointerlockerror` then says the same a second time, a little later.
  */
-function requestLock(canvas: HTMLCanvasElement, refused: () => void): void {
-  if (typeof canvas.requestPointerLock !== "function") return refused();
+function requestLock(canvas: HTMLCanvasElement, refused: () => void): boolean {
+  if (typeof canvas.requestPointerLock !== "function") return refused(), false;
   try {
     const r = canvas.requestPointerLock() as Promise<void> | undefined;
     r?.catch?.(refused);
+    return !!r;
   } catch {
     // Older browsers throw instead of rejecting.
     refused();
+    return false;
   }
+}
+
+/** A request for the lock: whether its refusal counts as the browser's no, and whether another one may follow by itself. */
+interface Ask {
+  counts: boolean;
+  again: boolean;
 }
 
 /**
@@ -76,6 +85,8 @@ export const LOCK_KEPT_MS = 300;
  * 1.25 s after the player's own Esc, and Resume is often pressed sooner than that.
  */
 export const ASK_AGAIN_MS = 1400;
+/** A request the browser has not answered for this long, ms, no longer holds up the next one. */
+export const ANSWER_MS = 2000;
 /** The keys the game is played with: pressing one is a gesture that may bring the lock. */
 const GAME_KEY = /^(?:Key[WASDQERZC]|Arrow\w+|Space|Shift\w+|(?:Digit|Numpad)[1-5])$/;
 /** A press that moved less than this, px, is a click, not a drag. */
@@ -113,8 +124,11 @@ export class DesktopInput implements InputSource {
   private lockedAt = -Infinity;
   /** The game wants the mouse now: a round is on and nothing lies over it. */
   wanted: () => boolean = () => false;
-  /** The last request: whether its refusal counts as the browser's no, and whether another one may follow by itself. */
-  private asked = { counts: true, again: true };
+  private asked: Ask = { counts: true, again: true };
+  /** The request the browser has not answered yet: another one beside it would upset both. */
+  private pending: { at: number; promised: boolean } | null = null;
+  /** A press or a key that came meanwhile: its turn is after a refusal. */
+  private next: Ask | null = null;
   private refusedAt = -Infinity;
   private againTimer = 0;
   /** The mouse button held on the game view without a lock: moving it turns the view. */
@@ -212,12 +226,18 @@ export class DesktopInput implements InputSource {
     on(window, "pointercancel", (e) => {
       if (e.pointerId === this.drag?.id) this.drag = null;
     });
-    on(document, "pointerlockerror" as keyof WindowEventMap, () => this.onRefused(this.asked));
+    on(document, "pointerlockerror" as keyof WindowEventMap, () => {
+      if (!this.pending?.promised) this.onRefused(this.asked);
+    });
     on(document, "pointerlockchange" as keyof WindowEventMap, () => {
       if (document.pointerLockElement === canvas) {
         this.lockedAt = performance.now();
         this.refused = false;
-      } else if (performance.now() - this.lockedAt < LOCK_KEPT_MS) this.refused = true;
+        this.pending = this.next = null;
+      } else if (performance.now() - this.lockedAt < LOCK_KEPT_MS) {
+        this.refused = true;
+        this.refusedAt = performance.now();
+      }
     });
   }
 
@@ -234,14 +254,25 @@ export class DesktopInput implements InputSource {
     if (this.wanted() && document.pointerLockElement !== this.canvas) this.ask({ counts: false, again: true });
   }
 
-  private ask(how: { counts: boolean; again: boolean }): void {
+  private ask(how: Ask): void {
+    if (this.pending && performance.now() - this.pending.at < ANSWER_MS) {
+      // The game may have asked without a gesture; this one has it. A press says more than a key.
+      if (how.again && !this.next?.counts) this.next = how;
+      return;
+    }
     this.asked = how;
-    requestLock(this.canvas, () => this.onRefused(how));
+    this.next = null;
+    const mine: NonNullable<DesktopInput["pending"]> = { at: performance.now(), promised: false };
+    this.pending = mine;
+    mine.promised = requestLock(this.canvas, () => this.pending === mine && this.onRefused(how));
   }
 
-  private onRefused(how: { counts: boolean; again: boolean }): void {
+  private onRefused(how: Ask): void {
+    const next = this.next;
+    this.pending = this.next = null;
     if (how.counts) this.refused = true;
     this.refusedAt = performance.now();
+    if (next && (next.counts || this.wanted())) return this.ask(next);
     if (!how.again || this.againTimer || !this.wanted()) return;
     this.againTimer = window.setTimeout(() => {
       this.againTimer = 0;

@@ -4,7 +4,7 @@
 // that is played, without a press wherever the browser allows it.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App, type AppDeps } from "../../src/client/app";
-import { ASK_AGAIN_MS, DesktopInput } from "../../src/client/input/input";
+import { ANSWER_MS, ASK_AGAIN_MS, DesktopInput } from "../../src/client/input/input";
 import { ROUND } from "../../src/shared/constants";
 import type { Role, RoomView, ServerMsg } from "../../src/shared/protocol";
 import type { RoomEngine } from "../../src/worker/engine";
@@ -18,6 +18,9 @@ class Browser {
   private byPage = false;
   private escAt = -Infinity;
   asked = 0;
+  /** How long an answer takes, ms; 0: at once, Infinity: it never comes. */
+  delay = 0;
+  private waiting = false;
   constructor(readonly canvas: HTMLCanvasElement) {
     Object.defineProperty(document, "pointerLockElement", { configurable: true, get: () => this.held });
     Object.defineProperty(navigator, "userActivation", { configurable: true, value: { get isActive() { return false; } } });
@@ -25,13 +28,24 @@ class Browser {
     canvas.requestPointerLock = (() => {
       this.asked++;
       const now = performance.now();
+      if (this.waiting) {
+        // A second request beside the first: refused, and a change is reported though nothing was held.
+        document.dispatchEvent(new Event("pointerlockchange"));
+        return Promise.reject(new DOMException("pending", "InvalidStateError"));
+      }
       if (now - this.escAt < 1250 || (!this.byPage && now - this.gestureAt > 5000)) {
         document.dispatchEvent(new Event("pointerlockerror"));
         return Promise.reject(new DOMException("no", "NotAllowedError"));
       }
-      this.held = canvas;
-      document.dispatchEvent(new Event("pointerlockchange"));
-      return Promise.resolve();
+      const grant = () => {
+        this.waiting = false;
+        this.held = canvas;
+        document.dispatchEvent(new Event("pointerlockchange"));
+      };
+      if (!this.delay) return grant(), Promise.resolve();
+      if (this.delay === Infinity) return new Promise(() => {});
+      this.waiting = true;
+      return new Promise<void>((r) => setTimeout(() => (grant(), r()), this.delay));
     }) as never;
   }
   private let(byPage: boolean): void {
@@ -79,7 +93,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function start(role: "hider" | "seeker", wallet = 0): void {
+function start(role: "hider" | "seeker", wallet = 0, over: { readonly touch?: boolean } = {}): void {
   e = newRoom({ role: role === "seeker" ? "seeker" : "mouse", bots: 1, difficulty: "easy" }, true);
   me = join(e, "c1", "Me", 1, T0, { ticket: "ticket" })!;
   e.player(me)!.wallet = wallet;
@@ -88,6 +102,8 @@ function start(role: "hider" | "seeker", wallet = 0): void {
   chrome = new Browser(canvas);
   input = new DesktopInput(canvas);
   h = startSession({ input, mouseLook: () => input.mouseLook, lockMouse: (byItself) => (byItself ? input.takeBack() : input.lock()) });
+  // Kept as a getter: it changes while the session runs.
+  Object.defineProperties(h.session["ctx"], Object.getOwnPropertyDescriptors(over));
   const { session } = h;
   input.wanted = () => session.wantsMouse;
   e["sendRoom"](T0);
@@ -239,6 +255,103 @@ describe("the mouse over whole rounds", () => {
     expect(chrome.held).toBeNull();
   });
 
+  it("two keys together, or Go and a press, are one request, and the pause stays shut", () => {
+    start("hider");
+    chrome.delay = 50;
+    chrome.key("KeyW");
+    chrome.key("KeyD");
+    chrome.press();
+    expect([chrome.asked, paused()]).toEqual([1, false]);
+    wait(60);
+    expect([chrome.asked, paused(), looks()]).toEqual([1, false, true]);
+    h!.dispose();
+    input.dispose();
+    document.body.replaceChildren();
+
+    start("seeker", 9);
+    chrome.delay = 50;
+    h!.session["lockedAt"] = 0;
+    chrome.press(document.querySelector(".hiding-block")!);
+    go();
+    chrome.press();
+    chrome.key("KeyW");
+    expect([chrome.asked, paused()]).toEqual([1, false]);
+    wait(60);
+    expect([chrome.asked, paused(), looks()]).toEqual([1, false, true]);
+  });
+
+  it("a change without a lock held opens no pause", () => {
+    start("hider");
+    document.dispatchEvent(new Event("pointerlockchange"));
+    expect(paused()).toBe(false);
+  });
+
+  it("a press while the game's own request waits gets its turn when that one is refused", async () => {
+    start("hider");
+    let refuse = () => {};
+    const asks = vi.fn(() => new Promise<void>((_, no) => (refuse = () => no(new DOMException("no gesture", "NotAllowedError")))));
+    chrome.canvas.requestPointerLock = asks as never;
+    input.takeBack();
+    chrome.press();
+    expect(asks).toHaveBeenCalledTimes(1);
+    refuse();
+    for (let i = 0; i < 4; i++) await Promise.resolve();
+    expect(asks).toHaveBeenCalledTimes(2);
+    // The event about the first one comes later and is not the answer to the second.
+    document.dispatchEvent(new Event("pointerlockerror"));
+    chrome.key("KeyW");
+    expect(asks).toHaveBeenCalledTimes(2);
+    expect(input.mouseLook).toBe("click");
+  });
+
+  it("a request that is never answered does not hold up the next press for long", () => {
+    start("hider");
+    chrome.delay = Infinity;
+    chrome.key("KeyW");
+    chrome.delay = 0;
+    chrome.press();
+    expect(chrome.asked).toBe(1);
+    wait(ANSWER_MS);
+    chrome.press();
+    expect(looks()).toBe(true);
+  });
+
+  it("a lock that comes after the pause has opened is given back", () => {
+    start("hider");
+    chrome.delay = 50;
+    chrome.key("KeyW");
+    h!.session["togglePause"]();
+    wait(60);
+    expect([chrome.asked, chrome.held, paused()]).toEqual([1, null, true]);
+    wait(1000);
+    resume();
+    wait(60);
+    expect(looks()).toBe(true);
+  });
+
+  it("where the browser takes the lock back at once, keys do not ask every time", () => {
+    start("hider");
+    chrome.press();
+    wait(100);
+    chrome.leave();
+    expect(input.mouseLook).toBe("drag");
+    for (const code of ["KeyW", "KeyD", "KeyS"]) chrome.key(code);
+    expect(chrome.asked).toBe(1);
+    wait(ASK_AGAIN_MS + 1);
+    chrome.key("KeyW");
+    expect(chrome.asked).toBe(2);
+  });
+
+  it("clicks beside the shop are kept from the game view as soon as the mouse is back from touch", () => {
+    let touch = true;
+    start("seeker", 9, { get touch() { return touch; } });
+    const block = document.querySelector<HTMLElement>(".hiding-block")!;
+    expect(block.hidden).toBe(true);
+    touch = false;
+    h!.session.touchChanged();
+    expect(block.hidden).toBe(false);
+  });
+
   it("a shop button that keeps the focus does not swallow the keys that move", () => {
     start("seeker", 9);
     const buy = document.querySelector<HTMLButtonElement>(".hiding-shop button.price")!;
@@ -254,18 +367,21 @@ describe("a finger on a computer with a mouse", () => {
     const root = document.createElement("div");
     document.body.append(root);
     const a = new App({ root, lockMouse, touch: touchForced, touchForced } as unknown as AppDeps);
-    a.session = { wantsMouse: true } as never;
+    const touchChanged = vi.fn();
+    a.session = { wantsMouse: true, touchChanged } as never;
     const press = (pointerType: string, target: Element = root) => target.dispatchEvent(new PointerEvent("pointerdown", { pointerType, bubbles: true }));
-    return { a, lockMouse, press, root };
+    return { a, lockMouse, touchChanged, press, root };
   };
 
   it("the touch controls go with the next press of the mouse, which takes the pointer", () => {
-    const { a, lockMouse, press, root } = app(false);
+    const { a, lockMouse, touchChanged, press, root } = app(false);
     press("touch");
     expect(a.touchMode).toBe(true);
     expect(lockMouse).not.toHaveBeenCalled();
     press("mouse");
     expect([a.touchMode, lockMouse.mock.calls.length]).toEqual([false, 1]);
+    // The session hears of both changes.
+    expect(touchChanged).toHaveBeenCalledTimes(2);
     // A press on a button (pause) is for the button.
     press("touch");
     const button = document.createElement("button");

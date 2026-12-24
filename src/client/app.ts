@@ -78,10 +78,13 @@ export class App {
     this.touchControls = d.makeTouch?.(this.sessionRoot) ?? null;
     this.touchMode = d.touch;
     window.addEventListener("pointerdown", (e) => {
-      if (e.pointerType === "touch") this.touchMode = true;
-      else if (e.pointerType === "mouse" && this.touchMode && !d.touchForced) {
+      if (e.pointerType === "touch" && !this.touchMode) {
+        this.touchMode = true;
+        this.session?.touchChanged();
+      } else if (e.pointerType === "mouse" && this.touchMode && !d.touchForced) {
         // The touch layer lies over the game view and would take every press of the mouse.
         this.touchMode = false;
+        this.session?.touchChanged();
         if (this.session?.wantsMouse && !(e.target as Element | null)?.closest?.("button")) d.lockMouse();
       }
     }, { capture: true });

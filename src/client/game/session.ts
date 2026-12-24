@@ -251,15 +251,22 @@ export class GameSession {
   };
   private pausedByUnlockAt = -Infinity;
   private lockedAt = -Infinity;
+  /** The game view holds the pointer: the browser also reports a change when a request came to nothing. */
+  private locked = false;
   /**
    * While the game view holds the pointer, the browser itself takes Esc to release it and the page
    * may not see the key: losing the lock in a round opens the pause sheet (spec player-controls).
    */
   private onLockChange = () => {
     if (document.pointerLockElement) {
+      this.locked = true;
       this.lockedAt = performance.now();
+      // The answer came late: something that needs the pointer has opened since.
+      if (!this.inRound() || !this.pauseRoot.hidden || !this.hidingShop.hidden || this.ctx.overlayOpen()) this.releasePointer();
       return;
     }
+    if (!this.locked) return;
+    this.locked = false;
     // A lock the browser takes back at once (an embedded or unfocused view) is not the player's Esc.
     if (performance.now() - this.lockedAt < LOCK_KEPT_MS) return;
     // Let go for the cat's shop, which came a moment after the round.
@@ -958,11 +965,16 @@ export class GameSession {
     const shop = open && this.purse ? shopPanel(this.purse, true, (m) => this.send(m), this.shopError) : null;
     keepFocus(this.hidingShop, () => this.hidingShop.replaceChildren(...(shop ? [shop] : [])));
     this.hidingShop.hidden = !shop;
-    this.hidingBlock.hidden = !shop || this.ctx.touch;
+    this.touchChanged();
     if (shop && !this.pointerForShop) this.releasePointer();
     if (shop) this.pointerForShop = true;
     // Coins and the room come one after the other: the shop may close a moment before the round is on.
     if (!shop && this.room?.phase !== "hiding") this.pointerForShop = false;
+  }
+
+  /** Touch mode began or ended: with a mouse, clicks beside the shop are kept from the game view. */
+  touchChanged(): void {
+    this.hidingBlock.hidden = this.hidingShop.hidden || this.ctx.touch;
   }
 
   private enterRound(role: Role): void {

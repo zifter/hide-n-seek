@@ -5,7 +5,9 @@ On desktop, while a round is played and nothing lies over the game view, the gam
 pointer without waiting for a press: for a mouse when the round begins, for the cat when seeking
 starts, and for everyone in play with any key of the game. After a refusal it SHALL ask once more by
 itself after the time for which a browser gives no lock after Esc. It SHALL NOT take the pointer in
-the pause, under a menu, in the results, or while the cat waits in the dark.
+the pause, under a menu, in the results, or while the cat waits in the dark. It SHALL have at most one
+request waiting for the browser's answer, and a lock that arrives after the pause, a menu, the cat's
+shop or the results have opened SHALL be given back.
 
 #### Scenario: The second round
 - **WHEN** a mouse player held the pointer in one round and the next round begins
@@ -18,6 +20,10 @@ the pause, under a menu, in the results, or while the cat waits in the dark.
 #### Scenario: The cat's first Go
 - **WHEN** seeking starts, the cat's last press is long ago and it presses a key to walk
 - **THEN** the pointer is locked and moving the mouse turns the view
+
+#### Scenario: Two keys at once
+- **WHEN** the player presses two keys to walk before the browser has answered the first request
+- **THEN** the pointer is locked and the pause stays shut
 
 ### Requirement: A mouse press ends touch mode
 Where a finger turned on the touch controls, the next press of a mouse SHALL hide them and take the
