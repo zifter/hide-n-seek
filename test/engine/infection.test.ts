@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { BODY, CHEESE, ECHO, ECONOMY, FINALE, INFECTION, LIGHTS, MOVE, NET, ROOM, ROUND, SCORE } from "../../src/shared/constants";
 import type { Vec3 } from "../../src/shared/geom";
 import { infectionOn } from "../../src/shared/infection-switch";
-import type { Light } from "../../src/shared/lights";
+import { roomAt, type Light } from "../../src/shared/lights";
 import { houseNamed } from "../../src/shared/maps/house";
 import { HOUSE_VARIANTS } from "../../src/shared/maps/house-variants";
 import { wayOut } from "../../src/shared/nav";
@@ -184,8 +184,19 @@ describe("a caught mouse", () => {
         expect(bodyBlocked(map.boxes, p, BODY.cat), where).toBe(false);
         expect(wayOut(map, p, "cat"), where).not.toBeNull();
         expect(Math.hypot(p[0] - s.pos[0], p[2] - s.pos[2]), where).toBeLessThan(4);
+        expect(roomAt(map, p), where).toBe(roomAt(map, s.pos));
       }
     }
+  });
+
+  it("does not come through a wall it is close to", () => {
+    const map = houseNamed("house:chimney");
+    const shelf: Vec3 = [3.02, 2.88, 6.24];
+    expect([bodyBlocked(map.boxes, shelf, BODY.mouse), bodyBlocked(map.boxes, shelf, BODY.cat), roomAt(map, shelf)]).toEqual([false, true, "library"]);
+    const p = catPlace(map, shelf);
+    expect(roomAt(map, p)).toBe("library");
+    expect(bodyBlocked(map.boxes, p, BODY.cat)).toBe(false);
+    expect(wayOut(map, p, "cat")).not.toBeNull();
   });
 });
 
@@ -268,6 +279,22 @@ describe("several cats", () => {
     expect(of("c1", "cheese").at(-1)!.cheese.pieces).toEqual([]);
   });
 
+  it("a cat far away in the dark is not told that a caught mouse had cheese", () => {
+    const { e, cat, m, caught, put, of } = seeking(5, { light: () => "evening" });
+    const [a, b] = m as [Player, Player];
+    caught(cat, a, START + 1000);
+    e.state.lamps!.fuse = { until: START + 60_000 } as never;
+    put(a, [0, 20, 60]);
+    Object.assign(e.state.cheese[0]!, { state: "carried", carrier: b.id });
+    e.advance(START + 5000);
+    drain(e);
+    caught(cat, b, START + 6000);
+    expect(of("c1", "catch")).toMatchObject([{ ids: [b.id], turned: true }]);
+    expect(of("c1", "catch")[0]).not.toHaveProperty("cheese");
+    for (const conn of ["c0", "c2", "c3"]) expect(of(conn, "catch")).toMatchObject([{ ids: [b.id], cheese: true, turned: true }]);
+    expect(cat.recovered).toBe(1);
+  });
+
   it("two nets on one mouse: the first one has it", () => {
     const { e, cat, m, caught, put } = seeking();
     const [a, b] = m as [Player, Player];
@@ -299,6 +326,26 @@ describe("several cats", () => {
     e.advance(e.state.deadline!);
     const story = of("c0", "hiding").at(-1)!.story;
     expect(story.mice.find((x) => x.id === b.id)!.near!.d).toBeCloseTo(1.2);
+  });
+
+  it("a new cat that only waited beside a hidden mouse and went away has passed it", () => {
+    const { e, cat, m, caught, put, of } = seeking(5, { hiding: true });
+    const [a, b] = m as [Player, Player];
+    const { pos } = e.map.catSpawn;
+    put(b, [pos[0], 0, pos[2]]);
+    let t = START;
+    const wait = (ms: number) => {
+      for (const to = t + ms; t < to; t += 50) e.advance(t);
+    };
+    wait(3000);
+    caught(cat, a, t);
+    put(a, [pos[0] + 1.2, 0, pos[2]]);
+    t = a.turnedAt! + 50;
+    wait(1000);
+    put(a, [0, 30, 0]);
+    wait(500);
+    e.advance(e.state.deadline!);
+    expect(of("c0", "hiding").at(-1)!.story.mice.find((x) => x.id === b.id)!.near!.d).toBeCloseTo(1.2);
   });
 
   it("no net gun in the shop, and one bought before is paid back", () => {
@@ -376,6 +423,23 @@ describe("the end", () => {
     s.caught(s.cat, [s.m[0]!, s.m[1]!], START + 30_000);
     expect(s.e.state.results!.outcome).toBe("last");
     expect(s.m.map((p) => !!s.line(p).won)).toEqual([true, true, false, false, false]);
+  });
+
+  it("two nets in the same moment: only the mice under the last one have won", () => {
+    const s = seeking();
+    const { e, cat, m, put } = s;
+    const [a, b, c, d, f] = m as [Player, Player, Player, Player, Player];
+    s.caught(cat, a, START + 1000);
+    s.caught(cat, f, START + 3000);
+    const t = START + 10_000;
+    put(d, c.pos);
+    put(cat, [b.pos[0] - 0.6, 20, 0]);
+    put(a, [c.pos[0] - 0.6, 20, 0]);
+    for (const x of [cat, a]) e.message(x.id, { t: "swing", yaw: Math.PI / 2 }, t);
+    e.advance(ends(t));
+    expect(e.state.results!.outcome).toBe("last");
+    expect([b, c, d].map((p) => p.caughtAt)).toEqual([b.caughtAt, b.caughtAt, b.caughtAt]);
+    expect(m.filter((p) => s.line(p).won)).toEqual([c, d]);
   });
 
   it("the third piece of cheese does not end the round; cheese and catches go together", () => {
@@ -477,6 +541,9 @@ describe("who comes and goes", () => {
     const welcome = sent(back, "c1b").find((x) => x.t === "welcome") as Of<"welcome">;
     expect(welcome.room.players.find((p) => p.id === a.id)).toMatchObject({ role: "seeker", turned: a.turnedAt });
     expect(sent(back, "c1b").some((x) => x.t === "echo")).toBe(false);
+    // Neither does it get out of the wait when the shop is switched off meanwhile.
+    const noShop = RoomEngine.restore(e.serialize(), MAP, START + 2000, conns, { ...opts, economy: false });
+    expect(noShop.player(a.id)!.heldUntil).toBe(a.turnedAt! + INFECTION.turnMs);
     // Switched off since: such a round cannot go on.
     const off = RoomEngine.restore(e.serialize(), MAP, START + 2000, conns, { ...opts, infection: false });
     expect([off.state.phase, off.state.results!.outcome]).toEqual(["results", "cold"]);
