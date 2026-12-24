@@ -1,18 +1,19 @@
 // Results (redesign-game-ui D4.17, interface v3): the outcome in one line and the scoreboard as rows
-// (my row first), and the shop: beside them on a wide screen, behind a tab on a phone. With bots the next round starts by
-// itself after a few seconds, and the host's button starts it at once (owner rule). A player alone with them always gets the
-// tab: that round waits while the shop is open, so opening it is something the player does.
-import { ECONOMY, PALETTE } from "../../../shared/constants";
+// (my row first), and the shop: beside them on a wide screen, behind a tab on a phone. The next round starts once everybody
+// has pressed Next, or by itself after a while. A player alone with bots always gets the tab: that round waits while the
+// shop is open, so opening it is something the player does.
+import { ECONOMY, PALETTE, ROOM } from "../../../shared/constants";
 import type { BuyError, Purse } from "../../../shared/economy";
 import type { ClientMsg, Outcome, ResultLine, Results, RoomView } from "../../../shared/protocol";
 import { t, type MessageKey } from "../i18n";
 import { clear, colorHex, h } from "../dom";
 import { icon, type IconName } from "../icons";
-import { botControls, lineName, modeControl } from "../panels";
+import { lineName } from "../panels";
+import { roomSettings } from "../room-settings";
 import { shopPanel } from "../shop";
 import { hidingPanel, type HidingView } from "./hiding";
 
-export type ResultsTab = "board" | "shop" | "hiding";
+export type ResultsTab = "board" | "shop" | "hiding" | "settings";
 
 export const OUTCOME_KEY: Record<Outcome, MessageKey> = {
   seeker: "results.seeker",
@@ -32,6 +33,7 @@ export function outcomeText(r: Results): string {
 }
 
 export interface ResultsHandlers {
+  /** I am ready for the next round. */
   next(): void;
   lobby(): void;
   send(msg: ClientMsg): void;
@@ -112,35 +114,48 @@ export function renderResults(root: HTMLElement, room: RoomView, selfId: string,
   const timer = window.setInterval(tick, 250);
   const shop = handlers.purse ? shopPanel(handlers.purse, false, handlers.send, handlers.shopError) : null;
   const hiding = handlers.hiding?.story.round === r.round && handlers.hiding.story.mice.length ? hidingPanel(handlers.hiding, r.lines, selfId) : null;
-  const kinds: ResultsTab[] = ["board", ...(hiding ? (["hiding"] as const) : []), ...(shop ? (["shop"] as const) : [])];
+  const people = room.players.filter((p) => !p.bot && p.connected);
+  // Alone with bots the solo sheet has them all; a friend who joins makes it a room like any other.
+  const solo = room.settings.solo && people.length < 2;
+  const settings = solo ? null : roomSettings(room, selfId, botsAvailable, handlers.send);
+  const kinds: ResultsTab[] = ["board", ...(hiding ? (["hiding"] as const) : []), ...(shop ? (["shop"] as const) : []), ...(settings ? (["settings"] as const) : [])];
   const tab = handlers.tab && kinds.includes(handlers.tab) ? handlers.tab : "board";
   const alone = room.players.some((p) => p.bot) && room.players.filter((p) => !p.bot && p.connected).length === 1;
   const tabs = kinds.length > 1
     ? h(
         "div",
         { class: "seg results-tabs", role: "tablist" },
-        ...kinds.map((k) => h("button", { type: "button", role: "tab", "aria-selected": String(k === tab), class: `tab-${k}${k === tab ? " on" : ""}`, "data-focus": `tab-${k}`, text: t(`results.tab.${k}`), onclick: () => handlers.onTab?.(k) })),
+        ...kinds.map((k) => h("button", { type: "button", role: "tab", "aria-selected": String(k === tab), class: `tab-${k}${k === tab ? " on" : ""}`, "data-focus": `tab-${k}`, "aria-label": t(`results.tab.${k}`), onclick: () => handlers.onTab?.(k) }, k === "settings" ? icon("settings") : null, h("span", { text: t(`results.tab.${k}`) }))),
       )
     : null;
-  const buttons = isHost
-    ? h(
-        "div",
-        { class: "results-buttons" },
-        auto,
-        h("span", { class: "grow" }),
-        room.settings.solo ? null : h("button", { type: "button", class: "secondary big", onclick: handlers.lobby, text: t("results.toLobby") }),
-        room.settings.solo && handlers.changeSettings ? h("button", { type: "button", class: "secondary big", disabled: room.starting, onclick: handlers.changeSettings, text: t("solo.change") }) : null,
-        h("button", { type: "button", class: "primary big", disabled: room.starting, onclick: handlers.next, text: t(room.starting ? "lobby.art" : "results.next") }),
-      )
-    : h("div", { class: "results-buttons" }, auto, h("span", { class: "grow" }), h("p", { class: "wait", role: "status", text: t(room.starting ? "lobby.art" : "results.waitHost") }));
+  const ready = people.filter((p) => p.next).length;
+  const mine = people.some((p) => p.id === selfId && p.next);
+  const enough = room.players.filter((p) => p.connected).length >= ROOM.minPlayersToStart;
+  const count = people.length > 1 && !room.starting;
+  const next = h(
+    "button",
+    { type: "button", class: "primary big next", disabled: room.starting || mine || !enough, "data-focus": "next", "aria-label": count ? `${t(mine ? "results.waiting" : "results.next")}. ${t("results.ready", { n: ready, of: people.length })}` : undefined, onclick: handlers.next },
+    h("span", { text: t(room.starting ? "lobby.art" : mine ? "results.waiting" : "results.next") }),
+    count ? h("span", { class: "num ready", text: `${ready}/${people.length}` }) : null,
+  );
+  const buttons = h(
+    "div",
+    { class: "results-buttons" },
+    enough ? auto : h("p", { class: "caption auto-next", text: t("lobby.needTwo") }),
+    h("span", { class: "grow" }),
+    isHost && !solo ? h("button", { type: "button", class: "secondary big", onclick: handlers.lobby, text: t("results.toLobby") }) : null,
+    isHost && solo && handlers.changeSettings ? h("button", { type: "button", class: "secondary big", disabled: room.starting, onclick: handlers.changeSettings, text: t("solo.change") }) : null,
+    next,
+  );
   root.append(
     h(
       "div",
-      { class: `results-screen${alone ? " alone" : ""}${hiding ? " told" : ""}`, "data-tab": tab },
+      { class: `results-screen${alone ? " alone" : ""}${hiding || settings ? " told" : ""}`, "data-tab": tab },
       h("header", { class: "results-head" }, h("span", { class: "caption", text: t("results.board", { n: r.round }) }), h("h2", { class: "results-title", text: outcomeText(r) }), purse),
       tabs,
-      h("div", { class: "results-cols" }, h("section", { class: "scoreboard" }, board), h("div", { class: "results-side" }, shop ? h("section", { class: "shop-col" }, shop) : null, room.settings.solo ? null : modeControl(room, selfId, handlers.send), room.settings.solo ? null : botControls(room, selfId, botsAvailable, handlers.send))),
+      h("div", { class: "results-cols" }, h("section", { class: "scoreboard" }, board), h("div", { class: "results-side" }, shop ? h("section", { class: "shop-col" }, shop) : null)),
       hiding ? h("section", { class: "hiding-col" }, hiding) : null,
+      settings ? h("section", { class: "settings-col" }, settings) : null,
       buttons,
     ),
   );

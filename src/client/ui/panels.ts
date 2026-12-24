@@ -17,6 +17,21 @@ export function displayName(p: Pick<PlayerView, "name" | "bot" | "botName"> | un
 /** The name a result line was scored under: players who left are no longer in the room. */
 export const lineName = (l: ResultLine | undefined): string => displayName(l && { name: l.name, bot: !!l.botName, ...(l.botName ? { botName: l.botName } : {}) });
 
+export interface Choice {
+  on: boolean;
+  text: string;
+  /** Finds the button again when the screen is drawn anew (keepFocus). */
+  focus: string;
+  disabled?: boolean;
+  describedBy?: string;
+  pick(): void;
+}
+
+/** One of a few values, side by side. */
+export function choices(label: string, options: Choice[]): HTMLElement {
+  return h("div", { class: "seg", role: "group", "aria-label": label }, ...options.map((o) => h("button", { type: "button", class: `choice${o.on ? " on" : ""}`, disabled: !!o.disabled, "aria-pressed": String(o.on), "aria-describedby": o.describedBy, "data-focus": o.focus, text: o.text, onclick: o.pick })));
+}
+
 /**
  * The mode of the next rounds: the host chooses, the others read it. Infection needs enough players; with fewer it says so
  * and cannot be chosen, and one that was chosen before waits for them.
@@ -30,33 +45,31 @@ export function modeControl(room: RoomView, selfId: string, send: (msg: ClientMs
   const n = INFECTION.minPlayers;
   const note = h("p", { class: "caption mode-note", id: "mode-note", text: few ? (chosen ? t("mode.few", { n }) : isHost ? t("mode.needs", { n, now }) : "") : chosen || isHost ? t("mode.about") : "" });
   if (!isHost) return h("div", { class: "panel-section mode" }, h("div", { class: "setting" }, h("span", { text: t("mode.title") }), h("strong", { text: t(chosen ? "mode.infection" : "mode.hide") })), note.textContent ? note : null);
-  const pick = (on: boolean, mode: RoundMode, disabled = false) =>
-    h("button", { type: "button", class: `choice${on ? " on" : ""}`, disabled, "aria-pressed": on ? "true" : "false", "aria-describedby": "mode-note", "data-focus": `mode-${mode}`, text: t(`mode.${mode}`), onclick: () => send({ t: "settings", mode }) });
-  return h("div", { class: "panel-section mode" }, h("div", { class: "setting" }, h("span", { text: t("mode.title") }), h("div", { class: "seg", role: "group", "aria-label": t("mode.title") }, pick(!chosen, "hide"), pick(chosen, "infection", few && !chosen))), note);
+  const pick = (on: boolean, mode: RoundMode, disabled = false) => ({ on, text: t(`mode.${mode}`), focus: `mode-${mode}`, disabled, describedBy: "mode-note", pick: () => send({ t: "settings", mode }) });
+  return h("div", { class: "panel-section mode" }, h("div", { class: "setting" }, h("span", { text: t("mode.title") }), choices(t("mode.title"), [pick(!chosen, "hide"), pick(chosen, "infection", few && !chosen)])), note);
 }
 
 /**
- * Host room controls, the same in the lobby and on the results screen: number of bots within the
- * room limit, difficulty, who seeks and whether bots seek. Only the host sees them, and only when
- * the server has bots.
+ * The bots and who seeks, the same in the lobby and on the results screen: number of bots within the room limit, difficulty,
+ * who seeks and whether bots seek. The host changes them, if the server has bots; the others read them.
  */
 export function botControls(room: RoomView, selfId: string, botsAvailable: boolean, send: (msg: ClientMsg) => void): HTMLElement | null {
   const isHost = room.players.find((p) => p.id === selfId)?.host ?? false;
-  if (!botsAvailable || !isHost) return null;
   const s = room.settings;
   const bots = room.players.filter((p) => p.bot).length;
+  if (!isHost) {
+    const row = (label: MessageKey, value: string) => h("div", { class: "setting" }, h("span", { text: t(label) }), h("strong", { text: value }));
+    const who = t(s.seekerMode === "turns" ? "bots.rotate" : s.seekerMode === "host" ? "room.hostSeeks" : "room.hostHides");
+    return h("div", { class: "panel-section bots" }, bots ? row("solo.difficulty", t(`bots.${s.difficulty}`)) : null, row("bots.whoSeeks", bots && s.botsSeek && s.seekerMode !== "host" ? `${who} · ${t("room.botsToo")}` : who));
+  }
+  if (!botsAvailable) return null;
   const humans = room.players.length - bots;
   const max = Math.min(BOTS.maxBots, ROOM.maxPlayers - humans);
-  const seg = (label: string, options: [boolean, MessageKey, ClientMsg][]) =>
-    h(
-      "div",
-      { class: "seg", role: "group", "aria-label": label },
-      ...options.map(([on, key, msg]) => h("button", { type: "button", class: `choice${on ? " on" : ""}`, "aria-pressed": on ? "true" : "false", text: t(key), onclick: () => send(msg) })),
-    );
-  const seekBox = h("input", { type: "checkbox", class: "check", ...(s.botsSeek ? { checked: true } : {}) }) as HTMLInputElement;
+  const seg = (label: string, options: [boolean, MessageKey, ClientMsg][]) => choices(label, options.map(([on, key, msg]) => ({ on, text: t(key), focus: key, pick: () => send(msg) })));
+  const seekBox = h("input", { type: "checkbox", class: "check", "data-focus": "bots-seek", ...(s.botsSeek ? { checked: true } : {}) }) as HTMLInputElement;
   seekBox.addEventListener("change", () => send({ t: "settings", botsSeek: seekBox.checked }));
   const step = (ic: IconName, label: string, disabled: boolean, count: number) => {
-    const btn = h("button", { type: "button", class: "icon-btn secondary", "aria-label": label, title: label, disabled, onclick: () => send({ t: "settings", bots: count }) }) as HTMLButtonElement;
+    const btn = h("button", { type: "button", class: "icon-btn secondary", "aria-label": label, title: label, disabled, "data-focus": `bots-${ic}`, onclick: () => send({ t: "settings", bots: count }) }) as HTMLButtonElement;
     btn.append(icon(ic));
     return btn;
   };

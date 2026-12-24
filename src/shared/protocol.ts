@@ -11,6 +11,7 @@ import type { HidingStory } from "./hiding";
 import { USABLE, type ItemError, type ItemEvent, type ItemsView, type UsableItem } from "./items";
 import type { Light, LightsEvent, LightsView } from "./lights";
 import type { PrankedObject, PrankError } from "./pranks";
+import { changedRules, parseRules, type RoomRules } from "./room-rules";
 
 export type Phase = "lobby" | "hiding" | "seeking" | "results";
 /** `caged`: a caught mouse in the cage, which a friend may still free. */
@@ -28,6 +29,8 @@ export interface SoloSettings {
   difficulty: Difficulty;
   /** Absent: hide and seek. */
   mode?: RoundMode;
+  /** Only what differs from the usual rules. */
+  rules?: Partial<RoomRules>;
 }
 
 export interface PlayerView {
@@ -43,6 +46,8 @@ export interface PlayerView {
   score: number;
   /** In Infection: when this mouse turned into a cat, server ms. */
   turned?: number;
+  /** On the results: ready for the next round. */
+  next?: true;
 }
 
 /**
@@ -80,7 +85,7 @@ export interface Results {
   /** Absent: hide and seek. */
   mode?: RoundMode;
   lines: ResultLine[];
-  /** When the next round starts by itself (rooms with bots), server ms. */
+  /** When the next round starts by itself at the latest, server ms; null while too few are there for one. */
   autoNextAt: number | null;
 }
 
@@ -92,7 +97,12 @@ export interface RoomSettings {
   solo: boolean;
   /** What the host has chosen for the next rounds. Absent: hide and seek. */
   mode?: RoundMode;
+  /** What the host has changed in the rules of the round (rulesOf); absent if nothing. */
+  rules?: Partial<RoomRules>;
 }
+
+/** What the device of the host remembers and gives a new room. */
+export type RoomChoice = Pick<RoomSettings, "mode" | "rules">;
 
 export interface RoomView {
   code: string;
@@ -182,11 +192,14 @@ export type ClientMsg =
   | { t: "buy"; item: ItemKind }
   /** Put a mousetrap down, or throw a popper this way. */
   | { t: "use"; item: UsableItem; yaw: number; pitch: number }
-  /** I opened or closed the shop or the hiding places on the results: alone with bots the next round waits for them. */
+  /** I opened or closed the shop, the hiding places or the settings on the results: alone with bots the next round waits for them. */
   | { t: "shop"; open: boolean }
+  /** On the results: I am ready for the next round. It starts once everybody here is. */
+  | { t: "next" }
+  /** The host starts the first round from the lobby. */
   | { t: "start" }
   | { t: "toLobby" }
-  | { t: "settings"; bots?: number; difficulty?: Difficulty; botsSeek?: boolean; seekerMode?: SeekerMode; mode?: RoundMode }
+  | { t: "settings"; bots?: number; difficulty?: Difficulty; botsSeek?: boolean; seekerMode?: SeekerMode; mode?: RoundMode; /** The rules to change; the others stay. */ rules?: Partial<RoomRules> }
   | { t: "soloNext"; solo: SoloSettings };
 
 // ---- Server → client -------------------------------------------------------------------------
@@ -295,6 +308,7 @@ export function parseClientMsg(raw: string): ClientMsg | null {
     case "echo":
     case "open":
     case "toGhost":
+    case "next":
     case "start":
     case "toLobby":
       return { t: o.t };
@@ -305,6 +319,7 @@ export function parseClientMsg(raw: string): ClientMsg | null {
       if (typeof o.botsSeek === "boolean") out.botsSeek = o.botsSeek;
       if (o.seekerMode === "turns" || o.seekerMode === "host" || o.seekerMode === "notHost") out.seekerMode = o.seekerMode;
       if (o.mode === "hide" || o.mode === "infection") out.mode = o.mode;
+      if (o.rules !== undefined) out.rules = parseRules(o.rules);
       return out;
     }
     case "soloNext": {
@@ -323,5 +338,13 @@ export function parseSolo(x: unknown): SoloSettings | null {
   const role = o.role === "seeker" || o.role === "mouse" || o.role === "turns" ? o.role : null;
   const bots = typeof o.bots === "number" && Number.isInteger(o.bots) && o.bots >= 1 && o.bots <= 9 ? o.bots : null;
   const difficulty = o.difficulty === undefined ? "normal" : o.difficulty === "easy" || o.difficulty === "normal" || o.difficulty === "hard" ? o.difficulty : null;
-  return role && bots !== null && difficulty ? { role, bots, difficulty, ...(o.mode === "infection" ? { mode: "infection" as const } : {}) } : null;
+  return role && bots !== null && difficulty ? { role, bots, difficulty, ...parseChoice(o) } : null;
+}
+
+/** The mode and the rules in `x`; what is unknown or as usual is left out. */
+export function parseChoice(x: unknown): RoomChoice {
+  if (!x || typeof x !== "object") return {};
+  const { mode, rules } = x as Record<string, unknown>;
+  const changed = changedRules(parseRules(rules));
+  return { ...(mode === "infection" ? { mode } : {}), ...(changed ? { rules: changed } : {}) };
 }

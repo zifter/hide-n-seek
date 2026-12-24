@@ -2,7 +2,7 @@
 // The mode Infection on the page (OpenSpec infection-mode): choosing it, turning into a cat in the middle of a round, several
 // cats on screen, the hunt for the last mouse and what the results tell.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { BOTS, ECHO, INFECTION, LIGHTS, NET, ROUND } from "../../src/shared/constants";
+import { ECHO, INFECTION, LIGHTS, NET, ROUND } from "../../src/shared/constants";
 import type { Vec3 } from "../../src/shared/geom";
 import { turnedUntil } from "../../src/shared/infection";
 import { FLAT } from "../../src/shared/maps/flat";
@@ -202,24 +202,6 @@ describe("choosing the mode", () => {
     const less = modeControl(lobby(4, "infection"), "p0", (m) => sent.push(m));
     expect(button(less, "Infection").getAttribute("aria-pressed")).toBe("true");
     expect(less!.querySelector(".mode-note")!.textContent).toBe("Fewer than 5 players: the next round is hide and seek");
-  });
-
-  it("chosen right after another change is asked for once more", () => {
-    vi.useFakeTimers();
-    try {
-      h = startSession();
-      h.receive({ t: "welcome", v: 0, you: "p0", token: "", now: T0, room: lobby(5), states: [] } as never);
-      h.session["send"]({ t: "settings", mode: "infection" });
-      h.socket.sent.length = 0;
-      h.receive({ t: "error", code: "rate_limited" } as never);
-      vi.advanceTimersByTime(BOTS.settingsIntervalMs);
-      expect(h.socket.sent).toEqual([{ t: "settings", mode: "infection" }]);
-      h.receive({ t: "error", code: "rate_limited" } as never);
-      vi.advanceTimersByTime(5000);
-      expect(h.socket.sent).toHaveLength(1);
-    } finally {
-      vi.useRealTimers();
-    }
   });
 
   it("is told to the others, and not there while it is switched off", () => {

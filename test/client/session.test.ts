@@ -13,7 +13,7 @@ import { setReduceMotion } from "../../src/client/ui/motion";
 import { firstHitFraction } from "../../src/shared/los";
 import { FLAT } from "../../src/shared/maps/flat";
 import { nearestSource, type PropState } from "../../src/shared/disguise";
-import { join, newRoom, T0 } from "../engine/helpers";
+import { goOn, join, newRoom, T0 } from "../engine/helpers";
 import { startSession, type Harness } from "./session-harness";
 
 let h: Harness | null = null;
@@ -49,7 +49,7 @@ describe("a catch in a session", () => {
     // The cat's net stays for its hit, up to the results.
     expect(cat.id).toBe(a);
     expect(h.session["fpNet"]).not.toBeNull();
-    e.message(e.state.hostId!, { t: "start" }, at + 1000);
+    goOn(e, at + 1000);
     h.deliver(e, "c1");
     expect(bits()).toBe(0);
   });
@@ -63,7 +63,7 @@ describe("the start of a round in a session", () => {
     h = startSession();
     let now = T0;
     for (const round of [1, 2, 3]) {
-      e.message(e.state.hostId!, { t: "start" }, now);
+      goOn(e, now);
       h.deliver(e, "c1");
       const me = e.player(a)!;
       const local = h.session["local"]!;
@@ -620,7 +620,7 @@ describe("coming back into another round", () => {
     h.session["togglePause"]();
     expect(h.session["pauseRoot"].hidden).toBe(false);
     e.advance(T0 + ROUND.hidingMs + e.state.seekingMs);
-    e.message(e.state.hostId!, { t: "start" }, T0 + 200_000);
+    goOn(e, T0 + 200_000);
     welcome();
     expect(h.session["pauseRoot"].hidden).toBe(true);
     expect(sessionStorage.getItem("nooks:revealed")).toBe("ABCD:2");
@@ -779,6 +779,6 @@ describe("the shop in a session (spec room-economy)", () => {
     h.receive({ t: "hiding", story: { round: e.state.round, mice: [{ id: "b1", places: [{ pos: [2, 0, 4], ms: 9000 }] }] } });
     press("tab-hiding");
     expect(document.querySelector<HTMLElement>(".results-screen")!.dataset.tab).toBe("hiding");
-    expect(heard("shop").slice(4)).toEqual([{ t: "shop", open: true }]);
+    expect(heard("shop")).toHaveLength(4);
   });
 });

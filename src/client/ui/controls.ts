@@ -31,7 +31,7 @@ const CONTROLS: Record<ControlRole, Control[]> = {
   ghost: [{ ...MOVE, label: "rules.fly" }, LOOK, { key: "key.space", icon: "up", label: "rules.up" }, { key: "Shift", icon: "down", label: "rules.down" }, { key: "E", icon: "prank", label: "rules.prank" }],
 };
 
-/** What a player does not have in this round: in Infection there is no cage, and only the first cat has the echo. */
+/** What a player does not have in this round: by the rules of the room; in Infection there is no cage, and only the first cat has the echo. */
 export interface Without {
   cage?: boolean;
   echo?: boolean;

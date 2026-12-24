@@ -59,7 +59,7 @@
   .solo.sheet { margin-top: max(var(--s3), var(--safe-t)); margin-bottom: var(--s3); padding: var(--s3) var(--s4); gap: 0; max-width: 560px; }
   .solo.sheet h2 { font-size: var(--fs-22); padding-bottom: var(--s2); }
   .solo.sheet > .muted { display: none; }
-  .solo.sheet > button { margin-top: var(--s3); position: sticky; bottom: var(--s2); }
+  .solo.sheet > button { margin-top: var(--s3); position: sticky; bottom: var(--s2); z-index: 1; box-shadow: 0 0 0 var(--s2) var(--ink-800); }
 }
 /* There the back arrow lies over the sheet's corner. */
 @media (max-height: 500px) and (max-width: 680px) { .solo.sheet h2 { padding-left: 36px; } }
@@ -112,6 +112,19 @@
 .panel-section.mode .setting { border-top: 1px solid var(--line); flex-wrap: wrap; gap: var(--s2) var(--s3); padding: var(--s1) 0; }
 .mode-note { margin: 0; color: var(--paper-2); }
 .solo .mode .mode-note { flex: 1 0 100%; padding-bottom: var(--s2); }
+/* The settings of the room: the rules of the round open below the mode and the bots. */
+.panel-section.rules-of-round { margin-top: var(--s5); }
+.rules-of-round { display: flex; flex-direction: column; align-items: stretch; }
+.rules-of-round .setting { border-top: 1px solid var(--line); flex-wrap: wrap; gap: var(--s2) var(--s3); padding: var(--s1) 0; }
+.rules-of-round .setting > .caption { flex: 1 0 100%; margin: 0; padding-bottom: var(--s2); color: var(--paper-2); }
+.rules-of-round .setting.off > span { color: var(--paper-3); }
+.fold { display: flex; justify-content: space-between; gap: var(--s3); min-height: 56px; padding: var(--s2) 0; text-align: left; background: none; border: 0; border-top: 1px solid var(--line); border-radius: 0; }
+.fold:hover:not(:disabled) { background: none; }
+.fold-text { display: flex; flex-direction: column; gap: 6px; min-width: 0; white-space: normal; font-weight: 400; font-size: var(--fs-17); }
+.fold svg.i { flex: none; color: var(--paper-2); }
+.rules-of-round .reset { align-self: flex-start; padding-left: 0; }
+.room-settings.reads .panel-section { margin-top: 0; }
+.room-settings > .caption { margin: var(--s4) 0 0; }
 .panel-section.bots .count { font-variant-numeric: tabular-nums; }
 /* The map row (add-map-choice D5): each map's name over its player range; it wraps on narrow screens. */
 .panel-section.maps { display: flex; flex-direction: column; gap: var(--s2); margin-top: var(--s5); }
@@ -162,6 +175,7 @@
 svg.pip-cheese { width: 26px; height: 26px; color: var(--paper-3); vertical-align: 0; }
 svg.pip-cheese.on { color: var(--cheese); }
 .results-tabs { display: none; }
+.results-tabs .tab-settings svg.i { display: none; }
 /* The coins are in the head of the screen already, and a tab says what it opens. */
 .results-side .shop-head .wallet, .results-screen.alone .shop-head { display: none; }
 /* Alone with bots the shop is a tab on every screen: the next round waits while it is open. */
@@ -191,7 +205,10 @@ svg.pip-cheese.on { color: var(--cheese); }
 .results-screen.told .results-tabs { display: flex; align-self: flex-start; }
 .results-screen.told .results-tabs button { min-width: 120px; }
 .results-screen.told:not(.alone) .results-tabs .tab-shop { display: none; }
-.results-screen:not([data-tab="hiding"]) .hiding-col, .results-screen[data-tab="hiding"] .results-cols { display: none; }
+.results-screen:not([data-tab="hiding"]) .hiding-col, .results-screen:not([data-tab="settings"]) .settings-col, .results-screen:is([data-tab="hiding"], [data-tab="settings"]) .results-cols { display: none; }
+.settings-col { max-width: 700px; }
+.settings-col .panel-section:first-child { margin-top: 0; }
+.results-buttons .ready { font-variant-numeric: tabular-nums; opacity: 0.75; }
 .hiding { display: grid; grid-template: "plans said" auto "plans list" 1fr / minmax(0, 1fr) minmax(0, 360px); gap: var(--s4) var(--s6); align-items: start; }
 .hiding-said { grid-area: said; }
 .hiding-said:empty { display: none; }
@@ -237,7 +254,7 @@ svg.pip-cheese.on { color: var(--cheese); }
 .results-buttons { position: fixed; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: var(--s3); padding: var(--s4) max(var(--s5), var(--safe-r)) max(var(--s5), var(--safe-b)) max(var(--s5), var(--safe-l)); background: linear-gradient(rgba(23, 19, 15, 0), var(--ink-900) 45%); }
 .coins-note { display: inline-flex; align-items: center; gap: 6px; }
 .coins-note svg.i { width: 18px; height: 18px; vertical-align: 0; }
-@media (min-width: 900px) { .results-buttons { left: max(0px, calc(50% - 600px)); right: max(0px, calc(50% - 600px)); padding-left: 0; padding-right: 0; } }
+@media (min-width: 900px) { .results-buttons { padding-left: max(var(--s5), calc(50% - 600px)); padding-right: max(var(--s5), calc(50% - 600px)); } }
 @media (max-width: 899px) {
   .results-screen { gap: var(--s4); padding-top: var(--s3); }
   .results-title { font-size: var(--fs-36); }
@@ -250,6 +267,11 @@ svg.pip-cheese.on { color: var(--cheese); }
   .results-screen.told .results-tabs { align-self: stretch; }
   .results-screen.told .results-tabs button { flex: 1 1 auto; min-width: var(--target); }
   .results-screen.told:not(.alone) .results-tabs .tab-shop { display: block; }
+  /* Four tabs in one line: the last one is only its sign. */
+  .results-screen.told .results-tabs { flex-wrap: nowrap; }
+  .results-screen.told .results-tabs .tab-settings { flex: 0 0 var(--target); padding: 0; }
+  .results-tabs .tab-settings svg.i { display: inline-block; }
+  .results-tabs .tab-settings span { display: none; }
   .hiding { grid-template: "said" auto "plans" auto "list" auto / minmax(0, 1fr); }
   .hiding-said li { font-size: var(--fs-15); }
   .results-buttons { flex-wrap: wrap; }
@@ -267,7 +289,7 @@ svg.pip-cheese.on { color: var(--cheese); }
 /* A phone on its side: the tabs stand beside the outcome, so that the rows get the height. */
 @media (max-height: 500px) and (min-width: 600px) {
   .results-screen:has(> .results-tabs) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 300px); gap: var(--s2) var(--s4); padding-top: 0; padding-bottom: var(--foot, 72px); align-items: center; }
-  .results-screen:has(> .results-tabs) > .results-cols, .hiding-col { grid-column: 1 / -1; }
+  .results-screen:has(> .results-tabs) > .results-cols, .hiding-col, .settings-col { grid-column: 1 / -1; }
   .hiding { grid-template: "plans said" auto "plans list" 1fr / minmax(0, 1fr) minmax(0, 280px); gap: var(--s2) var(--s4); }
   .results-screen[data-tab="hiding"] .results-sub { display: none; }
   .results-screen:has(> .results-tabs) .results-title { font-size: var(--fs-28); }
@@ -275,7 +297,8 @@ svg.pip-cheese.on { color: var(--cheese); }
   .results-tabs ~ .results-buttons { padding-top: var(--s3); padding-bottom: max(var(--s2), var(--safe-b)); }
 }
 @media (max-width: 599px) {
-  .settings-section .seg, .solo .seg, .panel-section.bots .seg, .panel-section.mode .seg { display: flex; width: 100%; flex-wrap: nowrap; }
+  .solo .setting, .rules-of-round .setting, .panel-section.bots .setting, .panel-section.mode .setting { padding: var(--s2) 0; }
+  .settings-section .seg, .solo .seg, .rules-of-round .seg, .panel-section.bots .seg, .panel-section.mode .seg { display: flex; width: 100%; flex-wrap: nowrap; }
   .solo .solo-map .seg { flex-wrap: wrap; }
-  .settings-section .seg button, .solo .seg button, .panel-section.bots .seg button, .panel-section.mode .seg button { flex: 1 1 auto; padding: 0 6px; font-size: 14px; min-width: var(--target); }
+  .settings-section .seg button, .solo .seg button, .rules-of-round .seg button, .panel-section.bots .seg button, .panel-section.mode .seg button { flex: 1 1 auto; padding: 0 6px; font-size: 14px; min-width: var(--target); }
 }

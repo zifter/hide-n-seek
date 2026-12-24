@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { ROOM, ROUND } from "../../src/shared/constants";
-import { join, newRoom, T0 } from "./helpers";
+import { goOn, join, newRoom, T0 } from "./helpers";
 
-function playRound(e: ReturnType<typeof newRoom>, host: string, t: number): { seeker: string; t: number } {
-  if (e.state.phase !== "hiding") e.message(host, { t: "start" }, t);
+function playRound(e: ReturnType<typeof newRoom>, t: number): { seeker: string; t: number } {
+  if (e.state.phase !== "hiding") goOn(e, t);
   const seeker = e.seeker()!;
   const id = seeker.bot ? "bot" : seeker.id;
   const end = t + ROUND.hidingMs + e.state.seekingMs;
@@ -19,7 +19,7 @@ describe("seeker rotation with bots (owner rule: alone with bots, bots take turn
     let t = T0;
     const seekers: string[] = [];
     for (let i = 0; i < 8; i++) {
-      const r = playRound(e, a, t);
+      const r = playRound(e, t);
       seekers.push(r.seeker);
       t = r.t + 10;
     }
@@ -34,7 +34,7 @@ describe("seeker rotation with bots (owner rule: alone with bots, bots take turn
     let t = T0;
     const seekers: string[] = [];
     for (let i = 0; i < 4; i++) {
-      const r = playRound(e, a, t);
+      const r = playRound(e, t);
       seekers.push(r.seeker);
       t = r.t + 10;
     }
@@ -60,7 +60,7 @@ describe("solo (spec solo-play)", () => {
       expect(e.player(a)!.role).toBe("hider");
       t += ROUND.hidingMs + e.state.seekingMs;
       e.advance(t);
-      t += ROUND.resultsWithBotsMs;
+      t += ROUND.resultsAloneMs;
       e.advance(t);
     }
   });
@@ -74,26 +74,26 @@ describe("solo (spec solo-play)", () => {
       seekers.add(e.seeker()!.id);
       t += ROUND.hidingMs + e.state.seekingMs;
       e.advance(t);
-      t += ROUND.resultsWithBotsMs;
+      t += ROUND.resultsAloneMs;
       e.advance(t);
     }
     expect(seekers.size).toBe(4);
   });
 
-  it("starts the next round by itself a few seconds after the results, and Start skips the wait", () => {
+  it("starts the next round by itself a few seconds after the results, and Next skips the wait", () => {
     const e = newRoom({ role: "mouse", bots: 2, difficulty: "normal" });
     const a = join(e, "c1", "Me", 1, T0, { ticket: "ticket" })!;
     let t = T0 + ROUND.hidingMs + e.state.seekingMs;
     e.advance(t);
     expect(e.state.phase).toBe("results");
-    expect(e.state.results!.autoNextAt).toBe(t + ROUND.resultsWithBotsMs);
-    e.advance(t + ROUND.resultsWithBotsMs);
+    expect(e.state.results!.autoNextAt).toBe(t + ROUND.resultsAloneMs);
+    e.advance(t + ROUND.resultsAloneMs);
     expect(e.state.phase).toBe("hiding");
     expect(e.state.round).toBe(2);
-    t = t + ROUND.resultsWithBotsMs + ROUND.hidingMs + e.state.seekingMs;
+    t = t + ROUND.resultsAloneMs + ROUND.hidingMs + e.state.seekingMs;
     e.advance(t);
     expect(e.state.phase).toBe("results");
-    e.message(a, { t: "start" }, t + 500);
+    e.message(a, { t: "next" }, t + 500);
     expect(e.state.phase).toBe("hiding");
     expect(e.state.round).toBe(3);
   });

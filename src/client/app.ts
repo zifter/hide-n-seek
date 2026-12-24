@@ -14,6 +14,7 @@ import { h } from "./ui/dom";
 import type { Feedback } from "./ui/feedback";
 import { t } from "./ui/i18n";
 import { setReduceMotion } from "./ui/motion";
+import { loadRoomChoice } from "./ui/room-settings";
 import type { Router } from "./ui/router";
 import { friendsScreen } from "./ui/screens/friends";
 import { joinForm } from "./ui/screens/join";
@@ -183,7 +184,7 @@ export class App {
       () =>
         friendsScreen({
           create: async () => {
-            const res = await createRoom();
+            const res = await createRoom(undefined, loadRoomChoice());
             if ("error" in res) return apiError(res.error);
             const lookup = await lookupRoom(res.code);
             if (!lookup) return t("error.network");
@@ -281,7 +282,7 @@ export class App {
   }
 
   /** Solo results: the panel in "change settings" mode; confirming sends the settings and the next round. */
-  private changeSolo(_room: RoomView, send: (m: ClientMsg) => void): void {
+  private changeSolo(_room: RoomView, send: (m: ClientMsg) => void, closed: () => void): void {
     if (this.d.router.overlayNames.includes("solo-change")) return;
     let stop: (() => void) | null = null;
     this.openOverlay("solo-change", () => {
@@ -295,7 +296,7 @@ export class App {
         },
         back: () => this.closeOverlay("solo-change"),
       });
-      return { el, leave: () => stop?.() };
+      return { el, leave: () => (stop?.(), closed()) };
     });
   }
 
@@ -328,7 +329,7 @@ export class App {
           this.title();
         },
         joinFailed: (err, taken) => this.joinRefused(code, join, err, taken),
-        changeSolo: (room, send) => this.changeSolo(room, send),
+        changeSolo: (room, send, closed) => this.changeSolo(room, send, closed),
         closeResultsOverlays: () => this.closeOverlay("solo-change"),
         overlayOpen: () => this.d.router.overlayNames.length > 0,
         openSettings: () => this.openSettings(),

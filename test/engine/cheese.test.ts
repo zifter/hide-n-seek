@@ -302,7 +302,7 @@ describe("dropping cheese", () => {
     for (const p of old.players) for (const k of ["take", "droppedAt", "delivered", "cheesePts"]) delete p[k];
     old.checkpointAt = now;
     const back = RoomEngine.restore(JSON.stringify(old), FLAT, now + 100, new Set(e.players.map((p) => p.conn!)));
-    back.advance(now + 200_000);
+    back.advance(back.state.deadline!);
     expect(back.state.results!.lines.every((l) => Number.isFinite(l.round) && l.cheese === 0)).toBe(true);
   });
 });
