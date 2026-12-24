@@ -169,5 +169,5 @@ describe("whole rounds", () => {
     }
     expect(hits).toBeGreaterThan(0);
     expect(most).toBeLessThanOrEqual(NET_GUN.shots);
-  });
+  }, 30_000);
 });

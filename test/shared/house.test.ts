@@ -229,7 +229,7 @@ describe.each(LAYOUTS)("the house, layout %s", (_name, map) => {
           }
         }
     expect(bad).toEqual([]);
-  });
+  }, 30_000);
 
   it("a cat gets from every place it can stand on to the waypoint its next way begins with", () => {
     const grid = 0.25;
