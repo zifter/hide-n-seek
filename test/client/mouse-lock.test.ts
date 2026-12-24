@@ -21,6 +21,8 @@ class Browser {
   /** How long an answer takes, ms; 0: at once, Infinity: it never comes. */
   delay = 0;
   private waiting = false;
+  /** As Chrome really refuses: the promise after `delay`, and the event about it so much later still, ms. */
+  lateError = 0;
   constructor(readonly canvas: HTMLCanvasElement) {
     Object.defineProperty(document, "pointerLockElement", { configurable: true, get: () => this.held });
     Object.defineProperty(navigator, "userActivation", { configurable: true, value: { get isActive() { return false; } } });
@@ -34,6 +36,16 @@ class Browser {
         return Promise.reject(new DOMException("pending", "InvalidStateError"));
       }
       if (now - this.escAt < 1250 || (!this.byPage && now - this.gestureAt > 5000)) {
+        if (this.lateError) {
+          this.waiting = true;
+          return new Promise((_, no) => {
+            setTimeout(() => {
+              this.waiting = false;
+              no(new DOMException("no", "NotAllowedError"));
+              setTimeout(() => document.dispatchEvent(new Event("pointerlockerror")), this.lateError);
+            }, this.delay);
+          });
+        }
         document.dispatchEvent(new Event("pointerlockerror"));
         return Promise.reject(new DOMException("no", "NotAllowedError"));
       }
@@ -93,8 +105,8 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function start(role: "hider" | "seeker", wallet = 0, over: { readonly touch?: boolean } = {}): void {
-  e = newRoom({ role: role === "seeker" ? "seeker" : "mouse", bots: 1, difficulty: "easy" }, true);
+function start(role: "hider" | "seeker", wallet = 0, over: { readonly touch?: boolean } = {}, economy = true): void {
+  e = newRoom({ role: role === "seeker" ? "seeker" : "mouse", bots: 1, difficulty: "easy" }, economy);
   me = join(e, "c1", "Me", 1, T0, { ticket: "ticket" })!;
   e.player(me)!.wallet = wallet;
   const canvas = document.createElement("canvas");
@@ -115,6 +127,8 @@ function frame(ms = 16): void {
   h!.frame();
 }
 const wait = (ms: number) => vi.advanceTimersByTime(ms);
+/** The same where the browser answers through promises. */
+const settle = (ms: number) => vi.advanceTimersByTimeAsync(ms);
 /** Whether moving the mouse, no button down, turns the view. */
 function looks(): boolean {
   frame();
@@ -225,6 +239,99 @@ describe("the mouse over whole rounds", () => {
     }
   });
 
+  it("a lock that was won ends the old retry, and the next Resume gets its own", async () => {
+    for (const late of [false, true]) {
+      start("hider");
+      if (late) [chrome.delay, chrome.lateError] = [5, 16];
+      chrome.press();
+      await settle(1000);
+      chrome.esc();
+      await settle(9000);
+      chrome.key("Escape");
+      await settle(150);
+      expect(chrome.held).toBeNull();
+      chrome.key("KeyW");
+      await settle(600);
+      expect([late, chrome.held]).toEqual([late, chrome.canvas]);
+      chrome.esc();
+      await settle(150);
+      resume();
+      await settle(ASK_AGAIN_MS + 50);
+      expect([late, paused(), looks()]).toEqual([late, false, true]);
+      h!.dispose();
+      input.dispose();
+      document.body.replaceChildren();
+    }
+  });
+
+  it("the late event about a refusal does not undo the lock that was won after it", async () => {
+    start("hider");
+    [chrome.delay, chrome.lateError] = [5, 30];
+    chrome.press();
+    await settle(1000);
+    chrome.esc();
+    await settle(1245);
+    resume();
+    // Refused at 1250; the key right after it is granted before the event comes.
+    await settle(6);
+    expect(chrome.held).toBeNull();
+    chrome.press();
+    // Now the event is there, and nobody asks any more.
+    await settle(1000);
+    expect([looks(), input["againTimer"]]).toEqual([true, 0]);
+    chrome.leave();
+    expect(input.mouseLook).toBe("click");
+  });
+
+  it("a key pressed while the game waits to ask again is not lost", () => {
+    start("hider");
+    chrome.press();
+    wait(1000);
+    chrome.leave();
+    wait(9000);
+    // Too long after a gesture: the press on Resume does not count for this browser, nor does the retry.
+    h!.session["resume"]();
+    wait(ASK_AGAIN_MS + 1);
+    expect([looks(), input.mouseLook]).toEqual([false, "drag"]);
+    chrome.key("KeyW");
+    wait(ASK_AGAIN_MS + 1);
+    expect(looks()).toBe(true);
+  });
+
+  it("a lock taken back at once is asked for once more", () => {
+    start("hider");
+    chrome.press();
+    wait(100);
+    chrome.leave();
+    expect(paused()).toBe(false);
+    wait(ASK_AGAIN_MS + 1);
+    expect(looks()).toBe(true);
+  });
+
+  it("whatever the order of Esc, Resume, keys and presses, the last gesture brings the mouse", async () => {
+    let seed = 7;
+    const pick = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
+    start("hider");
+    for (let run = 0; run < 400; run++) {
+      [chrome.delay, chrome.lateError] = [[0, 0], [5, 16], [40, 16], [5, 300]][pick(4)]! as [number, number];
+      const steps: string[] = [`${chrome.delay}/${chrome.lateError}`];
+      const act = async (kind: number) => {
+        if (kind === 0) steps.push("esc"), chrome.held ? chrome.esc() : chrome.key("Escape");
+        else if (kind === 1) steps.push("key"), chrome.key("KeyW");
+        else if (paused()) steps.push("resume"), resume();
+        else steps.push("press"), chrome.press();
+        const ms = [0, 10, 60, 150, 350, 600, 1300, 9000][pick(8)]!;
+        steps.push(String(ms));
+        await settle(ms);
+      };
+      for (let i = 2 + pick(6); i > 0; i--) await act(pick(3));
+      if (paused()) await act(2);
+      if (!paused()) await act(1 + pick(2));
+      await settle(2 * ASK_AGAIN_MS + 200);
+      if (!paused()) expect(chrome.held, `${run}: ${steps.join(" ")}`).toBe(chrome.canvas);
+    }
+  });
+
   it("another tab opens the pause, and Resume brings the mouse back", () => {
     start("hider");
     chrome.press();
@@ -253,6 +360,17 @@ describe("the mouse over whole rounds", () => {
     chrome.key("KeyW");
     wait(5000);
     expect(chrome.held).toBeNull();
+  });
+
+  it("Resume in the dark leaves the pointer free until Go, also in a room without the shop", () => {
+    start("seeker", 0, {}, false);
+    expect(document.querySelector<HTMLElement>(".hiding-shop")!.hidden).toBe(true);
+    h!.session["togglePause"]();
+    resume();
+    expect([paused(), chrome.asked]).toEqual([false, 0]);
+    h!.session["lockedAt"] = 0;
+    go();
+    expect(looks()).toBe(true);
   });
 
   it("two keys together, or Go and a press, are one request, and the pause stays shut", () => {

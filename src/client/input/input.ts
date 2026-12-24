@@ -126,7 +126,9 @@ export class DesktopInput implements InputSource {
   wanted: () => boolean = () => false;
   private asked: Ask = { counts: true, again: true };
   /** The request the browser has not answered yet: another one beside it would upset both. */
-  private pending: { at: number; promised: boolean } | null = null;
+  private pending: { at: number } | null = null;
+  /** The last request answers with a promise: the event that says the same may come much later, even after a lock won since. */
+  private promised = false;
   /** A press or a key that came meanwhile: its turn is after a refusal. */
   private next: Ask | null = null;
   private refusedAt = -Infinity;
@@ -150,7 +152,7 @@ export class DesktopInput implements InputSource {
       // pressed keeps the focus, so the other keys go on working.
       const at = e.target as HTMLElement | null;
       if (at?.closest?.("input, textarea") || ((e.code === "Space" || e.code === "Enter") && at?.closest?.("button"))) return;
-      if (GAME_KEY.test(e.code) && !e.ctrlKey && !e.metaKey && !e.altKey && !this.drag && (!this.refused || performance.now() - this.refusedAt > ASK_AGAIN_MS)) this.takeBack();
+      if (GAME_KEY.test(e.code) && !e.ctrlKey && !e.metaKey && !e.altKey && !this.drag) this.askWithKey();
       this.keys.add(e.code);
       if (e.code === "Space") this.jump = true;
       if (e.code === "KeyE") this.action = this.take = this.use = true;
@@ -227,16 +229,19 @@ export class DesktopInput implements InputSource {
       if (e.pointerId === this.drag?.id) this.drag = null;
     });
     on(document, "pointerlockerror" as keyof WindowEventMap, () => {
-      if (!this.pending?.promised) this.onRefused(this.asked);
+      if (!this.promised) this.onRefused(this.asked);
     });
     on(document, "pointerlockchange" as keyof WindowEventMap, () => {
       if (document.pointerLockElement === canvas) {
         this.lockedAt = performance.now();
         this.refused = false;
         this.pending = this.next = null;
+        // The retry was for this lock: left over, it would come at a wrong moment after the next one is lost.
+        this.stopRetry();
       } else if (performance.now() - this.lockedAt < LOCK_KEPT_MS) {
         this.refused = true;
         this.refusedAt = performance.now();
+        if (this.asked.again) this.retry();
       }
     });
   }
@@ -254,6 +259,13 @@ export class DesktopInput implements InputSource {
     if (this.wanted() && document.pointerLockElement !== this.canvas) this.ask({ counts: false, again: true });
   }
 
+  /** A key of the game asks too. Where the browser says no it does not ask with every key, but no key is lost. */
+  private askWithKey(): void {
+    const left = this.refusedAt + ASK_AGAIN_MS - performance.now();
+    if (!this.refused || left < 0) this.takeBack();
+    else if (!this.againTimer) this.retry(left);
+  }
+
   private ask(how: Ask): void {
     if (this.pending && performance.now() - this.pending.at < ANSWER_MS) {
       // The game may have asked without a gesture; this one has it. A press says more than a key.
@@ -262,9 +274,9 @@ export class DesktopInput implements InputSource {
     }
     this.asked = how;
     this.next = null;
-    const mine: NonNullable<DesktopInput["pending"]> = { at: performance.now(), promised: false };
-    this.pending = mine;
-    mine.promised = requestLock(this.canvas, () => this.pending === mine && this.onRefused(how));
+    const mine = (this.pending = { at: performance.now() });
+    this.promised = false;
+    this.promised = requestLock(this.canvas, () => this.pending === mine && this.onRefused(how));
   }
 
   private onRefused(how: Ask): void {
@@ -273,11 +285,22 @@ export class DesktopInput implements InputSource {
     if (how.counts) this.refused = true;
     this.refusedAt = performance.now();
     if (next && (next.counts || this.wanted())) return this.ask(next);
-    if (!how.again || this.againTimer || !this.wanted()) return;
+    if (how.again) this.retry();
+  }
+
+  /** Asks once more by itself, this long after the latest refusal: an earlier one says nothing about the pause after a new Esc. */
+  private retry(ms = ASK_AGAIN_MS): void {
+    this.stopRetry();
+    if (!this.wanted() || document.pointerLockElement === this.canvas) return;
     this.againTimer = window.setTimeout(() => {
       this.againTimer = 0;
       if (this.wanted() && document.pointerLockElement !== this.canvas) this.ask({ counts: false, again: false });
-    }, ASK_AGAIN_MS);
+    }, ms);
+  }
+
+  private stopRetry(): void {
+    window.clearTimeout(this.againTimer);
+    this.againTimer = 0;
   }
 
   private look(dx: number, dy: number): void {
@@ -324,7 +347,7 @@ export class DesktopInput implements InputSource {
 
   dispose(): void {
     for (const f of this.off) f();
-    window.clearTimeout(this.againTimer);
+    this.stopRetry();
     if (document.pointerLockElement === this.canvas) document.exitPointerLock();
   }
 }
