@@ -1,7 +1,7 @@
 // My side of the cat's echo (spec echolocation): the cat's control and its rest, the last wave and what it showed. The room
 // server has the last word and decides what the cat is shown.
 import { ECHO } from "../../shared/constants";
-import type { EchoFound, EchoWave } from "../../shared/echo";
+import { echoStrength, type EchoFound, type EchoWave } from "../../shared/echo";
 import type { Vec3 } from "../../shared/geom";
 import type { ClientMsg } from "../../shared/protocol";
 
@@ -47,9 +47,9 @@ export class EchoSide {
     this.send({ t: "echo" });
   }
 
-  /** Where the cat is shown something now. */
-  shown(now: number): { id: string; pos: Vec3 }[] {
-    return this.found.flatMap((f, i) => (now < f.at + ECHO.showMs ? [{ id: `echo-${i}`, pos: f.pos }] : []));
+  /** Where the cat is shown something now, and how clearly. */
+  shown(now: number): { id: string; pos: Vec3; strength: number }[] {
+    return this.found.flatMap((f, i) => (now < f.at + ECHO.showMs ? [{ id: `echo-${i}`, pos: f.pos, strength: echoStrength(now - f.at) }] : []));
   }
 
   hud(now: number): EchoHud {

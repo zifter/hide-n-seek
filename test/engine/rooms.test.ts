@@ -160,10 +160,10 @@ describe("rounds (spec round-lifecycle)", () => {
     return { e, a, b, c };
   }
 
-  it("runs hiding for 30 s, then seeking for 100 s with 3 players", () => {
+  it("runs hiding for 15 s, then seeking for 100 s with 3 players", () => {
     const { e, a } = three();
     e.message(a, { t: "start" }, T0);
-    expect(e.state.deadline).toBe(T0 + ROUND.hidingMs);
+    expect(e.state.deadline).toBe(T0 + 15_000);
     e.advance(T0 + ROUND.hidingMs);
     expect(e.state.phase).toBe("seeking");
     expect(e.state.deadline).toBe(T0 + ROUND.hidingMs + 100_000);

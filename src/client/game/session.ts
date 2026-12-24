@@ -30,6 +30,7 @@ import { createAvatar, hexColor, type Avatar } from "../scene/avatar";
 import { CATCH_CLIP_MS } from "../scene/characters";
 import { CameraRig, CAT_EYE, placeCamera } from "../scene/camera";
 import { DisguiseView } from "../scene/disguise";
+import { holeTop } from "../scene/holes";
 import { createEffects, type Effects } from "../scene/effects";
 import { createFirstPersonNet, type FirstPersonNet } from "../scene/fp-net";
 import type { Stage } from "../scene/stage";
@@ -59,6 +60,7 @@ import type { CheesePiece } from "../scene/cheese";
 import { CageSide } from "./cage";
 import { CheeseHands } from "./cheese";
 import { EchoSide } from "./echo";
+import { HolesAhead, type HoleAhead } from "./holes";
 import { INTERP_DELAY_MS, swingDue, Track } from "./interp";
 import { LampHands } from "./lamps";
 import { PrankHands } from "./pranks";
@@ -174,6 +176,7 @@ export class GameSession {
   private readonly lamps: LampHands;
   private readonly pranks: PrankHands;
   private readonly echo: EchoSide;
+  private readonly ahead = new HolesAhead();
   private readonly cage: CageSide;
   /** When my last prank worked, for the ghost's nod. */
   private prankedAt = -Infinity;
@@ -858,6 +861,7 @@ export class GameSession {
       const v = (m.view = replayView(last.me.pos, last.others.find((o) => o.id === cat?.[0])?.pos ?? null, this.arena.boxes));
       placeCamera(this.ctx.stage.camera, v.eye, v.yaw, v.pitch);
       this.marks.update([], this.ctx.stage.camera, 0, 0);
+      this.ctx.world.holes.update([], v.eye, 0, true);
     }
     const over = into >= CATCH_MOMENT.replay;
     this.ctx.world.cheese.update(shot.cheese, performance.now(), true);
@@ -1022,6 +1026,7 @@ export class GameSession {
     const color = this.myView()?.color ?? 0;
     if (lr === "mouse") {
       this.myAvatar = createAvatar(this.ctx.stage.scene, "mouse", paletteOf(color), this.ctx.world.lighting, "me");
+      this.myAvatar.setMine();
       this.myDisguise = this.disguiseOf(this.myAvatar);
     }
     if (lr === "cat") {
@@ -1097,6 +1102,7 @@ export class GameSession {
     this.ctx.world.evening.round(null, "day");
     this.marks.update([], this.ctx.stage.camera, 0, 0);
     this.ctx.world.cheese.clear();
+    this.ctx.world.holes.update([], [0, 0, 0], 0, true);
     this.items.reset();
     this.catSwungAt = -Infinity;
     this.ctx.world.items.clear();
@@ -1489,7 +1495,8 @@ export class GameSession {
     for (const p of view?.pieces ?? []) {
       if (p.by === undefined) items.push({ id: p.id, pos: p.pos, yaw: 0.5 + p.pos[0], carrier: null });
       else if (p.by === this.me) {
-        if (local) items.push({ id: p.id, pos: local.drawPos(), yaw: local.yaw, carrier: { id: p.by, ground: local.body.onGround } });
+        // With the camera pressed against me I am not drawn, nor is what I hold: it would fill the view.
+        if (local) items.push({ id: p.id, pos: local.drawPos(), yaw: local.yaw, carrier: { id: p.by, ground: local.body.onGround }, ...(this.rig.showsBody ? {} : { hidden: true }) });
       } else {
         const r = this.remotes.get(p.by);
         const pose = r && !r.track.stale(this.clock.now()) ? r.track.at(shown) : null;
@@ -1497,20 +1504,35 @@ export class GameSession {
       }
     }
     this.ctx.world.cheese.update(items, performance.now());
+    const holes = this.holesAhead();
+    const eye = this.ctx.stage.camera.position;
+    this.ctx.world.holes.update(holes, [eye.x, eye.y, eye.z], performance.now(), reducedMotion());
     const { engine, camera } = this.ctx.stage;
     const scale = engine.getHardwareScalingLevel();
-    this.marks.update(this.myRole() === "seeker" ? [...this.trapMarks(shown, this.clock.now()), ...this.echoMarks(this.clock.now()), ...this.cageMarks()] : [...this.cheeseMarks(), ...this.cageMarks()], camera, engine.getRenderWidth() * scale, engine.getRenderHeight() * scale, this.ctx.touch);
+    this.marks.update(this.myRole() === "seeker" ? [...this.trapMarks(shown, this.clock.now()), ...this.echoMarks(this.clock.now()), ...this.cageMarks()] : [...this.cageMarks(), ...this.cheeseMarks(), ...this.holeMarks(holes)], camera, engine.getRenderWidth() * scale, engine.getRenderHeight() * scale, this.ctx.touch, holes.length && this.rig.showsBody ? local!.drawPos() : null);
     return items;
   }
 
-  /** A mouse knows where the cheese lies, and with a piece in its paws where the holes are. */
+  /** With a piece in its paws a mouse sees where it can bring it. */
+  private holesAhead(): readonly HoleAhead[] {
+    if (this.local && this.myRole() === "hider" && this.hands.carrying(this.me)) return this.ahead.look(this.arena, this.local.body.pos, performance.now());
+    this.ahead.reset();
+    return [];
+  }
+
+  /** On top of the light at each hole, or at the edge of the screen. */
+  private holeMarks(holes: readonly HoleAhead[]): Mark[] {
+    const eye = this.ctx.stage.camera.position;
+    return holes.map(({ id, pos: [x, y, z], way, nearest }) => ({ id, kind: "hole", at: [x, y + holeTop(Math.hypot(x - eye.x, y - eye.y, z - eye.z)), z], distance: way, keep: true, strong: nearest }));
+  }
+
+  /** A mouse knows where the cheese lies, until it has a piece in its paws. */
   private cheeseMarks(): Mark[] {
     const view = this.hands.view;
     const local = this.local;
-    if (!view || !local || this.myRole() !== "hider") return [];
+    if (!view || !local || this.myRole() !== "hider" || this.hands.carrying(this.me)) return [];
     const at = local.body.pos;
     const far = (p: Vec3) => Math.hypot(p[0] - at[0], p[1] - at[1], p[2] - at[2]);
-    if (this.hands.carrying(this.me)) return this.arena.mouseHoles.map((o) => ({ id: o.id, kind: "hole", at: [o.pos[0], o.pos[1] + 0.35, o.pos[2]], distance: far(o.pos), keep: true }));
     // The one my paws reach has the prompt instead. The nearest one shows which way to go also out of view.
     const free = view.pieces.filter((p) => p.by === undefined).sort((a, b) => far(a.pos) - far(b.pos));
     return free.filter((p) => p.id !== this.hands.near?.id).map((p, i) => ({ id: p.id, kind: "cheese", at: [p.pos[0], p.pos[1] + 0.3, p.pos[2]], distance: far(p.pos), keep: i === 0 }));
@@ -1579,7 +1601,7 @@ export class GameSession {
   private echoMarks(now: number): Mark[] {
     const at = this.local?.body.pos;
     if (!at) return [];
-    return this.echo.shown(now).map(({ id, pos }) => ({ id, kind: "echo", at: pos, distance: Math.hypot(pos[0] - at[0], pos[1] - at[1], pos[2] - at[2]), keep: true, edge: true }));
+    return this.echo.shown(now).map(({ id, pos, strength }) => ({ id, kind: "echo", at: pos, strength, distance: Math.hypot(pos[0] - at[0], pos[1] - at[1], pos[2] - at[2]), keep: true, edge: true }));
   }
 
   /** Over every mouse in a trap or under a net that the cat may know of. */
