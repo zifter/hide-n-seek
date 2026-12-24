@@ -85,7 +85,17 @@ export class Moments {
     this.late(name === null ? t("moment.lastYou") : t("moment.last", { name }));
   }
 
+  /** My card "Now you're a cat" stands where the lines go: they come after it. */
+  private afterTurned(show: () => void): void {
+    if (this.el.querySelector(".moment.turned")) this.timers.push(window.setTimeout(show, Math.max(0, this.keepUntil - performance.now())));
+    else show();
+  }
+
   private late(text: string): void {
+    this.afterTurned(() => this.lateLine(text));
+  }
+
+  private lateLine(text: string): void {
     // A catch of the same moment stays; what comes second stands below.
     const below = this.el.querySelector('[data-moment="catch"]') ? " below" : "";
     this.show(h("div", { class: `moment banner${below}`, "data-moment": "finale" }, h("div", { class: "plate banner-text", text })), MOMENT_MS.finale, "plateIn");
@@ -107,8 +117,10 @@ export class Moments {
     const now = turned ? t(names.length > 1 ? "catch.turnedMany" : "catch.turned") : caged ? t("catch.caged") : "";
     const caption = caged === "me" ? t("catch.cagedYou") : turned && me ? t("catch.turnedYou") : [...(now ? [now] : []), t("catch.left", { n: left })].join(" · ");
     const line = h("div", { class: "plate catch-line" }, icon("net"), h("div", {}, h("div", { class: "catch-title", text: title }), h("div", { class: "caption", text: caption })));
-    const below = this.el.querySelector('[data-moment="finale"]') ? " below" : "";
-    this.show(h("div", { class: `moment-catch${below}`, "data-moment": "catch" }, line), MOMENT_MS.catchLine, "plateIn");
+    this.afterTurned(() => {
+      const below = this.el.querySelector('[data-moment="finale"]') ? " below" : "";
+      this.show(h("div", { class: `moment-catch${below}`, "data-moment": "catch" }, line), MOMENT_MS.catchLine, "plateIn");
+    });
   }
 
   /** The cat's own catch: a short mark at the centre of the screen (spec game-ui). */
