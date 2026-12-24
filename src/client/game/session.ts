@@ -552,8 +552,7 @@ export class GameSession {
         return;
       case "echo":
         if (!this.me || !this.inRound()) return;
-        this.echo.news(m);
-        if (m.wave) {
+        if (this.echo.news(m) && m.wave) {
           this.ctx.world.echo.call(m.wave);
           this.sounds.at("echo", m.wave.pos);
         }
@@ -561,7 +560,7 @@ export class GameSession {
       case "echoed":
         if (!this.inRound() || this.myRole() !== "seeker") return;
         if (!m.mice.length && !m.spots.length) return this.say(t("notice.echoNone"));
-        this.echo.show(m);
+        if (!this.echo.show(m)) return;
         this.ctx.world.echo.show(m);
         for (const pos of [...m.mice.map((x) => x.pos), ...m.spots]) this.sounds.at("echoFound", pos);
         return;

@@ -67,7 +67,9 @@ export interface Plate {
 
 const GAP = 4;
 const EPS = 1e-6;
-const meet = (a: Plate, b: Plate) => Math.abs(a.x - b.x) < (a.w + b.w) / 2 + GAP && Math.abs(a.y - b.y) < (a.h + b.h) / 2 + GAP;
+/** One that was just moved to the gap does not meet the other any more, however its place was rounded. */
+const NEAR = GAP - 0.01;
+const meet = (a: Plate, b: Plate) => Math.abs(a.x - b.x) < (a.w + b.w) / 2 + NEAR && Math.abs(a.y - b.y) < (a.h + b.h) / 2 + NEAR;
 
 /**
  * Moves a mark up until it covers none of `taken`; down or to a side where that is much nearer, or where up is no place that is
@@ -87,7 +89,17 @@ export function clearOf(p: Plate, taken: readonly Plate[], free: (at: Plate) => 
 
 /** About how large a mark is, px, and a mouse with cheese over its head, m. */
 const MARK = { w: 58, h: 28 } as const;
+const STRONG = { w: 66, h: 32 } as const;
 const CARRIER = { w: 0.42, h: 0.6 } as const;
+
+/**
+ * On a phone, what is not so high on the screen as a part of it but by its size (hud.css): the pause button and the resting stick,
+ * each as wide as the places a notch may move it to.
+ */
+const controls = (width: number, height: number): Plate[] => [
+  { x: width - 61, y: 32, w: 98, h: 48 },
+  { x: 118, y: height - 96, w: 164, h: 120 },
+];
 
 export class Marks {
   private els = new Map<string, { el: HTMLElement; text: HTMLElement; shown: string }>();
@@ -114,7 +126,7 @@ export class Marks {
       const off = offThumbs({ x, y });
       return !touch || (Math.abs(off.x - x) < EPS && Math.abs(off.y - y) < EPS);
     };
-    const taken: Plate[] = [];
+    const taken = touch ? controls(width, height) : [];
     const middle = me && Vector3.TransformCoordinates(new Vector3(me[0], me[1] + CARRIER.h / 2, me[2]), view);
     const seenMe = middle && placeOnScreen([middle.x, middle.y, middle.z], tan, aspect, false);
     if (seenMe) {
@@ -138,7 +150,8 @@ export class Marks {
       const shown = String(Math.max(1, Math.round(m.distance)));
       if (shown !== e.shown) e.text.textContent = e.shown = shown;
       const hole = m.kind === "hole";
-      let at = plate(hole && touch ? offThumbs(p) : p, MARK.w, MARK.h);
+      const size = m.strong ? STRONG : MARK;
+      let at = plate(hole && touch ? offThumbs(p) : p, size.w, size.h);
       if (hole) at = clearOf(at, taken, free);
       if (hole || m.kind === "cage") taken.push(at);
       e.el.classList.toggle("strong", !!m.strong);
