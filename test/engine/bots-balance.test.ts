@@ -70,7 +70,8 @@ describe("the bot cat as an opponent", () => {
     const dwells: number[] = [];
     const still: number[] = [];
     // Normal and hard are some 12 points apart (150 rounds each: 0.56 and 0.68); fewer rounds than 40 turn that round by chance.
-    const [easy, normal, hard] = ([["easy", 40], ["normal", 40], ["hard", 40]] as const).map(([d, n]) => rounds(d, n, dwells, still)) as [(number | null)[], (number | null)[], (number | null)[]];
+    // Easy has a limit of its own to keep, and 40 rounds are off by up to 0.07 (0.55 to 0.675, over 240 rounds 0.605): it plays 120.
+    const [easy, normal, hard] = ([["easy", 120], ["normal", 40], ["hard", 40]] as const).map(([d, n]) => rounds(d, n, dwells, still)) as [(number | null)[], (number | null)[], (number | null)[]];
     console.log(`bot mice caught: easy ${share(easy).toFixed(2)}, normal ${share(normal).toFixed(2)} (median ${median(normal).toFixed(0)} s), hard ${share(hard).toFixed(2)} (median ${median(hard).toFixed(0)} s)`);
     expect(share(easy)).toBeGreaterThan(0.15);
     expect(share(easy)).toBeLessThan(0.65);

@@ -9,3 +9,5 @@
 - [x] 7 From the review: a press that is held up does not move the swing; any part that shows under the net counts, be it narrow; a slow
   frame does not make a mouse notice the flying net late. Verify: `test/engine/net-aim.test.ts`, `test/shared/rules.test.ts`,
   `test/shared/house.test.ts`, `test/client/net-gun.test.ts`.
+- [x] 8 The Easy cat catches as many mice as before now that narrow parts count (it aims less well and swings a little later).
+  Verify: `test/engine/bots-balance.test.ts`, numbers in the PR.
