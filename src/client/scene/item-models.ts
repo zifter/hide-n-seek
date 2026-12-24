@@ -16,7 +16,7 @@ import { matte } from "./materials";
 import { Models, type Part, placeModel } from "./models";
 import type { Motion } from "./moving";
 import { SharedMaterials } from "./shared-materials";
-import { shownMouse } from "./shown-mouse";
+import { setStrength, shownMouse } from "./shown-mouse";
 
 /** How high a popper flies above the straight way, m. */
 const ARC = 0.5;
@@ -163,6 +163,7 @@ export function createItemModels(scene: Scene, manifest: Manifest, shared: Share
           shown.set(m.id, (i = mouse().createInstance(`shown-${m.id}`)));
           i.isPickable = false;
           i.alwaysSelectAsActiveMesh = true;
+          setStrength(i, 1);
         }
         i.position.set(...m.pos);
         i.rotation.y = m.yaw;

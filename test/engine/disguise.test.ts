@@ -62,9 +62,10 @@ describe("disguise charges (spec hider-disguise)", () => {
     expect(masks(e, m[0]!.conn!).at(-1)!.error).toBe("noCharge");
   });
 
-  it("charges do not stack over two unused minutes", () => {
+  it("charges do not stack in a round without a disguise", () => {
     const { e, m } = round();
-    e.advance(T0 + 120_000);
+    e.advance(SEEK + e.state.seekingMs - 100);
+    expect(e.state.phase).toBe("seeking");
     expect(m[0]!.charges).toBe(1);
   });
 

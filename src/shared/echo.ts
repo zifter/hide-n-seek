@@ -24,6 +24,16 @@ export function echoFront(w: EchoWave, now: number): number {
   return Math.max(0, Math.min(1, (now - w.at) / ECHO.waveMs)) * ECHO.radius;
 }
 
+/**
+ * How clear the cat sees what the wave reached `ms` ago, 1 to 0. A bot cat is given it for just as long
+ * (worker/echo.ts).
+ */
+export function echoStrength(ms: number): number {
+  if (ms < 0 || ms >= ECHO.showMs) return 0;
+  const k = Math.max(0, (ms - ECHO.clearMs) / (ECHO.showMs - ECHO.clearMs));
+  return 1 - k * k;
+}
+
 /** How far a place is from where the wave began, m: straight through whatever is between. */
 export const echoWay = (w: EchoWave, p: Vec3): number => Math.hypot(p[0] - w.pos[0], p[1] - w.pos[1], p[2] - w.pos[2]);
 
