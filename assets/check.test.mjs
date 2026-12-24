@@ -67,7 +67,11 @@ test("mouse trick clips keep their timing, scale and loop seams", () => {
     const start = end + 8 + (v.byteOffset ?? 0) + (a.byteOffset ?? 0);
     return Array.from({ length: a.count }, (_, i) =>
       Array.from({ length: width }, (_, j) =>
-        bytes.readFloatLE(start + i * (v.byteStride ?? 4 * width) + 4 * j),
+        // Turns are kept as whole numbers, the rest as fractions.
+        a.componentType === 5122
+          ? bytes.readInt16LE(start + i * (v.byteStride ?? 2 * width) + 2 * j) /
+            32767
+          : bytes.readFloatLE(start + i * (v.byteStride ?? 4 * width) + 4 * j),
       ),
     );
   }

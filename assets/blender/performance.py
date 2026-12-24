@@ -1,251 +1,464 @@
-"""Sample Blender actions on the game's named local joint axes (Y up, -Z forward)."""
-import json
-from math import cos, sin, tau, pi, hypot, atan2, acos
-import bpy
-from mathutils import Euler
+"""How the cat and the mouse move: every clip of the game, on the joints of characters.py (motion.py has the tools).
+
+    blender -b --factory-startup --python-exit-code 1 -P assets/blender/performance.py -- [cat|mouse] [--dir DIR]
+
+puts new clips into finished models without sculpting and painting them again.
+
+The game plays `walk` at 1.6 m/s, `run` at 3 m/s and `carry` at 2.25 m/s, faster and slower with the real speed. The clips
+stay in place, so a planted foot goes backwards at exactly that speed. The net comes down on the clock of the server:
+its way up ends at 150 ms, its way down at 400 ms.
+"""
+import math
+import os
+import sys
+
+import numpy as np
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from motion import TAU, Act, curve, euler, frame, unit  # noqa: E402
+from skin import animate, skeleton_of  # noqa: E402
+
+SIDES = (1, -1)
+SCALE = dict(cat=0.001, mouse=0.00036)
+# From the grip to the middle of the hoop, as characters.py makes them.
+STICK = 612.0
 
 
-def running_legs(phase, duration, unit, turn, move):
-    # Both avatars play the clip at actual speed / 3. The supporting ankle
-    # therefore travels backward 3 metres per authored second on either rig.
-    travel = 3 * duration / (30 * unit)
-    contact = 150 / travel
-    nearest = abs(phase % .5 - .25)
-    air = max(0, (nearest - contact) / (.25 - contact))
-    hip = 193 + 16 * min(1, nearest/contact)**2 + 72 * sin(pi*air/2)
-    move("pose", 0, hip-262)
+def soft(x):
+    x = np.clip(x, 0, 1)
+    return x * x * (3 - 2 * x)
 
-    # Pole is in front (-Z). The bind-pose knee is already 20 units forward.
-    thigh, calf = hypot(138,20), hypot(124,20)
-    for s in (-1,1):
-        dt = (phase - s*.25 + .5) % 1 - .5
-        if abs(dt) <= contact:
-            z, height, pitch = travel*dt, hip, 0
+
+class Player(Act):
+    """An act of one of the two, with the words of its body."""
+
+    def __init__(self, kind, skeleton, name, seconds, **more):
+        super().__init__(skeleton, name, seconds, STAND[kind], **more)
+        self.kind, self.cat = kind, kind == "cat"
+        self.k = 1.0 if self.cat else 0.82
+
+    def mid(self, bone):
+        return self.at[bone]
+
+    def foot(self, s, x=0, y=0, z=0, pitch=0, yaw=0, out=0.12, roll=None):
+        """The ankle, from where it is when the character stands. `roll`: how far the toes bend against the foot."""
+        n = str(s)
+        goal = self.at["foot" + n] + self._rows(x, y, z)
+        yaw = np.broadcast_to(np.asarray(yaw, float), self.t.shape) - s * 0.1
+        pitch = np.broadcast_to(np.asarray(pitch, float), self.t.shape)
+        if roll is not None:
+            self.turn("toes" + n, roll)
+        pole = np.stack([-np.sin(yaw) * 1.0 + s * out, np.zeros_like(yaw), -np.cos(yaw)], -1)
+        self.limb("leg" + n, "shin" + n, "foot" + n, goal, pole, (0, 0, -1), euler(self._rows(pitch, yaw, 0)))
+
+    def hand(self, s, at, pole=(0.45, -0.55, 0.7), net=None, bag=None, turn=(0, 0, 0), long=1.0, room=False):
+        """The wrist, in the frame of the chest as it stands in the bind pose, or in the `room`; x counts outwards. `net`, `bag`: where the
+        stick points and where the bag hangs, for the paw with the net."""
+        n = str(s)
+        R, P = self.world()
+        out = np.array([s, 1, 1])
+        at = np.broadcast_to(np.asarray(at, float), (len(self.t), 3)) * out
+        goal = at if room else P["chest"] + np.einsum("tij,tj->ti", R["chest"], at - self.at["chest"])
+        pole = (self._rows(*pole) if isinstance(pole, tuple) else pole) * out
+        facing = None
+        if net is not None:
+            z = -unit(np.broadcast_to(np.asarray(net, float), (len(self.t), 3)))
+            y = np.broadcast_to(np.asarray(bag, float), z.shape)
+            y = unit(y - z * (y * z).sum(1, keepdims=True))
+            facing = R["chest"] @ np.stack([np.cross(y, z), y, z], -1)
+        self.limb("arm" + n, "forearm" + n, "hand" + n, goal, np.einsum("tij,tj->ti", R["chest"], pole), (0, 0, 1), facing, long)
+        if net is None:
+            self.turn("hand" + n, *turn)
+
+    def land(self, hoop, wrist, k):
+        """Bends the swing of the right paw to where the net has to be in the room, by `k` (0..1): the middle of the hoop and
+        the wrist, both in the frame of the model. The stick stretches between them, the bag stays on top."""
+        R, P = self.world()
+        tip, was = self.at["grip"] - self.at["hand1"], self.fixed["hand1"]
+        turn, at = R["hand1"], P["hand1"]
+        net = tip + np.array([0, 0, -STICK])
+        now = at + np.einsum("tij,j->ti", turn, net)
+        hoop, wrist = now + (hoop - now) * k[:, None], at + (wrist - at) * k[:, None]
+        top = turn[:, :, 1] + (np.array([0, 1.0, 0]) - turn[:, :, 1]) * k[:, None]
+        facing, longer = turn, np.zeros(len(self.t))
+        for _ in range(6):
+            way = hoop - wrist - np.einsum("tij,j->ti", facing, tip)
+            longer = np.linalg.norm(way, axis=1) - STICK
+            z = -unit(way)
+            y = unit(top - z * (top * z).sum(1, keepdims=True))
+            facing = np.stack([np.cross(y, z), y, z], -1)
+        reach = np.linalg.norm(wrist - P["arm1"], axis=1) / (0.99 * sum(np.linalg.norm(self.at[b] - self.at[a]) for a, b in (("arm1", "forearm1"), ("forearm1", "hand1"))))
+        pole = P["forearm1"] - (P["arm1"] + at) / 2
+        for b in ("forearm1", "hand1"):
+            self.moves[b][:] = 0
+        self.limb("arm1", "forearm1", "hand1", wrist, pole, (0, 0, 1), facing, np.maximum(1, reach))
+        self.move("hoop", 0, 0, -longer)
+
+    def face(self, open=1.0, squint=0.0, brow=0.0, cross=0.0, jaw=0.0, look=(0, 0), wry=0.0):
+        """open: 0 shut, 1 as it stands, 1.8 wide with fright; squint lifts the lower lids; brow lifts the brows, cross turns
+        them down to the nose; wry does more on the left; jaw drops the mouth; look turns the eyes (right, up)."""
+        shut, own = (-0.2, self.turns["lid1"][0, 0])
+        low = self.turns["low1"][0, 0]
+        for s in SIDES:
+            n = str(s)
+            o = np.asarray(open, float) + (wry * 0.35 if s < 0 else -wry * 0.2)
+            self.turn("lid" + n, shut + (own - shut) * o - own)
+            self.turn("low" + n, (0.2 - low) * np.clip(1 - o, 0, 1) + squint)
+            up = np.asarray(brow, float) + (wry if s < 0 else -0.3 * wry)
+            # The forehead of the mouse slopes back: a raised brow slides up along it.
+            self.move("brow" + n, 0, 34 * up, -4 * np.abs(up) if self.cat else 42 * np.maximum(up, 0) - 4 * np.maximum(-up, 0))
+            self.turn("brow" + n, 0 if self.cat else 0.6 * np.maximum(up, 0), 0, s * np.asarray(cross, float))
+            self.turn("eye" + n, look[1], -np.asarray(look[0], float))
+        self.turn("jaw", -np.asarray(jaw, float))
+
+    def blinks(self, *times):
+        k = 1.0
+        for at in times:
+            k = k - self.bump(at, 0.12, 1.2)
+        return np.clip(k, 0, 1)
+
+    def hang(self, wind=0.0, push=(0, 0, 0), stiff=1.0):
+        """Everything loose follows. `wind`: how hard the air pushes backwards."""
+        push = np.broadcast_to(np.asarray(push, float), (len(self.t), 3)) + self._rows(0, 0, wind)
+        light = push * 1.0
+        # A scarf end on the chest cannot go straight back: the wind takes it round the side.
+        flap = self._rows(wind * 1.1, wind * 0.9, wind * 0.2)
+        if self.cat:
+            self.swing(["cap", "cap2", "cap3"], (-262, 948, 80), (4.6, 3.2, 2.7), (0.42, 0.3, 0.24), light, most=0.75)
+            self.swing(["scarf1"], (-60, 452, 176), 2.6, 0.24, light * 0.8, most=0.9)
+            self.swing(["scarf-1"], (56, 520, 176), 3.0, 0.24, light * 0.8, most=0.9)
+            self.swing(["bag"], self.at["bag"] + np.array([0, 210, 0]), 2.7, 0.24, light * 0.6, most=0.6)
+            tail = (3.2, 2.7, 2.4, 2.6)
+            tip = (0, 612, 262)
         else:
-            # Release, heel lift, passing pose, lead knee, then reach.
-            f = (dt-contact) % 1 / (1-2*contact)
-            points = [(0,150,209,0),(.09,194,139,-.29),(.26,146,91,-.79),
-                      (.46,24,112,-.56),(.65,-135,121,-.15),
-                      (.84,-192,140,.19),(.94,-185,169,.11),(1,-150,209,0)]
-            for a,b in zip(points,points[1:]):
-                if f <= b[0]:
-                    u = (f-a[0])/(b[0]-a[0])
-                    z,height,pitch = [p+(q-p)*u for p,q in zip(a[1:],b[1:])]
-                    break
-        length = hypot(z,height)
-        axis = atan2(-z,height)
-        upper = axis+acos((thigh**2+length**2-calf**2)/(2*thigh*length))-atan2(20,138)
-        lower = axis-acos((calf**2+length**2-thigh**2)/(2*calf*length))+atan2(20,124)
-        turn(f"leg{s}",upper)
-        turn(f"shin{s}",lower-upper)
-        turn(f"foot{s}",pitch-lower)
+            self.swing(["scarf1"], (110, 400, -170), 3.0, 0.22, light * 1.5 + flap, most=1.4)
+            self.swing(["scarf-1"], (62, 440, -170), 3.5, 0.22, light * 1.5 + flap * 1.2, most=1.4)
+            self.swing(["pack"], (0, 330, 200), 5.0, 0.3, push * 0.25, most=0.32)
+            tail = (3.4, 2.8, 2.6, 2.8)
+            tip = (0, 646, 425)
+        for s in SIDES:
+            self.swing([f"ear{s}"], self.at[f"ear{s}"] + (np.array([s * 34, 150, 0]) if self.cat else np.array([s * 60, 150, 0])), 6.5 if self.cat else 5.0, 0.3, light * (1.6 if self.cat else 3.2), most=0.75)
+        self.swing(["tail", "tail2", "tail3", "tip"], tip, np.array(tail) * stiff, 0.42, light * 0.5, most=0.5)
 
 
-def performance(cat, name, duration):
-    # Keep rig axes in glTF space. Sample the channels directly to avoid importing
-    # and reskinning meshes or baking an extra root correction into either LOD.
-    unit = .001 if cat else .00036
-    action = bpy.data.actions.new(("cat" if cat else "mouse") + "." + name)
-    slot = action.slots.new('OBJECT', "Rig")
-    strip = action.layers.new("Performance").strips.new(type='KEYFRAME')
-    curves = strip.channelbag(slot, ensure=True).fcurves
-    tracks = {}
-    frames = set()
+# How each of them stands: turns about x, y and z.
+STAND = dict(
+    cat={"lid1": (0.45, 0, 0), "lid-1": (0.45, 0, 0), "low1": (-0.25, 0, 0), "low-1": (-0.25, 0, 0), "jaw": (0.06, 0, 0), "fingers-1": (0, 0, -0.12),
+         "tail": (0.05, 0.55, 0), "tail2": (0.1, 0.5, 0), "tail3": (0, 0.1, 0.5)},
+    mouse={"lid1": (1.0, 0, 0), "lid-1": (1.0, 0, 0), "low1": (-0.35, 0, 0), "low-1": (-0.35, 0, 0), "jaw": (0.02, 0, 0), "fingers1": (0, 0, 0.75), "fingers-1": (0, 0, -0.75),
+           "tail": (0.1, -0.5, 0), "tail2": (0.2, -0.6, 0), "tail3": (0, 0.2, 0.3)},
+)
 
-    def key(bone, frame, xyz, path="rotation"):
-        frames.add(frame)
-        channel = bone + ":" + path
-        prop = {"rotation": "rotation_euler", "translation": "location", "scale": "scale"}[path]
-        if channel not in tracks:
-            tracks[channel] = [curves.new(f'pose.bones["{bone}"].{prop}', index=i) for i in range(3)]
-        for curve, value in zip(tracks[channel], xyz):
-            point = curve.keyframe_points.insert(frame, value)
-            point.handle_left_type = point.handle_right_type = 'AUTO_CLAMPED'
+# ---- standing
 
-    def turn(bone, x=0, y=0, z=0):
-        key(bone, frame, (x, y, z))
 
-    def move(bone, x, y, z=0):
-        key(bone, frame, (x*unit, y*unit, z*unit), "translation")
+def cat_idle(kind, bones):
+    """Weight on one hip, the free paw on the other, the net up like a sceptre. Bored, but nothing escapes him."""
+    a = Player(kind, bones, "idle", 6.0)
+    breath = a.wave(2)
+    sway = a.wave(1, 0.1)
+    glance = a.key((0, 0), (1.1, 0), (1.45, 1), (2.6, 1), (2.95, 0), (3.6, 0), (3.9, -0.8), (4.7, -0.8), (5.1, 0))
+    a.move("pose", 16 + 7 * sway, -10 - 2 * breath, 0)
+    a.turn("pose", 0, 0.05, 0.05 + 0.02 * sway)
+    a.turn("torso", 0.05 + 0.012 * breath, -0.02 + 0.05 * glance, -0.045 - 0.02 * sway)
+    a.turn("chest", 0.03 - 0.022 * breath, 0.05 * glance, -0.05 - 0.012 * sway)
+    a.move("chest", 0, 3 * breath)
+    a.turn("head", 0.0 + 0.015 * a.wave(2, 0.12), 0.34 * glance, 0.07 + 0.05 * a.key((0, 0), (1.2, 0), (1.6, 1), (2.7, 0.8), (3.2, 0)))
+    for s in SIDES:
+        a.foot(s, x=s * (4 if s > 0 else 22), z=-6 if s > 0 else -44, yaw=0.0 if s > 0 else 0.42)
+    tap = a.bump(3.3, 0.16) + a.bump(3.62, 0.16)
+    a.hand(1, a._rows(228 + 3 * breath, 498 + 5 * breath - 12 * tap, -112), net=a._rows(0.2 + 0.05 * a.wave(2, 0.2), 1, -0.16 + 0.05 * a.wave(1, 0.3)), bag=(-0.12, 0.1, 1))
+    a.hand(-1, a._rows(196, 446 + 2 * breath, -52), pole=(1, -0.1, 0.75), turn=(0.2, 0.1, 0.55))
+    a.turn("tail", 0.05 * a.wave(1, 0.3), 0.22 * a.wave(2, 0.1))
+    a.turn("tail3", 0, 0, 0.25 * a.wave(2, 0.35))
+    a.turn("tip", 0.2 * a.bump(2.2, 0.3), 0.6 * (a.bump(0.7, 0.25) - a.bump(1.0, 0.25) + a.bump(4.2, 0.25) - a.bump(4.5, 0.25)))
+    a.turn("ear1", 0, -0.5 * a.bump(1.2, 0.35), -0.12 * a.bump(1.2, 0.35))
+    a.turn("ear-1", 0.2 * a.bump(3.75, 0.14), 0.55 * a.bump(3.8, 0.35), 0.2 * a.bump(3.75, 0.14))
+    a.face(open=a.blinks(0.5, 2.8, 3.15, 5.2) * (1 + 0.35 * np.clip(np.abs(glance), 0, 1)), wry=0.25 + 0.5 * np.clip(glance, 0, 1), brow=0.15 * np.abs(glance), jaw=-0.03, look=(0.3 * glance, 0))
+    a.hang()
+    return a
 
-    # Preserve the gameplay timing of windup, contact and recovery.
-    changing = name in ("transform", "revert")
-    carrying = name in ("carry", "carryIdle")
-    if changing:
-        poses = [0, 1.5, 3, 5, 7, duration]
-    elif name == "run":
-        # Include contact edges and mid-stance explicitly on the Blender curves.
-        span = 150*unit*30/3
-        poses = sorted({i*duration/32 for i in range(33)} |
-                       {duration*center + span*k/3 for center in (.25,.75)
-                        for k in (-3,-2,-1,1,2,3)})
-    elif name == "catch":
-        poses = [0, 3, 4.5, 6, 8.25, 10, 12, 14, 17, 19.5, 22, duration]
-    elif name == "caught":
-        poses = [0, 2, 4, 7, 10, 13, 16, 18, 21, duration]
+
+def mouse_idle(kind, bones):
+    """On springs: a thumb behind the strap, weight on the toes, the nose at work. A look over the shoulder, a small hop."""
+    a = Player(kind, bones, "idle", 4.8)
+    breath = a.wave(3)
+    rock = a.wave(1.0, 0.05)
+    hop = a.key((0, 0), (3.02, 0), (3.12, -0.7), (3.24, 1), (3.36, -0.5), (3.52, 0.12), (3.7, 0))
+    look = a.key((0, 0), (0.9, 0), (1.12, -1), (1.95, -1), (2.2, 0.7), (2.8, 0.7), (3.02, 0))
+    sniff = a.bump(0.35, 0.09) + a.bump(0.55, 0.09) + a.bump(0.75, 0.09) + a.bump(4.2, 0.09) + a.bump(4.4, 0.09)
+    up = np.maximum(hop, 0)
+    a.move("pose", -8 + 7 * rock, -12 + 34 * hop - 3 * breath, 0)
+    a.turn("pose", -0.02, -0.06 + 0.07 * look, -0.03 - 0.02 * rock)
+    a.turn("torso", 0.07 - 0.02 * breath, 0.1 * look, 0.02 + 0.02 * rock)
+    a.turn("chest", -0.02 + 0.03 * breath, 0.12 * look, 0.02)
+    a.move("chest", 0, 4 * breath)
+    a.turn("head", -0.05 + 0.05 * sniff - 0.08 * hop, 0.5 * look, -0.07 + 0.1 * look + 0.03 * a.wave(1, 0.2))
+    a.move("head", 0, 6 * up)
+    for s in SIDES:
+        a.foot(s, x=s * (12 if s > 0 else 6), y=30 * up, z=-34 if s > 0 else 4, pitch=-0.5 * up, yaw=-0.25 if s > 0 else 0.12, roll=0.4 * up)
+    a.hand(-1, a._rows(98, 470 + 3 * breath, -132), pole=(1, -0.55, 0.25), turn=(0.3, 0.6, 0.9))
+    a.hand(1, a._rows(182 + 10 * up, 356 + 4 * breath + 60 * up, -34 - 20 * up), pole=(0.6, -0.2, 0.9), turn=(0.15, 0.2, 0.1 + 0.3 * up))
+    a.turn("tail", 0.06 * a.wave(1, 0.2), 0.3 * a.wave(2, 0.1))
+    a.turn("tail3", 0.1 * a.wave(2, 0.3), 0.3 * a.wave(2, 0.3))
+    a.turn("ear1", 0, -0.35 * a.bump(1.6, 0.5), -0.16 * a.bump(2.3, 0.2))
+    a.turn("ear-1", 0, 0.4 * a.bump(1.0, 0.45), 0.2 * a.bump(4.3, 0.18))
+    a.face(open=a.blinks(0.2, 2.05, 4.1) * (1 + 0.15 * np.abs(look)), brow=0.25 + 0.35 * np.abs(look) + 0.4 * up, wry=0.18, squint=0.1 * sniff, look=(0.35 * look, 0), jaw=0.05 * up)
+    a.hang()
+    return a
+
+
+# ---- gaits
+
+
+def steps(a, speed, ground, lift, beat=1, reach=0.8, kick=1.0, wide=0.0, heel=1.0, late=0.0):
+    """Two feet that run on the spot. `speed` in m/s; `ground`: the way a foot stays down; `lift`: how high it goes; `beat`: steps of each
+    foot in the clip. The right foot is in the middle of its stand a quarter into each step."""
+    lap = a.seconds / beat
+    travel = speed / SCALE[a.kind] * lap
+    down = ground / travel
+    for s in SIDES:
+        # A stand is short: these moments make it straight.
+        middle = 0.25 if s > 0 else 0.75
+        a.keep += [(turn + middle + down * k) / beat * a.seconds for turn in range(beat) for k in (-0.5, -0.3, -0.1, 0.1, 0.3, 0.5)]
+        q = np.mod(a.f * beat - (0.25 if s > 0 else 0.75) + 0.5, 1) - 0.5
+        on = np.abs(q) <= down / 2
+        u = np.mod(q - down / 2, 1) / (1 - down)
+        slope = travel * (1 - down)
+        g = ground
+        rows = [(0, (g / 2, 0, 0, 0)), (0.1, (g * 0.5 + 0.1 * min(slope, 5 * g) * 0.55, 0.3 * lift, -0.75 * heel, 0.5)), (0.3, (g * 0.45 * kick, lift, -1.15 * heel, 0.1)),
+                (0.55, (-g * 0.25, 0.78 * lift, -0.5 * heel, 0)), (0.8, (-g * reach, 0.3 * lift, 0.22, -0.1)), (0.93, (-g * (reach * 0.55 + 0.25), 0.07 * lift, 0.14, -0.12)), (1, (-g / 2, 0, 0, 0))]
+        end = np.array([min(slope, 6 * g), 0, 0, 0])
+        air = curve(u, rows, ends=(end, end))
+        z = np.where(on, q * travel, air[:, 0])
+        y, pitch, roll = (np.where(on, 0, air[:, i]) for i in (1, 2, 3))
+        a.foot(s, x=-s * wide, y=y, z=z + late, pitch=pitch, yaw=0, out=0.2, roll=roll)
+    return down
+
+
+def cat_run(kind, bones, walk=False):
+    """A heavy hunter at full tilt: low, leaning in, the net up and ready, the free paw pumping."""
+    seconds = 0.46 if walk else 0.44
+    a = Player(kind, bones, "walk" if walk else "run", seconds, every=4)
+    speed = 1.6 if walk else 3.0
+    f = a.f
+    beat2, side = np.cos(2 * TAU * (f - 0.25)), np.cos(TAU * (f - 0.25))
+    fore = np.cos(TAU * (f - 0.06))
+    k = 0.5 if walk else 1.0
+    a.move("pose", 10 * side, (-62 if walk else -64) - (10 if walk else 24) * np.cos(2 * TAU * (f - 0.27)), -10 * k)
+    a.turn("pose", -0.1 * k, (0.16 if walk else 0.24) * fore, 0.06 * side)
+    a.turn("torso", (-0.06 if walk else -0.2) - 0.05 * k * beat2, -0.22 * k * fore, -0.07 * side)
+    a.turn("chest", (-0.02 if walk else -0.1) - 0.05 * k * np.cos(2 * TAU * (f - 0.32)), -0.26 * k * fore, -0.04 * side)
+    a.turn("head", (0.08 if walk else 0.34) + 0.07 * k * np.cos(2 * TAU * (f - 0.36)), 0.24 * k * fore, 0.05 * side)
+    steps(a, speed, 312, 105 if walk else 150, reach=0.62 if walk else 0.86, kick=0.9 if walk else 1.35, wide=22, heel=0.7 if walk else 1)
+    bounce = np.cos(2 * TAU * (f - 0.36))
+    a.hand(1, a._rows(246 + 8 * side, 540 - 22 * k * bounce, -128 - 40 * k * fore), net=a._rows(0.36 + 0.06 * side, 1, (-0.12 if walk else 0.02) - 0.12 * k * bounce), bag=(-0.15, 0.4, 1))
+    pump = -fore
+    a.hand(-1, a._rows(200 - 34 * np.maximum(pump, 0), 432 + (60 if walk else 92) * np.maximum(pump, 0) + 26 * np.maximum(-pump, 0), -46 - (90 if walk else 150) * pump), pole=(0.55, -0.35, 1), turn=(0.3 * pump, 0, 0.2))
+    a.turn("tail", -0.12 * k + 0.1 * beat2, -0.3 + 0.24 * k * fore)
+    a.turn("tail2", 0.1, -0.35 + 0.2 * side)
+    a.turn("tip", 0, 0.3 * np.cos(TAU * (f - 0.45)))
+    a.face(open=1.0 if walk else 1.25, cross=0.05 if walk else 0.2, brow=-0.1, wry=0.15, jaw=0.0 if walk else 0.1 + 0.05 * beat2)
+    a.hang(wind=1500 if walk else 9000, stiff=1.6)
+    return a
+
+
+def mouse_run(kind, bones, walk=False):
+    """All legs: a low scurry, the arms going like pistons, ears and scarf flat in the wind."""
+    seconds = 0.25 if walk else 0.275
+    a = Player(kind, bones, "walk" if walk else "run", seconds, every=4)
+    speed = 1.6 if walk else 3.0
+    f = a.f
+    k = 0.5 if walk else 1.0
+    beat2, side, fore = np.cos(2 * TAU * (f - 0.25)), np.cos(TAU * (f - 0.25)), np.cos(TAU * (f - 0.06))
+    a.move("pose", 8 * side, (-50 if walk else -68) - (13 if walk else 22) * np.cos(2 * TAU * (f - 0.27)), -16 * k)
+    a.turn("pose", -0.1 * k, 0.22 * k * fore, 0.05 * side)
+    a.turn("torso", (-0.1 if walk else -0.24) - 0.04 * beat2, -0.26 * k * fore, -0.06 * side)
+    a.turn("chest", (-0.02 if walk else -0.08) - 0.05 * k * np.cos(2 * TAU * (f - 0.33)), -0.28 * k * fore, -0.04 * side)
+    a.turn("head", (0.1 if walk else 0.36) + 0.06 * k * np.cos(2 * TAU * (f - 0.38)), 0.26 * k * fore, 0.05 * side)
+    steps(a, speed, 280 if walk else 312, 95 if walk else 165, reach=0.62 if walk else 0.85, kick=0.8 if walk else 1.35, wide=16, heel=0.8 if walk else 1)
+    for s in SIDES:
+        pump = -s * fore
+        ahead, behind = np.maximum(pump, 0), np.maximum(-pump, 0)
+        a.hand(s, a._rows(160 - 44 * ahead + 6 * behind, 392 + (50 if walk else 92) * ahead + (20 if walk else 44) * behind, -58 - (70 if walk else 124) * pump), pole=(0.6, -0.3, 1), turn=(0.3 * pump, 0, 0.3))
+        a.turn(f"fingers{s}", 0, 0, -s * 0.45)
+    a.turn("tail", (-0.05 if walk else -0.22) + 0.1 * beat2, 0.45 + 0.2 * k * fore)
+    a.turn("tail2", 0.12, 0.4 + 0.2 * side)
+    a.turn("tail3", 0, 0.3 * np.cos(TAU * (f - 0.45)))
+    a.face(open=1.1 if walk else 1.25, brow=0.2 if walk else 0.45, cross=-0.05 if walk else -0.12, jaw=0.0 if walk else 0.1)
+    a.hang(wind=2500 if walk else 14000, stiff=1.5)
+    return a
+
+
+def mouse_carry(kind, bones, moving):
+    """Both hands stay under the cheese, which the game holds at one height, and the mouse goes up and down under it."""
+    a = Player(kind, bones, "carry" if moving else "carryIdle", 0.5 if moving else 2.0, every=4 if moving else 8)
+    beat = 2
+    f = a.f * beat
+    if moving:
+        beat2, side, fore = np.cos(2 * TAU * (f - 0.25)), np.cos(TAU * (f - 0.25)), np.cos(TAU * (f - 0.06))
+        a.move("pose", 12 * side, -56 - 15 * np.cos(2 * TAU * (f - 0.27)), 0)
+        a.turn("pose", -0.02, 0.12 * fore, 0.06 * side)
+        a.turn("torso", 0.02 - 0.03 * beat2, -0.1 * fore, -0.09 * side)
+        a.turn("chest", 0.04, -0.05 * fore, -0.05 * side)
+        a.turn("head", 0.2 + 0.05 * np.cos(2 * TAU * (f - 0.4)), 0.05 * fore, 0.09 * side)
+        steps(a, 2.25, 290, 104, beat=2, reach=0.68, kick=0.9, wide=6)
     else:
-        poses = [i*duration/16 for i in range(17)]
-    for i, frame in enumerate(poses):
-        f = frame/duration
-        t = tau*f
-        w, c = sin(t), cos(t)
-        arc = sin(pi*f)
-        if changing:
-            # Turn into the puff, or spring out of it and settle on both feet.
-            scale = ([1, 1.04, .98, .76, .38, .045] if name == "transform"
-                     else [.045, .38, .79, 1.07, .97, 1])[i]
-            fold = 1-scale
-            spin = (f if name == "transform" else f-1)*pi*1.35
-            move("pose", 0, 96*arc)
-            key("pose", frame, (scale,scale,scale), "scale")
-            turn("pose", 0, spin, .17*arc)
-            turn("torso", -.46*arc, .12*arc)
-            turn("head", .19*arc, -.29*arc)
-            for s in (-1,1):
-                turn(f"arm{s}", .62*arc, 0, s*(1.71*arc-.18*fold))
-                turn(f"leg{s}", (.42+s*.39)*arc)
-                turn(f"shin{s}", -.63*arc)
-                turn(f"ear{s}", .13*arc, 0, -s*.72*fold)
-        elif carrying:
-            # The gameplay mesh floats above the ears. Keep hands visible
-            # outside their silhouette and brace the shoulders under the load.
-            moving = name == "carry"
-            stride = .53*c if moving else 0
-            move("pose", 7*w, -262*(1-cos(stride))+(42*c**6 if moving else 0))
-            move("torso", 0, 330+6*(1-cos(2*t)))
-            turn("torso", -.075, .045*w, .056*w)
-            turn("head", .31+.038*sin(2*t), -.1*w, -.065*w)
-            for s in (-1,1):
-                knee = .74*max(0,-s*w) if moving else 0
-                turn(f"leg{s}", s*stride+.39*knee)
-                turn(f"shin{s}", -knee)
-                turn(f"foot{s}", -s*stride+.61*knee)
-                move(f"arm{s}", s*178, 273+4*w, -11)
-                turn(f"arm{s}", .08, -.04*s, s*(2.26+.055*sin(2*t)))
-                turn(f"forearm{s}", -.18, 0, .71*s)
-                turn(f"ear{s}", .11*w, 0, -.19*s)
-                turn(f"brow{s}", 0, 0, -.24*s)
-        elif name == "idle" or (name == "caught" and frame == duration):
-            # Finish the spin with the exact first idle pose, including the
-            # asymmetric hands and ear tilt. The game switches without a blend.
-            if name == "caught":
-                move("pose", 0,0)
-                turn("pose", 0,tau)
-                for s in (-1,1):
-                    turn(f"leg{s}")
-                    turn(f"shin{s}")
-            breath = (1-c)/2
-            glance = (.18 if cat else .28)*w**3
-            move("torso", 4*w, 330+10*breath)
-            turn("torso", -.03-.05*breath, .055*w, .018*w)
-            turn("head", .06*breath+.032*sin(2*t), glance, -.07*sin(t-.4))
-            turn("arm-1", .21+.12*sin(t-.4), 0, -.13-.056*breath)
-            turn("forearm-1", .26+.15*breath)
-            turn("arm1", -.038*w, .02*w, .054*breath)
-            for s in (-1, 1):
-                twitch = max(0, cos(2*t-s*.6-1.6))**9
-                turn(f"ear{s}", .12*twitch, .09*s*w, s*(.08*breath+.23*twitch))
-                turn(f"brow{s}", 0, 0, s*.12*w+.065*twitch)
-        elif name in ("walk", "run"):
-            run = name == "run"
-            reach = .82 if run else .45
-            if run:
-                running_legs(f,duration,unit,turn,move)
-            else:
-                move("pose", 11*w, -262*(1-cos(reach*c)))
-            turn("torso", (-.29 if run else -.08)+.032*sin(2*t), .18*c, .065*w)
-            turn("head", (.22 if run else .06)-.031*sin(2*t-.38), -.145*c, -.046*w)
-            for s in (-1, 1):
-                stride = s*c*reach
-                if not run:
-                    bend = max(0,-s*w)*.53
-                    turn(f"leg{s}", stride+.4*bend)
-                    turn(f"shin{s}", -bend)
-                    turn(f"foot{s}", -stride+.6*bend-.22*bend*max(0,-s*c))
-                net = cat and s == 1
-                turn(f"arm{s}", -stride*(.23 if net else 1.03), 0, s*(.21 if run else .09))
-                turn(f"forearm{s}", 0 if net else (.72 if run else .25)+.19*s*w)
-            if cat:
-                turn("grip", .055*sin(2*t-.4), .05*c)
-        elif name == "jump":
-            # The simulation supplies vertical travel. Fold the knees and
-            # spread the arms, with the feet opening ahead of the landing.
-            fold = arc**2
-            move("pose", 0, 14*arc)
-            turn("torso", -.26*arc-.18*w, .12*arc, .085*arc)
-            turn("head", .26*arc+.32*w, -.1*arc)
-            for s in (-1,1):
-                net = cat and s == 1
-                turn(f"arm{s}", .24*arc+.37*w, 0, s*arc*(.24 if net else 1.43))
-                turn(f"forearm{s}", .1*arc if net else .51*fold)
-                turn(f"leg{s}", (.69+s*.48)*fold+.14*w)
-                turn(f"shin{s}", -(1.15+s*.14)*fold)
-                turn(f"foot{s}", -.26*arc+.28*w)
-                turn(f"ear{s}", .27*w, 0, -.17*s*arc)
-        elif name == "catch":
-            sweep = [0,-.55,-.91,-.69,.06,.55,.88,1,.92,.72,.24,0][i]
-            pitch = [0,.16,.25,.07,-.69,-1.34,-1.92,-1.97,-1.84,-1.65,-.55,0][i]
-            drive = [0,-.08,-.14,-.07,.15,.25,.32,.34,.25,.16,.04,0][i]
-            turn("torso", -drive, .67*sweep, -.11*arc)
-            turn("head", .65*drive, -.41*sweep,-.065*arc)
-            turn("arm1", .37*arc, .7*sweep, .14*arc)
-            turn("grip", pitch, -.19*sweep, .14*sweep)
-            turn("arm-1", -.61*arc, -.28*sweep, -.88*arc)
-            turn("forearm-1", .64*arc)
-            for s in (-1,1):
-                turn(f"brow{s}", 0,0,-.26*s*arc)
-        else:
-            lift = [0,38,124,184,158,82,0,26,0][i]
-            spin = [0,.02,.1,.38,.72,.96,1,1,1][i]
-            slump = [0,-.09,.15,.25,.31,.36,.78,.34,.12][i]
-            move("pose", 0,lift)
-            turn("pose", 0,tau*spin)
-            turn("torso", -slump, 0,.22*arc)
-            recoil = min(1,(duration-frame)/7)
-            turn("head", .32*arc-.12*f*recoil, -.16*arc,.16*f*recoil)
-            turn("forearm-1",.26*(1-recoil))
-            for s in (-1,1):
-                turn(f"ear{s}", -.14*w,0,-s*(.86*f+.2*arc)*recoil)
-                turn(f"arm{s}", .45*arc,0,s*(2.34*arc+.12*f)*recoil)
-                turn(f"leg{s}", s*.65*lift/184)
-                turn(f"shin{s}", -.52*lift/184)
-        # Follow-through lags the body and travels from tail root to tip.
-        turn("tail", .13*w, .29*w)
-        turn("tip", .24*sin(t-.42), .34*sin(t-.76))
-        if cat:
-            turn("cap", .055*sin(2*t-.56), .066*w, .078*w)
-        else:
-            turn("pack", .11*sin(2*t-.5),0,.05*w)
-            for s in (-1,1):
-                turn(f"scarf{s}", .19*sin(2*t+s*.47), .11*w, .12*w)
-    if name == "idle":
-        for s in (-1,1):
-            for frame, amount in [(0,1),(duration*.68-2,1),(duration*.68,.075),(duration*.68+2,1),(duration,1)]:
-                key(f"eye{s}",frame,(1,amount,1),"scale")
-    # Keep authored keys and add in-betweens where the fastest arcs need them.
-    steps = 12 if changing else 16 if carrying or name in ("idle", "walk") else 32
-    samples = sorted(frames.union(i*duration/steps for i in range(steps+1)))
-    result = {}
-    for channel, axes in tracks.items():
-        values = []
-        previous = None
-        for frame in samples:
-            v = [curve.evaluate(frame) for curve in axes]
-            if channel.endswith(":rotation"):
-                q = Euler(v, 'ZXY').to_quaternion()
-                if previous is not None and previous.dot(q)<0:
-                    q.negate()
-                previous = q
-                v = [q.x,q.y,q.z,q.w]
-            values.extend(v)
-        result[channel] = values
-    return dict(name=name, times=[frame/30 for frame in samples], tracks=result)
+        lean = a.wave(1)
+        a.move("pose", 9 * lean, -26 - 5 * a.wave(2), 0)
+        a.turn("pose", 0, 0, 0.035 * lean)
+        a.turn("torso", 0.05 + 0.015 * a.wave(2), 0, -0.04 * lean)
+        a.turn("chest", 0.05, 0, -0.03 * lean)
+        a.turn("head", 0.2 + 0.03 * a.wave(2, 0.2), 0.12 * a.wave(1, 0.3), 0.06 * lean)
+        for s in SIDES:
+            a.foot(s, x=s * 24, z=-8 * s, yaw=-s * 0.2, out=0.4)
+    for s in SIDES:
+        a.hand(s, (290, 1022, -75), pole=(1, -0.25, -0.5), turn=(0, 0, -s * 0.9), long=3.2, room=True)
+    a.turn("tail", -0.15, 0.5 + 0.25 * np.sin(TAU * f / (1 if moving else 2)))
+    a.turn("tail2", 0.1, 0.4)
+    for s in SIDES:
+        a.turn(f"ear{s}", 0.45, 0, -s * 0.25)
+    a.face(open=(1.1 if moving else a.blinks(0.9)), brow=0.5, cross=-0.2, squint=0.16, jaw=0.04 if moving else 0, look=(0, 0.12))
+    a.hang(wind=5000 if moving else 0)
+    return a
 
 
-for cat in (False, True):
-    durations = dict(idle=90 if cat else 72, walk=24 if cat else 18,
-                     run=14 if cat else 10, jump=20 if cat else 17)
-    durations["catch" if cat else "caught"] = 24.9 if cat else 24
-    if not cat:
-        durations.update(transform=9, revert=9, carry=15, carryIdle=60)
-    print("CLIPS " + json.dumps([performance(cat, k, v) for k,v in durations.items()]))
+# ---- once
+
+
+def jump(kind, bones):
+    """Off the toes with everything stretched, knees up on top, feet ahead for the landing. The game moves it up and down."""
+    cat = kind == "cat"
+    a = Player(kind, bones, "jump", 0.64, loop=False, every=4)
+    tuck = a.key((0, 0), (0.06, -0.15), (0.26, 1), (0.42, 0.72), (0.64, 0.05))
+    land = a.key((0, 0), (0.3, 0), (0.58, 1), (0.64, 1))
+    off = a.key((0, 1), (0.05, 1), (0.22, 0), (0.64, 0))
+    a.move("pose", 0, 16 * off + 10 * tuck)
+    a.turn("pose", -0.22 * off + 0.08 * tuck - 0.04 * land, 0.14 * tuck, 0.06 * tuck)
+    a.turn("torso", 0.12 * off - 0.3 * tuck - 0.1 * land, 0.05 * tuck, 0)
+    a.turn("chest", 0.12 * off - 0.12 * tuck, 0.08 * tuck, 0)
+    a.turn("head", 0.12 * off + 0.12 * tuck - 0.2 * land, -0.12 * tuck, 0)
+    for s in SIDES:
+        lead = 1 if s > 0 else 0
+        a.foot(s, x=s * (10 * tuck), y=-30 * off + (196 if lead else 150) * tuck + 6 * land, z=(110 if lead else 60) * off + (-96 if lead else 34) * tuck - (92 if lead else 40) * land,
+               pitch=-0.85 * off + (-0.15 if lead else -0.75) * tuck + 0.32 * land, out=0.4, roll=0.3 * off)
+    if cat:
+        a.hand(1, a._rows(236 + 20 * tuck, 540 + 70 * tuck - 20 * land, -128 - 30 * land), net=a._rows(0.3 + 0.2 * tuck, 1, -0.3 + 0.35 * off - 0.35 * land), bag=(-0.1, 0.2, 1))
+        a.hand(-1, a._rows(226 + 40 * tuck, 440 + 190 * tuck - 30 * land + 40 * off, 40 * off - 70 * tuck - 60 * land), pole=(0.6, -0.6, 0.6), turn=(0, 0, -0.3 * tuck))
+    else:
+        for s in SIDES:
+            a.hand(s, a._rows(176 + 60 * tuck + 24 * land, 400 + 190 * tuck + 40 * land + (90 if s > 0 else -10) * off, (-90 if s > 0 else 60) * off - 20 * tuck - 60 * land), pole=(0.6, -0.6, 0.6), turn=(0, 0, -0.4 * tuck))
+    a.turn("tail", -0.35 * tuck + 0.1 * land, (0.0 if cat else 0.5) * 1.0)
+    a.face(open=1.35 + 0.3 * tuck, brow=0.5 * tuck + 0.2, cross=0.1 if cat else -0.15, jaw=0.05 + 0.16 * tuck, look=(0, -0.15 * land))
+    fall = a.key((0, -26000), (0.07, -20000), (0.16, 0), (0.4, 9000), (0.64, 15000))
+    a.hang(wind=2500, push=a._rows(0, fall * (1 if cat else 1.4), 0))
+    return a
+
+
+def catch(kind, bones):
+    """The net. Up behind the ear with a deep breath, far out and flat down on the floor with the whole back, a wobble, a pull
+    towards the feet, and back. The hoop lands where a cat catches that looks at a mouse on the floor: 1.6 m from its eye at
+    most (NET.reach). The game keeps the upper body level in this clip whatever the legs do (scene/characters.ts)."""
+    a = Player(kind, bones, "catch", 0.83, loop=False, every=4, keep=(0.15, 0.4))
+    wind = a.key((0, 0), (0.15, 1), (0.19, 1.04), (0.3, 0), (0.83, 0))
+    hit = a.key((0, 0), (0.19, 0), (0.4, 1), (0.46, 1.08), (0.6, 0.96), (0.83, 0))
+    shake = np.sin(TAU * 7 * (a.t - 0.4)) * np.exp(-np.clip(a.t - 0.4, 0, 1) * 11) * (a.t > 0.4)
+    a.turn("torso", 0.05 + 0.16 * wind - 0.34 * hit + 0.02 * shake, -0.34 * wind + 0.32 * hit, 0.1 * wind - 0.08 * hit)
+    a.turn("chest", 0.03 + 0.14 * wind - 0.26 * hit, -0.34 * wind + 0.34 * hit, 0.08 * wind - 0.06 * hit)
+    a.move("chest", 0, 14 * wind - 8 * hit)
+    a.turn("head", -0.08 * wind + 0.3 * hit, 0.6 * wind - 0.5 * hit, 0.07 - 0.12 * wind + 0.1 * hit)
+    wrist = a.key((0, (230, 498, -112)), (0.15, (300, 700, 40)), (0.2, (304, 712, 30)), (0.29, (262, 690, -190)), (0.4, (96, 470, -262)), (0.48, (70, 440, -256)), (0.62, (86, 452, -250)), (0.83, (230, 498, -112)))
+    stick = a.key((0, (0.2, 1, -0.16)), (0.15, (0.42, 0.62, 0.66)), (0.2, (0.42, 0.55, 0.75)), (0.29, (0.2, 0.62, -0.76)), (0.4, (0.0, 0.27, -0.96)), (0.48, (-0.05, 0.14, -0.98)), (0.62, (-0.02, 0.22, -0.97)), (0.83, (0.2, 1, -0.16)))
+    bag = a.key((0, (-0.12, 0.1, 1)), (0.15, (-0.1, -0.75, 0.66)), (0.2, (-0.1, -0.78, 0.6)), (0.29, (-0.1, 0.72, 0.68)), (0.4, (0, 0.93, -0.36)), (0.62, (0, 0.92, -0.4)), (0.83, (-0.12, 0.1, 1)))
+    stick = stick + a._rows(0.02 * shake, 0.1 * shake, 0)
+    a.hand(1, wrist, pole=a.key((0, (0.45, -0.55, 0.7)), (0.15, (1, -0.2, 0.3)), (0.4, (0.8, -0.3, 0.5)), (0.83, (0.45, -0.55, 0.7))), net=stick, bag=bag)
+    down = a.key((0, 0), (0.21, 0), (0.33, 1), (0.6, 1), (0.8, 0), (0.83, 0))
+    hoop = a.key((0, (20, 1150, -800)), (0.24, (20, 1150, -800)), (0.33, (4, 600, -1230)), (0.4, (0, 78, -1310)), (0.48, (0, 70, -1290)), (0.6, (0, 78, -1080)), (0.7, (40, 420, -960)), (0.83, (60, 800, -700)))
+    reach = a.key((0, (150, 640, -330)), (0.24, (150, 640, -330)), (0.33, (110, 470, -430)), (0.4, (70, 285, -440)), (0.48, (66, 272, -430)), (0.6, (80, 290, -330)), (0.7, (120, 380, -300)), (0.83, (200, 470, -200)))
+    a.land(hoop + a._rows(0, 16 * np.abs(shake), 0), reach, down)
+    free = a.key((0, (196, 446, -52)), (0.15, (170, 600, -190)), (0.2, (170, 610, -196)), (0.4, (250, 520, 120)), (0.5, (256, 540, 130)), (0.83, (196, 446, -52)))
+    a.hand(-1, free, pole=a.key((0, (1, -0.1, 0.75)), (0.15, (0.7, -0.7, 0.3)), (0.4, (0.6, -0.2, 0.8)), (0.83, (1, -0.1, 0.75))), turn=(0.2, 0.1, a.key((0, 0.55), (0.15, 0), (0.6, 0), (0.83, 0.55))))
+    a.face(open=1 + 0.7 * wind + 0.15 * hit, brow=0.7 * wind - 0.15 * hit, cross=0.12 * wind + 0.3 * hit, jaw=0.1 * wind + 0.26 * hit, squint=0.12 * hit, wry=0.2 * (1 - hit))
+    for s in SIDES:
+        a.turn(f"ear{s}", 0.35 * hit, 0, 0.0)
+    a.hang()
+    return a
+
+
+def caught(kind, bones, idle):
+    """Got! Straight up with all four out, down on its bottom, a dizzy moment, and on its feet again."""
+    a = Player(kind, bones, "caught", 0.8, loop=False, every=4)
+    up = a.key((0, 0), (0.05, -0.25), (0.17, 1), (0.24, 1), (0.36, 0), (0.8, 0))
+    star = a.key((0, 0), (0.05, 0), (0.13, 1), (0.27, 1), (0.36, 0.25), (0.5, 0), (0.8, 0))
+    sit = a.key((0, 0), (0.24, 0), (0.355, 1), (0.6, 1), (0.8, 0))
+    thud = np.exp(-np.clip(a.t - 0.355, 0, 1) * 16) * np.cos(TAU * 6 * (a.t - 0.355)) * (a.t > 0.355)
+    dizzy = np.clip((a.t - 0.36) / 0.05, 0, 1) * np.clip((0.72 - a.t) / 0.1, 0, 1)
+    turn = TAU * 2.4 * (a.t - 0.36)
+    a.move("pose", 0, 215 * np.maximum(up, 0) + 60 * np.minimum(up, 0) - 176 * sit, 70 * sit)
+    a.size("pose", 1 + 0.07 * thud - 0.05 * star, 1 - 0.13 * thud + 0.09 * star, 1 + 0.07 * thud - 0.05 * star)
+    a.turn("pose", 0.2 * star * 0.6 + 0.1 * sit, 0.22 * star, 0.12 * star)
+    a.turn("torso", 0.18 * star - 0.12 * sit, 0, 0.05 * dizzy * np.sin(turn))
+    a.turn("chest", 0.12 * star - 0.12 * sit + 0.04 * dizzy * np.cos(turn), 0, 0.06 * dizzy * np.sin(turn))
+    a.turn("head", 0.3 * star - 0.1 * sit + 0.16 * dizzy * np.cos(turn), 0, 0.22 * dizzy * np.sin(turn))
+    for s in SIDES:
+        a.foot(s, x=s * (150 * star + 58 * sit), y=215 * np.maximum(up, 0) + (70 + 24 * s) * star + 10 * sit, z=-30 * star - 176 * sit, pitch=0.3 * star + 1.05 * sit, yaw=-s * (0.5 * star + 0.25 * sit), out=0.9, roll=-0.2 * star)
+        a.hand(s, a._rows(182 + 96 * star + 26 * sit, 380 + 330 * star - 50 * sit, -40 + 20 * star + 66 * sit), pole=(0.4, -0.7 + 0.5 * star, 0.7), turn=(0, 0, -0.7 * star))
+        a.turn(f"ear{s}", 0, 0, s * (0.35 * star - 0.5 * dizzy))
+    a.turn("tail", -0.75 * star - 0.25 * sit, 0.2 * star)
+    a.turn("tail2", -0.5 * star, 0)
+    a.face(open=1 + 0.8 * star - 0.5 * dizzy, brow=1.0 * star - 0.1 * dizzy, cross=-0.3 * star - 0.3 * dizzy, wry=0.5 * dizzy, jaw=0.42 * star + 0.12 * dizzy, look=(0.3 * dizzy * np.sin(turn), 0.3 * dizzy * np.cos(turn)))
+    a.hang(push=a._rows(0, a.key((0, -40000), (0.12, -30000), (0.2, 0), (0.3, 30000), (0.36, 0), (0.8, 0)), 0))
+    a.arrive(0.6, idle)
+    return a
+
+
+def change(kind, bones, back):
+    """Into an object: a crouch, a twirl, and gone in a puff. Out of it: a pop, too large for a moment."""
+    a = Player(kind, bones, "revert" if back else "transform", 0.3, loop=False, every=4)
+    t = 0.3 - a.t if back else a.t
+    f = t / 0.3
+    fold = soft((f - 0.15) / 0.7)
+    spin = f * f * 4.4
+    big = curve(t, [(0, 1), (0.05, 1.05), (0.12, 0.96), (0.2, 0.62), (0.26, 0.26), (0.3, 0.045)] if not back else [(0, 1), (0.05, 0.97), (0.1, 1.09), (0.19, 0.74), (0.25, 0.32), (0.3, 0.045)])
+    a.size("pose", big, big, big)
+    a.move("pose", 0, 100 * np.sin(math.pi * np.clip(f, 0, 1)) - 14 * (1 - f))
+    a.turn("pose", 0, -spin if back else spin, 0.15 * np.sin(math.pi * f))
+    a.turn("torso", -0.5 * fold)
+    a.turn("chest", -0.35 * fold)
+    a.turn("head", -0.2 * fold)
+    for s in SIDES:
+        a.turn(f"leg{s}", 1.7 * fold)
+        a.turn(f"shin{s}", -1.9 * fold)
+        a.hand(s, a._rows(170 - 70 * fold, 390 + 90 * fold, -60 - 100 * fold), pole=(0.8, -0.5, 0.3), turn=(0, 0, 0.3))
+        a.turn(f"ear{s}", 0.3 * fold, 0, -s * 0.5 * fold)
+    a.face(open=1 - 1.0 * soft(f * 2), brow=0.4, squint=0.2 * fold)
+    return a
+
+
+def every_clip(kind, bones):
+    if kind == "cat":
+        return [cat_idle(kind, bones), cat_run(kind, bones, True), cat_run(kind, bones), jump(kind, bones), catch(kind, bones)]
+    idle = mouse_idle(kind, bones)
+    return [idle, mouse_run(kind, bones, True), mouse_run(kind, bones), jump(kind, bones), caught(kind, bones, idle), change(kind, bones, False), change(kind, bones, True),
+            mouse_carry(kind, bones, True), mouse_carry(kind, bones, False)]
+
+
+def perform(path):
+    """Puts all clips into a model written by characters.py; it stands as its idle begins."""
+    from motion import quaternion
+    kind = "cat" if os.path.basename(path).startswith("cat") else "mouse"
+    bones = skeleton_of(path)
+    acts = every_clip(kind, bones)
+    idle = acts[0]
+    rest = {b: (quaternion(idle.local(b)[:1])[0], idle.moves[b][0]) for b, _, _ in bones}
+    turned = {b for a in acts for b, _, _ in bones if np.abs(a.local(b) - idle.local(b)[0]).max() > 0.004}
+    moved = {b for a in acts for b, _, _ in bones if np.abs(a.moves[b] - idle.moves[b][0]).max() > 0.5}
+    animate(path, rest, [a.clip(SCALE[kind], dict(turn=turned, move=moved)) for a in acts], SCALE[kind])
+
+
+if __name__ == "__main__":
+    args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    home = args[args.index("--dir") + 1] if "--dir" in args else os.path.join(HERE, "../../public/assets/character")
+    for name in [x for x in args if x in SCALE] or list(SCALE):
+        perform(os.path.join(home, name + ".glb"))
