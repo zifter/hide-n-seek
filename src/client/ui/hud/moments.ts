@@ -42,12 +42,12 @@ export class Moments {
   }
 
   /** The role reveal under the timer: who you are, the goal and this device's controls. */
-  reveal(role: "seeker" | "hider", opts: { touch: boolean; newcomer: boolean; infection?: boolean }): void {
+  reveal(role: "seeker" | "hider", opts: { touch: boolean; newcomer: boolean; infection?: boolean; without?: Without }): void {
     this.clear();
     this.keepUntil = opts.newcomer ? performance.now() + MOMENT_MS.reveal : 0;
     const cat = role === "seeker";
     const goal = t(opts.infection ? (cat ? "reveal.infectionCat" : "reveal.infectionMouse") : cat ? "reveal.catGoal" : "reveal.mouseGoal");
-    this.role(role, t(cat ? "reveal.cat" : "reveal.mouse"), goal, opts.touch, opts.newcomer ? MOMENT_MS.firstReveal : MOMENT_MS.reveal, opts.infection ? { cage: true } : {});
+    this.role(role, t(cat ? "reveal.cat" : "reveal.mouse"), goal, opts.touch, opts.newcomer ? MOMENT_MS.firstReveal : MOMENT_MS.reveal, opts.without ?? {});
   }
 
   /** Infection: I am a cat from now on, without what only the first one has. */

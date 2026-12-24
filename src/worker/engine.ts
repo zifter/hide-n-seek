@@ -28,7 +28,8 @@ import { swingCatches, swingCatchesBox, survivalPoints } from "../shared/net-che
 import { bodyBlocked, ghostStart, insideForGhost, nearestFit, step, supportBelow, type Body } from "../shared/physics";
 import { prankTargets, freeTargets, inReach, trapTargets, type PrankedObject, type PrankError, type PrankTarget } from "../shared/pranks";
 import { pranksOn } from "../shared/pranks-switch";
-import type { CheeseEvent, ClientMsg, MaskError, Outcome, Phase, PlayerState, PlayerView, ResultLine, Results, Role, RoomSettings, RoundMode, RoomView, ServerMsg, SoloSettings } from "../shared/protocol";
+import { changedRules, DEFAULT_RULES, lightBy, pauseMs, rulesOf, seekingTime, type RoomRules } from "../shared/room-rules";
+import type { CheeseEvent, ClientMsg, MaskError, Outcome, Phase, PlayerState, PlayerView, ResultLine, Results, Role, RoomChoice, RoomSettings, RoundMode, RoomView, ServerMsg, SoloSettings } from "../shared/protocol";
 import { CLOSE } from "../shared/protocol";
 import { addCoins, buy, fixLeaders, maxCharges, purseOf, settle, withoutShop, type Bought } from "./economy";
 import { botsBuy } from "./bots/shop";
@@ -82,6 +83,8 @@ export interface Player {
   finaleCoins: number;
   /** Its page has the shop or the hiding places open on the results. */
   shopOpen?: boolean;
+  /** On the results: ready for the next round. */
+  next?: boolean;
   /** Items paid for the next round, and those of this round. */
   reserved: Bought[];
   items: Bought[];
@@ -166,7 +169,9 @@ export interface RoomState {
   emptyUntil: number | null;
   /** Last position checkpoint, ms. */
   checkpointAt: number;
+  /** When the number of bots last changed, and when the other settings did lately, ms. */
   lastSettingsAt: number;
+  settingsTimes?: number[];
   /** When a human last disconnected (the empty-room expiry counts from it), ms. */
   lastDisconnectAt?: number | null;
   /** The map of this round, or of the last one between rounds. */
@@ -190,8 +195,12 @@ export interface RoomState {
   items?: Items | null;
   /** Who pays the leader's price in the shop. */
   leaders?: string[];
-  /** When the last round ended, ms, and who keeps the next one waiting with the shop open. */
+  /**
+   * The pause after a round: since when, ms (the end of the round, or later when a next one became possible); when it is over
+   * (null while too few are here for one); and who keeps it going with the shop open.
+   */
   endedAt?: number;
+  pauseEnds?: number | null;
   shopping?: string | null;
   /** Times of bot roster changes in the last minute (at most ten, spec game-rooms). */
   rosterChanges?: number[];
@@ -335,14 +344,14 @@ export class RoomEngine {
   private inLantern = new Map<string, Set<string>>();
   private cheeseHidden = new Map<string, string>();
   private readonly pranks: boolean;
-  private readonly echo: boolean;
+  private readonly echoOn: boolean;
   private readonly gunOn: boolean;
   /** The ways of the mice, for the nets of the net gun. */
   readonly trails = new Trails();
   private readonly finale: boolean;
   private readonly cageOn: boolean;
   private readonly infectionOn: boolean;
-  readonly economy: boolean;
+  readonly economyOn: boolean;
   readonly hiding: boolean;
   /** Who hides where in this round, and what is told of it on the results. Never stored. */
   private record: HidingRecord | null = null;
@@ -374,10 +383,10 @@ export class RoomEngine {
     this.loadWaitMs = opts.loadWaitMs ?? 0;
     this.light = opts.light ?? lightOf;
     this.pranks = opts.pranks ?? pranksOn();
-    this.echo = opts.echo ?? echoOn();
+    this.echoOn = opts.echo ?? echoOn();
     this.gunOn = opts.netGun ?? netGunOn();
     this.finale = opts.finale ?? finaleOn();
-    this.economy = opts.economy ?? economyOn();
+    this.economyOn = opts.economy ?? economyOn();
     this.hiding = opts.hiding ?? HIDING_PLACES;
     const known = state.map === undefined ? null : this.maps.byId(state.map);
     if (!known) state.map = this.maps.next(ROOM.minPlayersToStart, state.round + 1, hash(state.code));
@@ -446,9 +455,23 @@ export class RoomEngine {
     return this.state.phase === "hiding" || this.state.phase === "seeking";
   }
 
+  /** The rules the host has chosen, with the usual ones for the rest. */
+  get rules(): RoomRules {
+    return rulesOf(this.state.settings.rules);
+  }
+
   /** The cage and the net gun are not part of Infection. */
   get cage(): boolean {
-    return this.cageOn && !this.state.infection;
+    return this.cageOn && this.rules.cage && !this.state.infection;
+  }
+
+  private get echo(): boolean {
+    return this.echoOn && this.rules.echo;
+  }
+
+  /** Coins, the shop and everything sold in it. */
+  get economy(): boolean {
+    return this.economyOn && this.rules.shop;
   }
 
   get netGun(): boolean {
@@ -527,6 +550,7 @@ export class RoomEngine {
           role: restricted && (p.role === "ghost" || p.role === "caged") ? "hider" : p.role,
           score: p.score,
           ...(p.turnedAt ? { turned: p.turnedAt } : {}),
+          ...(s.phase === "results" && p.next ? { next: true as const } : {}),
         })),
       ...(s.infection ? { mode: "infection" as const, ...(s.infection.last ? { last: s.infection.last.id } : {}) } : {}),
       settings: { ...s.settings },
@@ -572,7 +596,8 @@ export class RoomEngine {
 
   /** Tells every player about their own coins if that changed. */
   private sendPurses(): void {
-    if (!this.economy) return;
+    // Switched on again, everybody is told anew.
+    if (!this.economy) return this.pursesSent.clear();
     const now = new Map<string, string>();
     for (const p of this.players) {
       if (p.bot || !p.conn) continue;
@@ -621,7 +646,7 @@ export class RoomEngine {
       back.ready = msg.ready ?? null;
       s.emptyUntil = null;
       if (!s.hostId && !this.ticketLive(now)) s.hostId = back.id;
-      this.shopLetGo(back, now);
+      this.arrived(back, now);
       this.dirty = true;
       this.welcome(back, conn, now);
       if (this.inRound() && (back.role === "seeker" || back.role === "hider" || back.role === "caged" || back.role === "ghost")) {
@@ -630,7 +655,8 @@ export class RoomEngine {
         this.toPlayer(back, { t: "resync" });
         if (back.role === "hider") this.sendMask(back);
       }
-      this.sendRoom(now);
+      // Back before the others: perhaps everybody who is here has pressed Next by now.
+      if (!this.startIfReady(now)) this.sendRoom(now);
       return { ok: true, playerId: back.id };
     }
     if (msg.token) {
@@ -676,7 +702,7 @@ export class RoomEngine {
       s.ticketUsed = true;
       s.hostId = p.id;
     } else if (!s.hostId && !this.ticketLive(now)) s.hostId = p.id;
-    this.shopLetGo(p, now);
+    this.arrived(p, now);
     this.dirty = true;
     if (withTicket && s.pendingSolo) {
       // Atomic solo setup: bots, seeker mode and the start of the round in one step.
@@ -762,10 +788,11 @@ export class RoomEngine {
         b.take = null;
         this.stopOpening(b, now);
       }
-    this.waitForShop(now);
+    this.setPause(now);
     this.dirty = true;
     this.sendRoom(now);
     this.startIfLoaded(now);
+    this.startIfReady(now);
   }
 
   /** Counts a bot roster change; false when the room already had ten in the last minute. */
@@ -833,7 +860,30 @@ export class RoomEngine {
     st.botsSeek = solo.role !== "seeker";
     // With too few players the mode is only shown.
     this.setMode(this.expected(now, solo.bots) < INFECTION.minPlayers ? "hide" : solo.mode);
+    this.setRules({ ...DEFAULT_RULES, ...solo.rules });
     this.setBotCount(solo.bots, now);
+  }
+
+  /** What the host's device remembers of an earlier room, before anybody is here. */
+  choose({ mode, rules }: RoomChoice): void {
+    this.setMode(mode);
+    if (rules) this.setRules(rules);
+  }
+
+  /** Changes these rules of the room. Without the shop everybody has back what they paid for the next round. */
+  private setRules(rules: Partial<RoomRules>): void {
+    const st = this.state.settings;
+    const changed = changedRules({ ...st.rules, ...rules });
+    if (changed) st.rules = changed;
+    else delete st.rules;
+    if (this.economy) return;
+    for (const p of this.players) {
+      const back = p.reserved.reduce((sum, b) => sum + b.paid, 0);
+      if (!back) continue;
+      p.reserved = [];
+      addCoins(p, back);
+      this.toPlayer(p, { t: "notice", code: "refund", params: { coins: back } });
+    }
   }
 
   private setMode(mode: RoundMode | undefined): void {
@@ -887,8 +937,16 @@ export class RoomEngine {
         this.use(p, msg.item, msg.yaw, msg.pitch, now);
         return;
       case "start":
-        if (!host || this.inRound() || this.state.starting) return;
+        // After a round everybody says for themselves that they are ready.
+        if (!host || this.state.phase !== "lobby" || this.state.starting) return;
         if (!this.start(now)) refuse("not_allowed");
+        return;
+      case "next":
+        if (this.state.phase !== "results" || this.state.starting || p.next) return;
+        if (!this.canStart(now)) return refuse("not_allowed");
+        p.next = true;
+        this.dirty = true;
+        if (!this.startIfReady(now)) this.sendRoom(now);
         return;
       case "ready":
         p.ready = msg.map;
@@ -902,19 +960,25 @@ export class RoomEngine {
       case "settings": {
         if (!host || this.inRound()) return;
         const st = this.state.settings;
-        const changed = (msg.difficulty !== undefined && msg.difficulty !== st.difficulty) || (msg.botsSeek !== undefined && msg.botsSeek !== st.botsSeek) || (msg.seekerMode !== undefined && msg.seekerMode !== st.seekerMode) || (msg.bots !== undefined && msg.bots !== st.bots) || (msg.mode !== undefined && msg.mode !== (st.mode ?? "hide"));
+        const changed = (msg.difficulty !== undefined && msg.difficulty !== st.difficulty) || (msg.botsSeek !== undefined && msg.botsSeek !== st.botsSeek) || (msg.seekerMode !== undefined && msg.seekerMode !== st.seekerMode) || (msg.bots !== undefined && msg.bots !== st.bots) || (msg.mode !== undefined && msg.mode !== (st.mode ?? "hide")) || (!!msg.rules && JSON.stringify({ ...this.rules, ...msg.rules }) !== JSON.stringify(this.rules));
         if (!changed) return;
         if (msg.bots !== undefined && !this.botsEnabled) return refuse("not_allowed");
         // With too few players the mode is only shown.
         if (msg.mode === "infection" && msg.mode !== st.mode && (!this.infectionOn || this.expected(now, msg.bots) < INFECTION.minPlayers)) return refuse("not_allowed");
-        if (now - this.state.lastSettingsAt < BOTS.settingsIntervalMs) return refuse("rate_limited");
-        if (msg.bots !== undefined && msg.bots !== st.bots && !this.rosterChange(now)) return refuse("rate_limited");
-        this.state.lastSettingsAt = now;
+        const times = (this.state.settingsTimes ?? []).filter((t) => now - t < BOTS.settingsBurst.ms);
+        if (times.length >= BOTS.settingsBurst.changes) return refuse("rate_limited");
+        if (msg.bots !== undefined && msg.bots !== st.bots) {
+          if (now - this.state.lastSettingsAt < BOTS.settingsIntervalMs || !this.rosterChange(now)) return refuse("rate_limited");
+          this.state.lastSettingsAt = now;
+        }
+        this.state.settingsTimes = [...times, now];
         if (msg.difficulty) st.difficulty = msg.difficulty;
         if (msg.botsSeek !== undefined) st.botsSeek = msg.botsSeek;
         if (msg.seekerMode) st.seekerMode = msg.seekerMode;
         if (msg.mode) this.setMode(msg.mode);
+        if (msg.rules) this.setRules(msg.rules);
         if (msg.bots !== undefined) this.setBotCount(msg.bots, now);
+        this.setPause(now);
         this.dirty = true;
         this.sendRoom(now);
         return;
@@ -923,7 +987,8 @@ export class RoomEngine {
         // Change settings and start the next round as one request (spec solo-play): applied
         // together or not at all.
         if (!host || this.state.phase !== "results" || this.state.starting) return;
-        if (!this.botsEnabled) return refuse("not_allowed");
+        // With a friend here nobody starts for the others.
+        if (!this.botsEnabled || this.connectedHumans().length > 1) return refuse("not_allowed");
         if (now - this.state.lastSettingsAt < BOTS.settingsIntervalMs) return refuse("rate_limited");
         if (msg.solo.bots !== this.state.settings.bots && (this.state.rosterChanges ?? []).filter((t) => now - t < 60_000).length >= BOTS.rosterChangesPerMinute) return refuse("rate_limited");
         const backup = JSON.stringify(this.state);
@@ -1818,7 +1883,7 @@ export class RoomEngine {
     const s = this.state;
     if (this.inRound()) return;
     s.nextMap = this.maps.next(Math.max(ROOM.minPlayersToStart, this.expected(now)), s.round + 1, hash(s.code));
-    s.nextLight = this.maps.byId(s.nextMap)?.cords.length ? this.light(s.round + 1) : "day";
+    s.nextLight = this.maps.byId(s.nextMap)?.cords.length ? lightBy(this.rules.light, this.light(s.round + 1)) : "day";
   }
 
   private allLoaded(): boolean {
@@ -1880,7 +1945,7 @@ export class RoomEngine {
     s.round++;
     s.phase = "hiding";
     s.deadline = now + ROUND.hidingMs;
-    s.seekingMs = (this.map.seekingMs ?? seekingMsFor)(participants.length);
+    s.seekingMs = seekingTime((this.map.seekingMs ?? seekingMsFor)(participants.length), this.rules.seek);
     s.seekingStartedAt = null;
     s.results = null;
     this.record = this.story = null;
@@ -1896,6 +1961,7 @@ export class RoomEngine {
       p.forfeited = false;
       p.played = null;
       p.finaleCoins = 0;
+      p.next = false;
       p.swing = null;
       p.nextSwingAt = 0;
       p.lastMoveAt = now;
@@ -1950,7 +2016,10 @@ export class RoomEngine {
     s.shopping = null;
     s.results = null;
     this.record = this.story = null;
-    for (const p of this.players) p.role = "none";
+    for (const p of this.players) {
+      p.role = "none";
+      p.next = false;
+    }
     for (const p of this.players.filter((x) => x.left || x.reservedFor)) this.removePlayer(p);
     this.dirty = true;
     this.sendRoom(now);
@@ -2014,7 +2083,7 @@ export class RoomEngine {
         addCoins(p, pts);
         p.finaleCoins = counts ? addCoins(p, p.finaleCoins) : 0;
         if (earnsParticipation(p, outcome)) p.played = addCoins(p, ECONOMY.participation);
-      }
+      } else p.finaleCoins = 0;
       lines.push({
         id: p.id,
         name: p.name,
@@ -2044,6 +2113,7 @@ export class RoomEngine {
       p.swing = null;
       p.items = [];
       p.shopOpen = false;
+      p.next = false;
       dropMask(p);
       dropCheese(p);
       dropCage(p);
@@ -2052,9 +2122,10 @@ export class RoomEngine {
     }
     // Reserved bots are scored, then leave; departed humans go.
     for (const p of this.players.filter((x) => x.left || x.reservedFor)) this.removePlayer(p);
-    const withBots = this.bots().length > 0 && this.connectedHumans().length > 0;
-    s.deadline = withBots ? now + ROUND.resultsWithBotsMs : null;
-    s.results = { round: s.round, outcome, ...(infection ? { mode: "infection" as const } : {}), lines, autoNextAt: s.deadline };
+    s.deadline = null;
+    s.pauseEnds = null;
+    s.results = { round: s.round, outcome, ...(infection ? { mode: "infection" as const } : {}), lines, autoNextAt: null };
+    this.setPause(now);
     this.dirty = true;
     this.sendRoom(now);
     if (this.story) this.out.push({ to: "all", msg: { t: "hiding", story: this.story } });
@@ -2077,51 +2148,72 @@ export class RoomEngine {
     this.sendPurses();
   }
 
+  // ---- The pause after a round (spec round-lifecycle) ------------------------------------------------
+
   /**
-   * Alone with bots the next round waits while the shop or the hiding places are open, at most `openShopMs` after the last one ended. Closing them
-   * after the usual pause starts the round at once.
+   * One rule for every pause: it is over when everybody here has pressed Next, and at `deadline` at the latest. That is the
+   * chosen length after the round ended, or after a round first became possible again. It may grow, when a friend comes or the
+   * host chooses a longer one, but never gets shorter. One person alone who reads the shop, the hiding places or the
+   * settings has until `openShopMs`, or until they are closed. `within`: this long at least, up to that limit.
    */
+  private setPause(now: number, within = 0): void {
+    const s = this.state;
+    const [first, ...others] = this.connectedHumans();
+    // With nobody here the pause goes on as it was.
+    if (s.phase !== "results" || s.starting || !s.results || !first) return;
+    const before = s.deadline;
+    s.shopping = null;
+    if (!this.canStart(now)) {
+      s.pauseEnds = null;
+      s.deadline = null;
+      for (const p of this.players) p.next = false;
+    } else {
+      if (s.pauseEnds == null) s.endedAt = now;
+      s.pauseEnds = Math.max(s.pauseEnds ?? 0, s.endedAt! + pauseMs(this.rules.pause, others.length + 1));
+      const limit = s.endedAt! + ECONOMY.openShopMs;
+      if (!others.length && first.shopOpen) s.shopping = first.id;
+      s.deadline = Math.max(now, s.pauseEnds, s.shopping ? limit : Math.min(now + within, limit));
+    }
+    s.results.autoNextAt = s.deadline;
+    if (s.deadline !== before) this.dirty = true;
+  }
+
+  /** Whether a round could start with those who are here. */
+  private canStart(now: number): boolean {
+    return this.connectedHumans().length > 0 && this.expected(now) >= ROOM.minPlayersToStart;
+  }
+
+  /** Starts the next round if everybody here is ready for it; bots and people who dropped out do not count. */
+  private startIfReady(now: number): boolean {
+    const s = this.state;
+    if (s.phase !== "results" || s.starting || !this.canStart(now) || !this.connectedHumans().every((p) => p.next)) return false;
+    return this.start(now);
+  }
+
+  /** Somebody has opened or closed what the pause waits for when they are alone. */
   private setShopping(p: Player, open: boolean, now: number): void {
     const s = this.state;
-    if (!this.waitsForReader() || s.phase !== "results") return;
+    if (s.phase !== "results") return;
     // Kept also with friends here: the last one may go while the shop is open.
     p.shopOpen = open;
     this.dirty = true;
-    if (open ? !this.waitForShop(now) : s.shopping !== p.id || s.starting || !s.results) return;
-    if (!open) {
-      s.shopping = null;
-      s.deadline = s.results!.autoNextAt = Math.max(now, s.endedAt! + ROUND.resultsWithBotsMs);
-    }
+    const { deadline } = s;
+    this.setPause(now);
+    if (s.deadline === deadline) return;
     this.sendRoom(now);
     this.applyDue(now);
   }
 
-  /** There may be something on the results that the next round waits for; after a restart the page alone knows it. */
-  private waitsForReader(): boolean {
-    return this.economy || this.hiding;
-  }
-
-  /** Lets the next round wait if the only one here has the shop open; whether that is new. */
-  private waitForShop(now: number): boolean {
-    const s = this.state;
-    const [alone, ...others] = this.connectedHumans();
-    if (!this.waitsForReader() || s.phase !== "results" || s.starting || s.deadline === null || !s.results || s.shopping || others.length || !alone?.shopOpen) return false;
-    s.shopping = alone.id;
-    s.deadline = s.results.autoNextAt = Math.max(now, s.endedAt! + ECONOMY.openShopMs);
-    return true;
-  }
-
   /**
-   * Somebody connected: the usual pause again. With a friend here nobody waits for a shop, and whoever had it open may be on
-   * a fresh page now; if not, its page says again that it is open.
+   * Somebody connected, perhaps on a fresh page: what they had open is closed now. If it is not, their page says so again,
+   * and has a moment for that. Whoever comes to somebody who reads alone finds the pause as long as it was.
    */
-  private shopLetGo(p: Player, now: number): void {
+  private arrived(p: Player, now: number): void {
     const s = this.state;
+    const reader = s.shopping === p.id;
     p.shopOpen = false;
-    if (!s.shopping || s.phase !== "results" || s.starting || !s.results) return;
-    const back = s.shopping === p.id ? ECONOMY.shopBackMs : 0;
-    s.shopping = null;
-    s.deadline = s.results.autoNextAt = Math.max(now, Math.min(now + back, s.endedAt! + ECONOMY.openShopMs), s.endedAt! + ROUND.resultsWithBotsMs);
+    if (!reader && s.phase === "results" && s.deadline !== null) s.pauseEnds = Math.max(s.pauseEnds ?? 0, s.deadline);
+    this.setPause(now, reader ? ECONOMY.shopBackMs : 0);
   }
 
   // ---- Time ----------------------------------------------------------------------------------
@@ -2387,9 +2479,13 @@ export class RoomEngine {
       p.lastMoveAt = now;
     }
     // Rooms saved before the shop.
-    if (s.phase === "results") s.endedAt ??= (s.deadline ?? now) - ROUND.resultsWithBotsMs;
-    if (!e.economy) withoutShop(e);
-    else if (e.inRound()) s.items ??= newItems();
+    if (s.phase === "results") {
+      s.endedAt ??= (s.deadline ?? now) - ROUND.resultsAloneMs;
+      // And before the pause for friends.
+      if (s.pauseEnds === undefined) s.pauseEnds = s.deadline === null ? null : s.endedAt + ROUND.resultsAloneMs;
+    }
+    if (!e.economyOn) withoutShop(e);
+    else if (e.economy && e.inRound()) s.items ??= newItems();
     if (!e.gunOn) withoutGun(e);
     // A round whose positions are missing or stale ends cold before any deadline can score it.
     // So does one on a map this version of the game no longer has, or in a mode that is switched off now.

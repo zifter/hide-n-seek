@@ -5,7 +5,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { MESSAGE_RATE_LIMIT, PROTOCOL_VERSION, ROUND } from "../shared/constants";
 import { MAPS } from "../shared/maps/active";
-import { CLOSE, parseClientMsg, type ServerMsg, type SoloSettings } from "../shared/protocol";
+import { CLOSE, parseClientMsg, type RoomChoice, type ServerMsg, type SoloSettings } from "../shared/protocol";
 import { BotDriver } from "./bots/driver";
 import { RoomEngine, type EngineOptions } from "./engine";
 import type { Env } from "./env";
@@ -54,9 +54,10 @@ export class Room extends DurableObject<Env> {
   // ---- RPC from the Worker -------------------------------------------------------------------
 
   /** Creates the room if the code is free. Returns false if a live room already has it. */
-  async create(code: string, ticket: string, solo: SoloSettings | null): Promise<boolean> {
+  async create(code: string, ticket: string, solo: SoloSettings | null, choice: RoomChoice = {}): Promise<boolean> {
     if (this.engine && !this.engine.expired) return false;
     this.engine = RoomEngine.create(code, ticket, Date.now(), MAPS, solo, this.opts());
+    this.engine.choose(choice);
     this.engine.dirty = true;
     await this.flush(Date.now());
     return true;

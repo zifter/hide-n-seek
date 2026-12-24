@@ -11,17 +11,17 @@ import type { Light, LightsEvent, LightsView } from "../../shared/lights";
 import { lineOfSight } from "../../shared/los";
 import { cameraBoxes, mapWithCage, type CageEvent, type CageView } from "../../shared/cage";
 import { cageOn } from "../../shared/cage-switch";
+import { rulesOf } from "../../shared/room-rules";
 import { MAPS } from "../../shared/maps/active";
 import type { MapDef } from "../../shared/maps/types";
 import { bodyBlocked, ghostStart } from "../../shared/physics";
 import { finaleMs, inFinale } from "../../shared/finale";
-import { echoOn } from "../../shared/echo-switch";
 import { netGunOn } from "../../shared/net-gun-switch";
 import { netWay, type FlyingNet } from "../../shared/net-gun";
 import { pranksOn } from "../../shared/pranks-switch";
 import type { PrankedObject } from "../../shared/pranks";
 import type { BuyError, Purse } from "../../shared/economy";
-import type { CheeseEvent, ClientMsg, JoinError, MaskError, MaskState, PlayerView, Role, RoomView, RoundMode, ServerMsg } from "../../shared/protocol";
+import type { CheeseEvent, ClientMsg, JoinError, MaskError, MaskState, PlayerView, Role, RoomView, ServerMsg } from "../../shared/protocol";
 import { emptyInput, LOCK_KEPT_MS, type InputSource, type MouseLook } from "../input/input";
 import type { TouchInput } from "../input/touch";
 import { ServerClock } from "../net/clock";
@@ -43,7 +43,9 @@ import { Marks, type Mark } from "../ui/hud/marks";
 import { Moments } from "../ui/hud/moments";
 import { echoGauge, hudView, maskGauge, prankGauge, type AimHud, type HandsHud, type MaskHud } from "../ui/hud/view";
 import { t, tNotice } from "../ui/i18n";
+import type { Without } from "../ui/controls";
 import { displayName, renderConn } from "../ui/panels";
+import { lacks, saveRoomChoice } from "../ui/room-settings";
 import { FinaleMusic } from "../ui/finale-music";
 import { RoomTone, type Speaker } from "../ui/room-tone";
 import { renderLobby } from "../ui/screens/lobby";
@@ -98,7 +100,7 @@ export interface SessionContext {
   /** The server refused the join: reopen the form with the reason. */
   joinFailed(code: JoinError, taken?: number[]): void;
   /** Solo rooms: open the solo panel in "change settings" mode. */
-  changeSolo?(room: RoomView, send: (m: ClientMsg) => void): void;
+  changeSolo?(room: RoomView, send: (m: ClientMsg) => void, closed: () => void): void;
   /** Closes overlays that only make sense on the results screen. */
   closeResultsOverlays(): void;
   /** Whether a menu overlay (settings, solo change) is on top. */
@@ -231,8 +233,16 @@ export class GameSession {
   /** When the other cat last swung its net, server ms. */
   private catSwungAt = -Infinity;
   private copied = false;
-  /** The mode I have asked for with my last change of the settings. */
-  private modeAsked: RoundMode | null = null;
+  /** The rules in the lobby's settings are open. */
+  private rulesOpen = false;
+  /** I have changed something as the host: what the room has now is remembered for my next one. */
+  private chose = false;
+  /** The solo sheet with the settings lies over the results. */
+  private changing = false;
+  /** What I last told the server about reading something on the results. */
+  private readingTold = false;
+  /** My last change of the settings, if it chose the mode. */
+  private modeAsked: ClientMsg | null = null;
   private modeTimer = 0;
   /** The host has pressed Start while the mode waits for its second try. */
   private startAfterMode = false;
@@ -357,7 +367,8 @@ export class GameSession {
   }
 
   private send(m: ClientMsg): void {
-    if (m.t === "settings") this.modeAsked = m.mode ?? null;
+    if (m.t === "settings") this.chose = true;
+    if (m.t === "settings") this.modeAsked = m.mode ? m : null;
     // The round begins in the mode that was chosen: it waits with it for the second try.
     if (m.t === "start" && this.modeTimer) return void (this.startAfterMode = true);
     // Another choice: the one before is not asked for any more.
@@ -375,14 +386,27 @@ export class GameSession {
     if (start) this.socket.send({ t: "start" });
   }
 
-  /** The room takes one change of its settings every two seconds: a mode chosen right after another bot has come is asked for once more. */
+  /** The room takes only so many changes of its settings in a row: a mode it refused for that is asked for once more, with the rules that came with it. */
   private askModeAgain(): boolean {
-    const mode = this.modeAsked;
+    const asked = this.modeAsked;
     this.modeAsked = null;
-    if (!mode) return false;
+    if (!asked) return false;
     window.clearTimeout(this.modeTimer);
-    this.modeTimer = window.setTimeout(() => this.sendMode({ t: "settings", mode }), BOTS.settingsIntervalMs);
+    this.modeTimer = window.setTimeout(() => this.sendMode(asked), BOTS.settingsIntervalMs);
     return true;
+  }
+
+  /** What the round does not have by the rules of the room. */
+  private without(): Without {
+    return lacks(rulesOf(this.room?.settings.rules), this.room?.mode === "infection");
+  }
+
+  /** Alone with bots the next round waits while something but the scores is open; going from one to the other keeps it waiting. */
+  private tellReading(): void {
+    const reading = this.resultsTab !== "board" || this.changing;
+    if (reading === this.readingTold || this.room?.phase !== "results") return;
+    this.readingTold = reading;
+    this.send({ t: "shop", open: reading });
   }
 
   private inRound(): boolean {
@@ -468,7 +492,8 @@ export class GameSession {
         this.applyRoom(m.room);
         // The server does not know what this connection has, also after a short drop.
         if (this.map.loaded) this.send({ t: "ready", map: this.map.id });
-        if (m.room.phase === "results" && this.resultsTab !== "board") this.send({ t: "shop", open: true });
+        this.readingTold = false;
+        this.tellReading();
         if (start && !this.poseKnown) {
           this.pendingPose = start;
           this.mask = mask;
@@ -778,7 +803,11 @@ export class GameSession {
 
   private applyRoom(room: RoomView): void {
     this.prepareMap(room.nextMap, room.nextLight);
-    if (phaseInRound(room)) this.caged = cageOn() && room.mode !== "infection";
+    const rules = rulesOf(room.settings.rules);
+    if (phaseInRound(room)) this.caged = !lacks(rules, room.mode === "infection").cage;
+    // Switched on again, the server tells me my coins anew.
+    if (!rules.shop) this.purse = null;
+    if (this.chose && !room.settings.solo && room.players.find((p) => p.id === this.me)?.host) saveRoomChoice(room.settings);
     const prevPhase = this.lastPhase;
     let wasInRound = prevPhase === "hiding" || prevPhase === "seeking";
     if (wasInRound && room.round !== this.lastRound) {
@@ -952,6 +981,7 @@ export class GameSession {
   /** Leaving the results screen: its timer and its overlays go. */
   private leaveResults(): void {
     this.resultsTab = "board";
+    this.changing = this.readingTold = false;
     window.clearTimeout(this.resultsTimer);
     window.clearTimeout(this.lineTimer);
     this.resultsTimer = 0;
@@ -989,15 +1019,22 @@ export class GameSession {
           },
           share: typeof navigator.share === "function" ? () => void navigator.share({ title: t("app.title"), url: `${location.origin}/${room.code}` }).catch(() => {}) : undefined,
           send: (m) => this.send(m),
+          fold: {
+            open: this.rulesOpen,
+            toggle: () => {
+              this.rulesOpen = !this.rulesOpen;
+              this.renderScreen();
+            },
+          },
         },
         this.copied,
       );
     } else if (room.phase === "results") {
       this.stopResults = renderResults(this.screen, room, this.me, this.ctx.botsAvailable, {
-        next: () => this.send({ t: "start" }),
+        next: () => this.send({ t: "next" }),
         lobby: () => this.send({ t: "toLobby" }),
         send: (m) => this.send(m),
-        changeSettings: room.settings.solo && this.ctx.changeSolo ? () => this.ctx.changeSolo!(room, (m) => this.send(m)) : undefined,
+        changeSettings: room.settings.solo && this.ctx.changeSolo ? () => this.changeSolo(room) : undefined,
         purse: this.purse,
         shopError: this.shopError,
         hiding: this.hidingView(room),
@@ -1006,13 +1043,25 @@ export class GameSession {
           if (tab === this.resultsTab) return;
           this.resultsTab = tab;
           this.shopError = null;
-          // The next round waits while one of these is open, so going from one to the other keeps it waiting.
-          this.send({ t: "shop", open: tab !== "board" });
+          this.tellReading();
           this.renderScreen();
+        },
+        shown: (tab) => {
+          this.resultsTab = tab;
+          this.tellReading();
         },
         autoNextIn: () => (this.room?.results?.autoNextAt ? this.clock.secondsTo(this.room.results.autoNextAt) : null),
       });
     }
+  }
+
+  private changeSolo(room: RoomView): void {
+    const told = (open: boolean) => () => {
+      this.changing = open;
+      this.tellReading();
+    };
+    this.ctx.changeSolo!(room, (m) => this.send(m), told(false));
+    told(true)();
   }
 
   /** The hiding places on the map of the round that is over. */
@@ -1057,7 +1106,7 @@ export class GameSession {
     const first = firstReveal(this.code, this.room!.round);
     this.newcomer = first ? startRound(this.code, this.room!.round) : helped(this.code, this.room!.round);
     // A reload during a round comes back to the round, without the reveal.
-    if (first && this.room!.phase === "hiding") this.moments.reveal(role, { touch: this.ctx.touch, newcomer: this.newcomer, infection: this.room!.mode === "infection" });
+    if (first && this.room!.phase === "hiding") this.moments.reveal(role, { touch: this.ctx.touch, newcomer: this.newcomer, infection: this.room!.mode === "infection", without: this.without() });
   }
 
   /** The local body for my role in this round. */
@@ -1199,6 +1248,7 @@ export class GameSession {
       secondsLeft: () => (this.room?.deadline ? this.clock.secondsTo(this.room.deadline) : null),
       role: () => this.myRole(),
       infection: () => (this.room?.mode === "infection" ? { first: this.firstCat() } : null),
+      without: () => this.without(),
       touch: this.ctx.touch,
     });
   }
@@ -1251,7 +1301,7 @@ export class GameSession {
     // is playable (not the cat's blackout, not a phone held upright behind the rotate hint).
     const portrait = this.ctx.touch && innerHeight > innerWidth;
     const blackout = this.myRole() === "seeker" && room?.phase === "hiding";
-    if (this.ctx.touchControls) this.ctx.touchControls.noEcho = !!this.myView()?.turned;
+    if (this.ctx.touchControls) this.ctx.touchControls.noEcho = !!this.myView()?.turned || !!this.without().echo;
     this.ctx.touchControls?.setRole(this.myRole(), this.ctx.touch && !!room && this.inRound() && !paused, !blackout && !portrait);
     this.ctx.touchControls?.setNetCooldown(Math.max(0, this.nextSwingAt - now) / NET.missCooldownMs);
     this.effects.update(dt);
@@ -1295,7 +1345,7 @@ export class GameSession {
           this.send({ t: "use", item, yaw: local.yaw, pitch: -local.pitch });
         }
       }
-      if (input.echo && this.firstCat() && room.phase === "seeking" && echoOn())
+      if (input.echo && this.firstCat() && room.phase === "seeking" && !this.without().echo)
         this.echo.press(now, () => {
           this.forceUpload = true;
           this.upload(local, now);
@@ -1501,7 +1551,7 @@ export class GameSession {
     const prank = role === "ghost" && pranksOn() ? this.pranks.hud(now) : null;
     if (prank) this.ctx.touchControls?.setPrank(prankGauge(prank));
     const first = this.firstCat();
-    const echo = first && echoOn() ? this.echo.hud(now) : null;
+    const echo = first && !this.without().echo ? this.echo.hud(now) : null;
     if (echo) {
       const g = echoGauge(echo);
       this.ctx.touchControls?.setEcho(g.ring, g.left);

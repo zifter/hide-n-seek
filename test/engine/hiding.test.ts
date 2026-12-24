@@ -8,7 +8,7 @@ import { HIDING, type HidingStory } from "../../src/shared/hiding";
 import { FLAT } from "../../src/shared/maps/flat";
 import type { SoloSettings } from "../../src/shared/protocol";
 import { RoomEngine, type Player } from "../../src/worker/engine";
-import { drain, join, sent, T0 } from "./helpers";
+import { drain, goOn, join, sent, T0 } from "./helpers";
 
 const FAR: Vec3 = [7, 0, 8];
 const HOME: Vec3 = [2, 0, 4.5];
@@ -89,7 +89,8 @@ describe("the hiding places of a round", () => {
     at([2.3, 0, 4.4], 5);
     at([12, 0, 4.5], 30);
     at([5, 0, 5], 5);
-    at([11, 0, 8], 200);
+    // To the end of the 100 s.
+    at([11, 0, 8], 42);
     const places = of(end(), mouse).places;
     expect(places).toHaveLength(HIDING.told);
     expect(places.map((p) => p.pos)).toEqual([[11, 0, 8], [12, 0, 4.5], HOME]);
@@ -187,7 +188,7 @@ describe("who is told, and when not", () => {
     drain(e);
     join(e, "late", "Late", 9, now() + 500);
     expect(sent(e, "late").filter((m) => m.t === "hiding")).toEqual([{ t: "hiding", story }]);
-    e.message(e.state.hostId!, { t: "start" }, now() + 1000);
+    goOn(e, now() + 1000);
     expect(e.state.phase).toBe("hiding");
     drain(e);
     join(e, "later", "Later", 10, now() + 1500);

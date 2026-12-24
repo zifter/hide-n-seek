@@ -21,8 +21,8 @@ describe("a player alone with bots, as the client starts it the first time (owne
       const wait = e.state.results!.autoNextAt! - now;
       expect(wait).toBeGreaterThanOrEqual(3_000);
       expect(wait).toBeLessThanOrEqual(8_000);
-      // Start skips the wait in every other round; the others start by themselves.
-      if (round % 2) e.message(me, { t: "start" }, (now += 500));
+      // Next skips the wait in every other round; the others start by themselves.
+      if (round % 2) e.message(me, { t: "next" }, (now += 500));
       else e.advance((now += wait));
       expect(e.state.phase).toBe("hiding");
     }

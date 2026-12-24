@@ -2,7 +2,7 @@
 // module). Times are in milliseconds, distances in meters, angles in degrees unless named *Rad.
 
 /** Wire protocol version; changes whenever messages, the shared movement or the maps change. */
-export const PROTOCOL_VERSION = 18;
+export const PROTOCOL_VERSION = 19;
 
 export const ROOM = {
   codeLength: 4,
@@ -63,8 +63,11 @@ export const MOVE = {
 export const ROUND = {
   /** The cat waits and the mice hide, in every house. */
   hidingMs: 15_000,
-  /** Results stay this long before the next round starts by itself in a room with bots (owner rule). */
-  resultsWithBotsMs: 6_000,
+  /** The next round starts by itself this long after the last one: for one person alone with bots, and with friends. */
+  resultsAloneMs: 6_000,
+  resultsFriendsMs: 15_000,
+  /** A short and a long seeking time are so many times the usual one (room settings). */
+  seekTimes: { short: 0.75, long: 1.5 },
   /** A round waits at most this long for players who are still loading its map. */
   loadWaitMs: 10_000,
   snapshotIntervalMs: 100,
@@ -332,8 +335,10 @@ export const BOTS = {
   defaultBots: 5,
   /** Bots that keep playing the current round after giving their place to a late joiner, at most. */
   maxReserved: 3,
-  /** The host may change bot settings once per this interval. */
+  /** The host may change the number of bots once per this interval. */
   settingsIntervalMs: 2_000,
+  /** And everything else in the room settings so many times within this window, ms. */
+  settingsBurst: { changes: 10, ms: 10_000 },
   /** Bot roster changes (adding or removing bots) a room accepts per minute. */
   rosterChangesPerMinute: 10,
 } as const;

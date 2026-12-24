@@ -5,7 +5,7 @@ import { FLAT } from "../../src/shared/maps/flat";
 import type { MapDef } from "../../src/shared/maps/types";
 import type { RoomView, SoloSettings } from "../../src/shared/protocol";
 import { RoomEngine } from "../../src/worker/engine";
-import { drain, join, sent, T0 } from "./helpers";
+import { drain, goOn, join, sent, T0 } from "./helpers";
 
 // Three maps that differ in where the cat starts; two players take turns between a and b, more play c.
 const at = (id: string, x: number): MapDef => ({ ...FLAT, id, catSpawn: { pos: [x, 0, 8], yaw: 0 } });
@@ -44,7 +44,7 @@ describe("the map of a round", () => {
     e.endRound("hiders", T0 + 5000);
     expect(view(e)).toMatchObject({ phase: "results", map: "a", nextMap: "b" });
     for (const p of [host, guest]) e.message(p, { t: "ready", map: "b" }, T0 + 6000);
-    e.message(host, { t: "start" }, T0 + 6001);
+    goOn(e, T0 + 6001);
     expect(view(e)).toMatchObject({ phase: "hiding", map: "b" });
     expect(e.map.id).toBe("b");
     expect(e.seeker()!.pos[0]).toBe(6);
@@ -136,7 +136,7 @@ describe("a start while somebody is still loading", () => {
     // It had the map before it joined.
     expect(view(e)).toMatchObject({ phase: "hiding", map: "a" });
     e.endRound("hiders", T0 + 1000);
-    e.advance(T0 + 1000 + ROUND.resultsWithBotsMs);
+    e.advance(T0 + 1000 + ROUND.resultsAloneMs);
     expect(view(e)).toMatchObject({ phase: "results", starting: true, nextMap: "b", results: { autoNextAt: null } });
     e.message(id, { t: "ready", map: "b" }, T0 + 8000);
     expect(view(e)).toMatchObject({ phase: "hiding", map: "b" });

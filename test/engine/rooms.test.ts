@@ -3,7 +3,7 @@ import { NET, ROOM, ROUND } from "../../src/shared/constants";
 import { FLAT } from "../../src/shared/maps/flat";
 import { CLOSE } from "../../src/shared/protocol";
 import { RoomEngine } from "../../src/worker/engine";
-import { drain, join, newRoom, sent, T0 } from "./helpers";
+import { drain, goOn, join, newRoom, sent, T0 } from "./helpers";
 
 describe("rooms (spec game-rooms)", () => {
   it("the ticket holder becomes host even after a friend joined first; the friend cannot start meanwhile", () => {
@@ -170,11 +170,11 @@ describe("rounds (spec round-lifecycle)", () => {
   });
 
   it("rotates the seeker A, B, C over three rounds", () => {
-    const { e, a } = three();
+    const { e } = three();
     const seekers: string[] = [];
     let t = T0;
     for (let r = 0; r < 3; r++) {
-      e.message(a, { t: "start" }, t);
+      goOn(e, t);
       seekers.push(e.seeker()!.name);
       t += ROUND.hidingMs + 100_000;
       e.advance(t);

@@ -7,6 +7,7 @@ import type { Vec3 } from "../../src/shared/geom";
 import { turnedUntil } from "../../src/shared/infection";
 import { FLAT } from "../../src/shared/maps/flat";
 import type { ClientMsg, PlayerView, ResultLine, Results, RoomView } from "../../src/shared/protocol";
+import { DEFAULT_RULES } from "../../src/shared/room-rules";
 import { endCue } from "../../src/client/game/session";
 import { emptyInput } from "../../src/client/input/input";
 import { createEveningView } from "../../src/client/scene/evening";
@@ -19,7 +20,7 @@ import { outcomeText, statusText } from "../../src/client/ui/screens/results";
 import { hidingPanel } from "../../src/client/ui/screens/hiding";
 import { loadSoloSettings, soloPanel } from "../../src/client/ui/solo";
 import { RoomEngine, type Player } from "../../src/worker/engine";
-import { join, T0 } from "../engine/helpers";
+import { goOn, join, T0 } from "../engine/helpers";
 import { startSession, type Harness } from "./session-harness";
 
 const START = T0 + ROUND.hidingMs;
@@ -192,7 +193,7 @@ describe("a new round during the replay of my catch", () => {
     e.advance(START + 1000 + NET.windUpMs);
     h!.deliver(e, conn);
     expect([s.room!.phase, !!s["moment"]]).toEqual(["results", true]);
-    e.message(all[0]!.id, { t: "start" }, START + 3000);
+    goOn(e, START + 3000);
     h!.deliver(e, conn);
     expect([s.room!.phase, me.role]).toEqual(["hiding", "seeker"]);
     expect([s["moment"], s["local"]!.role, s["poseKnown"]]).toEqual([null, "cat", true]);
@@ -267,6 +268,12 @@ describe("choosing the mode", () => {
       h.receive({ t: "error", code: "rate_limited" } as never);
       vi.advanceTimersByTime(5000);
       expect(h.socket.sent).toHaveLength(1);
+      // Reset sends the rules with the mode, and both are asked for again.
+      const reset: ClientMsg = { t: "settings", mode: "hide", rules: { ...DEFAULT_RULES } };
+      h.session["send"](reset);
+      h.receive({ t: "error", code: "rate_limited" } as never);
+      vi.advanceTimersByTime(BOTS.settingsIntervalMs);
+      expect(h.socket.sent.slice(1)).toEqual([reset, reset]);
     } finally {
       vi.useRealTimers();
     }

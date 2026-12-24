@@ -81,7 +81,7 @@ describe("the shop in the results", () => {
     (root.querySelector(".shop-item button") as HTMLButtonElement).click();
     expect(sent).toEqual([{ t: "buy", item: "mousetrap" }]);
     for (const b of root.querySelectorAll<HTMLButtonElement>("[role=tab]")) b.click();
-    expect(tabs).toEqual(["board", "shop"]);
+    expect(tabs).toEqual(["board", "shop", "settings"]);
     expect((root.querySelector(".results-screen") as HTMLElement).dataset.tab).toBe("board");
     expect((show(room(), "a", undefined, { ...purse(15), tab: "shop" }).querySelector(".results-screen") as HTMLElement).dataset.tab).toBe("shop");
   });
