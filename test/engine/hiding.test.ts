@@ -89,7 +89,8 @@ describe("the hiding places of a round", () => {
     at([2.3, 0, 4.4], 5);
     at([12, 0, 4.5], 30);
     at([5, 0, 5], 5);
-    at([11, 0, 8], 200);
+    // To the end of the 100 s.
+    at([11, 0, 8], 42);
     const places = of(end(), mouse).places;
     expect(places).toHaveLength(HIDING.told);
     expect(places.map((p) => p.pos)).toEqual([[11, 0, 8], [12, 0, 4.5], HOME]);

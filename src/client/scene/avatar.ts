@@ -21,6 +21,7 @@ import { lanternCopy } from "./lamp-mesh";
 import type { Lighting } from "./lights";
 import { fadesInDark } from "./ambient-shade";
 import { matte } from "./materials";
+import { mine } from "./shown-mouse";
 
 export type AvatarKind = "mouse" | "cat";
 
@@ -47,6 +48,8 @@ export interface Avatar {
   change(toObject: boolean): boolean;
   /** Holds a piece of cheese over its head (mouse only). */
   setCarrying(on: boolean): void;
+  /** It is my own: the light of the mouse holes, which shows through walls, is not drawn over it. */
+  setMine(): void;
   /** Hangs the lantern of an evening round on the net (cat only). */
   setLantern(on: boolean): void;
   /** Holds this in the paw in place of the net (cat only), or the net again. It stays the caller's. */
@@ -181,6 +184,7 @@ export function createAvatar(scene: Scene, kind: AvatarKind, color: number, ligh
   let size = 1;
   let opacity = 1;
   let casting = true;
+  let own = false;
   let lit = false;
   let lantern: InstancedMesh | null = null;
   let gun: TransformNode | null = null;
@@ -242,6 +246,7 @@ export function createAvatar(scene: Scene, kind: AvatarKind, color: number, ligh
         m.receiveShadows = true;
         if (kind === "mouse") fadesInDark(m.material);
         m.visibility = opacityNow();
+        if (own) mine(m as Mesh);
       }
       if (casting) setCasting(model.meshes, true);
       // The placeholder goes.
@@ -324,6 +329,10 @@ export function createAvatar(scene: Scene, kind: AvatarKind, color: number, ligh
     },
     setCarrying(on) {
       carrying = on;
+    },
+    setMine() {
+      own = true;
+      for (const m of [...parts, ...(model?.meshes ?? [])]) mine(m as Mesh);
     },
     setLantern(on) {
       if (kind !== "cat" || on === lit) return;

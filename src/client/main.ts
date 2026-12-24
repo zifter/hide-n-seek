@@ -11,7 +11,7 @@ import { TouchInput } from "./input/touch";
 import { AutoQuality, type QualitySetting } from "./scene/quality";
 import { fetchRoomFiles } from "./scene/downloads";
 import { createPoster } from "./scene/poster";
-import { isTouchDevice, loadSettings } from "./settings";
+import { isTouchDevice, loadSettings, touchForced } from "./settings";
 import { initDebug } from "./ui/debug";
 import { Feedback } from "./ui/feedback";
 import { initLang } from "./ui/i18n";
@@ -102,11 +102,12 @@ if (debug.enabled && (walk === "mouse" || walk === "cat" || walk === "ghost")) {
     root,
     input,
     mouseLook: () => desktop.mouseLook,
-    lockMouse: () => desktop.lock(),
+    lockMouse: (byItself) => (byItself ? desktop.takeBack() : desktop.lock()),
     settings,
     feedback,
     botsAvailable: () => bots,
     touch,
+    touchForced: touchForced(),
     makeTouch: (root) => {
       touchInput = new TouchInput(root);
       touchInput.sensitivity = settings.touchSensitivity;
@@ -138,6 +139,7 @@ if (debug.enabled && (walk === "mouse" || walk === "cat" || walk === "ghost")) {
     },
   });
   const shell = app;
+  desktop.wanted = () => shell.session?.wantsMouse ?? false;
   void fetch("/api/features")
     .then((r) => (r.ok ? (r.json() as Promise<Features>) : null))
     .catch(() => null)

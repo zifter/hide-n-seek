@@ -2,15 +2,17 @@
 // The mode Infection on the page (OpenSpec infection-mode): choosing it, turning into a cat in the middle of a round, several
 // cats on screen, the hunt for the last mouse and what the results tell.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ECHO, INFECTION, LIGHTS, NET, ROUND } from "../../src/shared/constants";
+import { BOTS, ECHO, INFECTION, LIGHTS, NET, ROUND } from "../../src/shared/constants";
 import type { Vec3 } from "../../src/shared/geom";
 import { turnedUntil } from "../../src/shared/infection";
 import { FLAT } from "../../src/shared/maps/flat";
 import type { ClientMsg, PlayerView, ResultLine, Results, RoomView } from "../../src/shared/protocol";
+import { DEFAULT_RULES } from "../../src/shared/room-rules";
 import { endCue } from "../../src/client/game/session";
 import { emptyInput } from "../../src/client/input/input";
 import { createEveningView } from "../../src/client/scene/evening";
 import { FADE_S, type Darkness } from "../../src/client/scene/room-lamps";
+import { Moments, MOMENT_MS } from "../../src/client/ui/hud/moments";
 import { hudView } from "../../src/client/ui/hud/view";
 import { setLang } from "../../src/client/ui/i18n";
 import { modeControl } from "../../src/client/ui/panels";
@@ -18,7 +20,7 @@ import { outcomeText, statusText } from "../../src/client/ui/screens/results";
 import { hidingPanel } from "../../src/client/ui/screens/hiding";
 import { loadSoloSettings, soloPanel } from "../../src/client/ui/solo";
 import { RoomEngine, type Player } from "../../src/worker/engine";
-import { join, T0 } from "../engine/helpers";
+import { goOn, join, T0 } from "../engine/helpers";
 import { startSession, type Harness } from "./session-harness";
 
 const START = T0 + ROUND.hidingMs;
@@ -62,7 +64,7 @@ function round(mine: number, people = 6) {
     h!.deliver(e, conn);
     h!.frame();
   };
-  return { e, all, me: all[mine]!, put, caught, sync, s: h.session, press: (over: Partial<ReturnType<typeof emptyInput>>) => void (input = { ...emptyInput(), ...over }) };
+  return { e, all, me: all[mine]!, conn, put, caught, sync, s: h.session, press: (over: Partial<ReturnType<typeof emptyInput>>) => void (input = { ...emptyInput(), ...over }) };
 }
 
 const player = (id: string, role: PlayerView["role"], over: Partial<PlayerView> = {}): PlayerView => ({ id, name: id, color: 0, host: false, bot: false, connected: true, role, score: 0, ...over }) as PlayerView;
@@ -149,6 +151,55 @@ describe("turning into a cat", () => {
   });
 });
 
+describe("lines beside the card", () => {
+  it("what happens while the card says that I am a cat is told after it", () => {
+    vi.useFakeTimers();
+    try {
+      const m = new Moments();
+      m.turned(false);
+      vi.advanceTimersByTime(300);
+      m.caught(["P2"], 1, false, null, false, null, true);
+      m.lastMouse("P3");
+      const shown = () => [...m.el.children].map((x) => `${(x as HTMLElement).dataset.moment}${x.classList.contains("below") ? " below" : ""}`);
+      expect(shown()).toEqual(["reveal"]);
+      vi.advanceTimersByTime(MOMENT_MS.turned - 300);
+      expect(shown()).toEqual(["catch", "finale below"]);
+      m.turned(false);
+      m.lastMouse("P3");
+      // The results put away what has not been shown yet.
+      m.clear();
+      vi.advanceTimersByTime(5000);
+      expect(shown()).toEqual([]);
+      m.dispose();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe("a new round during the replay of my catch", () => {
+  it("begins for its cat too, in hide and seek as well", async () => {
+    const { e, all, me, conn } = round(1, 2);
+    expect(e.view(false).mode).toBeUndefined();
+    const s = h!.session;
+    // Enough of a way for a replay.
+    for (let i = 0; i < 6; i++) {
+      h!.frame();
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    e.message(all[0]!.id, { t: "settings", seekerMode: "turns" }, START + 100);
+    Object.assign(all[0]!, { pos: [4.4, 20, 0] });
+    e.message(all[0]!.id, { t: "swing", yaw: Math.PI / 2 }, START + 1000);
+    e.advance(START + 1000 + NET.windUpMs);
+    h!.deliver(e, conn);
+    expect([s.room!.phase, !!s["moment"]]).toEqual(["results", true]);
+    goOn(e, START + 3000);
+    h!.deliver(e, conn);
+    expect([s.room!.phase, me.role]).toEqual(["hiding", "seeker"]);
+    expect([s["moment"], s["local"]!.role, s["poseKnown"]]).toEqual([null, "cat", true]);
+  });
+});
+
 describe("the HUD", () => {
   const room = view([player("a", "seeker"), player("b", "seeker", { turned: 1 }), player("c", "hider"), player("d", "hider")], { finaleAt: -1 });
   it("counts mice and cats, and does not warn of the third piece", () => {
@@ -202,6 +253,57 @@ describe("choosing the mode", () => {
     const less = modeControl(lobby(4, "infection"), "p0", (m) => sent.push(m));
     expect(button(less, "Infection").getAttribute("aria-pressed")).toBe("true");
     expect(less!.querySelector(".mode-note")!.textContent).toBe("Fewer than 5 players: the next round is hide and seek");
+  });
+
+  it("chosen right after another change is asked for once more", () => {
+    vi.useFakeTimers();
+    try {
+      h = startSession();
+      h.receive({ t: "welcome", v: 0, you: "p0", token: "", now: T0, room: lobby(5), states: [] } as never);
+      h.session["send"]({ t: "settings", mode: "infection" });
+      h.socket.sent.length = 0;
+      h.receive({ t: "error", code: "rate_limited" } as never);
+      vi.advanceTimersByTime(BOTS.settingsIntervalMs);
+      expect(h.socket.sent).toEqual([{ t: "settings", mode: "infection" }]);
+      h.receive({ t: "error", code: "rate_limited" } as never);
+      vi.advanceTimersByTime(5000);
+      expect(h.socket.sent).toHaveLength(1);
+      // Reset sends the rules with the mode, and both are asked for again.
+      const reset: ClientMsg = { t: "settings", mode: "hide", rules: { ...DEFAULT_RULES } };
+      h.session["send"](reset);
+      h.receive({ t: "error", code: "rate_limited" } as never);
+      vi.advanceTimersByTime(BOTS.settingsIntervalMs);
+      expect(h.socket.sent.slice(1)).toEqual([reset, reset]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("while it waits to be asked for again, another choice counts instead, and Start comes after it", () => {
+    vi.useFakeTimers();
+    try {
+      h = startSession();
+      const { socket } = h;
+      h.receive({ t: "welcome", v: 0, you: "p0", token: "", now: T0, room: lobby(5), states: [] } as never);
+      const refused = () => {
+        h!.session["send"]({ t: "settings", mode: "infection" });
+        h!.receive({ t: "error", code: "rate_limited" } as never);
+        socket.sent.length = 0;
+      };
+      refused();
+      h.session["send"]({ t: "settings", mode: "hide" });
+      vi.advanceTimersByTime(5000);
+      expect(socket.sent).toEqual([{ t: "settings", mode: "hide" }]);
+      refused();
+      h.session["send"]({ t: "start" });
+      expect(socket.sent).toEqual([]);
+      vi.advanceTimersByTime(BOTS.settingsIntervalMs);
+      expect(socket.sent).toEqual([{ t: "settings", mode: "infection" }, { t: "start" }]);
+      h.session["send"]({ t: "start" });
+      expect(socket.sent).toHaveLength(3);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("is told to the others, and not there while it is switched off", () => {

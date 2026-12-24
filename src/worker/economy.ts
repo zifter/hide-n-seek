@@ -73,7 +73,9 @@ export function withoutShop(e: RoomEngine): void {
   const s = e.state;
   for (const p of s.players) {
     p.reserved = p.items = [];
-    p.heldUntil = p.netUntil = null;
+    p.netUntil = null;
+    // A new cat in Infection waits because it has turned, not because of a net from the shop.
+    if (!p.turnedAt) p.heldUntil = null;
   }
   s.items = null;
   s.leaders = [];

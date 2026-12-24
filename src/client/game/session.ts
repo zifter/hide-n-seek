@@ -3,7 +3,7 @@
 // moments in a round, and the lobby and results screens between rounds. Caught mice fly as ghosts.
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Matrix, Vector3 } from "@babylonjs/core/Maths/math.vector";
-import { BODY, CAGE, CHEESE, ECONOMY, MOVE, NET, NET_GUN, PALETTE } from "../../shared/constants";
+import { BODY, BOTS, CAGE, CHEESE, ECONOMY, MOVE, NET, NET_GUN, PALETTE } from "../../shared/constants";
 import { disguisedCollision, nearestSource, turnToward, type PropBody } from "../../shared/disguise";
 import type { Collision, Vec3 } from "../../shared/geom";
 import type { HidingStory } from "../../shared/hiding";
@@ -30,6 +30,7 @@ import { createAvatar, hexColor, type Avatar } from "../scene/avatar";
 import { CATCH_CLIP_MS } from "../scene/characters";
 import { CameraRig, CAT_EYE, placeCamera } from "../scene/camera";
 import { DisguiseView } from "../scene/disguise";
+import { holeTop } from "../scene/holes";
 import { createEffects, type Effects } from "../scene/effects";
 import { createFirstPersonNet, type FirstPersonNet } from "../scene/fp-net";
 import type { Stage } from "../scene/stage";
@@ -62,6 +63,7 @@ import { CageSide } from "./cage";
 import { CheeseHands } from "./cheese";
 import { EchoSide } from "./echo";
 import { turnedUntil } from "../../shared/infection";
+import { HolesAhead, type HoleAhead } from "./holes";
 import { INTERP_DELAY_MS, swingDue, Track } from "./interp";
 import { LampHands } from "./lamps";
 import { PrankHands } from "./pranks";
@@ -81,8 +83,8 @@ export interface SessionContext {
   input: InputSource;
   /** How the desktop mouse turns the view now, for the controls hint. */
   mouseLook(): MouseLook;
-  /** Asks the browser for the pointer (Resume). */
-  lockMouse(): void;
+  /** Asks the browser for the pointer (Resume); `byItself`: without a press, so a refusal does not mean that a press gets none. */
+  lockMouse(byItself?: boolean): void;
   /** Plays a sound or a vibration (ui/feedback.ts). */
   cue(name: Cue, at?: CueAt): void;
   /** Cuts the world's sounds that are still playing (leaving the room). */
@@ -183,6 +185,7 @@ export class GameSession {
   private readonly lamps: LampHands;
   private readonly pranks: PrankHands;
   private readonly echo: EchoSide;
+  private readonly ahead = new HolesAhead();
   private readonly cage: CageSide;
   /** The cage stands in the house of this round: not in Infection. */
   private caged = cageOn();
@@ -238,6 +241,11 @@ export class GameSession {
   private changing = false;
   /** What I last told the server about reading something on the results. */
   private readingTold = false;
+  /** My last change of the settings, if it chose the mode. */
+  private modeAsked: ClientMsg | null = null;
+  private modeTimer = 0;
+  /** The host has pressed Start while the mode waits for its second try. */
+  private startAfterMode = false;
   private lastPhase = "";
   private lastRole: Role = "none";
   private lastRound = 0;
@@ -270,21 +278,30 @@ export class GameSession {
     if (e.code !== "Escape" || !this.inRound() || this.ctx.overlayOpen()) return;
     if (performance.now() - this.pausedByUnlockAt < 400) return;
     if (this.pauseRoot.hidden) this.togglePause();
-    else this.resume();
+    else this.resume(true);
   };
   private pausedByUnlockAt = -Infinity;
   private lockedAt = -Infinity;
+  /** The game view holds the pointer: the browser also reports a change when a request came to nothing. */
+  private locked = false;
   /**
    * While the game view holds the pointer, the browser itself takes Esc to release it and the page
    * may not see the key: losing the lock in a round opens the pause sheet (spec player-controls).
    */
   private onLockChange = () => {
     if (document.pointerLockElement) {
+      this.locked = true;
       this.lockedAt = performance.now();
+      // The answer came late: something that needs the pointer has opened since.
+      if (!this.inRound() || !this.pauseRoot.hidden || !this.hidingShop.hidden || this.ctx.overlayOpen()) this.releasePointer();
       return;
     }
+    if (!this.locked) return;
+    this.locked = false;
     // A lock the browser takes back at once (an embedded or unfocused view) is not the player's Esc.
     if (performance.now() - this.lockedAt < LOCK_KEPT_MS) return;
+    // Let go for the cat's shop, which came a moment after the round.
+    if (!this.hidingShop.hidden) return;
     if (!this.inRound() || !this.pauseRoot.hidden || this.ctx.overlayOpen() || this.ctx.touch) return;
     this.pausedByUnlockAt = performance.now();
     this.togglePause();
@@ -324,6 +341,7 @@ export class GameSession {
     window.removeEventListener("pointerdown", this.onSkip);
     window.clearTimeout(this.resultsTimer);
     window.clearTimeout(this.lineTimer);
+    window.clearTimeout(this.modeTimer);
     document.removeEventListener("pointerlockchange", this.onLockChange);
     this.releasePointer();
     this.pause?.close();
@@ -350,7 +368,32 @@ export class GameSession {
 
   private send(m: ClientMsg): void {
     if (m.t === "settings") this.chose = true;
+    if (m.t === "settings") this.modeAsked = m.mode ? m : null;
+    // The round begins in the mode that was chosen: it waits with it for the second try.
+    if (m.t === "start" && this.modeTimer) return void (this.startAfterMode = true);
+    // Another choice: the one before is not asked for any more.
+    if (m.t === "settings" && m.mode && this.modeTimer) return this.sendMode(m);
     this.socket.send(m);
+  }
+
+  private sendMode(m: ClientMsg): void {
+    window.clearTimeout(this.modeTimer);
+    const start = this.startAfterMode;
+    this.modeTimer = 0;
+    this.startAfterMode = false;
+    if (!this.room || this.inRound()) return;
+    this.socket.send(m);
+    if (start) this.socket.send({ t: "start" });
+  }
+
+  /** The room takes only so many changes of its settings in a row: a mode it refused for that is asked for once more, with the rules that came with it. */
+  private askModeAgain(): boolean {
+    const asked = this.modeAsked;
+    this.modeAsked = null;
+    if (!asked) return false;
+    window.clearTimeout(this.modeTimer);
+    this.modeTimer = window.setTimeout(() => this.sendMode(asked), BOTS.settingsIntervalMs);
+    return true;
   }
 
   /** What the round does not have by the rules of the room. */
@@ -398,6 +441,24 @@ export class GameSession {
   private turnedUntil(): number | null {
     const at = this.myView()?.turned;
     return at ? turnedUntil(at) : null;
+  }
+
+  /** The game view is played with the mouse now: a round is on for me and nothing lies over it. */
+  get wantsMouse(): boolean {
+    const role = this.myRole();
+    if (!this.inRound() || role === "none" || role === "spectator") return false;
+    // In the dark the cat needs the pointer for its shop.
+    if (role === "seeker" && this.room?.phase === "hiding") return false;
+    return !this.ctx.touch && this.pauseRoot.hidden && !this.ctx.overlayOpen() && (this.socket.state === "open" || this.socket.state === "reconnecting");
+  }
+
+  /**
+   * The mouse goes back to looking around by itself, if the browser is likely to allow that without a
+   * press. Else the hint asks for one, and any key of the game brings it too.
+   */
+  private takePointer(): void {
+    if (!this.wantsMouse || document.pointerLockElement) return;
+    if (this.lockedAt > -Infinity || navigator.userActivation?.isActive) this.ctx.lockMouse(true);
   }
 
   private releasePointer(): void {
@@ -516,8 +577,7 @@ export class GameSession {
         return;
       case "echo":
         if (!this.me || !this.inRound()) return;
-        this.echo.news(m);
-        if (m.wave) {
+        if (this.echo.news(m) && m.wave) {
           this.ctx.world.echo.call(m.wave);
           this.sounds.at("echo", m.wave.pos);
         }
@@ -525,7 +585,7 @@ export class GameSession {
       case "echoed":
         if (!this.inRound() || this.myRole() !== "seeker") return;
         if (!m.mice.length && !m.spots.length) return this.say(t("notice.echoNone"));
-        this.echo.show(m);
+        if (!this.echo.show(m)) return;
         this.ctx.world.echo.show(m);
         for (const pos of [...m.mice.map((x) => x.pos), ...m.spots]) this.sounds.at("echoFound", pos);
         return;
@@ -574,6 +634,7 @@ export class GameSession {
           this.ctx.joinFailed(m.code, m.taken);
           return;
         }
+        if (m.code === "rate_limited" && this.askModeAgain()) return;
         if (m.code === "rate_limited") this.say(t("bots.rateLimited"));
         else if (m.code === "not_allowed") this.say(t("hint.notAllowed"));
         return;
@@ -761,8 +822,8 @@ export class GameSession {
     if (phaseInRound(room) && !wasInRound && !this.showMap(room.map, room.light)) return;
     this.room = room;
     const role = this.myRole();
-    // What comes after a catch waits for the replay of it (a final catch has none).
-    if (this.moment && (role === "ghost" || role === "caged" || role === "seeker") && phaseInRound(room)) return;
+    // What comes after a catch waits for the replay of it (a final catch has none). The next round does not wait: its cat may be me.
+    if (this.moment && (role === "ghost" || role === "caged" || (role === "seeker" && wasInRound)) && phaseInRound(room)) return;
     const roleChanged = role !== this.lastRole;
     const phase = room.phase;
     if (phase === "hiding" || phase === "seeking") {
@@ -823,6 +884,8 @@ export class GameSession {
     this.lastPhase = phase;
     this.lastRole = role;
     this.renderHidingShop();
+    // The results let go of the pointer, and so did the cat's shop.
+    if (phaseInRound(room) && (!wasInRound || (prevPhase === "hiding" && phase === "seeking"))) this.takePointer();
     if (!this.pauseRoot.hidden && roleChanged) this.refreshPause();
   }
 
@@ -884,6 +947,7 @@ export class GameSession {
       const v = (m.view = replayView(last.me.pos, last.others.find((o) => o.id === cat?.[0])?.pos ?? null, this.arena.boxes));
       placeCamera(this.ctx.stage.camera, v.eye, v.yaw, v.pitch);
       this.marks.update([], this.ctx.stage.camera, 0, 0);
+      this.ctx.world.holes.update([], v.eye, 0, true);
     }
     const over = into >= CATCH_MOMENT.replay;
     this.ctx.world.cheese.update(shot.cheese, performance.now(), true);
@@ -1012,16 +1076,16 @@ export class GameSession {
     const shop = open && this.purse ? shopPanel(this.purse, true, (m) => this.send(m), this.shopError) : null;
     keepFocus(this.hidingShop, () => this.hidingShop.replaceChildren(...(shop ? [shop] : [])));
     this.hidingShop.hidden = !shop;
-    this.hidingBlock.hidden = !shop || this.ctx.touch;
+    this.touchChanged();
     if (shop && !this.pointerForShop) this.releasePointer();
     if (shop) this.pointerForShop = true;
     // Coins and the room come one after the other: the shop may close a moment before the round is on.
-    if (shop || this.room?.phase === "hiding") return;
-    const was = this.pointerForShop;
-    this.pointerForShop = false;
-    // The mouse goes back to looking around, if the browser is likely to allow that without a click. Else the hint asks for one.
-    const allowed = this.lockedAt > -Infinity || navigator.userActivation?.isActive;
-    if (was && allowed && this.room?.phase === "seeking" && !this.ctx.touch && this.pauseRoot.hidden && !this.ctx.overlayOpen()) this.ctx.lockMouse();
+    if (!shop && this.room?.phase !== "hiding") this.pointerForShop = false;
+  }
+
+  /** Touch mode began or ended: with a mouse, clicks beside the shop are kept from the game view. */
+  touchChanged(): void {
+    this.hidingBlock.hidden = this.hidingShop.hidden || this.ctx.touch;
   }
 
   private enterRound(role: Role): void {
@@ -1069,6 +1133,7 @@ export class GameSession {
     const color = this.myView()?.color ?? 0;
     if (lr === "mouse") {
       this.myAvatar = createAvatar(this.ctx.stage.scene, "mouse", paletteOf(color), this.ctx.world.lighting, "me");
+      this.myAvatar.setMine();
       this.myDisguise = this.disguiseOf(this.myAvatar);
     }
     if (lr === "cat") {
@@ -1150,6 +1215,7 @@ export class GameSession {
     this.ctx.world.evening.round(null, "day");
     this.marks.update([], this.ctx.stage.camera, 0, 0);
     this.ctx.world.cheese.clear();
+    this.ctx.world.holes.update([], [0, 0, 0], 0, true);
     this.items.reset();
     this.catSwungAt = -Infinity;
     this.ctx.world.items.clear();
@@ -1187,11 +1253,11 @@ export class GameSession {
     });
   }
 
-  /** The player resumes (the button or Esc): the game view takes the pointer back on desktop. */
-  private resume(): void {
+  /** The player resumes (the button or Esc, which is no gesture to the browser): the game view takes the pointer back on desktop. */
+  private resume(byKey = false): void {
     this.closePause();
     // The cat still needs the pointer for its shop.
-    if (!this.ctx.touch && this.inRound() && this.hidingShop.hidden) this.ctx.lockMouse();
+    if (!this.ctx.touch && this.inRound() && this.hidingShop.hidden) this.ctx.lockMouse(byKey);
   }
 
   private closePause(): void {
@@ -1590,7 +1656,8 @@ export class GameSession {
     for (const p of view?.pieces ?? []) {
       if (p.by === undefined) items.push({ id: p.id, pos: p.pos, yaw: 0.5 + p.pos[0], carrier: null });
       else if (p.by === this.me) {
-        if (local) items.push({ id: p.id, pos: local.drawPos(), yaw: local.yaw, carrier: { id: p.by, ground: local.body.onGround } });
+        // With the camera pressed against me I am not drawn, nor is what I hold: it would fill the view.
+        if (local) items.push({ id: p.id, pos: local.drawPos(), yaw: local.yaw, carrier: { id: p.by, ground: local.body.onGround }, ...(this.rig.showsBody ? {} : { hidden: true }) });
       } else {
         const r = this.remotes.get(p.by);
         const pose = r && !r.track.stale(this.clock.now()) ? r.track.at(shown) : null;
@@ -1598,20 +1665,35 @@ export class GameSession {
       }
     }
     this.ctx.world.cheese.update(items, performance.now());
+    const holes = this.holesAhead();
+    const eye = this.ctx.stage.camera.position;
+    this.ctx.world.holes.update(holes, [eye.x, eye.y, eye.z], performance.now(), reducedMotion());
     const { engine, camera } = this.ctx.stage;
     const scale = engine.getHardwareScalingLevel();
-    this.marks.update(this.myRole() === "seeker" ? [...this.trapMarks(shown, this.clock.now()), ...this.echoMarks(this.clock.now()), ...this.cageMarks()] : [...this.cheeseMarks(), ...this.cageMarks()], camera, engine.getRenderWidth() * scale, engine.getRenderHeight() * scale, this.ctx.touch);
+    this.marks.update(this.myRole() === "seeker" ? [...this.trapMarks(shown, this.clock.now()), ...this.echoMarks(this.clock.now()), ...this.cageMarks()] : [...this.cageMarks(), ...this.cheeseMarks(), ...this.holeMarks(holes)], camera, engine.getRenderWidth() * scale, engine.getRenderHeight() * scale, this.ctx.touch, holes.length && this.rig.showsBody ? local!.drawPos() : null);
     return items;
   }
 
-  /** A mouse knows where the cheese lies, and with a piece in its paws where the holes are. */
+  /** With a piece in its paws a mouse sees where it can bring it. */
+  private holesAhead(): readonly HoleAhead[] {
+    if (this.local && this.myRole() === "hider" && this.hands.carrying(this.me)) return this.ahead.look(this.arena, this.local.body.pos, performance.now());
+    this.ahead.reset();
+    return [];
+  }
+
+  /** On top of the light at each hole, or at the edge of the screen. */
+  private holeMarks(holes: readonly HoleAhead[]): Mark[] {
+    const eye = this.ctx.stage.camera.position;
+    return holes.map(({ id, pos: [x, y, z], way, nearest }) => ({ id, kind: "hole", at: [x, y + holeTop(Math.hypot(x - eye.x, y - eye.y, z - eye.z)), z], distance: way, keep: true, strong: nearest }));
+  }
+
+  /** A mouse knows where the cheese lies, until it has a piece in its paws. */
   private cheeseMarks(): Mark[] {
     const view = this.hands.view;
     const local = this.local;
-    if (!view || !local || this.myRole() !== "hider") return [];
+    if (!view || !local || this.myRole() !== "hider" || this.hands.carrying(this.me)) return [];
     const at = local.body.pos;
     const far = (p: Vec3) => Math.hypot(p[0] - at[0], p[1] - at[1], p[2] - at[2]);
-    if (this.hands.carrying(this.me)) return this.arena.mouseHoles.map((o) => ({ id: o.id, kind: "hole", at: [o.pos[0], o.pos[1] + 0.35, o.pos[2]], distance: far(o.pos), keep: true }));
     // The one my paws reach has the prompt instead. The nearest one shows which way to go also out of view.
     const free = view.pieces.filter((p) => p.by === undefined).sort((a, b) => far(a.pos) - far(b.pos));
     return free.filter((p) => p.id !== this.hands.near?.id).map((p, i) => ({ id: p.id, kind: "cheese", at: [p.pos[0], p.pos[1] + 0.3, p.pos[2]], distance: far(p.pos), keep: i === 0 }));
@@ -1680,7 +1762,7 @@ export class GameSession {
   private echoMarks(now: number): Mark[] {
     const at = this.local?.body.pos;
     if (!at) return [];
-    return this.echo.shown(now).map(({ id, pos }) => ({ id, kind: "echo", at: pos, distance: Math.hypot(pos[0] - at[0], pos[1] - at[1], pos[2] - at[2]), keep: true, edge: true }));
+    return this.echo.shown(now).map(({ id, pos, strength }) => ({ id, kind: "echo", at: pos, strength, distance: Math.hypot(pos[0] - at[0], pos[1] - at[1], pos[2] - at[2]), keep: true, edge: true }));
   }
 
   /** Over every mouse in a trap or under a net that the cat may know of. */

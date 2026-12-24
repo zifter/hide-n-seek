@@ -4,6 +4,7 @@ import { BODY, type PropKind } from "../shared/constants";
 import { propSources } from "../shared/disguise";
 import type { Vec3 } from "../shared/geom";
 import { HIDING, roomAt, type HidingMouse, type HidingPlace, type HidingStory } from "../shared/hiding";
+import { turnedUntil } from "../shared/infection";
 import type { MapDef } from "../shared/maps/types";
 import type { Player } from "./engine";
 
@@ -13,6 +14,9 @@ interface Stay {
   /** How long it looked like each object there, ms. */
   as: Map<PropKind, number>;
 }
+
+/** In Infection a new cat cannot swing at first: that is not a cat that has just swung its net. */
+const waits = (cat: Player, now: number): boolean => !!cat.turnedAt && now < turnedUntil(cat.turnedAt);
 
 /** The cat near a mouse that keeps still: how close it came, and whether it swung its net there. */
 interface Pass {
@@ -100,7 +104,7 @@ export class HidingRecord {
     const room = roomAt(map, mouse.pos);
     if (!room || roomAt(map, cat.pos) !== room) return;
     if (!pass) t.passes.set(cat.id, (pass = { d: Infinity, swung: false }));
-    if (cat.swing || cat.nextSwingAt > now) pass.swung = true;
+    if (cat.swing || (cat.nextSwingAt > now && !waits(cat, now))) pass.swung = true;
     if (d < pass.d) Object.assign(pass, { d, as });
   }
 

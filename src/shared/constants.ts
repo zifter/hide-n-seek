@@ -61,7 +61,8 @@ export const MOVE = {
 } as const;
 
 export const ROUND = {
-  hidingMs: 30_000,
+  /** The cat waits and the mice hide, in every house. */
+  hidingMs: 15_000,
   /** The next round starts by itself this long after the last one: for one person alone with bots, and with friends. */
   resultsAloneMs: 6_000,
   resultsFriendsMs: 15_000,
@@ -266,8 +267,9 @@ export const ECHO = {
   waveMs: 1_200,
   /** The cat calls again this long after a call. */
   cooldownMs: 30_000,
-  /** How long the cat sees what the wave reached, from then on. */
-  showMs: 1_000,
+  /** How long the cat sees what the wave reached, from then on: clear for `clearMs`, then it fades to nothing. */
+  showMs: 3_000,
+  clearMs: 1_000,
   /** A mouse in disguise shows as a blurred spot of this radius, m, */
   blur: 1,
   /** its middle at random this far off at most, over the floor and in height, m: the mouse is always inside the spot. */

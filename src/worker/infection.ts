@@ -3,8 +3,9 @@
 // cat, the only one with the echo and the items, is `RoomEngine.seeker()`.
 import { BODY, INFECTION, SCORE } from "../shared/constants";
 import type { Vec3 } from "../shared/geom";
+import { roomAt } from "../shared/lights";
 import type { MapDef } from "../shared/maps/types";
-import { nearestWaypoint, wayOut } from "../shared/nav";
+import { wayOut } from "../shared/nav";
 import { survivalPoints } from "../shared/net-check";
 import { bodyBlocked, nearestFit } from "../shared/physics";
 import type { Outcome } from "../shared/protocol";
@@ -19,13 +20,22 @@ export interface Infection {
 
 export const newInfection = (): Infection => ({ turned: [], last: null });
 
-/** Where a mouse caught at `pos` can stand as a cat: there, else as near as a cat fits and finds a way from. */
+/** Where a mouse caught at `pos` can stand as a cat: there, else as near in the same room as a cat fits and finds a way from. */
 export function catPlace(map: MapDef, pos: Vec3): Vec3 {
   const fits = !bodyBlocked(map.boxes, pos, BODY.cat) && pos[1] + BODY.cat.height <= map.bounds.max[1];
-  const near = fits ? pos : nearestFit(map, pos, BODY.cat);
+  const room = roomAt(map, pos);
+  const here = (p: Vec3) => roomAt(map, p) === room;
+  // A mouse close to a wall: the other side of it may be nearer than any place on this one.
+  const near = fits ? pos : nearestFit(map, pos, BODY.cat, here);
   if (near && wayOut(map, near, "cat")) return near;
-  // Closed in: to the nearest place where cats walk, on this floor if there is one.
-  return [...(nearestWaypoint(map, pos, "cat", 1.5) ?? nearestWaypoint(map, pos, "cat", Infinity))?.pos ?? near ?? map.catSpawn.pos] as Vec3;
+  // Closed in, or high up on furniture: to the nearest place where cats walk, in this room if there is one.
+  const walked = new Set(map.links.filter((l) => l.bodies.includes("cat")).flatMap((l) => [l.a, l.b]));
+  const ways = map.waypoints.filter((w) => walked.has(w.id) && !bodyBlocked(map.boxes, w.pos, BODY.cat)).map((w) => w.pos);
+  const inRoom = ways.filter(here);
+  // Down from a cupboard rather than up through the stairs over its head.
+  const far = (p: Vec3) => Math.hypot(p[0] - pos[0], (p[1] - pos[1]) * (p[1] > pos[1] ? 4 : 1), p[2] - pos[2]);
+  const [way] = (inRoom.length ? inRoom : ways).sort((a, b) => far(a) - far(b));
+  return [...way ?? near ?? map.catSpawn.pos] as Vec3;
 }
 
 /** Everything a round's end or start takes away. */
@@ -43,8 +53,9 @@ export function winners(e: RoomEngine): string[] {
   if (last) return e.player(last.id)?.forfeited ? [] : [last.id];
   const free = e.hidersInPlay();
   if (free.length) return free.map((p) => p.id);
-  const at = turned.at(-1)?.at;
-  return turned.filter((t) => t.at === at).map((t) => t.id);
+  // Two cats may swing in the same moment: the net is known by its cat too.
+  const end = turned.at(-1);
+  return turned.filter((t) => t.at === end?.at && t.by === end.by).map((t) => t.id);
 }
 
 /** What the round is worth: a mouse keeps what it had earned until it turned, and every cat is paid for its own catches. */

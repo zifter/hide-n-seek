@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { ECHO, ROUND } from "../../src/shared/constants";
 import { propSources } from "../../src/shared/disguise";
-import { blurred, echoFront, echoWay } from "../../src/shared/echo";
+import { blurred, echoFront, echoStrength, echoWay } from "../../src/shared/echo";
 import { echoOn } from "../../src/shared/echo-switch";
 import type { Vec3 } from "../../src/shared/geom";
 import type { Light } from "../../src/shared/lights";
@@ -177,6 +177,24 @@ describe("the echo", () => {
     late.run(late.start + 2000);
     expect(sent(late.e, "c2").filter((m) => m.t === "echoHit")).toEqual([]);
     expect(mouse.mask).toBeNull();
+  });
+
+  it("the room keeps a find for as long as the cat's screen shows it, also for a bot cat", () => {
+    const { e, cat, start, call, of, run } = seeking();
+    call(start);
+    run(start);
+    const { at } = e.state.echo!.found[0]!;
+    const back = (now: number) => {
+      e.advance(now);
+      drain(e);
+      join(e, "c1", "Cat", 1, now, { token: cat.token });
+      return of("c1", "echoed").map((m) => m.at);
+    };
+    expect(back(at + 2950)).toEqual([at]);
+    expect(echoStrength(2950)).toBeGreaterThan(0);
+    expect(back(at + 3000)).toEqual([]);
+    expect(echoStrength(3000)).toBe(0);
+    expect(e.state.echo!.found).toEqual([]);
   });
 
   it("the order of the spots says nothing about who is who", () => {

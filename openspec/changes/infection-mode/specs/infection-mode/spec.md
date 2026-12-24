@@ -26,6 +26,14 @@ SHALL know which mice have turned.
 - **WHEN** a mouse is caught where no cat fits
 - **THEN** it turns into a cat beside that place, in the same room
 
+#### Scenario: Close to a wall
+- **WHEN** a mouse is caught close to a wall where no cat fits, and the nearest place for a cat is on the other side of the wall
+- **THEN** it turns into a cat on its own side
+
+#### Scenario: On top of a cupboard
+- **WHEN** a mouse is caught on furniture from which no cat finds a way
+- **THEN** it turns into a cat on the floor of the same room
+
 ### Requirement: Showing who is a cat
 In Infection every cat SHALL wear the colour of its player on the scarf. Cats SHALL see the names of other cats, and mice the name of
 a new cat until it can hunt. The page SHALL tell a caught mouse
@@ -43,6 +51,10 @@ the dark by its own lantern only, and other cats always. There SHALL be no cage,
 #### Scenario: Two cats in the dark
 - **WHEN** a mouse is near one cat in a dark room and far from the other
 - **THEN** only the near cat is sent where it is
+
+#### Scenario: Cheese dropped far away in the dark
+- **WHEN** a cat catches a mouse with cheese in the dark, far from another cat
+- **THEN** the other cat is told of the catch, but not of the cheese
 
 ### Requirement: The last mouse wins
 When one mouse is left it SHALL have won. The round SHALL go on for at most 20 seconds, as a finale, or until its time is up. If the
