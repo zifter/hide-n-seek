@@ -12,7 +12,7 @@ import { bodyBlocked } from "../../src/shared/physics";
 import { parseClientMsg, parseSolo, type ServerMsg } from "../../src/shared/protocol";
 import { BotDriver } from "../../src/worker/bots/driver";
 import { RoomEngine, type EngineOptions, type Player } from "../../src/worker/engine";
-import { catPlace } from "../../src/worker/infection";
+import { catPlace, newInfection } from "../../src/worker/infection";
 import { drain, join, sent, T0 } from "./helpers";
 
 const MAP = houseNamed("house:garden-flat");
@@ -106,6 +106,19 @@ describe("choosing the mode", () => {
     const e = new RoomEngine(RoomEngine.create("ABCD", "ticket", T0, MAP, { role: "mouse", bots: 5, difficulty: "easy", mode: "infection" }).state, MAP, { botsEnabled: true, random: () => `tok${++n}`, infection: true });
     join(e, "c0", "Me", 0, T0, { ticket: "ticket" });
     expect([e.state.phase, e.view().mode]).toEqual(["hiding", "infection"]);
+    // The server does not take it with too few bots, whatever a page sends.
+    e.endRound("hiders", T0 + 1000);
+    e.message(e.state.hostId!, { t: "soloNext", solo: { role: "mouse", bots: 3, difficulty: "easy", mode: "infection" } }, T0 + 4000);
+    expect([e.state.phase, e.view().mode, e.state.settings.mode]).toEqual(["hiding", undefined, undefined]);
+  });
+
+  it("nothing of a round is left in the lobby", () => {
+    const { e, m } = seeking();
+    e.endRound("aborted", START + 1000);
+    e.state.infection = newInfection();
+    e.message(e.state.hostId!, { t: "toLobby" }, START + 20_000);
+    expect([e.state.phase, e.view().mode, e.state.infection]).toEqual(["lobby", undefined, null]);
+    expect(m).toHaveLength(5);
   });
 });
 
@@ -186,6 +199,27 @@ describe("a caught mouse", () => {
         expect(Math.hypot(p[0] - s.pos[0], p[2] - s.pos[2]), where).toBeLessThan(4);
         expect(roomAt(map, p), where).toBe(roomAt(map, s.pos));
       }
+    }
+  });
+
+  it("comes down in the same room when it was caught high up", () => {
+    const places: [string, Vec3, string][] = [
+      ["chimney", [7.81, 1.53, 1.18], "living"],
+      ["garden-flat", [13.81, 1.53, 4.6], "kitchen"],
+      ["cellar", [14.19, 1.53, 4.93], "pantry"],
+      ["big-cellar", [9.73, 4.45, 12.55], "stairs"],
+      ["attic-nursery", [0.3, 5.08, 2.55], "bedroom"],
+      ["gallery", [10.05, 0, 14.3], "stairs"],
+      ["balcony", [6.55, 4.41, 9.05], "library"],
+    ];
+    for (const [house, pos, room] of places) {
+      const map = houseNamed(`house:${house}`);
+      const p = catPlace(map, pos);
+      expect([house, roomAt(map, pos), roomAt(map, p)]).toEqual([house, room, room]);
+      expect(p[1], house).toBeLessThan(pos[1] + 0.2);
+      expect(bodyBlocked(map.boxes, p, BODY.cat), house).toBe(false);
+      expect(wayOut(map, p, "cat"), house).not.toBeNull();
+      expect(Math.hypot(p[0] - pos[0], p[2] - pos[2]), house).toBeLessThan(4);
     }
   });
 

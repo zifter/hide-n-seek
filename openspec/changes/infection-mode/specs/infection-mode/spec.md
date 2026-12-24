@@ -30,6 +30,10 @@ SHALL know which mice have turned.
 - **WHEN** a mouse is caught close to a wall where no cat fits, and the nearest place for a cat is on the other side of the wall
 - **THEN** it turns into a cat on its own side
 
+#### Scenario: On top of a cupboard
+- **WHEN** a mouse is caught on furniture from which no cat finds a way
+- **THEN** it turns into a cat on the floor of the same room
+
 ### Requirement: What new cats have
 Only the first cat SHALL have the echo and items from the shop, and only it SHALL be told what they show. Every cat SHALL see mice in
 the dark by its own lantern only, and other cats always. There SHALL be no cage, no net gun, no ghosts and no pranks.
