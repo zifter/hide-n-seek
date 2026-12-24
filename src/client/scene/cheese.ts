@@ -16,6 +16,7 @@ import { matte } from "./materials";
 import { Models, type Part, placeModel } from "./models";
 import type { Motion } from "./moving";
 import { SharedMaterials } from "./shared-materials";
+import { mine } from "./shown-mouse";
 
 /** How high above a mouse's feet the piece it carries is held, m (the carry clips' paws). */
 export const CARRY_HEIGHT = 0.39;
@@ -36,6 +37,8 @@ export interface CheesePiece {
   yaw: number;
   /** Who carries it, with whether its feet are on something. */
   carrier: { id: string; ground: boolean } | null;
+  /** Out of the picture in this frame. */
+  hidden?: boolean;
 }
 
 export interface CheeseModels {
@@ -138,7 +141,10 @@ export function createCheeseModels(scene: Scene, manifest: Manifest, shared: Sha
         if (!models.has(ASSET)) return;
         used = true;
         const got = await models.use(ASSET);
-        if (got && !disposed) parts = got;
+        if (!got || disposed) return;
+        parts = got;
+        // The piece over my head is part of me.
+        for (const p of got) mine(p.mesh);
       })());
     },
     update(pieces, now, replay = false) {
@@ -155,6 +161,7 @@ export function createCheeseModels(scene: Scene, manifest: Manifest, shared: Sha
         if (!d) drawn.set(p.id, (d = make(p.id)));
         d.root.position.set(p.pos[0], p.pos[1] + (p.carrier ? CARRY_HEIGHT : 0), p.pos[2]);
         d.root.rotation.y = p.yaw;
+        d.root.setEnabled(!p.hidden || replay);
         if (!p.carrier || replay) continue;
         walking.add(p.carrier.id);
         const last = trails.get(p.carrier.id);
