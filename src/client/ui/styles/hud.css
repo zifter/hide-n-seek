@@ -22,6 +22,9 @@
 .map-mark svg.i { width: 18px; height: 18px; color: var(--cheese); vertical-align: 0; }
 .map-mark[data-mark="cheese"] { opacity: 0.75; }
 .map-mark[data-mark="hole"] { border: 1px solid rgba(242, 181, 58, 0.75); }
+/* The nearest mouse hole on foot. */
+.map-mark.strong { padding: 5px 10px 5px 7px; background: var(--cheese); border-color: var(--ink-900); color: var(--ink-900); font-size: var(--fs-15); }
+.map-mark.strong svg.i { width: 20px; height: 20px; color: inherit; }
 .map-mark[data-mark="cage"] { border: 1px solid rgba(242, 181, 58, 0.75); }
 .map-mark[hidden] { display: none; }
 .pip-mouse { display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: var(--paper); box-shadow: 0 0 0 1.5px rgba(23, 19, 15, 0.5); }
