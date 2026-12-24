@@ -28,12 +28,14 @@ export interface AppDeps {
   root: HTMLElement;
   input: InputSource;
   mouseLook(): MouseLook;
-  lockMouse(): void;
+  lockMouse(byItself?: boolean): void;
   settings: Settings;
   feedback: Feedback;
   /** Assumed until the server says no. */
   botsAvailable(): boolean;
   touch: boolean;
+  /** The touch controls stay, whatever presses them (`?touch=1`). */
+  touchForced?: boolean;
   /** Builds the touch layer inside the session root (phones and tablets). */
   makeTouch?: (root: HTMLElement) => TouchInput;
   /** Resumes the slow look around behind the menus; returns its stop. */
@@ -68,7 +70,7 @@ export class App {
   private stopBackdrop: (() => void) | null = null;
   private sessionRoot = h("div", { class: "session room" });
   readonly touchControls: TouchInput | null;
-  /** Touch mode: a phone or tablet, or any device as soon as a finger touches the screen. */
+  /** Touch mode: a phone or tablet, or any device as soon as a finger touches the screen, until a mouse is pressed. */
   touchMode: boolean;
 
   constructor(private readonly d: AppDeps) {
@@ -76,7 +78,15 @@ export class App {
     this.touchControls = d.makeTouch?.(this.sessionRoot) ?? null;
     this.touchMode = d.touch;
     window.addEventListener("pointerdown", (e) => {
-      if (e.pointerType === "touch") this.touchMode = true;
+      if (e.pointerType === "touch" && !this.touchMode) {
+        this.touchMode = true;
+        this.session?.touchChanged();
+      } else if (e.pointerType === "mouse" && this.touchMode && !d.touchForced) {
+        // The touch layer lies over the game view and would take every press of the mouse.
+        this.touchMode = false;
+        this.session?.touchChanged();
+        if (this.session?.wantsMouse && !(e.target as Element | null)?.closest?.("button")) d.lockMouse();
+      }
     }, { capture: true });
     // Browser Back (also Android's): close the top overlay, go back a menu, or ask before leaving a
     // round. Every menu step and the room push a history entry, so Back never leaves the site.
@@ -312,7 +322,7 @@ export class App {
         root: this.sessionRoot,
         input: this.d.input,
         mouseLook: () => this.d.mouseLook(),
-        lockMouse: () => this.d.lockMouse(),
+        lockMouse: (byItself) => this.d.lockMouse(byItself),
         cue: (name, at) => this.d.feedback.cue(name, at),
         hush: () => this.d.feedback.hush(),
         speaker: () => this.d.feedback.speaker(),
