@@ -23,20 +23,24 @@ export class EchoSide {
 
   constructor(private readonly send: (m: ClientMsg) => void) {}
 
-  /** The word of the server: a wave, my own rest, or both. */
-  news(m: { wave?: EchoWave; readyAt?: number }): void {
+  /** The word of the server: a wave, my own rest, or both. Whether the wave is a new one: after a reconnect it comes again. */
+  news(m: { wave?: EchoWave; readyAt?: number }): boolean {
     if (m.readyAt !== undefined) {
       this.readyAt = m.readyAt;
       this.askedAt = -Infinity;
       this.used ||= !!m.wave;
     }
-    if (!m.wave) return;
+    if (!m.wave || m.wave.at === this.wave?.at) return false;
     this.wave = m.wave;
     this.found = [];
+    return true;
   }
 
-  show(f: EchoFound): void {
+  /** Whether it is new: after a reconnect the server sends again what I may still see. All that a moment found is in one message. */
+  show(f: EchoFound): boolean {
+    if (this.found.some((x) => x.at === f.at)) return false;
     this.found.push(...[...f.mice.map((m) => m.pos), ...f.spots].map((pos) => ({ at: f.at, pos })));
+    return true;
   }
 
   /** The cat's control went down. `before` tells the server where I am. */

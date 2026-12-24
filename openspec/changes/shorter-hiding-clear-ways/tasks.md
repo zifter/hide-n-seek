@@ -12,6 +12,9 @@
 - [x] 3.2 The marks leave the mouse, the cage and the thumbs free. Verify: `test/client/cheese.test.ts`, pictures on a phone-sized screen.
 - [x] 3.3 One more draw call at most. Verify: draw calls on Low with six players in every room of all 18 houses, with and without.
 
+- [x] 3.4 After the review: a mark never stays on the mark of the cage, and on a very low screen it leaves the pause button and the stick
+  free; a find sent again after a reconnect is shown once. Verify: `test/client/cheese.test.ts`, `test/client/echo.test.ts`.
+
 ## 4. Together
 - [x] 4.1 Balance with bots before and after, Easy, Normal and Hard on small, medium and large houses. Verify: table in the pull request.
 - [x] 4.2 Whole rounds as cat and as mouse, desktop and phone-sized, by day and in the evening. Verify: pictures.

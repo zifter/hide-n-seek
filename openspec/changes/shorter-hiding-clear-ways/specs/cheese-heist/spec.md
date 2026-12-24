@@ -32,6 +32,10 @@ places of the thumbs. They SHALL be readable by day and in the evening, and with
 - **WHEN** the mark of a hole would be under a button of a touch screen
 - **THEN** it is shown beside the buttons, on the same side
 
+#### Scenario: On a very low phone screen
+- **WHEN** the screen is only 304 px high
+- **THEN** the mark of the nearest hole covers neither the pause button nor the resting stick
+
 #### Scenario: A friend in the cage
 - **WHEN** a hole and the cage are in the same direction
 - **THEN** the mark of the hole moves aside and the mark of the cage stays where it is
