@@ -137,12 +137,12 @@ export class Hud {
     }
     this.show(this.mice, v.mice !== null);
     if (v.mice) {
-      const { left, caged, total } = v.mice;
-      const key = `${left}/${total}${caged ? ` ${caged}` : ""}`;
+      const { left, caged, cats = 0, total } = v.mice;
+      const key = `${left}/${total}${caged ? ` ${caged}` : ""}${cats ? ` c${cats}` : ""}`;
       if (key !== this.miceKey) {
         this.miceKey = key;
-        this.miceDots.replaceChildren(...Array.from({ length: total }, (_, i) => h("i", { class: `pip-mouse${i < left ? "" : i < left + caged ? " caged" : " out"}` })));
-        this.mice.setAttribute("aria-label", `${t("hud.miceLabel")}: ${left}/${total}${caged ? `, ${t("hud.caged", { n: caged })}` : ""}`);
+        this.miceDots.replaceChildren(...Array.from({ length: total }, (_, i) => h("i", { class: `pip-mouse${i < left ? "" : i < left + caged ? " caged" : i < left + caged + cats ? " cat" : " out"}` })));
+        this.mice.setAttribute("aria-label", `${t("hud.miceLabel")}: ${left}/${total}${caged ? `, ${t("hud.caged", { n: caged })}` : ""}${cats ? `, ${t("hud.cats", { n: cats })}` : ""}`);
         this.onWrite();
       }
     }

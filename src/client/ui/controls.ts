@@ -31,7 +31,13 @@ const CONTROLS: Record<ControlRole, Control[]> = {
   ghost: [{ ...MOVE, label: "rules.fly" }, LOOK, { key: "key.space", icon: "up", label: "rules.up" }, { key: "Shift", icon: "down", label: "rules.down" }, { key: "E", icon: "prank", label: "rules.prank" }],
 };
 
+/** What a player does not have in this round: in Infection there is no cage, and only the first cat has the echo. */
+export interface Without {
+  cage?: boolean;
+  echo?: boolean;
+}
+
 /** One element per control: the key or the touch icon, then what it does. */
-export function controlItems(role: ControlRole, touch: boolean, tag: "li" | "span"): HTMLElement[] {
-  return CONTROLS[role].map((c) => h(tag, {}, touch ? icon(c.icon) : h("kbd", { class: "key", text: c.key.startsWith("key.") ? t(c.key as MessageKey) : c.key }), h("span", { text: t((touch && c.touchLabel) || c.label) })));
+export function controlItems(role: ControlRole, touch: boolean, tag: "li" | "span", without: Without = {}): HTMLElement[] {
+  return CONTROLS[role].filter((c) => !(without.cage && c === RESCUE) && !(without.echo && c === ECHO)).map((c) => h(tag, {}, touch ? icon(c.icon) : h("kbd", { class: "key", text: c.key.startsWith("key.") ? t(c.key as MessageKey) : c.key }), h("span", { text: t((touch && c.touchLabel) || c.label) })));
 }

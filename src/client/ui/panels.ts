@@ -1,7 +1,8 @@
 // Host bot controls and the connection panels (game-rooms, realtime-sync, bot-players), interface v3
 // (redesign-game-ui D1, D4.21).
-import { BOTS, ROOM } from "../../shared/constants";
-import type { ClientMsg, PlayerView, RoomView } from "../../shared/protocol";
+import { BOTS, INFECTION, ROOM } from "../../shared/constants";
+import { infectionOn } from "../../shared/infection-switch";
+import type { ClientMsg, PlayerView, ResultLine, RoomView, RoundMode } from "../../shared/protocol";
 import { t, type MessageKey } from "./i18n";
 import type { ConnState } from "../net/socket";
 import { clear, h } from "./dom";
@@ -11,6 +12,27 @@ import { icon, type IconName } from "./icons";
 export function displayName(p: Pick<PlayerView, "name" | "bot" | "botName"> | undefined, fallback = "?"): string {
   if (!p) return fallback;
   return p.bot && p.botName ? t(`bot.name.${p.botName}` as MessageKey) : p.name;
+}
+
+/** The name a result line was scored under: players who left are no longer in the room. */
+export const lineName = (l: ResultLine | undefined): string => displayName(l && { name: l.name, bot: !!l.botName, ...(l.botName ? { botName: l.botName } : {}) });
+
+/**
+ * The mode of the next rounds: the host chooses, the others read it. Infection needs enough players; with fewer it says so
+ * and cannot be chosen, and one that was chosen before waits for them.
+ */
+export function modeControl(room: RoomView, selfId: string, send: (msg: ClientMsg) => void): HTMLElement | null {
+  if (!infectionOn()) return null;
+  const chosen = room.settings.mode === "infection";
+  const isHost = room.players.find((p) => p.id === selfId)?.host ?? false;
+  const now = room.players.filter((p) => p.connected).length;
+  const few = now < INFECTION.minPlayers;
+  const n = INFECTION.minPlayers;
+  const note = h("p", { class: "caption mode-note", id: "mode-note", text: few ? (chosen ? t("mode.few", { n }) : isHost ? t("mode.needs", { n, now }) : "") : chosen || isHost ? t("mode.about") : "" });
+  if (!isHost) return h("div", { class: "panel-section mode" }, h("div", { class: "setting" }, h("span", { text: t("mode.title") }), h("strong", { text: t(chosen ? "mode.infection" : "mode.hide") })), note.textContent ? note : null);
+  const pick = (on: boolean, mode: RoundMode, disabled = false) =>
+    h("button", { type: "button", class: `choice${on ? " on" : ""}`, disabled, "aria-pressed": on ? "true" : "false", "aria-describedby": "mode-note", "data-focus": `mode-${mode}`, text: t(`mode.${mode}`), onclick: () => send({ t: "settings", mode }) });
+  return h("div", { class: "panel-section mode" }, h("div", { class: "setting" }, h("span", { text: t("mode.title") }), h("div", { class: "seg", role: "group", "aria-label": t("mode.title") }, pick(!chosen, "hide"), pick(chosen, "infection", few && !chosen))), note);
 }
 
 /**

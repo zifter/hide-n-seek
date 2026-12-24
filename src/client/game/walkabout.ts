@@ -67,7 +67,7 @@ export function startWalkabout(stage: Stage, world: World, role: LocalRole): () 
         serverNow: now,
         role: role === "cat" ? "seeker" : role === "mouse" ? "hider" : "ghost",
         eye: stage.camera.position.asArray() as Vec3,
-        cat: role === "cat" ? { pos: p, yaw: player.yaw } : { pos: [x, y, z], yaw: extras[0]!.root.rotation.y },
+        cat: role === "cat" ? { id: "me", pos: p, yaw: player.yaw } : { id: "cat", pos: [x, y, z], yaw: extras[0]!.root.rotation.y },
       });
     }
   });

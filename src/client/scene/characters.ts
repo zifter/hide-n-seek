@@ -107,6 +107,9 @@ function setValue(target: Record<string, unknown>, prop: string, value: unknown)
   else target[prop] = copyValue(value);
 }
 
+/** What has the player's own colour: the scarf. */
+export const isPlayerPart = (m: AbstractMesh): boolean => /(^|\.)player$/.test(m.material?.name ?? "");
+
 /**
  * A new instance of a loaded character, tinted with `color` (linear). Clips are played as whole
  * groups, except during the cat's catch: then the gait runs as a lower-body copy and the catch as an
@@ -117,8 +120,7 @@ export function instantiateCharacter(container: AssetContainer, name: string, co
   const entries = container.instantiateModelsToScene((n) => n, true);
   const meshes = entries.rootNodes.flatMap((r) => [r as AbstractMesh, ...r.getChildMeshes(false)]).filter((m) => "getTotalVertices" in m);
   for (const m of meshes) {
-    const mat = m.material as PBRMaterial | null;
-    if (mat && /(^|\.)player$/.test(mat.name)) mat.albedoColor = color;
+    if (isPlayerPart(m)) (m.material as PBRMaterial).albedoColor = color;
   }
   wireLods(meshes, CHARACTER_LOD_DISTANCE);
   for (const r of entries.rootNodes) r.name = `${name}-${r.name}`;

@@ -4,6 +4,7 @@ import { VertexBuffer } from "@babylonjs/core/Buffers/buffer";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { CreateLathe } from "@babylonjs/core/Meshes/Builders/latheBuilder";
+import type { InstancedMesh } from "@babylonjs/core/Meshes/instancedMesh";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import type { Scene } from "@babylonjs/core/scene";
 import type { Vec3 } from "../../shared/geom";
@@ -50,6 +51,24 @@ export function lampMesh(scene: Scene, rooms: readonly MapRoom[]): Mesh {
   glowsAsLamp(mesh.material);
   mesh.freezeWorldMatrix();
   return mesh;
+}
+
+const lanterns = new WeakMap<Scene, Mesh>();
+
+/** The same lantern for the cats one sees: all of them together are one draw. */
+export function lanternCopy(scene: Scene): InstancedMesh {
+  let first = lanterns.get(scene);
+  if (!first || first.isDisposed()) {
+    first = lanternMesh(scene);
+    // The models are mirrored on import, and only what is mirrored alike goes into one draw.
+    first.scaling.z = -1;
+    first.computeWorldMatrix(true);
+    first.setEnabled(false);
+    lanterns.set(scene, first);
+  }
+  const lantern = first.createInstance("lantern");
+  lantern.isPickable = false;
+  return lantern;
 }
 
 /** The small lantern on the cat's net, hanging down from y = 0. */

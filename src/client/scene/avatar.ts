@@ -10,13 +10,14 @@ import { CreateCylinder } from "@babylonjs/core/Meshes/Builders/cylinderBuilder"
 import { CreateSphere } from "@babylonjs/core/Meshes/Builders/sphereBuilder";
 import { CreateTorus } from "@babylonjs/core/Meshes/Builders/torusBuilder";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
+import type { InstancedMesh } from "@babylonjs/core/Meshes/instancedMesh";
 import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Scene } from "@babylonjs/core/scene";
 import { BODY, MOVE } from "../../shared/constants";
 import type { Vec3 } from "../../shared/geom";
-import { instantiateCharacter, loadCharacter, locomotion, type CharacterInstance } from "./characters";
-import { lanternMesh } from "./lamp-mesh";
+import { instantiateCharacter, isPlayerPart, loadCharacter, locomotion, type CharacterInstance } from "./characters";
+import { lanternCopy } from "./lamp-mesh";
 import type { Lighting } from "./lights";
 import { fadesInDark } from "./ambient-shade";
 import { matte } from "./materials";
@@ -185,7 +186,7 @@ export function createAvatar(scene: Scene, kind: AvatarKind, color: number, ligh
   let casting = true;
   let own = false;
   let lit = false;
-  let lantern: Mesh | null = null;
+  let lantern: InstancedMesh | null = null;
   let gun: TransformNode | null = null;
   /** The frame of the paw that holds the net. */
   const gripNow = () => model?.entries.rootNodes.flatMap((r) => (r as TransformNode).getChildTransformNodes(false)).find((n) => /(^| )grip$/.test(n.name)) ?? null;
@@ -207,7 +208,7 @@ export function createAvatar(scene: Scene, kind: AvatarKind, color: number, ligh
     hold();
     if (!grip) return;
     if (lit && !lantern) {
-      lantern = lanternMesh(scene);
+      lantern = lanternCopy(scene);
       lantern.parent = grip;
       lantern.position.set(...LANTERN_AT);
       lantern.scaling.setAll(1.6);
@@ -226,6 +227,8 @@ export function createAvatar(scene: Scene, kind: AvatarKind, color: number, ligh
   };
   const setCasting = (meshes: readonly AbstractMesh[], on: boolean) => {
     for (const m of meshes) {
+      // A root would bring all below it. The scarf lies on the body, whose shadow covers its own: one draw less each.
+      if (!m.getTotalVertices() || isPlayerPart(m)) continue;
       if (on) lighting?.addCaster(m);
       else lighting?.removeCaster(m);
     }
@@ -348,6 +351,7 @@ export function createAvatar(scene: Scene, kind: AvatarKind, color: number, ligh
       // What is not this cat's does not go with it.
       if (gun) gun.parent = null;
       gun = null;
+      lantern?.dispose();
       setCasting([...parts, ...(model?.meshes ?? [])], false);
       model?.dispose();
       root.dispose(false, true);

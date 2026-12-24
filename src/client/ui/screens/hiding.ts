@@ -8,7 +8,7 @@ import type { ResultLine } from "../../../shared/protocol";
 import { colorHex, h } from "../dom";
 import { getLang, t, type MessageKey } from "../i18n";
 import { icon } from "../icons";
-import { displayName } from "../panels";
+import { lineName } from "../panels";
 
 export interface HidingView {
   story: HidingStory;
@@ -141,10 +141,7 @@ function plan(map: MapDef, storey: number, box: readonly [number, number, number
 export function hidingPanel(view: HidingView, lines: readonly ResultLine[], selfId: string): HTMLElement {
   const { story, map } = view;
   const lineOf = (id: string) => lines.find((l) => l.id === id);
-  const nameOf = (id: string) => {
-    const l = lineOf(id);
-    return displayName(l && { name: l.name, bot: !!l.botName, ...(l.botName ? { botName: l.botName } : {}) });
-  };
+  const nameOf = (id: string) => lineName(lineOf(id));
   const time = (m: HidingMouse) => m.places[0]?.ms ?? 0;
   const mice = [...story.mice]
     .filter((m) => lineOf(m.id))
@@ -186,9 +183,13 @@ export function hidingPanel(view: HidingView, lines: readonly ResultLine[], self
     for (const el of root.querySelectorAll<HTMLElement | SVGElement>("[data-mouse]")) el.classList.toggle("dim", id !== null && el.dataset.mouse !== id);
     for (const r of rows) r.setAttribute("aria-pressed", String(r.dataset.mouse === id));
   };
+  // Infection: whose net turned whom, in the order it happened.
+  const who = (id: string) => h("span", { class: "link-who" }, h("i", { class: "dot", style: `background:${colorHex(PALETTE[lineOf(id)?.color ?? -1] ?? 0xffffff)}` }), h("span", { text: nameOf(id) }));
+  const turns = lines.filter((l) => l.turned).sort((a, b) => a.turned!.n - b.turned!.n);
+  const chain = turns.length ? h("div", { class: "chain" }, h("h3", { class: "caption", text: t("hiding.chain") }), h("ol", {}, ...turns.map((l) => h("li", {}, h("span", { class: "num", text: String(l.turned!.n) }), who(l.turned!.by), icon("net"), who(l.id), h("span", { class: "num link-at", text: clock(l.caughtAt ?? 0) }))))) : null;
   const said = highlights({ story: { ...story, mice: mice.map((x) => x.m) }, map }, nameOf);
   root.append(
-    h("div", { class: "hiding-said" }, said.length ? h("ul", {}, ...said.map((text, i) => h("li", {}, icon(i === 0 && mice.some((x) => x.m.near && x.m.near.d <= WORTH.near) ? "cat" : "mouse"), h("span", { text })))) : null, story.partial ? h("p", { class: "caption", text: t("hiding.partial") }) : null),
+    h("div", { class: "hiding-said" }, said.length ? h("ul", {}, ...said.map((text, i) => h("li", {}, icon(i === 0 && mice.some((x) => x.m.near && x.m.near.d <= WORTH.near) ? "cat" : "mouse"), h("span", { text })))) : null, story.partial ? h("p", { class: "caption", text: t("hiding.partial") }) : null, chain),
     plans,
     h("div", { class: "hiders" }, ...rows),
   );

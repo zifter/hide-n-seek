@@ -4,11 +4,11 @@
 // tab: that round waits while the shop is open, so opening it is something the player does.
 import { ECONOMY, PALETTE } from "../../../shared/constants";
 import type { BuyError, Purse } from "../../../shared/economy";
-import type { ClientMsg, Outcome, ResultLine, RoomView } from "../../../shared/protocol";
+import type { ClientMsg, Outcome, ResultLine, Results, RoomView } from "../../../shared/protocol";
 import { t, type MessageKey } from "../i18n";
 import { clear, colorHex, h } from "../dom";
 import { icon, type IconName } from "../icons";
-import { botControls, displayName } from "../panels";
+import { botControls, lineName, modeControl } from "../panels";
 import { shopPanel } from "../shop";
 import { hidingPanel, type HidingView } from "./hiding";
 
@@ -23,6 +23,13 @@ export const OUTCOME_KEY: Record<Outcome, MessageKey> = {
   empty: "results.none",
   cold: "results.cold",
 };
+
+/** How the round ended, in one line. In Infection it names the last mouse. */
+export function outcomeText(r: Results): string {
+  if (r.mode !== "infection" || r.outcome !== "last") return t(OUTCOME_KEY[r.outcome]);
+  const won = r.lines.filter((l) => l.won);
+  return won.length === 1 ? t("results.winner", { name: lineName(won[0]) }) : t(won.length ? "results.winners" : "results.lastLeft");
+}
 
 export interface ResultsHandlers {
   next(): void;
@@ -47,13 +54,15 @@ const clock = (ms: number) => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
 
-export function statusText(e: ResultLine): string {
-  const status = fateText(e);
-  return [status, ...(e.cheese > 0 ? [t("results.cheeseCount", { n: e.cheese })] : []), ...(e.rescues ? [t("results.rescues", { n: e.rescues })] : [])].join(" · ");
+export function statusText(e: ResultLine, r?: Results): string {
+  const status = fateText(e, r);
+  const catches = e.catches ? [t("results.catches", { n: e.catches })] : [];
+  return [...(r?.outcome === "last" && e.won ? [t("results.lastMouse")] : []), status, ...catches, ...(e.cheese > 0 ? [t("results.cheeseCount", { n: e.cheese })] : []), ...(e.rescues ? [t("results.rescues", { n: e.rescues })] : [])].join(" · ");
 }
 
-function fateText(e: ResultLine): string {
+function fateText(e: ResultLine, r?: Results): string {
   if (e.role === "seeker") return t("role.seeker");
+  if (e.turned) return t("results.turnedAt", { n: e.turned.n, s: clock(e.caughtAt ?? 0), name: lineName(r?.lines.find((l) => l.id === e.turned!.by)) });
   if (e.forfeited) return t("results.forfeitedAt", { s: clock(e.caughtAt ?? 0) });
   if (e.caughtAt !== null) return t("results.caughtAt", { s: clock(e.caughtAt) });
   return t("results.survived");
@@ -76,19 +85,18 @@ export function renderResults(root: HTMLElement, room: RoomView, selfId: string,
           handlers.purse.finale ? h("span", { class: "caption coins-note", text: t("results.finale", { n: handlers.purse.finale }) }) : null,
         );
   const lines = [...r.lines].sort((a, b) => (a.id === selfId ? -1 : b.id === selfId ? 1 : b.round - a.round));
-  const board = h("ol", { class: "board" }, h("li", { class: "board-head", "aria-hidden": "true" }, h("span", {}), h("span", { text: t("lobby.players") }), h("span", { class: "status", text: "" }), h("span", { class: "pts", text: t("results.round") }), h("span", { class: "total", text: t("results.total") })));
+  const board = h("ol", { class: `board${r.mode === "infection" ? " infection" : ""}` }, h("li", { class: "board-head", "aria-hidden": "true" }, h("span", {}), h("span", { text: t("lobby.players") }), h("span", { class: "status", text: "" }), h("span", { class: "pts", text: t("results.round") }), h("span", { class: "total", text: t("results.total") })));
   for (const e of lines) {
     // Who it was comes from the result line itself: players who left are no longer in the roster.
     const p = room.players.find((x) => x.id === e.id);
-    const who = { name: e.name, bot: !!e.botName, ...(e.botName ? { botName: e.botName } : {}) };
     const statusIcon: IconName = e.role === "seeker" ? "cat" : e.forfeited ? "leave" : e.caughtAt !== null ? "net" : "hole";
     board.append(
       h(
         "li",
         { class: e.id === selfId ? "me" : "" },
         h("span", { class: "dot", style: `background:${colorHex(PALETTE[e.color] ?? 0xffffff)}` }),
-        h("span", { class: "pname", text: displayName(who) }, who.bot ? icon("bot", "i bot-mark", t("bot.badge")) : null, p && top > 0 && p.score === top ? h("span", { class: "mark", text: t("lobby.leader") }) : null),
-        h("span", { class: "status" }, icon(statusIcon), h("span", { text: statusText(e) })),
+        h("span", { class: "pname", text: lineName(e) }, e.botName ? icon("bot", "i bot-mark", t("bot.badge")) : null, p && top > 0 && p.score === top ? h("span", { class: "mark", text: t("lobby.leader") }) : null, e.won ? h("span", { class: "mark won", text: t("results.won") }) : null),
+        h("span", { class: "status" }, icon(statusIcon), h("span", { text: statusText(e, r) })),
         h("span", { class: "pts", text: `+${e.round}` }),
         h("span", { class: "total", text: String(p?.score ?? e.total) }),
       ),
@@ -129,9 +137,9 @@ export function renderResults(root: HTMLElement, room: RoomView, selfId: string,
     h(
       "div",
       { class: `results-screen${alone ? " alone" : ""}${hiding ? " told" : ""}`, "data-tab": tab },
-      h("header", { class: "results-head" }, h("span", { class: "caption", text: t("results.board", { n: r.round }) }), h("h2", { class: "results-title", text: t(OUTCOME_KEY[r.outcome]) }), purse),
+      h("header", { class: "results-head" }, h("span", { class: "caption", text: t("results.board", { n: r.round }) }), h("h2", { class: "results-title", text: outcomeText(r) }), purse),
       tabs,
-      h("div", { class: "results-cols" }, h("section", { class: "scoreboard" }, board), h("div", { class: "results-side" }, shop ? h("section", { class: "shop-col" }, shop) : null, room.settings.solo ? null : botControls(room, selfId, botsAvailable, handlers.send))),
+      h("div", { class: "results-cols" }, h("section", { class: "scoreboard" }, board), h("div", { class: "results-side" }, shop ? h("section", { class: "shop-col" }, shop) : null, room.settings.solo ? null : modeControl(room, selfId, handlers.send), room.settings.solo ? null : botControls(room, selfId, botsAvailable, handlers.send))),
       hiding ? h("section", { class: "hiding-col" }, hiding) : null,
       buttons,
     ),

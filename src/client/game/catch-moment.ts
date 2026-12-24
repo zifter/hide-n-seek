@@ -25,7 +25,7 @@ export interface Shot {
   /** Server time then, for the wobble of an object. */
   now: number;
   me: DrawnPose;
-  others: ({ id: string } & DrawnPose)[];
+  others: ({ id: string; kind: "mouse" | "cat" } & DrawnPose)[];
   /** The cheese lying about and carried. */
   cheese: CheesePiece[];
 }

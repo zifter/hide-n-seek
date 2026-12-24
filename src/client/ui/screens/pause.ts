@@ -15,6 +15,8 @@ export interface PauseHandlers {
   /** Seconds left in the phase, read every second while pause is open. */
   secondsLeft(): number | null;
   role(): PauseRole;
+  /** In Infection the rules are others; `first`: I am the cat that has the echo. */
+  infection?(): { first: boolean } | null;
   touch: boolean;
   /** The round's map, named when the room offers a choice (add-map-choice: a persistent label). */
   map?: string;
@@ -40,13 +42,15 @@ export function renderPause(root: HTMLElement, handlers: PauseHandlers): PauseVi
     if (mode === "rules") {
       const role = handlers.role();
       const playing = role === "seeker" || role === "hider" || role === "caged" || role === "ghost" ? role : null;
-      const goal: MessageKey | null = playing === "seeker" ? "reveal.catGoal" : playing === "hider" ? "reveal.mouseGoal" : null;
+      const infection = handlers.infection?.() ?? null;
+      const goal: MessageKey | null = playing === "seeker" ? (infection ? (infection.first ? "reveal.infectionCat" : "reveal.turnedGoal") : "reveal.catGoal") : playing === "hider" ? (infection ? "reveal.infectionMouse" : "reveal.mouseGoal") : null;
+      const tip = playing && (infection && playing === "hider" ? "rules.tip.infectionHider" : infection && playing === "seeker" ? "rules.tip.infectionSeeker" : (`rules.tip.${playing}` as const));
       body = [
         h("h3", { text: t("pause.rules") }),
         ...(goal ? [h("p", { text: t(goal) })] : []),
-        ...(playing ? [h("p", { class: "muted", text: t(`rules.tip.${playing}`) })] : []),
-        ...(cageOn() && (playing === "hider" || playing === "seeker") ? [h("p", { class: "muted", text: t(playing === "hider" ? "rules.tip.cageHider" : "rules.tip.cageSeeker") })] : []),
-        h("ul", { class: "rules" }, ...(playing ? controlItems(playing, handlers.touch, "li") : [])),
+        ...(tip ? [h("p", { class: "muted", text: t(tip) })] : []),
+        ...(cageOn() && !infection && (playing === "hider" || playing === "seeker") ? [h("p", { class: "muted", text: t(playing === "hider" ? "rules.tip.cageHider" : "rules.tip.cageSeeker") })] : []),
+        h("ul", { class: "rules" }, ...(playing ? controlItems(playing, handlers.touch, "li", infection ? { cage: true, echo: !infection.first } : {}) : [])),
         h("button", { type: "button", class: "secondary big", onclick: () => ((mode = "main"), render()), text: t("join.back") }),
       ];
     } else if (mode === "confirm") {
