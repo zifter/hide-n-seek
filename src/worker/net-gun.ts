@@ -8,6 +8,7 @@ import { lineOfSight } from "../shared/los";
 import { boxSamples, mouseSamples } from "../shared/net-check";
 import { fromBox, fromMouse, netAt, netWay, type FlyingNet } from "../shared/net-gun";
 import { EYE } from "./bots/perceive";
+import { isSafe } from "./cage";
 import { addCoins } from "./economy";
 import type { Player, RoomEngine } from "./engine";
 
@@ -117,8 +118,8 @@ export function nextContact(e: RoomEngine, until: number): Contact | null {
         const steps = Math.max(1, Math.ceil((((to - (from ?? net.at)) / 1000) * NET_GUN.speed) / STEP));
         for (let i = from === undefined ? 0 : 1; i <= steps && to >= net.at; i++) {
           const at = (from ?? net.at) + ((to - (from ?? net.at)) * i) / steps;
-          // One that is under a net already is flown past.
-          if (at < (h.netUntil ?? 0)) continue;
+          // One that is under a net already is flown past, and one just freed from the cage.
+          if (at < (h.netUntil ?? 0) || isSafe(h, at)) continue;
           const pos = e.trails.at(h, at);
           if (!reaches(e, netAt(net, at), h, pos)) continue;
           net.met.push({ id: h.id, at, pos: [...pos] as Vec3 });
@@ -136,6 +137,14 @@ export function nextContact(e: RoomEngine, until: number): Contact | null {
     first.net.met = [];
   }
   return first;
+}
+
+/**
+ * Whether a net may still turn out to have caught this mouse by `at`, after `nextContact` has looked that far: it has reached
+ * the mouse, but maybe another one before, or it is not known yet where the mouse was. That is settled within `NEWS_MS`.
+ */
+export function undecided(e: RoomEngine, p: Player, at: number): boolean {
+  return (e.state.items?.nets ?? []).some((n) => !n.full && n.at < at && (n.met.some((m) => m.id === p.id && m.at <= at) || (n.clear[p.id] ?? n.at) < Math.min(at, n.endAt)));
 }
 
 /** Nets that are over, and of which nothing more can become known, go. */

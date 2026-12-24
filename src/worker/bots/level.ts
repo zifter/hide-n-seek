@@ -53,6 +53,6 @@ export function levelFor(map: MapDef, mice: number, difficulty: Difficulty): Bot
     tailNotice: chances(base.tailNotice),
     lookMs: to(base.lookMs, far.look) * surer(cage.look),
     cheeseCalmMs: base.cheeseCalmMs * (1 + (far.cheeseCalm - 1) * Math.min(far.cheeseMost, way)),
-    rescueCalmMs: base.rescueCalmMs * surer(cage.calm),
+    rescueCalmMs: base.rescueCalmMs * surer(cage.calm[difficulty]),
   };
 }

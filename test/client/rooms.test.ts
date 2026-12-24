@@ -1,8 +1,9 @@
 import { Matrix, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { describe, expect, it } from "vitest";
 import { outOfFloor } from "../../src/client/scene/camera";
-import { openings, RoomSight, shadowRooms } from "../../src/client/scene/rooms";
+import { openings, RoomSight, seesBox, shadowRooms } from "../../src/client/scene/rooms";
 import type { Vec3 } from "../../src/shared/geom";
+import { lineOfSight } from "../../src/shared/los";
 import { houseById, houseNamed, houseRoomAt } from "../../src/shared/maps/house";
 import { HOUSE_VARIANTS } from "../../src/shared/maps/house-variants";
 import type { MapDef } from "../../src/shared/maps/types";
@@ -91,6 +92,41 @@ describe("rooms on the screen", () => {
     }
     expect(through).toBeGreaterThan(1000);
   }, 20_000);
+});
+
+describe("a character or the cage on the screen", () => {
+  const body = ([x, y, z]: Vec3) => ({ min: [x - 0.2, y, z - 0.2] as Vec3, max: [x + 0.2, y + 0.4, z + 0.2] as Vec3 });
+
+  it("is never left out where a straight look reaches it, on any map", () => {
+    let seen = 0;
+    let left = 0;
+    for (const map of variants) {
+      const sight = new RoomSight(map.rooms, openings(map));
+      const spots = map.waypoints.filter((_, i) => i % 4 === 0).map((w) => w.pos);
+      for (const from of spots)
+        for (const to of spots) {
+          if (from === to) continue;
+          const eye: Vec3 = [from[0], from[1] + 0.5, from[2]];
+          const mid: Vec3 = [to[0], to[1] + 0.2, to[2]];
+          const shown = seesBox(sight.from(eye, camera(eye, mid)), map.rooms, body(to));
+          if (lineOfSight(eye, mid, map.boxes)) {
+            seen++;
+            expect(shown, `${map.id} from ${eye} to ${mid}`).toBe(true);
+          } else if (!shown) left++;
+        }
+    }
+    expect(seen).toBeGreaterThan(300);
+    // Most of what cannot be seen costs nothing.
+    expect(left).toBeGreaterThan(seen);
+  });
+
+  it("is drawn where it is in no room, and left out two floors away", () => {
+    const map = houseById("house-big-attic")!;
+    const eye: Vec3 = [16.5, 6.1, 9.4];
+    const view = new RoomSight(map.rooms, openings(map)).from(eye, camera(eye, [15, 6, 9]));
+    expect(seesBox(view, map.rooms, body([200, 0, 200]))).toBe(true);
+    expect(seesBox(view, map.rooms, body([5.6, 0, 12.9]))).toBe(false);
+  });
 });
 
 describe("the shadow of a piece", () => {

@@ -1,6 +1,8 @@
 // @vitest-environment happy-dom
 // The cheese heist on the player's side (spec cheese-heist): the take, what the screen says, the marks,
 // the crumbs and the catch replay.
+import type { InstancedMesh } from "@babylonjs/core/Meshes/instancedMesh";
+import { readFileSync } from "node:fs";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -100,6 +102,23 @@ describe("marks over the scene", () => {
 });
 
 describe("the cheese in the scene", () => {
+  it("is one draw for all pieces, each in its own place", async () => {
+    globalThis.fetch = (async (url: string) => new Response(readFileSync(`public/assets/${String(url).replace(/^.*?assets\//, "").replace(/\?.*$/, "")}`))) as never;
+    const scene = new Scene(new NullEngine());
+    const m = createCheeseModels(scene, JSON.parse(readFileSync("public/assets/manifest.json", "utf8")), { prepare: async () => undefined, apply: () => undefined, disposeModel: () => undefined } as never);
+    await m.preload();
+    const at = (x: number): CheesePiece => ({ id: `c${x}`, pos: [x, 0, 2], yaw: 0, carrier: null });
+    m.update([at(1), at(2), at(3)], 0);
+    m.update([at(1), at(2), { ...at(3), pos: [4, 0, 2] }], 16);
+    const drawn = scene.meshes.filter((x) => x.isEnabled() && x.getTotalVertices());
+    expect(drawn.every((x) => x.isAnInstance)).toBe(true);
+    expect(new Set(drawn.map((x) => (x as InstancedMesh).sourceMesh)).size).toBe(drawn.length / 3);
+    const middles = drawn.map((x) => (x.computeWorldMatrix(true), Math.round(x.getBoundingInfo().boundingBox.centerWorld.x)));
+    expect([...new Set(middles)].sort()).toEqual([1, 2, 4]);
+    m.dispose();
+    expect(scene.meshes.filter((x) => x.isEnabled())).toEqual([]);
+  });
+
   const carried = (x: number, ground = true): CheesePiece => ({ id: "c1", pos: [x, 0, 0], yaw: 0, carrier: { id: "m", ground } });
   it("rides over the carrier's head and leaves crumbs that go after their time", () => {
     const m = createCheeseModels(new Scene(new NullEngine()), { assets: {} });
@@ -293,6 +312,7 @@ describe("cheese in a session", () => {
     const cat = e.seeker()!;
     cat.pos = [me.pos[0], 0, me.pos[2] + 0.8];
     run(500);
+    me.wasCaged = true; // the second catch: a ghost, not a mouse in the cage
     e.startSwing(cat, Math.PI, Date.now());
     run(NET.windUpMs + 32);
     expect(me.role).toBe("ghost");

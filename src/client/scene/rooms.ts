@@ -195,6 +195,12 @@ export class RoomSight {
   }
 }
 
+/** Whether a box that belongs to no room, such as a character, can be on the screen: it is in every room it touches, or in none and drawn. */
+export function seesBox(view: View, rooms: readonly MapRoom[], box: Box): boolean {
+  const at = rooms.filter((r) => overlaps(box, r)).map((r) => r.id);
+  return !at.length || view.sees(at, box);
+}
+
 /**
  * The rooms a piece's shadow can fall into: its box drawn out along the light down to the floor of its room.
  */

@@ -23,17 +23,17 @@ import type { ItemError, ItemEvent, UsableItem } from "../shared/items";
 import { only, type Maps } from "../shared/maps/active";
 import type { LightSwitch, MapDef } from "../shared/maps/types";
 import { swingCatches, swingCatchesBox, survivalPoints } from "../shared/net-check";
-import { bodyBlocked, ghostStart, insideForGhost, step, supportBelow, type Body } from "../shared/physics";
+import { bodyBlocked, ghostStart, insideForGhost, nearestFit, step, supportBelow, type Body } from "../shared/physics";
 import { prankTargets, freeTargets, inReach, trapTargets, type PrankedObject, type PrankError, type PrankTarget } from "../shared/pranks";
 import { pranksOn } from "../shared/pranks-switch";
 import type { CheeseEvent, ClientMsg, MaskError, Outcome, Phase, PlayerState, PlayerView, ResultLine, Results, Role, RoomSettings, RoomView, ServerMsg, SoloSettings } from "../shared/protocol";
 import { CLOSE } from "../shared/protocol";
 import { addCoins, buy, fixLeaders, maxCharges, purseOf, settle, withoutShop, type Bought } from "./economy";
 import { botsBuy } from "./bots/shop";
-import { canOpen, cageFor, dropCage, goesInCage, inCage, isSafe, openers, putIn, rescuePoints, setFree, stillOpens, type Caged, type Opening } from "./cage";
+import { canOpen, cageFor, dropCage, goesInCage, inCage, isSafe, openers, putIn, rescuePoints, setFree, stand, stillOpens, type Caged, type Opening } from "./cage";
 import { HidingRecord } from "./hiding";
 import { disarm, eventFor, heldEnd, isHeld, itemsFor, newItems, popped, stepOnTrap, useItem, type Items } from "./items";
-import { dropNets, nextContact, Trails, withoutGun, type Contact } from "./net-gun";
+import { dropNets, nextContact, Trails, undecided, withoutGun, type Contact } from "./net-gun";
 import { callEcho, newEcho, reach, type Echo } from "./echo";
 import { fuseOut, houseOut, lampsView, lightBack, lightOut, newLamps, type Lamps } from "./lamps";
 import { newPranks, prankKey, prankOne, roomRests, settlePranks, type Pranks } from "./pranks";
@@ -1078,6 +1078,18 @@ export class RoomEngine {
     }
   }
 
+  /** A body of a round saved before something stood there (the cage) goes to the nearest place where it fits (spec realtime-sync). */
+  private makeFit(p: Player, now: number): void {
+    if (p.role !== "hider" && p.role !== "seeker") return;
+    const dims = p.role === "seeker" ? BODY.cat : BODY.mouse;
+    const solid = this.collisionFor(p);
+    if (!bodyBlocked(solid.boxes, p.pos, dims)) return;
+    const pos = nearestFit(solid, p.pos, dims) ?? (p.role === "seeker" ? this.map.catSpawn : this.map.mouseSpawns[0]!).pos;
+    stand(p, { pos, yaw: p.yaw }, now);
+    this.dirty = true;
+    this.toPlayer(p, { t: "correct", pos: p.pos });
+  }
+
   /** Where a walker in the air comes down if it falls from here. */
   private landing(p: Player): Vec3 {
     const dims = p.role === "seeker" ? BODY.cat : BODY.mouse;
@@ -1400,6 +1412,11 @@ export class RoomEngine {
       this.checkTraps(mouse, from, at);
     }
     if (mouse.take) this.cancelTake(mouse);
+    if (mouse.opening && at <= mouse.opening.at + CAGE.openMs) {
+      // It was not to the end at the door after all.
+      delete mouse.opening.held;
+      this.stopOpening(mouse, at);
+    }
     mouse.netUntil = at + NET_GUN.holdMs;
     this.holdStill(mouse, at, { kind: "netted", id: net.id, pos: mouse.pos, at, ids: [mouse.id] });
   }
@@ -1582,9 +1599,9 @@ export class RoomEngine {
     return true;
   }
 
-  /** It let go, went away or was held. */
+  /** It let go, went away or was held. After its time is over that changes nothing any more. */
   stopOpening(p: Player, now: number): void {
-    if (!p.opening) return;
+    if (!p.opening || (p.opening.held && stillOpens(this, p, now))) return;
     p.opening = null;
     this.sendCage({ kind: "stop", at: now, by: p.id });
   }
@@ -2045,10 +2062,12 @@ export class RoomEngine {
   }
 
   private applyDue(now: number): void {
+    // Mice whose opening is over, but a net may have been earlier: that is known in a moment.
+    const waiting = new Set<Player>();
     for (let guard = 0; guard < 200; guard++) {
       if (this.expired) return;
       const s = this.state;
-      type Ev = { at: number; rank: number; order: number; run: () => void };
+      type Ev = { at: number; rank: number; order: number; run: () => void; opens?: Player };
       const due: Ev[] = [];
       for (const p of this.players) {
         if (p.graceUntil !== null && p.graceUntil <= now) {
@@ -2067,9 +2086,9 @@ export class RoomEngine {
           const at = p.take.startedAt + CHEESE.holdMs;
           due.push({ at, rank: 1.6, order: p.joinOrder, run: () => this.takeDone(p, at, now) });
         }
-        if (p.opening && p.opening.at + CAGE.openMs <= now) {
+        if (p.opening && !waiting.has(p) && p.opening.at + CAGE.openMs <= now) {
           const at = p.opening.at + CAGE.openMs;
-          due.push({ at, rank: 1.6, order: p.joinOrder, run: () => this.opened(p, at, now) });
+          due.push({ at, rank: 1.6, order: p.joinOrder, run: () => this.opened(p, at, now), opens: p });
         }
         if (p.swing && p.swing.at <= now) {
           const at = p.swing.at;
@@ -2099,7 +2118,11 @@ export class RoomEngine {
         continue;
       }
       if (!due.length) return dropNets(this, now);
-      due[0]!.run();
+      const { opens, at, run } = due[0]!;
+      if (opens && stillOpens(this, opens, now) && undecided(this, opens, at)) {
+        opens.opening!.held = true;
+        waiting.add(opens);
+      } else run();
     }
   }
 
@@ -2259,6 +2282,7 @@ export class RoomEngine {
     // So does one on a map this version of the game no longer has.
     const cold = e.inRound() && ((lastMap !== undefined && lastMap !== s.map) || !(typeof s.checkpointAt === "number" && now - s.checkpointAt <= ROUND.checkpointMaxAgeMs));
     if (cold) e.endRound("cold", now);
+    else if (e.inRound()) for (const p of s.players) e.makeFit(p, now);
     // A carrier who did not come through the restart drops the piece where it was last seen.
     for (const p of s.players) if (!p.bot && !p.conn) e.drop(p, now);
     e.advance(now);

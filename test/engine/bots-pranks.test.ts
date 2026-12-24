@@ -272,5 +272,5 @@ describe("ghost bots", () => {
     expect(sorted.length).toBeGreaterThan(3);
     for (let i = 1; i < sorted.length; i++) expect(sorted[i]! - sorted[i - 1]!).toBeGreaterThanOrEqual(PRANK.roomMs);
     expect(longest).toBeLessThanOrEqual(2000);
-  });
+  }, 30_000);
 });

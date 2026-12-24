@@ -150,7 +150,7 @@ describe("the shop between rounds", () => {
   it("sells by the expected role; paid at once, and the score stays", () => {
     const { a, b, buy } = shopping();
     const score = a.score;
-    expect(buy(a, "mousetrap")).toEqual({ t: "purse", purse: { coins: 11, played: 2, shop: { role: "seeker", leader: false, owned: { mousetrap: 1 }, spent: 4 } } });
+    expect(buy(a, "mousetrap")).toEqual({ t: "purse", purse: { coins: 11, played: 2, shop: { role: "seeker", leader: false, owned: { mousetrap: 1 }, spent: 4, gun: true } } });
     expect(buy(b, "mousetrap")).toMatchObject({ error: "wrong_role", purse: { coins: 15 } });
     expect(buy(b, "spare")).toMatchObject({ purse: { coins: 12, shop: { role: "hider", owned: { spare: 1 } } } });
     expect(buy(b, "spare")).toMatchObject({ error: "item_limit" });

@@ -2,7 +2,7 @@
 // to look when the door creaks, and does not stay there.
 import { describe, expect, it } from "vitest";
 import { cageExits } from "../../src/shared/cage";
-import { BOT_CAGE, CAGE, NET, ROUND } from "../../src/shared/constants";
+import { BOT_CAGE, BOT_LEVEL, CAGE, NET, ROUND } from "../../src/shared/constants";
 import type { Vec3 } from "../../src/shared/geom";
 import { houseNamed } from "../../src/shared/maps/house";
 import type { Body } from "../../src/shared/physics";
@@ -80,9 +80,16 @@ describe("bot mice", () => {
     expect([rescues, creaks > 0]).toEqual([1, true]);
   });
 
-  it("do not open it under the cat's nose", () => {
-    const { creaks } = played((e) => cageExits(e.map)[0]!.pos, 60);
-    expect(creaks).toBe(0);
+  it("do not open it under the cat's nose: one that comes round the corner lets go as soon as it notices the cat", () => {
+    let held = 0;
+    let longest = 0;
+    const { rescues } = played((e) => {
+      held = e.players.some((p) => p.opening) ? held + 50 : 0;
+      longest = Math.max(longest, held);
+      return cageExits(e.map)[0]!.pos;
+    }, 60);
+    expect(rescues).toBe(0);
+    expect(longest).toBeLessThanOrEqual(BOT_LEVEL.normal.reactionMs + 50);
   });
 });
 

@@ -20,6 +20,10 @@ within 2.5 m of it. It SHALL stop bodies, but not lines of sight and nets.
 - **WHEN** a round begins in any of the 18 houses
 - **THEN** the cage stands in its place and all ways through the house are open
 
+#### Scenario: A round from before the cage
+- **WHEN** a round goes on after an update that brings the cage, and a player stands where it is now
+- **THEN** that player stands at the nearest free place beside it and can walk away
+
 ### Requirement: A friend opens the cage
 A hider in play next to the cage SHALL open it by holding a control for 4 seconds. That SHALL free everybody in it. It SHALL stop when
 the hider lets go, moves away, is held or is caught, and then begin from nothing. A hider in disguise, with cheese or in the air

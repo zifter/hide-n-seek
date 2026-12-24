@@ -69,7 +69,7 @@ describe("the bot level of a room", () => {
       e.advance(now);
       d.tick(e, now);
       e.out = [];
-      caught = Math.max(caught, e.players.filter((p) => p.role === "ghost").length);
+      caught = Math.max(caught, e.players.filter((p) => p.role === "ghost" || p.role === "caged").length);
       for (const { brain } of (d as unknown as { bots: Map<string, { brain: { think: (p: Percept, ...rest: unknown[]) => unknown; spied?: boolean } }> }).bots.values()) {
         if (brain.spied) continue;
         const think = brain.think.bind(brain);
@@ -77,6 +77,6 @@ describe("the bot level of a room", () => {
       }
     }
     expect(caught).toBeGreaterThan(0);
-    expect([...levels]).toEqual([JSON.stringify(levelFor(ground, 5, "normal"))]);
+    expect([...levels]).toEqual([JSON.stringify(levelFor(e.map, 5, "normal"))]);
   });
 });

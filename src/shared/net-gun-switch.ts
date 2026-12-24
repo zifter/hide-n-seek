@@ -2,7 +2,7 @@
 // download.
 
 /** The net gun in the live game. */
-export const NET_GUN_ON = false;
+export const NET_GUN_ON = true;
 
 /** For a development server: `DEV_NETGUN=on` or `off` (.dev.vars or the environment). */
 declare const __DEV_NETGUN__: string | undefined;

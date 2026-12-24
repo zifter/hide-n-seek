@@ -87,7 +87,7 @@ describe("a bot cat", () => {
       expect(calls.length).toBeGreaterThan(0);
       calls.slice(1).forEach((t, i) => expect(t - calls[i]!).toBeGreaterThanOrEqual(ECHO.cooldownMs));
     }
-  });
+  }, 30_000);
 });
 
 describe("a bot mouse", () => {

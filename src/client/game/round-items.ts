@@ -125,7 +125,8 @@ export class RoundItems {
 
   /**
    * My own mouse is at `pos` now. True while a trap or a net holds it: from the touch, not from the answer. `walls` stop a net;
-   * null for a mouse that looks like an object: its body is another one, so the server's answer is waited for.
+   * null when the server's answer is waited for: a mouse that looks like an object has another body, and one just freed is
+   * flown past.
    */
   holds(me: string, pos: Vec3, now: number, walls: readonly Box[] | null = []): boolean {
     const from = this.last;

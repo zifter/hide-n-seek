@@ -8,6 +8,7 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Scene } from "@babylonjs/core/scene";
 import { CAGE } from "../../shared/constants";
+import type { Box, Vec3 } from "../../shared/geom";
 import type { CageSite } from "../../shared/maps/types";
 import type { Manifest } from "./assets";
 import { CAGE_MODEL, CAGE_POSE, cagePose } from "./cage-pose";
@@ -21,7 +22,35 @@ export interface CageModel {
   preload(): Promise<void>;
   /** Draws it at `site`, or not at all. `progress` 0..1 while it is being opened; `opened`: seconds since it was opened, null while shut. */
   update(site: CageSite | null, progress: number, opened: number | null): void;
+  /** Leaves it out of a frame in which it cannot be on the screen, and its small movements from far away. */
+  look(sees: (box: Box) => boolean, eye: Vec3): void;
   dispose(): void;
+}
+
+/** From here on nobody makes out the fish turning and the door rattling, m. */
+const FAR = 7;
+
+/** The shut cage in one piece: one draw in place of one for each part. Null when its parts do not share a material. */
+function shutCage(parts: readonly Part[]): Mesh | null {
+  if (parts.length < 2 || parts.some((p) => p.mesh.material !== parts[0]!.mesh.material)) return null;
+  const all = parts.map(({ mesh, at }) => {
+    const copy = mesh.clone("shut", null, true);
+    copy.makeGeometryUnique();
+    copy.parent = null;
+    copy.scaling.copyFrom(at.scale);
+    copy.rotationQuaternion = at.turn.clone();
+    copy.position.copyFrom(at.pos);
+    copy.unfreezeWorldMatrix();
+    copy.computeWorldMatrix(true);
+    return copy;
+  });
+  const shut = Mesh.MergeMeshes(all, true, true);
+  if (!shut) return null;
+  shut.name = "shut";
+  shut.material = parts[0]!.mesh.material;
+  shut.receiveShadows = true;
+  shut.isPickable = false;
+  return shut;
 }
 
 /** Bars and a floor until the model is here, or without it: a mouse must see what it runs into, and who is inside. */
@@ -49,7 +78,11 @@ export function createCageModel(scene: Scene, manifest: Manifest, shared: Shared
   let loading: Promise<void> | null = null;
   let parts: readonly Part[] | null = null;
   let plain: Mesh | null = null;
+  let shut: Mesh | null = null;
+  let far = false;
+  let still = true;
   let disposed = false;
+  let used = false;
   let placed: { site: CageSite; slot: TransformNode; model: boolean; turning: Map<string, { mesh: InstancedMesh; turn: Quaternion }> } | null = null;
   const axes = { door: Vector3.Up(), lock: new Vector3(...CAGE_POSE.lockAxis) };
 
@@ -72,6 +105,10 @@ export function createCageModel(scene: Scene, manifest: Manifest, shared: Shared
       mesh.doNotSyncBoundingInfo = false;
       turning.set(name, { mesh, turn: mesh.rotationQuaternion!.clone() });
     }
+    if (shut) {
+      shut.position.set(...site.pos);
+      shut.rotation.y = site.yaw;
+    }
     placed = { site, slot, model: !!parts, turning };
     return placed;
   };
@@ -80,28 +117,46 @@ export function createCageModel(scene: Scene, manifest: Manifest, shared: Shared
     preload: () =>
       (loading ??= (async () => {
         if (!models.has(CAGE_MODEL)) return;
+        used = true;
         const got = await models.use(CAGE_MODEL);
-        if (got && !disposed) parts = got;
+        if (!got || disposed) return;
+        parts = got;
+        shut = shutCage(got);
+        shut?.setEnabled(false);
       })()),
     update(site, progress, opened) {
       if (!site) {
         placed?.slot.dispose();
         placed = null;
+        shut?.setEnabled(false);
         return;
       }
       const now = placed && placed.site === site && placed.model === !!parts ? placed : place(site);
       const pose = cagePose(progress, opened, !motion.on);
+      still = opened === null && (progress <= 0 || far);
       for (const name of ["door", "lock"] as const) {
         const part = now.turning.get(name);
         if (part) Quaternion.RotationAxis(axes[name], pose[name]).multiplyToRef(part.turn, part.mesh.rotationQuaternion!);
       }
     },
+    look(sees, eye) {
+      if (!placed) return;
+      const [x, y, z] = placed.site.pos;
+      // As far as its open door reaches.
+      const on = sees({ min: [x - CAGE.size, y, z - CAGE.size], max: [x + CAGE.size, y + CAGE.height, z + CAGE.size] });
+      far = Math.hypot(eye[0] - x, eye[1] - y, eye[2] - z) > FAR;
+      const whole = !!shut && placed.model && still;
+      placed.slot.setEnabled(on && !whole);
+      shut?.setEnabled(on && whole);
+    },
     dispose() {
+      if (disposed) return;
       disposed = true;
       placed?.slot.dispose();
       placed = null;
       plain?.dispose(false, true);
-      if (parts) models.release(CAGE_MODEL);
+      shut?.dispose();
+      if (used) models.release(CAGE_MODEL);
     },
   };
 }

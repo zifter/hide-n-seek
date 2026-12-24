@@ -246,7 +246,7 @@ describe("dropping cheese", () => {
     const t = grab(e, m[0]!, now);
     place(m[0]!, [4, 0, 8], t);
     const end = swingAt(e, cat, m[0]!, t);
-    expect(m[0]!.role).toBe("ghost");
+    expect(m[0]!.role).toBe("caged");
     expect(piece(e)).toMatchObject({ state: "dropped", pos: [4, 0, 8] });
     expect(sent(e, m[1]!.conn!).find((x) => x.t === "catch")).toMatchObject({ cheese: true });
     e.endRound("hiders", end + 1000);
@@ -260,7 +260,7 @@ describe("dropping cheese", () => {
       place(m[0]!, [4, 0, 8], t);
       e.message(m[0]!.id, { t: "drop" }, t);
       const end = swingAt(e, cat, m[0]!, t + before - NET.windUpMs);
-      expect(m[0]!.role).toBe("ghost");
+      expect(m[0]!.role).toBe("caged");
       e.endRound("hiders", end + 1000);
       expect(e.state.results!.lines.find((l) => l.id === cat.id)!.round).toBe(points);
     }
@@ -361,7 +361,7 @@ describe("delivering cheese", () => {
   it("the third piece ends the round at once, with full survival points and no all-caught bonus", () => {
     const { e, cat, m, now } = round(3);
     const end = swingAt(e, cat, Object.assign(m[2]!, { pos: [4, 0, 8] as Vec3 }), now + 1000);
-    expect(m[2]!.role).toBe("ghost");
+    expect(m[2]!.role).toBe("caged");
     for (let i = 0; i < 3; i++) deliver(e, m[0]!, i, end + 60_000 + i * 200);
     expect(e.state.phase).toBe("results");
     expect(e.state.results!.outcome).toBe("cheese");
@@ -379,7 +379,7 @@ describe("delivering cheese", () => {
     e.message(cat.id, { t: "swing", yaw: -Math.PI / 2 }, now);
     e.message(m[0]!.id, { t: "move", pos: [HOLE[0] + 0.4, 0, HOLE[2]], yaw: 0, air: false }, now + 100);
     e.advance(now + NET.windUpMs);
-    expect(m[0]!.role).toBe("ghost");
+    expect(m[0]!.role).toBe("caged");
     expect(piece(e).state).toBe("delivered");
     expect(e.state.recoveries).toBe(0);
   });

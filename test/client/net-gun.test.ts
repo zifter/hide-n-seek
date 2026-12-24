@@ -15,6 +15,7 @@ import { loadCharacter } from "../../src/client/scene/characters";
 import { coverPose, createNetGunView, kick, netClock, netPose } from "../../src/client/scene/net-gun";
 import { Hud } from "../../src/client/ui/hud/hud";
 import { hudView, type HudInput } from "../../src/client/ui/hud/view";
+import { mapWithCage } from "../../src/shared/cage";
 import { NET_GUN, ROUND } from "../../src/shared/constants";
 import type { Vec3 } from "../../src/shared/geom";
 import type { ItemsView } from "../../src/shared/items";
@@ -217,6 +218,12 @@ describe("the HUD", () => {
     expect(hudView(input({ aim: "ready", touch: true, portrait: true })).aim).toBeNull();
   });
 
+  it("the first gun says what it does, until the first shot", () => {
+    const v = (gun: boolean, kind: "netgun" | "popper" = "netgun") => hudView(input({ first: { cage: true, cageCat: true, gun }, items: [{ kind, left: 2, selected: true }] })).prompt;
+    expect(v(true)!.text).toContain("3");
+    expect([v(false), v(true, "popper")]).toEqual([null, null]);
+  });
+
   it("tells a mouse under a net how long", () => {
     const v = hudView(input({ role: "hider", heldMs: 1500, heldByNet: true }));
     expect(v.actions.find((a) => a.id === "held")).toMatchObject({ icon: "tangled", ring: 0.5 });
@@ -297,7 +304,7 @@ describe("in a session", () => {
     expect(holds.mock.lastCall![3]).toBeNull();
     h.session["mask"] = mask;
     h.frame();
-    expect(holds.mock.lastCall![3]).toBe(FLAT.boxes);
+    expect(holds.mock.lastCall![3]).toBe(mapWithCage(FLAT, true).boxes);
     cat.items = [{ item: "netgun", paid: 6 }];
     // Straight down at a mouse at its feet.
     e.use(cat, "netgun", 0, -1.4, start + 100);

@@ -22,9 +22,14 @@ import { LOOP_S } from "./moves";
 import { createPrankView, type PrankView } from "./pranks";
 import type { Quality } from "./quality";
 import { ALL_LIT, createRoomLamps, type Darkness } from "./room-lamps";
+import type { Avatar } from "./avatar";
 import { SharedMaterials } from "./shared-materials";
 import type { Stage } from "./stage";
 import { createSwitches } from "./switches";
+
+/** So far beside a character its shadow can fall into the next room, m. */
+const SHADOW_REACH = 1.2;
+const TALLEST = 1.4;
 
 export interface World {
   /** The map on screen. */
@@ -36,9 +41,11 @@ export interface World {
   cheese: CheeseModels;
   /** Mousetraps and poppers; their models are only fetched for a room with coins. */
   items: ItemModels;
-  /** The cat's net gun and its nets. */
   /** The cage for caught mice. */
   cage: CageModel;
+  /** The characters of the others: they are drawn only where they can be on the screen. */
+  readonly bodies: Set<Pick<Avatar, "root" | "setSeen">>;
+  /** The cat's net gun and its nets. */
   netGun: NetGunView;
   /** Dark rooms and what else an evening round has. */
   evening: EveningView;
@@ -85,7 +92,7 @@ export async function createWorld(stage: Stage, map: MapDef, quality: Quality, f
   const shared = new SharedMaterials(stage.scene, manifest.materials);
   const view = createMapView(stage.scene, map, lighting, manifest, shared, motion);
   const props = createPropModels(stage.scene, map, manifest, shared);
-  const cheese = createCheeseModels(stage.scene, manifest);
+  const cheese = createCheeseModels(stage.scene, manifest, shared, motion);
   const items = createItemModels(stage.scene, manifest, shared, motion);
   const cage = createCageModel(stage.scene, manifest, shared, motion);
   const netGun = createNetGunView(stage.scene, manifest, shared, motion);
@@ -93,12 +100,18 @@ export async function createWorld(stage: Stage, map: MapDef, quality: Quality, f
   const pranks = createPrankView(() => shown, (slot, t) => view.pose(slot, t), (rooms) => void (down = rooms));
   const echo = createEchoView(stage.scene, (wave) => lamps.setWave(wave));
   const evening = createEveningView((next) => void (dark = next), switches);
+  const bodies: World["bodies"] = new Set();
   // After the frame's camera is placed and before anything is drawn.
   const looking = stage.scene.onBeforeActiveMeshesEvaluationObservable.add(() => {
     motion.time = (performance.now() / 1000) % LOOP_S;
     const { x, y, z } = stage.camera.position;
     view.look([x, y, z], stage.scene.getTransformMatrix().m);
     lighting.look(y);
+    for (const b of bodies) {
+      const p = b.root.position;
+      b.setSeen(view.sees({ min: [p.x - SHADOW_REACH, p.y, p.z - SHADOW_REACH], max: [p.x + SHADOW_REACH, p.y + TALLEST, p.z + SHADOW_REACH] }));
+    }
+    cage.look(view.sees, [x, y, z]);
     if (!late) return;
     const dt = stage.engine.getDeltaTime() / 1000;
     lamps.update(dark, dt, down);
@@ -163,6 +176,7 @@ export async function createWorld(stage: Stage, map: MapDef, quality: Quality, f
     cheese,
     items,
     cage,
+    bodies,
     netGun,
     evening,
     pranks,
@@ -185,6 +199,7 @@ export async function createWorld(stage: Stage, map: MapDef, quality: Quality, f
       evening.dispose();
       items.dispose();
       cage.dispose();
+      cheese.dispose();
       netGun.dispose();
       props.dispose();
       view.dispose();

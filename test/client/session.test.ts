@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { mapWithCage } from "../../src/shared/cage";
 import { DISGUISE, NET, ROUND } from "../../src/shared/constants";
 import { DesktopInput, emptyInput } from "../../src/client/input/input";
 import { loadSettings } from "../../src/client/settings";
@@ -240,7 +241,7 @@ describe("the first round of a new player", () => {
     const me = join(e, "c1", "Me", 1, T0, { ticket: "ticket" })!;
     h = startSession(over);
     // In the room's own order: the wallet, the round's room and start position go out before the welcome.
-    expect(e.out.map((o) => ("msg" in o ? o.msg.t : "close"))).toEqual(["purse", "room", "correct", "mask", "welcome"]);
+    expect(e.out.map((o) => ("msg" in o ? o.msg.t : "close"))).toEqual(["purse", "room", "correct", "mask", "welcome", "cage"]);
     h.deliver(e, "c1");
     return { e, me };
   };
@@ -379,6 +380,7 @@ describe("the own catch", () => {
       h.frame();
     }
     const at = Date.now();
+    mouse.wasCaged = true; // the second catch: a ghost, not a mouse in the cage
     e.startSwing(cat, Math.PI, at);
     e.advance(at + NET.windUpMs);
     expect(mouse.role === "ghost" || e.state.phase === "results").toBe(true);
@@ -401,7 +403,7 @@ describe("the own catch", () => {
     const round = vi.spyOn(world.evening, "round");
     h!.receive({ t: "welcome", you: mouse.id, token: "t", now: Date.now(), room: { ...e.view(), light: "evening" }, states: e.statesFor(mouse) });
     expect(h!.session["moment"]).toBeNull();
-    expect(round).toHaveBeenLastCalledWith(world.map, "evening");
+    expect(round).toHaveBeenLastCalledWith(mapWithCage(world.map, true), "evening");
   });
   const run = (ms: number) => {
     for (let t = 0; t < ms; t += 16) {

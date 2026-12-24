@@ -67,6 +67,8 @@ export interface HudInput {
   mouseLook: MouseLook;
   /** One of the first rounds on this device: the line under the timer says what to do. */
   newcomer?: boolean;
+  /** Not yet done on this device: opened the cage, heard it open as the cat, shot with the net gun. */
+  first?: { cage: boolean; cageCat: boolean; gun: boolean };
   /** My disguise (a mouse in play). */
   mask?: MaskHud | null;
   /** The replay of the own catch plays: there is nothing to press. */
@@ -201,7 +203,9 @@ export function hudView(i: HudInput): HudView {
   const cheeseWarn = role === "seeker" && cheese === CHEESE.pieces - 1;
   // The cat hears that somebody is there, not who.
   const creak = role === "seeker" && i.cage?.progress != null;
-  const firstKey: MessageKey | null = !i.newcomer ? null : role === "hider" ? (room.phase === "hiding" ? "hud.first.hide" : "hud.first.still") : role === "seeker" && room.phase === "seeking" ? "hud.first.seek" : null;
+  const inCage = room.phase === "seeking" && !i.replay && !!i.cage?.inside;
+  const cageKey: MessageKey | null = inCage && role === "hider" && i.first?.cage ? (i.touch ? "hud.first.cageTouch" : "hud.first.cage") : inCage && role === "seeker" && i.first?.cageCat ? "hud.first.cageCat" : null;
+  const firstKey: MessageKey | null = cageKey ? cageKey : !i.newcomer ? null : role === "hider" ? (room.phase === "hiding" ? "hud.first.hide" : "hud.first.still") : role === "seeker" && room.phase === "seeking" ? "hud.first.seek" : null;
   const finale = room.phase === "seeking" && inFinale(room.finaleAt, i.now);
   const actions: HudAction[] = [];
   const lamp = i.replay ? null : (i.lamp ?? null);
@@ -239,7 +243,7 @@ export function hudView(i: HudInput): HudView {
     actions.push({ id: "prank", key: "E", icon: "prank", label: t("touch.prank"), tone: "accent", ring: g.ring, disabled: !g.ready, active: false, ...(g.left > 0 ? { badge: String(g.left) } : {}) });
   }
   // A refused disguise says why first; then the cheese, which is only sometimes in reach.
-  const said = (held ? { text: t(i.heldByNet ? "hint.netted" : "hint.held", { s: Math.ceil(held / 1000) }), tone: "accent" as const } : null) ?? (mask?.error ? maskPrompt(mask, i.now, i.touch) : null) ?? (cage && role !== "seeker" ? cagePrompt(cage, role) : null) ?? (hands ? cheesePrompt(hands, mask?.disguised ?? false) : null) ?? (lamp ? { text: t(lamp === "fuse" ? "hint.fuse" : lamp === "off" ? "hint.lightOff" : "hint.lightOn"), tone: "accent" as const } : null) ?? (mask ? maskPrompt(mask, i.now, i.touch) : null) ?? (prank ? prankPrompt(prank) : null) ?? (role === "seeker" && room.phase === "seeking" && i.newcomer && i.echo && !i.echo.used && !i.echo.left ? { text: t("hint.echo"), tone: "accent" as const } : null);
+  const said = (held ? { text: t(i.heldByNet ? "hint.netted" : "hint.held", { s: Math.ceil(held / 1000) }), tone: "accent" as const } : null) ?? (mask?.error ? maskPrompt(mask, i.now, i.touch) : null) ?? (cage && role !== "seeker" ? cagePrompt(cage, role) : null) ?? (hands ? cheesePrompt(hands, mask?.disguised ?? false) : null) ?? (lamp ? { text: t(lamp === "fuse" ? "hint.fuse" : lamp === "off" ? "hint.lightOff" : "hint.lightOn"), tone: "accent" as const } : null) ?? (mask ? maskPrompt(mask, i.now, i.touch) : null) ?? (prank ? prankPrompt(prank) : null) ?? (role === "seeker" && room.phase === "seeking" && i.first?.gun && i.items?.some((x) => x.kind === "netgun" && x.selected) ? { text: t("hint.gun"), tone: "accent" as const } : null) ?? (role === "seeker" && room.phase === "seeking" && i.newcomer && i.echo && !i.echo.used && !i.echo.left ? { text: t("hint.echo"), tone: "accent" as const } : null);
   const prompt = i.touch && i.portrait ? null : said;
   const inHand = i.items?.find((x) => x.selected);
   const keys = role === "seeker" ? `${inHand ? `${t("hint.useItem", { item: t(`item.${inHand.kind}`) })} · ` : ""}${t(i.echo ? "hint.keysSeekerEcho" : "hint.keysSeeker")}` : role === "caged" ? t("hint.keysCaged") : role === "ghost" ? t("hint.keysGhost") : role === "hider" ? t("hint.keysHider") : "";

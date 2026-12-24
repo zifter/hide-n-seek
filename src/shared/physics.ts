@@ -5,6 +5,7 @@
 import { BODY, MOVE, type BodyDims } from "./constants";
 import type { Box, Collision, Vec3 } from "./geom";
 import { nearestIn } from "./ghost-space";
+import { segmentBlocked } from "./los";
 
 export interface Body {
   /** Feet position. */
@@ -86,6 +87,30 @@ function clampBounds(map: Collision, p: Vec3, dims: BodyDims): void {
 /** Whether a body fits at `pos`: no box overlap and the head under the top of the bounds. */
 function fits(map: Collision, pos: Vec3, dims: BodyDims): boolean {
   return pos[1] + dims.height <= map.bounds.max[1] + EPS && !bodyBlocked(map.boxes, pos, dims);
+}
+
+/** So far a body is moved at most, and in steps of this, m. */
+const FIT_REACH = 4;
+const FIT_STEP = 0.1;
+
+/** The nearest place to stand for a body that is inside something at `pos`, on this side of the walls; null if there is none near. */
+export function nearestFit(map: Collision, pos: Vec3, dims: BodyDims): Vec3 | null {
+  const around = map.boxes.filter((b) => !bodyBlocked([b], pos, dims));
+  const eye = (p: Vec3): Vec3 => [p[0], p[1] + dims.height / 2, p[2]];
+  const { min, max } = map.bounds;
+  let best: Vec3 | null = null;
+  let far = Infinity;
+  for (let r = FIT_STEP; r <= Math.min(FIT_REACH, far); r += FIT_STEP)
+    for (let i = 0; i < 32; i++) {
+      const a = (i * Math.PI) / 16;
+      const [x, z] = [pos[0] + r * Math.sin(a), pos[2] + r * Math.cos(a)];
+      if (x < min[0] + dims.radius || x > max[0] - dims.radius || z < min[2] + dims.radius || z > max[2] - dims.radius) continue;
+      const p: Vec3 = [x, supportBelow(map.boxes, x, z, dims.radius, pos[1] + MOVE.stepUp) ?? min[1], z];
+      const d = Math.hypot(r, p[1] - pos[1]);
+      if (d >= far || !fits(map, p, dims) || segmentBlocked(eye(pos), eye(p), around)) continue;
+      [best, far] = [p, d];
+    }
+  return best;
 }
 
 /**

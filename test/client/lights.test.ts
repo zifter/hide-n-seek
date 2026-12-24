@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 // Light cords on the client (OpenSpec lights-out): the control, and what the picture is told.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { mapWithCage } from "../../src/shared/cage";
 import { ROUND } from "../../src/shared/constants";
 import type { Vec3 } from "../../src/shared/geom";
 import { houseNamed } from "../../src/shared/maps/house";
@@ -61,7 +62,7 @@ function evening(role: "seeker" | "hider") {
 describe("a light cord", () => {
   it("is pulled by a mouse with one press, and the picture is told", () => {
     const { e, input, told, frame, pulls } = evening("hider");
-    expect(told.round).toHaveBeenLastCalledWith(MAP, "evening");
+    expect(told.round).toHaveBeenLastCalledWith(mapWithCage(MAP, true), "evening");
     frame();
     expect(document.querySelector(".hud-feed")!.textContent).toContain("Evening round");
     expect(document.querySelector(".hud-prompt")!.textContent).toBe("ETurn off the light");

@@ -1,12 +1,15 @@
 // @vitest-environment happy-dom
 // The cage on this player's side (OpenSpec cage-rescue): opening it, sitting in it, coming out, and what the screen says.
+import { readFileSync } from "node:fs";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { CageSide, CREAK_MS, type CageFrame, type CageHud } from "../../src/client/game/cage";
 import { emptyInput } from "../../src/client/input/input";
 import { TouchInput } from "../../src/client/input/touch";
+import type { Manifest } from "../../src/client/scene/assets";
 import { createCageModel } from "../../src/client/scene/cage";
+import { createCheeseModels } from "../../src/client/scene/cheese";
 import { CUES } from "../../src/client/ui/feedback";
 import { t } from "../../src/client/ui/i18n";
 import { Hud } from "../../src/client/ui/hud/hud";
@@ -158,6 +161,15 @@ describe("the HUD", () => {
     expect(hudView(input({ cage: cage() })).prompt).toBeNull();
   });
 
+  it("the first time: what the cage is for, until I opened it or, as the cat, heard it open", () => {
+    const first = { cage: true, cageCat: true, gun: true };
+    const line = (over: Partial<HudInput>) => hudView(input({ cage: cage(), first, ...over })).phase;
+    expect(line({})).toBe(t("hud.first.cage"));
+    expect(line({ touch: true })).toBe(t("hud.first.cageTouch"));
+    expect(line({ role: "seeker" })).toBe(t("hud.first.cageCat"));
+    for (const over of [{ cage: cage({ inside: 0 }) }, { first: { cage: false, cageCat: false, gun: false } }, { replay: true }]) expect(line(over)).not.toBe(t("hud.first.cage"));
+  });
+
   it("tells a mouse inside how long it has to wait, and who is at the door", () => {
     const inside = (c: Partial<CageHud>) => hudView(input({ role: "caged", cage: cage(c) }));
     const wait = inside({ ghostIn: 12_300 });
@@ -222,9 +234,58 @@ describe("the model", () => {
     const slots = scene.transformNodes.filter((n) => n.name === "cage");
     expect(slots).toHaveLength(1);
     expect(slots[0]!.position.asArray()).toEqual(MAP.cage!.pos);
+    // Out of sight it costs nothing.
+    c.look(() => false, [0, 1, 0]);
+    expect(slots[0]!.isEnabled()).toBe(false);
+    c.look(({ min, max }) => [0, 1, 2].every((i) => min[i]! <= MAP.cage!.pos[i]! && max[i]! >= MAP.cage!.pos[i]!), [0, 1, 0]);
+    expect(slots[0]!.isEnabled()).toBe(true);
     c.update(null, 0, null);
     expect(scene.getTransformNodeByName("cage")).toBeNull();
     c.dispose();
+  });
+
+  it("is one piece while it is shut and in its parts while they move, near enough to make it out", async () => {
+    globalThis.fetch = (async (url: string) => new Response(readFileSync(`public/assets/${String(url).replace(/^.*?assets\//, "").replace(/\?.*$/, "")}`))) as never;
+    const scene = new Scene(new NullEngine());
+    const manifest = JSON.parse(readFileSync("public/assets/manifest.json", "utf8")) as Manifest;
+    const c = createCageModel(scene, manifest, { prepare: async () => undefined, apply: () => undefined, disposeModel: () => undefined } as never, { time: 0, on: true, light: false });
+    await c.preload();
+    const [x, y, z] = MAP.cage!.pos;
+    const drawn = (progress: number, opened: number | null, away: number) => {
+      // How far away the eye is counts from the frame before.
+      for (let i = 0; i < 2; i++) (c.update(MAP.cage!, progress, opened), c.look(() => true, [x + away, y, z]));
+      return scene.meshes.filter((m) => m.isEnabled() && m.getTotalVertices()).map((m) => m.name.split("_")[0]).sort();
+    };
+    expect(drawn(0, null, 2)).toEqual(["shut"]);
+    expect(drawn(0.5, null, 2)).toEqual(["base", "door", "lock"]);
+    expect(drawn(0.5, null, 9)).toEqual(["shut"]);
+    expect(drawn(0, 0.2, 9)).toEqual(["base", "door", "lock"]);
+    // The one piece stands where the parts do.
+    const span = (names: RegExp) => {
+      const boxes = scene.meshes.filter((m) => names.test(m.name) && !/LOD[1-9]/.test(m.name) && (m.isAnInstance || m.name === "shut")).map((m) => (m.computeWorldMatrix(true), m.refreshBoundingInfo({}), m.getBoundingInfo().boundingBox));
+      return [...[0, 1, 2].map((i) => Math.min(...boxes.map((b) => b.minimumWorld.asArray()[i]!))), ...[0, 1, 2].map((i) => Math.max(...boxes.map((b) => b.maximumWorld.asArray()[i]!)))];
+    };
+    drawn(0.0001, null, 2);
+    const [whole, parts] = [span(/^shut$/), span(/^(base|door|lock)/)];
+    whole.forEach((v, i) => expect(v).toBeCloseTo(parts[i]!, 1));
+    c.dispose();
+    expect(scene.meshes.filter((m) => m.isEnabled())).toEqual([]);
+  });
+
+  it("leaves nothing behind when the world goes while the model or the cheese is still loading", async () => {
+    globalThis.fetch = (async (url: string) => new Response(readFileSync(`public/assets/${String(url).replace(/^.*?assets\//, "").replace(/\?.*$/, "")}`))) as never;
+    const manifest = JSON.parse(readFileSync("public/assets/manifest.json", "utf8")) as Manifest;
+    const shared = { prepare: async () => undefined, apply: () => undefined, disposeModel: (root: { dispose(a: boolean, b: boolean): void }) => root.dispose(false, true) } as never;
+    for (const make of [createCageModel, createCheeseModels])
+      for (const early of [true, false]) {
+        const scene = new Scene(new NullEngine());
+        const m = make(scene, manifest, shared, { time: 0, on: true, light: false });
+        const loading = m.preload();
+        if (!early) await loading;
+        m.dispose();
+        await loading;
+        expect([scene.meshes.length, early]).toEqual([0, early]);
+      }
   });
 });
 
@@ -347,5 +408,17 @@ describe("in a session", () => {
     h!.receive({ t: "cage", cage: { opening: null }, event: { kind: "opened", at: start + 9000, ids: [friend.id] } } as never);
     h!.frame();
     expect(document.body.textContent).toContain(t("notice.cageOpenedCat", { n: 1 }));
+  });
+
+  it("the cat has learned the creak once it has heard it, also when nobody was freed", () => {
+    const { e, cat, start, sync } = round();
+    sync();
+    const s = h!.session;
+    expect(s["first"].cageCat).toBe(true);
+    Object.assign(s, { myRole: () => "seeker" });
+    expect(cat.role).toBe("seeker");
+    h!.receive({ t: "cage", cage: { opening: { at: start + 100 } }, event: { kind: "creak", at: start + 100 } } as never);
+    expect(s["first"].cageCat).toBe(false);
+    expect(e.state.phase).toBe("seeking");
   });
 });

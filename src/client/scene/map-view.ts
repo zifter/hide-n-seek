@@ -21,7 +21,7 @@ import { matte } from "./materials";
 import { clusters, Models, placeModel, SWAY } from "./models";
 import { MOVING } from "./moves";
 import type { Motion } from "./moving";
-import { openings, RoomSight, shadowRooms, storeys } from "./rooms";
+import { openings, RoomSight, seesBox, shadowRooms, storeys, type View } from "./rooms";
 import { SharedMaterials } from "./shared-materials";
 import { mergeCasters } from "./still-shadows";
 
@@ -38,6 +38,8 @@ export interface MapView {
   show(map: MapDef): void;
   /** Draws only what is in the rooms seen from the eye, and the shadows that fall into them. */
   look(eye: Vec3, viewProjection: ArrayLike<number>): void;
+  /** Whether something that is not a piece of the map, in this box, could be seen at the last look. */
+  sees(box: Box): boolean;
   /** Moves the art of an object of the map on screen from where it stands, in the frame of its placement; null puts it back. */
   pose(slot: string, t: Toppled | null): void;
   /** The rooms seen at the last look; null on a map that does not say which rooms things are in. */
@@ -301,11 +303,12 @@ export function createMapView(scene: Scene, map: MapDef, lighting: Lighting, man
   /** Rooms and openings of the map on screen, and which rooms were seen last. */
   let sight: RoomSight | null = null;
   let seen: ReadonlySet<RoomId> | null = null;
+  let last: View | null = null;
   /** The pieces on screen by their rooms. */
   let placed: { piece: Piece; rooms: readonly RoomId[] }[] = [];
   const setRooms = (now: Wanted): void => {
     sight = current.placements.some((p) => p.rooms) ? new RoomSight(current.rooms, openings(current)) : null;
-    seen = null;
+    seen = last = null;
     placed = [];
     for (const [key, { p }] of now) {
       const piece = pieces.get(key)!;
@@ -394,7 +397,7 @@ export function createMapView(scene: Scene, map: MapDef, lighting: Lighting, man
     },
     look(eye, viewProjection) {
       if (!sight) return;
-      const view = sight.from(eye, viewProjection);
+      const view = (last = sight.from(eye, viewProjection));
       for (const { piece, rooms } of placed) {
         // While its room is loading it casts its own shadow, which can be seen when the piece cannot.
         const whole = piece.casting.length > 0;
@@ -409,6 +412,7 @@ export function createMapView(scene: Scene, map: MapDef, lighting: Lighting, man
       seen = view.rooms;
       cast();
     },
+    sees: (box) => !last || seesBox(last, current.rooms, box),
     pose(slot, t) {
       const piece = shownPieces().find((p) => p.slot === slot);
       if (!piece) return;
