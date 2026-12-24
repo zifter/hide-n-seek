@@ -92,6 +92,7 @@ export const ru: Record<MessageKey, string> = {
   "results.seeker": "Кот всех нашёл",
   "results.hiders": "Мыши продержались",
   "results.cheese": "Мыши унесли сыр",
+  "results.last": "Последняя мышь победила",
   "results.none": "Все вышли. Победителя нет",
   "results.abandoned": "Кот вышел. Победителя нет",
   "results.cold": "Раунд прерван",

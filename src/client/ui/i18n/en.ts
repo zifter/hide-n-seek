@@ -91,6 +91,7 @@ export const en = {
   "results.seeker": "The cat caught everyone",
   "results.hiders": "The mice made it",
   "results.cheese": "The mice got the cheese",
+  "results.last": "The last mouse wins",
   "results.none": "Everyone left. No winner",
   "results.abandoned": "The cat left. No winner",
   "results.cold": "The round was interrupted",

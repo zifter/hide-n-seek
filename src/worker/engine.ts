@@ -2,7 +2,7 @@
 // state and rules with explicit timestamps, no I/O. The Room Durable Object feeds it connections,
 // messages and the clock, and sends what it puts in the outbox. Bots are players without a
 // connection; their brains drive them through the same paths as humans (rebuild-on-babylon D8).
-import { BOTS, BODY, CAGE, CHEESE, DISGUISE, ECHO, ECONOMY, FINALE, LIGHTS, MOVE, NET, NET_GUN, PALETTE, PRANK, PROTOCOL_VERSION, ROOM, ROUND, SCORE, seekingMsFor, type ItemKind } from "../shared/constants";
+import { BOTS, BODY, CAGE, CHEESE, DISGUISE, ECHO, ECONOMY, FINALE, INFECTION, LIGHTS, MOVE, NET, NET_GUN, PALETTE, PRANK, PROTOCOL_VERSION, ROOM, ROUND, SCORE, seekingMsFor, type ItemKind } from "../shared/constants";
 import { mapWithCage, type CageEvent } from "../shared/cage";
 import { cageOn } from "../shared/cage-switch";
 import { holeAt, isFree, piecesAt, reachable, stillAt, type CheeseView, type Piece, type Take } from "../shared/cheese";
@@ -10,9 +10,11 @@ import { disguisedCollision, turningCollision, nearestSource, pickTail, propBox,
 import { wrapAngle, type Collision, type Vec3 } from "../shared/geom";
 import { echoOn } from "../shared/echo-switch";
 import { netGunOn } from "../shared/net-gun-switch";
-import { catWay, finaleMs, inFinale } from "../shared/finale";
+import { finaleMs, inFinale } from "../shared/finale";
 import { finaleOn } from "../shared/finale-switch";
 import type { HidingStory } from "../shared/hiding";
+import { catWayOf, turnedUntil } from "../shared/infection";
+import { infectionOn } from "../shared/infection-switch";
 import { HIDING_PLACES } from "../shared/hiding-switch";
 import { earnsParticipation, type BuyError } from "../shared/economy";
 import { economyOn } from "../shared/economy-switch";
@@ -26,12 +28,13 @@ import { swingCatches, swingCatchesBox, survivalPoints } from "../shared/net-che
 import { bodyBlocked, ghostStart, insideForGhost, nearestFit, step, supportBelow, type Body } from "../shared/physics";
 import { prankTargets, freeTargets, inReach, trapTargets, type PrankedObject, type PrankError, type PrankTarget } from "../shared/pranks";
 import { pranksOn } from "../shared/pranks-switch";
-import type { CheeseEvent, ClientMsg, MaskError, Outcome, Phase, PlayerState, PlayerView, ResultLine, Results, Role, RoomSettings, RoomView, ServerMsg, SoloSettings } from "../shared/protocol";
+import type { CheeseEvent, ClientMsg, MaskError, Outcome, Phase, PlayerState, PlayerView, ResultLine, Results, Role, RoomSettings, RoundMode, RoomView, ServerMsg, SoloSettings } from "../shared/protocol";
 import { CLOSE } from "../shared/protocol";
 import { addCoins, buy, fixLeaders, maxCharges, purseOf, settle, withoutShop, type Bought } from "./economy";
 import { botsBuy } from "./bots/shop";
 import { canOpen, cageFor, dropCage, goesInCage, inCage, isSafe, openers, putIn, rescuePoints, setFree, stand, stillOpens, type Caged, type Opening } from "./cage";
 import { HidingRecord } from "./hiding";
+import { catPlace, dropTurn, infectionPoints, newInfection, winners, type Infection } from "./infection";
 import { disarm, eventFor, heldEnd, isHeld, itemsFor, newItems, popped, stepOnTrap, useItem, type Items } from "./items";
 import { dropNets, nextContact, Trails, undecided, withoutGun, type Contact } from "./net-gun";
 import { callEcho, newEcho, reach, type Echo } from "./echo";
@@ -128,6 +131,10 @@ export interface Player {
   safeUntil?: number | null;
   /** How many times it opened the cage this round. */
   rescues?: number;
+  /** In Infection: when this mouse turned into a cat, server ms; then how many mice it has caught (the first cat too), and how many of them with cheese. */
+  turnedAt?: number | null;
+  catches?: number;
+  recovered?: number;
 }
 
 export interface RoomState {
@@ -177,6 +184,8 @@ export interface RoomState {
   echo?: Echo | null;
   /** A start that waits until everybody has loaded the next map; `deadline` is when it stops waiting. */
   starting?: boolean;
+  /** The mode Infection of this round; null between rounds and in hide and seek. */
+  infection?: Infection | null;
   /** The traps and poppers of this round; null without coins and between rounds. */
   items?: Items | null;
   /** Who pays the leader's price in the shop. */
@@ -213,6 +222,8 @@ export interface EngineOptions {
   finale?: boolean;
   /** The cage for caught mice, for tests and simulations (else src/shared/cage-switch.ts). */
   cage?: boolean;
+  /** The mode Infection, for tests and simulations (else src/shared/infection-switch.ts). */
+  infection?: boolean;
   /** Coins and the shop, for tests and simulations (else src/shared/economy-switch.ts). */
   economy?: boolean;
   /** The hiding places after a round, for tests and simulations (else src/shared/hiding-switch.ts). */
@@ -320,17 +331,17 @@ export class RoomEngine {
   private readonly loadWaitMs: number;
   private readonly maps: Maps;
   private readonly light: (round: number) => Light;
-  /** The mice the cat saw a moment ago, and the pieces of cheese it was not told of. */
-  private inLantern = new Set<string>();
-  private cheeseHidden = "";
+  /** For each cat: the mice it saw a moment ago, and the pieces of cheese it was not told of. */
+  private inLantern = new Map<string, Set<string>>();
+  private cheeseHidden = new Map<string, string>();
   private readonly pranks: boolean;
   private readonly echo: boolean;
-  /** The shop has the net gun. */
-  readonly netGun: boolean;
+  private readonly gunOn: boolean;
   /** The ways of the mice, for the nets of the net gun. */
   readonly trails = new Trails();
   private readonly finale: boolean;
-  readonly cage: boolean;
+  private readonly cageOn: boolean;
+  private readonly infectionOn: boolean;
   readonly economy: boolean;
   readonly hiding: boolean;
   /** Who hides where in this round, and what is told of it on the results. Never stored. */
@@ -350,12 +361,13 @@ export class RoomEngine {
     maps: Maps | MapDef,
     opts: EngineOptions = { botsEnabled: true },
   ) {
-    this.cage = opts.cage ?? cageOn();
+    this.cageOn = opts.cage ?? cageOn();
+    this.infectionOn = opts.infection ?? infectionOn();
     const all = "boxes" in maps ? only(maps) : maps;
     this.maps = {
       byId: (id) => {
         const map = all.byId(id);
-        return map && mapWithCage(map, this.cage);
+        return map && mapWithCage(map, this.cageOn);
       },
       next: (players, round, seed) => all.next(players, round, seed),
     };
@@ -363,13 +375,13 @@ export class RoomEngine {
     this.light = opts.light ?? lightOf;
     this.pranks = opts.pranks ?? pranksOn();
     this.echo = opts.echo ?? echoOn();
-    this.netGun = opts.netGun ?? netGunOn();
+    this.gunOn = opts.netGun ?? netGunOn();
     this.finale = opts.finale ?? finaleOn();
     this.economy = opts.economy ?? economyOn();
     this.hiding = opts.hiding ?? HIDING_PLACES;
     const known = state.map === undefined ? null : this.maps.byId(state.map);
     if (!known) state.map = this.maps.next(ROOM.minPlayersToStart, state.round + 1, hash(state.code));
-    this.map = known ?? this.maps.byId(state.map!)!;
+    this.map = mapWithCage(known ?? this.maps.byId(state.map!)!, this.cage);
     // A deploy may have dropped the map that was chosen.
     if (state.nextMap === undefined || !this.maps.byId(state.nextMap)) state.nextMap = state.map!;
     this.botsEnabled = opts.botsEnabled;
@@ -434,13 +446,33 @@ export class RoomEngine {
     return this.state.phase === "hiding" || this.state.phase === "seeking";
   }
 
+  /** The cage and the net gun are not part of Infection. */
+  get cage(): boolean {
+    return this.cageOn && !this.state.infection;
+  }
+
+  get netGun(): boolean {
+    return this.gunOn && !this.state.infection;
+  }
+
+  /** Whether a round with so many players is played as Infection. */
+  infects(players: number): boolean {
+    return this.infectionOn && this.state.settings.mode === "infection" && players >= INFECTION.minPlayers;
+  }
+
   /** Hiders still in play: not caught, not forfeited (connected or in grace). */
   hidersInPlay(): Player[] {
     return this.players.filter((p) => p.role === "hider" && !p.forfeited);
   }
 
+  /** The cat of the round: the first one, the only one with the echo and the items. */
   seeker(): Player | undefined {
-    return this.players.find((p) => p.role === "seeker");
+    return this.players.find((p) => p.role === "seeker" && !p.turnedAt);
+  }
+
+  /** Every cat in the round: in Infection also the mice that have turned. */
+  cats(): Player[] {
+    return this.players.filter((p) => p.role === "seeker" && !p.left);
   }
 
   /** Lookup answer (spec game-hosting): colours held by humans are the taken ones; bots move off. */
@@ -466,8 +498,10 @@ export class RoomEngine {
 
   /** When the finale of this round begins, server ms; null before the cat seeks and in rooms without one. */
   get finaleAt(): number | null {
-    const { phase, deadline, seekingMs } = this.state;
-    return this.finale && phase === "seeking" && deadline !== null ? deadline - finaleMs(seekingMs) : null;
+    const { phase, deadline, seekingMs, seekingStartedAt, infection } = this.state;
+    if (!this.finale || phase !== "seeking" || deadline === null) return null;
+    // The hunt for the last mouse moves the deadline, and is played as a finale from its beginning.
+    return infection?.last ? Math.min(seekingStartedAt! + seekingMs - finaleMs(seekingMs), infection.last.at) : deadline - finaleMs(seekingMs);
   }
 
   /** The room as everyone sees it; for a restricted spectator a caught mouse still reads as a hider, also one in the cage. */
@@ -492,7 +526,9 @@ export class RoomEngine {
           connected: p.bot || p.conn !== null,
           role: restricted && (p.role === "ghost" || p.role === "caged") ? "hider" : p.role,
           score: p.score,
+          ...(p.turnedAt ? { turned: p.turnedAt } : {}),
         })),
+      ...(s.infection ? { mode: "infection" as const, ...(s.infection.last ? { last: s.infection.last.id } : {}) } : {}),
       settings: { ...s.settings },
       results: s.results,
       map: s.map!,
@@ -514,7 +550,8 @@ export class RoomEngine {
     if (target.role === "ghost") return false;
     // Everybody knows where the cage is and who is in it.
     if (target.role === "caged") return true;
-    if (viewer.role === "seeker") return phase !== "hiding" && !this.hiddenFromCat(viewer, target);
+    // Cats see each other, by their lanterns too.
+    if (viewer.role === "seeker") return phase !== "hiding" && (target.role === "seeker" || !this.hiddenFromCat(viewer, target));
     return true;
   }
 
@@ -794,7 +831,14 @@ export class RoomEngine {
     st.difficulty = solo.difficulty;
     st.seekerMode = solo.role === "seeker" ? "host" : solo.role === "mouse" ? "notHost" : "turns";
     st.botsSeek = solo.role !== "seeker";
+    this.setMode(solo.mode);
     this.setBotCount(solo.bots, now);
+  }
+
+  private setMode(mode: RoundMode | undefined): void {
+    const st = this.state.settings;
+    if (this.infectionOn && mode === "infection") st.mode = mode;
+    else delete st.mode;
   }
 
   // ---- Messages ------------------------------------------------------------------------------
@@ -857,15 +901,18 @@ export class RoomEngine {
       case "settings": {
         if (!host || this.inRound()) return;
         const st = this.state.settings;
-        const changed = (msg.difficulty !== undefined && msg.difficulty !== st.difficulty) || (msg.botsSeek !== undefined && msg.botsSeek !== st.botsSeek) || (msg.seekerMode !== undefined && msg.seekerMode !== st.seekerMode) || (msg.bots !== undefined && msg.bots !== st.bots);
+        const changed = (msg.difficulty !== undefined && msg.difficulty !== st.difficulty) || (msg.botsSeek !== undefined && msg.botsSeek !== st.botsSeek) || (msg.seekerMode !== undefined && msg.seekerMode !== st.seekerMode) || (msg.bots !== undefined && msg.bots !== st.bots) || (msg.mode !== undefined && msg.mode !== (st.mode ?? "hide"));
         if (!changed) return;
         if (msg.bots !== undefined && !this.botsEnabled) return refuse("not_allowed");
+        // With too few players the mode is only shown.
+        if (msg.mode === "infection" && msg.mode !== st.mode && (!this.infectionOn || this.expected(now, msg.bots) < INFECTION.minPlayers)) return refuse("not_allowed");
         if (now - this.state.lastSettingsAt < BOTS.settingsIntervalMs) return refuse("rate_limited");
         if (msg.bots !== undefined && msg.bots !== st.bots && !this.rosterChange(now)) return refuse("rate_limited");
         this.state.lastSettingsAt = now;
         if (msg.difficulty) st.difficulty = msg.difficulty;
         if (msg.botsSeek !== undefined) st.botsSeek = msg.botsSeek;
         if (msg.seekerMode) st.seekerMode = msg.seekerMode;
+        if (msg.mode) this.setMode(msg.mode);
         if (msg.bots !== undefined) this.setBotCount(msg.bots, now);
         this.dirty = true;
         this.sendRoom(now);
@@ -950,7 +997,7 @@ export class RoomEngine {
       const slow = !p.mask ? 1 : off(pos[1], air) || off(from[1], p.air) ? DISGUISE.airFactor : DISGUISE.speedFactor;
       const loaded = !!this.carriedBy(p);
       const speed = loaded ? MOVE.carrierSpeed : MOVE.mouseSpeed * slow;
-      const way = (ms: number) => (p.role === "seeker" ? catWay(this.finaleAt, now, ms) : (speed * ms) / 1000);
+      const way = (ms: number) => (p.role === "seeker" ? catWayOf(!!p.turnedAt, this.finaleAt, now, ms) : (speed * ms) / 1000);
       const dims = p.role === "seeker" ? BODY.cat : BODY.mouse;
       const turned = p.mask && turnTo !== undefined ? wrapAngle(turnTo) : null;
       const solid = turned === null ? this.collisionFor(p) : disguisedCollision(this.map, { slot: p.mask!.slot, turn: turned }, this.otherMasks(p));
@@ -1297,7 +1344,8 @@ export class RoomEngine {
     if (p.charges < maxCharges(p)) this.chargeArrived(p, now, true);
     this.dirty = true;
     this.sendCheese(this.players, { kind: "delivered", by: p.id, ...(more ? { finale: true } : {}) });
-    if (this.state.cheese.every((x) => x.state === "delivered")) this.endRound("cheese", now);
+    // In Infection the mice play on, each for itself.
+    if (!this.state.infection && this.state.cheese.every((x) => x.state === "delivered")) this.endRound("cheese", now);
   }
 
   // ---- Light (spec lights-out) -----------------------------------------------------------------
@@ -1333,22 +1381,21 @@ export class RoomEngine {
 
   /** Whether the dark hides a mouse from the cat. One it sees already stays in sight a little farther. */
   hiddenFromCat(cat: Player, h: Player): boolean {
-    return this.tooDark(cat, h.pos, LIGHTS.lantern + (this.inLantern.has(h.id) ? LIGHTS.lanternEdge : 0));
+    return this.tooDark(cat, h.pos, LIGHTS.lantern + (this.inLantern.get(cat.id)?.has(h.id) ? LIGHTS.lanternEdge : 0));
   }
 
-  /** Which mice the cat sees now; the cheese goes with them. */
+  /** Which mice each cat sees now; the cheese goes with them. */
   private updateLantern(): void {
-    const cat = this.seeker();
-    if (!cat || !this.state.lamps) {
-      this.inLantern.clear();
-      this.cheeseHidden = "";
-      return;
+    const cats = this.state.lamps ? this.cats() : [];
+    for (const id of this.inLantern.keys()) if (!cats.some((c) => c.id === id)) this.inLantern.delete(id);
+    for (const id of this.cheeseHidden.keys()) if (!cats.some((c) => c.id === id)) this.cheeseHidden.delete(id);
+    for (const cat of cats) {
+      this.inLantern.set(cat.id, new Set(this.hidersInPlay().filter((h) => !this.hiddenFromCat(cat, h)).map((h) => h.id)));
+      const hidden = this.state.cheese.filter((c) => this.cheeseInDark(cat, c)).map((c) => c.id).join();
+      if (hidden === (this.cheeseHidden.get(cat.id) ?? "")) continue;
+      this.cheeseHidden.set(cat.id, hidden);
+      this.sendCheese([cat]);
     }
-    this.inLantern = new Set(this.hidersInPlay().filter((h) => !this.hiddenFromCat(cat, h)).map((h) => h.id));
-    const hidden = this.state.cheese.filter((c) => this.cheeseInDark(cat, c)).map((c) => c.id).join();
-    if (hidden === this.cheeseHidden) return;
-    this.cheeseHidden = hidden;
-    this.sendCheese([cat]);
   }
 
   /** A piece the cat cannot see in the dark: one that lies there, at its spot too, or goes with a mouse it cannot see. */
@@ -1534,7 +1581,7 @@ export class RoomEngine {
   /** The cat calls its echo. Whether it did. */
   callEcho(p: Player, now: number): boolean {
     const echo = this.state.echo;
-    if (!echo || this.state.phase !== "seeking" || p.role !== "seeker") return false;
+    if (!echo || this.state.phase !== "seeking" || p !== this.seeker()) return false;
     if (now < echo.readyAt) {
       this.toPlayer(p, { t: "echo", readyAt: echo.readyAt });
       return false;
@@ -1550,7 +1597,7 @@ export class RoomEngine {
   /** To somebody who has just come: a wave that is still spreading, and to the cat its rest and what it still sees. */
   private sendEcho(p: Player, now: number): void {
     const echo = this.state.echo;
-    const cat = p.role === "seeker";
+    const cat = p === this.seeker();
     if (!echo || (!cat && !echo.wave)) return;
     this.toPlayer(p, { t: "echo", ...(echo.wave ? { wave: echo.wave } : {}), ...(cat ? { readyAt: echo.readyAt } : {}) });
     if (cat) for (const f of echo.found) if (now - f.at < ECHO.showMs) this.toPlayer(p, { t: "echoed", ...f });
@@ -1641,6 +1688,18 @@ export class RoomEngine {
     dropMask(p);
   }
 
+  /** A caught mouse is a cat from now on, where it was caught; for a moment it can only look around. */
+  private asCat(p: Player, now: number): void {
+    dropMask(p);
+    // It may have been in a jump.
+    const pos = p.air ? this.landing(p) : p.pos;
+    p.role = "seeker";
+    p.turnedAt = now;
+    p.swing = null;
+    stand(p, { pos: catPlace(this.map, pos), yaw: p.yaw }, now);
+    p.heldUntil = p.nextSwingAt = turnedUntil(now);
+  }
+
   /** There may be nobody left to free. */
   private leftCage(now: number): void {
     if (!inCage(this).length) for (const x of openers(this)) this.stopOpening(x, now);
@@ -1654,7 +1713,7 @@ export class RoomEngine {
 
   /** A swing start (spec seeker-tagging): wind-up now, resolved by the server one wind-up later. */
   startSwing(p: Player, yaw: number, now: number): void {
-    if (this.state.phase !== "seeking" || p.role !== "seeker" || p.swing || now < p.nextSwingAt) return;
+    if (this.state.phase !== "seeking" || p.role !== "seeker" || p.swing || now < p.nextSwingAt || isHeld(p, now)) return;
     p.yaw = yaw;
     p.swing = { at: now + NET.windUpMs };
     p.nextSwingAt = now + NET.missCooldownMs;
@@ -1668,6 +1727,7 @@ export class RoomEngine {
     const caught = this.hidersInPlay().filter((h) => !isSafe(h, at) && this.reaches(p, h));
     if (!caught.length) return;
     p.nextSwingAt = at + NET.swingMs;
+    const infection = this.state.infection;
     const t = at - (this.state.seekingStartedAt ?? at);
     let cheese = false;
     const pos = caught[0]!.pos;
@@ -1675,12 +1735,17 @@ export class RoomEngine {
       if (this.carriedBy(h)) this.drop(h, at);
       if (h.droppedAt !== null && at - h.droppedAt < CHEESE.dropGraceMs) {
         this.state.recoveries++;
+        p.recovered = (p.recovered ?? 0) + 1;
         cheese = true;
       }
       h.take = null;
       h.opening = null;
       h.caughtAt = t;
-      if (goesInCage(this, h)) {
+      p.catches = (p.catches ?? 0) + 1;
+      if (infection) {
+        infection.turned.push({ id: h.id, by: p.id, at });
+        this.asCat(h, at);
+      } else if (goesInCage(this, h)) {
         // Its charges wait for it.
         h.mask = null;
         putIn(this, h, at);
@@ -1692,11 +1757,13 @@ export class RoomEngine {
     const ids = caught.map((h) => h.id);
     // Only to those who may see hiders; restricted spectators do not learn of it.
     const seeing = this.players.filter((x) => !x.bot && x.conn && x.role !== "spectator" && x.role !== "none").map((x) => x.conn!);
-    if (seeing.length) this.out.push({ to: seeing, msg: { t: "catch", ids, by: p.id, left, pos, ...(cheese ? { cheese: true as const } : {}), ...(caged.length ? { caged } : {}) } });
+    if (seeing.length) this.out.push({ to: seeing, msg: { t: "catch", ids, by: p.id, left, pos, ...(cheese ? { cheese: true as const } : {}), ...(caged.length ? { caged } : {}), ...(infection ? { turned: true as const } : {}) } });
     this.sendRoom(at);
     // Also when a friend was caught at the door: it has stopped creaking.
     this.sendCage(caged.length ? { kind: "in", at } : undefined);
-    for (const h of caught) if (h.role === "caged") this.toPlayer(h, { t: "correct", pos: h.pos, yaw: h.yaw });
+    for (const h of caught) if (h.role === "caged" || infection) this.toPlayer(h, { t: "correct", pos: h.pos, yaw: h.yaw });
+    // From now on they know as much of the cheese as a cat may.
+    if (infection) this.sendCheese(caught);
     this.checkEnd(at);
   }
 
@@ -1733,14 +1800,18 @@ export class RoomEngine {
     return this.players.filter((p) => !p.left && !p.reservedFor && (p.bot || (p.conn !== null && p.graceUntil === null)));
   }
 
+  /** How many would play a round that starts now, with so many bots chosen. */
+  expected(now: number, bots: number = this.state.settings.bots): number {
+    // The bots as the start will top them up: an empty room loses them but keeps their number.
+    const seats = ROOM.maxPlayers - this.humans().length - (this.ticketLive(now) ? 1 : 0);
+    return this.connectedHumans().length + (this.botsEnabled ? Math.max(0, Math.min(bots, seats, BOTS.maxBots)) : 0);
+  }
+
   /** The map of the next round, by who would play it now. */
   private chooseMap(now: number): void {
     const s = this.state;
     if (this.inRound()) return;
-    // The bots as the start will top them up: an empty room loses them but keeps their number.
-    const seats = ROOM.maxPlayers - this.humans().length - (this.ticketLive(now) ? 1 : 0);
-    const bots = this.botsEnabled ? Math.max(0, Math.min(s.settings.bots, seats)) : 0;
-    s.nextMap = this.maps.next(Math.max(ROOM.minPlayersToStart, this.connectedHumans().length + bots), s.round + 1, hash(s.code));
+    s.nextMap = this.maps.next(Math.max(ROOM.minPlayersToStart, this.expected(now)), s.round + 1, hash(s.code));
     s.nextLight = this.maps.byId(s.nextMap)?.cords.length ? this.light(s.round + 1) : "day";
   }
 
@@ -1793,10 +1864,12 @@ export class RoomEngine {
     s.starting = false;
     s.shopping = null;
     s.map = s.nextMap!;
-    this.map = this.maps.byId(s.map)!;
+    s.infection = this.infects(participants.length) ? newInfection() : null;
+    this.map = mapWithCage(this.maps.byId(s.map)!, this.cage);
     s.light = s.nextLight ?? "day";
     s.lamps = s.light === "evening" ? newLamps(this.map) : null;
-    s.pranks = this.pranks ? newPranks() : null;
+    // Nobody is a ghost in Infection.
+    s.pranks = this.pranks && !s.infection ? newPranks() : null;
     s.echo = this.echo ? newEcho() : null;
     s.round++;
     s.phase = "hiding";
@@ -1838,7 +1911,8 @@ export class RoomEngine {
       dropMask(p);
       dropCheese(p);
       dropCage(p);
-      const back = settle(p);
+      dropTurn(p);
+      const back = settle(p, this.netGun);
       if (back) refunds.set(p, back);
       if (p.role === "hider") p.charges = maxCharges(p);
     }
@@ -1854,6 +1928,7 @@ export class RoomEngine {
     for (const p of this.players) if (p.role === "hider") this.sendMask(p);
     this.sendLights();
     for (const [p, coins] of refunds) this.toPlayer(p, { t: "notice", code: "refund", params: { coins } });
+    if (this.infectionOn && s.settings.mode === "infection" && !s.infection) this.notice("infectionFew", { n: INFECTION.minPlayers });
     return true;
   }
 
@@ -1876,10 +1951,24 @@ export class RoomEngine {
 
   private checkEnd(now: number): void {
     if (!this.inRound()) return;
-    if (this.hidersInPlay().length > 0) return;
+    const { infection } = this.state;
+    const free = this.hidersInPlay();
+    if (infection && free.length === 1) this.startHunt(infection, free[0]!, now);
+    if (free.length > 0) return;
+    if (infection?.turned.length || infection?.last) return this.endRound("last", now);
     // Also one that was freed and has left since.
     const anyCaught = this.players.some((p) => p.wasCaged || (p.caughtAt !== null && !p.forfeited));
     this.endRound(anyCaught ? "seeker" : "empty", now);
+  }
+
+  /** One mouse is left: it has won, and is hunted for a while. Before the cat seeks nobody is. */
+  private startHunt(infection: Infection, p: Player, now: number): void {
+    const s = this.state;
+    if (s.phase !== "seeking" || infection.last) return;
+    infection.last = { id: p.id, at: now };
+    s.deadline = Math.min(s.deadline!, now + INFECTION.huntMs);
+    this.dirty = true;
+    this.sendRoom(now);
   }
 
   /** Ends the round and scores it (spec round-lifecycle, scoring). */
@@ -1891,13 +1980,17 @@ export class RoomEngine {
     const atEnd = this.players.filter((h) => h.caughtAt !== null && !h.forfeited).length;
     // Each mouse counts once for the cat, also one that a friend has freed since.
     const catches = this.players.filter((h) => h.wasCaged || (h.caughtAt !== null && !h.forfeited)).length;
+    const infection = s.infection;
+    const won = new Set(infection && (outcome === "last" || outcome === "hiders") ? winners(this) : []);
     // After a restart that ended the round there is no record.
     this.story = this.record?.finish(s.round) ?? null;
     this.record = null;
     for (const p of this.players) {
       if (p.role !== "hider" && p.role !== "caged" && p.role !== "ghost" && p.role !== "seeker") continue;
+      const mouse = p.role !== "seeker" || !!p.turnedAt;
       let pts = 0;
-      if (outcome === "seeker" || outcome === "hiders" || outcome === "cheese") {
+      if (infection) pts = infectionPoints(this, p, outcome, won.has(p.id), elapsed);
+      else if (outcome === "seeker" || outcome === "hiders" || outcome === "cheese") {
         if (p.role === "seeker") pts = catches * SCORE.perCatch + s.recoveries * SCORE.recovery + (atEnd > 0 && atEnd === s.hidersAtStart ? SCORE.allCaughtBonus : 0);
         else if (p.forfeited) pts = 0;
         else if (p.caughtAt !== null) pts = survivalPoints(p.caughtAt, seekingMs, false);
@@ -1907,7 +2000,7 @@ export class RoomEngine {
         pts = p.caughtAt !== null ? survivalPoints(p.caughtAt, seekingMs, false) : survivalPoints(elapsed, seekingMs, false);
       }
       // Points for cheese and rescues go with whatever a mouse gets for the round.
-      const counts = p.role !== "seeker" && !p.forfeited && outcome !== "empty" && outcome !== "cold";
+      const counts = mouse && !p.forfeited && outcome !== "empty" && outcome !== "cold";
       if (counts) pts += p.cheesePts + rescuePoints(p);
       p.score += pts;
       if (this.economy) {
@@ -1924,9 +2017,10 @@ export class RoomEngine {
         total: p.score,
         caughtAt: p.caughtAt,
         forfeited: p.forfeited,
-        role: p.role === "seeker" ? "seeker" : "hider",
+        role: mouse ? "hider" : "seeker",
         cheese: p.delivered,
         ...(p.rescues ? { rescues: p.rescues } : {}),
+        ...(infection ? this.turnOf(p, infection, won) : {}),
       });
     }
     if (this.economy) fixLeaders(this);
@@ -1938,6 +2032,7 @@ export class RoomEngine {
     s.lamps = null;
     s.pranks = null;
     s.echo = null;
+    s.infection = null;
     for (const p of this.players) {
       p.swing = null;
       p.items = [];
@@ -1945,16 +2040,23 @@ export class RoomEngine {
       dropMask(p);
       dropCheese(p);
       dropCage(p);
+      dropTurn(p);
       if (p.role !== "spectator" && p.role !== "none") p.role = "none";
     }
     // Reserved bots are scored, then leave; departed humans go.
     for (const p of this.players.filter((x) => x.left || x.reservedFor)) this.removePlayer(p);
     const withBots = this.bots().length > 0 && this.connectedHumans().length > 0;
     s.deadline = withBots ? now + ROUND.resultsWithBotsMs : null;
-    s.results = { round: s.round, outcome, lines, autoNextAt: s.deadline };
+    s.results = { round: s.round, outcome, ...(infection ? { mode: "infection" as const } : {}), lines, autoNextAt: s.deadline };
     this.dirty = true;
     this.sendRoom(now);
     if (this.story) this.out.push({ to: "all", msg: { t: "hiding", story: this.story } });
+  }
+
+  /** What the results tell of a player in Infection. */
+  private turnOf(p: Player, { turned }: Infection, won: ReadonlySet<string>): Pick<ResultLine, "turned" | "catches" | "won"> {
+    const i = turned.findIndex((t) => t.id === p.id);
+    return { ...(i < 0 ? {} : { turned: { by: turned[i]!.by, n: i + 1 } }), catches: p.catches ?? 0, ...(won.has(p.id) ? { won: true as const } : {}) };
   }
 
   // ---- Shop (spec room-economy) ------------------------------------------------------------------
@@ -2058,7 +2160,7 @@ export class RoomEngine {
     const s = this.state;
     if (!this.hiding || s.phase !== "seeking") return;
     this.record ??= new HidingRecord(now, this.resumed);
-    this.record.sample(this.map, this.hidersInPlay(), this.seeker(), now);
+    this.record.sample(this.map, this.hidersInPlay(), this.cats(), now);
   }
 
   private applyDue(now: number): void {
@@ -2153,8 +2255,10 @@ export class RoomEngine {
       this.dirty = true;
       this.sendRoom(at);
       this.sendCheese();
+      // Mice may have left while they were hiding.
+      if (s.infection) this.checkEnd(at);
     } else if (s.phase === "seeking") {
-      this.endRound("hiders", at);
+      this.endRound(s.infection?.last ? "last" : "hiders", at);
     } else if (s.starting) {
       // Whoever is still loading joins in with what they have.
       if (!this.startRound(at)) this.toLobby(at);
@@ -2180,7 +2284,9 @@ export class RoomEngine {
         for (const x of this.players) if (x.role === "hider" || x.role === "seeker" || x.role === "caged" || x.role === "ghost") x.role = "none";
         this.endRound("empty", at);
       } else if (p.role === "seeker") {
-        this.endRound("aborted", at);
+        // In Infection the others hunt on without it.
+        if (this.cats().length) this.notice("left", { name: p.name });
+        else this.endRound("aborted", at);
       } else if (p.role === "hider") {
         p.forfeited = true;
         dropMask(p);
@@ -2237,7 +2343,7 @@ export class RoomEngine {
     s.cheese ??= [];
     s.recoveries ??= 0;
     // Switched off since: nothing of them goes on.
-    if (!e.pranks) s.pranks = null;
+    if (!e.pranks || s.infection) s.pranks = null;
     else if (e.inRound()) s.pranks ??= newPranks();
     if (!e.echo) s.echo = null;
     else if (e.inRound()) s.echo ??= newEcho();
@@ -2277,10 +2383,10 @@ export class RoomEngine {
     if (s.phase === "results") s.endedAt ??= (s.deadline ?? now) - ROUND.resultsWithBotsMs;
     if (!e.economy) withoutShop(e);
     else if (e.inRound()) s.items ??= newItems();
-    if (!e.netGun) withoutGun(e);
+    if (!e.gunOn) withoutGun(e);
     // A round whose positions are missing or stale ends cold before any deadline can score it.
-    // So does one on a map this version of the game no longer has.
-    const cold = e.inRound() && ((lastMap !== undefined && lastMap !== s.map) || !(typeof s.checkpointAt === "number" && now - s.checkpointAt <= ROUND.checkpointMaxAgeMs));
+    // So does one on a map this version of the game no longer has, or in a mode that is switched off now.
+    const cold = e.inRound() && ((!!s.infection && !e.infectionOn) || (lastMap !== undefined && lastMap !== s.map) || !(typeof s.checkpointAt === "number" && now - s.checkpointAt <= ROUND.checkpointMaxAgeMs));
     if (cold) e.endRound("cold", now);
     else if (e.inRound()) for (const p of s.players) e.makeFit(p, now);
     // A carrier who did not come through the restart drops the piece where it was last seen.

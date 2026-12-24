@@ -26,7 +26,8 @@ interface Track {
   /** How long it has been in its place this time, ms. */
   still: number;
   kept: Stay[];
-  pass: Pass | null;
+  /** By cat: in Infection there are several. */
+  passes: Map<string, Pass>;
   near: HidingMouse["near"];
 }
 
@@ -53,7 +54,7 @@ export class HidingRecord {
   }
 
   /** Looks at everybody in play; most calls come too early and do nothing. */
-  sample(map: MapDef, mice: readonly Player[], cat: Player | undefined, now: number): void {
+  sample(map: MapDef, mice: readonly Player[], cats: readonly Player[], now: number): void {
     const dt = now - this.at;
     if (dt < HIDING.sampleMs && this.tracks.size) return;
     this.at = now;
@@ -61,7 +62,7 @@ export class HidingRecord {
     for (const [id, t] of this.tracks) if (t.now && !mice.some((m) => m.id === id)) this.leave(t);
     for (const m of mice) {
       let t = this.tracks.get(m.id);
-      if (!t) this.tracks.set(m.id, (t = { now: null, still: 0, kept: [], pass: null, near: undefined }));
+      if (!t) this.tracks.set(m.id, (t = { now: null, still: 0, kept: [], passes: new Map(), near: undefined }));
       if (t.now && between(t.now.pos, m.pos) > HIDING.placeRadius) this.leave(t);
       // Back in a place it had before: the time there goes on.
       if (!t.now) t.now = t.kept.find((s) => between(s.pos, m.pos) <= HIDING.placeRadius) ?? { pos: [...m.pos], ms: 0, as: new Map() };
@@ -69,13 +70,14 @@ export class HidingRecord {
       t.now.ms += dt;
       t.still += dt;
       if (kind) t.now.as.set(kind, (t.now.as.get(kind) ?? 0) + dt);
-      if (cat) this.passing(t, map, m, cat, now, kind);
+      for (const cat of cats) this.passing(t, map, m, cat, now, kind);
     }
   }
 
   private leave(t: Track): void {
     this.keep(t);
-    t.now = t.pass = null;
+    t.now = null;
+    t.passes.clear();
     t.still = 0;
   }
 
@@ -88,20 +90,23 @@ export class HidingRecord {
 
   private passing(t: Track, map: MapDef, mouse: Player, cat: Player, now: number, as: PropKind | undefined): void {
     const d = toCat(mouse.pos, cat.pos);
-    if (t.pass && d > HIDING.passTo) this.passed(t);
-    if (t.still < HIDING.passAfterMs || d > (t.pass ? HIDING.passTo : HIDING.passFrom)) return;
+    let pass = t.passes.get(cat.id);
+    if (pass && d > HIDING.passTo) {
+      this.passed(t, pass);
+      t.passes.delete(cat.id);
+      pass = undefined;
+    }
+    if (t.still < HIDING.passAfterMs || d > (pass ? HIDING.passTo : HIDING.passFrom)) return;
     const room = roomAt(map, mouse.pos);
     if (!room || roomAt(map, cat.pos) !== room) return;
-    t.pass ??= { d: Infinity, swung: false };
-    if (cat.swing || cat.nextSwingAt > now) t.pass.swung = true;
-    if (d < t.pass.d) Object.assign(t.pass, { d, as });
+    if (!pass) t.passes.set(cat.id, (pass = { d: Infinity, swung: false }));
+    if (cat.swing || cat.nextSwingAt > now) pass.swung = true;
+    if (d < pass.d) Object.assign(pass, { d, as });
   }
 
   /** The cat is gone again. If it swung its net, it had noticed something. */
-  private passed(t: Track): void {
-    const p = t.pass;
-    t.pass = null;
-    if (p && !p.swung && p.d < (t.near?.d ?? Infinity)) t.near = { d: cm(p.d), ...(p.as ? { as: p.as } : {}) };
+  private passed(t: Track, p: Pass): void {
+    if (!p.swung && p.d < (t.near?.d ?? Infinity)) t.near = { d: cm(p.d), ...(p.as ? { as: p.as } : {}) };
   }
 
   /** The round is over: what everybody may know now. A cat that is still near a mouse has not passed it. */
