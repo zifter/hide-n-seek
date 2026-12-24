@@ -14,6 +14,8 @@ export interface Observation {
   yaw: number;
   /** A number this bot gave the thing while it stayed in view; a new one after it was lost. */
   track: number;
+  /** Which cat it is: each wears the colour of its player on the scarf. */
+  who?: string;
   /** A mouse with cheese over its head. */
   cheese?: boolean;
   /** Just out of the cage: it blinks, and the net would not get it. */

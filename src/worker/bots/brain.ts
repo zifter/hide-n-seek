@@ -365,7 +365,7 @@ export class SeekerBrain implements Brain {
     const next = this.act(p, body, work);
     // A look around and a swing are why it stands: what comes after them is a new try.
     if (p.phase !== "seeking" || this.look || this.swung) this.tries = [];
-    this.pack?.all.tell(this.pack.id, body.pos, this.chase?.plannedFor ?? this.goal?.pos ?? (this.path && this.focus?.pos) ?? body.pos);
+    this.pack?.all.tell(this.pack.id, body.pos, this.chase?.plannedFor ?? (this.lamp && standAt(this.lamp.cord, "cat")) ?? this.goal?.pos ?? (this.path && this.focus?.pos) ?? body.pos);
     return next;
   }
 
@@ -556,6 +556,12 @@ export class SeekerBrain implements Brain {
       const cord = this.map.cords.find((c) => c.room === d.room);
       const start = cord && reachableWaypoint(this.map, body.pos, "cat", this.avoid);
       if (!cord || !start) continue;
+      // One cat is enough for a cord.
+      if (this.pack?.all.others(this.pack.id).some((o) => apart(o.to, standAt(cord, "cat")) < BOT_PACK.same)) {
+        known.from = Infinity;
+        known.inside ||= inside;
+        continue;
+      }
       if (!work.search()) return { ...STILL, yaw };
       known.from = Infinity;
       known.inside ||= inside;
@@ -772,7 +778,11 @@ export class SeekerBrain implements Brain {
     const yaw = p.self.yaw;
     if (this.chase && now - this.chase.seenAt > 1500) this.chase = null;
     // Lost sight: run to where it was last seen, look around there and go on searching nearby.
-    if (this.lastSeen && this.isTaken(this.lastSeen.pos, body.pos)) this.lastSeen = this.focus = null;
+    if (this.lastSeen && this.isTaken(this.lastSeen.pos, body.pos)) {
+      this.lastSeen = this.focus = null;
+      // Nor on the way it had taken there.
+      if (!this.goal) this.path = null;
+    }
     if (this.lastSeen) {
       if (!work.search()) return { ...STILL, yaw };
       const seen = this.lastSeen.pos;
@@ -879,7 +889,10 @@ export class SeekerBrain implements Brain {
     return !!this.pack?.all.others(this.pack.id).some((o) => apart(o.to, pos) < BOT_PACK.same && apart(o.at, pos) < apart(from, pos));
   }
 
-  /** Of these spots the ones away from where the other cats are and go to, and that none has looked at lately; as far as there are such. */
+  /**
+   * Of these spots the ones away from where the other cats are and go to, and that none has looked at lately; as far as there are such.
+   * In a small house with many cats there may be none: then one of its own that no other has just looked at, never the one it comes from.
+   */
   private share(spots: HidingSpot[], now: number): HidingSpot[] {
     const { pack } = this;
     if (!pack) return spots;
@@ -887,7 +900,7 @@ export class SeekerBrain implements Brain {
     const alone = (s: HidingSpot) => busy.every((b) => apart(b, s.pos) >= BOT_PACK.apart);
     const fresh = this.map.hidingSpots.filter((s) => !this.checked.includes(s.id) && !pack.all.lately(pack.id, s.id, now));
     // Its own order comes first, then any spot in a part of the house where nobody is.
-    for (const some of [spots.filter((s) => fresh.includes(s) && alone(s)), fresh.filter(alone), spots.filter(alone), this.map.hidingSpots.filter(alone)]) if (some.length) return some;
+    for (const some of [spots.filter((s) => fresh.includes(s) && alone(s)), fresh.filter(alone), spots.filter(alone), spots.filter((s) => fresh.includes(s))]) if (some.length) return some;
     return spots;
   }
 
@@ -996,7 +1009,7 @@ export class MouseBrain implements Brain {
   /** Where it last saw or heard the cat. */
   private catAt: { pos: Vec3; at: number } | null = null;
   /** The same for each cat, where there are several, by its track. */
-  private catsAt = new Map<number, { pos: Vec3; at: number }>();
+  private catsAt = new Map<string, { pos: Vec3; at: number }>();
 
   constructor(
     private readonly map: MapDef,
@@ -1313,16 +1326,9 @@ export class MouseBrain implements Brain {
     return (at, from) => (cats.some((c) => flat(at, c.pos) < 3) ? 8 : 0) + (around?.(at, from) ?? 0);
   }
 
-  /** Remembers where it saw each cat. One that comes into view again is one it knew, if that one can have got there. */
+  /** Remembers where it saw each cat. It tells them apart by the scarf, as everybody does. */
   private watchCats(cats: readonly Observation[], now: number): void {
-    for (const c of cats) {
-      if (!this.catsAt.has(c.track)) {
-        const was = [...this.catsAt].filter(([t, k]) => !cats.some((o) => o.track === t) && flat(k.pos, c.pos) <= 1 + ((now - k.at) / 1000) * MOVE.catSpeed);
-        was.sort((a, b) => flat(a[1].pos, c.pos) - flat(b[1].pos, c.pos));
-        if (was[0]) this.catsAt.delete(was[0][0]);
-      }
-      this.catsAt.set(c.track, { pos: c.pos, at: now });
-    }
+    for (const c of cats) this.catsAt.set(c.who ?? `${c.track}`, { pos: c.pos, at: now });
     for (const [t, k] of this.catsAt) if (now - k.at > CAT_MEMORY_MS) this.catsAt.delete(t);
   }
 

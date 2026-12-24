@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { BODY, BOT_PACK, MOVE } from "../../src/shared/constants";
 import type { Vec3 } from "../../src/shared/geom";
+import { standAt } from "../../src/shared/lights";
 import { houseNamed } from "../../src/shared/maps/house";
 import { step, type Body } from "../../src/shared/physics";
 import { apart, MouseBrain, rng, SeekerBrain, type Pack, type SpotClaims } from "../../src/worker/bots/brain";
@@ -76,6 +77,66 @@ describe("several bot cats", () => {
     expect(after([mice[0]!])).toBe(1);
   });
 
+  it("in a small house full of cats, one never looks at the spot again that it comes from", () => {
+    const p = pack();
+    // The others stand all over the house, so that only one spot is away from them all.
+    const ring = (s: { pos: Vec3 }) => MAP.waypoints.filter((w) => apart(w.pos, s.pos) >= BOT_PACK.apart);
+    const free = (s: { pos: Vec3 }) => MAP.hidingSpots.filter((x) => ring(s).every((w) => apart(w.pos, x.pos) >= BOT_PACK.apart));
+    const only = MAP.hidingSpots.find((s) => free(s).length === 1)!;
+    ring(only).forEach((w, i) => p.goes.set(`o${i}`, { at: w.pos, to: w.pos }));
+    const brain = new SeekerBrain(MAP, rng(3), { id: "me", all: p });
+    let body = at(MAP.catSpawn.pos);
+    let yaw = MAP.catSpawn.yaw;
+    const picked: string[] = [];
+    let goal: unknown = null;
+    for (let now = 0; now < 60_000; now += 50) {
+      const i = brain.think(percept(now, body, yaw, []), body);
+      yaw = i.yaw;
+      for (let k = 0; k < 3; k++) body = step(body, { vx: i.vx, vz: i.vz, jump: k === 0 && i.jump }, MOVE.dt, MAP, BODY.cat);
+      const next = (brain as unknown as { goal: { id: string } | null }).goal;
+      if (next && next !== goal) picked.push(next.id);
+      goal = next;
+    }
+    expect(picked).toContain(only.id);
+    expect(picked.length).toBeGreaterThan(8);
+    expect(picked.filter((id, i) => id === picked[i - 1])).toEqual([]);
+  });
+
+  it("one goes to a cord, not all", () => {
+    const cord = BIG.cords[0]!;
+    const goes = (other: Vec3 | null) => {
+      const p = pack();
+      if (other) p.tell("a", other, standAt(cord, "cat"));
+      const body = at(BIG.waypoints.find((w) => w.id === cord.near)!.pos);
+      const brain = new SeekerBrain(BIG, rng(1), { id: "b", all: p });
+      const lights = { dark: [{ room: cord.room, since: 0, until: 60_000 }], fuse: "ready" } as unknown as Percept["lights"];
+      for (let now = 0; now < 3000; now += 50) {
+        brain.think(percept(now, body, 0, [], { lights }), body);
+        if ((brain as unknown as { lamp: unknown }).lamp) return p.goes.get("b")!.to;
+      }
+      return null;
+    };
+    // It tells the others where it goes, too.
+    expect(goes(null)).toEqual(standAt(cord, "cat"));
+    expect(goes([0, 0, 0])).toBeNull();
+  });
+
+  it("gives up the way to a lost mouse with the mouse, when another cat is nearer", () => {
+    const p = pack();
+    const body = at(BIG.catSpawn.pos);
+    const brain = new SeekerBrain(BIG, rng(1), { id: "b", all: p });
+    const inside = brain as unknown as { lastSeen: unknown; path: unknown; goal: unknown };
+    const lost = BIG.waypoints.reduce((a, w) => (apart(w.pos, body.pos) > apart(a.pos, body.pos) ? w : a)).pos;
+    brain.think(percept(0, body, 0, []), body);
+    const way = (inside.path = { stuck: false, done: false, next: () => ({ vx: 0, vz: 0, jump: false }), nextId: () => null });
+    inside.goal = null;
+    inside.lastSeen = { pos: lost, at: 0 };
+    p.tell("a", lost, lost);
+    brain.think(percept(50, body, 0, []), body);
+    expect(inside.lastSeen).toBeNull();
+    expect(inside.path).not.toBe(way);
+  });
+
   it("a bot that has just turned does not go to a hole for cheese that was delivered long ago", () => {
     const brain = new SeekerBrain(MAP, rng(1));
     brain.begin(2, false);
@@ -147,7 +208,40 @@ describe("a bot mouse among several cats", () => {
   });
 });
 
+describe("a bot mouse that knows several cats", () => {
+  it("does not take one for the other: they wear different scarves", () => {
+    const spot = MAP.hidingSpots[0]!;
+    const brain = new MouseBrain(MAP, spot, "m", { claim: () => undefined, takenBy: () => null, run: () => true, home: () => undefined, light: () => true, rescue: { run: () => true, home: () => undefined }, leave: () => undefined }, rng(3));
+    const body = at(spot.pos);
+    const cat = (who: string, track: number, x: number): Observation => ({ kind: "cat", who, pos: [spot.pos[0] + x, spot.pos[1], spot.pos[2]], yaw: Math.PI / 2, track });
+    const known = () => [...(brain as unknown as { catsAt: Map<string, unknown> }).catsAt.keys()];
+    brain.think(percept(0, body, 0, [cat("a", 1, 6)]), body);
+    // The first is out of sight; the second could be it, by the distance.
+    brain.think(percept(3000, body, 0, [cat("b", 2, 8)]), body);
+    expect(known()).toEqual(["a", "b"]);
+    // The first comes back: still two.
+    brain.think(percept(3500, body, 0, [cat("a", 3, 5), cat("b", 2, 8)]), body);
+    expect(known()).toHaveLength(2);
+  });
+});
+
 describe("whole rounds", () => {
+  it("after a restart of the server a bot cat does not take old deliveries for a new one", () => {
+    let n = 0;
+    const e = new RoomEngine(RoomEngine.create("REST", "ticket", T0, MAP, { role: "mouse", bots: 5, difficulty: "normal", mode: "infection" }).state, MAP, { botsEnabled: true, random: () => `tok${++n}`, light: () => "day", infection: true });
+    join(e, "c0", "Me", 0, T0, { ticket: "ticket" });
+    let d = new BotDriver();
+    let now = T0;
+    for (; e.state.phase !== "seeking"; now += 50) e.advance(now), d.tick(e, now);
+    for (const c of e.state.cheese.slice(0, 2)) c.state = "delivered";
+    // The driver lives in memory only.
+    d = new BotDriver();
+    e.advance(now);
+    d.tick(e, now);
+    const brain = (d as unknown as { bots: Map<string, { brain: { delivered: number; lastSeen: unknown; focus: unknown } }> }).bots.get(e.seeker()!.id)!.brain;
+    expect([brain.delivered, brain.lastSeen, brain.focus]).toEqual([2, null, null]);
+  });
+
   it("a cat finds only the crumbs that fell in its own view", () => {
     let n = 0;
     const e = new RoomEngine(RoomEngine.create("CRUM", "ticket", T0, MAP, { role: "mouse", bots: 5, difficulty: "normal", mode: "infection" }).state, MAP, { botsEnabled: true, random: () => `tok${++n}`, light: () => "day", infection: true });
