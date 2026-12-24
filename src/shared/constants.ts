@@ -155,8 +155,10 @@ export const NET_GUN = {
   /** The net flies straight, this far at most, m, at this speed, m/s: from the middle of a room a mouse can still step aside. */
   range: 8,
   speed: 10,
-  /** It catches a mouse whose body comes this near its middle, m. */
+  /** Its radius when it is open, m, as it is drawn, how small it leaves the gun, and how long it takes to open, ms. */
   radius: 0.35,
+  packed: 0.3,
+  openMs: 160,
   /** The mouse cannot move for this long, ms. */
   holdMs: 3000,
   /** Between two shots, ms. */
@@ -227,18 +229,19 @@ export const INFECTION = {
 
 /** The net (spec seeker-tagging). */
 export const NET = {
-  reach: 1.8,
-  halfAngleDeg: 45,
-  heightMin: -0.2,
-  heightMax: 1.0,
+  /** The hoop comes down on the line of sight of the cat, from its eye this far at most, m. */
+  reach: 1.6,
+  /** Its radius, m, as it is drawn: a mouse that far beside the middle of the view is still caught. */
+  hoop: 0.17,
+  /** The eye of the cat above its feet, m. */
+  eye: 0.88,
   windUpMs: 150,
   swingMs: 250,
   missCooldownMs: 1_000,
-  /** Latency tolerance on the server. */
-  reachTolerance: 0.3,
-  angleToleranceDeg: 10,
-  /** Net origin height as a fraction of the cat's height (chest). */
-  chestFraction: 0.7,
+  /** A swing is judged by the mice the cat had on its screen, but by none older than this, ms: enough for a delay of about 130 ms there and back. */
+  rewindMs: 250,
+  /** The room waits this long for where the cat looked when the hoop came down, ms. */
+  aimWaitMs: 150,
 } as const;
 
 /** Switching off the light in an evening round (spec lights-out). */
@@ -347,7 +350,8 @@ export const BOTS = {
 export const MESSAGE_RATE_LIMIT = 30;
 
 /**
- * Bot difficulty (spec bot-players): reaction, sight, aim, memory and nerve. The cat's speeds are
+ * Bot difficulty (spec bot-players): reaction, sight, aim, memory and nerve. `aimErrorDeg` is how
+ * far off its hand net comes down at most, to the sides; half of it up and down. The cat's speeds are
  * fractions of the cat's own speed: it walks while it searches and runs when it chases, always a
  * little slower than a mouse, so that running away in the open works. `wobbleNotice` is the chance
  * that the cat makes something of one wobble it saw, `tailNotice` the chance per second while a tail
@@ -356,9 +360,9 @@ export const MESSAGE_RATE_LIMIT = 30;
  * seeing the cat before it dares to fetch cheese, `rescueCalmMs` the same for opening the cage.
  */
 export const BOT_LEVEL = {
-  easy: { reactionMs: 460, viewRange: 8, aimErrorDeg: 58, fleeDistance: 2.5, memory: 6, swingRange: 1.3, searchSpeed: 0.6, chaseSpeed: 0.8, lookMs: 1100, swingDelayMs: 450, missPauseMs: 1100, patienceMs: 7_000, wobbleNotice: 0.15, tailNotice: 0.05, maskChance: 0.4, maskNerve: 1.6, cheeseCalmMs: 25_000, rescueCalmMs: 26_000 },
-  normal: { reactionMs: 450, viewRange: 8, aimErrorDeg: 58, fleeDistance: 3.5, memory: 6, swingRange: 1.5, searchSpeed: 0.55, chaseSpeed: 0.8, lookMs: 1100, swingDelayMs: 450, missPauseMs: 1000, patienceMs: 5_500, wobbleNotice: 0.35, tailNotice: 0.15, maskChance: 0.7, maskNerve: 1.0, cheeseCalmMs: 15_000, rescueCalmMs: 12_000 },
-  hard: { reactionMs: 450, viewRange: 12, aimErrorDeg: 56, fleeDistance: 4.5, memory: 9, swingRange: 1.6, searchSpeed: 0.52, chaseSpeed: 0.84, lookMs: 800, swingDelayMs: 430, missPauseMs: 900, patienceMs: 6_500, wobbleNotice: 0.5, tailNotice: 0.28, maskChance: 0.9, maskNerve: 0.7, cheeseCalmMs: 13_000, rescueCalmMs: 8_000 },
+  easy: { reactionMs: 460, viewRange: 8, aimErrorDeg: 13, fleeDistance: 2.5, memory: 6, swingRange: 1.3, searchSpeed: 0.6, chaseSpeed: 0.8, lookMs: 1100, swingDelayMs: 280, missPauseMs: 1100, patienceMs: 7_000, wobbleNotice: 0.15, tailNotice: 0.05, maskChance: 0.4, maskNerve: 1.6, cheeseCalmMs: 25_000, rescueCalmMs: 26_000 },
+  normal: { reactionMs: 450, viewRange: 8, aimErrorDeg: 10, fleeDistance: 3.5, memory: 6, swingRange: 1.5, searchSpeed: 0.55, chaseSpeed: 0.8, lookMs: 1100, swingDelayMs: 270, missPauseMs: 1000, patienceMs: 5_500, wobbleNotice: 0.35, tailNotice: 0.15, maskChance: 0.7, maskNerve: 1.0, cheeseCalmMs: 15_000, rescueCalmMs: 12_000 },
+  hard: { reactionMs: 450, viewRange: 12, aimErrorDeg: 5, fleeDistance: 4.5, memory: 9, swingRange: 1.6, searchSpeed: 0.52, chaseSpeed: 0.84, lookMs: 800, swingDelayMs: 160, missPauseMs: 900, patienceMs: 6_500, wobbleNotice: 0.5, tailNotice: 0.28, maskChance: 0.9, maskNerve: 0.7, cheeseCalmMs: 13_000, rescueCalmMs: 8_000 },
 } as const;
 
 /**
@@ -374,7 +378,7 @@ export const BOT_LEVEL = {
  * at `full`, and mouse bots wait `calm` times as long before they go to open it: there are more of them to do it.
  */
 export const BOT_ROOM = {
-  cage: { from: 3, full: 9, reaction: 0.6, swingDelay: 0.6, aim: 0.6, look: 0.8, calm: { easy: 2.5, normal: 5.5, hard: 10 } },
+  cage: { from: 3, full: 9, reaction: 0.6, swingDelay: 0.35, aim: 0.5, look: 0.8, calm: { easy: 2.5, normal: 5.5, hard: 10 } },
   crowd: { from: 0.26, full: 0.45, reaction: 0.3 },
   far: { from: 55, full: 115, share: { easy: 0.45, normal: 1, hard: 1 }, reaction: 0.35, look: 0.75, swingDelay: 0.7, aim: 0.62, patience: 1.5, notice: 2, searchSpeed: 0.64, chaseSpeed: 0.88, cheeseCalm: 2.5, cheeseMost: 1.8 },
 } as const;
@@ -403,6 +407,10 @@ export const BOT_TUNING = {
   standOff: 1.15,
   /** It remembers a mouse that did drop out of its view at its feet for this long. */
   atFeetMs: 900,
+  /** For so long it takes the mouse to run on as it did, and turns after it; */
+  runsOnMs: 350,
+  /** when it has it in view again within this time it needs no second look to know it. */
+  lostMs: 500,
   /** A mouse within the net's distance but out of its way (a high shelf) is left after this long, */
   barredMs: 1500,
   /** and a mouse it gave up on is left alone for this long. */
@@ -504,9 +512,9 @@ export const BOT_ITEMS = {
 export const BOT_GUN = {
   near: 2.2,
   far: 7,
-  easy: { afterMs: 1500, errorDeg: 9, lead: 0, dodge: 0.15 },
-  normal: { afterMs: 900, errorDeg: 5, lead: 0.6, dodge: 0.4 },
-  hard: { afterMs: 500, errorDeg: 2.5, lead: 1, dodge: 0.7 },
+  easy: { afterMs: 1500, errorDeg: 4, lead: 0.3, dodge: 0.15 },
+  normal: { afterMs: 900, errorDeg: 3, lead: 0.8, dodge: 0.4 },
+  hard: { afterMs: 500, errorDeg: 1.5, lead: 1, dodge: 0.7 },
 } as const;
 
 /**

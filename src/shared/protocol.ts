@@ -165,10 +165,17 @@ export interface CheeseEvent {
 
 // ---- Client → server -------------------------------------------------------------------------
 
+/** Where the cat looks up or down when its hoop comes down (up is positive), and the server time it has on its screen. */
+export interface SwingAim {
+  pitch: number;
+  seen: number;
+}
+
 export type ClientMsg =
   | { t: "join"; v: number; name: string; color: number; token?: string; ticket?: string; /** The map this client has loaded already. */ ready?: string }
-  | { t: "move"; pos: Vec3; yaw: number; air: boolean; /** The angle of my disguise (PropState). */ turn?: number }
-  | { t: "swing"; yaw: number }
+  | { t: "move"; pos: Vec3; yaw: number; air: boolean; /** The angle of my disguise (PropState). */ turn?: number; /** The hoop of my swing comes down now. */ aim?: SwingAim }
+  /** With `pitch` a `move` with `aim` follows when the hoop comes down. */
+  | { t: "swing"; yaw: number; pitch?: number }
   /** Turn into the nearest object (on), or back into a mouse. */
   | { t: "mask"; on: boolean }
   /** This client has loaded the map. */
@@ -281,9 +288,9 @@ export function parseClientMsg(raw: string): ClientMsg | null {
       if (!num(o.v) || typeof o.name !== "string" || !num(o.color)) return null;
       return { t: "join", v: o.v, name: o.name.slice(0, 64), color: o.color, ...(typeof o.token === "string" ? { token: o.token.slice(0, 64) } : {}), ...(typeof o.ticket === "string" ? { ticket: o.ticket.slice(0, 64) } : {}), ...(typeof o.ready === "string" ? { ready: o.ready.slice(0, 64) } : {}) };
     case "move":
-      return vec(o.pos) && num(o.yaw) ? { t: "move", pos: o.pos, yaw: o.yaw, air: o.air === true, ...(num(o.turn) ? { turn: o.turn } : {}) } : null;
+      return vec(o.pos) && num(o.yaw) ? { t: "move", pos: o.pos, yaw: o.yaw, air: o.air === true, ...(num(o.turn) ? { turn: o.turn } : {}), ...swingAim(o.aim) } : null;
     case "swing":
-      return num(o.yaw) ? { t: "swing", yaw: o.yaw } : null;
+      return num(o.yaw) ? { t: "swing", yaw: o.yaw, ...(num(o.pitch) ? { pitch: o.pitch } : {}) } : null;
     case "mask":
       return typeof o.on === "boolean" ? { t: "mask", on: o.on } : null;
     case "ready":
@@ -329,6 +336,11 @@ export function parseClientMsg(raw: string): ClientMsg | null {
     default:
       return null;
   }
+}
+
+function swingAim(x: unknown): { aim?: SwingAim } {
+  const { pitch, seen } = (x ?? {}) as Partial<SwingAim>;
+  return Number.isFinite(pitch) && Number.isFinite(seen) ? { aim: { pitch: pitch!, seen: seen! } } : {};
 }
 
 /** Parses solo settings (1-9 bots), or null. */

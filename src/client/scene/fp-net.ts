@@ -1,12 +1,12 @@
 // The cat's net in first person (spec player-controls): drawn in its own rendering group with the
 // depth buffer cleared first, so a wall right in front never hides it, and swung by the same action
-// that starts a server swing. The hoop is down in front of the cat at the moment the server judges
-// the catch (NET.windUpMs), and stays there a little longer when it caught something.
+// that starts a server swing. The hoop is down in the middle of the view, as far away as it reaches there and as big as it
+// catches, at the moment the server judges the catch by (NET.windUpMs), and stays there a little longer when it caught something.
 import type { Camera } from "@babylonjs/core/Cameras/camera";
 import { Constants } from "@babylonjs/core/Engines/constants";
 import { RawTexture } from "@babylonjs/core/Materials/Textures/rawTexture";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
-import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { Matrix, Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { CreateCylinder } from "@babylonjs/core/Meshes/Builders/cylinderBuilder";
 import { CreateRibbon } from "@babylonjs/core/Meshes/Builders/ribbonBuilder";
 import { CreateTorus } from "@babylonjs/core/Meshes/Builders/torusBuilder";
@@ -22,6 +22,8 @@ export const VIEW_MODEL_GROUP = 1;
 
 export interface FirstPersonNet {
   swing(): void;
+  /** How far away the hoop comes down, m: before it is down. */
+  aim(distance: number): void;
   /** The last swing caught something: the net stays down and shakes. */
   hit(): void;
   update(dt: number): void;
@@ -35,9 +37,14 @@ export interface FirstPersonNet {
 
 /** Turns of the whole net at rest: held up at the right, the opening half turned to the view. */
 const REST = { x: 0.3, y: -0.5, z: -0.22 } as const;
-/** The same when it is down in front of the cat. */
-const DOWN = { x: 1.42, y: -0.22, z: 0.3 } as const;
-const HOOP = { radius: 0.17, height: 0.86 } as const;
+/** Where the paw is at rest and when the net is down, m in the frame of the camera. */
+const PAW = { rest: [0.34, -0.74, 0.72], down: [0.28, -0.52, 0.55] } as const;
+/** The net at rest is drawn this much smaller: it is there all the time. */
+const SMALL = 0.8;
+const HOOP = { radius: NET.hoop, height: 0.86 } as const;
+/** The paw stays this far behind the hoop, m, and nearer than the second the hoop does not come. */
+const BEHIND = 0.5;
+const NEAREST = 0.5;
 
 const WIND = NET.windUpMs / 1000;
 const LIFT = WIND * 0.55;
@@ -76,7 +83,7 @@ function cord(scene: Scene): RawTexture {
 }
 
 /** A butterfly net: a wooden handle, a brass hoop and a deep bag of cord that hangs down behind it. */
-function build(scene: Scene): TransformNode {
+function build(scene: Scene): { net: TransformNode; head: TransformNode; handle: Mesh } {
   const net = new TransformNode("fp-net-grip", scene);
   const wood = matte(scene, "fp-net-wood", new Color3(0.27, 0.12, 0.04), 0.6);
   const brass = matte(scene, "fp-net-brass", new Color3(0.62, 0.36, 0.09), 0.35);
@@ -96,6 +103,9 @@ function build(scene: Scene): TransformNode {
   hoop.material = brass;
   hoop.position.y = HOOP.height;
   hoop.rotation.x = Math.PI / 2;
+  // What sits at the end of the handle: the paw reaches out as far as the hoop has to go.
+  const head = new TransformNode("fp-net-head", scene);
+  head.parent = net;
   const rings: Vector3[][] = [];
   const depth = 0.34;
   for (let i = 0; i <= 8; i++) {
@@ -116,29 +126,51 @@ function build(scene: Scene): TransformNode {
   for (let i = 0; i <= 8; i++) for (let j = 0; j <= 24; j++) uv.push((j / 24) * 16, (i / 8) * 7);
   bag.setVerticesData("uv", uv);
   for (const m of [handle, collar, hoop, bag]) {
-    m.parent = net;
+    m.parent = m === handle ? net : head;
     m.renderingGroupId = VIEW_MODEL_GROUP;
     // In the shade behind a wall the net gets no sun either.
     m.receiveShadows = true;
   }
-  return net;
+  return { net, head, handle };
 }
 
 export function createFirstPersonNet(scene: Scene, camera: Camera): FirstPersonNet {
   scene.setRenderingAutoClearDepthStencil(VIEW_MODEL_GROUP, true, true, false);
   const net = new TransformNode("fp-net", scene);
   net.parent = camera;
-  const grip = build(scene);
+  const { net: grip, head, handle } = build(scene);
   grip.parent = net;
-  net.scaling.setAll(0.8);
+  net.rotationQuaternion = Quaternion.Identity();
+  const rest = Quaternion.RotationYawPitchRoll(REST.y, REST.x, REST.z);
+  const down = Quaternion.Identity();
+  const paw = Vector3.FromArray(PAW.down);
+  /** How much longer the handle is when the hoop is down, m. */
+  let longer = 0;
   let t = -1;
   let hold = HOLD;
   let lantern: Mesh | null = null;
+  const aim = (distance: number) => {
+    const far = Math.max(NEAREST, distance);
+    paw.z = Math.min(PAW.down[2], far - BEHIND);
+    const way = new Vector3(0, 0, far).subtract(paw);
+    longer = way.length() - HOOP.height;
+    const y = way.normalize();
+    // The opening faces the floor, as far as the handle lets it.
+    const z = Vector3.Down().subtract(y.scale(-y.y)).normalize();
+    Quaternion.FromRotationMatrixToRef(Matrix.FromXYZAxesToRef(Vector3.Cross(y, z), y, z, new Matrix()), down);
+  };
+  aim(NET.reach);
   const place = (k: number, shake = 0) => {
-    net.position.set(0.34 - 0.06 * k, -0.74 + 0.22 * k, 0.72 - 0.17 * k);
+    const on = Math.max(0, k);
+    net.position.set(...(paw.asArray().map((v, i) => PAW.rest[i]! + (v - PAW.rest[i]!) * k) as [number, number, number]));
+    net.scaling.setAll(SMALL + (1 - SMALL) * on);
     // The wrist turns the opening down on the way: the bag comes over the mouse.
-    grip.rotation.y = Math.PI * Math.max(0, Math.min(1, k));
-    net.rotation.set(REST.x + (DOWN.x - REST.x) * k + shake, REST.y + (DOWN.y - REST.y) * k, REST.z + (DOWN.z - REST.z) * k - shake);
+    grip.rotation.y = Math.PI * Math.min(1, on);
+    grip.rotation.x = shake;
+    head.position.y = longer * on;
+    handle.scaling.y = 1 + (longer * on) / 0.7;
+    handle.position.y = 0.34 + (longer * on) / 2;
+    Quaternion.SlerpToRef(rest, down, k, net.rotationQuaternion!);
   };
   place(0);
   return {
@@ -148,6 +180,9 @@ export function createFirstPersonNet(scene: Scene, camera: Camera): FirstPersonN
     swing() {
       t = 0;
       hold = HOLD;
+    },
+    aim(distance) {
+      if (t < WIND) aim(distance);
     },
     hit() {
       if (t < 0) t = WIND;
@@ -169,7 +204,7 @@ export function createFirstPersonNet(scene: Scene, camera: Camera): FirstPersonN
     setLantern(on) {
       if (on && !lantern) {
         lantern = lanternMesh(scene);
-        lantern.parent = grip;
+        lantern.parent = head;
         // Under the collar of the hoop, on the side of the view.
         lantern.position.set(-0.035, 0.66, -0.03);
         lantern.scaling.setAll(1.15);

@@ -287,19 +287,15 @@ describe("the net and the clock (spec hider-disguise)", () => {
   });
 
   it("tests the object's body, not the mouse's: a net too high for a book goes over it", () => {
-    const { e, cat, p } = facing(SEEK - 1000);
-    // Feet 0.25 m above the object's: the sweep starts at 0.05 m, over a mouse's head but under it.
-    const inReach = (object: boolean) => {
-      const saved = p.mask;
+    // Where the ears of a mouse would be, 1.2 m away.
+    const pitch = Math.atan2(0.38 - NET.eye, 1.2);
+    for (const object of [false, true]) {
+      const { e, cat, p } = facing(SEEK - 1000);
       if (!object) p.mask = null;
-      const r = (e as unknown as { reaches(a: Player, b: Player): boolean }).reaches(cat, p);
-      p.mask = saved;
-      return r;
-    };
-    cat.yaw = Math.PI;
-    cat.pos = [cat.pos[0], 0.35, cat.pos[2]];
-    expect(inReach(false)).toBe(true);
-    expect(inReach(true)).toBe(false);
+      e.message(cat.id, { t: "swing", yaw: Math.PI, pitch }, SEEK + 1000);
+      e.advance(SEEK + 1000 + NET.windUpMs + NET.aimWaitMs);
+      expect(p.role).toBe(object ? "hider" : "caged");
+    }
   });
 
   it("a real object is never caught, and the miss cools down", () => {

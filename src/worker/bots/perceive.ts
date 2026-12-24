@@ -122,8 +122,9 @@ export class Sight {
   /** When it looked last. */
   private updated = -Infinity;
 
-  update(now: number, visible: Seeable[], reactionMs: number): Observation[] {
-    return this.noticed(now, visible, reactionMs).map(({ v, track }) => ({ kind: v.kind, pos: [...v.pos] as Vec3, yaw: v.yaw ?? 0, track, ...(v.kind === "cat" ? { who: v.id } : {}), ...(v.cheese ? { cheese: true } : {}), ...(v.safe ? { safe: true } : {}) }));
+  /** `keepMs`: a thing it knows already is known at once when it comes back into view within this time. */
+  update(now: number, visible: Seeable[], reactionMs: number, keepMs = 0): Observation[] {
+    return this.noticed(now, visible, reactionMs, keepMs).map(({ v, track }) => ({ kind: v.kind, pos: [...v.pos] as Vec3, yaw: v.yaw ?? 0, track, ...(v.kind === "cat" ? { who: v.id } : {}), ...(v.cheese ? { cheese: true } : {}), ...(v.safe ? { safe: true } : {}) }));
   }
 
   /** The same for objects; `tail` says whether an object's tail tip shows. Keep a separate Sight for them. */
@@ -131,16 +132,16 @@ export class Sight {
     return this.noticed(now, visible, reactionMs).map(({ v, track }) => ({ pos: [...v.pos] as Vec3, yaw: v.yaw, box: v.box, track, wobble: v.wobble, tail: tail(v), ...(v.lying ? { lying: true } : {}) }));
   }
 
-  private noticed<T extends { id: string; pos: Vec3; notice?: number; plain?: boolean }>(now: number, visible: T[], reactionMs: number): { v: T; track: number }[] {
+  private noticed<T extends { id: string; pos: Vec3; notice?: number; plain?: boolean }>(now: number, visible: T[], reactionMs: number, keepMs = 0): { v: T; track: number }[] {
     const ids = new Set(visible.map((v) => v.id));
-    for (const [id, s] of this.since) if (!ids.has(id) && (s.noticed || !s.plain || now - s.plain.at > BOT_TUNING.glanceAwayMs)) this.since.delete(id);
+    for (const [id, s] of this.since) if (!ids.has(id) && (s.noticed ? now - s.last >= keepMs : !s.plain || now - s.plain.at > BOT_TUNING.glanceAwayMs)) this.since.delete(id);
     const out: { v: T; track: number }[] = [];
     for (const v of visible) {
       let s = this.since.get(v.id);
       const away = !!s && s.last < this.updated;
       const moved = !!s?.plain && v.pos.some((x, i) => Math.abs(x - s!.plain!.pos[i]!) > 0.1);
       // Seen somewhere else than before the glance away, or too long after it, it is a new sight.
-      if (away && (moved || now - s!.plain!.at > BOT_TUNING.glanceAwayMs)) s = undefined;
+      if (away && !s!.noticed && (moved || now - s!.plain!.at > BOT_TUNING.glanceAwayMs)) s = undefined;
       if (!s) this.since.set(v.id, (s = { at: now, track: this.nextTrack++, noticed: false, last: now, plain: null }));
       // Only the time in view counts.
       else if (away) s.at += now - s.last;

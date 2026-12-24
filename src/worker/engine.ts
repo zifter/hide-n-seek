@@ -24,7 +24,7 @@ import { lightOf } from "../shared/lights-switch";
 import type { ItemError, ItemEvent, UsableItem } from "../shared/items";
 import { only, type Maps } from "../shared/maps/active";
 import type { LightSwitch, MapDef } from "../shared/maps/types";
-import { swingCatches, swingCatchesBox, survivalPoints } from "../shared/net-check";
+import { swingCatches, survivalPoints, type Aim } from "../shared/net-check";
 import { bodyBlocked, ghostStart, insideForGhost, nearestFit, step, supportBelow, type Body } from "../shared/physics";
 import { prankTargets, freeTargets, inReach, trapTargets, type PrankedObject, type PrankError, type PrankTarget } from "../shared/pranks";
 import { pranksOn } from "../shared/pranks-switch";
@@ -37,6 +37,7 @@ import { canOpen, cageFor, dropCage, goesInCage, inCage, isSafe, openers, putIn,
 import { HidingRecord } from "./hiding";
 import { catPlace, dropTurn, infectionPoints, newInfection, winners, type Infection } from "./infection";
 import { disarm, eventFor, heldEnd, isHeld, itemsFor, newItems, popped, stepOnTrap, useItem, type Items } from "./items";
+import { Shown } from "./shown";
 import { dropNets, nextContact, Trails, undecided, withoutGun, type Contact } from "./net-gun";
 import { callEcho, newEcho, reach, type Echo } from "./echo";
 import { fuseOut, houseOut, lampsView, lightBack, lightOut, newLamps, type Lamps } from "./lamps";
@@ -103,8 +104,11 @@ export interface Player {
   landedByServer?: boolean;
   /** The flight this walker is in, null on the ground. */
   flight?: Flight | null;
-  /** A swing in wind-up, resolved at `at` with the latest accepted facing. */
-  swing: { at: number } | null;
+  /**
+   * A swing: its hoop comes down at `at`, where the cat looks then. `aim` is what is known of that, by what the cat had on its
+   * screen at `seen`; without it the latest facing counts. While the news of it is on its way (`waits`) the room waits a little.
+   */
+  swing: { at: number; aim?: Aim & { seen?: number }; waits?: boolean } | null;
   nextSwingAt: number;
   /** The object a disguised mouse looks like, since when, and whether it is still in the jump it changed in; null as a mouse. */
   mask: (PropState & { since: number }) | null;
@@ -346,6 +350,8 @@ export class RoomEngine {
   private readonly pranks: boolean;
   private readonly echoOn: boolean;
   private readonly gunOn: boolean;
+  /** What the snapshots have shown of the mice, for the swings. */
+  readonly shown = new Shown();
   /** The ways of the mice, for the nets of the net gun. */
   readonly trails = new Trails();
   private readonly finale: boolean;
@@ -902,9 +908,15 @@ export class RoomEngine {
     const refuse = (code: "not_allowed" | "rate_limited") => this.toPlayer(p, { t: "error", code });
     switch (msg.t) {
       case "move":
-        return this.move(p, msg.pos, msg.yaw, msg.air, now, msg.turn);
+        this.move(p, msg.pos, msg.yaw, msg.air, now, msg.turn);
+        if (msg.aim && p.swing?.waits) {
+          p.swing = { at: p.swing.at, aim: { yaw: msg.yaw, ...msg.aim } };
+          // The hoop is down already: the news of it was on its way.
+          if (p.swing.at <= now) this.resolveSwing(p, now);
+        }
+        return;
       case "swing":
-        return this.startSwing(p, msg.yaw, now);
+        return this.startSwing(p, msg.yaw, now, msg.pitch);
       case "mask":
         return this.setMask(p, msg.on, now);
       case "take":
@@ -1771,26 +1783,26 @@ export class RoomEngine {
     if (!inCage(this).length) for (const x of openers(this)) this.stopOpening(x, now);
   }
 
-  /** Whether a swing from `cat` reaches a mouse, by the body it has now: the object's or its own. */
-  private reaches(cat: Player, h: Player): boolean {
-    const object = h.mask ? propBox(this.map, { slot: h.mask.slot, pos: h.pos, turn: h.mask.turn }) : null;
-    return object ? swingCatchesBox(cat.pos, cat.yaw, object, this.map.boxes) : swingCatches(cat.pos, cat.yaw, h.pos, this.map.boxes);
+  /** Whether the hoop of `cat` comes down on a mouse, as the cat saw it: as an object or as itself. */
+  private reaches(cat: Player, h: Player, at: number): boolean {
+    const { seen, ...aim } = cat.swing?.aim ?? { yaw: cat.yaw, seen: undefined };
+    const { pos, mask } = seen === undefined ? h : this.shown.at(h, Math.max(at - NET.rewindMs, Math.min(at, seen)));
+    return swingCatches(cat.pos, aim, (mask && propBox(this.map, { slot: mask.slot, pos, turn: mask.turn })) ?? pos, this.map.boxes);
   }
 
-  /** A swing start (spec seeker-tagging): wind-up now, resolved by the server one wind-up later. */
-  startSwing(p: Player, yaw: number, now: number): void {
+  /** A swing start (spec seeker-tagging): wind-up now, resolved by the server when the hoop is down. */
+  startSwing(p: Player, yaw: number, now: number, pitch?: number): void {
     if (this.state.phase !== "seeking" || p.role !== "seeker" || p.swing || now < p.nextSwingAt || isHeld(p, now)) return;
     p.yaw = yaw;
-    p.swing = { at: now + NET.windUpMs };
+    p.swing = { at: now + NET.windUpMs, ...(pitch === undefined ? {} : { aim: { yaw, pitch }, waits: !p.bot }) };
     p.nextSwingAt = now + NET.missCooldownMs;
     this.out.push({ to: "all", msg: { t: "swing", id: p.id, yaw, at: now } });
   }
 
   private resolveSwing(p: Player, at: number): void {
+    const inRound = this.state.phase === "seeking" && p.role === "seeker";
+    const caught = inRound ? this.hidersInPlay().filter((h) => !isSafe(h, at) && this.reaches(p, h, at)) : [];
     p.swing = null;
-    if (this.state.phase !== "seeking" || p.role !== "seeker") return;
-    // The facing at resolution: the latest accepted one (spec seeker-tagging).
-    const caught = this.hidersInPlay().filter((h) => !isSafe(h, at) && this.reaches(p, h));
     if (!caught.length) return;
     p.nextSwingAt = at + NET.swingMs;
     const infection = this.state.infection;
@@ -1991,6 +2003,7 @@ export class RoomEngine {
     s.cheese = [];
     s.items = this.economy ? newItems() : null;
     this.trails.clear();
+    this.shown.clear();
     s.recoveries = 0;
     s.hidersAtStart = participants.length - 1;
     this.dirty = true;
@@ -2291,8 +2304,9 @@ export class RoomEngine {
           const at = p.opening.at + CAGE.openMs;
           due.push({ at, rank: 1.6, order: p.joinOrder, run: () => this.opened(p, at, now), opens: p });
         }
-        if (p.swing && p.swing.at <= now) {
-          const at = p.swing.at;
+        const down = p.swing && p.swing.at + (p.swing.waits ? NET.aimWaitMs : 0);
+        if (down !== null && down <= now) {
+          const at = down;
           due.push({ at, rank: 2, order: p.joinOrder, run: () => this.resolveSwing(p, at) });
         }
       }

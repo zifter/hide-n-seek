@@ -151,7 +151,7 @@ export class BotDriver {
         e.move(bot, bot.pos, bot.yaw, false, now);
         continue;
       }
-      const seen = st.sight.update(now, visible, kind === "cat" ? catLevel.reactionMs : lvl.reactionMs);
+      const seen = st.sight.update(now, visible, kind === "cat" ? catLevel.reactionMs : lvl.reactionMs, kind === "cat" ? BOT_TUNING.lostMs : 0);
       const taken = kind === "mouse" ? this.takenSpots(e, bot) : [];
       const things =
         bot.role === "seeker"
@@ -188,7 +188,9 @@ export class BotDriver {
       for (let i = 0; i < steps; i++) body = step(body, { vx: intent.vx * slow, vz: intent.vz * slow, jump: i === 0 && intent.jump && !bot.mask && !loaded }, MOVE.dt, walls, dims);
       st.body = body;
       e.move(bot, body.pos, intent.yaw, !body.onGround, now);
-      if (intent.swing) e.startSwing(bot, intent.yaw, now);
+      if (intent.swing) e.startSwing(bot, intent.yaw, now, intent.pitch);
+      // The hoop comes down where it looks then: it follows the mouse with it.
+      else if (bot.swing?.aim && intent.pitch !== undefined) bot.swing.aim = { yaw: intent.yaw, pitch: intent.pitch };
     }
   }
 

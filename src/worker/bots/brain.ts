@@ -11,7 +11,7 @@ import { roomAt, standAt, type LightsView } from "../../shared/lights";
 import { lineOfSight } from "../../shared/los";
 import { arrived, clearWalk, findPath, linksFor, nearestWaypoint, reachableWaypoint, routesFrom, routeTo, speedOf, steer, wayOut } from "../../shared/nav";
 import type { FlyingNet } from "../../shared/net-gun";
-import { swingCatches, swingCatchesBox } from "../../shared/net-check";
+import { aimAt, swingCatches, type Catchable } from "../../shared/net-check";
 import type { Body } from "../../shared/physics";
 import { busyPlaces } from "./busy";
 import type { BotLevel, CagePercept, CheesePercept, EchoPercept, Intent, ItemsPercept, Observation, Percept } from "./types";
@@ -245,7 +245,10 @@ const VANISHED_MS = 600;
 /** The cat goes to a place it heard hopping at most this often, ms. */
 const KNOCK_MS = 2500;
 
-/** The cat keeps facing where it swung until the net has landed: its aim error counts. */
+/** A mouse slower than this sits still, m/ms. */
+const STILL_BELOW = 0.0003;
+
+/** The cat keeps its net on the mouse until the hoop is down. */
 const SWING_HOLD_MS = NET.windUpMs + 100;
 
 /**
@@ -284,7 +287,10 @@ export class SeekerBrain implements Brain {
   private objectsAt = 0;
   /** Where it last watched a mouse in the open. */
   private watched: { pos: Vec3; at: number } | null = null;
-  private swung: { yaw: number; at: number } | null = null;
+  /** How the mouse it saw last ran, m/ms along x and z. */
+  private runs: readonly [number, number] = [0, 0];
+  /** Its swing: at what, and how far it aims beside that, rad. */
+  private swung: { at: number; track: number; body: Catchable; off: [yaw: number, pitch: number] } | null = null;
   /** The last hop it heard, or the nearest find of its `echo`: it goes there `from` then on, once. What the echo showed makes no object suspicious by itself: a mouse in its own shape is none. */
   private knock: { pos: Vec3; from: number; went: boolean; echo?: boolean } | null = null;
   /** Chasing without getting anywhere, whichever mouse it is after: from where, for how long, ms. */
@@ -388,7 +394,14 @@ export class SeekerBrain implements Brain {
     const suspect = this.watchObjects(p, body.pos);
     if (this.swung) {
       const t = p.now - this.swung.at;
-      if (t < SWING_HOLD_MS) return { ...STILL, yaw: this.swung.yaw };
+      if (t < SWING_HOLD_MS) {
+        // It follows the mouse with the net, as badly as it aimed.
+        const { track, body: last } = this.swung;
+        const mouse = p.seen.find((o) => o.track === track)?.pos;
+        if (mouse) this.sees(mouse, p.now);
+        this.swung.body = mouse ?? p.objects.find((o) => -o.track === track)?.box ?? (Array.isArray(last) ? this.runsTo(p.now) : null) ?? last;
+        return { ...STILL, ...this.aimed(body.pos) };
+      }
       // Out of balance for a moment after a swing.
       if (t < SWING_HOLD_MS + lvl.missPauseMs) return { ...STILL, yaw };
       this.swung = null;
@@ -409,7 +422,7 @@ export class SeekerBrain implements Brain {
     if (suspect && p.now >= this.calmUntil) return this.pursue(p, body, suspect, work);
     // A mouse that dropped below its view right at its feet is still there for a moment.
     const c = this.chase;
-    if (c && this.lastSeen && p.now - this.lastSeen.at < BOT_TUNING.atFeetMs && Math.hypot(this.lastSeen.pos[0] - body.pos[0], this.lastSeen.pos[2] - body.pos[2]) < NET.reach) return this.pursue(p, body, { pos: this.lastSeen.pos, track: c.track, ...(c.box ? { box: c.box } : {}) }, work, false);
+    if (c && this.lastSeen && p.now - this.lastSeen.at < BOT_TUNING.atFeetMs && Math.hypot(this.lastSeen.pos[0] - body.pos[0], this.lastSeen.pos[2] - body.pos[2]) < NET.reach) return this.pursue(p, body, { pos: this.runsTo(p.now)!, track: c.track, ...(c.box ? { box: c.box } : {}) }, work, false);
     // Something hopped nearby: it goes to look, unless it is on its way to a mouse it lost.
     if (this.knock && !this.knock.went && p.now >= this.knock.from && p.now >= this.calmUntil) {
       this.knock.went = true;
@@ -578,6 +591,31 @@ export class SeekerBrain implements Brain {
     return { ...input, yaw: moving ? turnToward(yaw, Math.atan2(input.vx, input.vz), 0.2) : yaw, swing: false };
   }
 
+  /** Remembers where the mouse is and how it runs. */
+  private sees(pos: Vec3, at: number): void {
+    const was = this.lastSeen;
+    const dt = was ? at - was.at : Infinity;
+    // How it ran over the last moments, not just since the last look.
+    const now = was && dt > 0 && dt < 300 ? ([(pos[0] - was.pos[0]) / dt, (pos[2] - was.pos[2]) / dt] as const) : null;
+    this.runs = now ? [(this.runs[0] + now[0]) / 2, (this.runs[1] + now[1]) / 2] : dt === 0 ? this.runs : [0, 0];
+    this.lastSeen = { pos, at };
+  }
+
+  /** Where the mouse it saw a moment ago must be now if it ran on: there the cat turns to have it in view again. */
+  private runsTo(now: number): Vec3 | null {
+    if (!this.lastSeen) return null;
+    const { pos, at } = this.lastSeen;
+    const t = Math.min(now - at, BOT_TUNING.runsOnMs);
+    return [pos[0] + this.runs[0] * t, pos[1], pos[2] + this.runs[1] * t];
+  }
+
+  /** Where its swing goes from here. */
+  private aimed(from: Vec3): { yaw: number; pitch: number } {
+    const { body, off } = this.swung!;
+    const { yaw, pitch } = aimAt(from, body, this.map.boxes);
+    return { yaw: yaw + off[0], pitch: pitch + off[1] };
+  }
+
   private pursue(p: Percept, body: Body, target: Target, work: Work, inView = true): Intent {
     const { pos: mouse, track, box } = target;
     const lvl = levelOf(p);
@@ -595,25 +633,26 @@ export class SeekerBrain implements Brain {
     const c = this.chase;
     if (inView) {
       c.seenAt = now;
-      this.lastSeen = { pos: mouse, at: now };
+      this.sees(mouse, now);
     }
     const d = Math.hypot(mouse[0] - body.pos[0], mouse[2] - body.pos[2]);
     const want = yawTo(body.pos[0], body.pos[2], mouse[0], mouse[2]);
     const yaw = turnToward(p.self.yaw, want, 0.35);
-    const catchable = d < NET.reach && (box ? swingCatchesBox(body.pos, want, box, this.map.boxes, false) : swingCatches(body.pos, want, mouse, this.map.boxes, false));
+    const near: Catchable = box ?? mouse;
+    const catchable = d < NET.reach && swingCatches(body.pos, aimAt(body.pos, near, this.map.boxes), near, this.map.boxes);
     const standOff = box ? BOT_TUNING.objectStandOff : BOT_TUNING.standOff;
-    if (catchable && !target.safe && d <= Math.max(lvl.swingRange, standOff + 0.05)) c.inReachSince ??= now;
+    if (inView && catchable && !target.safe && d <= Math.max(lvl.swingRange, standOff + 0.05)) c.inReachSince ??= now;
     else c.inReachSince = null;
     c.barredSince = !catchable && d < NET.reach ? (c.barredSince ?? now) : null;
     if (c.inReachSince !== null && now - c.inReachSince >= lvl.swingDelayMs && Math.abs(angleDiff(want, yaw)) < 0.45) {
-      const err = ((this.random() * 2 - 1) * lvl.aimErrorDeg * Math.PI) / 180;
-      this.swung = { yaw: want + err, at: now };
+      const off = () => ((this.random() * 2 - 1) * lvl.aimErrorDeg * Math.PI) / 180;
+      this.swung = { at: now, track, body: near, off: [off(), off() / 2] };
       // One swing settles it for an object: if it is still there, it was only an object. One that
       // moves on is not.
       if (box) this.leaveObject(track, now, false);
       c.inReachSince = null;
       this.stall = null;
-      return { ...STILL, yaw: want + err, swing: true };
+      return { ...STILL, ...this.aimed(body.pos), swing: true };
     }
     if (this.stalled(body.pos, now)) {
       if (box) this.leaveObject(track, now);
@@ -631,7 +670,8 @@ export class SeekerBrain implements Brain {
     const speed = pace(p) * lvl.chaseSpeed;
     // Straight at the mouse when nothing is in the way, up to where the net reaches it with the mouse
     // still in view: closer, it would run over it and lose it.
-    if (catchable && d <= standOff) return { ...STILL, yaw };
+    // One that sits still under something is out of view again a step nearer.
+    if (catchable && (d <= standOff || (c.inReachSince !== null && Math.hypot(...this.runs) < STILL_BELOW))) return { ...STILL, yaw };
     const stop = Math.max(0, d - standOff);
     const to: Vec3 = [body.pos[0] + Math.sin(want) * stop, body.pos[1], body.pos[2] + Math.cos(want) * stop];
     // A way around something is walked to its end, or until the mouse has moved on: turning back to

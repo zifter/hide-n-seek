@@ -95,7 +95,7 @@ describe("the cage and the net gun", () => {
     put(other, [1.4, 0, 1.6]);
     move([1.45, 0, 1.6], open - 70);
     put(cat, friend.pos);
-    e.message(cat.id, { t: "use", item: "netgun", yaw: Math.PI / 2, pitch: -1.4 }, open - 50);
+    e.message(cat.id, { t: "use", item: "netgun", yaw: Math.PI / 2, pitch: -1.4 }, open - 80);
     const net = e.state.items!.nets![0]!;
     e.out.length = 0;
     e.advance(open);

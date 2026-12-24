@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { seekingMsFor } from "../../src/shared/constants";
-import { box } from "../../src/shared/geom";
-import { swingCatches, survivalPoints } from "../../src/shared/net-check";
+import { BODY, NET, seekingMsFor } from "../../src/shared/constants";
+import { box, type Box, type Vec3 } from "../../src/shared/geom";
+import { aimAt, swingCatches, survivalPoints, type Catchable } from "../../src/shared/net-check";
 import { dedupeName, sanitizeName } from "../../src/shared/identity";
 
 describe("round timing", () => {
@@ -26,22 +26,66 @@ describe("scoring (spec round-lifecycle)", () => {
 });
 
 describe("net (spec seeker-tagging)", () => {
-  const cat: [number, number, number] = [0, 0, 0];
-  it("catches a mouse 1.2 m in front", () => expect(swingCatches(cat, 0, [0, 0, 1.2], [])).toBe(true));
-  it("misses a mouse 1 m behind", () => expect(swingCatches(cat, 0, [0, 0, -1], [])).toBe(false));
-  it("misses a mouse 3 m in front", () => expect(swingCatches(cat, 0, [0, 0, 3], [])).toBe(false));
-  it("catches a mouse 0.2 m past the reach (latency tolerance)", () => expect(swingCatches(cat, 0, [0, 0, 1.8 + 0.2], [])).toBe(true));
-  it("misses a mouse behind a thin wall", () => expect(swingCatches(cat, 0, [0, 0, 1], [box(-2, 0, 0.5, 2, 2.5, 0.55)])).toBe(false));
-  it("misses a mouse right behind a wall the cat touches", () => expect(swingCatches(cat, 0, [0, 0, 0.6], [box(-2, 0, 0.25, 2, 2.5, 0.3)])).toBe(false));
-  it("catches a mouse under a table in front", () => {
-    const table = [box(-0.5, 0.72, 0.6, 0.5, 0.77, 1.6)];
-    expect(swingCatches(cat, 0, [0, 0, 1.0], table)).toBe(true);
+  const cat: Vec3 = [0, 0, 0];
+  const deg = Math.PI / 180;
+  /** A swing at `body`, that many degrees to the side of its middle and above it. */
+  const swing = (body: Catchable, aside = 0, higher = 0, boxes: Box[] = []) => {
+    const { yaw, pitch } = aimAt(cat, body);
+    return swingCatches(cat, { yaw: yaw + aside * deg, pitch: pitch + higher * deg }, body, boxes);
+  };
+  const mouse = (d: number, y = 0): Vec3 => [0, y, d];
+
+  it("catches what the hoop comes down on: to the side, higher and lower", () => {
+    expect(swing(mouse(1.2))).toBe(true);
+    for (const s of [-1, 1]) {
+      expect([swing(mouse(1.2), s * 14), swing(mouse(1.2), s * 18)]).toEqual([true, false]);
+      expect([swing(mouse(1.2), 0, s * 14), swing(mouse(1.2), 0, s * 20)]).toEqual([true, false]);
+      expect([swing(mouse(0.8), s * 22), swing(mouse(0.8), s * 28)]).toEqual([true, false]);
+    }
   });
-  it("catches through the uncovered side of a mouse half behind a leg", () => {
-    const leg = [box(-0.3, 0, 0.95, -0.02, 1, 1.0)];
-    expect(swingCatches(cat, 0, [0, 0, 1.2], leg)).toBe(true);
+  it("forgives as much as the hoop is wide, measured from the body", () => {
+    // Level with the middle of a mouse on a shelf the way of the hoop is a straight line beside it.
+    const level = (aside: number) => swingCatches([aside, -NET.eye + 0.18, 0], { yaw: 0, pitch: 0 }, mouse(1.2), []);
+    expect(level(BODY.mouse.radius + NET.hoop - 0.01)).toBe(true);
+    expect(level(BODY.mouse.radius + NET.hoop + 0.01)).toBe(false);
   });
-  it("misses a mouse on top of a tall wardrobe", () => expect(swingCatches(cat, 0, [0, 2.2, 1], [])).toBe(false));
+  it("misses a mouse beside or behind the cat, and one at its feet that it does not look at", () => {
+    for (const m of [[0.5, 0, 0], [0, 0, -1], [0, 0, 0.4], [0, 0, 1.2]] as Vec3[]) expect(swingCatches(cat, { yaw: 0, pitch: 0 }, m, [])).toBe(false);
+    expect(swing(mouse(0.4))).toBe(true);
+  });
+  it("reaches as far as the hoop is drawn", () => {
+    expect([swing(mouse(1.6)), swing(mouse(1.72)), swing(mouse(3))]).toEqual([true, false, false]);
+  });
+  it("catches a mouse on furniture when it looks up there, not when it looks at the floor below", () => {
+    for (const y of [0.45, 0.8, 1.2]) expect(swing(mouse(1.2, y)), `${y}`).toBe(true);
+    for (const y of [0.8, 1.2]) expect(swingCatches(cat, aimAt(cat, mouse(1.2)), mouse(1.2, y), []), `${y}`).toBe(false);
+    expect(swing(mouse(1, 2.4))).toBe(false);
+  });
+  it("misses a mouse behind a thin wall, also when the cat touches the wall", () => {
+    expect(swing(mouse(1), 0, 0, [box(-2, 0, 0.5, 2, 2.5, 0.55)])).toBe(false);
+    expect(swing(mouse(0.6), 0, 0, [box(-2, 0, 0.25, 2, 2.5, 0.3)])).toBe(false);
+  });
+  it("catches a mouse under a table where the cat sees it, not through the table top", () => {
+    const high = [box(-0.5, 0.72, 0.9, 0.5, 0.77, 1.9)];
+    expect(swing(mouse(1.1), 0, 0, high)).toBe(true);
+    const low = [box(-0.5, 0.4, 0.5, 0.5, 0.45, 1.9)];
+    expect(swing(mouse(1.2), 0, 0, low)).toBe(false);
+  });
+  it("catches a mouse behind a chair leg by the sides that show, and one half behind a wall by the half that does", () => {
+    expect(swing(mouse(1.2), 0, 0, [box(-0.03, 0, 0.95, 0.03, 1, 1.0)])).toBe(true);
+    const wall = [box(-0.6, 0, 0.95, -0.02, 1, 1.0)];
+    expect([swing(mouse(1.2), 3, 0, wall), swing(mouse(1.2), -14, 0, wall)]).toEqual([true, false]);
+  });
+  it("tests the object a mouse looks like, not the mouse inside", () => {
+    const mug: Box = box(-0.05, 0, 1.15, 0.05, 0.1, 1.25);
+    expect([swing(mug), swing(mug, 10), swing(mug, 14)]).toEqual([true, true, false]);
+    // Over the ears of a mouse that stands there: too high for a mug.
+    const over = { yaw: 0, pitch: aimAt(cat, [0, 0.27, 1.2]).pitch };
+    expect([swingCatches(cat, over, mouse(1.2), []), swingCatches(cat, over, mug, [])]).toEqual([true, false]);
+  });
+  it("without a word about up and down only the side counts", () => {
+    expect([swingCatches(cat, { yaw: 0 }, mouse(1.2), []), swingCatches(cat, { yaw: 18 * deg }, mouse(1.2), [])]).toEqual([true, false]);
+  });
 });
 
 describe("names", () => {

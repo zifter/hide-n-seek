@@ -42,7 +42,7 @@ export interface HudView {
   hint: string;
   /** What the cheese or the disguise control does now, or why it does nothing. */
   prompt: { text: string; tone: "accent" | "plain" | "off"; touch: boolean } | null;
-  /** The ring of the net gun in the middle. */
+  /** The ring of the net gun in the middle, or the dot of the hand net. */
   aim: AimHud | null;
   actions: HudAction[];
   backstage: { seconds: number } | null;
@@ -82,7 +82,7 @@ export interface HudInput {
   coins?: number | null;
   /** What the cat has in hand, by kind, and which one a press uses. */
   items?: { kind: UsableItem; left: number; selected: boolean; wait?: number }[];
-  /** The ring in the middle while the net gun is in hand. */
+  /** What is in the middle: where a net goes. */
   aim?: AimHud | null;
   /** A trap, or a net, holds me this much longer, ms. */
   heldMs?: number | null;
@@ -101,8 +101,8 @@ export interface HudInput {
   cage?: CageHud | null;
 }
 
-/** What the cat looks at is in reach of a net, or too far, or the next net is not ready. */
-export type AimHud = "ready" | "far" | "loading";
+/** With the net gun: what the cat looks at is in reach of a net, or too far, or the next net is not ready. With the hand net: a dot where the hoop comes down. */
+export type AimHud = "ready" | "far" | "loading" | "hoop";
 
 /** Put a room's light out, on again, or the whole house out. */
 export type LampHud = "off" | "on" | "fuse" | null;

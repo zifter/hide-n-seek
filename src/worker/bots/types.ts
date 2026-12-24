@@ -141,6 +141,8 @@ export interface Intent {
   jump: boolean;
   yaw: number;
   swing: boolean;
+  /** Up or down, while it swings: where the hoop comes down. */
+  pitch?: number;
   /** Put the disguise on or take it off. */
   mask?: boolean;
   /** The angle of the object it becomes, from the way the real one faces; not taken where it does not fit. */
