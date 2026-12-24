@@ -131,6 +131,34 @@ describe("marks over the scene", () => {
     expect(clearOf(at(400, 200), [at(400, 200, 900, 900)], free)).toEqual(at(400, 200));
   });
 
+  it("a mark that falls right on another one in a corner always gets off it, however the numbers round", () => {
+    for (let i = 0; i < 2000; i++) {
+      const there = { x: 40 + i * 0.317, y: 40 + ((i * 0.713) % 200), w: 58, h: 28 };
+      // Up and to the left is the edge of the screen.
+      const at = clearOf({ ...there }, [there], (p) => p.x >= there.x && p.y >= there.y);
+      expect(at.y - there.y).toBeCloseTo(28 + 4, 5);
+    }
+  });
+
+  it("on a low screen the strong mark leaves the pause button and the resting stick free", () => {
+    const scene = new Scene(new NullEngine());
+    const layer = document.createElement("div");
+    const m = new Marks(layer);
+    const camera = new FreeCamera("c", Vector3.Zero(), scene);
+    camera.fov = 1;
+    const over = (a: number[], b: number[]) => a[0]! < b[2]! && a[2]! > b[0]! && a[1]! < b[3]! && a[3]! > b[1]!;
+    for (const [w, h] of [[568, 304], [640, 320], [667, 325], [740, 340], [844, 390]] as const)
+      for (let a = 0; a < 32; a++)
+        for (const pitch of [-0.5, 0, 0.5]) {
+          camera.rotation.set(pitch, (a * Math.PI) / 16, 0);
+          camera.getViewMatrix(true);
+          m.update([{ id: "a", kind: "hole", at: [3, 0.5, 4], distance: 12, keep: true, strong: true }], camera, w, h, true);
+          const [x, y] = [...(layer.firstChild as HTMLElement).style.transform.matchAll(/(-?[\d.]+)px/g)].map((v) => Number(v[1])) as [number, number];
+          const box = [x - 31, y - 16, x + 31, y + 16];
+          expect([over(box, [w - 60, 8, w - 12, 56]), over(box, [36, h - 156, 156, h - 36]), over(box, [0, 0, w, 1]), over(box, [0, h - 1, w, h])], `${w}x${h} ${a} ${pitch}`).toEqual([false, false, false, false]);
+        }
+  });
+
   it("the marks of holes all around are on the screen and off the buttons, wherever I look and however close the camera is", () => {
     const scene = new Scene(new NullEngine());
     const layer = document.createElement("div");

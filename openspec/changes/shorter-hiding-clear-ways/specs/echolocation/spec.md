@@ -19,3 +19,7 @@ The room server SHALL keep what an echo found for the same 3 s, for a seeker tha
 #### Scenario: The seeker comes back late
 - **WHEN** the seeker reconnects 3 s after the wave reached a hider
 - **THEN** it is not sent that find again
+
+#### Scenario: The seeker comes back at once
+- **WHEN** the seeker's connection drops and is back 1 s after the wave reached a hider that the seeker was already shown
+- **THEN** it still sees that find once, with one mark, and does not hear it again
