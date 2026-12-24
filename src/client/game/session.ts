@@ -1260,8 +1260,7 @@ export class GameSession {
   /** The player resumes (the button or Esc, which is no gesture to the browser): the game view takes the pointer back on desktop. */
   private resume(byKey = false): void {
     this.closePause();
-    // The cat still needs the pointer for its shop.
-    if (!this.ctx.touch && this.inRound() && this.hidingShop.hidden) this.ctx.lockMouse(byKey);
+    if (this.wantsMouse) this.ctx.lockMouse(byKey);
   }
 
   private closePause(): void {
