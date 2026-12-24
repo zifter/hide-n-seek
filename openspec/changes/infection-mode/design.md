@@ -58,3 +58,14 @@ scarf casts no shadow of its own, as the body's covers it: two draws less for ea
 characters in view, five of them cats, 102 of 103 rooms stay at 150 or less. On two steps of the attic stairs in `big-attic` it is up
 to 163 in the evening and 168 by day: seven rooms are seen there through open doors, and the house alone needs 143. That is so in
 both modes and was more before this change (173 in the evening); it is a matter of the house, not of this mode.
+
+## D8 Bots
+- **Bot cats talk.** As friends in a call would, they tell each other where they are, where they go and which spots they have looked at;
+  mouse bots share their spots in the same way. A cat picks spots at least 5 m from the others and their goals, and not one that another
+  cat looked at in the last 20 s, as far as there are such. A place where a mouse was lost is the nearer cat's, and of two mice each cat
+  takes one. People's cats are only known while they are in view. In 108 rounds in all houses hunting cats were within 1.5 m of each other
+  11 % of the time instead of 23 %.
+- **A bot mouse** watches each cat by itself, as the distance to "the nearest" jumps when that is another one. It runs from the first that comes
+  at it, by a way and to a spot clear of all it has seen in the last 5 s. Only the way from the cat it runs from is searched in the map, for
+  the others the distance is enough: searches are limited in each tick. The last mouse does not go for cheese any more.
+- **A bot that has turned** starts to search with an empty head: what was delivered before is no clue, and it does not use what it knew as a mouse.

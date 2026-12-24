@@ -535,6 +535,22 @@ export const BOT_CAGE = {
   hard: { wayMost: 45, listen: 1, keeps: 0.4 },
 } as const;
 
+/** Several cats in one round (Infection). */
+export const BOT_PACK = {
+  /** A cat bot searches this far (m) from where the other cats are and go to, if there is such a place, */
+  apart: 5,
+  /** and not where another one has looked at most this long ago, ms. */
+  latelyMs: 20_000,
+  /** What two cats go for this close together (m) is the same; it is the nearer one's, */
+  same: 1.5,
+  /** and the other one takes a mouse of its own that is at most this much farther, m. */
+  leave: 4,
+  /** A mouse bot that runs keeps clear of every cat it has seen this long ago, ms. */
+  fleeMemoryMs: 5_000,
+  /** The way a cat walks is longer than the straight line, about so many times. */
+  wayRound: 1.3,
+} as const;
+
 /** Route searches all bots of a room may make in one tick (spec bot-players, bounded bot work). */
 export const BOT_SEARCHES_PER_TICK = 4;
 

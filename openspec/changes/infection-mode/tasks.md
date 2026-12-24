@@ -13,7 +13,7 @@
   and seek too.
 
 ## 3. Bots
-- [ ] 3.1 Bot cats share the house, bot mice flee from all cats. Verify: engine tests, seeded rounds.
+- [x] 3.1 Bot cats share the house, bot mice flee from all cats. Verify: engine tests, seeded rounds.
 
 ## 4. On
 - [ ] 4.1 Balance on Normal with 5, 7 and 10 players: usually one or two mice near the end, rarely all turned in the first third.

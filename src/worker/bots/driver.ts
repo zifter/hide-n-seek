@@ -3,7 +3,7 @@
 // and hands the result to the engine through the same checks as a human's messages. Bots act only
 // while a human is connected; their randomness comes from seeds of the room code, round and bot id.
 import { isFree } from "../../shared/cheese";
-import { BOT_ITEMS, BOT_LEVEL, BOT_SEARCHES_PER_TICK, BOT_TUNING, BODY, CHEESE, DISGUISE, ECONOMY, HOP_SOUND, MOVE } from "../../shared/constants";
+import { BOT_ITEMS, BOT_LEVEL, BOT_PACK, BOT_SEARCHES_PER_TICK, BOT_TUNING, BODY, CHEESE, DISGUISE, ECONOMY, HOP_SOUND, MOVE } from "../../shared/constants";
 import { propBox, propSources, tailTip, wobbleAt } from "../../shared/disguise";
 import type { Vec3 } from "../../shared/geom";
 import type { EchoWave } from "../../shared/echo";
@@ -16,7 +16,7 @@ import { isPranked, prankTargets } from "../../shared/pranks";
 import { canOpen, inCage, isSafe, openers } from "../cage";
 import { hash, type Player, type RoomEngine } from "../engine";
 import { lampsView } from "../lamps";
-import { assignSpots, MouseBrain, rng, SeekerBrain, type Brain, type SpotClaims, type Work } from "./brain";
+import { assignSpots, MouseBrain, rng, SeekerBrain, type Brain, type Pack, type SpotClaims, type Work } from "./brain";
 import { isHeld, itemsFor, left } from "../items";
 import { GhostBrain } from "./ghost";
 import { levelFor } from "./level";
@@ -52,9 +52,10 @@ export class BotDriver {
   /** The last echo everybody heard. */
   private wave: EchoWave | null = null;
   private wobbles = new Map<string, number>();
-  /** The crumbs lying about, as the clients draw them, and where each carrier dropped its last one. */
-  private crumbs: { pos: Vec3; at: number }[] = [];
-  private crumbAt = new Map<string, Vec3>();
+  /** The crumbs lying about, as the page of each cat draws them, and where each carrier dropped its last one. */
+  private crumbs = new Map<string, { lying: { pos: Vec3; at: number }[]; last: Map<string, Vec3> }>();
+  /** What the bot cats tell each other, in a round with several. */
+  private pack: Pack | null = null;
   private searchesLeft = 0;
   /** The route searches the room's bots share in a tick; a bot that gets none keeps its plan. */
   private readonly work: Work = {
@@ -114,7 +115,9 @@ export class BotDriver {
         // It has turned (Infection): from now on it hunts.
         if (bot.role === "seeker") {
           this.claims?.leave(bot.id);
-          st.brain = new SeekerBrain(e.map, rng(hash(`${s.code}:${s.round}:${bot.id}:cat`)));
+          const brain = new SeekerBrain(e.map, rng(hash(`${s.code}:${s.round}:${bot.id}:cat`)), this.pack && { id: bot.id, all: this.pack });
+          brain.begin(s.cheese.filter((c) => c.state === "delivered").length, !!s.lamps && lampsView(s.lamps, e.map).fuse === "out");
+          st.brain = brain;
         }
         st.role = bot.role;
         st.sight.reset();
@@ -162,7 +165,7 @@ export class BotDriver {
       const items = e.economy && s.phase === "seeking" ? this.itemsOf(e, bot, st, cover, lvl.reactionMs, now) : undefined;
       const echo = s.echo && s.phase === "seeking" ? this.echoOf(e, bot, now) : undefined;
       const cage = e.cage && e.map.cage && s.phase === "seeking" ? { inside, creak: creak === Infinity ? null : creak, can: bot.role === "hider" && (!!bot.opening || canOpen(e, bot, now)), opening: bot.opening?.at ?? null } : undefined;
-      const intent = st.brain.think({ taken, phase: s.phase, now, self: { pos: bot.pos, yaw: bot.yaw, onGround: st.body.onGround }, seen, objects: things, knocks, ...(dim ? { dim } : {}), mask, cheese, miceLeft, difficulty: s.settings.difficulty, level, ...(lights ? { lights } : {}), ...(items ? { items } : {}), ...(echo ? { echo } : {}), ...(cage ? { cage, left: s.deadline! - now } : {}), finale: inFinale(e.finaleAt, now) }, st.body, this.work);
+      const intent = st.brain.think({ taken, phase: s.phase, now, self: { pos: bot.pos, yaw: bot.yaw, onGround: st.body.onGround }, seen, objects: things, knocks, ...(dim ? { dim } : {}), mask, cheese, miceLeft, difficulty: s.settings.difficulty, level, ...(lights ? { lights } : {}), ...(items ? { items } : {}), ...(echo ? { echo } : {}), ...(cage ? { cage, left: s.deadline! - now } : {}), finale: inFinale(e.finaleAt, now), ...(s.infection ? { infection: true, ...(kind === "cat" ? { cats: this.catsInView(e, bot, cover) } : {}) } : {}) }, st.body, this.work);
       if (intent.mask !== undefined && intent.mask !== !!bot.mask) e.setMask(bot, intent.mask, now, intent.turn);
       // Holding the cheese control, or letting go of it.
       if (intent.take && !carrying) {
@@ -207,21 +210,34 @@ export class BotDriver {
     return d < range * BOT_TUNING.muffled || (d < range && lineOfSight(ear, [pos[0], pos[1] + 0.2, pos[2]], e.map.boxes));
   }
 
-  /** Crumbs fall behind every carrier the cat is sent, by the rule the clients draw them with (scene/cheese.ts). */
+  /** Crumbs fall behind every carrier a cat is sent, by the rule the clients draw them with (scene/cheese.ts). */
   private dropCrumbs(e: RoomEngine, now: number): void {
-    this.crumbs = this.crumbs.filter((c) => now - c.at < CHEESE.crumbMs);
-    const walking = new Set<string>();
-    const cat = e.seeker();
-    for (const c of e.state.cheese) {
-      const p = c.carrier ? e.player(c.carrier) : undefined;
-      if (!p || (cat && !e.canSee(cat, p))) continue;
-      walking.add(p.id);
-      const last = this.crumbAt.get(p.id);
-      if (p.air || (last && Math.hypot(p.pos[0] - last[0], p.pos[2] - last[2]) < CHEESE.crumbStep)) continue;
-      this.crumbAt.set(p.id, [...p.pos] as Vec3);
-      this.crumbs.push({ pos: [...p.pos] as Vec3, at: now });
+    for (const cat of e.players) {
+      if (cat.role !== "seeker" || cat.left) {
+        this.crumbs.delete(cat.id);
+        continue;
+      }
+      let c = this.crumbs.get(cat.id);
+      if (!c) this.crumbs.set(cat.id, (c = { lying: [], last: new Map() }));
+      c.lying = c.lying.filter((x) => now - x.at < CHEESE.crumbMs);
+      const walking = new Set<string>();
+      for (const { carrier } of e.state.cheese) {
+        const p = carrier ? e.player(carrier) : undefined;
+        if (!p || !e.canSee(cat, p)) continue;
+        walking.add(p.id);
+        const last = c.last.get(p.id);
+        if (p.air || (last && Math.hypot(p.pos[0] - last[0], p.pos[2] - last[2]) < CHEESE.crumbStep)) continue;
+        c.last.set(p.id, [...p.pos] as Vec3);
+        c.lying.push({ pos: [...p.pos] as Vec3, at: now });
+      }
+      for (const id of c.last.keys()) if (!walking.has(id)) c.last.delete(id);
     }
-    for (const id of this.crumbAt.keys()) if (!walking.has(id)) this.crumbAt.delete(id);
+  }
+
+  /** The other cats this cat has in front of it, with nothing between them. */
+  private catsInView(e: RoomEngine, bot: Player, cover: Parameters<typeof pointOnScreen>[4]): Vec3[] {
+    const range = BOT_LEVEL[e.state.settings.difficulty].viewRange;
+    return e.players.filter((p) => p !== bot && p.role === "seeker" && !p.left && pointOnScreen(bot.pos, bot.yaw, [p.pos[0], p.pos[1] + EYE.cat, p.pos[2]], range, cover)).map((p) => [...p.pos] as Vec3);
   }
 
   /** What this bot knows of the cheese: a mouse its marks and hands, the cat only what is on its screen. */
@@ -232,7 +248,7 @@ export class BotDriver {
     if (!all.length) return { delivered, carrying, pieces: [], spots: [], crumbs: [] };
     const range = BOT_LEVEL[e.state.settings.difficulty].viewRange;
     const spots = e.map.cheeseSpots.filter((s) => !e.tooDark(bot, s.pos) && pointOnScreen(bot.pos, bot.yaw, [s.pos[0], s.pos[1] + 0.1, s.pos[2]], range, cover)).map((s) => ({ id: s.id, full: all.some((c) => c.spot === s.id && c.state === "home") }));
-    const crumbs = this.crumbs.filter((c) => !e.tooDark(bot, c.pos) && pointOnScreen(bot.pos, bot.yaw, [c.pos[0], c.pos[1] + 0.02, c.pos[2]], BOT_TUNING.crumbSight, cover)).map((c) => c.pos);
+    const crumbs = (this.crumbs.get(bot.id)?.lying ?? []).filter((c) => !e.tooDark(bot, c.pos) && pointOnScreen(bot.pos, bot.yaw, [c.pos[0], c.pos[1] + 0.02, c.pos[2]], BOT_TUNING.crumbSight, cover)).map((c) => c.pos);
     return { delivered, carrying, pieces: [], spots, crumbs: crumbs.sort((a, b) => a[0] - b[0] || a[2] - b[2]) };
   }
 
@@ -338,6 +354,17 @@ export class BotDriver {
     return new MouseBrain(e.map, spot, bot.id, this.claims!, random);
   }
 
+  private newPack(e: RoomEngine): Pack {
+    const goes = new Map<string, { at: Vec3; to: Vec3 }>();
+    const looks = new Map<string, { cat: string; at: number }[]>();
+    return {
+      tell: (cat, at, to) => void goes.set(cat, { at: [...at] as Vec3, to: [...to] as Vec3 }),
+      others: (cat) => [...goes].filter(([id]) => id !== cat && !e.player(id)?.left).map(([, g]) => g),
+      looked: (cat, spot, at) => void looks.set(spot, [...(looks.get(spot) ?? []).filter((l) => l.cat !== cat), { cat, at }]),
+      lately: (cat, spot, now) => !!looks.get(spot)?.some((l) => l.cat !== cat && now - l.at < BOT_PACK.latelyMs),
+    };
+  }
+
   private newRound(e: RoomEngine): void {
     this.round = e.state.round;
     this.bots.clear();
@@ -345,8 +372,8 @@ export class BotDriver {
     this.inAir.clear();
     this.wobbles.clear();
     this.wave = null;
-    this.crumbs = [];
-    this.crumbAt.clear();
+    this.crumbs.clear();
+    this.pack = e.state.infection ? this.newPack(e) : null;
     let pulledAt = -Infinity;
     const owners = new Map<string, string>();
     // One bot at a time goes for something, and nobody for a while after it. Whoever was caught on its way leaves the way
@@ -399,7 +426,7 @@ export class BotDriver {
       const random = rng(hash(`${e.state.code}:${e.state.round}:${bot.id}`));
       // Ghosts (after a restore mid-round) only drift: no brain, no hiding spot, no claim.
       const brain: Brain =
-        bot.role === "seeker" ? new SeekerBrain(e.map, random) : bot.role === "hider" && spots[next] ? new MouseBrain(e.map, spots[next++]!, bot.id, claims, random) : { think: (p) => ({ vx: 0, vz: 0, jump: false, swing: false, yaw: p.self.yaw }) };
+        bot.role === "seeker" ? new SeekerBrain(e.map, random, this.pack && { id: bot.id, all: this.pack }) : bot.role === "hider" && spots[next] ? new MouseBrain(e.map, spots[next++]!, bot.id, claims, random) : { think: (p) => ({ vx: 0, vz: 0, jump: false, swing: false, yaw: p.self.yaw }) };
       this.bots.set(bot.id, { brain, body: { pos: [...bot.pos] as Vec3, vy: 0, onGround: true }, sight: new Sight(), objects: new Sight(), role: bot.role, traps: new Map(), nets: new Map(), ghost: new GhostBrain(rng(hash(`${e.state.code}:${e.state.round}:${bot.id}:ghost`)), (p) => insideForGhost(p, e.map)) });
     }
   }

@@ -126,6 +126,10 @@ export interface Percept {
   cage?: CagePercept;
   /** How long the round still goes on, ms. */
   left?: number;
+  /** In the mode Infection. */
+  infection?: boolean;
+  /** For a cat bot there: the other cats in its view. */
+  cats?: Vec3[];
 }
 
 export interface Intent {
