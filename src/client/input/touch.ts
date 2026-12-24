@@ -107,6 +107,8 @@ export class TouchInput implements InputSource {
   /** Gameplay controls take input (not during the cat's blackout or with the phone upright). */
   private playable = false;
   private triedFullscreen = false;
+  /** Infection: a cat that was a mouse has no echo. */
+  noEcho = false;
   sensitivity = 1;
   invertY = false;
   /** The pause button. */
@@ -179,7 +181,7 @@ export class TouchInput implements InputSource {
     this.playable = playable;
     this.el.dataset.role = role;
     this.el.hidden = !visible;
-    for (const b of BUTTONS) this.buttons.get(b.act)!.hidden = b.act === "pause" ? false : !playable || !b.roles.includes(role) || (TURNS.has(b.act) && !this.disguised) || (b.act === "lamp" && !this.lamp) || (b.act === "item" && !this.inHand) || (b.act === "toGhost" && !this.mayGhost) || (b.act === "prank" && !pranksOn()) || (b.act === "echo" && !echoOn());
+    for (const b of BUTTONS) this.buttons.get(b.act)!.hidden = b.act === "pause" ? false : !playable || !b.roles.includes(role) || (TURNS.has(b.act) && !this.disguised) || (b.act === "lamp" && !this.lamp) || (b.act === "item" && !this.inHand) || (b.act === "toGhost" && !this.mayGhost) || (b.act === "prank" && !pranksOn()) || (b.act === "echo" && (this.noEcho || !echoOn()));
     this.base.hidden = !playable || !(role === "seeker" || role === "hider" || role === "ghost");
     if (!visible) this.reset();
     // Thumbs that were put down before the controls came work from now on (the cat before "Go").

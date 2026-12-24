@@ -17,6 +17,8 @@ never a player. English says the same in its own words, as briefly. Safe to stre
 | сачок | net | |
 | капкан, хлопушка | mousetrap, popper | |
 | клетка | cage | Caught mice wait in it: «в клетке», «на воле», «спасение». |
+| заражение | infection | The mode. A mouse «становится котом», the net «в сачке»; never «заразил(а)» or illness words. |
+| последняя мышь | last mouse | The winner of Infection. |
 | эхо | echo | The cat calls it. It shows (показывает), never «scans». |
 | лавка | shop | |
 | монеты | coins | Shown with the coin icon, never ★. |

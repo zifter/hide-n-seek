@@ -2,14 +2,13 @@
 // round start, «Кот ищет» / «Ищи» when seeking starts, and the catch line under the timer. They
 // never take input (the player keeps control) and each lasts at most 2 s; the results screen
 // replaces whatever is showing.
-import type { Outcome } from "../../../shared/protocol";
 import { t } from "../i18n";
-import { controlItems } from "../controls";
+import { controlItems, type Without } from "../controls";
 import { h } from "../dom";
 import { icon } from "../icons";
 import { play } from "../motion";
 
-export const MOMENT_MS = { reveal: 1600, firstReveal: 5000, banner: 1200, free: 1600, catchLine: 2000, finale: 2000, hitMark: 360 } as const;
+export const MOMENT_MS = { reveal: 1600, firstReveal: 5000, turned: 2000, banner: 1200, free: 1600, catchLine: 2000, finale: 2000, hitMark: 360 } as const;
 
 export class Moments {
   readonly el = h("div", { class: "moments" });
@@ -31,10 +30,9 @@ export class Moments {
   }
 
   /** The round-end line over the darkened scene; above a replay it leaves the middle free and dark comes last. */
-  roundEnd(outcome: Outcome, replay = false): void {
+  roundEnd(text: string, replay = false): void {
     this.clear();
-    const key = ({ seeker: "results.seeker", hiders: "results.hiders", cheese: "results.cheese", last: "results.last", aborted: "results.abandoned", empty: "results.none", cold: "results.cold" } as const)[outcome];
-    this.show(h("div", { class: `moment round-end${replay ? " over-replay" : ""}`, "data-moment": "round-end" }, h("div", { class: "shade" }), h("div", { class: "round-end-text", text: t(key) })), 1200, "bannerIn");
+    this.show(h("div", { class: `moment round-end${replay ? " over-replay" : ""}`, "data-moment": "round-end" }, h("div", { class: "shade" }), h("div", { class: "round-end-text", text })), 1200, "bannerIn");
   }
 
   private show(node: HTMLElement, ms: number, kind: "revealIn" | "bannerIn" | "plateIn" | "hitMark"): void {
@@ -44,16 +42,30 @@ export class Moments {
   }
 
   /** The role reveal under the timer: who you are, the goal and this device's controls. */
-  reveal(role: "seeker" | "hider", opts: { touch: boolean; newcomer: boolean }): void {
+  reveal(role: "seeker" | "hider", opts: { touch: boolean; newcomer: boolean; infection?: boolean }): void {
     this.clear();
     this.keepUntil = opts.newcomer ? performance.now() + MOMENT_MS.reveal : 0;
+    const cat = role === "seeker";
+    const goal = t(opts.infection ? (cat ? "reveal.infectionCat" : "reveal.infectionMouse") : cat ? "reveal.catGoal" : "reveal.mouseGoal");
+    this.role(role, t(cat ? "reveal.cat" : "reveal.mouse"), goal, opts.touch, opts.newcomer ? MOMENT_MS.firstReveal : MOMENT_MS.reveal, opts.infection ? { cage: true } : {});
+  }
+
+  /** Infection: I am a cat from now on, without what only the first one has. */
+  turned(touch: boolean): void {
+    this.clear();
+    // Whoever still holds a key from the run reads it too.
+    this.keepUntil = performance.now() + MOMENT_MS.turned;
+    this.role("seeker", t("reveal.turned"), t("reveal.turnedGoal"), touch, MOMENT_MS.turned, { cage: true, echo: true }, "turned");
+  }
+
+  private role(role: "seeker" | "hider", title: string, goal: string, touch: boolean, ms: number, without: Without, look: string = role): void {
     const card = h(
       "div",
       { class: "plate reveal-card" },
       icon(role === "seeker" ? "cat" : "mouse", `i big${role === "seeker" ? " cat" : ""}`),
-      h("div", { class: "reveal-text" }, h("span", { class: "reveal-title", text: t(role === "seeker" ? "reveal.cat" : "reveal.mouse") }), h("p", { text: t(role === "seeker" ? "reveal.catGoal" : "reveal.mouseGoal") }), h("div", { class: "reveal-keys" }, ...controlItems(role, opts.touch, "span"))),
+      h("div", { class: "reveal-text" }, h("span", { class: "reveal-title", text: title }), h("p", { text: goal }), h("div", { class: "reveal-keys" }, ...controlItems(role, touch, "span", without))),
     );
-    this.show(h("div", { class: `moment reveal ${role}`, "data-moment": "reveal" }, card), opts.newcomer ? MOMENT_MS.firstReveal : MOMENT_MS.reveal, "revealIn");
+    this.show(h("div", { class: `moment reveal ${look}`, "data-moment": "reveal" }, card), ms, "revealIn");
   }
 
   /** Seeking starts: the cat is told to go, the mice that the cat is looking. */
@@ -65,9 +77,18 @@ export class Moments {
 
   /** The finale begins; the line under the timer says what is different in it. */
   finale(seconds: number): void {
+    this.late(t("moment.finale", { s: seconds }));
+  }
+
+  /** Infection: one mouse is left, `name`, or null for me. */
+  lastMouse(name: string | null): void {
+    this.late(name === null ? t("moment.lastYou") : t("moment.last", { name }));
+  }
+
+  private late(text: string): void {
     // A catch of the same moment stays; what comes second stands below.
     const below = this.el.querySelector('[data-moment="catch"]') ? " below" : "";
-    this.show(h("div", { class: `moment banner${below}`, "data-moment": "finale" }, h("div", { class: "plate banner-text", text: t("moment.finale", { s: seconds }) })), MOMENT_MS.finale, "plateIn");
+    this.show(h("div", { class: `moment banner${below}`, "data-moment": "finale" }, h("div", { class: "plate banner-text", text })), MOMENT_MS.finale, "plateIn");
   }
 
   /** A friend has opened the cage I was in. */
@@ -78,12 +99,14 @@ export class Moments {
 
   /**
    * A catch: who went into the net and how many are left. The caught player reads "you", and the
-   * name of the `other` one if two went in together. `caged`: I, or somebody else, went into the cage.
+   * name of the `other` one if two went in together. `caged`: I, or somebody else, went into the cage; `turned`: they are cats now.
    */
-  caught(names: string[], left: number, me = false, other: string | null = null, cheese = false, caged: "me" | "other" | null = null): void {
+  caught(names: string[], left: number, me = false, other: string | null = null, cheese = false, caged: "me" | "other" | null = null, turned = false): void {
     const who = me ? (names.length === 2 && other ? t("catch.youAnd", { name: other }) : t("notice.caughtYou")) : names.length === 1 ? t("catch.one", { name: names[0]! }) : names.length === 2 ? t("catch.two", { a: names[0]!, b: names[1]! }) : t("catch.many", { n: names.length });
     const title = cheese ? `${who} ${t("catch.withCheese")}` : who;
-    const line = h("div", { class: "plate catch-line" }, icon("net"), h("div", {}, h("div", { class: "catch-title", text: title }), h("div", { class: "caption", text: caged === "me" ? t("catch.cagedYou") : caged ? `${t("catch.caged")} · ${t("catch.left", { n: left })}` : t("catch.left", { n: left }) })));
+    const now = turned ? t(names.length > 1 ? "catch.turnedMany" : "catch.turned") : caged ? t("catch.caged") : "";
+    const caption = caged === "me" ? t("catch.cagedYou") : turned && me ? t("catch.turnedYou") : [...(now ? [now] : []), t("catch.left", { n: left })].join(" · ");
+    const line = h("div", { class: "plate catch-line" }, icon("net"), h("div", {}, h("div", { class: "catch-title", text: title }), h("div", { class: "caption", text: caption })));
     const below = this.el.querySelector('[data-moment="finale"]') ? " below" : "";
     this.show(h("div", { class: `moment-catch${below}`, "data-moment": "catch" }, line), MOMENT_MS.catchLine, "plateIn");
   }

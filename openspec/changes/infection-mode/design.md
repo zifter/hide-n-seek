@@ -41,3 +41,20 @@ its snapshots. What the player remembers from before is part of the game.
 The new fields are absent there, not set to a default, so its messages are the same to the byte. A script plays seeded matches with
 bots, three people who press keys at random, drop-outs, late joiners and restarts in all 18 houses, and compares a hash of
 everything that was sent with the version before the change.
+
+## D6 On the screen
+- **Choosing.** The mode is a setting of the room, like the bots. The room takes one change of settings in two seconds; a mode chosen
+  right after adding a bot is sent once more after that, else the click would be lost without a word.
+- **Who is who.** Cats are all the same but for the scarf. Cats see each other's names; mice see the name of a new cat for its three
+  seconds only, as a name over a hunting cat would warn them. It grows from the mouse and blinks meanwhile: it is no danger yet.
+- **Close together.** A new cat stands where its catcher stands. A cat nearer than 0.8 m to one's own eyes fades, else one would look
+  out from inside it.
+- **Lanterns.** There is light for one lantern in the picture. It is the nearest cat's; it goes out before another one's lights up. One
+  that is nearer by a little does not take it over, so it does not jump between two cats side by side.
+
+## D7 Draw calls
+A cat costs as many draws as a mouse, and one more for its lantern in the evening. All lanterns of other cats are now one draw, and a
+scarf casts no shadow of its own, as the body's covers it: two draws less for each character, in Hide and seek too. With six
+characters in view, five of them cats, 102 of 103 rooms stay at 150 or less. On two steps of the attic stairs in `big-attic` it is up
+to 163 in the evening and 168 by day: seven rooms are seen there through open doors, and the house alone needs 143. That is so in
+both modes and was more before this change (173 in the evening); it is a matter of the house, not of this mode.

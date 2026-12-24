@@ -168,7 +168,7 @@ describe("cords and fuse box", () => {
     switches.look(null, 0.01);
     expect(pull("cord-kitchen").position.y).toBeCloseTo(0);
 
-    const cat = { pos: map.catSpawn.pos, yaw: 0 };
+    const cat = { id: "cat", pos: map.catSpawn.pos, yaw: 0 };
     view.frame({ serverNow: 0, role: "seeker", eye: [0, 1, 0], cat });
     expect([...shown.rooms]).toEqual(["kitchen"]);
     expect(shown.viewer).toMatchObject({ role: "cat", sight: LIGHTS.lantern });

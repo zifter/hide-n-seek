@@ -6,7 +6,7 @@ import type { Light, LightsEvent, LightsView } from "../../shared/lights";
 import { segmentBlocked } from "../../shared/los";
 import type { MapDef, RoomId } from "../../shared/maps/types";
 import type { Role } from "../../shared/protocol";
-import { ALL_LIT, type Darkness } from "./room-lamps";
+import { ALL_LIT, FADE_S, type Darkness } from "./room-lamps";
 import type { Switches } from "./switches";
 
 export interface EveningFrame {
@@ -14,8 +14,8 @@ export interface EveningFrame {
   role: Role;
   /** The camera. */
   eye: Vec3;
-  /** The cat where it is drawn (its feet), or null while there is none to see. */
-  cat: { pos: Vec3; yaw: number } | null;
+  /** The cat where it is drawn (its feet), or null while there is none to see; of several the nearest. */
+  cat: { id: string; pos: Vec3; yaw: number } | null;
 }
 
 export interface EveningView {
@@ -45,11 +45,16 @@ export function createEveningView(show: (dark: Darkness) => void, switches: Swit
   let rooms: ReadonlySet<RoomId> = ALL_LIT.rooms;
   let on = false;
   let boxes: readonly Box[] = [];
+  /** Whose lantern shines. There is light for one: another cat's lights up when this one has gone out. */
+  let bearer: string | null = null;
+  let goneAt = -Infinity;
   return {
     round(map, light) {
       on = !!map && light === "evening";
       boxes = map?.boxes ?? [];
       rooms = ALL_LIT.rooms;
+      bearer = null;
+      goneAt = -Infinity;
       show(ALL_LIT);
       switches.setMap(on ? map : null);
     },
@@ -59,16 +64,23 @@ export function createEveningView(show: (dark: Darkness) => void, switches: Swit
       // A light that came back by itself moved no cord.
       if (event?.kind === "off" || event?.kind === "on") switches.pull(event.id);
     },
-    frame({ role, eye, cat }) {
+    frame({ serverNow, role, eye, cat }) {
       if (!on) return;
+      if (cat && cat.id !== bearer) {
+        if (bearer !== null && goneAt < 0) goneAt = serverNow;
+        if (bearer === null || serverNow - goneAt >= FADE_S * 1000) {
+          bearer = cat.id;
+          goneAt = -Infinity;
+        }
+      } else if (cat) goneAt = -Infinity;
       const viewer: Darkness["viewer"] =
         role === "seeker"
           ? { role: "cat", pos: cat?.pos ?? eye, sight: LIGHTS.lantern }
           : role === "hider" || role === "caged"
             ? { role: "mouse", pos: eye, sight: LIGHTS.mouseSight }
             : null;
-      const lantern = cat && { pos: lanternAt(cat, boxes), reach: LIGHTS.lantern + SOFT_EDGE };
-      show({ rooms, viewer, lantern });
+      const lantern = cat && cat.id === bearer && { pos: lanternAt(cat, boxes), reach: LIGHTS.lantern + SOFT_EDGE };
+      show({ rooms, viewer, lantern: lantern || null });
     },
     dispose: () => switches.dispose(),
   };

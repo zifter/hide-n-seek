@@ -5,10 +5,12 @@
 - [x] 1.3 Hide and seek is unchanged. Verify: 270 seeded rounds give the same messages before and after.
 
 ## 2. The game
-- [ ] 2.1 Choosing the mode in the room and on the practice screen, with the reason when it cannot be chosen. Verify: client tests.
-- [ ] 2.2 Turning on screen, own colour, HUD, hunt, results, hiding places, texts in both languages. Verify: client tests, played on
+- [x] 2.1 Choosing the mode in the room and on the practice screen, with the reason when it cannot be chosen. Verify: client tests.
+- [x] 2.2 Turning on screen, own colour, HUD, hunt, results, hiding places, texts in both languages. Verify: client tests, played on
   desktop and on a phone-sized screen, by day and in the evening, with pictures.
-- [ ] 2.3 At most 150 draw calls on Low with six players, five of them cats, in all 18 houses. Verify: measured.
+- [x] 2.3 At most 150 draw calls on Low with six players, five of them cats, in all 18 houses. Verify: measured from
+  every place a player walks to, by day and in the evening. Two steps of the attic stairs in `big-attic` are over it (D7), in Hide
+  and seek too.
 
 ## 3. Bots
 - [ ] 3.1 Bot cats share the house, bot mice flee from all cats. Verify: engine tests, seeded rounds.

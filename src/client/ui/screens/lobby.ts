@@ -7,7 +7,7 @@ import type { ClientMsg, PlayerView, RoomView } from "../../../shared/protocol";
 import { t, type MessageKey } from "../i18n";
 import { clear, colorHex, h } from "../dom";
 import { icon } from "../icons";
-import { botControls, displayName } from "../panels";
+import { botControls, displayName, modeControl } from "../panels";
 import { iconButton } from "./common";
 
 export interface LobbyHandlers {
@@ -57,13 +57,16 @@ export function renderLobby(root: HTMLElement, room: RoomView, selfId: string, b
           handlers.share ? iconButton("share", t("lobby.share"), { class: "secondary", onclick: handlers.share }) : null,
         ),
         h("p", { class: "muted small", text: t("lobby.help") }),
-        h("ul", { class: "how" }, rule("hole", "lobby.rule.cheese"), rule("mask", "lobby.rule.mask"), rule("net", cageOn() ? "lobby.rule.cage" : "lobby.rule.net")),
+        room.settings.mode === "infection"
+          ? h("ul", { class: "how" }, rule("net", "lobby.rule.infectionCat"), rule("mouse", "lobby.rule.infectionWin"), rule("hole", "lobby.rule.infectionCheese"), rule("mask", "lobby.rule.mask"))
+          : h("ul", { class: "how" }, rule("hole", "lobby.rule.cheese"), rule("mask", "lobby.rule.mask"), rule("net", cageOn() ? "lobby.rule.cage" : "lobby.rule.net")),
       ),
       h(
         "section",
         { class: "lobby-players" },
         h("h2", { class: "list-head" }, h("span", { text: t("lobby.players") }), h("span", { class: "muted count", text: `${room.players.length}/${ROOM.maxPlayers}` })),
         list,
+        modeControl(room, selfId, handlers.send),
         botControls(room, selfId, botsAvailable, handlers.send),
         h(
           "div",

@@ -26,6 +26,16 @@ SHALL know which mice have turned.
 - **WHEN** a mouse is caught where no cat fits
 - **THEN** it turns into a cat beside that place, in the same room
 
+### Requirement: Showing who is a cat
+In Infection every cat SHALL wear the colour of its player on the scarf. Cats SHALL see the names of other cats, and mice the name of
+a new cat until it can hunt. The page SHALL tell a caught mouse
+that it is a cat now and when it can hunt, and everybody how many mice are left and who the last one is. The results and the hiding
+places plan SHALL show who turned whom, in the order it happened.
+
+#### Scenario: Three seconds
+- **WHEN** a player's mouse has just turned
+- **THEN** the page shows the seconds until the hunt, and the net cannot be swung
+
 ### Requirement: What new cats have
 Only the first cat SHALL have the echo and items from the shop, and only it SHALL be told what they show. Every cat SHALL see mice in
 the dark by its own lantern only, and other cats always. There SHALL be no cage, no net gun, no ghosts and no pranks.

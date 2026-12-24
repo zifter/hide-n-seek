@@ -108,6 +108,10 @@
 .lobby-foot { margin-top: auto; padding-top: var(--s5); display: flex; flex-direction: column; gap: var(--s3); }
 .panel-section.bots { display: flex; flex-direction: column; margin-top: var(--s5); }
 .panel-section.bots .setting { border-top: 1px solid var(--line); flex-wrap: wrap; gap: var(--s2) var(--s3); padding: var(--s1) 0; }
+.panel-section.mode { display: flex; flex-direction: column; margin-top: var(--s5); }
+.panel-section.mode .setting { border-top: 1px solid var(--line); flex-wrap: wrap; gap: var(--s2) var(--s3); padding: var(--s1) 0; }
+.mode-note { margin: 0; color: var(--paper-2); }
+.solo .mode .mode-note { flex: 1 0 100%; padding-bottom: var(--s2); }
 .panel-section.bots .count { font-variant-numeric: tabular-nums; }
 /* The map row (add-map-choice D5): each map's name over its player range; it wraps on narrow screens. */
 .panel-section.maps { display: flex; flex-direction: column; gap: var(--s2); margin-top: var(--s5); }
@@ -176,6 +180,9 @@ svg.pip-cheese.on { color: var(--cheese); }
 .board .status { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--paper-2); min-width: 0; }
 .board .status svg.i { width: 16px; height: 16px; vertical-align: 0; flex: none; }
 .board .status span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Infection: who caught it and when is worth a second line. */
+.board.infection .status span { white-space: normal; line-height: 1.3; }
+.mark.won { color: var(--cheese); }
 .board .pts, .board .total { text-align: right; font: 600 var(--fs-17) / 1 var(--font); font-variant-numeric: tabular-nums; }
 .board .pts { color: var(--cheese); }
 .board li.board-head .pts, .board li.board-head .total { font: var(--fs-13) / 1 var(--font); color: var(--paper-3); }
@@ -191,6 +198,14 @@ svg.pip-cheese.on { color: var(--cheese); }
 .hiding-said ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s2); }
 .hiding-said li { display: flex; align-items: center; gap: var(--s3); font-size: var(--fs-17); }
 .hiding-said svg.i { width: 24px; height: 24px; flex: none; color: var(--cheese); }
+.chain h3 { margin: var(--s4) 0 var(--s2); }
+.chain ol { list-style: none; margin: 0; padding: 0; }
+.chain li { display: grid; grid-template-columns: 16px minmax(0, 1fr) 18px minmax(0, 1fr) auto; align-items: center; gap: var(--s2); min-height: 32px; border-top: 1px solid var(--line); font-size: var(--fs-15); }
+.chain .num { color: var(--paper-2); font-variant-numeric: tabular-nums; }
+.chain svg.i { width: 18px; height: 18px; color: var(--paper-2); }
+.link-who { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.link-who .dot { flex: none; }
+.link-who span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .plans { grid-area: plans; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: var(--s4); }
 .floor { margin: 0; display: flex; flex-direction: column; gap: var(--s1); }
 .plan { display: block; width: 100%; max-width: 600px; height: auto; font-family: var(--font); }
@@ -260,7 +275,7 @@ svg.pip-cheese.on { color: var(--cheese); }
   .results-tabs ~ .results-buttons { padding-top: var(--s3); padding-bottom: max(var(--s2), var(--safe-b)); }
 }
 @media (max-width: 599px) {
-  .settings-section .seg, .solo .seg, .panel-section.bots .seg { display: flex; width: 100%; flex-wrap: nowrap; }
+  .settings-section .seg, .solo .seg, .panel-section.bots .seg, .panel-section.mode .seg { display: flex; width: 100%; flex-wrap: nowrap; }
   .solo .solo-map .seg { flex-wrap: wrap; }
-  .settings-section .seg button, .solo .seg button, .panel-section.bots .seg button { flex: 1 1 auto; padding: 0 6px; font-size: 14px; min-width: var(--target); }
+  .settings-section .seg button, .solo .seg button, .panel-section.bots .seg button, .panel-section.mode .seg button { flex: 1 1 auto; padding: 0 6px; font-size: 14px; min-width: var(--target); }
 }
