@@ -305,6 +305,10 @@ describe.each(LAYOUTS)("the house, layout %s", (_name, map) => {
 
 describe("the whole house", () => {
   const all = wholeHouse();
+  it("a mouse half behind the end of a wall is caught by the side that shows under the hoop", () => {
+    expect(swingCatches([12.48, 2.88, 1.94], { yaw: 1.5705, pitch: -0.8816 }, [13.24, 2.88, 1.89], all.boxes)).toBe(true);
+  });
+
   it("has every spot, and mouse-only shortcuts that drop from floor to floor", () => {
     expect(all.hidingSpots).toHaveLength(HOUSE_SPOTS.length);
     for (const [a, b] of [["A-shaft", "L-shaft"], ["T-chute", "B-heap"], ["G-balcony", "G-tree"]]) {

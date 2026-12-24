@@ -6,3 +6,6 @@
 - [x] 4 The hoop comes down where the server judges, and a miss shows. Verify: played as the cat at desktop and phone size with 100 ms of delay.
 - [x] 5 Bots aim, and every hiding spot can still be reached. Verify: `test/shared/house.test.ts`, `test/engine/bots-balance.test.ts`, numbers in the PR.
 - [x] 6 Infection balance. Verify: numbers in the PR.
+- [x] 7 From the review: a press that is held up does not move the swing; any part that shows under the net counts, be it narrow; a slow
+  frame does not make a mouse notice the flying net late. Verify: `test/engine/net-aim.test.ts`, `test/shared/rules.test.ts`,
+  `test/shared/house.test.ts`, `test/client/net-gun.test.ts`.

@@ -107,8 +107,9 @@ export interface Player {
   /**
    * A swing: its hoop comes down at `at`, where the cat looks then. `aim` is what is known of that, by what the cat had on its
    * screen at `seen`; without it the latest facing counts. While the news of it is on its way (`waits`) the room waits a little.
+   * `told`: when and where the cat was when the news came. That may be before `at`, if the press was held up on its way.
    */
-  swing: { at: number; aim?: Aim & { seen?: number }; waits?: boolean } | null;
+  swing: { at: number; aim?: Aim & { seen?: number }; waits?: boolean; told?: { at: number; pos: Vec3 } } | null;
   nextSwingAt: number;
   /** The object a disguised mouse looks like, since when, and whether it is still in the jump it changed in; null as a mouse. */
   mask: (PropState & { since: number }) | null;
@@ -910,7 +911,7 @@ export class RoomEngine {
       case "move":
         this.move(p, msg.pos, msg.yaw, msg.air, now, msg.turn);
         if (msg.aim && p.swing?.waits) {
-          p.swing = { at: p.swing.at, aim: { yaw: msg.yaw, ...msg.aim } };
+          p.swing = { at: p.swing.at, aim: { yaw: msg.yaw, ...msg.aim }, told: { at: now, pos: [...p.pos] } };
           // The hoop is down already: the news of it was on its way.
           if (p.swing.at <= now) this.resolveSwing(p, now);
         }
@@ -1786,8 +1787,9 @@ export class RoomEngine {
   /** Whether the hoop of `cat` comes down on a mouse, as the cat saw it: as an object or as itself. */
   private reaches(cat: Player, h: Player, at: number): boolean {
     const { seen, ...aim } = cat.swing?.aim ?? { yaw: cat.yaw, seen: undefined };
-    const { pos, mask } = seen === undefined ? h : this.shown.at(h, Math.max(at - NET.rewindMs, Math.min(at, seen)));
-    return swingCatches(cat.pos, aim, (mask && propBox(this.map, { slot: mask.slot, pos, turn: mask.turn })) ?? pos, this.map.boxes);
+    const told = cat.swing?.told ?? { at, pos: cat.pos };
+    const { pos, mask } = seen === undefined ? h : this.shown.at(h, Math.max(told.at - NET.rewindMs, Math.min(told.at, seen)));
+    return swingCatches(told.pos, aim, (mask && propBox(this.map, { slot: mask.slot, pos, turn: mask.turn })) ?? pos, this.map.boxes);
   }
 
   /** A swing start (spec seeker-tagging): wind-up now, resolved by the server when the hoop is down. */

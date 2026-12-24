@@ -124,6 +124,49 @@ describe("a running mouse and a delay", () => {
   });
 });
 
+describe("a press that is held up on its way", () => {
+  // The hoop is down 150 ms after the press on the screen of the cat. The press comes 120 ms late, the news of the hoop in time.
+  const HOOP = SEEK + 2000;
+  const PRESS = HOOP - NET.windUpMs + 120;
+  /** The cat runs on until the room lets the hoop come down. */
+  const runsOn = ({ e, cat }: ReturnType<typeof room>, dir: 1 | -1) => {
+    for (let t = HOOP + 50; t <= PRESS + NET.windUpMs; t += 50) e.message(cat.id, { t: "move", pos: [CAT[0], 0, CAT[2] + (dir * (t - HOOP) * MOVE.catSpeed) / 1000], yaw: Math.PI / 2, air: false }, t);
+    e.advance(PRESS + NET.windUpMs);
+  };
+
+  it("is judged from where the cat was when its hoop came down", () => {
+    for (const dir of [1, -1] as const) {
+      const r = room();
+      r.press(PRESS, beside);
+      r.down(HOOP, aimAt(CAT, r.mouse.pos));
+      // Never sooner than one wind-up after the press.
+      expect(r.mouse.role).toBe("hider");
+      runsOn(r, dir);
+      expect(r.cat.pos[2]).not.toBeCloseTo(CAT[2], 1);
+      expect(r.mouse.role).toBe("caged");
+    }
+    // Nor does running on bring the hoop over a mouse it was not over.
+    const past = room();
+    past.press(PRESS, beside);
+    past.down(HOOP, aimAt([CAT[0], 0, CAT[2] + 0.4], past.mouse.pos));
+    runsOn(past, 1);
+    expect(past.mouse.role).toBe("hider");
+  });
+
+  it("looks back from the news of the hoop, not from the later moment", () => {
+    const r = room();
+    const at = r.runs(HOOP - 450, HOOP);
+    const seen = HOOP - NET.rewindMs;
+    const [x, y, z] = at(seen);
+    r.press(PRESS, beside);
+    // On the tail of the mouse: over nothing where it was 120 ms later.
+    r.down(HOOP, aimAt(CAT, [x, y, z - 0.1]), seen);
+    r.e.shown.note(r.e.hidersInPlay(), HOOP + 100);
+    r.e.advance(PRESS + NET.windUpMs);
+    expect(r.mouse.role).toBe("caged");
+  });
+});
+
 describe("a mouse in disguise", () => {
   const slot = "novel";
 

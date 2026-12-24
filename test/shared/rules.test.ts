@@ -76,6 +76,23 @@ describe("net (spec seeker-tagging)", () => {
     const wall = [box(-0.6, 0, 0.95, -0.02, 1, 1.0)];
     expect([swing(mouse(1.2), 3, 0, wall), swing(mouse(1.2), -14, 0, wall)]).toEqual([true, false]);
   });
+  it("catches a mouse, or an object, by any part that shows under the hoop, be it narrow", () => {
+    // How far aside they reach in the view of the cat, per metre away.
+    for (const [body, aside] of [[mouse(1.2), 0.16 / 1.2], [box(-0.2, 0, 1, 0.2, 0.36, 1.4), 0.2]] as const) {
+      // 1 cm shows beside a wall right before it, or nothing.
+      for (const [more, hit] of [[-0.01, true], [0.01, false]] as const) {
+        const wall = [box(-1, 0, 0.9, aside * 0.9 + more, 2, 0.95)];
+        expect(swingCatches(cat, { yaw: Math.atan(aside), pitch: aimAt(cat, body).pitch }, body, wall), `${aside} ${more}`).toBe(hit);
+      }
+      // 3 cm show through a slit beside the middle; not when the hoop goes past it.
+      const slit = [box(-1, 0, 0.9, 0.06, 2, 0.95), box(0.09, 0, 0.9, 1, 2, 0.95)];
+      expect(swingCatches(cat, aimAt(cat, body), body, slit), `slit ${aside}`).toBe(true);
+      expect(swingCatches(cat, { yaw: -0.1, pitch: aimAt(cat, body).pitch }, body, slit), `past it ${aside}`).toBe(false);
+      // Only the ears, or the top, over a low wall.
+      const low = [box(-1, 0, 0.9, 1, 0.4, 0.95)];
+      expect(swingCatches(cat, { yaw: 0, pitch: Math.atan2(0.36 - NET.eye, 1.3) }, body, low)).toBe(true);
+    }
+  });
   it("tests the object a mouse looks like, not the mouse inside", () => {
     const mug: Box = box(-0.05, 0, 1.15, 0.05, 0.1, 1.25);
     expect([swing(mug), swing(mug, 10), swing(mug, 14)]).toEqual([true, true, false]);
