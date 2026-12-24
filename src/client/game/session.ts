@@ -231,6 +231,8 @@ export class GameSession {
   /** The mode I have asked for with my last change of the settings. */
   private modeAsked: RoundMode | null = null;
   private modeTimer = 0;
+  /** The host has pressed Start while the mode waits for its second try. */
+  private startAfterMode = false;
   private lastPhase = "";
   private lastRole: Role = "none";
   private lastRound = 0;
@@ -344,7 +346,21 @@ export class GameSession {
 
   private send(m: ClientMsg): void {
     if (m.t === "settings") this.modeAsked = m.mode ?? null;
+    // The round begins in the mode that was chosen: it waits with it for the second try.
+    if (m.t === "start" && this.modeTimer) return void (this.startAfterMode = true);
+    // Another choice: the one before is not asked for any more.
+    if (m.t === "settings" && m.mode && this.modeTimer) return this.sendMode(m);
     this.socket.send(m);
+  }
+
+  private sendMode(m: ClientMsg): void {
+    window.clearTimeout(this.modeTimer);
+    const start = this.startAfterMode;
+    this.modeTimer = 0;
+    this.startAfterMode = false;
+    if (!this.room || this.inRound()) return;
+    this.socket.send(m);
+    if (start) this.socket.send({ t: "start" });
   }
 
   /** The room takes one change of its settings every two seconds: a mode chosen right after another bot has come is asked for once more. */
@@ -353,7 +369,7 @@ export class GameSession {
     this.modeAsked = null;
     if (!mode) return false;
     window.clearTimeout(this.modeTimer);
-    this.modeTimer = window.setTimeout(() => this.room && !this.inRound() && this.socket.send({ t: "settings", mode }), BOTS.settingsIntervalMs);
+    this.modeTimer = window.setTimeout(() => this.sendMode({ t: "settings", mode }), BOTS.settingsIntervalMs);
     return true;
   }
 
@@ -748,8 +764,8 @@ export class GameSession {
     if (phaseInRound(room) && !wasInRound && !this.showMap(room.map, room.light)) return;
     this.room = room;
     const role = this.myRole();
-    // What comes after a catch waits for the replay of it (a final catch has none).
-    if (this.moment && (role === "ghost" || role === "caged" || role === "seeker") && phaseInRound(room)) return;
+    // What comes after a catch waits for the replay of it (a final catch has none). The next round does not wait: its cat may be me.
+    if (this.moment && (role === "ghost" || role === "caged" || (role === "seeker" && wasInRound)) && phaseInRound(room)) return;
     const roleChanged = role !== this.lastRole;
     const phase = room.phase;
     if (phase === "hiding" || phase === "seeking") {
