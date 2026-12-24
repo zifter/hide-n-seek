@@ -208,6 +208,37 @@ describe("in a session", () => {
     expect(h!.scene.meshes.filter((m) => m.name === "echoed")).toHaveLength(0);
   });
 
+  it("a cat that reconnects sees and hears each find once, and one that it missed", () => {
+    const { e, me, start, receive, press } = play("seeker");
+    press();
+    const [first, second] = e.hidersInPlay();
+    first!.pos = [me.pos[0] + 2, me.pos[1], me.pos[2]];
+    if (second) second.pos = [me.pos[0], me.pos[1], me.pos[2] + ECHO.radius + 5];
+    e.message(me.id, { t: "echo" }, start + 50);
+    e.advance(start + 400);
+    receive(start + 400);
+    const [found] = e.state.echo!.found;
+    const back = (at: number) => {
+      e.out = [];
+      e.advance(at);
+      join(e, "c1", "Me", 1, at, { token: me.token });
+      h!.deliver(e, "c1");
+      h!.frame();
+    };
+    const seen = () => [h!.scene.meshes.filter((m) => m.name === "echoed").length, h!.session["echo"].shown(found!.at + 100).length, h!.cues.filter((c) => c === "echoFound").length, h!.cues.filter((c) => c === "echo").length];
+    h!.frame();
+    expect(seen()).toEqual([1, 1, 1, 1]);
+    // While the wave still runs, and after it.
+    back(start + 700);
+    expect(seen()).toEqual([1, 1, 1, 1]);
+    back(start + 2000);
+    expect(seen()).toEqual([1, 1, 1, 1]);
+    // Found while the cat was away.
+    e.state.echo!.found.push({ at: start + 2100, mice: [], spots: [[1, 0, 1]] });
+    back(start + 2200);
+    expect(seen()).toEqual([2, 2, 2, 1]);
+  });
+
   it("a mouse hears the call, and is told when the wave gets to it and how it was seen", () => {
     const { me, start } = play("mouse");
     h!.receive({ t: "echo", wave: { pos: [me.pos[0] + 1, me.pos[1], me.pos[2]], at: start } });
