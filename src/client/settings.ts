@@ -17,9 +17,14 @@ export interface Settings {
   haptics: boolean;
 }
 
+/** `?touch=1`: the touch controls on a desktop, worked with the mouse. */
+export function touchForced(): boolean {
+  return typeof location !== "undefined" && new URLSearchParams(location.search).get("touch") === "1";
+}
+
 /** Phones and tablets: coarse pointer, or `?touch=1` to try the touch controls on a desktop. */
 export function isTouchDevice(): boolean {
-  if (typeof location !== "undefined" && new URLSearchParams(location.search).get("touch") === "1") return true;
+  if (touchForced()) return true;
   return typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches;
 }
 
