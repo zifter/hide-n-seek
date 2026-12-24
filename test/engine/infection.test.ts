@@ -116,7 +116,7 @@ describe("choosing the mode", () => {
     const { e, m } = seeking();
     e.endRound("aborted", START + 1000);
     e.state.infection = newInfection();
-    e.message(e.state.hostId!, { t: "toLobby" }, START + 20_000);
+    e.message(e.state.hostId!, { t: "toLobby" }, START + 10_000);
     expect([e.state.phase, e.view().mode, e.state.infection]).toEqual(["lobby", undefined, null]);
     expect(m).toHaveLength(5);
   });

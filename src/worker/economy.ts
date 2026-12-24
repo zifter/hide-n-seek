@@ -1,6 +1,6 @@
 // The wallets and the shop of a room (spec room-economy, OpenSpec coins-and-shop). The engine calls this; nothing here
 // sends messages.
-import { DISGUISE, ECONOMY, ITEM_KINDS, ROUND, type ItemKind } from "../shared/constants";
+import { DISGUISE, ECONOMY, ITEM_KINDS, type ItemKind } from "../shared/constants";
 import { buyBlock, priceOf, type BuyError, type Purse, type ShopRole } from "../shared/economy";
 import { USABLE } from "../shared/items";
 import type { Player, RoomEngine } from "./engine";
@@ -68,7 +68,7 @@ export function settle(p: Player, gun = true): number {
   return back;
 }
 
-/** A room that comes back without coins: nothing bought before works, and nobody waits for a shop, only for the hiding places. */
+/** A room that comes back without coins: nothing bought before works. */
 export function withoutShop(e: RoomEngine): void {
   const s = e.state;
   for (const p of s.players) {
@@ -79,9 +79,6 @@ export function withoutShop(e: RoomEngine): void {
   }
   s.items = null;
   s.leaders = [];
-  if (!s.shopping || e.hiding) return;
-  s.shopping = null;
-  if (s.phase === "results" && !s.starting && s.results) s.deadline = s.results.autoNextAt = (s.endedAt ?? 0) + ROUND.resultsWithBotsMs;
 }
 
 /** The most disguise charges a mouse can hold this round. */

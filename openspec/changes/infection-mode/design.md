@@ -72,7 +72,8 @@ both modes and was more before this change (173 in the evening); it is a matter 
 - **A bot that has turned** starts to search with an empty head: what was delivered before is no clue, and it does not use what it knew as a mouse. The same after a restart of the server.
 
 ## D9 Balance
-Measured with rounds of bots alone, the person's place played by a bot too, in all 18 houses, half of them in the evening. Without
+Measured with rounds of bots alone, the person's place played by a bot too, in all 18 houses, half of them in the evening. The first figures are from
+rounds with 30 s of hiding, the table is with the 15 s of today. Without
 changes 19 % of the rounds on Normal were down to one mouse in the first third, with 10 players 31 %. Slower new cats alone (down to
 65 % of the first cat's speed) left it at 11 % and at half of the time for the median with 10 players: bots win by finding mice, not by
 running. So new cats run a little slower, and with each cat more every cat **bot** takes longer to notice, to swing and to look around
@@ -80,8 +81,8 @@ running. So new cats run a little slower, and with each cat more every cat **bot
 
 | Rounds (Normal, 324) | one mouse left in the first third | one or two have won | three or more | one left after, share of the time (median) |
 |---|---|---|---|---|
-| 5 players | 8 % | 86 % | 14 % | 0.80 |
-| 7 players | 6 % | 88 % | 12 % | 0.82 |
-| 10 players | 4 % | 72 % | 29 % | 0.90 |
+| 5 players | 5 % | 84 % | 16 % | 0.86 |
+| 7 players | 3 % | 86 % | 14 % | 0.83 |
+| 10 players | 2 % | 80 % | 19 % | 0.94 |
 
-Hard (162 rounds): 5 % in the first third, 89 % one or two. Easy (162): 2 % and 77 %. Easy has its own, smaller figures, else with 10 players almost all would get away.
+With 30 s, Hard (162 rounds): 5 % in the first third, 89 % one or two. Easy (162): 2 % and 77 %. Easy has its own, smaller figures, else with 10 players almost all would get away.

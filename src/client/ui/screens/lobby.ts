@@ -1,13 +1,14 @@
 // Lobby (redesign-game-ui D4.6, interface v3): the room code large, copy and share, the rules in a
-// few lines, the player list as rows with quiet marks, the host's bot controls, and the start button
+// few lines, the player list as rows with quiet marks, the room settings, and the start button
 // with its reason (host) or the waiting line (guests). Host controls follow `host` in each state.
-import { cageOn } from "../../../shared/cage-switch";
 import { PALETTE, ROOM } from "../../../shared/constants";
 import type { ClientMsg, PlayerView, RoomView } from "../../../shared/protocol";
+import { rulesOf } from "../../../shared/room-rules";
 import { t, type MessageKey } from "../i18n";
 import { clear, colorHex, h } from "../dom";
 import { icon } from "../icons";
-import { botControls, displayName, modeControl } from "../panels";
+import { displayName } from "../panels";
+import { lacks, roomSettings, type Fold } from "../room-settings";
 import { iconButton } from "./common";
 
 export interface LobbyHandlers {
@@ -15,6 +16,8 @@ export interface LobbyHandlers {
   copyLink(): Promise<boolean>;
   share?: () => void;
   send(msg: ClientMsg): void;
+  /** The rules of the round in the settings are open. */
+  fold: Fold;
 }
 
 export function playerRow(p: PlayerView, selfId: string): HTMLElement {
@@ -58,16 +61,15 @@ export function renderLobby(root: HTMLElement, room: RoomView, selfId: string, b
         ),
         h("p", { class: "muted small", text: t("lobby.help") }),
         room.settings.mode === "infection"
-          ? h("ul", { class: "how" }, rule("net", "lobby.rule.infectionCat"), rule("mouse", "lobby.rule.infectionWin"), rule("hole", "lobby.rule.infectionCheese"), rule("mask", "lobby.rule.mask"))
-          : h("ul", { class: "how" }, rule("hole", "lobby.rule.cheese"), rule("mask", "lobby.rule.mask"), rule("net", cageOn() ? "lobby.rule.cage" : "lobby.rule.net")),
+          ? h("ul", { class: "how" }, rule("net", "lobby.rule.infectionCat"), rule("mouse", "lobby.rule.infectionWin"), rule("hole", lacks(rulesOf(room.settings.rules)).shop ? "lobby.rule.infectionCheeseOnly" : "lobby.rule.infectionCheese"), rule("mask", "lobby.rule.mask"))
+          : h("ul", { class: "how" }, rule("hole", "lobby.rule.cheese"), rule("mask", "lobby.rule.mask"), rule("net", lacks(rulesOf(room.settings.rules)).cage ? "lobby.rule.net" : "lobby.rule.cage")),
       ),
       h(
         "section",
         { class: "lobby-players" },
         h("h2", { class: "list-head" }, h("span", { text: t("lobby.players") }), h("span", { class: "muted count", text: `${room.players.length}/${ROOM.maxPlayers}` })),
         list,
-        modeControl(room, selfId, handlers.send),
-        botControls(room, selfId, botsAvailable, handlers.send),
+        roomSettings(room, selfId, botsAvailable, handlers.send, handlers.fold),
         h(
           "div",
           { class: "lobby-foot" },

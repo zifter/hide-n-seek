@@ -95,10 +95,10 @@ describe("the tab on the results", () => {
     return [text(root, "[role=tab]"), (root.querySelector(".results-screen") as HTMLElement).dataset.tab, !!root.querySelector(".hiding")];
   };
   it("is there once the server has told of this round, and the scores come first", () => {
-    expect(show(story)).toEqual([["Scores", "Hiding places"], "board", true]);
+    expect(show(story)).toEqual([["Scores", "Hiding places", "Settings"], "board", true]);
     expect(show(story, "hiding")[1]).toBe("hiding");
-    expect(show(null, "hiding")).toEqual([[], "board", false]);
-    expect(show({ ...story, round: 2 }, "hiding")).toEqual([[], "board", false]);
-    expect(show({ round: 1, mice: [] })).toEqual([[], "board", false]);
+    expect(show(null, "hiding")).toEqual([["Scores", "Settings"], "board", false]);
+    expect(show({ ...story, round: 2 }, "hiding")).toEqual([["Scores", "Settings"], "board", false]);
+    expect(show({ round: 1, mice: [] })).toEqual([["Scores", "Settings"], "board", false]);
   });
 });

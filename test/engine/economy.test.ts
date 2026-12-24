@@ -7,7 +7,7 @@ import type { SoloSettings } from "../../src/shared/protocol";
 import { priceOf } from "../../src/shared/economy";
 import { RoomEngine, type Player } from "../../src/worker/engine";
 import { fixLeaders } from "../../src/worker/economy";
-import { drain, join, sent, T0 } from "./helpers";
+import { drain, goOn, join, sent, T0 } from "./helpers";
 
 /** A cat (c1) and mice (c2, c3) at the start of seeking. */
 function seeking(economy = true) {
@@ -194,7 +194,7 @@ describe("the shop between rounds", () => {
     e.disconnect("c2", now + 5);
     drain(e);
     // B seeks instead of A, who sits the round out.
-    e.message(cat.id, { t: "start" }, now + 10);
+    goOn(e, now + 10);
     expect(e.seeker()).toBe(b);
     expect([a.wallet, b.wallet]).toEqual([15, 15]);
     expect([a.items, b.items, a.reserved, b.reserved]).toEqual([[], [], [], []]);
@@ -331,34 +331,35 @@ describe("the pause alone with bots", () => {
     shop(true, 29);
     expect([phaseAt(29.9), phaseAt(30)]).toEqual(["results", "hiding"]);
   });
-  it("does not wait with a friend in the room, nor without coins and hiding places", () => {
+  it("does not wait any longer with a friend in the room, but for the settings also without coins and hiding places", () => {
     const { e, shop, phaseAt } = alone();
     join(e, "c2", "Friend", 2, e.state.endedAt! + 1000);
     shop(true, 3);
-    expect([phaseAt(5.9), phaseAt(6)]).toEqual(["results", "hiding"]);
+    expect([phaseAt(14.9), phaseAt(15)]).toEqual(["results", "hiding"]);
     const off = alone(false, false);
     off.shop(true, 3);
-    expect(off.phaseAt(6)).toBe("hiding");
+    expect(off.phaseAt(6)).toBe("results");
   });
-  it("a friend who joins ends the wait, also while the one with the shop is away", () => {
+  it("a friend who joins finds the wait as it was, also while the one with the shop is away", () => {
     for (const away of [false, true]) {
       const { e, shop, phaseAt, at } = alone();
       shop(true, 1);
       if (away) e.disconnect("c1", at(1.5));
       join(e, "c2", "Friend", 2, at(2));
-      expect(e.state.results!.autoNextAt).toBe(at(6));
-      expect(phaseAt(5.9)).toBe("results");
+      // A running pause never gets shorter (OpenSpec room-settings).
+      expect(e.state.results!.autoNextAt).toBe(at(30));
+      expect([phaseAt(29.9), phaseAt(30)]).toEqual(["results", "hiding"]);
     }
   });
   it("waits for a shop that is open when the last friend goes", () => {
     const { e, shop, phaseAt, at } = alone();
     join(e, "c2", "Friend", 2, at(0.5));
     shop(true, 2);
-    expect(e.state.results!.autoNextAt).toBe(at(6));
+    expect(e.state.results!.autoNextAt).toBe(at(15));
     e.disconnect("c2", at(3));
     expect(e.state.results!.autoNextAt).toBe(at(30));
-    expect(phaseAt(6)).toBe("results");
-    shop(false, 7);
+    expect(phaseAt(15)).toBe("results");
+    shop(false, 16);
     expect(e.state.phase).toBe("hiding");
     // Closed before the friend goes: nothing to wait for.
     const r = alone();
@@ -366,7 +367,7 @@ describe("the pause alone with bots", () => {
     r.shop(true, 1);
     r.shop(false, 2);
     r.e.disconnect("c2", r.at(3));
-    expect(r.phaseAt(6)).toBe("hiding");
+    expect(r.phaseAt(15)).toBe("hiding");
   });
   it("a page that comes back late does not stretch the thirty seconds", () => {
     const { e, me, shop, phaseAt, at } = alone();
@@ -389,9 +390,8 @@ describe("the pause alone with bots", () => {
     const same = back(10, true);
     expect([same.phaseAt(29.9), same.phaseAt(30)]).toEqual(["results", "hiding"]);
   });
-  it("a room that comes back with coins and hiding places switched off has no items and no wait", () => {
-    const { e, me, shop, at } = alone();
-    shop(true, 3);
+  it("a room that comes back with coins switched off has no items", () => {
+    const { e, me, at } = alone();
     e.player(me)!.reserved = [{ item: "spare", paid: 3 }];
     e.state.leaders = [me];
     const off = RoomEngine.restore(e.serialize(), FLAT, at(4), new Set(["c1"]), { botsEnabled: true, economy: false, hiding: false });

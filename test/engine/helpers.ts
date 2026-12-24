@@ -25,3 +25,9 @@ export function sent(e: RoomEngine, conn: string): ServerMsg[] {
 export function drain(e: RoomEngine): void {
   e.out = [];
 }
+
+/** Everybody here presses Next on the results; the host starts from the lobby. */
+export function goOn(e: RoomEngine, now: number): void {
+  if (e.state.phase === "lobby") return e.message(e.state.hostId!, { t: "start" }, now);
+  for (const p of e.connectedHumans()) e.message(p.id, { t: "next" }, now);
+}

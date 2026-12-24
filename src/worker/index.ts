@@ -1,5 +1,5 @@
 import { ROOM } from "../shared/constants";
-import { parseSolo } from "../shared/protocol";
+import { parseChoice, parseSolo } from "../shared/protocol";
 import { DEEP_LINK_PATH, generateRoomCode, normalizeRoomCode } from "../shared/roomCode";
 import type { Env } from "./env";
 import { originAllowed } from "./origin";
@@ -18,7 +18,7 @@ const json = (body: unknown, status = 200) =>
 /** A 404 may be a file of a build that is still being rolled out: nobody may keep the answer. */
 const notFound = () => new Response("Not found", { status: 404, headers: { "Cache-Control": "no-store" } });
 
-/** Creates a room (spec game-hosting): `{ solo? }` in, `{ code, hostTicket }` out. */
+/** Creates a room (spec game-hosting): `{ solo? }`, or `{ mode?, rules? }` for friends, in, `{ code, hostTicket }` out. */
 async function createRoom(request: Request, env: Env): Promise<Response> {
   let body: unknown = null;
   if ((request.headers.get("Content-Type") ?? "").includes("application/json")) {
@@ -39,7 +39,7 @@ async function createRoom(request: Request, env: Env): Promise<Response> {
   for (let i = 0; i < ROOM.createRetries; i++) {
     const code = generateRoomCode();
     const ticket = randomToken();
-    if (await env.ROOMS.get(env.ROOMS.idFromName(code)).create(code, ticket, solo)) return json({ code, hostTicket: ticket });
+    if (await env.ROOMS.get(env.ROOMS.idFromName(code)).create(code, ticket, solo, solo ? {} : parseChoice(body))) return json({ code, hostTicket: ticket });
   }
   return json({ error: "no_code" }, 503);
 }

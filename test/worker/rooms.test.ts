@@ -36,6 +36,15 @@ describe("room API (spec game-hosting)", () => {
 });
 
 describe("rooms over WebSockets (spec game-rooms)", () => {
+  it("begins with the settings the device of the host remembers, as far as they are known", async () => {
+    const res = await SELF.fetch("https://nooks.zifter.dev/api/rooms", { method: "POST", headers: { Origin: ORIGIN, "Content-Type": "application/json" }, body: JSON.stringify({ mode: "infection", rules: { seek: "long", pause: 99, cage: true } }) });
+    const { code, hostTicket } = await res.json<{ code: string; hostTicket: string }>();
+    const host = await joinAs(code, "Host", 1, { ticket: hostTicket });
+    const m = await host.c.waitFor((x) => x.t === "welcome");
+    expect(m.t === "welcome" && m.room.settings).toMatchObject({ mode: "infection", rules: { seek: "long" } });
+    expect(m.t === "welcome" && m.room.settings.rules).toEqual({ seek: "long" });
+  });
+
   it("join: the ticket holder is host; lookup shows players and taken colours", async () => {
     const { code, hostTicket } = await createRoom();
     const host = await joinAs(code, "Host", 1, { ticket: hostTicket });
