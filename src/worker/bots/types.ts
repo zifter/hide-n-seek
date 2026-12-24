@@ -128,8 +128,9 @@ export interface Percept {
   left?: number;
   /** In the mode Infection. */
   infection?: boolean;
-  /** For a cat bot there: the other cats in its view. */
+  /** For a cat bot there: the other cats in its view, and how fast it may run, as a share of the first cat's speed. */
   cats?: Vec3[];
+  speed?: number;
 }
 
 export interface Intent {

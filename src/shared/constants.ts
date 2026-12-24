@@ -2,7 +2,7 @@
 // module). Times are in milliseconds, distances in meters, angles in degrees unless named *Rad.
 
 /** Wire protocol version; changes whenever messages, the shared movement or the maps change. */
-export const PROTOCOL_VERSION = 17;
+export const PROTOCOL_VERSION = 18;
 
 export const ROOM = {
   codeLength: 4,
@@ -214,7 +214,7 @@ export const INFECTION = {
   /** A mouse that has turned can neither move nor swing for this long, ms. */
   turnMs: 3_000,
   /** From then on it runs this many times as fast as the first cat. */
-  newCatSpeed: 1,
+  newCatSpeed: 0.9,
   /** The hunt for the last mouse, ms at most: it ends with the time of the round if that comes first. */
   huntMs: 20_000,
   /** Points on top for the last mouse if it is still free after the hunt. */
@@ -549,6 +549,12 @@ export const BOT_PACK = {
   fleeMemoryMs: 5_000,
   /** The way a cat walks is longer than the straight line, about so many times. */
   wayRound: 1.3,
+  /** With each cat more, every cat bot takes this much longer to notice and to swing, and looks around this much longer. */
+  ease: {
+    easy: { reaction: 0.1, swingDelay: 0.05, look: 0.05 },
+    normal: { reaction: 0.4, swingDelay: 0.25, look: 0.15 },
+    hard: { reaction: 0.4, swingDelay: 0.25, look: 0.15 },
+  },
 } as const;
 
 /** Route searches all bots of a room may make in one tick (spec bot-players, bounded bot work). */

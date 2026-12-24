@@ -69,3 +69,18 @@ both modes and was more before this change (173 in the evening); it is a matter 
   at it, by a way and to a spot clear of all it has seen in the last 5 s. Only the way from the cat it runs from is searched in the map, for
   the others the distance is enough: searches are limited in each tick. The last mouse does not go for cheese any more.
 - **A bot that has turned** starts to search with an empty head: what was delivered before is no clue, and it does not use what it knew as a mouse.
+
+## D9 Balance
+Measured with rounds of bots alone, the person's place played by a bot too, in all 18 houses, half of them in the evening. Without
+changes 19 % of the rounds on Normal were down to one mouse in the first third, with 10 players 31 %. Slower new cats alone (down to
+65 % of the first cat's speed) left it at 11 % and at half of the time for the median with 10 players: bots win by finding mice, not by
+running. So new cats run a little slower, and with each cat more every cat **bot** takes longer to notice, to swing and to look around
+(`BOT_PACK.ease`). People play against people without that; there the speed is the only thing to turn.
+
+| Rounds (Normal, 324) | one mouse left in the first third | one or two have won | three or more | one left after, share of the time (median) |
+|---|---|---|---|---|
+| 5 players | 6 % | 88 % | 12 % | 0.77 |
+| 7 players | 6 % | 87 % | 13 % | 0.85 |
+| 10 players | 1 % | 82 % | 19 % | 0.91 |
+
+Hard: 4 % in the first third, 93 % one or two. Easy has its own, smaller figures, else with 10 players almost all would get away.

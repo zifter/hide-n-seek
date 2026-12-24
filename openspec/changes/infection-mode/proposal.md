@@ -34,6 +34,8 @@ Rules added while building, because the ones above leave them open:
     gives 3, a mouse with cheese 1 more. There are no 2 extra points for catching everybody, because in this mode the cats work together.
 16. Somebody who joins late and watches sees all cats, and nothing of the mice, as now.
 17. What a popper or the echo shows, only the cat that used it sees. The mice can still buy the spare disguise.
+18. A cat that has turned runs at 90 % of the first cat's speed (3.06 m/s): a little faster than a mouse (3 m/s), so it can still
+    catch one alone, but not from far behind.
 
 ## Out of scope
 - Other modes, a choice of who is the first cat other than the present one, teams.
@@ -43,4 +45,5 @@ Rules added while building, because the ones above leave them open:
 - New capability `infection-mode`; `bot-players` gets several bot cats.
 - New in the protocol: `mode` in the settings, the round and the results, `last`, `turned`, `catches`, `won`, the outcome `last`.
 - Hide and seek plays exactly as before. This is checked by comparing every message of seeded rounds with the version before.
-- Everything is behind `INFECTION_ON` in `src/shared/infection-switch.ts`, off for now. `DEV_INFECTION=on npm run dev` plays with it.
+- Everything is behind `INFECTION_ON` in `src/shared/infection-switch.ts`; it is on with protocol version 18. With `DEV_INFECTION=off`
+  a development server plays without it.

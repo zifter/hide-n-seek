@@ -1,7 +1,7 @@
 // The bot level of one round: `BOT_LEVEL` is tuned for a few mice on a small map, this fits it to the
 // room (spec bot-players). More mice are found by chance more often, so the cat reacts slower. On a map
 // with a long way round it is brisker and surer, and mouse bots wait longer before they go for cheese.
-import { BOT_LEVEL, BOT_ROOM } from "../../shared/constants";
+import { BOT_LEVEL, BOT_PACK, BOT_ROOM } from "../../shared/constants";
 import type { MapDef } from "../../shared/maps/types";
 import { routesFrom } from "../../shared/nav";
 import type { Difficulty } from "../../shared/protocol";
@@ -55,4 +55,11 @@ export function levelFor(map: MapDef, mice: number, difficulty: Difficulty): Bot
     cheeseCalmMs: base.cheeseCalmMs * (1 + (far.cheeseCalm - 1) * Math.min(far.cheeseMost, way)),
     rescueCalmMs: base.rescueCalmMs * surer(cage.calm[difficulty]),
   };
+}
+
+/** The level of each cat bot when there are `cats` of them (Infection): together they find a mouse soon enough. */
+export function packLevel(level: BotLevel, cats: number, difficulty: Difficulty): BotLevel {
+  const { reaction, swingDelay, look } = BOT_PACK.ease[difficulty];
+  const more = Math.max(0, cats - 1);
+  return { ...level, reactionMs: level.reactionMs * (1 + reaction * more), swingDelayMs: level.swingDelayMs * (1 + swingDelay * more), lookMs: level.lookMs * (1 + look * more) };
 }

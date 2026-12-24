@@ -62,7 +62,7 @@ function seeking(mice = 5, { watcher: watched, ...over }: Partial<EngineOptions>
 }
 
 describe("choosing the mode", () => {
-  it("is off until the switch is on, and one word turns it on for a development server", () => {
+  it("is there while the switch is on, and one word turns it on or off for a development server", () => {
     expect([infectionOn(false, ""), infectionOn(false, "on"), infectionOn(true, ""), infectionOn(true, "off")]).toEqual([false, true, true, false]);
     const { e, all, of } = room(6, { infection: false });
     e.message(all[0]!.id, { t: "settings", mode: "infection" }, T0);

@@ -3,7 +3,7 @@
 // and hands the result to the engine through the same checks as a human's messages. Bots act only
 // while a human is connected; their randomness comes from seeds of the room code, round and bot id.
 import { isFree } from "../../shared/cheese";
-import { BOT_ITEMS, BOT_LEVEL, BOT_PACK, BOT_SEARCHES_PER_TICK, BOT_TUNING, BODY, CHEESE, DISGUISE, ECONOMY, HOP_SOUND, MOVE } from "../../shared/constants";
+import { BOT_ITEMS, BOT_LEVEL, BOT_PACK, BOT_SEARCHES_PER_TICK, BOT_TUNING, BODY, CHEESE, DISGUISE, ECONOMY, HOP_SOUND, INFECTION, MOVE } from "../../shared/constants";
 import { propBox, propSources, tailTip, wobbleAt } from "../../shared/disguise";
 import type { Vec3 } from "../../shared/geom";
 import type { EchoWave } from "../../shared/echo";
@@ -19,7 +19,7 @@ import { lampsView } from "../lamps";
 import { assignSpots, MouseBrain, rng, SeekerBrain, type Brain, type Pack, type SpotClaims, type Work } from "./brain";
 import { isHeld, itemsFor, left } from "../items";
 import { GhostBrain } from "./ghost";
-import { levelFor } from "./level";
+import { levelFor, packLevel } from "./level";
 import { EYE, lookable, noticeTimes, objectOnScreen, pointOnScreen, pointsOnScreen, Sight, tailInView, type Seeable, type SeeableObject } from "./perceive";
 import type { CheesePercept, EchoPercept, ItemsPercept } from "./types";
 
@@ -97,6 +97,7 @@ export class BotDriver {
     const lvl = BOT_LEVEL[s.settings.difficulty];
     // Everyone who was a mouse when the round began counts, the caught ones too.
     const level = levelFor(e.map, Math.max(1, e.players.filter((p) => p.role === "hider" || p.turnedAt || p.role === "caged" || p.role === "ghost").length), s.settings.difficulty);
+    const catLevel = s.infection ? packLevel(level, e.players.filter((p) => p.role === "seeker" && !p.left).length, s.settings.difficulty) : level;
     // A disguised mouse hides what is behind it, as a real object does.
     const solid = [...e.map.boxes, ...e.hidersInPlay().flatMap((h) => (h.mask ? [{ ...propBox(e.map, { slot: h.mask.slot, pos: h.pos, turn: h.mask.turn })!, slot: `mouse:${h.id}` }] : []))];
     const objects = s.phase === "seeking" && e.bots().some((b) => b.role === "seeker") ? this.objectsIn(e, now) : [];
@@ -150,13 +151,13 @@ export class BotDriver {
         e.move(bot, bot.pos, bot.yaw, false, now);
         continue;
       }
-      const seen = st.sight.update(now, visible, kind === "cat" ? level.reactionMs : lvl.reactionMs);
+      const seen = st.sight.update(now, visible, kind === "cat" ? catLevel.reactionMs : lvl.reactionMs);
       const taken = kind === "mouse" ? this.takenSpots(e, bot) : [];
       const things =
         bot.role === "seeker"
-          ? st.objects.objects(now, objects.filter((o) => !e.tooDark(bot, o.pos) && objectOnScreen(bot.pos, bot.yaw, o, cover, s.settings.difficulty)), level.reactionMs, (o) => tailInView(bot.pos, bot.yaw, o, cover))
+          ? st.objects.objects(now, objects.filter((o) => !e.tooDark(bot, o.pos) && objectOnScreen(bot.pos, bot.yaw, o, cover, s.settings.difficulty)), catLevel.reactionMs, (o) => tailInView(bot.pos, bot.yaw, o, cover))
           : [];
-      const dim = bot.role === "seeker" && s.phase === "seeking" ? this.dimAround(e, bot, level.reactionMs, now) : null;
+      const dim = bot.role === "seeker" && s.phase === "seeking" ? this.dimAround(e, bot, catLevel.reactionMs, now) : null;
       const knocks = bot.role === "seeker" && s.phase === "seeking" ? hops.filter((h) => !e.tooDark(bot, h.pos) && this.hears(e, bot, h)).map((h) => h.pos) : [];
       const carrying = !!e.carriedBy(bot);
       const cheese = this.cheeseOf(e, bot, carrying, cover);
@@ -165,7 +166,7 @@ export class BotDriver {
       const items = e.economy && s.phase === "seeking" ? this.itemsOf(e, bot, st, cover, lvl.reactionMs, now) : undefined;
       const echo = s.echo && s.phase === "seeking" ? this.echoOf(e, bot, now) : undefined;
       const cage = e.cage && e.map.cage && s.phase === "seeking" ? { inside, creak: creak === Infinity ? null : creak, can: bot.role === "hider" && (!!bot.opening || canOpen(e, bot, now)), opening: bot.opening?.at ?? null } : undefined;
-      const intent = st.brain.think({ taken, phase: s.phase, now, self: { pos: bot.pos, yaw: bot.yaw, onGround: st.body.onGround }, seen, objects: things, knocks, ...(dim ? { dim } : {}), mask, cheese, miceLeft, difficulty: s.settings.difficulty, level, ...(lights ? { lights } : {}), ...(items ? { items } : {}), ...(echo ? { echo } : {}), ...(cage ? { cage, left: s.deadline! - now } : {}), finale: inFinale(e.finaleAt, now), ...(s.infection ? { infection: true, ...(kind === "cat" ? { cats: this.catsInView(e, bot, cover) } : {}) } : {}) }, st.body, this.work);
+      const intent = st.brain.think({ taken, phase: s.phase, now, self: { pos: bot.pos, yaw: bot.yaw, onGround: st.body.onGround }, seen, objects: things, knocks, ...(dim ? { dim } : {}), mask, cheese, miceLeft, difficulty: s.settings.difficulty, level: kind === "cat" ? catLevel : level, ...(lights ? { lights } : {}), ...(items ? { items } : {}), ...(echo ? { echo } : {}), ...(cage ? { cage, left: s.deadline! - now } : {}), finale: inFinale(e.finaleAt, now), ...(s.infection ? { infection: true, ...(kind === "cat" ? { cats: this.catsInView(e, bot, cover), ...(bot.turnedAt ? { speed: INFECTION.newCatSpeed } : {}) } : {}) } : {}) }, st.body, this.work);
       if (intent.mask !== undefined && intent.mask !== !!bot.mask) e.setMask(bot, intent.mask, now, intent.turn);
       // Holding the cheese control, or letting go of it.
       if (intent.take && !carrying) {
