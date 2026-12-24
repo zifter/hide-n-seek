@@ -13,6 +13,7 @@ import type { RoomFiles } from "./downloads";
 import { createDust } from "./dust";
 import { createEchoView, type EchoView } from "./echo";
 import { createEveningView, type EveningView } from "./evening";
+import { createHolesView, type HolesView } from "./holes";
 import { lampMesh } from "./lamp-mesh";
 import { createLighting, readEnvironment, type Lighting } from "./lights";
 import { createMapView, type MapView } from "./map-view";
@@ -39,6 +40,8 @@ export interface World {
   /** The objects a mouse can turn into. */
   props: PropModels;
   cheese: CheeseModels;
+  /** The light at the mouse holes, for whoever carries cheese. */
+  holes: HolesView;
   /** Mousetraps and poppers; their models are only fetched for a room with coins. */
   items: ItemModels;
   /** The cage for caught mice. */
@@ -93,6 +96,7 @@ export async function createWorld(stage: Stage, map: MapDef, quality: Quality, f
   const view = createMapView(stage.scene, map, lighting, manifest, shared, motion);
   const props = createPropModels(stage.scene, map, manifest, shared);
   const cheese = createCheeseModels(stage.scene, manifest, shared, motion);
+  const holes = createHolesView(stage.scene);
   const items = createItemModels(stage.scene, manifest, shared, motion);
   const cage = createCageModel(stage.scene, manifest, shared, motion);
   const netGun = createNetGunView(stage.scene, manifest, shared, motion);
@@ -174,6 +178,7 @@ export async function createWorld(stage: Stage, map: MapDef, quality: Quality, f
     view,
     props,
     cheese,
+    holes,
     items,
     cage,
     bodies,
@@ -200,6 +205,7 @@ export async function createWorld(stage: Stage, map: MapDef, quality: Quality, f
       items.dispose();
       cage.dispose();
       cheese.dispose();
+      holes.dispose();
       netGun.dispose();
       props.dispose();
       view.dispose();

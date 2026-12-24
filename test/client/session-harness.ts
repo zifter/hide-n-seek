@@ -13,6 +13,7 @@ import { createCheeseModels } from "../../src/client/scene/cheese";
 import { createPropModels } from "../../src/client/scene/disguise";
 import { createItemModels } from "../../src/client/scene/item-models";
 import { createEveningView } from "../../src/client/scene/evening";
+import { createHolesView } from "../../src/client/scene/holes";
 import { createNetGunView } from "../../src/client/scene/net-gun";
 import { createEchoView } from "../../src/client/scene/echo";
 import { createPrankView } from "../../src/client/scene/pranks";
@@ -61,7 +62,7 @@ export function startSession(over: Partial<SessionContext> = {}): Harness {
   const nothing: object = new Proxy({}, { get: () => () => undefined });
   const ctx: SessionContext = {
     stage: { scene, camera, engine: scene.getEngine() } as unknown as SessionContext["stage"],
-    world: { map: FLAT, bodies: new Set(), lighting: nothing, props: createPropModels(scene, FLAT, { assets: {} }), cheese: createCheeseModels(scene, { assets: {} }), pranks: createPrankView(() => FLAT, () => undefined, () => undefined), items: createItemModels(scene, { assets: {} }), cage: createCageModel(scene, { assets: {} }, null as never, { time: 0, on: true, light: false }), netGun: createNetGunView(scene, { assets: {} }, null as never, { time: 0, on: true, light: false }), echo: createEchoView(scene, () => undefined), evening: createEveningView(() => {}, { preload: async () => {}, setMap() {}, pull() {}, setFuse() {}, look() {}, dispose() {} }) } as unknown as SessionContext["world"],
+    world: { map: FLAT, bodies: new Set(), lighting: nothing, props: createPropModels(scene, FLAT, { assets: {} }), cheese: createCheeseModels(scene, { assets: {} }), holes: createHolesView(scene), pranks: createPrankView(() => FLAT, () => undefined, () => undefined), items: createItemModels(scene, { assets: {} }), cage: createCageModel(scene, { assets: {} }, null as never, { time: 0, on: true, light: false }), netGun: createNetGunView(scene, { assets: {} }, null as never, { time: 0, on: true, light: false }), echo: createEchoView(scene, () => undefined), evening: createEveningView(() => {}, { preload: async () => {}, setMap() {}, pull() {}, setFuse() {}, look() {}, dispose() {} }) } as unknown as SessionContext["world"],
     loadMap: () => Promise.resolve(true),
     showMap: () => true,
     root,

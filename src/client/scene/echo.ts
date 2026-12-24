@@ -8,9 +8,9 @@ import type { InstancedMesh } from "@babylonjs/core/Meshes/instancedMesh";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import type { Scene } from "@babylonjs/core/scene";
 import { ECHO } from "../../shared/constants";
-import type { EchoFound, EchoWave } from "../../shared/echo";
+import { echoStrength, type EchoFound, type EchoWave } from "../../shared/echo";
 import type { Vec3 } from "../../shared/geom";
-import { overAll, shownMouse } from "./shown-mouse";
+import { fades, overAll, setStrength, shownMouse } from "./shown-mouse";
 
 /** What the shader draws of a wave. */
 export interface WaveLight {
@@ -35,8 +35,8 @@ export interface EchoView {
 
 /** The rings behind the front run out past the end of the wave for this part of its time. */
 const RUN_OUT = 0.3;
-/** What the echo shows comes and goes softly, ms. */
-const SOFT_MS = { in: 90, out: 260 } as const;
+/** What the echo shows comes softly, ms. */
+const SOFT_IN_MS = 90;
 const BLUR_PX = 64;
 
 /** The wave at a moment, or null when there is nothing to draw. */
@@ -47,12 +47,10 @@ export function waveLight(w: EchoWave, now: number, calm: boolean): WaveLight | 
   return { pos: w.pos, front: k * ECHO.radius, strength: Math.min(1, (1 + RUN_OUT - k) / RUN_OUT), calm };
 }
 
-/** How large something shown is, by how long ago the wave reached it, ms: 0 when it is over. */
+/** How large something shown is, by how long ago the wave reached it, ms. It goes by fading, not by getting small. */
 export function shownSize(ms: number, calm = false): number {
-  if (ms < 0 || ms >= ECHO.showMs) return 0;
-  const into = Math.min(1, ms / SOFT_MS.in);
-  const left = Math.min(1, (ECHO.showMs - ms) / SOFT_MS.out);
-  return calm ? 1 : (1 - (1 - into) ** 2) * (1 - (1 - left) ** 2);
+  if (ms < 0) return 0;
+  return calm ? 1 : 1 - (1 - Math.min(1, ms / SOFT_IN_MS)) ** 2;
 }
 
 /** A round spot without an edge: nothing in it tells where its middle is to the centimetre. */
@@ -83,6 +81,7 @@ export function createEchoView(scene: Scene, light: (wave: WaveLight | null) => 
     spot.material = m;
     spot.isPickable = false;
     spot.setEnabled(false);
+    fades(spot);
     return spot;
   };
   const add = (from: Mesh, at: number, pos: Vec3): InstancedMesh => {
@@ -91,6 +90,7 @@ export function createEchoView(scene: Scene, light: (wave: WaveLight | null) => 
     mesh.alwaysSelectAsActiveMesh = true;
     mesh.position.set(...pos);
     mesh.scaling.setAll(0.01);
+    setStrength(mesh, 0);
     shown.push({ at, mesh });
     return mesh;
   };
@@ -114,10 +114,14 @@ export function createEchoView(scene: Scene, light: (wave: WaveLight | null) => 
       }
       if (!shown.length) return;
       shown = shown.filter((s) => {
-        const over = now >= s.at + ECHO.showMs;
-        if (over) s.mesh.dispose();
-        else s.mesh.scaling.setAll(Math.max(0.01, shownSize(now - s.at, calm)));
-        return !over;
+        const ms = now - s.at;
+        if (ms >= ECHO.showMs) {
+          s.mesh.dispose();
+          return false;
+        }
+        s.mesh.scaling.setAll(Math.max(0.01, shownSize(ms, calm)));
+        setStrength(s.mesh, echoStrength(ms));
+        return true;
       });
     },
     clear,
