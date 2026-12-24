@@ -418,7 +418,8 @@ def cat(draft):
     bones += hand_bones(hand)
     bones += [("scarf1", "chest", (-42, 640, 128)), ("scarf-1", "chest", (26, 650, 122))]
     grip = np.array(hand["hold"])
-    bones += [("grip", "hand1", tuple(grip)), ("bag", "grip", tuple(grip + np.array([0, 20, -600])))]
+    # The stick can stretch: `hoop` sits at its end, and the paint of the wood between follows by its weight.
+    bones += [("grip", "hand1", tuple(grip)), ("hoop", "grip", tuple(grip + np.array([0, 0, -404]))), ("bag", "hoop", tuple(grip + np.array([0, 20, -600])))]
     names = [x[0] for x in bones]
     d = 2.0 if draft else 1.0
     pieces.append(model(b, "body", (0, -8, -300), (440, 1100, 440), 3.4 * d, 8000, names, Fur(b, dye, bare=bare), keep=detail, labels=labels, seams=seams,
@@ -598,9 +599,9 @@ def net(names, grip):
     s = Sculpt(mirror=False)
     z0 = grip[2]
     x, y = grip[0], grip[1]
-    s.add(Tube([(x, y, z0 + 92, 17), (x, y, z0 + 60, 15), (x, y, z0 - 150, 14), (x, y, z0 - 404, 12)], fine=2), "grip")
+    s.add(Tube([(x, y, z0 + 92, 17), (x, y, z0 + 60, 15), (x, y, z0 - 95, 14), (x, y, z0 - 404, 12)], fine=2), ["grip", "grip", "grip", "hoop"])
     s.add(Tube([(x, y, z0 + 104, 21), (x, y, z0 + 84, 21)], fine=1), "grip", k=4)
-    s.add(Tube([(x, y, z0 - 392, 19), (x, y, z0 - 418, 21)], fine=1), "grip", k=4)
+    s.add(Tube([(x, y, z0 - 392, 19), (x, y, z0 - 418, 21)], fine=1), "hoop", k=4)
 
     def ends(p):
         return ((p[:, 2] > z0 + 74) | (p[:, 2] < z0 - 384)).astype(F)
@@ -624,7 +625,8 @@ def net(names, grip):
         return 2.4 * wrapped * np.abs(np.sin((p[:, 2] + a * 7) * math.pi / 14)) + 0.8 * strands(p, np.array([0, 0, 1], F), 4, 90, 3)
 
     out.append(model(s, "handle", (x - 30, y - 30, z0 - 450), (x + 30, y + 30, z0 + 135), 2.6, 420, names, Look(wood, turns, rough=0.5), low=0.35, density=0.5, seams=lambda p: np.arctan2(p[:, 1] - y, p[:, 0] - x)))
-    middle, R = np.array([x, y, z0 - 612], F), 197.0
+    # As wide as it catches: NET.hoop in src/shared/constants.ts.
+    middle, R = np.array([x, y, z0 - 612], F), 170.0
     out += hoop_pieces(names, middle, R)
     return out
 
@@ -670,7 +672,7 @@ def hoop_pieces(names, middle, R):
         t = np.mod(a / (TAU / 16) + 0.5, 1) - 0.5
         return 3.0 * (np.abs(t) < 0.16) * (0.6 + 0.4 * np.abs(np.sin(t * 6 * math.pi / 0.32)))
 
-    out.append(Piece("hoop", P, T, N, bone(len(P), ("grip", np.ones(len(P)))), Look(lacquer, bands, rough=0.3, shade=0), uv=np.array(uv, F), low=0.45, density=0.8, repeat=8))
+    out.append(Piece("hoop", P, T, N, bone(len(P), ("hoop", np.ones(len(P)))), Look(lacquer, bands, rough=0.3, shade=0), uv=np.array(uv, F), low=0.45, density=0.8, repeat=8))
 
     # The bag, both sides, one quarter of it in the map.
     rows = [(0.985, 0), (0.955, 62), (0.87, 128), (0.71, 190), (0.47, 236), (0.2, 258), (0.0, 262)]
@@ -708,7 +710,7 @@ def hoop_pieces(names, middle, R):
         c.alpha = np.maximum(c.alpha, (f < 0.12).astype(F))
         return flat(p, linear(0xF6E3B4)) * (0.75 + 0.4 * smooth(near, 0.38, 0.5))[:, None]
 
-    out.append(Piece("bag", P, T, N, bone(len(P), ("grip", 1 - W), ("bag", W)), Look(cords, rough=0.9, shade=0), uv=np.array(uv, F), low=1, density=0.9, repeat=8))
+    out.append(Piece("bag", P, T, N, bone(len(P), ("hoop", 1 - W), ("bag", W)), Look(cords, rough=0.9, shade=0), uv=np.array(uv, F), low=1, density=0.9, repeat=8))
     return out
 
 

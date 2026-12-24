@@ -72,7 +72,7 @@ describe("the net of another cat", () => {
       }
     });
 
-  it("its lantern hangs straight down in every clip", async () => {
+  it("its lantern hangs straight down in every clip and never sinks into the floor", async () => {
     const a = createAvatar(scene, "cat", 0xffffff, null, "c");
     a.setLantern(true);
     await Promise.resolve();
@@ -85,6 +85,9 @@ describe("the net of another cat", () => {
         a.setPose([0, 0, 0], 0.7, speed, air);
         const up = Vector3.TransformNormal(Vector3.UpReadOnly, lantern.computeWorldMatrix(true)).normalize();
         expect((Math.acos(Math.min(1, up.y)) * 180) / Math.PI, `speed ${speed}, air ${air}, swing ${swing}, frame ${i}`).toBeLessThan(1);
+        // It follows the net one frame later.
+        const foot = lantern.getBoundingInfo().minimum.y;
+        expect(Vector3.TransformCoordinates(new Vector3(0, foot, 0), lantern.computeWorldMatrix(true)).y, `speed ${speed}, swing ${swing}, frame ${i}`).toBeGreaterThan(-0.03);
       }
     }
     expect(frames).toBe(330);
@@ -107,7 +110,7 @@ describe("the net in the cat's own view", () => {
       await Promise.resolve();
       const mesh = scene.meshes.find((m) => m.name === "fp-net-paw") as Mesh;
       expect(mesh).toBeDefined();
-      camera.computeWorldMatrix(true);
+      camera.computeWorldMatrix();
       net.swing();
       net.aim(far);
       net.update(NET.windUpMs / 1000);

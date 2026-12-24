@@ -21,6 +21,8 @@ from skin import animate, skeleton_of  # noqa: E402
 
 SIDES = (1, -1)
 SCALE = dict(cat=0.001, mouse=0.00036)
+# From the grip to the middle of the hoop, as characters.py makes them.
+STICK = 612.0
 
 
 def soft(x):
@@ -50,14 +52,14 @@ class Player(Act):
         pole = np.stack([-np.sin(yaw) * 1.0 + s * out, np.zeros_like(yaw), -np.cos(yaw)], -1)
         self.limb("leg" + n, "shin" + n, "foot" + n, goal, pole, (0, 0, -1), euler(self._rows(pitch, yaw, 0)))
 
-    def hand(self, s, at, pole=(0.45, -0.55, 0.7), net=None, bag=None, turn=(0, 0, 0), long=1.0):
-        """The wrist, in the frame of the chest as it stands in the bind pose; x counts outwards. `net`, `bag`: where the
+    def hand(self, s, at, pole=(0.45, -0.55, 0.7), net=None, bag=None, turn=(0, 0, 0), long=1.0, room=False):
+        """The wrist, in the frame of the chest as it stands in the bind pose, or in the `room`; x counts outwards. `net`, `bag`: where the
         stick points and where the bag hangs, for the paw with the net."""
         n = str(s)
         R, P = self.world()
         out = np.array([s, 1, 1])
         at = np.broadcast_to(np.asarray(at, float), (len(self.t), 3)) * out
-        goal = P["chest"] + np.einsum("tij,tj->ti", R["chest"], at - self.at["chest"])
+        goal = at if room else P["chest"] + np.einsum("tij,tj->ti", R["chest"], at - self.at["chest"])
         pole = (self._rows(*pole) if isinstance(pole, tuple) else pole) * out
         facing = None
         if net is not None:
@@ -68,6 +70,30 @@ class Player(Act):
         self.limb("arm" + n, "forearm" + n, "hand" + n, goal, np.einsum("tij,tj->ti", R["chest"], pole), (0, 0, 1), facing, long)
         if net is None:
             self.turn("hand" + n, *turn)
+
+    def land(self, hoop, wrist, k):
+        """Bends the swing of the right paw to where the net has to be in the room, by `k` (0..1): the middle of the hoop and
+        the wrist, both in the frame of the model. The stick stretches between them, the bag stays on top."""
+        R, P = self.world()
+        tip, was = self.at["grip"] - self.at["hand1"], self.fixed["hand1"]
+        turn, at = R["hand1"], P["hand1"]
+        net = tip + np.array([0, 0, -STICK])
+        now = at + np.einsum("tij,j->ti", turn, net)
+        hoop, wrist = now + (hoop - now) * k[:, None], at + (wrist - at) * k[:, None]
+        top = turn[:, :, 1] + (np.array([0, 1.0, 0]) - turn[:, :, 1]) * k[:, None]
+        facing, longer = turn, np.zeros(len(self.t))
+        for _ in range(6):
+            way = hoop - wrist - np.einsum("tij,j->ti", facing, tip)
+            longer = np.linalg.norm(way, axis=1) - STICK
+            z = -unit(way)
+            y = unit(top - z * (top * z).sum(1, keepdims=True))
+            facing = np.stack([np.cross(y, z), y, z], -1)
+        reach = np.linalg.norm(wrist - P["arm1"], axis=1) / (0.99 * sum(np.linalg.norm(self.at[b] - self.at[a]) for a, b in (("arm1", "forearm1"), ("forearm1", "hand1"))))
+        pole = P["forearm1"] - (P["arm1"] + at) / 2
+        for b in ("forearm1", "hand1"):
+            self.moves[b][:] = 0
+        self.limb("arm1", "forearm1", "hand1", wrist, pole, (0, 0, 1), facing, np.maximum(1, reach))
+        self.move("hoop", 0, 0, -longer)
 
     def face(self, open=1.0, squint=0.0, brow=0.0, cross=0.0, jaw=0.0, look=(0, 0), wry=0.0):
         """open: 0 shut, 1 as it stands, 1.8 wide with fright; squint lifts the lower lids; brow lifts the brows, cross turns
@@ -266,7 +292,7 @@ def mouse_run(kind, bones, walk=False):
 
 
 def mouse_carry(kind, bones, moving):
-    """The cheese goes on both hands over the head, and the whole mouse goes up and down under it."""
+    """Both hands stay under the cheese, which the game holds at one height, and the mouse goes up and down under it."""
     a = Player(kind, bones, "carry" if moving else "carryIdle", 0.5 if moving else 2.0, every=4 if moving else 8)
     beat = 2
     f = a.f * beat
@@ -278,10 +304,8 @@ def mouse_carry(kind, bones, moving):
         a.turn("chest", 0.04, -0.05 * fore, -0.05 * side)
         a.turn("head", 0.2 + 0.05 * np.cos(2 * TAU * (f - 0.4)), 0.05 * fore, 0.09 * side)
         steps(a, 2.25, 290, 104, beat=2, reach=0.68, kick=0.9, wide=6)
-        bob = 6 * np.cos(2 * TAU * (f - 0.42))
-        lean = side
     else:
-        bob, lean = 5 * a.wave(2, 0.2), a.wave(1)
+        lean = a.wave(1)
         a.move("pose", 9 * lean, -26 - 5 * a.wave(2), 0)
         a.turn("pose", 0, 0, 0.035 * lean)
         a.turn("torso", 0.05 + 0.015 * a.wave(2), 0, -0.04 * lean)
@@ -290,7 +314,7 @@ def mouse_carry(kind, bones, moving):
         for s in SIDES:
             a.foot(s, x=s * 24, z=-8 * s, yaw=-s * 0.2, out=0.4)
     for s in SIDES:
-        a.hand(s, a._rows(292 + 5 * lean * s, 985 + bob, -132), pole=(1, -0.25, -0.5), turn=(0, 0, -s * 0.9), long=2.75)
+        a.hand(s, (290, 1022, -75), pole=(1, -0.25, -0.5), turn=(0, 0, -s * 0.9), long=3.2, room=True)
     a.turn("tail", -0.15, 0.5 + 0.25 * np.sin(TAU * f / (1 if moving else 2)))
     a.turn("tail2", 0.1, 0.4)
     for s in SIDES:
@@ -333,7 +357,9 @@ def jump(kind, bones):
 
 
 def catch(kind, bones):
-    """The net. Up behind the ear with a deep breath, down with the whole back, a wobble at the bottom, and back."""
+    """The net. Up behind the ear with a deep breath, far out and flat down on the floor with the whole back, a wobble, a pull
+    towards the feet, and back. The hoop lands where a cat catches that looks at a mouse on the floor: 1.6 m from its eye at
+    most (NET.reach). The game keeps the upper body level in this clip whatever the legs do (scene/characters.ts)."""
     a = Player(kind, bones, "catch", 0.83, loop=False, every=4, keep=(0.15, 0.4))
     wind = a.key((0, 0), (0.15, 1), (0.19, 1.04), (0.3, 0), (0.83, 0))
     hit = a.key((0, 0), (0.19, 0), (0.4, 1), (0.46, 1.08), (0.6, 0.96), (0.83, 0))
@@ -347,6 +373,10 @@ def catch(kind, bones):
     bag = a.key((0, (-0.12, 0.1, 1)), (0.15, (-0.1, -0.75, 0.66)), (0.2, (-0.1, -0.78, 0.6)), (0.29, (-0.1, 0.72, 0.68)), (0.4, (0, 0.93, -0.36)), (0.62, (0, 0.92, -0.4)), (0.83, (-0.12, 0.1, 1)))
     stick = stick + a._rows(0.02 * shake, 0.1 * shake, 0)
     a.hand(1, wrist, pole=a.key((0, (0.45, -0.55, 0.7)), (0.15, (1, -0.2, 0.3)), (0.4, (0.8, -0.3, 0.5)), (0.83, (0.45, -0.55, 0.7))), net=stick, bag=bag)
+    down = a.key((0, 0), (0.21, 0), (0.33, 1), (0.6, 1), (0.8, 0), (0.83, 0))
+    hoop = a.key((0, (20, 1150, -800)), (0.24, (20, 1150, -800)), (0.33, (4, 600, -1230)), (0.4, (0, 78, -1310)), (0.48, (0, 70, -1290)), (0.6, (0, 78, -1080)), (0.7, (40, 420, -960)), (0.83, (60, 800, -700)))
+    reach = a.key((0, (150, 640, -330)), (0.24, (150, 640, -330)), (0.33, (110, 470, -430)), (0.4, (70, 285, -440)), (0.48, (66, 272, -430)), (0.6, (80, 290, -330)), (0.7, (120, 380, -300)), (0.83, (200, 470, -200)))
+    a.land(hoop + a._rows(0, 16 * np.abs(shake), 0), reach, down)
     free = a.key((0, (196, 446, -52)), (0.15, (170, 600, -190)), (0.2, (170, 610, -196)), (0.4, (250, 520, 120)), (0.5, (256, 540, 130)), (0.83, (196, 446, -52)))
     a.hand(-1, free, pole=a.key((0, (1, -0.1, 0.75)), (0.15, (0.7, -0.7, 0.3)), (0.4, (0.6, -0.2, 0.8)), (0.83, (1, -0.1, 0.75))), turn=(0.2, 0.1, a.key((0, 0.55), (0.15, 0), (0.6, 0), (0.83, 0.55))))
     a.face(open=1 + 0.7 * wind + 0.15 * hit, brow=0.7 * wind - 0.15 * hit, cross=0.12 * wind + 0.3 * hit, jaw=0.1 * wind + 0.26 * hit, squint=0.12 * hit, wry=0.2 * (1 - hit))

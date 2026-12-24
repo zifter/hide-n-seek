@@ -1,11 +1,14 @@
 import { readFileSync } from "node:fs";
+import { FreeCamera } from "@babylonjs/core/Cameras/freeCamera";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import type { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Scene } from "@babylonjs/core/scene";
 import { describe, expect, it } from "vitest";
-import { NET } from "../../src/shared/constants";
+import { MOVE, NET } from "../../src/shared/constants";
 import { createAvatar } from "../../src/client/scene/avatar";
+import { CARRY_HEIGHT } from "../../src/client/scene/cheese";
 import { CATCH_SWEEP_END_MS, CATCH_WINDUP_END_MS, CHARACTER_LOD_DISTANCE, instantiateCharacter, loadCharacter, locomotion, setCharacterQuality } from "../../src/client/scene/characters";
 
 describe("GLB characters", () => {
@@ -26,6 +29,37 @@ describe("GLB characters", () => {
       expect(a.meshes.filter((m) => /_LOD0_primitive\d$/.test(m.name) && (m as unknown as { getLODLevels(): unknown[] }).getLODLevels().length === 1)).toHaveLength(2);
       a.dispose();
       b.dispose();
+    });
+
+  for (const [name, speed] of [["standing", 0], ["walking", MOVE.carrierSpeed]] as const)
+    it(`a mouse with cheese, ${name}: both paws stay under it`, async () => {
+      const scene = new Scene(new NullEngine());
+      scene.useConstantAnimationDeltaTime = true;
+      new FreeCamera("c", Vector3.Zero(), scene);
+      await loadCharacter(scene, "mouse", new Uint8Array(readFileSync("public/assets/character/mouse.glb")));
+      const a = createAvatar(scene, "mouse", 0xffffff, null, "m");
+      await Promise.resolve();
+      a.setCarrying(true);
+      const mesh = a.root.getChildMeshes(false).find((m) => /_LOD0_primitive0$/.test(m.name))!;
+      const joints = mesh.getVerticesData("matricesIndices")!;
+      const weights = mesh.getVerticesData("matricesWeights")!;
+      // Until the clip has faded in, then a whole round of either.
+      for (let i = 0; i < 150; i++) {
+        a.setPose([0, 0, 0], 0, speed, false);
+        scene.render();
+        if (i < 30 || i % 6) continue;
+        mesh.skeleton!.prepare(true);
+        const at = mesh.getPositionData(true)!;
+        const m = mesh.computeWorldMatrix(true);
+        for (const s of [-1, 1]) {
+          const paw = mesh.skeleton!.bones.filter((b) => b.name === `hand${s}` || b.name === `fingers${s}`).map((b) => b.getIndex());
+          let top = 0;
+          for (let v = 0; v < at.length / 3; v++)
+            if (paw.includes(joints[v * 4]!) && weights[v * 4]! > 0.6) top = Math.max(top, Vector3.TransformCoordinates(Vector3.FromArray(at, v * 3), m).y);
+          expect(Math.abs(top - CARRY_HEIGHT), `paw ${s}, frame ${i}`).toBeLessThan(0.008);
+        }
+      }
+      scene.dispose();
     });
 
   it("the cat's catch keys land on the server's wind-up and sweep end", async () => {

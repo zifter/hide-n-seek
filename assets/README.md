@@ -17,7 +17,7 @@ Without a name both are made. `--draft --out /tmp/x` gives a rough model fast. F
 - Clone the PBR material named `player` per avatar and set its linear `albedoColor`. It tints the scarf of both and the pack of the mouse. The darker trim comes from the maps.
 - Loop `idle`, `walk` and `run`. Play `jump`, mouse `caught` and cat `catch` once. The catch keys at 4.5, 8.25 and 12 frames at 30 fps mark wind-up end, mid-sweep and sweep end. The animation lasts 830 ms. Gameplay owns movement, collision and hit testing.
 - The mouse has two 300 ms one-shots. Play `transform` into the object and `revert` on return, with the prop swap at the small end of each clip. The rig stays at positive scale throughout.
-- The first-person paw and net are cut out of the cat's own LOD0 (`src/client/scene/fp-net.ts`) by the bones `grip`, `bag`, `hand1`, `fingers1` and `forearm1`. A gun hangs on `grip`, whose −Z runs along the stick.
+- The first-person paw and net are cut out of the cat's own LOD0 (`src/client/scene/fp-net.ts`) by the bones `grip`, `hoop`, `bag`, `hand1`, `fingers1` and `forearm1`. A gun hangs on `grip`, whose −Z runs along the stick; the lantern hangs on `hoop`, the end of the stick. Moving `hoop` makes the stick longer.
 - Loop `carry` (500 ms) when moving with cheese or `carryIdle` (2 seconds) when stopped. The overhead cheese is a separate gameplay prop. The pictures show the mouse alone.
 - Owner review of `design/assets/{mouse,cat}/` precedes placement in a map.
 

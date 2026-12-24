@@ -222,13 +222,18 @@ export function createAvatar(scene: Scene, kind: AvatarKind, color: number, ligh
     }
     lantern?.setEnabled(lit);
   };
-  /** However the paw turns, the lantern hangs down. The model is mirrored on import, and so is the lantern (lamp-mesh.ts). */
+  /** However the paw turns, the lantern hangs down, and where the net lies on the floor it stands beside it. The model is mirrored on import, and so is the lantern (lamp-mesh.ts). */
   const plumb = () => {
     if (!lit || !lantern || !hoop) return;
     // Up in the world, seen from the stick. The rows as they are: getRotationMatrixToRef would take the mirror out of them.
     const m = hoop.computeWorldMatrix(true).m;
-    up.set(m[1]!, m[5]!, m[9]!).normalize();
+    up.set(m[1]!, m[5]!, m[9]!);
+    const scale = up.length();
+    up.scaleInPlace(1 / scale);
     Quaternion.FromUnitVectorsToRef(Vector3.UpReadOnly, up, lantern.rotationQuaternion!);
+    const [x, y, z] = LANTERN_AT;
+    const foot = x * m[1]! + y * m[5]! + z * m[9]! + m[13]! + lantern.getBoundingInfo().minimum.y * lantern.scaling.y * scale;
+    lantern.position.set(x, y, z).addInPlace(up.scaleInPlace(Math.max(0, root.position.y - foot) / scale));
   };
   const opacityNow = () => (ghost ? GHOST_OPACITY : 1) * opacity;
   /** The materials of a model say themselves whether they are see-through, and then `visibility` alone changes nothing. */

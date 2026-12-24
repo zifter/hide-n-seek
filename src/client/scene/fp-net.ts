@@ -55,7 +55,7 @@ const LANTERN = [-0.03, 0.4, -0.03] as const;
 /** The way from the wrist to the elbow, in the frame of the model, where the stick runs along -z. */
 const FOREARM = new Vector3(-0.22, -0.34, 0.92);
 /** So much longer than on the cat: its end is never in the view. */
-const LONG = 3;
+const LONG = 5;
 /** What goes out with the hoop when the stick stretches; the wood between follows by its weights. */
 const FAR_END = /^(hoop|bag)$/;
 /** What of the cat is seen in first person: the net and the paw that holds it. */

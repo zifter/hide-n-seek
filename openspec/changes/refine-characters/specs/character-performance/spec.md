@@ -11,6 +11,13 @@ Both levels of detail SHALL show the ginger cat with the striped blue nightcap a
 - **WHEN** a mouse runs away
 - **THEN** its scarf and backpack show the player's colour, and its ears, tail and scarf follow its movement
 
+### Requirement: The net is where it catches
+The hoop SHALL be drawn as wide as it catches. In the cat's own view a swing SHALL bring it down in the middle of the view. Others SHALL see it land on the floor straight ahead of the cat, within its reach and not into the floor, whether the cat stands, walks or runs. In an evening round the lantern on the net SHALL hang straight down.
+
+#### Scenario: A running cat swings
+- **WHEN** another cat swings its net while it runs
+- **THEN** the hoop lies flat on the floor in front of it, over a mouse that this swing can catch
+
 ### Requirement: See-through characters
 A ghost SHALL let the room show through it, without its own far side showing, and its colour SHALL still tell who it is. A mouse that has just turned into a cat SHALL blink while it cannot catch, except for players who reduce motion.
 
