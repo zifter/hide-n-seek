@@ -117,7 +117,7 @@ export class BotDriver {
         if (bot.role === "seeker") {
           this.claims?.leave(bot.id);
           const brain = new SeekerBrain(e.map, rng(hash(`${s.code}:${s.round}:${bot.id}:cat`)), this.pack && { id: bot.id, all: this.pack });
-          brain.begin(s.cheese.filter((c) => c.state === "delivered").length, !!s.lamps && lampsView(s.lamps, e.map).fuse === "out");
+          this.beginCat(e, brain);
           st.brain = brain;
         }
         st.role = bot.role;
@@ -355,6 +355,10 @@ export class BotDriver {
     return new MouseBrain(e.map, spot, bot.id, this.claims!, random);
   }
 
+  private beginCat({ state: s, map }: RoomEngine, brain: SeekerBrain): void {
+    brain.begin(s.cheese.filter((c) => c.state === "delivered").length, !!s.lamps && lampsView(s.lamps, map).fuse === "out");
+  }
+
   private newPack(e: RoomEngine): Pack {
     const goes = new Map<string, { at: Vec3; to: Vec3 }>();
     const looks = new Map<string, { cat: string; at: number }[]>();
@@ -428,6 +432,8 @@ export class BotDriver {
       // Ghosts (after a restore mid-round) only drift: no brain, no hiding spot, no claim.
       const brain: Brain =
         bot.role === "seeker" ? new SeekerBrain(e.map, random, this.pack && { id: bot.id, all: this.pack }) : bot.role === "hider" && spots[next] ? new MouseBrain(e.map, spots[next++]!, bot.id, claims, random) : { think: (p) => ({ vx: 0, vz: 0, jump: false, swing: false, yaw: p.self.yaw }) };
+      // The server may have been restarted in the middle of the round.
+      if (this.pack && brain instanceof SeekerBrain) this.beginCat(e, brain);
       this.bots.set(bot.id, { brain, body: { pos: [...bot.pos] as Vec3, vy: 0, onGround: true }, sight: new Sight(), objects: new Sight(), role: bot.role, traps: new Map(), nets: new Map(), ghost: new GhostBrain(rng(hash(`${e.state.code}:${e.state.round}:${bot.id}:ghost`)), (p) => insideForGhost(p, e.map)) });
     }
   }

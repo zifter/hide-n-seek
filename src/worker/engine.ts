@@ -831,7 +831,8 @@ export class RoomEngine {
     st.difficulty = solo.difficulty;
     st.seekerMode = solo.role === "seeker" ? "host" : solo.role === "mouse" ? "notHost" : "turns";
     st.botsSeek = solo.role !== "seeker";
-    this.setMode(solo.mode);
+    // With too few players the mode is only shown.
+    this.setMode(this.expected(now, solo.bots) < INFECTION.minPlayers ? "hide" : solo.mode);
     this.setBotCount(solo.bots, now);
   }
 
@@ -1941,6 +1942,7 @@ export class RoomEngine {
     const s = this.state;
     s.phase = "lobby";
     s.deadline = null;
+    s.infection = null;
     s.lamps = null;
     s.pranks = null;
     s.echo = null;

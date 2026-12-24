@@ -63,12 +63,13 @@ both modes and was more before this change (173 in the evening); it is a matter 
 - **Bot cats talk.** As friends in a call would, they tell each other where they are, where they go and which spots they have looked at;
   mouse bots share their spots in the same way. A cat picks spots at least 5 m from the others and their goals, and not one that another
   cat looked at in the last 20 s, as far as there are such. A place where a mouse was lost is the nearer cat's, and of two mice each cat
-  takes one. People's cats are only known while they are in view. In 108 rounds in all houses hunting cats were within 1.5 m of each other
+  takes one. One cat goes to a cord. In a small house with many cats nowhere may be free: then a cat takes a spot of its own that no other
+  has just looked at, never the one it comes from. People's cats are only known while they are in view. In 108 rounds in all houses hunting cats were within 1.5 m of each other
   11 % of the time instead of 23 %.
 - **A bot mouse** watches each cat by itself, as the distance to "the nearest" jumps when that is another one. It runs from the first that comes
-  at it, by a way and to a spot clear of all it has seen in the last 5 s. Only the way from the cat it runs from is searched in the map, for
+  at it, by a way and to a spot clear of all it has seen in the last 5 s; it tells them apart by their scarves. Only the way from the cat it runs from is searched in the map, for
   the others the distance is enough: searches are limited in each tick. The last mouse does not go for cheese any more.
-- **A bot that has turned** starts to search with an empty head: what was delivered before is no clue, and it does not use what it knew as a mouse.
+- **A bot that has turned** starts to search with an empty head: what was delivered before is no clue, and it does not use what it knew as a mouse. The same after a restart of the server.
 
 ## D9 Balance
 Measured with rounds of bots alone, the person's place played by a bot too, in all 18 houses, half of them in the evening. Without
@@ -79,8 +80,8 @@ running. So new cats run a little slower, and with each cat more every cat **bot
 
 | Rounds (Normal, 324) | one mouse left in the first third | one or two have won | three or more | one left after, share of the time (median) |
 |---|---|---|---|---|
-| 5 players | 6 % | 88 % | 12 % | 0.77 |
-| 7 players | 6 % | 87 % | 13 % | 0.85 |
-| 10 players | 1 % | 82 % | 19 % | 0.91 |
+| 5 players | 8 % | 86 % | 14 % | 0.80 |
+| 7 players | 6 % | 88 % | 12 % | 0.82 |
+| 10 players | 4 % | 72 % | 29 % | 0.90 |
 
-Hard: 4 % in the first third, 93 % one or two. Easy has its own, smaller figures, else with 10 players almost all would get away.
+Hard (162 rounds): 5 % in the first third, 89 % one or two. Easy (162): 2 % and 77 %. Easy has its own, smaller figures, else with 10 players almost all would get away.

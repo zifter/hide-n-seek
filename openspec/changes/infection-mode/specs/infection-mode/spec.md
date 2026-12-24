@@ -30,6 +30,10 @@ SHALL know which mice have turned.
 - **WHEN** a mouse is caught close to a wall where no cat fits, and the nearest place for a cat is on the other side of the wall
 - **THEN** it turns into a cat on its own side
 
+#### Scenario: On top of a cupboard
+- **WHEN** a mouse is caught on furniture from which no cat finds a way
+- **THEN** it turns into a cat on the floor of the same room
+
 ### Requirement: Showing who is a cat
 In Infection every cat SHALL wear the colour of its player on the scarf. Cats SHALL see the names of other cats, and mice the name of
 a new cat until it can hunt. The page SHALL tell a caught mouse

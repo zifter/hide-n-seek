@@ -123,7 +123,7 @@ export class Sight {
   private updated = -Infinity;
 
   update(now: number, visible: Seeable[], reactionMs: number): Observation[] {
-    return this.noticed(now, visible, reactionMs).map(({ v, track }) => ({ kind: v.kind, pos: [...v.pos] as Vec3, yaw: v.yaw ?? 0, track, ...(v.cheese ? { cheese: true } : {}), ...(v.safe ? { safe: true } : {}) }));
+    return this.noticed(now, visible, reactionMs).map(({ v, track }) => ({ kind: v.kind, pos: [...v.pos] as Vec3, yaw: v.yaw ?? 0, track, ...(v.kind === "cat" ? { who: v.id } : {}), ...(v.cheese ? { cheese: true } : {}), ...(v.safe ? { safe: true } : {}) }));
   }
 
   /** The same for objects; `tail` says whether an object's tail tip shows. Keep a separate Sight for them. */
