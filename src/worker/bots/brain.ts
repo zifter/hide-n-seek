@@ -1,7 +1,7 @@
 // Bot brains (spec bot-players, rebuild-on-babylon D8). They decide from the anonymous percept only:
 // this module must not import the room engine, the room or the perception code (a test checks).
 // Movement follows the map's waypoint links with the same steering the map test walks.
-import { BODY, BOT_CAGE, BOT_ECHO, BOT_FINALE, BOT_GUN, BOT_ITEMS, BOT_LEVEL, BOT_TUNING, BOT_VIEW_HALF_DEG, BOT_VIEW_HALF_V_DEG, CAGE, ECHO, ECONOMY, FINALE, LIGHTS, MOVE, NET, NET_GUN } from "../../shared/constants";
+import { BODY, BOT_CAGE, BOT_ECHO, BOT_FINALE, BOT_GUN, BOT_ITEMS, BOT_LEVEL, BOT_PACK, BOT_TUNING, BOT_VIEW_HALF_DEG, BOT_VIEW_HALF_V_DEG, CAGE, ECHO, ECONOMY, FINALE, LIGHTS, MOVE, NET, NET_GUN } from "../../shared/constants";
 import { cageExits } from "../../shared/cage";
 import { reachable } from "../../shared/cheese";
 import { yawTo, type Box, type Vec3 } from "../../shared/geom";
@@ -14,7 +14,7 @@ import type { FlyingNet } from "../../shared/net-gun";
 import { swingCatches, swingCatchesBox } from "../../shared/net-check";
 import type { Body } from "../../shared/physics";
 import { busyPlaces } from "./busy";
-import type { BotLevel, CagePercept, CheesePercept, EchoPercept, Intent, ItemsPercept, Percept } from "./types";
+import type { BotLevel, CagePercept, CheesePercept, EchoPercept, Intent, ItemsPercept, Observation, Percept } from "./types";
 
 /** A small seeded random source (bots draw only from seeds of the room, round and bot). */
 export function rng(seed: number): () => number {
@@ -227,6 +227,18 @@ interface Watched {
   barred: boolean;
 }
 
+/**
+ * What the bot cats of one round tell each other, as friends in a call would (Infection): where each is and where it is going,
+ * and which hiding spots it has looked at. A cat that is alone has none.
+ */
+export interface Pack {
+  tell(cat: string, at: Vec3, to: Vec3): void;
+  others(cat: string): { at: Vec3; to: Vec3 }[];
+  looked(cat: string, spot: string, now: number): void;
+  /** Whether another one has looked there a short while ago. */
+  lately(cat: string, spot: string, now: number): boolean;
+}
+
 /** An object that comes into view this soon where a watched mouse was, is that mouse, ms. */
 const VANISHED_MS = 600;
 
@@ -315,12 +327,21 @@ export class SeekerBrain implements Brain {
   /** How much nearer places by the cage are to it now; 1 while it is empty. */
   private keeps = 1;
   private readonly sway: number;
+  /** Other cats in its view. */
+  private cats: Vec3[] = [];
 
   constructor(
     private readonly map: MapDef,
     private readonly random: () => number,
+    private readonly pack: { id: string; all: Pack } | null = null,
   ) {
     this.sway = random() * 6;
+  }
+
+  /** What had happened before it was a cat is no clue. */
+  begin(delivered: number, fuseOut: boolean): void {
+    this.delivered = delivered;
+    this.fuseHeard = fuseOut;
   }
 
   think(p: Percept, body: Body, work: Work = UNLIMITED): Intent {
@@ -332,7 +353,7 @@ export class SeekerBrain implements Brain {
       }
       // No way out is left: what it could not get to earlier may do now.
       if (to && !wayOut(this.map, body.pos, "cat", this.avoid)) this.avoid = new Set([to]);
-      if (this.goal) this.remember(this.goal.id, levelOf(p).memory);
+      if (this.goal) this.remember(this.goal.id, levelOf(p).memory, p.now);
       this.avoidAt = [...body.pos] as Vec3;
       this.lamp = null;
       this.goElsewhere(p.now);
@@ -340,9 +361,11 @@ export class SeekerBrain implements Brain {
       this.avoid.clear();
       this.avoidAt = null;
     }
+    this.cats = p.cats ?? [];
     const next = this.act(p, body, work);
     // A look around and a swing are why it stands: what comes after them is a new try.
     if (p.phase !== "seeking" || this.look || this.swung) this.tries = [];
+    this.pack?.all.tell(this.pack.id, body.pos, this.chase?.plannedFor ?? (this.lamp && standAt(this.lamp.cord, "cat")) ?? this.goal?.pos ?? (this.path && this.focus?.pos) ?? body.pos);
     return next;
   }
 
@@ -373,7 +396,8 @@ export class SeekerBrain implements Brain {
     for (const [track, until] of this.ignore) if (until <= p.now) this.ignore.delete(track);
     const mice = p.now < this.calmUntil ? [] : p.seen.filter((o) => o.kind === "mouse" && !this.ignore.has(o.track));
     // One with cheese is slow and shows from afar: it goes for that one from a little farther off.
-    const near = nearest(mice, body.pos, (o) => (o.cheese ? BOT_TUNING.carrierBonus : 0));
+    // One that another cat is nearer to and after is that cat's, if there is a choice.
+    const near = nearest(mice, body.pos, (o) => (o.cheese ? BOT_TUNING.carrierBonus : 0) - (this.isTaken(o.pos, body.pos) ? BOT_PACK.leave : 0));
     // It stays after the mouse it chases unless another one is clearly nearer.
     const same = mice.find((o) => o.track === this.chase?.track);
     const mouse = near && same && flat(same.pos, body.pos) - flat(near.pos, body.pos) < BOT_TUNING.switchBy ? same : near;
@@ -532,6 +556,12 @@ export class SeekerBrain implements Brain {
       const cord = this.map.cords.find((c) => c.room === d.room);
       const start = cord && reachableWaypoint(this.map, body.pos, "cat", this.avoid);
       if (!cord || !start) continue;
+      // One cat is enough for a cord.
+      if (this.pack?.all.others(this.pack.id).some((o) => apart(o.to, standAt(cord, "cat")) < BOT_PACK.same)) {
+        known.from = Infinity;
+        known.inside ||= inside;
+        continue;
+      }
       if (!work.search()) return { ...STILL, yaw };
       known.from = Infinity;
       known.inside ||= inside;
@@ -748,6 +778,11 @@ export class SeekerBrain implements Brain {
     const yaw = p.self.yaw;
     if (this.chase && now - this.chase.seenAt > 1500) this.chase = null;
     // Lost sight: run to where it was last seen, look around there and go on searching nearby.
+    if (this.lastSeen && this.isTaken(this.lastSeen.pos, body.pos)) {
+      this.lastSeen = this.focus = null;
+      // Nor on the way it had taken there.
+      if (!this.goal) this.path = null;
+    }
     if (this.lastSeen) {
       if (!work.search()) return { ...STILL, yaw };
       const seen = this.lastSeen.pos;
@@ -766,7 +801,7 @@ export class SeekerBrain implements Brain {
         return { ...STILL, yaw: turnToward(yaw, at, 0.16) };
       }
       // Spots beside it that were in view as long as it takes to notice something are looked at too.
-      for (const [id, ms] of this.look.seen) if (ms >= lvl.reactionMs && !this.checked.includes(id)) this.remember(id, lvl.memory);
+      for (const [id, ms] of this.look.seen) if (ms >= lvl.reactionMs && !this.checked.includes(id)) this.remember(id, lvl.memory, now);
       this.glanceUntil = now + BOT_TUNING.glanceMs;
       this.lookedFrom = [...body.pos] as Vec3;
       this.look = null;
@@ -774,7 +809,7 @@ export class SeekerBrain implements Brain {
     if (this.path?.done) {
       const at = this.goal?.pos ?? this.focus?.pos ?? null;
       const lost = !this.goal;
-      if (this.goal) this.remember(this.goal.id, lvl.memory);
+      if (this.goal) this.remember(this.goal.id, lvl.memory, now);
       this.path = null;
       this.goal = null;
       if (at) {
@@ -784,13 +819,13 @@ export class SeekerBrain implements Brain {
       }
     }
     if (!this.path || this.path.stuck) {
-      if (this.goal) this.remember(this.goal.id, lvl.memory);
+      if (this.goal) this.remember(this.goal.id, lvl.memory, now);
       if (!work.search()) return { ...STILL, yaw };
       this.goal = this.pickSpot(body.pos, now);
       this.path = this.goal && planTo(this.map, "cat", body.pos, spotView(this.map, this.goal), null, now, null, this.avoid);
       if (!this.path) {
         // No way there: skip it and try another one next tick.
-        if (this.goal) this.remember(this.goal.id, this.map.hidingSpots.length);
+        if (this.goal) this.remember(this.goal.id, this.map.hidingSpots.length, now);
         this.goal = null;
         return { ...STILL, yaw };
       }
@@ -815,11 +850,12 @@ export class SeekerBrain implements Brain {
     }
   }
 
-  private remember(id: string, memory: number): void {
+  private remember(id: string, memory: number, now: number): void {
     // The levels are tuned on the flat; on a map with more spots it keeps the same share of them.
     const kept = Math.max(memory, Math.round((memory / TUNED_SPOTS) * this.map.hidingSpots.length));
     this.later.delete(id);
     this.visited.add(id);
+    this.pack?.all.looked(this.pack.id, id, now);
     this.checked = [...this.checked.filter((x) => x !== id), id].slice(-Math.max(1, kept));
   }
 
@@ -835,7 +871,7 @@ export class SeekerBrain implements Brain {
     const focused = this.focus !== null && now < this.focus.until;
     if (away.length) for (const s of open) if (!away.includes(s)) this.later.add(s.id);
     const owed = this.later.size && !focused ? away.filter((s) => this.later.has(s.id) || !this.visited.has(s.id)) : [];
-    const pool = owed.length ? owed : away.length ? away : open.length ? open : this.map.hidingSpots;
+    const pool = this.share(owed.length ? owed : away.length ? away : open.length ? open : this.map.hidingSpots, now);
     const around = focused ? this.focus!.pos : from;
     const room = this.roomOf(around);
     // Nearest first, the same room before the others, with some randomness so two rounds differ.
@@ -846,6 +882,26 @@ export class SeekerBrain implements Brain {
     const next = scored[0]?.s ?? null;
     if (shown.length) this.tips = this.tips.filter((t) => apart(t.pos, next!.pos) >= BOT_TUNING.heardWithin);
     return next;
+  }
+
+  /** Whether another cat is on its way to this place and nearer to it. */
+  private isTaken(pos: Vec3, from: Vec3): boolean {
+    return !!this.pack?.all.others(this.pack.id).some((o) => apart(o.to, pos) < BOT_PACK.same && apart(o.at, pos) < apart(from, pos));
+  }
+
+  /**
+   * Of these spots the ones away from where the other cats are and go to, and that none has looked at lately; as far as there are such.
+   * In a small house with many cats there may be none: then one of its own that no other has just looked at, never the one it comes from.
+   */
+  private share(spots: HidingSpot[], now: number): HidingSpot[] {
+    const { pack } = this;
+    if (!pack) return spots;
+    const busy = [...pack.all.others(pack.id).flatMap((o) => [o.at, o.to]), ...this.cats];
+    const alone = (s: HidingSpot) => busy.every((b) => apart(b, s.pos) >= BOT_PACK.apart);
+    const fresh = this.map.hidingSpots.filter((s) => !this.checked.includes(s.id) && !pack.all.lately(pack.id, s.id, now));
+    // Its own order comes first, then any spot in a part of the house where nobody is.
+    for (const some of [spots.filter((s) => fresh.includes(s) && alone(s)), fresh.filter(alone), spots.filter(alone), spots.filter((s) => fresh.includes(s))]) if (some.length) return some;
+    return spots;
   }
 
   private roomOf(p: Vec3): string | null {
@@ -919,8 +975,8 @@ export class MouseBrain implements Brain {
   private at: HidingSpot | null = null;
   /** Start waypoints whose first leg got stuck, skipped on the next tries. */
   private avoid = new Set<string>();
-  /** The cat's distance a moment ago, to tell an approach from a cat walking by. */
-  private catWas: { d: number; at: number }[] = [];
+  /** The distance of each cat it sees a moment ago, to tell an approach from a cat walking by. */
+  private catWas = new Map<number, { d: number; at: number }[]>();
   private readonly delayMs: number;
   /** When to put the disguise on at this spot; null until decided, Infinity for not here. */
   private maskAt: number | null = null;
@@ -952,6 +1008,8 @@ export class MouseBrain implements Brain {
   private dodge: { vx: number; vz: number; until: number } | null = null;
   /** Where it last saw or heard the cat. */
   private catAt: { pos: Vec3; at: number } | null = null;
+  /** The same for each cat, where there are several, by its track. */
+  private catsAt = new Map<string, { pos: Vec3; at: number }>();
 
   constructor(
     private readonly map: MapDef,
@@ -977,20 +1035,22 @@ export class MouseBrain implements Brain {
     if (p.phase !== "hiding" && p.phase !== "seeking") return { ...STILL, yaw };
     this.startedAt ??= p.now;
     if (p.phase === "hiding" && p.now - this.startedAt < this.delayMs) return { ...STILL, yaw };
-    const cat = p.phase === "seeking" ? p.seen.find((o) => o.kind === "cat") : undefined;
+    const cats = p.phase === "seeking" ? p.seen.filter((o) => o.kind === "cat").sort((a, b) => flat(a.pos, body.pos) - flat(b.pos, body.pos)) : [];
+    const cat = cats[0];
     if (p.phase === "seeking" && (cat || this.calmFrom === null)) this.calmFrom = p.now;
     if (cat) this.catAt = { pos: cat.pos, at: p.now };
+    if (p.infection) this.watchCats(cats, p.now);
+    for (const track of this.catWas.keys()) if (!cats.some((c) => c.track === track)) this.catWas.delete(track);
     if (p.items) this.watchTraps(p.items, body.pos);
     const aside = p.items?.nets && this.stepAside(p, p.items.nets, body);
     if (aside) return aside;
-    const scared = !!cat && !this.nearlyHome(p, body, cat.pos) && !this.nearlyOpen(p, body, cat.pos) && (this.threatened(p, body, cat.pos, cat.yaw) || this.caughtOut(p, body, cat.pos, cat.yaw));
-    if (scared && p.now - this.fledAt > RETHINK_MS) this.flee(p, body, cat!.pos, work);
+    const from = cats.find((c) => !this.nearlyHome(p, body, c.pos) && !this.nearlyOpen(p, body, c.pos) && (this.threatened(p, body, c) || this.caughtOut(p, body, c.pos, c.yaw)));
+    if (from && p.now - this.fledAt > RETHINK_MS) this.flee(p, body, from.pos, work);
     else if (p.echo?.wave) this.hearEcho(p, p.echo.wave, body, work);
     // It needs its paws to run.
     if (p.cheese?.carrying && this.fleeing) return { ...STILL, yaw, drop: true };
     // Out of the disguise first: an object is too slow to run.
     if (p.mask.on && this.fleeing) return { ...STILL, yaw, mask: false };
-    if (!cat) this.catWas = [];
     const lamp = p.lights && this.toLamp(p, p.lights, body, work, cat?.pos ?? null);
     if (lamp) return lamp;
     if (p.cage && !this.fleeing) {
@@ -1212,6 +1272,8 @@ export class MouseBrain implements Brain {
       return walk("carrier");
     }
     if (!this.errand) {
+      // The last one is hunted by all: it stays where it is.
+      if (p.infection && p.miceLeft === 1 && !this.way) return null;
       // Delivered, or dropped: back to hiding.
       if (this.way) {
         this.stopErrand(p.now);
@@ -1258,10 +1320,16 @@ export class MouseBrain implements Brain {
 
   /** Ways past where it saw the cat lately are longer to it, and ways over a trap. */
   private shy(now: number): ((at: Vec3, from: Vec3) => number) | undefined {
-    const c = this.catAt;
+    const cats = (this.catsAt.size ? [...this.catsAt.values()] : this.catAt ? [this.catAt] : []).filter((c) => now - c.at <= CAT_MEMORY_MS);
     const around = this.around(BOT_ITEMS.trapDetour.calm);
-    if (!c || now - c.at > CAT_MEMORY_MS) return around;
-    return (at, from) => (flat(at, c.pos) < 3 ? 8 : 0) + (around?.(at, from) ?? 0);
+    if (!cats.length) return around;
+    return (at, from) => (cats.some((c) => flat(at, c.pos) < 3) ? 8 : 0) + (around?.(at, from) ?? 0);
+  }
+
+  /** Remembers where it saw each cat. It tells them apart by the scarf, as everybody does. */
+  private watchCats(cats: readonly Observation[], now: number): void {
+    for (const c of cats) this.catsAt.set(c.who ?? `${c.track}`, { pos: c.pos, at: now });
+    for (const [t, k] of this.catsAt) if (now - k.at > CAT_MEMORY_MS) this.catsAt.delete(t);
   }
 
   /** How much longer a leg is to it because of the traps it knows. */
@@ -1349,12 +1417,14 @@ export class MouseBrain implements Brain {
   }
 
   /** Whether the cat is coming for this mouse, as far as the mouse can tell from looking at it. */
-  private threatened(p: Percept, body: Body, cat: Vec3, catYaw: number): boolean {
+  private threatened(p: Percept, body: Body, { pos: cat, yaw: catYaw, track }: Observation): boolean {
     const d = Math.hypot(cat[0] - body.pos[0], cat[2] - body.pos[2]);
     // Its speed over a whole window: a person's cat moves in steps of 100 ms.
-    this.catWas.push({ d, at: p.now });
-    while (this.catWas[1] && p.now - this.catWas[1].at >= CLOSING_MS) this.catWas.shift();
-    const was = this.catWas[0]!;
+    const seen = this.catWas.get(track) ?? [];
+    this.catWas.set(track, seen);
+    seen.push({ d, at: p.now });
+    while (seen[1] && p.now - seen[1].at >= CLOSING_MS) seen.shift();
+    const was = seen[0]!;
     const closing = p.now - was.at >= CLOSING_MS ? ((was.d - d) * 1000) / (p.now - was.at) : 0;
     // In a disguise it trusts it until the cat is nearly on top of it.
     if (p.mask.on) return d < levelOf(p).maskNerve;
@@ -1370,7 +1440,8 @@ export class MouseBrain implements Brain {
   /**
    * Runs to a free spot far from the cat by the cat's route (walls count) and not much farther for
    * the mouse, by a way that keeps clear of the cat, with a seeded preference per mouse so that
-   * fleeing mice spread out. Two searches of the tick's allowance; without them it keeps its plan.
+   * fleeing mice spread out. It keeps clear of the other cats it knows of too, by the distance only.
+   * Two searches of the tick's allowance; without them it keeps its plan.
    */
   private flee(p: Percept, body: Body, cat: Vec3, work: Work): void {
     const flee = levelOf(p).fleeDistance;
@@ -1380,8 +1451,9 @@ export class MouseBrain implements Brain {
     this.fledAt = p.now;
     const catDist = routesFrom(this.map, "cat", catStart.id).dist;
     const around = this.around(BOT_ITEMS.trapDetour.running);
+    const others = [...this.catsAt.values()].filter((c) => p.now - c.at < BOT_PACK.fleeMemoryMs && flat(c.pos, cat) > 0.01).map((c) => c.pos);
     const routes = routesFrom(this.map, "mouse", start, (at, from) => {
-      const d = Math.hypot(at[0] - cat[0], at[2] - cat[2]);
+      const d = Math.min(flat(at, cat), ...others.map((c) => flat(at, c)));
       return (d < 1.5 ? 12 : d < 2.5 ? 4 : 0) + (around?.(at, from) ?? 0);
     });
     let best: { s: HidingSpot; score: number } | null = null;
@@ -1389,11 +1461,11 @@ export class MouseBrain implements Brain {
       if (s.id === this.spot.id) continue;
       const owner = this.claims.takenBy(s.id);
       if ((owner && owner !== this.id) || p.taken?.includes(s.id)) continue;
-      if (apart(s.pos, cat) < flee) continue;
+      if (apart(s.pos, cat) < flee || others.some((c) => apart(s.pos, c) < flee)) continue;
       const way = routes.dist.get(s.near);
       if (way === undefined) continue;
       const view = spotView(this.map, s);
-      const far = (view ? catDist.get(view) : undefined) ?? 20;
+      const far = Math.min((view ? catDist.get(view) : undefined) ?? 20, ...others.map((c) => apart(s.pos, c) * BOT_PACK.wayRound));
       const score = far * (0.75 + this.random() * 0.5) - way * 0.6;
       if (!best || score > best.score) best = { s, score };
     }

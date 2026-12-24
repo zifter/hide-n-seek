@@ -14,6 +14,8 @@ export interface Observation {
   yaw: number;
   /** A number this bot gave the thing while it stayed in view; a new one after it was lost. */
   track: number;
+  /** Which cat it is: each wears the colour of its player on the scarf. */
+  who?: string;
   /** A mouse with cheese over its head. */
   cheese?: boolean;
   /** Just out of the cage: it blinks, and the net would not get it. */
@@ -126,6 +128,10 @@ export interface Percept {
   cage?: CagePercept;
   /** How long the round still goes on, ms. */
   left?: number;
+  /** In the mode Infection. */
+  infection?: boolean;
+  /** For a cat bot there: the other cats in its view. */
+  cats?: Vec3[];
 }
 
 export interface Intent {
