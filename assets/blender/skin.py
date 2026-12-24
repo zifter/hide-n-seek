@@ -188,9 +188,9 @@ def streams(piece, bones, low=None):
     return {k: np.concatenate([part[k] for part in out]) for k in out[0]}
 
 
-def write(path, name, pieces, skeleton, rest, clips, size, air, scale, over=1, quality=(80, 74, 72), low_only=(), tint=(0.012, 0.51, 0.51)):
-    """skeleton: [(bone, parent, (x, y, z))]; rest: {bone: (quaternion xyzw, move)} of the standing pose;
-    clips: [{name, times, tracks: {"bone:path": values}}]. Returns the numbers for the report."""
+def write(path, name, pieces, skeleton, rest, size, air, scale, over=1, quality=(80, 74, 72), low_only=(), tint=(0.012, 0.51, 0.51)):
+    """skeleton: [(bone, parent, (x, y, z))]; rest: {bone: (quaternion xyzw, move)} of the standing pose.
+    `animate` puts the clips in. Returns the maps."""
     bones = [b[0] for b in skeleton]
     blob, views, acc = bytearray(), [], []
 
@@ -264,26 +264,6 @@ def write(path, name, pieces, skeleton, rest, clips, size, air, scale, over=1, q
         m[3, :3] = -at[b] * scale
         inverse.append(m.ravel())
     ibm = accessor(np.array(inverse, "<f4"), 5126, "MAT4")
-    animations = []
-    for clip in clips:
-        times = np.array(clip["times"], "<f4")
-        t = {}
-        samplers, channels = [], []
-        for key, values in clip["tracks"].items():
-            bone, how = key.split(":")
-            values = np.array(values, float).reshape(len(times), -1)
-            still = np.abs(values - values[0]).max() < 1e-5
-            when = times[[0, -1]] if still else times
-            values = values[[0, -1]] if still else values
-            if len(when) not in t:
-                t[len(when)] = accessor(when, 5126, "SCALAR", min=[float(when[0])], max=[float(when[-1])])
-            if how == "rotation":
-                out = accessor(np.round(values * 32767).astype("<i2"), 5122, "VEC4", None, True)
-            else:
-                out = accessor(values.astype("<f4"), 5126, "VEC3")
-            samplers.append({"input": t[len(when)], "output": out, "interpolation": "LINEAR"})
-            channels.append({"sampler": len(samplers) - 1, "target": {"node": first + bones.index(bone), "path": how}})
-        animations.append({"name": clip["name"], "samplers": samplers, "channels": channels})
     look = lambda i: {"name": MATERIALS[i], "normalTexture": {"index": 1}, "occlusionTexture": {"index": 2},
                       **({"alphaMode": "MASK", "alphaCutoff": 0.4} if see_through and i == 0 else {}),
                       "pbrMetallicRoughness": {"baseColorTexture": {"index": 0}, "metallicRoughnessTexture": {"index": 2}, "baseColorFactor": [*tint, 1] if i else [1, 1, 1, 1]}}
@@ -295,9 +275,14 @@ def write(path, name, pieces, skeleton, rest, clips, size, air, scale, over=1, q
         "materials": [look(0), look(1)],
         "images": [{"mimeType": "image/webp", "bufferView": view(x)} for x in images],
         "textures": [{"extensions": {"EXT_texture_webp": {"source": i}}} for i in range(3)],
-        **({"animations": animations} if animations else {}),
         "accessors": acc, "bufferViews": views,
     }
+    save(path, doc, blob)
+    print(name, "triangles", counts, "bytes", os.path.getsize(path), "maps", [len(x) for x in images], "bones", len(bones), flush=True)
+    return pictures
+
+
+def save(path, doc, blob):
     while len(blob) % 4:
         blob.append(0)
     doc["buffers"] = [{"byteLength": len(blob)}]
@@ -306,5 +291,80 @@ def write(path, name, pieces, skeleton, rest, clips, size, air, scale, over=1, q
     with open(path, "wb") as f:
         f.write(struct.pack("<4sIIII", b"glTF", 2, 28 + len(js) + len(blob), len(js), 0x4E4F534A) + js)
         f.write(struct.pack("<II", len(blob), 0x004E4942) + blob)
-    print(name, "triangles", counts, "bytes", os.path.getsize(path), "maps", [len(x) for x in images], "bones", len(bones), flush=True)
-    return pictures
+
+
+def load(path):
+    with open(path, "rb") as f:
+        data = f.read()
+    n = struct.unpack("<I", data[12:16])[0]
+    return json.loads(data[20:20 + n]), bytearray(data[28 + n:])
+
+
+def skeleton_of(path):
+    """[(bone, parent, (x, y, z))] of a file written here."""
+    doc, blob = load(path)
+    skin = doc["skins"][0]
+    acc = doc["accessors"][skin["inverseBindMatrices"]]
+    m = np.frombuffer(blob, "<f4", acc["count"] * 16, doc["bufferViews"][acc["bufferView"]]["byteOffset"]).reshape(-1, 4, 4)
+    parent = {k: node["name"] for node in doc["nodes"] for k in node.get("children", [])}
+    scale = 0.001 if doc["meshes"][0]["name"].startswith("cat") else 0.00036
+    return [(doc["nodes"][j]["name"], parent.get(j, ""), tuple((-m[i, 3, :3] / scale).round(3).tolist())) for i, j in enumerate(skin["joints"])]
+
+
+def needed(times, v, fine, keep):
+    """The keys that a straight line between their neighbours does not already give to within `fine`."""
+    use = {0, len(times) - 1, *(int(np.abs(times - t).argmin()) for t in keep)}
+    todo = sorted(use)
+    todo = list(zip(todo, todo[1:]))
+    while todo:
+        a, b = todo.pop()
+        if b - a < 2:
+            continue
+        k = ((times[a + 1:b] - times[a]) / (times[b] - times[a]))[:, None]
+        off = np.abs(v[a] + (v[b] - v[a]) * k - v[a + 1:b]).max(1)
+        if off.max() > fine:
+            m = a + 1 + int(off.argmax())
+            use.add(m)
+            todo += [(a, m), (m, b)]
+    return sorted(use)
+
+
+def animate(path, rest, clips, scale):
+    """Puts the standing pose and the clips [{name, times, keep, tracks: {"bone:path": values}}] into a file written here,
+    in place of the ones it has. Clips are the last thing in the file, so the model before them stays as it is."""
+    doc, blob = load(path)
+    if doc.get("animations"):
+        first = min(s[k] for a in doc["animations"] for s in a["samplers"] for k in ("input", "output"))
+        view = doc["accessors"][first]["bufferView"]
+        del blob[doc["bufferViews"][view]["byteOffset"]:], doc["accessors"][first:], doc["bufferViews"][view:]
+    at = {name: (parent, np.array(p)) for name, parent, p in skeleton_of(path)}
+    node = {n["name"]: i for i, n in enumerate(doc["nodes"])}
+    for name, (parent, p) in at.items():
+        turn, move = rest[name]
+        doc["nodes"][node[name]].update(translation=((p - (at[parent][1] if parent else 0) + move) * scale).round(6).tolist(), rotation=[round(float(x), 6) for x in turn])
+
+    def accessor(data, comp, kind, **extra):
+        while len(blob) % 4:
+            blob.append(0)
+        doc["bufferViews"].append({"buffer": 0, "byteOffset": len(blob), "byteLength": data.nbytes})
+        blob.extend(data.tobytes())
+        doc["accessors"].append({"bufferView": len(doc["bufferViews"]) - 1, "componentType": comp, "count": len(data), "type": kind, **extra})
+        return len(doc["accessors"]) - 1
+
+    doc["animations"], report = [], []
+    for clip in clips:
+        times, at_times, samplers, channels = np.array(clip["times"]), {}, [], []
+        for key, values in clip["tracks"].items():
+            bone, how = key.split(":")
+            use = needed(times, values, {"rotation": 0.0022, "translation": 0.0004 * scale / 0.001, "scale": 0.004}[how], clip.get("keep", ()))
+            if tuple(use) not in at_times:
+                when = times[use].astype("<f4")
+                at_times[tuple(use)] = accessor(when, 5126, "SCALAR", min=[float(when[0])], max=[float(when[-1])])
+            v = values[use]
+            out = accessor(np.round(np.clip(v, -1, 1) * 32767).astype("<i2"), 5122, "VEC4", normalized=True) if how == "rotation" else accessor(v.astype("<f4"), 5126, "VEC3")
+            samplers.append({"input": at_times[tuple(use)], "output": out, "interpolation": "LINEAR"})
+            channels.append({"sampler": len(samplers) - 1, "target": {"node": node[bone], "path": how}})
+        doc["animations"].append({"name": clip["name"], "samplers": samplers, "channels": channels})
+        report.append(f"{clip['name']} {len(channels)}")
+    save(path, doc, blob)
+    print(os.path.basename(path), "bytes", os.path.getsize(path), "tracks:", ", ".join(report), flush=True)

@@ -866,11 +866,13 @@ def mouse(draft):
     pieces.append(model(tongue, "tongue", (0, 695, -260), (50, 740, -150), 2.5, 80, names, gloss(0xF2787E, 0.35, shade=0.6), keep_low=False, density=0.7))
     whiskers(pieces, names, [((78, 752 + k * 12, -252), (166, 758 + k * 24, -232), (262, 752 + k * 48 - 8 * abs(k), -186)) for k in (-1, 0, 1)], gloss(0x46363B, 0.5, shade=0))
 
+    # A cowlick: thin strands that rise from the crown and fall forwards, each its own way.
     lock = Sculpt(mirror=False)
-    lock.add(Tube([(-14, 952, 4, 30), (-6, 1004, -34, 34), (14, 1034, -84, 24), (40, 1036, -122, 9)], flat=0.5, face=(0, 0.8, -0.6)), "head")
-    lock.add(Tube([(16, 956, 0, 26), (34, 1000, -30, 26), (62, 1018, -66, 15), (84, 1012, -88, 5)], flat=0.5, face=(0.3, 0.8, -0.6)), "head", k=6)
-    lock.add(Tube([(-26, 958, -10, 24), (-42, 996, -44, 23), (-44, 1012, -86, 13), (-32, 1006, -112, 4)], flat=0.5, face=(-0.3, 0.8, -0.6)), "head", k=6)
-    pieces.append(model(lock, "lock", (-90, 910, -150), (110, 1070, 50), 2.8, 420, names, Fur(lock, lambda p, c, q: flat(p, mix(GREY, DUSK, 0.45)), hair=5, length=50, depth=2.6), density=0.8, low=0.4, labels=lambda p, n: (n @ np.array([0, 0.8, -0.6], F) > 0).astype(int)))
+    for x, lean, long, wide in ((-34, -0.62, 0.82, 11), (-20, -0.34, 1.02, 13), (-6, -0.12, 1.2, 14), (8, 0.14, 1.28, 14), (21, 0.4, 1.08, 13), (34, 0.72, 0.8, 11), (0, -0.5, 0.66, 10), (14, 0.62, 0.62, 10)):
+        side = math.sin(lean)
+        lock.add(Tube([(x * 0.7, 948, 14, wide * 0.8), (x + side * 26 * long, 948 + 46 * long, 2, wide), (x + side * 66 * long, 948 + 80 * long, -34 * long, wide * 0.78),
+                       (x + side * 104 * long, 948 + 82 * long, -80 * long, wide * 0.42), (x + side * 124 * long, 948 + 64 * long, -112 * long, 1.8)], flat=0.62, face=(-side, 0.8, -0.6), fine=3), "head", k=2.5)
+    pieces.append(model(lock, "lock", (-170, 925, -170), (170, 1080, 50), 2.2, 900, names, Fur(lock, lambda p, c, q: flat(p, mix(GREY, DUSK, 0.6)) * (0.75 + 0.5 * strands(q, c.flow, 4, 70, 3))[:, None], hair=3.6, length=70, depth=1.6), density=0.7, low=0.35, labels=lambda p, n: (n @ np.array([0, 0.8, -0.6], F) > 0).astype(int)))
 
     # ---- the scarf: two loose turns, a knot at the side and two ends over the chest
     wrap = Sculpt(mirror=False)
@@ -987,7 +989,7 @@ def backpack(pieces, names, d, body):
 
 
 def main():
-    from performance import clips, standing
+    from performance import perform
     args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     draft = "--draft" in args
     out = args[args.index("--out") + 1] if "--out" in args else os.path.join(HERE, "../../public/assets/character")
@@ -996,8 +998,9 @@ def main():
         bones, pieces, air, hand = (cat if name == "cat" else mouse)(draft)
         size = 512 if draft else 1024
         unwrap(pieces, size, shape="AABB" if draft else "CONCAVE")
-        rest = standing(name, bones)
-        pictures = write(os.path.join(out, name + ".glb"), name, pieces, bones, rest, clips(name, bones), size, air, 0.001 if name == "cat" else 0.00036, over=1 if draft else 2)
+        path = os.path.join(out, name + ".glb")
+        pictures = write(path, name, pieces, bones, {}, size, air, 0.001 if name == "cat" else 0.00036, over=1 if draft else 2)
+        perform(path)
         if "--maps" in args:
             import bpy
             for kind, m in zip(("base", "normal", "orm"), pictures):
