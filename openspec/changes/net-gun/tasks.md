@@ -14,3 +14,4 @@
   left out of rooms that cannot be seen, all cheese is one draw and the shut cage another. Verify: `test/client/rooms.test.ts`,
   `test/client/cage.test.ts`, `test/client/cheese.test.ts`, numbers in the PR.
 - [x] 3.3 Short hints for new players. Verify: `test/client/cage.test.ts`, `test/client/net-gun.test.ts`.
+- [x] 3.4 A net that hits before the cage is open always counts. Verify: `test/engine/cage-gun.test.ts`.

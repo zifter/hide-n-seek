@@ -199,6 +199,7 @@ export async function createWorld(stage: Stage, map: MapDef, quality: Quality, f
       evening.dispose();
       items.dispose();
       cage.dispose();
+      cheese.dispose();
       netGun.dispose();
       props.dispose();
       view.dispose();

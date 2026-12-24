@@ -55,6 +55,7 @@ export function createCheeseModels(scene: Scene, manifest: Manifest, shared: Sha
   let loading: Promise<void> | null = null;
   let parts: readonly Part[] | null = null;
   let disposed = false;
+  let used = false;
   let plain: PBRMaterial | null = null;
   const drawn = new Map<string, { root: TransformNode; model: boolean }>();
   const trails = new Map<string, Vec3>();
@@ -135,6 +136,7 @@ export function createCheeseModels(scene: Scene, manifest: Manifest, shared: Sha
     preload() {
       return (loading ??= (async () => {
         if (!models.has(ASSET)) return;
+        used = true;
         const got = await models.use(ASSET);
         if (got && !disposed) parts = got;
       })());
@@ -178,11 +180,12 @@ export function createCheeseModels(scene: Scene, manifest: Manifest, shared: Sha
       }
     },
     dispose() {
+      if (disposed) return;
       disposed = true;
       api.clear();
       crumb?.dispose();
       plain?.dispose();
-      if (parts) models.release(ASSET);
+      if (used) models.release(ASSET);
     },
   };
   return api;

@@ -9,6 +9,7 @@ import { emptyInput } from "../../src/client/input/input";
 import { TouchInput } from "../../src/client/input/touch";
 import type { Manifest } from "../../src/client/scene/assets";
 import { createCageModel } from "../../src/client/scene/cage";
+import { createCheeseModels } from "../../src/client/scene/cheese";
 import { CUES } from "../../src/client/ui/feedback";
 import { t } from "../../src/client/ui/i18n";
 import { Hud } from "../../src/client/ui/hud/hud";
@@ -270,6 +271,22 @@ describe("the model", () => {
     c.dispose();
     expect(scene.meshes.filter((m) => m.isEnabled())).toEqual([]);
   });
+
+  it("leaves nothing behind when the world goes while the model or the cheese is still loading", async () => {
+    globalThis.fetch = (async (url: string) => new Response(readFileSync(`public/assets/${String(url).replace(/^.*?assets\//, "").replace(/\?.*$/, "")}`))) as never;
+    const manifest = JSON.parse(readFileSync("public/assets/manifest.json", "utf8")) as Manifest;
+    const shared = { prepare: async () => undefined, apply: () => undefined, disposeModel: (root: { dispose(a: boolean, b: boolean): void }) => root.dispose(false, true) } as never;
+    for (const make of [createCageModel, createCheeseModels])
+      for (const early of [true, false]) {
+        const scene = new Scene(new NullEngine());
+        const m = make(scene, manifest, shared, { time: 0, on: true, light: false });
+        const loading = m.preload();
+        if (!early) await loading;
+        m.dispose();
+        await loading;
+        expect([scene.meshes.length, early]).toEqual([0, early]);
+      }
+  });
 });
 
 describe("in a session", () => {
@@ -391,5 +408,17 @@ describe("in a session", () => {
     h!.receive({ t: "cage", cage: { opening: null }, event: { kind: "opened", at: start + 9000, ids: [friend.id] } } as never);
     h!.frame();
     expect(document.body.textContent).toContain(t("notice.cageOpenedCat", { n: 1 }));
+  });
+
+  it("the cat has learned the creak once it has heard it, also when nobody was freed", () => {
+    const { e, cat, start, sync } = round();
+    sync();
+    const s = h!.session;
+    expect(s["first"].cageCat).toBe(true);
+    Object.assign(s, { myRole: () => "seeker" });
+    expect(cat.role).toBe("seeker");
+    h!.receive({ t: "cage", cage: { opening: { at: start + 100 } }, event: { kind: "creak", at: start + 100 } } as never);
+    expect(s["first"].cageCat).toBe(false);
+    expect(e.state.phase).toBe("seeking");
   });
 });

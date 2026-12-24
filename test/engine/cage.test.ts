@@ -1,14 +1,17 @@
 // The cage for caught mice (OpenSpec cage-rescue): who goes in, who opens it, who comes out, what it is worth, and what
 // nobody is told.
 import { describe, expect, it } from "vitest";
-import { CAGE, DISGUISE, NET, ROOM, ROUND, SCORE } from "../../src/shared/constants";
-import { CAGE_SEATS, cageExits, seatAt } from "../../src/shared/cage";
+import { BODY, CAGE, DISGUISE, NET, ROOM, ROUND, SCORE } from "../../src/shared/constants";
+import { CAGE_SEATS, cageExits, mapWithCage, seatAt } from "../../src/shared/cage";
 import { cageOn } from "../../src/shared/cage-switch";
 import { propSources } from "../../src/shared/disguise";
 import type { Vec3 } from "../../src/shared/geom";
 import type { Light } from "../../src/shared/lights";
-import { houseNamed } from "../../src/shared/maps/house";
+import { FLAT } from "../../src/shared/maps/flat";
+import { houseById, houseNamed } from "../../src/shared/maps/house";
+import { houseId, HOUSE_VARIANTS } from "../../src/shared/maps/house-variants";
 import { survivalPoints } from "../../src/shared/net-check";
+import { bodyBlocked, simulate, type Body } from "../../src/shared/physics";
 import type { ServerMsg } from "../../src/shared/protocol";
 import { isSafe } from "../../src/worker/cage";
 import { RoomEngine, type Player } from "../../src/worker/engine";
@@ -388,6 +391,38 @@ describe("the end of the round and the points", () => {
 
 describe("a restart", () => {
   const conns = ["c0", "c1", "c2", "c3"];
+  it("a body saved where the cage stands now goes to the nearest free place, on every map", () => {
+    for (const plain of [FLAT, ...HOUSE_VARIANTS.map((v) => houseById(houseId(v))!)]) {
+      const opts = { botsEnabled: true, light: () => "day" as Light, economy: true, finale: false };
+      const e = new RoomEngine(RoomEngine.create("ABCD", "ticket", T0, plain, null).state, plain, { ...opts, cage: false, netGun: false });
+      const [cat, mouse, other] = [0, 1, 2].map((i) => e.player(join(e, `c${i}`, `P${i}`, i, T0, i ? {} : { ticket: "ticket" })!)!) as [Player, Player, Player];
+      expect(e.start(T0)).toBe(true);
+      e.advance(START);
+      const site = mapWithCage(plain, true).cage!;
+      for (const [i, p] of [cat, mouse].entries()) Object.assign(p, { pos: [site.pos[0] + i * 0.2, site.pos[1], site.pos[2]], groundY: site.pos[1], air: false });
+      const was = [...other.pos];
+      e.state.checkpointAt = START + 100;
+      const again = RoomEngine.restore(e.serialize(), plain, START + 200, new Set(["c0", "c1", "c2"]), { ...opts, cage: true, netGun: true });
+      expect(again.state.phase).toBe("seeking");
+      for (const [p, dims] of [[cat, BODY.cat], [mouse, BODY.mouse]] as const) {
+        const now = again.player(p.id)!;
+        expect(bodyBlocked(again.map.boxes, now.pos, dims), plain.id).toBe(false);
+        expect(Math.hypot(...now.pos.map((v, i) => v - site.pos[i]!)), plain.id).toBeLessThan(2);
+        expect(sent(again, p.conn!).some((m) => m.t === "correct")).toBe(true);
+        // And it can walk from there.
+        let body: Body = { pos: now.pos, vy: 0, onGround: true };
+        const from = now.pos;
+        const ways = [0, 1, 2, 3].map((k) => simulate(body, { vx: Math.sin((k * Math.PI) / 2), vz: Math.cos((k * Math.PI) / 2), jump: false }, 0.4, again.map, dims).pos);
+        const way = ways.find((w) => Math.hypot(w[0] - from[0], w[2] - from[2]) > 0.2 && Math.abs(w[1] - from[1]) < 0.01)!;
+        expect(way, plain.id).toBeDefined();
+        body = { ...body, pos: way };
+        again.message(p.id, { t: "move", pos: way, yaw: 0, air: false }, START + 1000);
+        expect(again.player(p.id)!.pos, plain.id).toEqual(way);
+      }
+      expect(again.player(other.id)!.pos).toEqual(was);
+    }
+  });
+
   it("keeps who is in the cage and since when; an opening begins again", () => {
     const { e, m, caught, toDoor, open, opts } = seeking();
     caught(m[0]!, START + 1000);

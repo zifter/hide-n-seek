@@ -139,6 +139,14 @@ export function nextContact(e: RoomEngine, until: number): Contact | null {
   return first;
 }
 
+/**
+ * Whether a net may still turn out to have caught this mouse by `at`, after `nextContact` has looked that far: it has reached
+ * the mouse, but maybe another one before, or it is not known yet where the mouse was. That is settled within `NEWS_MS`.
+ */
+export function undecided(e: RoomEngine, p: Player, at: number): boolean {
+  return (e.state.items?.nets ?? []).some((n) => !n.full && n.at < at && (n.met.some((m) => m.id === p.id && m.at <= at) || (n.clear[p.id] ?? n.at) < Math.min(at, n.endAt)));
+}
+
 /** Nets that are over, and of which nothing more can become known, go. */
 export function dropNets(e: RoomEngine, now: number): void {
   const items = e.state.items;

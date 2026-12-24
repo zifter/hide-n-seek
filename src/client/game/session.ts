@@ -556,9 +556,10 @@ export class GameSession {
     const at: Vec3 = [site.pos[0], site.pos[1] + 0.7, site.pos[2]];
     if (cut) this.say(t("notice.cageStopped"));
     if (event.kind === "in") this.sounds.at("cageShut", at);
+    // The cat has heard it now.
+    if (event.kind !== "in" && this.myRole() === "seeker") this.done("cageCat");
     if (event.kind !== "opened") return;
     if (event.by === this.me) this.done("cage");
-    if (this.myRole() === "seeker") this.done("cageCat");
     this.sounds.at("cageOpen", at);
     const name = event.by === this.me ? t("lobby.you") : displayName(this.room?.players.find((p) => p.id === event.by));
     const free = event.ids?.includes(this.me);

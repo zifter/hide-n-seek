@@ -12,6 +12,8 @@ export interface Opening {
   from: Vec3;
   at: number;
   conn: string | null;
+  /** It has held on long enough: only a net that touched it before that still undoes it (`undecided`). */
+  held?: true;
 }
 
 /** A mouse in the cage: its place, and since when. */
@@ -53,7 +55,7 @@ export function putIn(e: RoomEngine, p: Player, now: number): void {
 }
 
 /** Puts a body somewhere else, at rest. */
-function stand(p: Player, to: { pos: Vec3; yaw: number }, now: number): void {
+export function stand(p: Player, to: { pos: Vec3; yaw: number }, now: number): void {
   p.pos = [...to.pos] as Vec3;
   p.yaw = to.yaw;
   p.air = false;
@@ -71,7 +73,8 @@ export function canOpen(e: RoomEngine, p: Player, now: number): boolean {
 }
 
 /** Whether an opening that has begun still goes on. */
-export const stillOpens = (e: RoomEngine, p: Player, now: number): boolean => canOpen(e, p, now) && p.opening!.conn === p.conn && stillAt(p.opening!.from, p.pos);
+export const stillOpens = (e: RoomEngine, p: Player, now: number): boolean =>
+  p.opening!.held ? e.state.phase === "seeking" && p.role === "hider" && inCage(e).length > 0 : canOpen(e, p, now) && p.opening!.conn === p.conn && stillAt(p.opening!.from, p.pos);
 
 /** The cage is open: everybody in it stands beside it and cannot be caught for a moment. */
 export function setFree(e: RoomEngine, by: Player, now: number): Player[] {

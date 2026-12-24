@@ -81,6 +81,58 @@ describe("the cage and the net gun", () => {
     expect([inside.role, inside.netUntil ?? null, (friend.netUntil ?? 0) > open]).toEqual(["hider", null, true]);
   });
 
+  /**
+   * The net touches the friend 30 ms before the cage is open, but by then it is not known yet where the third mouse is, which
+   * could have been in its way before. `then`: where that mouse says it is 30 ms after.
+   */
+  const inDoubt = (then: Vec3 | null, step: number, after?: (s: ReturnType<typeof scene>, open: number) => void) => {
+    const s = scene();
+    const { e, cat, friend, other, put, run } = s;
+    const open = START + 2000 + CAGE.openMs;
+    const move = (pos: Vec3, at: number) => e.message(other.id, { t: "move", pos, yaw: 0, air: false }, at);
+    e.message(friend.id, { t: "open" }, START + 2000);
+    run(START + 2000, open - 200, 50);
+    put(other, [1.4, 0, 1.6]);
+    move([1.45, 0, 1.6], open - 70);
+    put(cat, friend.pos);
+    e.message(cat.id, { t: "use", item: "netgun", yaw: Math.PI / 2, pitch: -1.4 }, open - 50);
+    const net = e.state.items!.nets![0]!;
+    e.out.length = 0;
+    e.advance(open);
+    after?.(s, open);
+    if (then) move(then, open + 30);
+    run(open + 30 + step, open + 600, step);
+    const news = e.out.flatMap((o) => ("msg" in o ? [o.msg] : [])).flatMap((m) => (m.t === "cage" && m.event ? [m.event.kind] : m.t === "items" && m.event ? [m.event.kind] : []));
+    return { ...s, open, net, news };
+  };
+
+  it.each([10, 50, 400])("a net over the mouse at the door counts also when only later it is known that it was the first, ticks of %i ms", (step) => {
+    for (const then of [[1.5, 0, 1.6] as Vec3, null]) {
+      const { inside, friend, open, news } = inDoubt(then, step);
+      expect([inside.role, friend.opening, friend.rescues ?? 0]).toEqual(["caged", null, 0]);
+      expect(friend.netUntil! - NET_GUN.holdMs).toBeLessThan(open);
+      expect(news).not.toContain("opened");
+      expect(news).toContain("netted");
+    }
+  });
+
+  it("while that is open, letting go or walking off changes nothing: with no net over it the cage was open in time", () => {
+    for (const leave of ["letGo", "move", "gone"] as const) {
+      const { e, inside, friend, open, news } = inDoubt([1.5, 0, 1.6], 10, ({ e, friend }, open) => {
+        expect(friend.opening).toMatchObject({ held: true });
+        // It was under another net already, so this one flies past it.
+        e.state.items!.nets![0]!.met = [];
+        e.state.items!.nets![0]!.clear[friend.id] = open - 60;
+        friend.netUntil = open + 5;
+        if (leave === "letGo") e.message(friend.id, { t: "letGo" }, open + 10);
+        else if (leave === "move") e.message(friend.id, { t: "move", pos: [friend.pos[0], 0, friend.pos[2] + 0.05], yaw: 0, air: false }, open + 10);
+        else e.disconnect("c2", open + 10);
+      });
+      expect([leave, inside.role, inside.safeUntil, friend.rescues, e.state.phase]).toEqual([leave, "hider", open + CAGE.safeMs, 1, "seeking"]);
+      expect(news.filter((k) => k === "opened" || k === "stop")).toEqual(news.filter((k) => k === "opened"));
+    }
+  });
+
   it("a mouse caught under a net is free of it in the cage; the second time it is a ghost, and with nobody free the round ends", () => {
     const { e, inside, friend, other, put, shoot, swing, run } = scene();
     e.message(friend.id, { t: "open" }, START + 2000);

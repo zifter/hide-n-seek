@@ -31,6 +31,12 @@ SHALL be held in place for 3 seconds, and a disguise ends. The hider is not caug
 - **WHEN** a net reaches a hider that is opening the cage before the 4 seconds are over
 - **THEN** the opening stops and the cage stays shut
 
+#### Scenario: Not known yet whom the net reached first
+- **WHEN** the 4 seconds of an opening are over, a net has touched the opener before that, and the place of another hider at that
+  moment has not arrived yet
+- **THEN** the cage opens or stays shut as soon as it is known whom the net has reached first, at most 150 ms later, and what the
+  opener does in between changes nothing
+
 #### Scenario: Running across
 - **WHEN** a hider runs through the path of the net between two of its updates
 - **THEN** it is held if its way and the net's way came within reach at the same moment, for 3 seconds from that moment

@@ -377,7 +377,7 @@ export const en = {
   "hud.first.still": "Sit still when the cat is near. When it is far, go for the cheese",
   "hud.first.seek": "Look under and behind furniture, then swing the net",
   "hud.first.cage": "A friend is in the cage. When the cat is far, hold E there to open it",
-  "hud.first.cageTouch": "A friend is in the cage. When the cat is far, open it",
+  "hud.first.cageTouch": "A friend is in the cage. When the cat is far, hold Open there",
   "hud.first.cageCat": "A mouse is in the cage. A creak means somebody is opening it",
   "pause.rules": "Rules",
   "pause.leaveConfirm": "Leave the room? The round goes on without you",

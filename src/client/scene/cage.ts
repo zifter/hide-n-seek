@@ -82,6 +82,7 @@ export function createCageModel(scene: Scene, manifest: Manifest, shared: Shared
   let far = false;
   let still = true;
   let disposed = false;
+  let used = false;
   let placed: { site: CageSite; slot: TransformNode; model: boolean; turning: Map<string, { mesh: InstancedMesh; turn: Quaternion }> } | null = null;
   const axes = { door: Vector3.Up(), lock: new Vector3(...CAGE_POSE.lockAxis) };
 
@@ -116,6 +117,7 @@ export function createCageModel(scene: Scene, manifest: Manifest, shared: Shared
     preload: () =>
       (loading ??= (async () => {
         if (!models.has(CAGE_MODEL)) return;
+        used = true;
         const got = await models.use(CAGE_MODEL);
         if (!got || disposed) return;
         parts = got;
@@ -148,12 +150,13 @@ export function createCageModel(scene: Scene, manifest: Manifest, shared: Shared
       shut?.setEnabled(on && whole);
     },
     dispose() {
+      if (disposed) return;
       disposed = true;
       placed?.slot.dispose();
       placed = null;
       plain?.dispose(false, true);
       shut?.dispose();
-      if (parts) models.release(CAGE_MODEL);
+      if (used) models.release(CAGE_MODEL);
     },
   };
 }
