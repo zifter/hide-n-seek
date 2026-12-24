@@ -71,6 +71,13 @@ export type MouseLook = "locked" | "click" | "drag";
 
 /** A lock taken back this soon after it was granted counts as refused (embedded, unfocused views), ms. */
 export const LOCK_KEPT_MS = 300;
+/**
+ * After a refusal the game asks for the lock once more this much later, ms: Chrome gives none for
+ * 1.25 s after the player's own Esc, and Resume is often pressed sooner than that.
+ */
+export const ASK_AGAIN_MS = 1400;
+/** The keys the game is played with: pressing one is a gesture that may bring the lock. */
+const GAME_KEY = /^(?:Key[WASDQERZC]|Arrow\w+|Space|Shift\w+|(?:Digit|Numpad)[1-5])$/;
 /** A press that moved less than this, px, is a click, not a drag. */
 const CLICK_SLOP_PX = 5;
 
@@ -104,6 +111,12 @@ export class DesktopInput implements InputSource {
   private cycle = 0;
   private refused = false;
   private lockedAt = -Infinity;
+  /** The game wants the mouse now: a round is on and nothing lies over it. */
+  wanted: () => boolean = () => false;
+  /** The last request: whether its refusal counts as the browser's no, and whether another one may follow by itself. */
+  private asked = { counts: true, again: true };
+  private refusedAt = -Infinity;
+  private againTimer = 0;
   /** The mouse button held on the game view without a lock: moving it turns the view. */
   private drag: { id: number; x: number; y: number; travel: number; retry: boolean } | null = null;
   private readonly off: (() => void)[] = [];
@@ -119,8 +132,11 @@ export class DesktopInput implements InputSource {
     };
     on(window, "keydown", (e) => {
       if (e.repeat) return;
-      // Typing in a field, or Space/Enter on a focused button, is not game input.
-      if ((e.target as HTMLElement | null)?.closest?.("input, textarea, button")) return;
+      // Typing in a field, or Space/Enter on a focused button, is not game input. A button that was
+      // pressed keeps the focus, so the other keys go on working.
+      const at = e.target as HTMLElement | null;
+      if (at?.closest?.("input, textarea") || ((e.code === "Space" || e.code === "Enter") && at?.closest?.("button"))) return;
+      if (GAME_KEY.test(e.code) && !e.ctrlKey && !e.metaKey && !e.altKey && !this.drag && (!this.refused || performance.now() - this.refusedAt > ASK_AGAIN_MS)) this.takeBack();
       this.keys.add(e.code);
       if (e.code === "Space") this.jump = true;
       if (e.code === "KeyE") this.action = this.take = this.use = true;
@@ -196,7 +212,7 @@ export class DesktopInput implements InputSource {
     on(window, "pointercancel", (e) => {
       if (e.pointerId === this.drag?.id) this.drag = null;
     });
-    on(document, "pointerlockerror" as keyof WindowEventMap, () => (this.refused = true));
+    on(document, "pointerlockerror" as keyof WindowEventMap, () => this.onRefused(this.asked));
     on(document, "pointerlockchange" as keyof WindowEventMap, () => {
       if (document.pointerLockElement === canvas) {
         this.lockedAt = performance.now();
@@ -207,7 +223,30 @@ export class DesktopInput implements InputSource {
 
   /** Asks for the pointer (a press on the game view, or Resume) and remembers a refusal. */
   lock(): void {
-    requestLock(this.canvas, () => (this.refused = true));
+    this.ask({ counts: true, again: true });
+  }
+
+  /**
+   * The game takes the pointer back by itself (a round begins) or with a key. A refusal says nothing
+   * about the browser: a press may still get the lock, so the hint goes on asking for one.
+   */
+  takeBack(): void {
+    if (this.wanted() && document.pointerLockElement !== this.canvas) this.ask({ counts: false, again: true });
+  }
+
+  private ask(how: { counts: boolean; again: boolean }): void {
+    this.asked = how;
+    requestLock(this.canvas, () => this.onRefused(how));
+  }
+
+  private onRefused(how: { counts: boolean; again: boolean }): void {
+    if (how.counts) this.refused = true;
+    this.refusedAt = performance.now();
+    if (!how.again || this.againTimer || !this.wanted()) return;
+    this.againTimer = window.setTimeout(() => {
+      this.againTimer = 0;
+      if (this.wanted() && document.pointerLockElement !== this.canvas) this.ask({ counts: false, again: false });
+    }, ASK_AGAIN_MS);
   }
 
   private look(dx: number, dy: number): void {
@@ -254,6 +293,7 @@ export class DesktopInput implements InputSource {
 
   dispose(): void {
     for (const f of this.off) f();
+    window.clearTimeout(this.againTimer);
     if (document.pointerLockElement === this.canvas) document.exitPointerLock();
   }
 }

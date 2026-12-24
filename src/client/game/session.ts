@@ -78,8 +78,8 @@ export interface SessionContext {
   input: InputSource;
   /** How the desktop mouse turns the view now, for the controls hint. */
   mouseLook(): MouseLook;
-  /** Asks the browser for the pointer (Resume). */
-  lockMouse(): void;
+  /** Asks the browser for the pointer (Resume); `byItself`: without a press, so a refusal does not mean that a press gets none. */
+  lockMouse(byItself?: boolean): void;
   /** Plays a sound or a vibration (ui/feedback.ts). */
   cue(name: Cue, at?: CueAt): void;
   /** Cuts the world's sounds that are still playing (leaving the room). */
@@ -247,7 +247,7 @@ export class GameSession {
     if (e.code !== "Escape" || !this.inRound() || this.ctx.overlayOpen()) return;
     if (performance.now() - this.pausedByUnlockAt < 400) return;
     if (this.pauseRoot.hidden) this.togglePause();
-    else this.resume();
+    else this.resume(true);
   };
   private pausedByUnlockAt = -Infinity;
   private lockedAt = -Infinity;
@@ -262,6 +262,8 @@ export class GameSession {
     }
     // A lock the browser takes back at once (an embedded or unfocused view) is not the player's Esc.
     if (performance.now() - this.lockedAt < LOCK_KEPT_MS) return;
+    // Let go for the cat's shop, which came a moment after the round.
+    if (!this.hidingShop.hidden) return;
     if (!this.inRound() || !this.pauseRoot.hidden || this.ctx.overlayOpen() || this.ctx.touch) return;
     this.pausedByUnlockAt = performance.now();
     this.togglePause();
@@ -349,6 +351,24 @@ export class GameSession {
 
   private myRole(): Role {
     return this.myView()?.role ?? "none";
+  }
+
+  /** The game view is played with the mouse now: a round is on for me and nothing lies over it. */
+  get wantsMouse(): boolean {
+    const role = this.myRole();
+    if (!this.inRound() || role === "none" || role === "spectator") return false;
+    // In the dark the cat needs the pointer for its shop.
+    if (role === "seeker" && this.room?.phase === "hiding") return false;
+    return !this.ctx.touch && this.pauseRoot.hidden && !this.ctx.overlayOpen() && (this.socket.state === "open" || this.socket.state === "reconnecting");
+  }
+
+  /**
+   * The mouse goes back to looking around by itself, if the browser is likely to allow that without a
+   * press. Else the hint asks for one, and any key of the game brings it too.
+   */
+  private takePointer(): void {
+    if (!this.wantsMouse || document.pointerLockElement) return;
+    if (this.lockedAt > -Infinity || navigator.userActivation?.isActive) this.ctx.lockMouse(true);
   }
 
   private releasePointer(): void {
@@ -768,6 +788,8 @@ export class GameSession {
     this.lastPhase = phase;
     this.lastRole = role;
     this.renderHidingShop();
+    // The results let go of the pointer, and so did the cat's shop.
+    if (phaseInRound(room) && (!wasInRound || (prevPhase === "hiding" && phase === "seeking"))) this.takePointer();
     if (!this.pauseRoot.hidden && roleChanged) this.refreshPause();
   }
 
@@ -940,12 +962,7 @@ export class GameSession {
     if (shop && !this.pointerForShop) this.releasePointer();
     if (shop) this.pointerForShop = true;
     // Coins and the room come one after the other: the shop may close a moment before the round is on.
-    if (shop || this.room?.phase === "hiding") return;
-    const was = this.pointerForShop;
-    this.pointerForShop = false;
-    // The mouse goes back to looking around, if the browser is likely to allow that without a click. Else the hint asks for one.
-    const allowed = this.lockedAt > -Infinity || navigator.userActivation?.isActive;
-    if (was && allowed && this.room?.phase === "seeking" && !this.ctx.touch && this.pauseRoot.hidden && !this.ctx.overlayOpen()) this.ctx.lockMouse();
+    if (!shop && this.room?.phase !== "hiding") this.pointerForShop = false;
   }
 
   private enterRound(role: Role): void {
@@ -1103,11 +1120,11 @@ export class GameSession {
     });
   }
 
-  /** The player resumes (the button or Esc): the game view takes the pointer back on desktop. */
-  private resume(): void {
+  /** The player resumes (the button or Esc, which is no gesture to the browser): the game view takes the pointer back on desktop. */
+  private resume(byKey = false): void {
     this.closePause();
     // The cat still needs the pointer for its shop.
-    if (!this.ctx.touch && this.inRound() && this.hidingShop.hidden) this.ctx.lockMouse();
+    if (!this.ctx.touch && this.inRound() && this.hidingShop.hidden) this.ctx.lockMouse(byKey);
   }
 
   private closePause(): void {
