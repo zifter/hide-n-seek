@@ -1757,7 +1757,12 @@ export class RoomEngine {
     const ids = caught.map((h) => h.id);
     // Only to those who may see hiders; restricted spectators do not learn of it.
     const seeing = this.players.filter((x) => !x.bot && x.conn && x.role !== "spectator" && x.role !== "none").map((x) => x.conn!);
-    if (seeing.length) this.out.push({ to: seeing, msg: { t: "catch", ids, by: p.id, left, pos, ...(cheese ? { cheese: true as const } : {}), ...(caged.length ? { caged } : {}), ...(infection ? { turned: true as const } : {}) } });
+    const msg = (withCheese: boolean) => ({ t: "catch" as const, ids, by: p.id, left, pos, ...(withCheese ? { cheese: true as const } : {}), ...(caged.length ? { caged } : {}), ...(infection ? { turned: true as const } : {}) });
+    // Another cat that the dark hides the piece from does not learn that it lies there.
+    const unaware = cheese ? this.cats().filter((x) => x !== p && !caught.includes(x) && this.state.cheese.some((c) => c.state === "dropped" && this.cheeseInDark(x, c))).map((x) => x.conn) : [];
+    const [told, rest] = [seeing.filter((c) => !unaware.includes(c)), seeing.filter((c) => unaware.includes(c))];
+    if (told.length) this.out.push({ to: told, msg: msg(cheese) });
+    if (rest.length) this.out.push({ to: rest, msg: msg(false) });
     this.sendRoom(at);
     // Also when a friend was caught at the door: it has stopped creaking.
     this.sendCage(caged.length ? { kind: "in", at } : undefined);
