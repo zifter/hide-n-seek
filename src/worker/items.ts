@@ -35,7 +35,7 @@ export const isHeld = (p: Player, now: number): boolean => heldEnd(p) > now;
 /** The cat puts a trap down, throws a popper or shoots a net. A refused use costs nothing. */
 export function useItem(e: RoomEngine, p: Player, item: UsableItem, yaw: number, pitch: number, now: number): ItemError | ItemEvent {
   const s = e.state;
-  if (!e.economy || s.phase !== "seeking" || p.role !== "seeker" || !s.items) return "not_allowed";
+  if (!e.economy || s.phase !== "seeking" || p !== e.seeker() || !s.items) return "not_allowed";
   const i = p.items.findIndex((b) => b.item === item);
   if (i < 0) return "none_left";
   const id = `${item}${s.items.count + 1}`;
@@ -128,8 +128,9 @@ export function eventFor(e: RoomEngine, viewer: Player, event: ItemEvent): ItemE
   const { ids, ...bare } = event;
   const caught = bare.kind === "snapped" || bare.kind === "netted";
   if (viewer.role !== "seeker") return caught && restricted(viewer) ? null : bare;
+  // What a popper shows is for the cat that threw it.
   if (bare.kind === "disarmed") return e.tooDark(viewer, bare.pos) ? null : bare;
-  if (!caught) return bare.kind === "popped" ? event : bare;
+  if (!caught) return bare.kind === "popped" && viewer === e.seeker() ? event : bare;
   const hidden = e.tooDark(viewer, bare.pos) || ids?.some((id) => e.hiddenFromCat(viewer, e.player(id)!));
   return hidden ? null : bare;
 }

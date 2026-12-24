@@ -18,6 +18,7 @@ export const OUTCOME_KEY: Record<Outcome, MessageKey> = {
   seeker: "results.seeker",
   hiders: "results.hiders",
   cheese: "results.cheese",
+  last: "results.last",
   aborted: "results.abandoned",
   empty: "results.none",
   cold: "results.cold",

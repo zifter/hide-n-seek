@@ -33,7 +33,7 @@ export class Moments {
   /** The round-end line over the darkened scene; above a replay it leaves the middle free and dark comes last. */
   roundEnd(outcome: Outcome, replay = false): void {
     this.clear();
-    const key = ({ seeker: "results.seeker", hiders: "results.hiders", cheese: "results.cheese", aborted: "results.abandoned", empty: "results.none", cold: "results.cold" } as const)[outcome];
+    const key = ({ seeker: "results.seeker", hiders: "results.hiders", cheese: "results.cheese", last: "results.last", aborted: "results.abandoned", empty: "results.none", cold: "results.cold" } as const)[outcome];
     this.show(h("div", { class: `moment round-end${replay ? " over-replay" : ""}`, "data-moment": "round-end" }, h("div", { class: "shade" }), h("div", { class: "round-end-text", text: t(key) })), 1200, "bannerIn");
   }
 

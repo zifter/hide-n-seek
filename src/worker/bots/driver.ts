@@ -95,7 +95,7 @@ export class BotDriver {
     this.searchesLeft = BOT_SEARCHES_PER_TICK;
     const lvl = BOT_LEVEL[s.settings.difficulty];
     // Everyone who was a mouse when the round began counts, the caught ones too.
-    const level = levelFor(e.map, Math.max(1, e.players.filter((p) => p.role === "hider" || p.role === "caged" || p.role === "ghost").length), s.settings.difficulty);
+    const level = levelFor(e.map, Math.max(1, e.players.filter((p) => p.role === "hider" || p.turnedAt || p.role === "caged" || p.role === "ghost").length), s.settings.difficulty);
     // A disguised mouse hides what is behind it, as a real object does.
     const solid = [...e.map.boxes, ...e.hidersInPlay().flatMap((h) => (h.mask ? [{ ...propBox(e.map, { slot: h.mask.slot, pos: h.pos, turn: h.mask.turn })!, slot: `mouse:${h.id}` }] : []))];
     const objects = s.phase === "seeking" && e.bots().some((b) => b.role === "seeker") ? this.objectsIn(e, now) : [];
@@ -111,6 +111,11 @@ export class BotDriver {
         // Out of the cage it begins anew: it needs another place to hide.
         if (bot.role === "hider") st.brain = this.freed(e, bot);
         if (bot.role === "caged") this.claims?.leave(bot.id);
+        // It has turned (Infection): from now on it hunts.
+        if (bot.role === "seeker") {
+          this.claims?.leave(bot.id);
+          st.brain = new SeekerBrain(e.map, rng(hash(`${s.code}:${s.round}:${bot.id}:cat`)));
+        }
         st.role = bot.role;
         st.sight.reset();
         st.objects.reset();
@@ -235,7 +240,7 @@ export class BotDriver {
   private itemsOf(e: RoomEngine, bot: Player, st: BotState, cover: Parameters<typeof pointOnScreen>[4], reactionMs: number, now: number): ItemsPercept {
     const { traps, held, nets = [] } = itemsFor(e, bot, now);
     if (bot.role === "seeker") {
-      const shown = e.state.items?.shown;
+      const shown = bot === e.seeker() ? e.state.items?.shown : undefined;
       return { have: { mousetrap: left(bot, "mousetrap"), popper: left(bot, "popper"), netgun: left(bot, "netgun") }, gunReady: now >= (e.state.items?.gunAt ?? 0), traps, shown: shown && now - shown.at < ECONOMY.revealMs ? shown.pos : [], held: held.map((h) => [...e.player(h.id)!.pos] as Vec3) };
     }
     const eye: Vec3 = [bot.pos[0], bot.pos[1] + EYE.mouse, bot.pos[2]];
@@ -253,7 +258,7 @@ export class BotDriver {
   /** The echo as this bot's own screen has it: the cat what the server showed it, a mouse the wave. */
   private echoOf(e: RoomEngine, bot: Player, now: number): EchoPercept {
     const echo = e.state.echo!;
-    if (bot.role === "seeker") return { ready: now >= echo.readyAt, found: echo.found.map((f) => ({ at: f.at, mice: f.mice.map((m) => m.pos), spots: f.spots })), wave: null };
+    if (bot.role === "seeker") return bot !== e.seeker() ? { ready: false, found: [], wave: null } : { ready: now >= echo.readyAt, found: echo.found.map((f) => ({ at: f.at, mice: f.mice.map((m) => m.pos), spots: f.spots })), wave: null };
     if (echo.wave && echo.wave.at !== this.wave?.at) this.wave = { at: echo.wave.at, pos: echo.wave.pos };
     return { ready: false, found: [], wave: this.wave && { ...this.wave, reached: echo.reached.includes(bot.id) } };
   }

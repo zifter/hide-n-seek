@@ -19,11 +19,15 @@ export type Difficulty = "easy" | "normal" | "hard";
 /** Who seeks: take turns (default), always the host, never the host. */
 export type SeekerMode = "turns" | "host" | "notHost";
 export type SoloRole = "seeker" | "mouse" | "turns";
+/** Hide and seek, or Infection (OpenSpec infection-mode): a caught mouse turns into a cat. */
+export type RoundMode = "hide" | "infection";
 
 export interface SoloSettings {
   role: SoloRole;
   bots: number;
   difficulty: Difficulty;
+  /** Absent: hide and seek. */
+  mode?: RoundMode;
 }
 
 export interface PlayerView {
@@ -37,10 +41,15 @@ export interface PlayerView {
   connected: boolean;
   role: Role;
   score: number;
+  /** In Infection: when this mouse turned into a cat, server ms. */
+  turned?: number;
 }
 
-/** seeker / hiders win (cheese: by the third piece); aborted: the cat left; empty: nobody left in play; cold: lost to a restart. */
-export type Outcome = "seeker" | "hiders" | "cheese" | "aborted" | "empty" | "cold";
+/**
+ * seeker / hiders win (cheese: by the third piece); last: in Infection the last mouse has won; aborted: the cat left; empty:
+ * nobody left in play; cold: lost to a restart.
+ */
+export type Outcome = "seeker" | "hiders" | "cheese" | "last" | "aborted" | "empty" | "cold";
 
 export interface ResultLine {
   id: string;
@@ -58,11 +67,18 @@ export interface ResultLine {
   cheese: number;
   /** How many times it opened the cage; absent if never. */
   rescues?: number;
+  /** In Infection: whose net turned it into a cat, and as which one, the first is 1. */
+  turned?: { by: string; n: number };
+  /** In Infection: how many mice it caught as a cat, and whether it has won. */
+  catches?: number;
+  won?: true;
 }
 
 export interface Results {
   round: number;
   outcome: Outcome;
+  /** Absent: hide and seek. */
+  mode?: RoundMode;
   lines: ResultLine[];
   /** When the next round starts by itself (rooms with bots), server ms. */
   autoNextAt: number | null;
@@ -74,6 +90,8 @@ export interface RoomSettings {
   botsSeek: boolean;
   seekerMode: SeekerMode;
   solo: boolean;
+  /** What the host has chosen for the next rounds. Absent: hide and seek. */
+  mode?: RoundMode;
 }
 
 export interface RoomView {
@@ -86,6 +104,10 @@ export interface RoomView {
   seekingMs: number;
   /** While seeking: when the finale begins, server ms. Absent where there is none. */
   finaleAt?: number;
+  /** What is played in this round; absent between rounds and for hide and seek. */
+  mode?: RoundMode;
+  /** In Infection: the last mouse, which has won and is hunted until the deadline. */
+  last?: string;
   players: PlayerView[];
   settings: RoomSettings;
   results: Results | null;
@@ -164,7 +186,7 @@ export type ClientMsg =
   | { t: "shop"; open: boolean }
   | { t: "start" }
   | { t: "toLobby" }
-  | { t: "settings"; bots?: number; difficulty?: Difficulty; botsSeek?: boolean; seekerMode?: SeekerMode }
+  | { t: "settings"; bots?: number; difficulty?: Difficulty; botsSeek?: boolean; seekerMode?: SeekerMode; mode?: RoundMode }
   | { t: "soloNext"; solo: SoloSettings };
 
 // ---- Server → client -------------------------------------------------------------------------
@@ -175,8 +197,11 @@ export type ServerMsg =
   | { t: "snap"; now: number; states: PlayerState[] }
   /** A swing started at server time `at` (clients play it in step with the delayed pose). */
   | { t: "swing"; id: string; yaw: number; at: number }
-  /** `cheese`: one of them had cheese, or had dropped it a moment before; `caged`: who of them went into the cage. */
-  | { t: "catch"; ids: string[]; by: string; left: number; pos?: Vec3; cheese?: true; caged?: string[] }
+  /**
+   * `cheese`: one of them had cheese, or had dropped it a moment before; `caged`: who of them went into the cage; `turned`: they
+   * are cats now.
+   */
+  | { t: "catch"; ids: string[]; by: string; left: number; pos?: Vec3; cheese?: true; caged?: string[]; turned?: true }
   | { t: "correct"; pos: Vec3; yaw?: number; turn?: number }
   /** My disguise and charges changed, or a transform was refused with `error`. */
   | { t: "mask"; mask: MaskState; error?: MaskError }
@@ -279,6 +304,7 @@ export function parseClientMsg(raw: string): ClientMsg | null {
       if (diff(o.difficulty)) out.difficulty = o.difficulty;
       if (typeof o.botsSeek === "boolean") out.botsSeek = o.botsSeek;
       if (o.seekerMode === "turns" || o.seekerMode === "host" || o.seekerMode === "notHost") out.seekerMode = o.seekerMode;
+      if (o.mode === "hide" || o.mode === "infection") out.mode = o.mode;
       return out;
     }
     case "soloNext": {
@@ -297,5 +323,5 @@ export function parseSolo(x: unknown): SoloSettings | null {
   const role = o.role === "seeker" || o.role === "mouse" || o.role === "turns" ? o.role : null;
   const bots = typeof o.bots === "number" && Number.isInteger(o.bots) && o.bots >= 1 && o.bots <= 9 ? o.bots : null;
   const difficulty = o.difficulty === undefined ? "normal" : o.difficulty === "easy" || o.difficulty === "normal" || o.difficulty === "hard" ? o.difficulty : null;
-  return role && bots !== null && difficulty ? { role, bots, difficulty } : null;
+  return role && bots !== null && difficulty ? { role, bots, difficulty, ...(o.mode === "infection" ? { mode: "infection" as const } : {}) } : null;
 }

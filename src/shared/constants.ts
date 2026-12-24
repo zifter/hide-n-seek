@@ -208,6 +208,20 @@ export const CAGE = {
   spawnDistance: 2.5,
 } as const;
 
+/** The mode Infection (OpenSpec infection-mode): a caught mouse turns into a cat, the last mouse wins. */
+export const INFECTION = {
+  /** So many players, bots too; with fewer a round is played as hide and seek. */
+  minPlayers: 5,
+  /** A mouse that has turned can neither move nor swing for this long, ms. */
+  turnMs: 3_000,
+  /** From then on it runs this many times as fast as the first cat. */
+  newCatSpeed: 1,
+  /** The hunt for the last mouse, ms at most: it ends with the time of the round if that comes first. */
+  huntMs: 20_000,
+  /** Points on top for the last mouse if it is still free after the hunt. */
+  huntBonus: 3,
+} as const;
+
 /** The net (spec seeker-tagging). */
 export const NET = {
   reach: 1.8,
