@@ -57,8 +57,8 @@ export interface Avatar {
 /** The model of the cat faces the other way. */
 const HALF_TURN = Quaternion.RotationAxis(Vector3.Up(), Math.PI);
 
-/** Where the lantern hangs, in the frame of the paw that holds the net. */
-const LANTERN_AT: Vec3 = [0.165, 0.43, -0.09];
+/** Where the lantern hangs, in the frame of the paw that holds the net: the stick runs forwards (-z), so up is -z too. */
+const LANTERN_AT: Vec3 = [0.02, -0.05, -0.42];
 
 const GINGER = new Color3(0.89, 0.49, 0.17);
 const MOUSE_GREY = new Color3(0.62, 0.6, 0.58);
@@ -207,6 +207,8 @@ export function createAvatar(scene: Scene, kind: AvatarKind, color: number, ligh
       lantern = lanternCopy(scene);
       lantern.parent = grip;
       lantern.position.set(...LANTERN_AT);
+      lantern.rotationQuaternion = null;
+      lantern.rotation.set(-Math.PI / 2, 0, 0);
       lantern.scaling.setAll(1.6);
     }
     lantern?.setEnabled(lit);
