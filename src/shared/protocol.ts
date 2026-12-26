@@ -67,6 +67,8 @@ export interface ResultLine {
   /** Seeking time when caught or when they left (forfeit), ms; null if never. */
   caughtAt: number | null;
   forfeited: boolean;
+  /** Caught, freed from the cage and not caught again. */
+  freed?: true;
   role: "seeker" | "hider";
   /** Pieces of cheese it brought to a mouse hole. */
   cheese: number;
@@ -172,7 +174,7 @@ export interface SwingAim {
 }
 
 export type ClientMsg =
-  | { t: "join"; v: number; name: string; color: number; token?: string; ticket?: string; /** The map this client has loaded already. */ ready?: string }
+  | { t: "join"; v: number; name: string; color: number; /** Nobody has chosen this colour: if it is taken, another one will do. */ anyColor?: true; token?: string; ticket?: string; /** The map this client has loaded already. */ ready?: string }
   | { t: "move"; pos: Vec3; yaw: number; air: boolean; /** The angle of my disguise (PropState). */ turn?: number; /** The hoop of my swing comes down now. */ aim?: SwingAim }
   /** With `pitch` a `move` with `aim` follows when the hoop comes down. */
   | { t: "swing"; yaw: number; pitch?: number }
@@ -202,9 +204,9 @@ export type ClientMsg =
   /** I opened or closed the shop, the hiding places or the settings on the results: alone with bots the next round waits for them. */
   | { t: "shop"; open: boolean }
   /** On the results: I am ready for the next round. It starts once everybody here is. */
-  | { t: "next" }
+  | { t: "next"; /** From the host: the number of bots on the screen, as for a start. */ bots?: number }
   /** The host starts the first round from the lobby. */
-  | { t: "start" }
+  | { t: "start"; /** The number of bots the host sees: the round gets it, whatever became of the changes before. */ bots?: number }
   | { t: "toLobby" }
   | { t: "settings"; bots?: number; difficulty?: Difficulty; botsSeek?: boolean; seekerMode?: SeekerMode; mode?: RoundMode; /** The rules to change; the others stay. */ rules?: Partial<RoomRules> }
   | { t: "soloNext"; solo: SoloSettings };
@@ -259,7 +261,7 @@ export type ServerMsg =
 
 export type JoinError = "full" | "color_taken" | "bad_name" | "bad_color" | "no_room" | "expired";
 
-/** WebSocket close codes the client acts on. */
+/** WebSocket close codes the client acts on, and the one it sends itself (`left`). */
 export const CLOSE = {
   /** The player opened the game in another tab. */
   replaced: 4001,
@@ -268,6 +270,8 @@ export const CLOSE = {
   roomGone: 4003,
   rateLimited: 4004,
   rejected: 4005,
+  /** From the client: the player has left the room for good, so no grace period. */
+  left: 4006,
 } as const;
 
 /** Parses one client message, or null if it is malformed. Never trusts the shape. */
@@ -286,7 +290,7 @@ export function parseClientMsg(raw: string): ClientMsg | null {
   switch (o.t) {
     case "join":
       if (!num(o.v) || typeof o.name !== "string" || !num(o.color)) return null;
-      return { t: "join", v: o.v, name: o.name.slice(0, 64), color: o.color, ...(typeof o.token === "string" ? { token: o.token.slice(0, 64) } : {}), ...(typeof o.ticket === "string" ? { ticket: o.ticket.slice(0, 64) } : {}), ...(typeof o.ready === "string" ? { ready: o.ready.slice(0, 64) } : {}) };
+      return { t: "join", v: o.v, name: o.name.slice(0, 64), color: o.color, ...(o.anyColor === true ? { anyColor: true as const } : {}), ...(typeof o.token === "string" ? { token: o.token.slice(0, 64) } : {}), ...(typeof o.ticket === "string" ? { ticket: o.ticket.slice(0, 64) } : {}), ...(typeof o.ready === "string" ? { ready: o.ready.slice(0, 64) } : {}) };
     case "move":
       return vec(o.pos) && num(o.yaw) ? { t: "move", pos: o.pos, yaw: o.yaw, air: o.air === true, ...(num(o.turn) ? { turn: o.turn } : {}), ...swingAim(o.aim) } : null;
     case "swing":
@@ -315,10 +319,11 @@ export function parseClientMsg(raw: string): ClientMsg | null {
     case "echo":
     case "open":
     case "toGhost":
-    case "next":
-    case "start":
     case "toLobby":
       return { t: o.t };
+    case "next":
+    case "start":
+      return { t: o.t, ...(num(o.bots) ? { bots: Math.floor(o.bots) } : {}) };
     case "settings": {
       const out: ClientMsg & { t: "settings" } = { t: "settings" };
       if (num(o.bots)) out.bots = Math.floor(o.bots);

@@ -16,7 +16,7 @@ export class Moments {
   /** Until then a key or a tap does not dismiss the reveal (a newcomer's first steps). */
   private keepUntil = 0;
   /** Any key or tap dismisses the reveal; the input still goes to the game (not consumed). */
-  private dismiss = () => void (performance.now() >= this.keepUntil && this.el.querySelector('[data-moment="reveal"]')?.remove());
+  private dismiss = () => void (performance.now() >= this.keepUntil && this.endCard());
 
   constructor() {
     window.addEventListener("keydown", this.dismiss, { passive: true });
@@ -33,6 +33,16 @@ export class Moments {
   roundEnd(text: string, replay = false): void {
     this.clear();
     this.show(h("div", { class: `moment round-end${replay ? " over-replay" : ""}`, "data-moment": "round-end" }, h("div", { class: "shade" }), h("div", { class: "round-end-text", text })), 1200, "bannerIn");
+  }
+
+  /** A card is on screen: it says everything itself, and what else there is to say waits for its end. */
+  get card(): boolean {
+    return this.el.querySelector('[data-moment="reveal"]') !== null;
+  }
+
+  /** Puts the card away: the player is past it. */
+  endCard(): void {
+    this.el.querySelector('[data-moment="reveal"]')?.remove();
   }
 
   private show(node: HTMLElement, ms: number, kind: "revealIn" | "bannerIn" | "plateIn" | "hitMark"): void {
@@ -118,7 +128,9 @@ export class Moments {
     const caption = caged === "me" ? t("catch.cagedYou") : turned && me ? t("catch.turnedYou") : [...(now ? [now] : []), t("catch.left", { n: left })].join(" · ");
     const line = h("div", { class: "plate catch-line" }, icon("net"), h("div", {}, h("div", { class: "catch-title", text: title }), h("div", { class: "caption", text: caption })));
     this.afterTurned(() => {
-      const below = this.el.querySelector('[data-moment="finale"]') ? " below" : "";
+      // "The cat is looking" is old news now, and so is the catch before this one; what else is there keeps its place.
+      for (const old of this.el.querySelectorAll('[data-moment="banner"], [data-moment="catch"]')) old.remove();
+      const below = this.el.querySelector('[data-moment="finale"], [data-moment="free"]') ? " below" : "";
       this.show(h("div", { class: `moment-catch${below}`, "data-moment": "catch" }, line), MOMENT_MS.catchLine, "plateIn");
     });
   }

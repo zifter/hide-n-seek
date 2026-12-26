@@ -65,6 +65,76 @@ describe("a start while somebody is still loading", () => {
     expect(view(e)).toMatchObject({ phase: "hiding", map: "a", starting: false });
   });
 
+  it("waits longer for one person alone with bots, and no longer than for friends once somebody joins", () => {
+    const alone = () => {
+      const e = room();
+      const host = join(e, "c1", "Ann", 0, T0, { ticket: "ticket" })!;
+      e.message(host, { t: "settings", bots: 1 }, T0);
+      e.message(host, { t: "start" }, T0);
+      return { e, host };
+    };
+    const { e, host } = alone();
+    e.advance(T0 + ROUND.loadWaitAloneMs - 1);
+    expect(view(e)).toMatchObject({ phase: "lobby", starting: true });
+    // A phone that is turned upright again takes its word back.
+    e.message(host, { t: "ready", map: "" }, T0 + ROUND.loadWaitAloneMs - 1);
+    expect(view(e).starting).toBe(true);
+    e.advance(T0 + ROUND.loadWaitAloneMs);
+    expect(view(e).phase).toBe("hiding");
+    const { e: f } = alone();
+    join(f, "c2", "Bob", 1, T0 + 20_000);
+    expect(f.nextDeadline()).toBe(T0 + 20_000 + ROUND.loadWaitMs);
+  });
+
+  it("who leaves while the round waits for them alone leaves an ordinary lobby behind", () => {
+    for (const left of [true, false]) {
+      const e = room();
+      const host = join(e, "c1", "Ann", 0, T0, { ticket: "ticket" })!;
+      e.message(host, { t: "settings", bots: 3 }, T0);
+      e.message(host, { t: "start" }, T0);
+      expect(view(e).starting).toBe(true);
+      e.disconnect("c1", T0 + 5000, left);
+      if (!left) e.advance(T0 + 5000 + ROOM.graceMs);
+      expect(e.state).toMatchObject({ phase: "lobby", starting: false, deadline: null, players: [] });
+      // Somebody else comes: nothing starts by itself.
+      const next = join(e, "c2", "Bob", 1, T0 + 40_000)!;
+      e.message(next, { t: "ready", map: view(e).nextMap }, T0 + 40_100);
+      e.advance(T0 + 40_000 + ROUND.loadWaitAloneMs);
+      expect(view(e)).toMatchObject({ phase: "lobby", starting: false });
+      e.message(next, { t: "start" }, T0 + 200_000);
+      expect(view(e).phase).toBe("hiding");
+    }
+  });
+
+  it("a friend who comes while it waits and leaves again does not hold it up", () => {
+    // `turned`: the first one had said that it is ready, for the friend's sake or because the phone is turned.
+    for (const turned of [true, false]) {
+      const e = room();
+      const host = join(e, "c1", "Ann", 0, T0, { ticket: "ticket" })!;
+      e.message(host, { t: "settings", bots: 3 }, T0);
+      e.message(host, { t: "start" }, T0);
+      join(e, "c2", "Bob", 1, T0 + 3000);
+      if (turned) e.message(host, { t: "ready", map: view(e).nextMap }, T0 + 3100);
+      expect(view(e).starting).toBe(true);
+      e.disconnect("c2", T0 + 4000, true);
+      expect(view(e)).toMatchObject(turned ? { phase: "hiding" } : { phase: "lobby", starting: true });
+      if (!turned) e.message(host, { t: "ready", map: view(e).nextMap }, T0 + 5000);
+      expect(view(e)).toMatchObject({ phase: "hiding", starting: false });
+    }
+  });
+
+  it("the first one leaves and the friend who has just come plays on", () => {
+    const e = room();
+    const host = join(e, "c1", "Ann", 0, T0, { ticket: "ticket" })!;
+    e.message(host, { t: "settings", bots: 3 }, T0);
+    e.message(host, { t: "start" }, T0);
+    const friend = join(e, "c2", "Bob", 1, T0 + 3000)!;
+    e.disconnect("c1", T0 + 4000, true);
+    expect(e.state).toMatchObject({ starting: true, hostId: friend, deadline: T0 + 3000 + ROUND.loadWaitMs });
+    e.message(friend, { t: "ready", map: view(e).nextMap }, T0 + 5000);
+    expect(view(e)).toMatchObject({ phase: "hiding", starting: false });
+  });
+
   it("goes ahead after the limit", () => {
     const { e, host } = pair();
     e.message(host, { t: "start" }, T0);

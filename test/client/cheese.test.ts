@@ -120,22 +120,22 @@ describe("marks over the scene", () => {
     const at = (x: number, y: number, w = 58, h = 28) => ({ x, y, w, h });
     const free = (p: { x: number; y: number }) => p.x > 30 && p.x < 770 && p.y > 50 && p.y < 340;
     expect(clearOf(at(100, 100), [at(300, 100)], free)).toEqual(at(100, 100));
-    const over = clearOf(at(100, 200), [at(110, 205), at(100, 175)], free);
+    const over = clearOf(at(100, 200), [at(110, 205), at(100, 175)], free)!;
     expect([over.x, over.y < 175 - 28]).toEqual([100, true]);
-    const under = clearOf(at(100, 60), [at(110, 60)], free);
+    const under = clearOf(at(100, 60), [at(110, 60)], free)!;
     expect([under.x, under.y > 60 + 28]).toEqual([100, true]);
     // The mouse is large and close: there is only room beside it.
-    const beside = clearOf(at(400, 200), [at(420, 200, 200, 380)], free);
+    const beside = clearOf(at(400, 200), [at(420, 200, 200, 380)], free)!;
     expect([beside.x < 420 - 100 - 29, beside.y]).toEqual([true, 200]);
-    // It fills the view: the mark stays.
-    expect(clearOf(at(400, 200), [at(400, 200, 900, 900)], free)).toEqual(at(400, 200));
+    // It fills the view: there is no place.
+    expect(clearOf(at(400, 200), [at(400, 200, 900, 900)], free)).toBeNull();
   });
 
   it("a mark that falls right on another one in a corner always gets off it, however the numbers round", () => {
     for (let i = 0; i < 2000; i++) {
       const there = { x: 40 + i * 0.317, y: 40 + ((i * 0.713) % 200), w: 58, h: 28 };
       // Up and to the left is the edge of the screen.
-      const at = clearOf({ ...there }, [there], (p) => p.x >= there.x && p.y >= there.y);
+      const at = clearOf({ ...there }, [there], (p) => p.x >= there.x && p.y >= there.y)!;
       expect(at.y - there.y).toBeCloseTo(28 + 4, 5);
     }
   });
@@ -152,7 +152,7 @@ describe("marks over the scene", () => {
         for (const pitch of [-0.5, 0, 0.5]) {
           camera.rotation.set(pitch, (a * Math.PI) / 16, 0);
           camera.getViewMatrix(true);
-          m.update([{ id: "a", kind: "hole", at: [3, 0.5, 4], distance: 12, keep: true, strong: true }], camera, w, h, true);
+          m.update([{ id: "a", kind: "hole", at: [3, 0.5, 4], distance: 12, keep: true, strong: true }], camera, w, h, true, null, { plates: [{ x: w - 36, y: 32, w: 48, h: 48 }, { x: 96, y: h - 96, w: 120, h: 120 }], left: 0, right: 0 });
           const [x, y] = [...(layer.firstChild as HTMLElement).style.transform.matchAll(/(-?[\d.]+)px/g)].map((v) => Number(v[1])) as [number, number];
           const box = [x - 31, y - 16, x + 31, y + 16];
           expect([over(box, [w - 60, 8, w - 12, 56]), over(box, [36, h - 156, 156, h - 36]), over(box, [0, 0, w, 1]), over(box, [0, h - 1, w, h])], `${w}x${h} ${a} ${pitch}`).toEqual([false, false, false, false]);

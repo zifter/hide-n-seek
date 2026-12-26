@@ -49,11 +49,17 @@ export function modeControl(room: RoomView, selfId: string, send: (msg: ClientMs
   return h("div", { class: "panel-section mode" }, h("div", { class: "setting" }, h("span", { text: t("mode.title") }), choices(t("mode.title"), [pick(!chosen, "hide"), pick(chosen, "infection", few && !chosen)])), note);
 }
 
+const maxBots = (room: RoomView): number => Math.min(BOTS.maxBots, ROOM.maxPlayers - room.players.filter((p) => !p.bot).length);
+
+/** How many the next round will have, with so many bots chosen; they are not all listed before it starts. */
+export const playersNext = (room: RoomView, bots?: number): number => room.players.filter((p) => p.connected && !(p.bot && bots !== undefined)).length + Math.min(bots ?? 0, maxBots(room));
+
 /**
  * The bots and who seeks, the same in the lobby and on the results screen: number of bots within the room limit, difficulty,
- * who seeks and whether bots seek. The host changes them, if the server has bots; the others read them.
+ * who seeks and whether bots seek. The host changes them, if the server has bots; the others read them. `asked`: the number
+ * the host has asked for at this moment, before the room has it.
  */
-export function botControls(room: RoomView, selfId: string, botsAvailable: boolean, send: (msg: ClientMsg) => void): HTMLElement | null {
+export function botControls(room: RoomView, selfId: string, botsAvailable: boolean, send: (msg: ClientMsg) => void, asked: () => number = () => room.settings.bots): HTMLElement | null {
   const isHost = room.players.find((p) => p.id === selfId)?.host ?? false;
   const s = room.settings;
   const bots = room.players.filter((p) => p.bot).length;
@@ -63,21 +69,35 @@ export function botControls(room: RoomView, selfId: string, botsAvailable: boole
     return h("div", { class: "panel-section bots" }, bots ? row("solo.difficulty", t(`bots.${s.difficulty}`)) : null, row("bots.whoSeeks", bots && s.botsSeek && s.seekerMode !== "host" ? `${who} · ${t("room.botsToo")}` : who));
   }
   if (!botsAvailable) return null;
-  const humans = room.players.length - bots;
-  const max = Math.min(BOTS.maxBots, ROOM.maxPlayers - humans);
+  const max = maxBots(room);
+  /** What the next round gets: after a friend has gone, the bots that made way are only listed again when it starts. */
+  const count = () => Math.min(asked(), max);
   const seg = (label: string, options: [boolean, MessageKey, ClientMsg][]) => choices(label, options.map(([on, key, msg]) => ({ on, text: t(key), focus: key, pick: () => send(msg) })));
   const seekBox = h("input", { type: "checkbox", class: "check", "data-focus": "bots-seek", ...(s.botsSeek ? { checked: true } : {}) }) as HTMLInputElement;
   seekBox.addEventListener("change", () => send({ t: "settings", botsSeek: seekBox.checked }));
-  const step = (ic: IconName, label: string, disabled: boolean, count: number) => {
-    const btn = h("button", { type: "button", class: "icon-btn secondary", "aria-label": label, title: label, disabled, "data-focus": `bots-${ic}`, onclick: () => send({ t: "settings", bots: count }) }) as HTMLButtonElement;
+  // The screen is not drawn anew between quick presses: each one counts from the number of that moment and shows its own.
+  const step = (ic: IconName, label: string, by: number) => {
+    const press = () => {
+      send({ t: "settings", bots: Math.max(0, Math.min(max, count() + by)) });
+      show();
+    };
+    const btn = h("button", { type: "button", class: "icon-btn secondary", "aria-label": label, title: label, "data-focus": `bots-${ic}`, onclick: press }) as HTMLButtonElement;
     btn.append(icon(ic));
     return btn;
   };
+  const shown = h("span", { class: "count" });
+  const [minus, plus] = [step("minus", t("bots.remove"), -1), step("plus", t("bots.add"), 1)];
+  const show = () => {
+    shown.textContent = t("bots.count", { n: count() });
+    minus.disabled = count() <= 0;
+    plus.disabled = count() >= max;
+  };
+  show();
   return h(
     "div",
     { class: "panel-section bots" },
     h("h3", { class: "caption", text: t("bots.title") }),
-    h("div", { class: "setting stepper" }, h("span", { class: "count", text: t("bots.count", { n: bots }) }), h("span", { class: "row" }, step("minus", t("bots.remove"), bots <= 0, bots - 1), step("plus", t("bots.add"), bots >= max, bots + 1))),
+    h("div", { class: "setting stepper" }, shown, h("span", { class: "row" }, minus, plus)),
     h(
       "div",
       { class: "setting" },

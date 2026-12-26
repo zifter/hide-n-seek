@@ -28,6 +28,8 @@ function storeToken(code: string, token: string | null): void {
 export interface JoinInfo {
   name: string;
   color: number;
+  /** The player has not picked the colour: another one will do if it is taken. */
+  anyColor?: boolean;
   ticket?: string;
   /** The map this client has loaded before joining: a practice round then starts at once. */
   ready?: string;
@@ -65,9 +67,19 @@ export class RoomSocket {
   }
 
   close(): void {
+    this.end(1000, "bye");
+  }
+
+  /** The player leaves the room for good: the server gives the seat away at once. Without a connection it cannot know, and the seat waits. */
+  leave(): void {
+    if (this.ws?.readyState === WebSocket.OPEN) storeToken(this.code, null);
+    this.end(CLOSE.left, "left");
+  }
+
+  private end(code: number, reason: string): void {
     this.stopped = true;
     if (this.timer) clearTimeout(this.timer);
-    this.ws?.close(1000, "bye");
+    this.ws?.close(code, reason);
     this.ws = null;
   }
 
@@ -85,7 +97,7 @@ export class RoomSocket {
       if (this.ws !== ws) return;
       const token = storedToken(this.code);
       // A ticket is used once; a rejoin uses the token.
-      ws.send(JSON.stringify({ t: "join", v: PROTOCOL_VERSION, name: this.join.name, color: this.join.color, ...(token ? { token } : this.join.ticket ? { ticket: this.join.ticket } : {}), ...(this.join.ready ? { ready: this.join.ready } : {}) } satisfies ClientMsg));
+      ws.send(JSON.stringify({ t: "join", v: PROTOCOL_VERSION, name: this.join.name, color: this.join.color, ...(this.join.anyColor ? { anyColor: true as const } : {}), ...(token ? { token } : this.join.ticket ? { ticket: this.join.ticket } : {}), ...(this.join.ready ? { ready: this.join.ready } : {}) } satisfies ClientMsg));
     });
     ws.addEventListener("message", (e) => {
       // Messages from a socket that is no longer the current one are ignored.

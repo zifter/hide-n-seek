@@ -340,6 +340,7 @@ describe("the rules of a room", () => {
     for (const x of [null, 1, "x", []]) expect(parseRules(x)).toEqual({});
     expect(parseClientMsg('{"t":"settings","rules":{"pause":15,"seek":3}}')).toEqual({ t: "settings", rules: { pause: 15 } });
     expect(parseClientMsg('{"t":"next"}')).toEqual({ t: "next" });
+    expect(['{"t":"start","bots":3}', '{"t":"start","bots":"3"}'].map(parseClientMsg)).toEqual([{ t: "start", bots: 3 }, { t: "start" }]);
     expect(parseSolo({ role: "mouse", bots: 3, rules: { echo: false, cage: true } })).toEqual({ role: "mouse", bots: 3, difficulty: "normal", rules: { echo: false } });
     expect(parseChoice({ mode: "infection", rules: { shop: false, light: "usual" }, solo: true })).toEqual({ mode: "infection", rules: { shop: false } });
     expect(parseChoice("x")).toEqual({});

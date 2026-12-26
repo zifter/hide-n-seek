@@ -10,7 +10,7 @@ import type { HudAction, HudView } from "./view";
 
 /** Splits a hint into a leading key cap ("Q Стать: тапок", "E Положить сыр") and the rest. */
 export function splitKeyHint(hint: string): { key: string; text: string } {
-  const m = /^(Q|E|R|Space|Esc|Shift|[ЛП]КМ|LMB|RMB)\s+(.+)$/u.exec(hint);
+  const m = /^(Q|E|R|[123]|Space|Esc|Shift|[ЛП]КМ|LMB|RMB)\s+(.+)$/u.exec(hint);
   return m ? { key: m[1]!, text: m[2]! } : { key: "", text: hint };
 }
 
@@ -36,7 +36,6 @@ export class Hud {
   private backstage: HTMLElement;
   private backstageSecs: HTMLElement;
   private spectator: HTMLElement;
-  private rotate: HTMLElement;
   private center: HTMLElement;
   private fps: HTMLElement;
   private loading: HTMLElement;
@@ -71,8 +70,6 @@ export class Hud {
     this.backstageSecs = h("div", { class: "num backstage-secs" });
     this.backstage = h("div", { class: "hud-backstage", hidden: true }, h("span", { class: "backstage-title" }), this.backstageSecs, h("span", { class: "backstage-hint" }), h("div", { class: "backstage-tip" }, icon("mask"), h("span", {})));
     this.spectator = h("div", { class: "hud-spectator plate", hidden: true }, h("span", { text: "" }));
-    this.rotate = h("div", { class: "hud-rotate", hidden: true });
-    this.rotate.append(icon("rotate"), h("span", {}));
     this.center = h("div", { class: "hud-center plate", hidden: true });
     this.fps = h("div", { class: "hud-fps", hidden: true });
     this.loading = h("div", { class: "hud-loading", role: "status", hidden: true }, h("span", {}));
@@ -89,7 +86,6 @@ export class Hud {
       this.backstage,
       this.spectator,
       this.center,
-      this.rotate,
       this.fps,
       this.stats,
     );
@@ -176,8 +172,6 @@ export class Hud {
     }
     this.show(this.spectator, v.spectatorCard);
     if (v.spectatorCard) this.text(this.spectator.firstElementChild!, t("hud.spectator"));
-    this.show(this.rotate, v.rotate);
-    if (v.rotate) this.text(this.rotate.lastElementChild!, t("hint.rotate"));
     this.show(this.center, v.center !== "");
     this.text(this.center, v.center);
     this.show(this.loading, v.loading !== "");

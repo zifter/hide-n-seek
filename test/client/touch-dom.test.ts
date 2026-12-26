@@ -91,7 +91,7 @@ describe("touch layer", () => {
     const item = t.el.querySelector<HTMLButtonElement>(".tbtn-item")!;
     t.setRole("seeker", true, true);
     expect(item.hidden).toBe(true);
-    t.setItem({ icon: "trap", label: "item.mousetrap", left: 2, more: true });
+    t.setItem({ icon: "trap", label: "item.mousetrap", left: 2, other: "netgun" });
     expect([item.hidden, item.textContent, item.dataset.left]).toEqual([false, "Mousetrap", "×2"]);
     // Nothing is used while the finger is down: it may become a swipe.
     ev("pointerdown", 1, 700, 200, item);
@@ -118,7 +118,7 @@ describe("touch layer", () => {
     t.setItem(null);
     expect(item.hidden).toBe(true);
     t.setRole("hider", true, true);
-    t.setItem({ icon: "popper", label: "item.popper", left: 1, more: false });
+    t.setItem({ icon: "popper", label: "item.popper", left: 1, other: null });
     expect(item.hidden).toBe(true);
   });
 

@@ -65,9 +65,8 @@ describe("HUD view", () => {
     expect(hint("click", true)).toBe("");
   });
 
-  it("hides between rounds and asks phones to turn sideways", () => {
+  it("hides between rounds", () => {
     expect(hudView({ ...base, room: room("results"), role: "none" }).visible).toBe(false);
-    expect(hudView({ ...base, room: room("seeking"), role: "hider", touch: true, portrait: true }).rotate).toBe(true);
   });
 
   describe("the disguise (spec hider-disguise, game-ui mouse HUD)", () => {

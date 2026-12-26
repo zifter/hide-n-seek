@@ -677,7 +677,9 @@ export class RoomEngine {
     if (!isValidColor(msg.color)) return reject("bad_color");
     // Validate everything before changing anything.
     const withTicket = !!msg.ticket && msg.ticket === s.ticket && this.ticketLive(now);
-    if (this.humans().some((p) => p.color === msg.color)) return reject("color_taken");
+    const taken = this.humanColors();
+    const color = msg.anyColor && taken.includes(msg.color) ? this.freeColor(msg.color) : msg.color;
+    if (taken.includes(color)) return reject("color_taken");
     const seated = this.players.filter((p) => !p.left && !p.reservedFor);
     const reserved = this.ticketLive(now) && !withTicket ? 1 : 0;
     let botOut: Player | null = null;
@@ -694,10 +696,10 @@ export class RoomEngine {
       else this.removePlayer(botOut);
     }
     // A bot holding the colour moves to a free one.
-    for (const b of this.bots()) if (b.color === msg.color) b.color = this.freeColor(b.color, msg.color);
+    for (const b of this.bots()) if (b.color === color) b.color = this.freeColor(b.color, color);
     const p = this.newPlayer(id, now);
     p.name = dedupeName(name, this.humans().map((x) => x.name));
-    p.color = msg.color;
+    p.color = color;
     p.token = this.random();
     p.ready = msg.ready ?? null;
     p.joinOrder = s.nextJoin++;
@@ -778,8 +780,11 @@ export class RoomEngine {
     if (this.story) this.toPlayer(p, { t: "hiding", story: this.story });
   }
 
-  /** The connection closed. Only the player's current connection counts (stale ones are fenced). */
-  disconnect(conn: string, now: number): void {
+  /**
+   * The connection closed. Only the player's current connection counts (stale ones are fenced). Who has `left` the room does
+   * not come back: what the end of the grace period does happens at once.
+   */
+  disconnect(conn: string, now: number, left = false): void {
     this.advance(now);
     const p = this.players.find((x) => x.conn === conn);
     if (!p) return;
@@ -795,6 +800,7 @@ export class RoomEngine {
         b.take = null;
         this.stopOpening(b, now);
       }
+    if (left) this.graceExpired(p, now);
     this.setPause(now);
     this.dirty = true;
     this.sendRoom(now);
@@ -814,7 +820,7 @@ export class RoomEngine {
     return true;
   }
 
-  /** A free colour for a bot: one nobody holds, else one only bots hold (never a human's). */
+  /** A free colour: one nobody holds, else one only bots hold (never a human's). */
   private freeColor(prefer: number, avoid = -1): number {
     const human = new Set(this.humanColors());
     const any = new Set(this.players.filter((p) => !p.left).map((p) => p.color));
@@ -824,6 +830,12 @@ export class RoomEngine {
         if (c !== avoid && !pool.has(c)) return c;
       }
     return prefer;
+  }
+
+  /** The name of the `n`th bot of the room: the next one in the table that no bot here has. */
+  private freeBotName(n: number): number {
+    const names = Array.from({ length: BOTS.names }, (_, i) => ((n - 1 + i) % BOTS.names) + 1);
+    return names.find((name) => !this.bots().some((b) => b.botName === name)) ?? names[0]!;
   }
 
   private removePlayer(p: Player): void {
@@ -850,13 +862,30 @@ export class RoomEngine {
     while (active().length < target && !this.bots().some((b) => b.reservedFor)) {
       const b = this.newPlayer(`b${s.nextBot}`, now);
       b.bot = true;
-      b.botName = ((s.nextBot - 1) % 12) + 1;
+      b.botName = this.freeBotName(s.nextBot);
       b.joinOrder = 1000 + s.nextBot;
       b.color = this.freeColor(s.nextBot * 3);
       s.nextBot++;
       s.players.push(b);
     }
     this.dirty = true;
+  }
+
+  /** Another number of bots, chosen by the host. */
+  private changeBots(n: number, now: number): void {
+    const could = this.canStart(now);
+    this.setBotCount(n, now);
+    // Next was pressed for a round with a friend who is away, not for one with these bots.
+    if (!could && this.canStart(now)) for (const x of this.connectedHumans()) x.next = false;
+  }
+
+  /** The number of bots that came with a start: it counts as a change, but is never too early or one too many. */
+  private takeBots(n: number | undefined, now: number): void {
+    if (n === undefined || n === this.state.settings.bots || !this.botsEnabled) return;
+    this.rosterChange(now);
+    this.state.lastSettingsAt = now;
+    this.changeBots(n, now);
+    this.setPause(now);
   }
 
   private applySolo(solo: SoloSettings, now: number): void {
@@ -952,12 +981,15 @@ export class RoomEngine {
       case "start":
         // After a round everybody says for themselves that they are ready.
         if (!host || this.state.phase !== "lobby" || this.state.starting) return;
+        if (this.expected(now, msg.bots) < ROOM.minPlayersToStart) return refuse("not_allowed");
+        this.takeBots(msg.bots, now);
         if (!this.start(now)) refuse("not_allowed");
         return;
       case "next":
         if (this.state.phase !== "results" || this.state.starting) return;
-        if (!this.canStart(now)) return refuse("not_allowed");
-        if (p.next) return;
+        if (p.next && this.canStart(now)) return;
+        if (this.expected(now, host ? msg.bots : undefined) < ROOM.minPlayersToStart) return refuse("not_allowed");
+        if (host) this.takeBots(msg.bots, now);
         p.next = true;
         this.dirty = true;
         if (!this.startIfReady(now)) this.sendRoom(now);
@@ -991,10 +1023,7 @@ export class RoomEngine {
         if (msg.seekerMode) st.seekerMode = msg.seekerMode;
         if (msg.mode) this.setMode(msg.mode);
         if (msg.rules) this.setRules(msg.rules);
-        const could = this.canStart(now);
-        if (msg.bots !== undefined) this.setBotCount(msg.bots, now);
-        // Next was pressed for a round with a friend who is away, not for one with these bots.
-        if (!could && this.canStart(now)) for (const x of this.connectedHumans()) x.next = false;
+        if (msg.bots !== undefined) this.changeBots(msg.bots, now);
         this.setPause(now);
         this.dirty = true;
         this.sendRoom(now);
@@ -1922,7 +1951,7 @@ export class RoomEngine {
     const ready = this.participants();
     if (ready.length < ROOM.minPlayersToStart || !this.chooseSeeker(ready)) return this.startRound(now);
     s.starting = true;
-    s.deadline = now + this.loadWaitMs;
+    s.deadline = now + (this.connectedHumans().length > 1 ? this.loadWaitMs : ROUND.loadWaitAloneMs);
     if (s.results) s.results.autoNextAt = null;
     this.dirty = true;
     this.sendRoom(now);
@@ -2112,6 +2141,7 @@ export class RoomEngine {
         total: p.score,
         caughtAt: p.caughtAt,
         forfeited: p.forfeited,
+        ...(p.wasCaged && p.caughtAt === null ? { freed: true as const } : {}),
         role: mouse ? "hider" : "seeker",
         cheese: p.delivered,
         ...(p.rescues ? { rescues: p.rescues } : {}),
@@ -2237,6 +2267,8 @@ export class RoomEngine {
     const s = this.state;
     const reader = s.shopping === p.id;
     p.shopOpen = false;
+    // A start that waits for one person alone does not keep the next one waiting as long.
+    if (s.starting && s.deadline !== null && this.connectedHumans().length > 1) s.deadline = Math.min(s.deadline, now + this.loadWaitMs);
     if (!reader && s.phase === "results" && s.deadline !== null) s.pauseEnds = Math.max(s.pauseEnds ?? 0, s.deadline);
     this.setPause(now, reader ? ECONOMY.shopBackMs : 0);
   }
@@ -2409,7 +2441,8 @@ export class RoomEngine {
         for (const x of this.players) if (x.role === "hider" || x.role === "seeker" || x.role === "caged" || x.role === "ghost") x.role = "none";
         this.endRound("empty", at);
       } else if (p.role === "seeker") {
-        // In Infection the others hunt on without it.
+        // In Infection the others hunt on without it, and without the swing it had begun.
+        p.swing = null;
         if (this.cats().length) this.notice("left", { name: p.name });
         else this.endRound("aborted", at);
       } else if (p.role === "hider") {
@@ -2422,7 +2455,9 @@ export class RoomEngine {
         // Nobody frees a seat without a player.
         this.asGhost(p);
         this.leftCage(at);
-      }
+        // In the same words as for a mouse in play: a watcher does not learn from them who was caught.
+        this.notice("forfeit", { name: p.name });
+      } else this.notice("forfeit", { name: p.name });
     } else {
       this.removePlayer(p);
       this.forgetReady(at);
@@ -2438,8 +2473,8 @@ export class RoomEngine {
       // Nobody human is left: bots never keep a room alive. The empty lobby keeps its code for the
       // expiry time.
       for (const b of this.bots()) this.removePlayer(b);
-      if (this.inRound()) this.toLobby(at);
-      if (s.phase === "results") this.toLobby(at);
+      // Also a start that still waited for them: whoever comes next begins their own.
+      if (this.inRound() || s.phase === "results" || s.starting) this.toLobby(at);
       // The expiry counts from the last human's disconnect (spec game-rooms).
       s.emptyUntil = (s.lastDisconnectAt ?? at) + ROOM.emptyRoomExpiryMs;
       return;

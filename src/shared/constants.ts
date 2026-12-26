@@ -2,7 +2,7 @@
 // module). Times are in milliseconds, distances in meters, angles in degrees unless named *Rad.
 
 /** Wire protocol version; changes whenever messages, the shared movement or the maps change. */
-export const PROTOCOL_VERSION = 19;
+export const PROTOCOL_VERSION = 20;
 
 export const ROOM = {
   codeLength: 4,
@@ -70,6 +70,8 @@ export const ROUND = {
   seekTimes: { short: 0.75, long: 1.5 },
   /** A round waits at most this long for players who are still loading its map. */
   loadWaitMs: 10_000,
+  /** One person alone with bots keeps nobody waiting: the start waits this long, also for a phone that is still held upright. */
+  loadWaitAloneMs: 120_000,
   snapshotIntervalMs: 100,
   /** Positions are written to storage this often during a round (cold restart recovery). */
   checkpointMs: 5_000,
@@ -335,6 +337,8 @@ export const HOP_SOUND = { jump: 5, land: 6 } as const;
 
 export const BOTS = {
   maxBots: 9,
+  /** Bots have names 1 to this, which the client has in its languages. */
+  names: 12,
   defaultBots: 5,
   /** Bots that keep playing the current round after giving their place to a late joiner, at most. */
   maxReserved: 3,
