@@ -92,20 +92,33 @@
 .settings-section .seg { margin: var(--s1) 0; }
 @media (max-width: 599px) { .settings { padding: var(--s5) 20px; } }
 
-/* Lobby: the code and rules on the left, players on the right */
-.lobby-grid { display: grid; grid-template-columns: minmax(0, 420px) minmax(0, 600px); gap: var(--s7) 80px; justify-content: center; width: 100%; max-width: 1120px; padding: var(--s7) 0 var(--s5); }
-.lobby-code { display: flex; flex-direction: column; gap: var(--s4); }
-.room-code { font: 600 96px / 1 var(--font); letter-spacing: 0.12em; margin: var(--s1) 0 var(--s2) -4px; font-variant-numeric: tabular-nums; }
-.lobby-actions { gap: var(--s3); }
-.art-row { display: flex; flex-direction: column; gap: 6px; }
-.how { list-style: none; margin: var(--s6) 0 0; padding: 0; display: flex; flex-direction: column; gap: 18px; }
+/* Lobby: who is here and the settings side by side, the rules of the game below; what everybody waits for stays at the
+   bottom of the screen. The list of players has room for all of them from the beginning, so nothing moves when one comes. */
+.lobby { --row: 44px; width: 100%; max-width: 1120px; min-height: 100%; display: flex; flex-direction: column; }
+.lobby-grid { display: grid; grid-template: "here settings" auto "how settings" 1fr / minmax(0, 5fr) minmax(0, 7fr); gap: var(--s6) clamp(24px, 6vw, 80px); padding: var(--s2) 0 var(--s4); }
+.lobby-here { grid-area: here; display: flex; flex-direction: column; gap: var(--s5); }
+.lobby-settings { grid-area: settings; }
+.lobby-settings .panel-section:first-child { margin-top: 0; }
+.lobby-how { grid-area: how; }
+.lobby-code { display: flex; flex-direction: column; gap: var(--s3); }
+.room-code { font: 600 clamp(64px, 8.6vw, 96px) / 0.9 var(--font); letter-spacing: 0.12em; margin-left: -4px; font-variant-numeric: tabular-nums; }
+.lobby-actions { display: flex; gap: var(--s2); }
+.how { list-style: none; margin: var(--s4) 0 0; padding: 0; display: flex; flex-direction: column; gap: 18px; }
 .how li { display: flex; gap: 14px; align-items: flex-start; color: var(--paper-2); font-size: var(--fs-15); }
 .how svg.i { color: var(--paper); flex: none; }
-.lobby-players { display: flex; flex-direction: column; min-height: min(640px, calc(100vh - 140px)); }
-.list-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: var(--s4); font-size: var(--fs-22); }
+.list-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: var(--s2); font-size: var(--fs-22); }
 .list-head .count { font-size: var(--fs-15); font-weight: 400; font-variant-numeric: tabular-nums; }
+.players { display: grid; grid-auto-rows: var(--row); align-content: start; height: calc(5 * var(--row) + 1px); background: repeating-linear-gradient(var(--line) 0 1px, transparent 1px var(--row)); }
+.players.many { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--s3); }
+.rows.players > li { min-height: 0; border: 0; }
 .players .pname { flex: 0 1 auto; }
-.lobby-foot { margin-top: auto; padding-top: var(--s5); display: flex; flex-direction: column; gap: var(--s3); }
+.players .mark { flex: none; }
+.players.many > li { gap: var(--s2); padding: 0 var(--s1); }
+/* Two columns: the signs say it alone. */
+.players.many .mark svg.i + span { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+.lobby-foot { position: sticky; bottom: calc(-1 * max(var(--s5), var(--safe-b))); z-index: 1; margin: auto calc(-1 * var(--s4)) calc(-1 * max(var(--s5), var(--safe-b))); padding: var(--s4) var(--s4) max(var(--s4), var(--safe-b)); display: flex; align-items: center; justify-content: flex-end; gap: var(--s3) var(--s5); background: linear-gradient(rgba(23, 19, 15, 0), var(--ink-900) var(--s4)); }
+.lobby-said { flex: 1; display: flex; flex-direction: column; gap: var(--s1); }
+.lobby-foot button { min-width: 260px; }
 .panel-section.bots { display: flex; flex-direction: column; margin-top: var(--s5); }
 .panel-section.bots .setting { border-top: 1px solid var(--line); flex-wrap: wrap; gap: var(--s2) var(--s3); padding: var(--s1) 0; }
 .panel-section.mode { display: flex; flex-direction: column; margin-top: var(--s5); }
@@ -140,10 +153,31 @@
 .panel-section.bots .stepper .row { gap: var(--s2); }
 .bots-seek { cursor: pointer; }
 @media (max-width: 899px) {
-  .lobby-grid { grid-template-columns: minmax(0, 1fr); gap: var(--s5); max-width: 520px; padding-top: var(--s4); }
-  .room-code { font-size: 72px; }
-  .how { margin-top: var(--s2); }
-  .lobby-players { min-height: 0; }
+  .lobby-grid { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); padding-top: 0; }
+  .room-code { font-size: 64px; }
+  .lobby-settings .seg button { padding: 0 var(--s2); }
+  /* As high with the reason as with the rule: the buttons below it stay where they are. */
+  .lobby-settings .mode-note { min-height: calc(2 * 1.3em); }
+}
+@media (max-width: 699px) {
+  .lobby { --row: 40px; max-width: 520px; }
+  .lobby-grid { grid-template: "here" auto "settings" auto "how" auto / minmax(0, 1fr); gap: var(--s5); }
+  .lobby-foot { flex-direction: column; align-items: stretch; padding-top: var(--s5); }
+  .lobby-said { flex: none; }
+  .lobby-foot button { width: 100%; }
+}
+/* A phone on its side: the code and its buttons in one line, so that everybody who is here fits under them. */
+@media (max-height: 420px) and (min-width: 600px) {
+  .panel-layer:has(> .lobby) { padding-top: max(var(--s2), var(--safe-t)); }
+  .lobby { --row: 34px; }
+  .lobby-here { gap: var(--s2); }
+  .lobby-code { flex-direction: row; align-items: center; justify-content: space-between; }
+  .lobby-code > .caption, .lobby-actions .copy span { display: none; }
+  .lobby-actions .copy { width: var(--target); padding: 0; }
+  .room-code { font-size: 44px; }
+  .list-head { margin-bottom: var(--s1); font-size: var(--fs-17); }
+  .lobby-foot { padding-top: var(--s2); padding-bottom: max(var(--s2), var(--safe-b)); }
+  .lobby-foot button { min-height: var(--target); }
 }
 
 /* Pause */
@@ -189,13 +223,15 @@ svg.pip-cheese.on { color: var(--cheese); }
 .board li:last-child { border-bottom: 1px solid var(--line); }
 .board li.board-head { min-height: 32px; border-top: 0; font: var(--fs-13) / 1 var(--font); color: var(--paper-3); }
 .board li.me { background: rgba(243, 234, 219, 0.05); box-shadow: inset 2px 0 0 var(--cheese); }
-.board .pname { display: inline-flex; align-items: center; gap: var(--s2); }
-.board .pname svg.bot-mark { width: 16px; height: 16px; color: var(--paper-3); }
+/* What does not fit beside the name goes under it: neither is cut. */
+.board .pname { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px var(--s2); }
+.board .pname-text { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.board .pname .mark { flex: none; }
+.board .pname svg.bot-mark { flex: none; width: 16px; height: 16px; color: var(--paper-3); }
 .board .status { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--paper-2); min-width: 0; }
 .board .status svg.i { width: 16px; height: 16px; vertical-align: 0; flex: none; }
-.board .status span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* Infection: who caught it and when is worth a second line. */
-.board.infection .status span { white-space: normal; line-height: 1.3; }
+/* Who caught it and when, or what else it did, is worth a second line. */
+.board .status span { line-height: 1.3; }
 .mark.won { color: var(--cheese); }
 .board .pts, .board .total { text-align: right; font: 600 var(--fs-17) / 1 var(--font); font-variant-numeric: tabular-nums; }
 .board .pts { color: var(--cheese); }

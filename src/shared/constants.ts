@@ -2,7 +2,7 @@
 // module). Times are in milliseconds, distances in meters, angles in degrees unless named *Rad.
 
 /** Wire protocol version; changes whenever messages, the shared movement or the maps change. */
-export const PROTOCOL_VERSION = 19;
+export const PROTOCOL_VERSION = 20;
 
 export const ROOM = {
   codeLength: 4,
@@ -335,6 +335,8 @@ export const HOP_SOUND = { jump: 5, land: 6 } as const;
 
 export const BOTS = {
   maxBots: 9,
+  /** Bots have names 1 to this, which the client has in its languages. */
+  names: 12,
   defaultBots: 5,
   /** Bots that keep playing the current round after giving their place to a late joiner, at most. */
   maxReserved: 3,

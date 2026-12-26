@@ -2,7 +2,7 @@
 // four tiles. Pasting a code or a whole room link fills all four. Letters outside the code alphabet
 // are rejected with a shake and a hint.
 import { ROOM } from "../../../shared/constants";
-import { DEEP_LINK_PATH, normalizeRoomCode } from "../../../shared/roomCode";
+import { deepLinkLetters, normalizeRoomCode, pastedRoomCode } from "../../../shared/roomCode";
 import { onLangChange, t } from "../i18n";
 import { clear, h } from "../dom";
 import { play } from "../motion";
@@ -18,12 +18,12 @@ export interface FriendsHandlers {
 /** Extracts a room code from typed or pasted text: a bare code or any link whose path is a code. */
 export function codeFromText(text: string): string | null {
   const s = text.trim();
-  const direct = normalizeRoomCode(s);
+  const direct = pastedRoomCode(s);
   if (direct) return direct;
   try {
     const u = new URL(s.includes("://") ? s : `https://${s}`);
-    const m = DEEP_LINK_PATH.exec(u.pathname.replace(/\/$/, ""));
-    return m ? normalizeRoomCode(m[1]!) : null;
+    const letters = deepLinkLetters(u.pathname);
+    return letters && normalizeRoomCode(letters);
   } catch {
     return null;
   }
@@ -42,8 +42,10 @@ export function friendsScreen(handlers: FriendsHandlers): Screen {
     tiles.length = 0;
     const row = h("div", { class: "tiles", role: "group", "aria-label": t("start.joinByCode") });
     for (let i = 0; i < ROOM.codeLength; i++) {
-      const inp = h("input", { class: "code-cell", maxlength: 1, value: letters[i], autocomplete: "off", autocapitalize: "characters", spellcheck: "false", inputmode: "text", "aria-label": `${t("start.joinByCode")} ${i + 1}` }) as HTMLInputElement;
+      const inp = h("input", { class: "code-cell", value: letters[i], autocomplete: "off", autocapitalize: "characters", spellcheck: "false", inputmode: "text", "aria-label": `${t("start.joinByCode")} ${i + 1}` }) as HTMLInputElement;
       inp.addEventListener("input", () => onInput(i, inp));
+      // What is typed takes the place of the letter that is there.
+      for (const type of ["focus", "click"]) inp.addEventListener(type, () => inp.select());
       inp.addEventListener("keydown", (e) => onKey(i, e));
       inp.addEventListener("paste", (e) => onPaste(e));
       tiles.push(inp);
@@ -57,7 +59,9 @@ export function friendsScreen(handlers: FriendsHandlers): Screen {
       render();
       error = (await handlers.join(c)) ?? "";
       busy = null;
-      if (error) render();
+      if (!error) return;
+      render();
+      tiles[0]?.focus();
     };
     el.append(
       h("div", { class: "title-top" }, roundButton("back", t("join.back"), handlers.back)),
@@ -95,8 +99,18 @@ export function friendsScreen(handlers: FriendsHandlers): Screen {
       tiles[tile]?.focus();
     }
   };
+  const fill = (c: string) => {
+    letters = c.split("");
+    error = "";
+    render();
+    tiles[ROOM.codeLength - 1]?.focus();
+  };
   const onInput = (i: number, inp: HTMLInputElement) => {
-    const v = inp.value.toUpperCase().slice(-1);
+    // Some keyboards put a whole code or link in without a paste event.
+    const whole = inp.value.length >= ROOM.codeLength ? codeFromText(inp.value) : null;
+    if (whole) return fill(whole);
+    // Before or after the letter that was there, if that was not selected.
+    const v = (inp.value.length > 1 ? inp.value.toUpperCase().replace(letters[i]!, "") : inp.value.toUpperCase()).slice(-1);
     if (v && !ROOM.codeAlphabet.includes(v)) {
       inp.value = letters[i]!;
       return fail(t("start.badCode"), i);
@@ -117,10 +131,7 @@ export function friendsScreen(handlers: FriendsHandlers): Screen {
     const c = codeFromText(text);
     if (!c) return;
     e.preventDefault();
-    letters = c.split("");
-    error = "";
-    render();
-    tiles[ROOM.codeLength - 1]?.focus();
+    fill(c);
   };
   render();
   let off: (() => void) | null = null;

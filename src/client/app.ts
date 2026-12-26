@@ -2,13 +2,13 @@
 // and the room session (specs game-rooms, game-hosting, solo-play, game-ui).
 import { PALETTE } from "../shared/constants";
 import type { ClientMsg, JoinError, RoomView, SoloSettings } from "../shared/protocol";
-import { DEEP_LINK_PATH, normalizeRoomCode } from "../shared/roomCode";
+import { deepLinkLetters, normalizeRoomCode } from "../shared/roomCode";
 import type { Game } from "./game/game";
 import type { GameSession } from "./game/session";
 import type { InputSource, MouseLook } from "./input/input";
 import type { TouchInput } from "./input/touch";
 import { createRoom, lookupRoom, type LookupResult } from "./net/api";
-import { storedToken } from "./net/socket";
+import { storedToken, type JoinInfo } from "./net/socket";
 import { saveSettings, type Settings } from "./settings";
 import { h } from "./ui/dom";
 import type { Feedback } from "./ui/feedback";
@@ -139,9 +139,11 @@ export class App {
 
   /** The first screen: a room link opens its join form (or rejoins with a stored token), else the title. */
   async route(): Promise<void> {
-    const m = DEEP_LINK_PATH.exec(location.pathname);
-    const code = m ? normalizeRoomCode(m[1]!) : null;
+    const letters = deepLinkLetters(location.pathname);
+    const code = letters && normalizeRoomCode(letters);
     if (code) {
+      // Without what a sentence has left at the end of the link.
+      if (location.pathname.length !== code.length + 1) history.replaceState(null, "", `/${code}`);
       const token = storedToken(code);
       const game = token ? await this.game() : null;
       if (token && !game) {
@@ -154,7 +156,9 @@ export class App {
       history.replaceState(null, "", "/");
       return this.title(t("start.notFound"));
     }
-    this.title();
+    if (location.pathname === "/") return this.title();
+    history.replaceState(null, "", "/");
+    this.title(t(letters ? "start.badCode" : "start.noPage"));
   }
 
   /** The engine and the room's frame, or null when they cannot be loaded. */
@@ -227,11 +231,11 @@ export class App {
           code,
           lookup: error?.taken ? { ...lookup, takenColors: error.taken } : lookup,
           expired: error?.code === "expired",
-          submit: async (name, color) => {
+          submit: async (name, color, anyColor) => {
             const game = await this.game();
             if (left) return null;
             if (!game) return t("error.network");
-            this.enter(game, code, { name, color, ...(ticket ? { ticket } : {}) });
+            this.enter(game, code, { name, color, anyColor, ...(ticket ? { ticket } : {}) });
             return null;
           },
           back: () => {
@@ -311,7 +315,7 @@ export class App {
     });
   }
 
-  private enter(game: Game, code: string, join: { name: string; color: number; ticket?: string; ready?: string }): void {
+  private enter(game: Game, code: string, join: JoinInfo): void {
     this.d.uncover();
     this.stopBackdrop?.();
     this.stopBackdrop = null;

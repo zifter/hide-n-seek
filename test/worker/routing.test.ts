@@ -28,5 +28,15 @@ describe("Worker routing", () => {
     const res = await worker.fetch(new Request("https://nooks.zifter.dev/abcd"), { ...env, ASSETS });
     expect(await res.text()).toBe("/");
     expect(res.headers.get("Cache-Control")).toBe("no-cache");
+    for (const path of ["/HMLT.", "/HMLT/", "/HMLT%C2%BB"]) expect((await worker.fetch(new Request(`https://nooks.zifter.dev${path}`), { ...env, ASSETS })).status, path).toBe(200);
+  });
+
+  it("shows the game to somebody who opens an unknown address, still as a 404, and not in place of a missing file", async () => {
+    const ASSETS = { fetch: async () => new Response("the game") } as unknown as Fetcher;
+    const get = (path: string, accept: string) => worker.fetch(new Request(`https://nooks.zifter.dev${path}`, { headers: { Accept: accept } }), { ...env, ASSETS });
+    const page = await get("/no/such/page", "text/html,application/xhtml+xml,*/*;q=0.8");
+    expect([page.status, await page.text(), page.headers.get("Cache-Control")]).toEqual([404, "the game", "no-store"]);
+    const file = await get("/build/index-abc.js", "*/*");
+    expect([file.status, await file.text()]).toEqual([404, "Not found"]);
   });
 });

@@ -59,6 +59,7 @@ import type { ItemEvent } from "../../shared/items";
 import { levelsAt } from "./background";
 import { CATCH_MOMENT, CATCH_MOMENT_MS, replayView, shotAt, ShotRecorder, type Shot } from "./catch-moment";
 import type { CheesePiece } from "../scene/cheese";
+import { BotCount } from "./bot-count";
 import { CageSide } from "./cage";
 import { CheeseHands } from "./cheese";
 import { EchoSide } from "./echo";
@@ -122,6 +123,10 @@ interface Remote {
 }
 
 const FEED_MS = 4000;
+/** The screen is not drawn again under a press, for this long at most, and for this long after it, ms. */
+const PRESS_MS = 1000;
+const CLICK_MS = 60;
+const RELEASE = ["pointerup", "pointercancel"] as const;
 /** How much of a disguised friend's own body shows around the object. */
 const OUTLINE = 0.22;
 /** How often the background of the rooms is adjusted, ms. */
@@ -236,6 +241,11 @@ export class GameSession {
   /** When the other cat last swung its net, server ms. */
   private catSwungAt = -Infinity;
   private copied = false;
+  /** The host's number of bots on its way to the room. */
+  private readonly botCount = new BotCount((m) => (m.t === "settings" ? this.socket.send(m) : this.pass(m)), () => !!this.room && !this.inRound());
+  /** Since when a finger or a mouse button is down on the lobby or the results, and whether they are drawn again after it. */
+  private pressedAt = -Infinity;
+  private drawLater = false;
   /** The rules in the lobby's settings are open. */
   private rulesOpen = false;
   /** I have changed something as the host: what the room has now is remembered for my next one. */
@@ -329,6 +339,8 @@ export class GameSession {
     ctx.root.append(this.screen, this.labels, this.hud.el, this.moments.el, this.hidingBlock, this.hidingShop, this.conn, this.pauseRoot);
     this.socket = new RoomSocket(code, join, (m) => this.onMessage(m), (s) => this.onConn(s));
     this.obs = ctx.stage.scene.onBeforeRenderObservable.add(() => this.frame());
+    this.screen.addEventListener("pointerdown", this.onPress);
+    for (const type of RELEASE) window.addEventListener(type, this.onRelease);
     window.addEventListener("keydown", this.onKey);
     window.addEventListener("keydown", this.onSkip);
     window.addEventListener("pointerdown", this.onSkip);
@@ -339,6 +351,9 @@ export class GameSession {
   dispose(): void {
     this.socket.close();
     this.ctx.stage.scene.onBeforeRenderObservable.remove(this.obs as never);
+    this.botCount.forget();
+    this.pressedAt = -Infinity;
+    for (const type of RELEASE) window.removeEventListener(type, this.onRelease);
     window.removeEventListener("keydown", this.onKey);
     window.removeEventListener("keydown", this.onSkip);
     window.removeEventListener("pointerdown", this.onSkip);
@@ -370,6 +385,17 @@ export class GameSession {
   }
 
   private send(m: ClientMsg): void {
+    // The number of bots goes its own way (bot-count.ts), and a round begins with them.
+    if (m.t === "settings" && m.bots !== undefined) {
+      this.botCount.ask(m.bots);
+      return this.renderScreen();
+    }
+    if ((m.t === "start" || m.t === "next") && this.botCount.hold(m)) return this.renderScreen();
+    if (m.t === "soloNext") this.botCount.forget();
+    this.pass(m);
+  }
+
+  private pass(m: ClientMsg): void {
     if (m.t === "settings") this.chose = true;
     if (m.t === "settings") this.modeAsked = m.mode ? m : null;
     // The round begins in the mode that was chosen: it waits with it for the second try.
@@ -637,7 +663,8 @@ export class GameSession {
           this.ctx.joinFailed(m.code, m.taken);
           return;
         }
-        if (m.code === "rate_limited" && this.askModeAgain()) return;
+        // It does not say what was refused: whatever is asked for again changes nothing if the room has it already.
+        if (m.code === "rate_limited" && [this.botCount.refused(), this.askModeAgain()].some(Boolean)) return;
         if (m.code === "rate_limited") this.say(t("bots.rateLimited"));
         else if (m.code === "not_allowed") this.say(t("hint.notAllowed"));
         return;
@@ -807,6 +834,7 @@ export class GameSession {
   private applyRoom(room: RoomView): void {
     this.prepareMap(room.nextMap, room.nextLight);
     const rules = rulesOf(room.settings.rules);
+    if (!room.players.find((p) => p.id === this.me)?.host) this.botCount.forget();
     if (phaseInRound(room)) this.caged = !lacks(rules, room.mode === "infection").cage;
     // Switched on again, the server tells me my coins anew.
     if (!rules.shop) this.purse = null;
@@ -824,6 +852,7 @@ export class GameSession {
     this.lastCatch = false;
     if (phaseInRound(room) && !wasInRound && !this.showMap(room.map, room.light)) return;
     this.room = room;
+    this.botCount.room(room.settings.bots);
     const role = this.myRole();
     // What comes after a catch waits for the replay of it (a final catch has none). The next round does not wait: its cat may be me.
     if (this.moment && (role === "ghost" || role === "caged" || (role === "seeker" && wasInRound)) && phaseInRound(room)) return;
@@ -994,8 +1023,23 @@ export class GameSession {
   }
 
   private renderScreen(): void {
-    keepFocus(this.screen, () => this.drawScreen());
+    // A button that is replaced between the press and the release would never hear of the click.
+    this.drawLater = performance.now() - this.pressedAt < PRESS_MS;
+    if (!this.drawLater) keepFocus(this.screen, () => this.drawScreen());
   }
+
+  private onPress = () => void (this.pressedAt = performance.now());
+  private onRelease = () => {
+    const at = this.pressedAt;
+    if (at === -Infinity) return;
+    // The click comes after this, on a touch screen as an event of its own.
+    window.setTimeout(() => {
+      // Pressed again already: that press has a release of its own.
+      if (this.pressedAt !== at) return;
+      this.pressedAt = -Infinity;
+      if (this.drawLater && this.room) this.renderScreen();
+    }, CLICK_MS);
+  };
 
   private drawScreen(): void {
     const room = this.room;
@@ -1022,6 +1066,8 @@ export class GameSession {
           },
           share: typeof navigator.share === "function" ? () => void navigator.share({ title: t("app.title"), url: `${location.origin}/${room.code}` }).catch(() => {}) : undefined,
           send: (m) => this.send(m),
+          bots: this.botCount.wanted,
+          waits: this.botCount.waits,
           fold: {
             open: this.rulesOpen,
             toggle: () => {
@@ -1037,6 +1083,8 @@ export class GameSession {
         next: () => this.send({ t: "next" }),
         lobby: () => this.send({ t: "toLobby" }),
         send: (m) => this.send(m),
+        bots: this.botCount.wanted,
+        waits: this.botCount.waits,
         changeSettings: room.settings.solo && this.ctx.changeSolo ? () => this.changeSolo(room) : undefined,
         purse: this.purse,
         shopError: this.shopError,
@@ -1248,7 +1296,10 @@ export class GameSession {
     this.pause = renderPause(this.pauseRoot, {
       resume: () => this.resume(),
       settings: () => this.ctx.openSettings(),
-      leave: () => this.ctx.leave(),
+      leave: () => {
+        this.socket.leave();
+        this.ctx.leave();
+      },
       secondsLeft: () => (this.room?.deadline ? this.clock.secondsTo(this.room.deadline) : null),
       role: () => this.myRole(),
       infection: () => (this.room?.mode === "infection" ? { first: this.firstCat() } : null),

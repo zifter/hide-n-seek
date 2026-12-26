@@ -12,7 +12,7 @@ export interface JoinFormOptions {
   code: string;
   lookup: LookupResult;
   /** Returns an error message (already translated) or null on success. */
-  submit(name: string, color: number): Promise<string | null>;
+  submit(name: string, color: number, anyColor: boolean): Promise<string | null>;
   back(): void;
   refresh(): Promise<LookupResult | null>;
   /** The seat of a stored token expired: say so and prefill the last name and color. */
@@ -30,6 +30,8 @@ function stored(key: string): string {
   }
 }
 
+const inPalette = (c: number) => Number.isInteger(c) && c >= 0 && c < PALETTE.length;
+
 function store(key: string, value: string): void {
   try {
     localStorage.setItem(key, value);
@@ -42,7 +44,12 @@ export function joinForm(root: HTMLElement, opts: JoinFormOptions): { setError(m
   let name = stored(NAME_KEY);
   let taken = new Set(opts.lookup.takenColors);
   const last = Number(stored(COLOR_KEY));
-  let color = Number.isInteger(last) && last >= 0 && last < PALETTE.length && !taken.has(last) ? last : PALETTE.findIndex((_, i) => !taken.has(i));
+  const free = () => PALETTE.map((_, i) => i).filter((i) => !taken.has(i));
+  /** Any free one: friends who open the link together should not all be offered the same. */
+  const anyFree = () => free()[Math.floor(Math.random() * free().length)] ?? -1;
+  let color = inPalette(last) && !taken.has(last) ? last : anyFree();
+  /** Pressed here, not offered or remembered: only then another colour will not do. */
+  let picked = false;
   let error = "";
   let busy = false;
   const el = h("div", { class: "screen-wrap join-screen" });
@@ -70,6 +77,7 @@ export function joinForm(root: HTMLElement, opts: JoinFormOptions): { setError(m
           "aria-label": `${t("join.color")} ${i + 1}${off ? ` (${t("join.colorTakenShort")})` : ""}`,
           onclick: () => {
             color = i;
+            picked = true;
             render();
           },
         }),
@@ -87,7 +95,7 @@ export function joinForm(root: HTMLElement, opts: JoinFormOptions): { setError(m
       store(COLOR_KEY, String(color));
       busy = true;
       render();
-      const err = await opts.submit(n, color);
+      const err = await opts.submit(n, color, !picked);
       busy = false;
       if (err) {
         error = err;
@@ -106,6 +114,8 @@ export function joinForm(root: HTMLElement, opts: JoinFormOptions): { setError(m
           h("span", { class: "dot big-dot", style: color >= 0 ? `background:${colorHex(PALETTE[color]!)}` : "" }),
           h("div", { class: "player-card-text" }, preview, h("span", { class: "muted small", text: `${t("join.title", { code: opts.code })} · ${t("join.players", { n: opts.lookup.playerCount })}` })),
         ),
+        // At the top: a phone does not show the whole form.
+        error ? h("p", { class: "error", role: "alert", text: error }) : null,
         opts.expired ? h("p", { class: "note", role: "status", text: t("join.expired") }) : null,
         h("label", { class: "caption", for: "join-name", text: t("join.name") }),
         input,
@@ -113,10 +123,10 @@ export function joinForm(root: HTMLElement, opts: JoinFormOptions): { setError(m
         swatches,
         running ? h("p", { class: "note info", text: t("join.running") }) : null,
         h("button", { type: "submit", class: "primary big", disabled: busy || color < 0, text: busy ? t("lobby.art") : t("join.submit") }),
-        error ? h("p", { class: "error", role: "alert", text: error }) : null,
       ),
     );
     if (!name) input.focus({ preventScroll: true });
+    if (error) el.querySelector(".error")?.scrollIntoView?.({ block: "nearest" });
   };
 
   render();
@@ -127,7 +137,10 @@ export function joinForm(root: HTMLElement, opts: JoinFormOptions): { setError(m
       busy = false;
       if (newTaken) {
         taken = new Set(newTaken);
-        if (taken.has(color)) color = PALETTE.findIndex((_, i) => !taken.has(i));
+        if (taken.has(color)) {
+          color = anyFree();
+          picked = false;
+        }
       }
       render();
     },

@@ -17,5 +17,19 @@ export function normalizeRoomCode(input: string): string | null {
   return code;
 }
 
-/** Path form `/abcd` used by deep links (any case, any 4 Latin letters). */
-export const DEEP_LINK_PATH = /^\/([A-Za-z]{4})$/;
+/** What a sentence leaves at the end of a link or a code: punctuation, slashes, spaces. */
+const TRAIL = /[\p{P}\p{Cf}\s>]+$/u;
+
+/** A room code as it may be pasted, with what a sentence leaves behind it. The code itself is checked as strictly as ever. */
+export const pastedRoomCode = (text: string): string | null => normalizeRoomCode(text.replace(TRAIL, ""));
+
+/** The four letters (any case, any Latin ones) of a room link's path `/abcd`, also with something of a sentence behind them; else null. */
+export function deepLinkLetters(path: string): string | null {
+  let text = path;
+  try {
+    text = decodeURIComponent(path);
+  } catch {
+    // not an encoding: as it is
+  }
+  return /^\/([A-Za-z]{4})$/.exec(text.replace(TRAIL, ""))?.[1] ?? null;
+}

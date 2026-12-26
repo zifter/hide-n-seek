@@ -51,9 +51,10 @@ export function modeControl(room: RoomView, selfId: string, send: (msg: ClientMs
 
 /**
  * The bots and who seeks, the same in the lobby and on the results screen: number of bots within the room limit, difficulty,
- * who seeks and whether bots seek. The host changes them, if the server has bots; the others read them.
+ * who seeks and whether bots seek. The host changes them, if the server has bots; the others read them. `wanted`: the number
+ * the host has asked for, before the room has it.
  */
-export function botControls(room: RoomView, selfId: string, botsAvailable: boolean, send: (msg: ClientMsg) => void): HTMLElement | null {
+export function botControls(room: RoomView, selfId: string, botsAvailable: boolean, send: (msg: ClientMsg) => void, wanted: number | null = null): HTMLElement | null {
   const isHost = room.players.find((p) => p.id === selfId)?.host ?? false;
   const s = room.settings;
   const bots = room.players.filter((p) => p.bot).length;
@@ -65,11 +66,12 @@ export function botControls(room: RoomView, selfId: string, botsAvailable: boole
   if (!botsAvailable) return null;
   const humans = room.players.length - bots;
   const max = Math.min(BOTS.maxBots, ROOM.maxPlayers - humans);
+  const count = Math.min(wanted ?? bots, max);
   const seg = (label: string, options: [boolean, MessageKey, ClientMsg][]) => choices(label, options.map(([on, key, msg]) => ({ on, text: t(key), focus: key, pick: () => send(msg) })));
   const seekBox = h("input", { type: "checkbox", class: "check", "data-focus": "bots-seek", ...(s.botsSeek ? { checked: true } : {}) }) as HTMLInputElement;
   seekBox.addEventListener("change", () => send({ t: "settings", botsSeek: seekBox.checked }));
-  const step = (ic: IconName, label: string, disabled: boolean, count: number) => {
-    const btn = h("button", { type: "button", class: "icon-btn secondary", "aria-label": label, title: label, disabled, "data-focus": `bots-${ic}`, onclick: () => send({ t: "settings", bots: count }) }) as HTMLButtonElement;
+  const step = (ic: IconName, label: string, disabled: boolean, to: number) => {
+    const btn = h("button", { type: "button", class: "icon-btn secondary", "aria-label": label, title: label, disabled, "data-focus": `bots-${ic}`, onclick: () => send({ t: "settings", bots: to }) }) as HTMLButtonElement;
     btn.append(icon(ic));
     return btn;
   };
@@ -77,7 +79,7 @@ export function botControls(room: RoomView, selfId: string, botsAvailable: boole
     "div",
     { class: "panel-section bots" },
     h("h3", { class: "caption", text: t("bots.title") }),
-    h("div", { class: "setting stepper" }, h("span", { class: "count", text: t("bots.count", { n: bots }) }), h("span", { class: "row" }, step("minus", t("bots.remove"), bots <= 0, bots - 1), step("plus", t("bots.add"), bots >= max, bots + 1))),
+    h("div", { class: "setting stepper" }, h("span", { class: "count", text: t("bots.count", { n: count }) }), h("span", { class: "row" }, step("minus", t("bots.remove"), count <= 0, count - 1), step("plus", t("bots.add"), count >= max, count + 1))),
     h(
       "div",
       { class: "setting" },
