@@ -13,7 +13,7 @@ that was caught and freed "never caught", and two bots had the same name.
 - **Leaving on purpose counts at once**, in both modes and for every role. A lost connection, a reload and a
   closed tab keep the 30 s.
 - **Bots + and −**: every press counts and shows at once, the buttons stay under the finger, and a start
-  waits for the number shown; if the room does not take it, the number goes back and a line says so. The limits of the server stay as they are.
+  takes the number shown along, so it waits for nothing. The limits of the server for changes stay as they are.
 - **Links**: punctuation and spaces behind the code are dropped. An unknown address shows the game's title with
   a message, still with status 404.
 - **Room code**: typing or pasting after a wrong code replaces it.
@@ -25,7 +25,7 @@ that was caught and freed "never caught", and two bots had the same name.
 ## Impact
 
 `engine.ts`, `room.ts`, `index.ts` of the Worker; the socket, the session, the lobby, the join form, the friends screen
-and the results of the client. `join` has the optional `anyColor`, a result line the optional `freed`: protocol
+and the results of the client. `join` has the optional `anyColor`, a result line the optional `freed`, `start` and `next` the optional `bots`: protocol
 version 20.
 
 Not part of this: points, times, bots' strength, coins and prices; the old seat for somebody who closed the tab;

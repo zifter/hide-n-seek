@@ -49,6 +49,11 @@ export function modeControl(room: RoomView, selfId: string, send: (msg: ClientMs
   return h("div", { class: "panel-section mode" }, h("div", { class: "setting" }, h("span", { text: t("mode.title") }), choices(t("mode.title"), [pick(!chosen, "hide"), pick(chosen, "infection", few && !chosen)])), note);
 }
 
+const maxBots = (room: RoomView): number => Math.min(BOTS.maxBots, ROOM.maxPlayers - room.players.filter((p) => !p.bot).length);
+
+/** How many the next round will have, with so many bots chosen; they are not all listed before it starts. */
+export const playersNext = (room: RoomView, bots?: number): number => room.players.filter((p) => p.connected && !(p.bot && bots !== undefined)).length + Math.min(bots ?? 0, maxBots(room));
+
 /**
  * The bots and who seeks, the same in the lobby and on the results screen: number of bots within the room limit, difficulty,
  * who seeks and whether bots seek. The host changes them, if the server has bots; the others read them. `asked`: the number
@@ -64,8 +69,7 @@ export function botControls(room: RoomView, selfId: string, botsAvailable: boole
     return h("div", { class: "panel-section bots" }, bots ? row("solo.difficulty", t(`bots.${s.difficulty}`)) : null, row("bots.whoSeeks", bots && s.botsSeek && s.seekerMode !== "host" ? `${who} · ${t("room.botsToo")}` : who));
   }
   if (!botsAvailable) return null;
-  const humans = room.players.length - bots;
-  const max = Math.min(BOTS.maxBots, ROOM.maxPlayers - humans);
+  const max = maxBots(room);
   /** What the next round gets: after a friend has gone, the bots that made way are only listed again when it starts. */
   const count = () => Math.min(asked(), max);
   const seg = (label: string, options: [boolean, MessageKey, ClientMsg][]) => choices(label, options.map(([on, key, msg]) => ({ on, text: t(key), focus: key, pick: () => send(msg) })));

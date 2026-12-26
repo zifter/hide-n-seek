@@ -157,3 +157,23 @@ describe("colours and bot names", () => {
     }
   });
 });
+
+describe("the bots that come with a start", () => {
+  it("Next of the host brings them too, a guest's does not, and both keep to what a room can hold", () => {
+    const { e, cat, m } = seeking(2);
+    e.advance(START + e.state.seekingMs);
+    const at = START + e.state.seekingMs + 100;
+    e.message(m[0]!.id, { t: "next", bots: 5 }, at);
+    expect([e.bots().length, m[0]!.next]).toEqual([0, true]);
+    e.message(m[1]!.id, { t: "next" }, at);
+    e.message(cat.id, { t: "next", bots: 40 }, at);
+    expect([e.state.phase, e.bots().length]).toEqual(["hiding", ROOM.maxPlayers - 3]);
+  });
+  it("a start that cannot be changes nothing", () => {
+    const e = newRoom();
+    const id = join(e, "c", "A", 1, T0, { ticket: "ticket" })!;
+    e.message(id, { t: "settings", bots: 2 }, T0);
+    e.message(id, { t: "start", bots: 0 }, T0 + 1);
+    expect([e.state.phase, e.state.settings.bots, sent(e, "c").at(-1)]).toEqual(["lobby", 2, { t: "error", code: "not_allowed" }]);
+  });
+});

@@ -204,9 +204,9 @@ export type ClientMsg =
   /** I opened or closed the shop, the hiding places or the settings on the results: alone with bots the next round waits for them. */
   | { t: "shop"; open: boolean }
   /** On the results: I am ready for the next round. It starts once everybody here is. */
-  | { t: "next" }
+  | { t: "next"; /** From the host: the number of bots on the screen, as for a start. */ bots?: number }
   /** The host starts the first round from the lobby. */
-  | { t: "start" }
+  | { t: "start"; /** The number of bots the host sees: the round gets it, whatever became of the changes before. */ bots?: number }
   | { t: "toLobby" }
   | { t: "settings"; bots?: number; difficulty?: Difficulty; botsSeek?: boolean; seekerMode?: SeekerMode; mode?: RoundMode; /** The rules to change; the others stay. */ rules?: Partial<RoomRules> }
   | { t: "soloNext"; solo: SoloSettings };
@@ -319,10 +319,11 @@ export function parseClientMsg(raw: string): ClientMsg | null {
     case "echo":
     case "open":
     case "toGhost":
-    case "next":
-    case "start":
     case "toLobby":
       return { t: o.t };
+    case "next":
+    case "start":
+      return { t: o.t, ...(num(o.bots) ? { bots: Math.floor(o.bots) } : {}) };
     case "settings": {
       const out: ClientMsg & { t: "settings" } = { t: "settings" };
       if (num(o.bots)) out.bots = Math.floor(o.bots);

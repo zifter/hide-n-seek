@@ -871,6 +871,23 @@ export class RoomEngine {
     this.dirty = true;
   }
 
+  /** Another number of bots, chosen by the host. */
+  private changeBots(n: number, now: number): void {
+    const could = this.canStart(now);
+    this.setBotCount(n, now);
+    // Next was pressed for a round with a friend who is away, not for one with these bots.
+    if (!could && this.canStart(now)) for (const x of this.connectedHumans()) x.next = false;
+  }
+
+  /** The number of bots that came with a start: it counts as a change, but is never too early or one too many. */
+  private takeBots(n: number | undefined, now: number): void {
+    if (n === undefined || n === this.state.settings.bots || !this.botsEnabled) return;
+    this.rosterChange(now);
+    this.state.lastSettingsAt = now;
+    this.changeBots(n, now);
+    this.setPause(now);
+  }
+
   private applySolo(solo: SoloSettings, now: number): void {
     const st = this.state.settings;
     st.solo = true;
@@ -964,12 +981,15 @@ export class RoomEngine {
       case "start":
         // After a round everybody says for themselves that they are ready.
         if (!host || this.state.phase !== "lobby" || this.state.starting) return;
+        if (this.expected(now, msg.bots) < ROOM.minPlayersToStart) return refuse("not_allowed");
+        this.takeBots(msg.bots, now);
         if (!this.start(now)) refuse("not_allowed");
         return;
       case "next":
         if (this.state.phase !== "results" || this.state.starting) return;
-        if (!this.canStart(now)) return refuse("not_allowed");
-        if (p.next) return;
+        if (p.next && this.canStart(now)) return;
+        if (this.expected(now, host ? msg.bots : undefined) < ROOM.minPlayersToStart) return refuse("not_allowed");
+        if (host) this.takeBots(msg.bots, now);
         p.next = true;
         this.dirty = true;
         if (!this.startIfReady(now)) this.sendRoom(now);
@@ -1003,10 +1023,7 @@ export class RoomEngine {
         if (msg.seekerMode) st.seekerMode = msg.seekerMode;
         if (msg.mode) this.setMode(msg.mode);
         if (msg.rules) this.setRules(msg.rules);
-        const could = this.canStart(now);
-        if (msg.bots !== undefined) this.setBotCount(msg.bots, now);
-        // Next was pressed for a round with a friend who is away, not for one with these bots.
-        if (!could && this.canStart(now)) for (const x of this.connectedHumans()) x.next = false;
+        if (msg.bots !== undefined) this.changeBots(msg.bots, now);
         this.setPause(now);
         this.dirty = true;
         this.sendRoom(now);

@@ -254,9 +254,7 @@ export class GameSession {
   private catSwungAt = -Infinity;
   private copied = false;
   /** The host's number of bots on its way to the room. */
-  private readonly botCount = new BotCount((m) => (m.t === "settings" ? this.socket.send(m) : this.pass(m)), () => !!this.room && !this.inRound(), () => ((this.botsBack = true), this.renderScreen()));
-  /** The room did not take the number of bots: said beside the start until the host presses something. */
-  private botsBack = false;
+  private readonly botCount = new BotCount((m) => this.socket.send(m), () => !!this.room && !this.inRound());
   /** Since when a finger or a mouse button is down on the lobby or the results, and whether they are drawn again after it. */
   private pressedAt = -Infinity;
   private drawLater = false;
@@ -401,13 +399,11 @@ export class GameSession {
   }
 
   private send(m: ClientMsg): void {
-    if (m.t === "settings" || m.t === "start" || m.t === "next") this.botsBack = false;
-    // The number of bots goes its own way (bot-count.ts), and a round begins with them.
+    // The number of bots goes its own way (bot-count.ts).
     if (m.t === "settings" && m.bots !== undefined) {
       this.botCount.ask(m.bots);
       return this.renderScreen();
     }
-    if ((m.t === "start" || m.t === "next") && this.botCount.hold(m)) return this.renderScreen();
     if (m.t === "soloNext") this.botCount.forget();
     this.pass(m);
   }
@@ -419,7 +415,7 @@ export class GameSession {
     if (m.t === "start" && this.modeTimer) return void (this.startAfterMode = true);
     // Another choice: the one before is not asked for any more.
     if (m.t === "settings" && m.mode && this.modeTimer) return this.sendMode(m);
-    this.socket.send(m);
+    this.socket.send(m.t === "start" || m.t === "next" ? this.withBots(m) : m);
   }
 
   private sendMode(m: ClientMsg): void {
@@ -429,7 +425,12 @@ export class GameSession {
     this.startAfterMode = false;
     if (!this.room || this.inRound()) return;
     this.socket.send(m);
-    if (start) this.socket.send({ t: "start" });
+    if (start) this.socket.send(this.withBots({ t: "start" }));
+  }
+
+  /** The round gets the bots the host sees, also when the room has not had that number yet or its answer is late. */
+  private withBots(m: ClientMsg & { t: "start" | "next" }): ClientMsg {
+    return this.room?.players.find((p) => p.id === this.me)?.host ? { ...m, bots: this.botCount.take() } : m;
   }
 
   /** The room takes only so many changes of its settings in a row: a mode it refused for that is asked for once more, with the rules that came with it. */
@@ -1114,8 +1115,6 @@ export class GameSession {
           share: typeof navigator.share === "function" ? () => void navigator.share({ title: t("app.title"), url: `${location.origin}/${room.code}` }).catch(() => {}) : undefined,
           send: (m) => this.send(m),
           bots: () => this.botCount.now,
-          waits: this.botCount.waits,
-        botsBack: this.botsBack,
           fold: {
             open: this.rulesOpen,
             toggle: () => {
@@ -1132,8 +1131,6 @@ export class GameSession {
         lobby: () => this.send({ t: "toLobby" }),
         send: (m) => this.send(m),
         bots: () => this.botCount.now,
-        waits: this.botCount.waits,
-        botsBack: this.botsBack,
         changeSettings: room.settings.solo && this.ctx.changeSolo ? () => this.changeSolo(room) : undefined,
         purse: this.purse,
         shopError: this.shopError,

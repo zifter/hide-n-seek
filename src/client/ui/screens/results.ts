@@ -8,7 +8,7 @@ import type { ClientMsg, Outcome, ResultLine, Results, RoomView } from "../../..
 import { t, type MessageKey } from "../i18n";
 import { clear, colorHex, h } from "../dom";
 import { icon, type IconName } from "../icons";
-import { lineName } from "../panels";
+import { lineName, playersNext } from "../panels";
 import { roomSettings } from "../room-settings";
 import { shopPanel } from "../shop";
 import { hidingPanel, type HidingView } from "./hiding";
@@ -37,11 +37,8 @@ export interface ResultsHandlers {
   next(): void;
   lobby(): void;
   send(msg: ClientMsg): void;
-  /** The number of bots I have asked for just now, and whether my Next waits for them. */
+  /** The number of bots I have asked for at this moment. */
   bots?: () => number;
-  waits?: boolean;
-  /** The room did not take that number: it is back to what it was. */
-  botsBack?: boolean;
   /** Solo rooms: reopen the solo panel; its confirm sends the settings and the next round. */
   changeSettings?(): void;
   /** My coins and my shop; null in a room without them. */
@@ -137,21 +134,20 @@ export function renderResults(root: HTMLElement, room: RoomView, selfId: string,
         ...kinds.map((k) => h("button", { type: "button", role: "tab", "aria-selected": String(k === tab), class: `tab-${k}${k === tab ? " on" : ""}`, "data-focus": `tab-${k}`, "aria-label": t(`results.tab.${k}`), onclick: () => handlers.onTab?.(k) }, k === "settings" ? icon("settings") : null, h("span", { text: t(`results.tab.${k}`) }))),
       )
     : null;
-  const starting = room.starting || !!handlers.waits;
   const ready = people.filter((p) => p.next).length;
   const mine = people.some((p) => p.id === selfId && p.next);
-  const enough = room.players.filter((p) => p.connected).length >= ROOM.minPlayersToStart;
-  const count = people.length > 1 && !starting;
+  const enough = playersNext(room, isHost && botsAvailable ? handlers.bots?.() : undefined) >= ROOM.minPlayersToStart;
+  const count = people.length > 1 && !room.starting;
   const next = h(
     "button",
-    { type: "button", class: "primary big next", disabled: starting || mine || !enough, "data-focus": "next", "aria-label": count ? `${t(mine ? "results.waiting" : "results.next")}. ${t("results.ready", { n: ready, of: people.length })}` : undefined, onclick: handlers.next },
-    h("span", { text: t(starting ? "lobby.art" : mine ? "results.waiting" : "results.next") }),
+    { type: "button", class: "primary big next", disabled: room.starting || mine || !enough, "data-focus": "next", "aria-label": count ? `${t(mine ? "results.waiting" : "results.next")}. ${t("results.ready", { n: ready, of: people.length })}` : undefined, onclick: handlers.next },
+    h("span", { text: t(room.starting ? "lobby.art" : mine ? "results.waiting" : "results.next") }),
     count ? h("span", { class: "num ready", text: `${ready}/${people.length}` }) : null,
   );
   const buttons = h(
     "div",
     { class: "results-buttons" },
-    handlers.botsBack ? h("p", { class: "caption", role: "status", text: t("bots.notTaken") }) : enough ? auto : h("p", { class: "caption auto-next", text: t("lobby.needTwo") }),
+    enough ? auto : h("p", { class: "caption auto-next", text: t("lobby.needTwo") }),
     h("span", { class: "grow" }),
     isHost && !solo ? h("button", { type: "button", class: "secondary big", onclick: handlers.lobby, text: t("results.toLobby") }) : null,
     isHost && solo && handlers.changeSettings ? h("button", { type: "button", class: "secondary big", disabled: room.starting, onclick: handlers.changeSettings, text: t("solo.change") }) : null,

@@ -298,7 +298,7 @@ describe("choosing the mode", () => {
       h.session["send"]({ t: "start" });
       expect(socket.sent).toEqual([]);
       vi.advanceTimersByTime(BOTS.settingsIntervalMs);
-      expect(socket.sent).toEqual([{ t: "settings", mode: "infection" }, { t: "start" }]);
+      expect(socket.sent).toEqual([{ t: "settings", mode: "infection" }, { t: "start", bots: 0 }]);
       h.session["send"]({ t: "start" });
       expect(socket.sent).toHaveLength(3);
     } finally {

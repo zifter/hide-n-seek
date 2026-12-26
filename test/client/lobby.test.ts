@@ -4,7 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BOTS, PALETTE } from "../../src/shared/constants";
 import { CLOSE, type ClientMsg, type ResultLine } from "../../src/shared/protocol";
-import { BOT_ANSWER_MS, BOT_COUNT_MS } from "../../src/client/game/bot-count";
+import { BOT_COUNT_MS } from "../../src/client/game/bot-count";
 import type { LookupResult } from "../../src/client/net/api";
 import { setLang } from "../../src/client/ui/i18n";
 import { codeFromText, friendsScreen } from "../../src/client/ui/screens/friends";
@@ -85,16 +85,13 @@ describe("the number of bots", () => {
     expect(e.bots()).toHaveLength(1);
   });
 
-  it("a round that is started right after the presses begins with all the bots", () => {
+  it("a round that is started right after the presses begins at once with all the bots", () => {
     const { e, go } = hosting(1);
     find("bots-plus").click();
     go(100);
     find("bots-plus").click();
     find("start").click();
-    expect(find("start").disabled).toBe(true);
-    go(1000);
-    expect(e.state.phase).toBe("lobby");
-    go(BOT_COUNT_MS);
+    go(100);
     expect([e.state.phase, e.bots().length]).toEqual(["hiding", 2]);
   });
 
@@ -138,35 +135,61 @@ describe("the number of bots and the start", () => {
     expect([e.state.phase, e.bots().length]).toEqual(["hiding", 4]);
   });
 
-  it("no round without the bot that is shown: refused for the minute, the number goes back and the start with it", () => {
+  it("the eleventh change of a minute waits, but a start brings the bot that is shown", () => {
     const { e, go, press } = hosting(1);
     for (let i = 0; i < 10; i++) {
       press(i % 2 ? "bots-minus" : "bots-plus");
       go(2150);
     }
-    expect([e.bots().length, e.state.rosterChanges!.length]).toEqual([0, 10]);
     press("bots-plus");
     go(200);
-    expect(shown()).toBe("1 bot");
-    press("start");
-    go(BOT_COUNT_MS + 200);
-    expect([e.state.phase, shown(), find("start").disabled]).toEqual(["lobby", "0 bots", false]);
-    expect(document.body.textContent).toContain("The last change of the bots did not go through");
+    expect([e.bots().length, shown()]).toEqual([0, "1 bot"]);
     press("start");
     go(200);
-    expect([e.state.phase, e.bots().length]).toEqual(["hiding", 0]);
+    expect([e.state.phase, e.bots().length]).toEqual(["hiding", 1]);
   });
 
-  it("a room that does not answer at all does not hold the start for ever", () => {
-    const { e, go, press } = hosting(1);
-    const message = e.message.bind(e);
-    e.message = (id, m, now) => (m.t === "settings" ? undefined : message(id, m, now));
-    press("bots-plus");
-    press("start");
+  it("an answer that comes later than anybody waits: the round gets the number on the screen at the start", () => {
+    for (const [presses, again] of [[1, "wait"], [7, "wait"], [1, "minus"], [1, "start twice"], [7, "start twice"]] as const) {
+      const { e, me, go, press } = hosting(1);
+      // The room hears everything at once; what it says needs `late` ms.
+      const { deliver } = h!;
+      let late = true;
+      h!.deliver = (engine, conn) => (late ? undefined : deliver(engine, conn));
+      for (let i = 0; i < presses; i++) press("bots-plus");
+      if (again === "start twice") press("start");
+      go(4300);
+      if (again !== "start twice") expect(e.state.settings.bots).toBeGreaterThan(0);
+      if (again === "minus") press("bots-minus");
+      const said = parseInt(shown()!);
+      press("start");
+      expect(find("start").disabled).toBe(false);
+      go(100);
+      late = false;
+      go(200);
+      expect([e.state.phase, e.bots().length, e.player(me)!.role === "none"], `${presses} ${again}`).toEqual(["hiding", said, false]);
+      h!.dispose();
+      h = null;
+      document.body.replaceChildren();
+    }
+  });
+
+  it("alone in a room that was left with nine bots: it shows them and starts with them at once", () => {
+    const { e, go, press } = hosting();
+    for (let i = 0; i < 9; i++) press("bots-plus");
     go(100);
-    expect(find("start").disabled).toBe(true);
-    go(BOT_ANSWER_MS + 200);
-    expect([e.state.phase, shown(), find("start").disabled]).toEqual(["lobby", "0 bots", false]);
+    press("start");
+    go(200);
+    expect([e.state.phase, e.bots().length]).toEqual(["hiding", 9]);
+    e.disconnect("me", Date.now(), true);
+    h!.dispose();
+    h = startSession();
+    const back = join(e, "back", "Me", 1, Date.now())!;
+    h.deliver(e, "back");
+    expect([e.state.phase, e.bots().length, shown(), find("start").disabled]).toEqual(["lobby", 0, "9 bots", false]);
+    press("start");
+    for (const m of h.socket.sent) if (m.t === "start") e.message(back, m, Date.now());
+    expect([e.state.phase, e.bots().length]).toEqual(["hiding", 9]);
   });
 
   it("shows how many the round will have when a friend has left a full room", () => {
@@ -184,10 +207,9 @@ describe("the number of bots and the start", () => {
     expect(`${e.bots().length} bots`).toBe(said);
   });
 
-  it("any mix of presses and pauses: the round gets what was shown at the start, or the number goes back first", () => {
+  it("any mix of presses and pauses: the round begins at once with the number that is shown", () => {
     let seed = 7;
     const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    let [begun, back] = [0, 0];
     for (let game = 0; game < 24; game++) {
       const { e, go, press } = hosting(1);
       const presses = 3 + Math.floor(rnd() * 14);
@@ -197,26 +219,15 @@ describe("the number of bots and the start", () => {
         if (!find(b).disabled) press(b, 50 * Math.floor(rnd() * 5));
         go(50 * Math.floor(rnd() * (slow ? 50 : 5)));
       }
-      const said = shown();
+      const said = parseInt(shown()!);
       press("start", 50);
       go(100);
-      const told = () => document.body.textContent!.includes("did not go through");
-      for (let ms = 0; ms < 12_000 && e.state.phase === "lobby" && !told(); ms += 50) go(50);
-      if (e.state.phase === "lobby") {
-        expect([find("start").disabled, shown()], `game ${game}`).toEqual([false, e.bots().length === 1 ? "1 bot" : `${e.bots().length} bots`]);
-        // Only the ten changes a minute are a reason.
-        expect(e.state.rosterChanges, `game ${game}`).toHaveLength(10);
-        back++;
-      } else {
-        expect(e.bots().length === 1 ? "1 bot" : `${e.bots().length} bots`, `game ${game}`).toBe(said);
-        begun++;
-      }
+      expect([e.state.phase, e.bots().length], `game ${game}`).toEqual(["hiding", said]);
       h!.dispose();
       h = null;
       vi.useRealTimers();
       document.body.replaceChildren();
     }
-    expect([begun > 20, begun + back]).toEqual([true, 24]);
   }, 20_000);
 });
 

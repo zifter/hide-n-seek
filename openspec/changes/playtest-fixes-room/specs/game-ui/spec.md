@@ -40,17 +40,22 @@ between a press and its release.
 - **THEN** the number goes from 1 to 5 with the presses and the room has five bots
 
 ### Requirement: The round gets the bots that are shown
-A start SHALL wait until the room has the number of bots that is shown, and SHALL never wait without an end. If the room does
-not take the number, or does not answer, the number SHALL go back to what the room has, the start SHALL be off and a line
-beside it SHALL say why.
+A start and the host's "Next" SHALL carry the number of bots that is shown, and the room SHALL apply it together with them,
+whatever became of the changes before; it counts as a change, but no limit refuses it. A start SHALL wait for no change of the
+bots. "Start round" SHALL be free as soon as the people here and the number shown make two players, also while the bots are
+not listed yet.
 
-#### Scenario: Back to the number the room has
-- **WHEN** the room has one bot and the host presses "+", "−" and "Start round" within a second
-- **THEN** the round begins with one bot
+#### Scenario: A late answer
+- **WHEN** the host presses "+" and the answer of the room takes longer than 4 s, and the host starts meanwhile
+- **THEN** the round begins with the number that was shown at the press
 
 #### Scenario: Ten changes within a minute
 - **WHEN** the room has taken ten changes in a minute and the host presses "+" and "Start round"
-- **THEN** within 5 s the number goes back and "Start round" can be pressed again
+- **THEN** the round begins at once with that bot
+
+#### Scenario: Back alone in a room with nine bots
+- **WHEN** the only person leaves a round with nine bots and opens the link again
+- **THEN** the lobby shows nine bots and "Start round" begins a round with them
 
 ### Requirement: A room code can be corrected
 After a code that opens no room, typing or pasting SHALL replace it, and a press on one box SHALL replace that letter.

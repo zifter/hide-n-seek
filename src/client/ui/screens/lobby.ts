@@ -7,7 +7,7 @@ import { rulesOf } from "../../../shared/room-rules";
 import { t, type MessageKey } from "../i18n";
 import { clear, colorHex, h } from "../dom";
 import { icon } from "../icons";
-import { displayName } from "../panels";
+import { displayName, playersNext } from "../panels";
 import { lacks, roomSettings, type Fold } from "../room-settings";
 import { iconButton, roundButton } from "./common";
 
@@ -18,11 +18,8 @@ export interface LobbyHandlers {
   send(msg: ClientMsg): void;
   /** The rules of the round in the settings are open. */
   fold: Fold;
-  /** The number of bots I have asked for just now, and whether the start waits for them. */
+  /** The number of bots I have asked for at this moment. */
   bots?: () => number;
-  waits?: boolean;
-  /** The room did not take that number: it is back to what it was. */
-  botsBack?: boolean;
 }
 
 /** So many players stand one below the other; more take two columns, so that the list never gets longer. */
@@ -46,7 +43,7 @@ export function playerRow(p: PlayerView, selfId: string): HTMLElement {
 export function renderLobby(root: HTMLElement, room: RoomView, selfId: string, botsAvailable: boolean, handlers: LobbyHandlers, copied: boolean): void {
   clear(root);
   const isHost = room.players.find((p) => p.id === selfId)?.host ?? false;
-  const players = room.players.filter((p) => p.connected).length;
+  const players = playersNext(room, isHost && botsAvailable ? handlers.bots?.() : undefined);
   const canStart = players >= ROOM.minPlayersToStart;
   const reason = !canStart ? t("lobby.needTwo") : players < ROOM.recommendedPlayers ? t("lobby.recommend4") : "";
   const list = h("ul", { class: `rows players${room.players.length > ROWS ? " many" : ""}` });
@@ -66,7 +63,6 @@ export function renderLobby(root: HTMLElement, room: RoomView, selfId: string, b
       share,
     ),
   );
-  const starting = room.starting || !!handlers.waits;
   root.append(
     h(
       "div",
@@ -92,12 +88,11 @@ export function renderLobby(root: HTMLElement, room: RoomView, selfId: string, b
         h(
           "div",
           { class: "lobby-said" },
-          handlers.botsBack ? h("p", { class: "caption", role: "status", text: t("bots.notTaken") }) : null,
-          reason && !(handlers.botsBack && canStart) ? h("p", { class: "caption", id: "lobby-reason", text: reason }) : null,
-          isHost && botsAvailable && !handlers.botsBack && players < ROOM.recommendedPlayers ? h("p", { class: "caption", text: t("bots.offer") }) : null,
+          reason ? h("p", { class: "caption", id: "lobby-reason", text: reason }) : null,
+          isHost && botsAvailable && players < ROOM.recommendedPlayers ? h("p", { class: "caption", text: t("bots.offer") }) : null,
         ),
         isHost
-          ? h("button", { type: "button", class: "primary big", disabled: !canStart || starting, "data-focus": "start", onclick: handlers.start, "aria-describedby": reason ? "lobby-reason" : undefined, text: t(starting ? "lobby.art" : "lobby.start") })
+          ? h("button", { type: "button", class: "primary big", disabled: !canStart || room.starting, "data-focus": "start", onclick: handlers.start, "aria-describedby": reason ? "lobby-reason" : undefined, text: t(room.starting ? "lobby.art" : "lobby.start") })
           : h("p", { class: "wait", role: "status", text: t(room.starting ? "lobby.art" : "lobby.waitHost") }),
       ),
     ),

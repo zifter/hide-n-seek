@@ -346,7 +346,6 @@ export const en = {
   "bots.reserved": "Waiting players come first",
   "bots.offer": "Add bots to fill the room?",
   "bots.rateLimited": "Too fast: try again in a moment",
-  "bots.notTaken": "The last change of the bots did not go through. Play with these or try again in a minute",
   "bots.unavailable": "Bots are unavailable right now",
   "bots.invalid": "These settings cannot start a round",
   "bot.name.1": "Pugovka",
