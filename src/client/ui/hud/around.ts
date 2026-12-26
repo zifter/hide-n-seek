@@ -4,7 +4,7 @@
 import type { Around, Plate } from "./marks";
 
 /** Everything with a place of its own; containers are not, their children are. */
-const PLACES = ".touch:not([hidden]) .tbtn, .touch:not([hidden]) .joy-base, .hud:not([hidden]) :is(.stat, .hud-feed, .hud-timer, .hud-phase, .hud-loading, .hud-coins, .hud-hint, .act, .hud-spectator)";
+const PLACES = ".touch:not([hidden]) .tbtn, .touch:not([hidden]) .joy-base, .hud:not([hidden]) :is(.stat, .hud-feed, .hud-timer, .hud-phase, .hud-loading, .hud-coins, .hud-hint, .act, .hud-spectator), .moments :is(.banner-text, .catch-line, .reveal-card)";
 /** Buttons come and go with what the player does; this often is soon enough, ms. */
 const AGAIN_MS = 150;
 

@@ -35,7 +35,8 @@
 .pip-mouse.cat { background: var(--ginger); box-shadow: 0 0 0 1.5px rgba(23, 19, 15, 0.5); }
 .pip-mouse.out { background: rgba(23, 19, 15, 0.25); box-shadow: inset 0 0 0 2px var(--paper-2); }
 /* Under the pips and beside the middle column, where the timer, its line and the lines of a moment are (400 px at most). */
-.hud-feed { position: absolute; top: 84px; left: 0; display: flex; flex-direction: column; justify-content: flex-end; width: max-content; max-width: min(420px, calc(50vw - 208px - max(var(--edge), var(--safe-l)))); white-space: pre-line; font: 500 var(--fs-15) / 1.4 var(--font); }
+.hud-feed { position: absolute; top: 84px; left: 0; display: flex; flex-direction: column; justify-content: flex-end; width: max-content; max-width: min(420px, calc(50vw - 208px - max(var(--edge), var(--safe-l)))); white-space: pre-line; padding: 5px var(--s2); border-radius: var(--r-sm); background: rgba(23, 19, 15, 0.72); text-shadow: none; font: 500 var(--fs-15) / 1.4 var(--font); }
+.hud-feed[hidden] { display: none; }
 
 /* Top centre: timer and phase */
 .hud-tc { position: absolute; top: max(14px, var(--safe-t)); left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 2px; white-space: nowrap; }
@@ -180,7 +181,7 @@
   .stat svg.pip-cheese { width: 22px; height: 22px; }
   .pip-mouse { width: 10px; height: 10px; }
   /* Three short lines above the resting stick; the newest stay. */
-  .hud-feed { top: 58px; max-height: max(60px, calc(100vh - 238px)); overflow: hidden; font-size: var(--fs-13); max-width: calc(50vw - 208px - max(var(--s4), calc(var(--safe-l) + 8px))); }
+  .hud-feed { top: 58px; max-height: max(66px, calc(100vh - 234px)); overflow: hidden; font-size: var(--fs-13); max-width: calc(50vw - 208px - max(var(--s4), calc(var(--safe-l) + 8px))); }
   .hud-tc { top: max(6px, var(--safe-t)); }
   .hud-timer { font-size: 30px; }
   .hud-phase { font-size: 11px; }
