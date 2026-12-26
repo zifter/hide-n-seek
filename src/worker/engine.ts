@@ -1922,7 +1922,7 @@ export class RoomEngine {
     const ready = this.participants();
     if (ready.length < ROOM.minPlayersToStart || !this.chooseSeeker(ready)) return this.startRound(now);
     s.starting = true;
-    s.deadline = now + this.loadWaitMs;
+    s.deadline = now + (this.connectedHumans().length > 1 ? this.loadWaitMs : ROUND.loadWaitAloneMs);
     if (s.results) s.results.autoNextAt = null;
     this.dirty = true;
     this.sendRoom(now);
@@ -2237,6 +2237,8 @@ export class RoomEngine {
     const s = this.state;
     const reader = s.shopping === p.id;
     p.shopOpen = false;
+    // A start that waits for one person alone does not keep the next one waiting as long.
+    if (s.starting && s.deadline !== null && this.connectedHumans().length > 1) s.deadline = Math.min(s.deadline, now + this.loadWaitMs);
     if (!reader && s.phase === "results" && s.deadline !== null) s.pauseEnds = Math.max(s.pauseEnds ?? 0, s.deadline);
     this.setPause(now, reader ? ECONOMY.shopBackMs : 0);
   }

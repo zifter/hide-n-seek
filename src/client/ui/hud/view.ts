@@ -47,7 +47,6 @@ export interface HudView {
   actions: HudAction[];
   backstage: { seconds: number } | null;
   spectatorCard: boolean;
-  rotate: boolean;
   center: string;
   loading: string;
   fps: string;
@@ -63,13 +62,18 @@ export interface HudInput {
   nextSwingAt: number;
   feed: string[];
   touch: boolean;
+  /** The message to turn the phone covers the round. */
   portrait: boolean;
   /** How the desktop mouse turns the view now. */
   mouseLook: MouseLook;
   /** One of the first rounds on this device: the line under the timer says what to do. */
   newcomer?: boolean;
-  /** Not yet done on this device: opened the cage, heard it open as the cat, shot with the net gun. */
-  first?: { cage: boolean; cageCat: boolean; gun: boolean };
+  /** Not yet done on this device: opened the cage, heard it open as the cat, shot with the net gun, chose another item. */
+  first?: { cage: boolean; cageCat: boolean; gun: boolean; swap?: boolean };
+  /** The card with my role is on screen: it has the keys, and the middle stays free for my mouse. */
+  card?: boolean;
+  /** The item that a swipe, the wheel or its number has next. */
+  other?: UsableItem | null;
   /** My disguise (a mouse in play). */
   mask?: MaskHud | null;
   /** The replay of the own catch plays: there is nothing to press. */
@@ -191,7 +195,7 @@ function maskPrompt(m: MaskHud, now: number, touch: boolean): { text: string; to
   return { text: t(m.first ? "hint.maskTip" : "hint.transform", { prop: t(`prop.${m.next}`) }), tone: "accent" };
 }
 
-const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+export const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
 /** What is different in the finale, in a few words: `coins` where there are any. */
 const finaleLine = (cat: boolean, coins: boolean, cats: number): string => [t(cat ? "finale.fastYou" : cats > 1 ? "finale.fastCats" : "finale.fastCat"), ...(coins ? [t("finale.coins")] : [])].join(" · ");
@@ -252,13 +256,13 @@ export function hudView(i: HudInput): HudView {
     actions.push({ id: "prank", key: "E", icon: "prank", label: t("touch.prank"), tone: "accent", ring: g.ring, disabled: !g.ready, active: false, ...(g.left > 0 ? { badge: String(g.left) } : {}) });
   }
   // A refused disguise says why first; then the cheese, which is only sometimes in reach.
-  const said = (role === "seeker" && i.turningMs ? { text: t("hint.turning", { s: Math.ceil(i.turningMs / 1000) }), tone: "accent" as const } : null) ?? (held ? { text: t(i.heldByNet ? "hint.netted" : "hint.held", { s: Math.ceil(held / 1000) }), tone: "accent" as const } : null) ?? (mask?.error ? maskPrompt(mask, i.now, i.touch) : null) ?? (cage && role !== "seeker" ? cagePrompt(cage, role) : null) ?? (hands ? cheesePrompt(hands, mask?.disguised ?? false) : null) ?? (lamp ? { text: t(lamp === "fuse" ? "hint.fuse" : lamp === "off" ? "hint.lightOff" : "hint.lightOn"), tone: "accent" as const } : null) ?? (mask ? maskPrompt(mask, i.now, i.touch) : null) ?? (prank ? prankPrompt(prank) : null) ?? (role === "seeker" && room.phase === "seeking" && i.first?.gun && i.items?.some((x) => x.kind === "netgun" && x.selected) ? { text: t("hint.gun"), tone: "accent" as const } : null) ?? (role === "seeker" && room.phase === "seeking" && i.newcomer && i.echo && !i.echo.used && !i.echo.left ? { text: t("hint.echo"), tone: "accent" as const } : null);
-  const prompt = i.touch && i.portrait ? null : said;
+  const said = (role === "seeker" && i.turningMs ? { text: t("hint.turning", { s: Math.ceil(i.turningMs / 1000) }), tone: "accent" as const } : null) ?? (held ? { text: t(i.heldByNet ? "hint.netted" : "hint.held", { s: Math.ceil(held / 1000) }), tone: "accent" as const } : null) ?? (mask?.error ? maskPrompt(mask, i.now, i.touch) : null) ?? (cage && role !== "seeker" ? cagePrompt(cage, role) : null) ?? (hands ? cheesePrompt(hands, mask?.disguised ?? false) : null) ?? (lamp ? { text: t(lamp === "fuse" ? "hint.fuse" : lamp === "off" ? "hint.lightOff" : "hint.lightOn"), tone: "accent" as const } : null) ?? (mask ? maskPrompt(mask, i.now, i.touch) : null) ?? (prank ? prankPrompt(prank) : null) ?? (role === "seeker" && room.phase === "seeking" && i.first?.swap && i.other ? { text: t(i.touch ? "hint.swapTouch" : "hint.swap", { item: t(`item.${i.other}`), key: USABLE.indexOf(i.other) + 1 }), tone: "accent" as const } : null) ?? (role === "seeker" && room.phase === "seeking" && i.first?.gun && i.items?.some((x) => x.kind === "netgun" && x.selected) ? { text: t("hint.gun"), tone: "accent" as const } : null) ?? (role === "seeker" && room.phase === "seeking" && i.newcomer && i.echo && !i.echo.used && !i.echo.left ? { text: t("hint.echo"), tone: "accent" as const } : null);
+  const prompt = (i.touch && i.portrait) || (i.card && role === "hider") ? null : said;
   const inHand = i.items?.find((x) => x.selected);
   const keys = role === "seeker" ? `${inHand ? `${t("hint.useItem", { item: t(`item.${inHand.kind}`) })} · ` : ""}${t(i.echo ? "hint.keysSeekerEcho" : "hint.keysSeeker")}` : role === "caged" ? t("hint.keysCaged") : role === "ghost" ? t("hint.keysGhost") : role === "hider" ? t("hint.keysHider") : "";
   // Until the game view holds the mouse, the hint starts with how to look around.
   const look = i.mouseLook === "locked" ? "" : `${t(i.mouseLook === "drag" ? "hint.lookDrag" : "hint.lookClick")} · `;
-  const hint = i.touch || !keys || i.replay ? "" : look + keys;
+  const hint = i.touch || !keys || i.replay || (i.card && role === "hider") ? "" : look + keys;
   return {
     visible: inRound,
     role,
@@ -277,7 +281,6 @@ export function hudView(i: HudInput): HudView {
     actions,
     backstage: role === "seeker" && room.phase === "hiding" ? { seconds: i.secondsLeft } : null,
     spectatorCard: role === "spectator",
-    rotate: i.touch && i.portrait,
     // A late joiner gets the scoreboard (spec game-ui, restricted spectator).
     center: inRound && spectator ? [...room.players].sort((a, b) => b.score - a.score).map((p) => `${p.bot && p.botName ? t(`bot.name.${p.botName}` as MessageKey) : p.name} ${p.score}`).join(" · ") : "",
     loading: "",

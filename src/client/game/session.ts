@@ -3,7 +3,7 @@
 // moments in a round, and the lobby and results screens between rounds. Caught mice fly as ghosts.
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Matrix, Vector3 } from "@babylonjs/core/Maths/math.vector";
-import { BODY, BOTS, CAGE, CHEESE, ECONOMY, MOVE, NET, NET_GUN, PALETTE } from "../../shared/constants";
+import { BODY, BOTS, CAGE, CHEESE, ECONOMY, MOVE, NET, NET_GUN, PALETTE, ROUND } from "../../shared/constants";
 import { disguisedCollision, nearestSource, propBox, turnToward, type PropBody } from "../../shared/disguise";
 import type { Collision, Vec3 } from "../../shared/geom";
 import type { HidingStory } from "../../shared/hiding";
@@ -39,9 +39,11 @@ import { h } from "../ui/dom";
 import { reducedMotion } from "../ui/motion";
 import type { Cue, CueAt } from "../ui/feedback";
 import { Hud } from "../ui/hud/hud";
+import { TurnPhone, upright } from "../ui/turn-phone";
+import { AroundMarks } from "../ui/hud/around";
 import { Marks, type Mark } from "../ui/hud/marks";
 import { Moments } from "../ui/hud/moments";
-import { echoGauge, hudView, maskGauge, prankGauge, type AimHud, type HandsHud, type MaskHud } from "../ui/hud/view";
+import { clock, echoGauge, hudView, maskGauge, prankGauge, type AimHud, type HandsHud, type MaskHud } from "../ui/hud/view";
 import { t, tNotice } from "../ui/i18n";
 import type { Without } from "../ui/controls";
 import { displayName, renderConn } from "../ui/panels";
@@ -137,7 +139,9 @@ const MASK_LOOK_MS = 150;
 /** Set once this device has used the disguise: the prompt then gets short. */
 const MASK_USED_KEY = "nooks:mask-used";
 /** What a player has done or seen once on this device needs no hint any more. */
-const FIRST_KEYS = { cage: "nooks:cage-opened", cageCat: "nooks:cage-heard", gun: "nooks:gun-used" } as const;
+const FIRST_KEYS = { cage: "nooks:cage-opened", cageCat: "nooks:cage-heard", gun: "nooks:gun-used", swap: "nooks:item-chosen" } as const;
+/** How long the first hint about a second item stands, ms. */
+const SWAP_HINT_MS = 8000;
 /** The empty gun leaves my paw this long after its last shot; another cat shows its own for this long after each, ms. */
 const GUN_AWAY_MS = 450;
 const GUN_SHOWN_MS = 1500;
@@ -180,7 +184,9 @@ export class GameSession {
   private maskNext: { at: number; next: MaskHud["next"] } | null = null;
   private maskError: { code: MaskError; until: number } | null = null;
   private maskUsed = remembered(MASK_USED_KEY);
-  private first = { cage: !remembered(FIRST_KEYS.cage), cageCat: !remembered(FIRST_KEYS.cageCat), gun: !remembered(FIRST_KEYS.gun) };
+  private first = { cage: !remembered(FIRST_KEYS.cage), cageCat: !remembered(FIRST_KEYS.cageCat), gun: !remembered(FIRST_KEYS.gun), swap: !remembered(FIRST_KEYS.swap) };
+  /** Until when the first hint about a second item stands, performance ms; 0 before it began. */
+  private swapHintUntil = 0;
   private readonly rig = new CameraRig();
   private readonly hands: CheeseHands;
   private readonly lamps: LampHands;
@@ -203,6 +209,12 @@ export class GameSession {
   /** Mousetraps and poppers, and what the cat has of them. */
   private readonly items = new RoundItems();
   private readonly marks: Marks;
+  private readonly around: AroundMarks;
+  private readonly turnPhone: TurnPhone;
+  /** The map the server was told of last ("" took it back); null on a new connection. */
+  private toldReady: string | null = null;
+  /** Since when a start waits, performance ms. */
+  private startingAt = 0;
   private fpNet: FirstPersonNet | null = null;
   /** When the hoop of my swing is down, server ms; null when none is on its way. */
   private swingDown: number | null = null;
@@ -326,7 +338,9 @@ export class GameSession {
     this.echo = new EchoSide((m) => this.send(m));
     this.cage = new CageSide(() => this.arena, (m) => this.send(m));
     this.marks = new Marks(this.labels);
-    ctx.root.append(this.screen, this.labels, this.hud.el, this.moments.el, this.hidingBlock, this.hidingShop, this.conn, this.pauseRoot);
+    this.around = new AroundMarks(ctx.root);
+    this.turnPhone = new TurnPhone(() => ctx.touchControls?.goFullscreen());
+    ctx.root.append(this.screen, this.labels, this.hud.el, this.moments.el, this.turnPhone.full, this.turnPhone.strip, this.hidingBlock, this.hidingShop, this.conn, this.pauseRoot);
     this.socket = new RoomSocket(code, join, (m) => this.onMessage(m), (s) => this.onConn(s));
     this.obs = ctx.stage.scene.onBeforeRenderObservable.add(() => this.frame());
     window.addEventListener("keydown", this.onKey);
@@ -359,7 +373,7 @@ export class GameSession {
     this.ctx.hush();
     this.ctx.input.reset();
     this.ctx.touchControls?.setRole("none", false);
-    for (const el of [this.screen, this.labels, this.hud.el, this.moments.el, this.hidingBlock, this.hidingShop, this.conn, this.pauseRoot]) el.remove();
+    for (const el of [this.screen, this.labels, this.hud.el, this.moments.el, this.turnPhone.full, this.turnPhone.strip, this.hidingBlock, this.hidingShop, this.conn, this.pauseRoot]) el.remove();
   }
 
   /** Browser Back inside a room: in a round, the pause sheet with the leave confirmation. */
@@ -494,7 +508,8 @@ export class GameSession {
         this.ctx.world.pranks.set([]);
         this.applyRoom(m.room);
         // The server does not know what this connection has, also after a short drop.
-        if (this.map.loaded) this.send({ t: "ready", map: this.map.id });
+        this.toldReady = null;
+        this.tellReady();
         this.readingTold = false;
         this.tellReading();
         if (start && !this.poseKnown) {
@@ -786,8 +801,37 @@ export class GameSession {
     this.map = map;
     void this.ctx.loadMap(id, light).then((known) => {
       map.loaded = known;
-      if (known && this.map === map) this.send({ t: "ready", map: id });
+      if (known && this.map === map) this.tellReady();
     });
+  }
+
+  /** Nobody else plays with me but bots: a round may wait for my phone. */
+  private alone(room: RoomView): boolean {
+    return room.players.filter((p) => !p.bot && p.connected).length <= 1;
+  }
+
+  /**
+   * Tells the server that I have the map of the next round, which starts one that waits. Alone with bots I am ready only once
+   * the phone is turned: the time to hide does not run behind the message. With friends nobody waits for it.
+   */
+  private tellReady(): void {
+    const { room, map } = this;
+    const waits = !!room && this.alone(room) && upright(this.ctx.touch);
+    // A map that does not come does not hold up a person alone longer than it does friends.
+    const late = !!room?.starting && this.alone(room) && performance.now() - this.startingAt > ROUND.loadWaitMs;
+    const ready = waits ? "" : map.loaded || late ? map.id : null;
+    if (ready === null || ready === this.toldReady || (ready === "" && (this.toldReady === null || this.inRound()))) return;
+    this.toldReady = ready;
+    this.send({ t: "ready", map: ready });
+  }
+
+  /** The message to turn the phone, and what waits for that. */
+  private askToTurn(room: RoomView | null): void {
+    if (!room?.starting) this.startingAt = performance.now();
+    if (room && this.me) this.tellReady();
+    if (!room || !upright(this.ctx.touch)) this.turnPhone.update({ at: "off" });
+    else if (this.inRound()) this.turnPhone.update({ at: "round", time: clock(room.deadline ? this.clock.secondsTo(room.deadline) : 0) });
+    else this.turnPhone.update(room.starting ? { at: "starting", waits: this.alone(room) } : { at: "line" });
   }
 
   /** Draws the map of the round that begins; false if this page does not have it and must be reloaded. */
@@ -1279,6 +1323,7 @@ export class GameSession {
     const dt = Math.min(0.1, stage.engine.getDeltaTime() / 1000);
     const paused = !this.pauseRoot.hidden;
     const room = this.room;
+    this.askToTurn(room);
     // Gameplay input (keyboard and touch alike) waits while the view is not playable: paused, the
     // cat's blackout, or a phone held upright behind the rotate hint. Entering that state lets go of
     // everything; Pause itself stays reachable.
@@ -1292,7 +1337,7 @@ export class GameSession {
       else if (this.moment) this.hideHud();
       return;
     }
-    const portraitNow = this.ctx.touch && innerHeight > innerWidth;
+    const portraitNow = upright(this.ctx.touch);
     const blocked = paused || portraitNow || (this.myRole() === "seeker" && room?.phase === "hiding");
     if (blocked && !this.wasBlocked) this.ctx.input.reset();
     this.wasBlocked = blocked;
@@ -1302,7 +1347,7 @@ export class GameSession {
     const map = this.arena;
     // Touch: pause stays reachable in every round state; the gameplay controls only while the view
     // is playable (not the cat's blackout, not a phone held upright behind the rotate hint).
-    const portrait = this.ctx.touch && innerHeight > innerWidth;
+    const portrait = portraitNow;
     const blackout = this.myRole() === "seeker" && room?.phase === "hiding";
     if (this.ctx.touchControls) this.ctx.touchControls.noEcho = !!this.myView()?.turned || !!this.without().echo;
     this.ctx.touchControls?.setRole(this.myRole(), this.ctx.touch && !!room && this.inRound() && !paused, !blackout && !portrait);
@@ -1335,8 +1380,10 @@ export class GameSession {
         local.frozen = still;
       }
       if (this.firstCat() && room.phase === "seeking") {
+        const before = this.items.selected;
         this.items.choose(input.pick, input.cycle);
         const item = this.items.selected;
+        if (item !== before) this.done("swap");
         if (input.item && item && !(item === "netgun" && this.items.loading(now))) {
           if (item === "netgun") {
             this.items.shot(now);
@@ -1562,10 +1609,19 @@ export class GameSession {
     }
     const kinds = first ? this.items.kinds : [];
     const inHand = this.items.selected;
-    this.ctx.touchControls?.setItem(first && inHand ? { icon: ITEM_ICON[inHand], label: `item.${inHand}`, left: this.items.have[inHand]!, more: kinds.length > 1 } : null);
+    const other = inHand && kinds.length > 1 ? kinds[(kinds.indexOf(inHand) + 1) % kinds.length]! : null;
+    if (other && this.first.swap && room.phase === "seeking" && !this.moments.card) {
+      this.swapHintUntil ||= tnow + SWAP_HINT_MS;
+      if (tnow > this.swapHintUntil) this.done("swap");
+    }
+    this.ctx.touchControls?.setItem(first && inHand ? { icon: ITEM_ICON[inHand], label: `item.${inHand}`, left: this.items.have[inHand]!, other: other && ITEM_ICON[other] } : null);
     this.ctx.touchControls?.setItemCooldown(inHand === "netgun" ? this.items.loading(now) : 0);
     const net = role === "hider" ? this.items.netted(now).find((h) => h.id === this.me) : undefined;
     const heldUntil = net?.until ?? (role === "hider" ? this.items.heldUntil(this.me, now) : null);
+    // What is said while a card is up is read after it: they would lie on each other.
+    if (mask?.disguised) this.moments.endCard();
+    const card = this.moments.card;
+    if (card) for (const f of this.feed) f.until = tnow + FEED_MS;
     this.feed = this.feed.filter((f) => f.until > tnow);
     this.hud.update(
       hudView({
@@ -1574,12 +1630,14 @@ export class GameSession {
         secondsLeft,
         now,
         nextSwingAt: this.nextSwingAt,
-        feed: this.feed.map((f) => f.text),
+        feed: card ? [] : this.feed.map((f) => f.text),
+        card,
         touch: this.ctx.touch,
-        portrait: this.ctx.touch && innerHeight > innerWidth,
+        portrait: upright(this.ctx.touch),
         mouseLook: this.ctx.mouseLook(),
         newcomer: this.newcomer && !replay,
         first: this.first,
+        other,
         mask,
         replay,
         cheese: this.hands.view?.delivered ?? null,
@@ -1674,7 +1732,9 @@ export class GameSession {
     this.ctx.world.holes.update(holes, [eye.x, eye.y, eye.z], performance.now(), reducedMotion());
     const { engine, camera } = this.ctx.stage;
     const scale = engine.getHardwareScalingLevel();
-    this.marks.update(this.myRole() === "seeker" ? [...this.trapMarks(shown, this.clock.now()), ...this.echoMarks(this.clock.now()), ...this.cageMarks()] : [...this.cageMarks(), ...this.cheeseMarks(), ...this.holeMarks(holes)], camera, engine.getRenderWidth() * scale, engine.getRenderHeight() * scale, this.ctx.touch, holes.length && this.rig.showsBody ? local!.drawPos() : null);
+    const marks = this.myRole() === "seeker" ? [...this.trapMarks(shown, this.clock.now()), ...this.echoMarks(this.clock.now()), ...this.cageMarks()] : [...this.cageMarks(), ...this.cheeseMarks(), ...this.holeMarks(holes)];
+    const [width, height] = [engine.getRenderWidth() * scale, engine.getRenderHeight() * scale];
+    this.marks.update(marks, camera, width, height, this.ctx.touch, holes.length && this.rig.showsBody ? local!.drawPos() : null, marks.length ? this.around.look(performance.now(), width, height) : undefined);
     return items;
   }
 
@@ -1688,7 +1748,8 @@ export class GameSession {
   /** On top of the light at each hole, or at the edge of the screen. */
   private holeMarks(holes: readonly HoleAhead[]): Mark[] {
     const eye = this.ctx.stage.camera.position;
-    return holes.map(({ id, pos: [x, y, z], way, nearest }) => ({ id, kind: "hole", at: [x, y + holeTop(Math.hypot(x - eye.x, y - eye.y, z - eye.z)), z], distance: way, keep: true, strong: nearest }));
+    const feet = this.local?.body.pos[1] ?? 0;
+    return holes.map(({ id, pos: [x, y, z], way, nearest }) => ({ id, kind: "hole", at: [x, y + holeTop(Math.hypot(x - eye.x, y - eye.y, z - eye.z)), z], distance: way, keep: true, strong: nearest, rise: y - feet }));
   }
 
   /** A mouse knows where the cheese lies, until it has a piece in its paws. */
@@ -1700,7 +1761,7 @@ export class GameSession {
     const far = (p: Vec3) => Math.hypot(p[0] - at[0], p[1] - at[1], p[2] - at[2]);
     // The one my paws reach has the prompt instead. The nearest one shows which way to go also out of view.
     const free = view.pieces.filter((p) => p.by === undefined).sort((a, b) => far(a.pos) - far(b.pos));
-    return free.filter((p) => p.id !== this.hands.near?.id).map((p, i) => ({ id: p.id, kind: "cheese", at: [p.pos[0], p.pos[1] + 0.3, p.pos[2]], distance: far(p.pos), keep: i === 0 }));
+    return free.filter((p) => p.id !== this.hands.near?.id).map((p, i) => ({ id: p.id, kind: "cheese", at: [p.pos[0], p.pos[1] + 0.3, p.pos[2]], distance: far(p.pos), keep: i === 0, rise: p.pos[1] - at[1] }));
   }
 
   /** Where the cage is: to a free mouse while a friend is in it, to the cat while the door creaks. */
@@ -1711,7 +1772,7 @@ export class GameSession {
     if (!site || !at || this.room?.phase !== "seeking") return [];
     if (role === "seeker" ? this.cage.progress(this.clock.now()) === null : role !== "hider" || !this.inside() || this.cage.takes) return [];
     const [x, y, z] = site.pos;
-    return [{ id: "cage", kind: "cage", at: [x, y + CAGE.height + 0.15, z], distance: Math.hypot(x - at[0], y - at[1], z - at[2]), keep: true }];
+    return [{ id: "cage", kind: "cage", at: [x, y + CAGE.height + 0.15, z], distance: Math.hypot(x - at[0], y - at[1], z - at[2]), keep: true, rise: y - at[1] }];
   }
 
   /** The traps and poppers for this frame, and the mice a popper shows me through the walls. */
@@ -1767,7 +1828,7 @@ export class GameSession {
   private echoMarks(now: number): Mark[] {
     const at = this.local?.body.pos;
     if (!at) return [];
-    return this.echo.shown(now).map(({ id, pos, strength }) => ({ id, kind: "echo", at: pos, strength, distance: Math.hypot(pos[0] - at[0], pos[1] - at[1], pos[2] - at[2]), keep: true, edge: true }));
+    return this.echo.shown(now).map(({ id, pos, strength }) => ({ id, kind: "echo", at: pos, strength, distance: Math.hypot(pos[0] - at[0], pos[1] - at[1], pos[2] - at[2]), keep: true, edge: true, rise: pos[1] - at[1] }));
   }
 
   /** Over every mouse in a trap or under a net that the cat may know of. */

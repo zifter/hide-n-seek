@@ -47,6 +47,14 @@ export const JOY_RADIUS = 52;
 /** Look speed at sensitivity 1, radians per px of finger travel. */
 export const LOOK_RAD_PER_PX = 0.006;
 
+/** What the item button uses, how many are left, and the icon of the one a swipe has next. */
+export interface ItemButton {
+  icon: IconName;
+  label: MessageKey;
+  left: number;
+  other: IconName | null;
+}
+
 interface Finger {
   /** `wait`: put down before the controls work. */
   kind: "joy" | "look" | "button" | "wait";
@@ -86,7 +94,7 @@ export class TouchInput implements InputSource {
   private echo = false;
   private cycle = 0;
   /** What the item button uses, and how many are left; null without items. */
-  private inHand: { icon: IconName; label: MessageKey; left: number; more: boolean } | null = null;
+  private inHand: ItemButton | null = null;
   /** What presses of the turn buttons asked for, rad, and when the last one began, ms. */
   private turnBy = 0;
   private turnAt = 0;
@@ -121,6 +129,8 @@ export class TouchInput implements InputSource {
     for (const b of BUTTONS) {
       const btn = h("button", { type: "button", class: `tbtn tbtn-${b.act}`, "data-act": b.act, "aria-label": t(b.label) }) as HTMLButtonElement;
       btn.append(icon(b.icon), h("span", { class: "tlabel", text: t(b.label) }));
+      // Another item: its icon, and an arrow to each side that says "slide".
+      if (b.act === "item") btn.append(icon(b.icon, "i titem-other"), icon("up", "i titem-way left"), icon("up", "i titem-way right"));
       this.buttons.set(b.act, btn);
       this.el.append(btn);
     }
@@ -194,7 +204,8 @@ export class TouchInput implements InputSource {
       const label = t(b.act === "transform" && this.disguised ? "touch.back" : b.act === "cheese" && this.carrying ? "touch.drop" : b.act === "cheese" && this.lamp ? (this.lamp === "cage" ? "touch.cage" : this.lamp === "fuse" ? "touch.fuse" : "touch.lightOff") : b.label);
       if (b.act === "item") {
         const name = this.inHand ? t(this.inHand.label) : label;
-        btn.setAttribute("aria-label", this.inHand ? t("item.hud", { item: name, n: this.inHand.left }) : name);
+        const has = this.inHand ? t("item.hud", { item: name, n: this.inHand.left }) : name;
+        btn.setAttribute("aria-label", this.inHand?.other ? `${has}. ${t("touch.swipeItem")}` : has);
         btn.querySelector(".tlabel")!.textContent = name;
         btn.dataset.left = this.inHand && this.inHand.left > 1 ? `×${this.inHand.left}` : "";
         continue;
@@ -221,7 +232,7 @@ export class TouchInput implements InputSource {
   }
 
   /** On a phone, the first touch of a round asks for fullscreen and landscape (spec player-controls). */
-  private goFullscreen(): void {
+  goFullscreen(): void {
     if (this.triedFullscreen) return;
     const el = document.documentElement as HTMLElement & { requestFullscreen?: () => Promise<void> };
     const lock = () => (screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> } | undefined)?.lock?.("landscape");
@@ -312,14 +323,15 @@ export class TouchInput implements InputSource {
     b.hidden = !may || !this.playable || this.role !== "caged";
   }
 
-  /** The item button: what it uses now, or null to hide it. `more`: a swipe has another one to choose. */
-  setItem(inHand: { icon: IconName; label: MessageKey; left: number; more: boolean } | null): void {
+  /** The item button: what it uses now, or null to hide it. */
+  setItem(inHand: ItemButton | null): void {
     if (JSON.stringify(inHand) === JSON.stringify(this.inHand)) return;
     this.inHand = inHand;
     const b = this.buttons.get("item")!;
     b.hidden = !inHand || !this.playable || this.role !== "seeker";
-    b.classList.toggle("more", !!inHand?.more);
+    b.classList.toggle("more", !!inHand?.other);
     if (inHand) b.querySelector("use")!.setAttribute("href", `#i-${inHand.icon}`);
+    if (inHand?.other) b.querySelector(".titem-other use")!.setAttribute("href", `#i-${inHand.other}`);
     this.relabel();
   }
 

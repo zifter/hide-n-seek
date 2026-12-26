@@ -26,13 +26,16 @@
 .map-mark.strong { padding: 5px 10px 5px 7px; background: var(--cheese); border-color: var(--ink-900); color: var(--ink-900); font-size: var(--fs-15); }
 .map-mark.strong svg.i { width: 20px; height: 20px; color: inherit; }
 .map-mark[data-mark="cage"] { border: 1px solid rgba(242, 181, 58, 0.75); }
-.map-mark[hidden] { display: none; }
+.map-mark[hidden], .map-mark .mark-sign[hidden] { display: none; }
+/* The place is a floor, or a table, higher or lower. */
+.map-mark svg.mark-sign, .map-mark.strong svg.mark-sign { width: 14px; height: 14px; stroke-width: 4; color: inherit; }
 .pip-mouse { display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: var(--paper); box-shadow: 0 0 0 1.5px rgba(23, 19, 15, 0.5); }
 /* In the cage: behind bars. */
 .pip-mouse.caged { background: repeating-linear-gradient(90deg, var(--cheese) 0 2px, rgba(23, 19, 15, 0.55) 2px 4px); box-shadow: 0 0 0 1.5px var(--cheese); }
 .pip-mouse.cat { background: var(--ginger); box-shadow: 0 0 0 1.5px rgba(23, 19, 15, 0.5); }
 .pip-mouse.out { background: rgba(23, 19, 15, 0.25); box-shadow: inset 0 0 0 2px var(--paper-2); }
-.hud-feed { white-space: pre-line; font: 500 var(--fs-15) / 1.6 var(--font); margin-top: var(--s2); }
+/* Under the pips and beside the middle column, where the timer, its line and the lines of a moment are (400 px at most). */
+.hud-feed { position: absolute; top: 84px; left: 0; display: flex; flex-direction: column; justify-content: flex-end; width: max-content; max-width: min(420px, calc(50vw - 208px - max(var(--edge), var(--safe-l)))); white-space: pre-line; font: 500 var(--fs-15) / 1.4 var(--font); }
 
 /* Top centre: timer and phase */
 .hud-tc { position: absolute; top: max(14px, var(--safe-t)); left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 2px; white-space: nowrap; }
@@ -53,6 +56,8 @@
 .hud-hint { display: inline-flex; align-items: center; gap: var(--s2); min-height: 40px; padding: 8px var(--s4) 8px var(--s2); background: var(--plate); border: 1px solid var(--line); border-radius: var(--r); font: 500 var(--fs-15) / 1.4 var(--font); text-shadow: none; max-width: min(880px, 80vw); }
 .hud-hint .key { color: var(--paper); }
 .hud-hint > span { min-width: 0; }
+/* In a low window the lines above the tiles are as high as the middle, where my mouse is: they stay left of it. */
+@media (max-height: 640px) { .hud-hints { max-width: calc(50vw - 56px - max(var(--edge), var(--safe-l))); } }
 .hud-prompt[data-tone="accent"] { border-color: rgba(242, 181, 58, 0.75); color: var(--paper); }
 .hud-prompt[data-tone="accent"] .key { color: var(--ink-900); background: var(--cheese); border-color: var(--cheese); }
 .hud-prompt[data-tone="off"] { color: var(--paper-2); }
@@ -95,8 +100,19 @@
 .backstage-tip svg.i { flex: none; width: 24px; height: 24px; color: var(--cheese); }
 .hud-spectator { position: absolute; left: 50%; bottom: max(var(--s5), var(--safe-b)); transform: translateX(-50%); padding: var(--s3) var(--s5); font-size: var(--fs-15); text-shadow: none; max-width: 90vw; }
 .hud-center { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); padding: var(--s3) var(--s5); font: 500 var(--fs-17) / 1.2 var(--font); text-shadow: none; }
-.hud-rotate { position: absolute; inset: 0; z-index: 3; background: var(--ink-900); display: flex; flex-direction: column; gap: var(--s4); align-items: center; justify-content: center; font: 500 var(--fs-17) / 1.3 var(--font); text-align: center; padding: var(--s5); text-shadow: none; }
-.hud-rotate svg.i { width: 72px; height: 72px; color: var(--cheese); }
+/* Turn the phone: over the round and its moments, under the touch layer, whose pause button stays; over the lobby while a round starts. */
+.turn-phone { position: absolute; inset: 0; z-index: 14; pointer-events: auto; background: var(--ink-900); display: flex; flex-direction: column; gap: var(--s3); align-items: center; justify-content: center; font: 500 var(--fs-17) / 1.3 var(--font); text-align: center; padding: var(--s5); }
+.turn-phone.starting { z-index: 25; }
+.turn-phone[hidden], .turn-strip[hidden] { display: none; }
+.turn-phone svg.i { width: 72px; height: 72px; color: var(--cheese); }
+.turn-title { font: 600 var(--fs-22) / 1.2 var(--font); }
+.turn-note { color: var(--paper-2); }
+.turn-phone button { margin-top: var(--s5); }
+.room:has(.turn-phone:not([hidden])) .touch { pointer-events: none; }
+.room:has(.turn-phone:not([hidden])) .tbtn-pause { pointer-events: auto; }
+.turn-strip { position: absolute; left: 0; right: 0; bottom: 0; z-index: 24; display: flex; align-items: center; justify-content: center; gap: var(--s2); padding: var(--s2) var(--s4) max(var(--s2), var(--safe-b)); background: var(--ink-900); border-top: 1px solid var(--line); font: 500 var(--fs-13) / 1.3 var(--font); }
+.turn-strip svg.i { flex: none; width: 24px; height: 24px; color: var(--cheese); }
+.room:has(.turn-strip:not([hidden])) .panel-layer { bottom: calc(41px + max(0px, var(--safe-b) - var(--s2))); padding-bottom: var(--s4); }
 .hud-fps, .hud-stats { position: absolute; left: max(var(--edge), var(--safe-l)); font: 11px / 1.3 ui-monospace, Menlo, monospace; background: var(--plate); color: var(--paper-2); padding: 2px 6px; border-radius: var(--r-sm); text-shadow: none; }
 .hud-fps { bottom: 210px; }
 .hud-stats { bottom: 186px; }
@@ -138,10 +154,16 @@
 .tbtn-echo { right: max(108px, calc(var(--safe-r) + 104px)); bottom: max(104px, calc(var(--safe-b) + 102px)); }
 /* An item and a light cord at once: the cord's button moves above the item. */
 .touch[data-role="seeker"]:has(.tbtn-item:not([hidden])) .tbtn-lamp { bottom: max(180px, calc(var(--safe-b) + 178px)); }
-/* Another item can be chosen with a swipe. */
 /* How many are left; beside the name it would not fit. */
 .tbtn-item::before { content: attr(data-left); position: absolute; top: 5px; right: 6px; font: 600 11px / 1 var(--font); color: var(--cheese); }
-.tbtn-item.more::after { content: ""; position: absolute; top: 5px; width: 16px; height: 4px; background: radial-gradient(circle, var(--paper-2) 1.8px, transparent 2px) 0 0 / 8px 4px; }
+/* Another item is there: its icon in the corner, and an arrow to each side for the finger to follow. */
+.tbtn-item svg:is(.titem-other, .titem-way) { position: absolute; display: none; }
+.tbtn-item.more svg:is(.titem-other, .titem-way) { display: block; }
+.tbtn-item.more > svg:first-child { width: 24px; height: 24px; margin-top: 10px; }
+.tbtn-item svg.titem-other { top: 4px; left: 5px; width: 17px; height: 17px; color: var(--paper-2); }
+.tbtn-item svg.titem-way { top: 50%; width: 16px; height: 16px; margin-top: -9px; stroke-width: 3.5; color: var(--cheese); }
+.tbtn-item svg.titem-way.left { left: 1px; transform: rotate(-90deg); }
+.tbtn-item svg.titem-way.right { right: 1px; transform: rotate(90deg); }
 .touch[data-role="ghost"] .tbtn-up { right: max(24px, calc(var(--safe-r) + 20px)); bottom: max(104px, calc(var(--safe-b) + 102px)); }
 .touch[data-role="ghost"] .tbtn-down { right: max(108px, calc(var(--safe-r) + 104px)); bottom: max(var(--s4), calc(var(--safe-b) + 10px)); }
 .tbtn[hidden] { display: none; }
@@ -149,7 +171,7 @@
 .room:has(.touch:not([hidden])) .hud-tr { right: max(76px, calc(var(--safe-r) + 64px)); top: max(var(--s4), calc(var(--safe-t) + 12px)); }
 /* Touch: the prompt lives in the band between the stick and the action cluster (both 12 px clear),
    centred there, and wraps to two lines rather than reaching a control. */
-.room:has(.touch:not([hidden])) .hud-hints { align-items: center; left: calc(max(36px, calc(var(--safe-l) + 24px)) + 132px); right: calc(max(108px, calc(var(--safe-r) + 104px)) + 76px); bottom: max(var(--s4), calc(var(--safe-b) + 14px)); }
+.room:has(.touch:not([hidden])) .hud-hints { align-items: center; max-width: none; left: calc(max(36px, calc(var(--safe-l) + 24px)) + 132px); right: calc(max(108px, calc(var(--safe-r) + 104px)) + 76px); bottom: max(var(--s4), calc(var(--safe-b) + 14px)); }
 .room:has(.touch:not([hidden])) .hud-hint { max-width: 100%; min-height: 36px; padding: 6px var(--s3); font-size: var(--fs-13); line-height: 1.3; }
 .room:has(.touch:not([hidden])) .hud-hint > span { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 @media (max-height: 500px) {
@@ -157,7 +179,8 @@
   .stat .lbl { display: none; }
   .stat svg.pip-cheese { width: 22px; height: 22px; }
   .pip-mouse { width: 10px; height: 10px; }
-  .hud-feed { font-size: var(--fs-13); margin-top: 0; }
+  /* Three short lines above the resting stick; the newest stay. */
+  .hud-feed { top: 58px; max-height: max(60px, calc(100vh - 238px)); overflow: hidden; font-size: var(--fs-13); max-width: calc(50vw - 208px - max(var(--s4), calc(var(--safe-l) + 8px))); }
   .hud-tc { top: max(6px, var(--safe-t)); }
   .hud-timer { font-size: 30px; }
   .hud-phase { font-size: 11px; }
@@ -180,9 +203,9 @@
 .reveal-keys > span { display: inline-flex; align-items: center; gap: 6px; }
 .reveal-keys svg.i { width: 18px; height: 18px; vertical-align: 0; }
 .moment.banner { align-items: flex-start; }
-.banner-text { margin-top: max(112px, calc(var(--safe-t) + 100px)); padding: var(--s3) var(--s5); font: 600 var(--fs-22) / 1.2 var(--font); }
+.banner-text { max-width: min(400px, calc(100vw - 32px)); text-align: center; margin-top: max(112px, calc(var(--safe-t) + 100px)); padding: var(--s3) var(--s5); font: 600 var(--fs-22) / 1.2 var(--font); }
 .moment-catch { position: absolute; inset: 0; pointer-events: none; }
-.catch-line { position: absolute; left: 50%; top: max(112px, calc(var(--safe-t) + 100px)); transform: translateX(-50%); display: flex; align-items: center; gap: 14px; padding: 14px 22px 14px 18px; white-space: nowrap; }
+.catch-line { position: absolute; left: 50%; top: max(112px, calc(var(--safe-t) + 100px)); transform: translateX(-50%); display: flex; align-items: center; gap: 14px; width: max-content; max-width: min(400px, calc(100vw - 32px)); padding: 14px 22px 14px 18px; }
 /* The notice of the finale and a catch at the same moment: the second stands below the first. */
 .moment.banner.below, .moment-catch.below { top: 84px; }
 .catch-line svg.i { width: 30px; height: 30px; color: var(--ginger); }
@@ -214,15 +237,19 @@
 }
 /* The reveal sits under the timer, clear of the character and of the cat's countdown. */
 .moment.reveal { align-items: flex-start; padding-top: max(104px, calc(var(--safe-t) + 92px)); }
+/* A mouse stands in the middle of its screen: its card is a column beside it, with the lines and the stick out of its way. */
+.moment.reveal.hider { justify-content: flex-start; padding-left: max(var(--s4), calc(var(--safe-l) + 8px)); }
+.moment.reveal.hider .reveal-card { width: min(420px, calc(50vw - 64px - max(var(--s4), calc(var(--safe-l) + 8px)))); }
+.room:has(.moment.reveal.hider) .joy-base:not(.active) { visibility: hidden; }
 /* While the cat waits in the dark there is no timer at the top: its card starts there. */
 .moment.reveal.seeker { padding-top: max(48px, calc(var(--safe-t) + 36px)); }
-@media (max-height: 500px) { .moment.reveal { padding-top: max(64px, calc(var(--safe-t) + 56px)); } .moment.reveal.seeker { padding-top: max(var(--s2), var(--safe-t)); } .room:has(.moment.reveal.seeker) .backstage-title { visibility: hidden; } .reveal-card { padding: var(--s4); } .reveal-text p { font-size: var(--fs-13); } }
+@media (max-height: 500px) { .moment.reveal { padding-top: max(64px, calc(var(--safe-t) + 56px)); } .moment.reveal.seeker { padding-top: max(var(--s2), var(--safe-t)); } .room:has(.moment.reveal.seeker) .backstage-title { visibility: hidden; } .reveal-card { padding: var(--s4); } .reveal-text p { font-size: var(--fs-13); } .moment.reveal.hider .reveal-card { position: relative; gap: 0; padding: var(--s3) var(--s4); } .moment.reveal.hider svg.big { position: absolute; width: 26px; height: 26px; } .moment.reveal.hider .reveal-title { font-size: var(--fs-22); padding-left: 36px; } .moment.reveal.hider .reveal-keys { gap: 5px var(--s3); } }
 /* With the cat's shop open during hiding, the countdown is centred in the space left of it. */
 :has(> .hiding-shop:not([hidden])) > .hud .hud-backstage { padding-right: calc(min(400px, 46vw) + max(var(--s3), var(--safe-r)) + var(--s3)); }
 @media (min-width: 900px) { :has(> .hiding-shop:not([hidden])) > .hud .hud-backstage { padding-right: calc(420px + max(40px, var(--safe-r)) + var(--s5)); } }
 @media (max-height: 500px) { .backstage-secs { font-size: 72px; } .backstage-title { font-size: var(--fs-22); } .hud-backstage { gap: var(--s2); } }
 @media (max-height: 500px) { :has(> .hiding-shop:not([hidden])) > .hud .backstage-secs { font-size: 48px; } :has(> .hiding-shop:not([hidden])) > .hud .backstage-tip { font-size: var(--fs-13); } }
-.room:has(.hud-rotate:not([hidden])) .hiding-shop { display: none; }
+.room:has(.turn-phone:not([hidden])) .hiding-shop { display: none; }
 /* What the role is stands over the countdown, beside the shop. */
 :has(> .hiding-shop:not([hidden])) > .moments .moment.reveal { padding-right: calc(min(400px, 46vw) + max(var(--s3), var(--safe-r)) + var(--s3)); }
 @media (min-width: 900px) { :has(> .hiding-shop:not([hidden])) > .moments .moment.reveal { padding-right: calc(420px + max(40px, var(--safe-r)) + var(--s5)); } }
@@ -235,6 +262,23 @@
 .hud-backstage { padding-left: max(var(--s4), calc(var(--safe-l) + var(--s3))); }
 .backstage-hint { max-width: 100%; }
 
+/* A device that is played upright: there is no room beside the middle, so the lines go over and under it. */
+@media (orientation: portrait) and (max-width: 640px) {
+  .stat .lbl { display: none; }
+  .hud-tl { left: max(var(--s4), var(--safe-l)); }
+  .hud-tl .pips { flex-wrap: wrap; max-width: 140px; }
+  .hud-timer { font-size: 30px; }
+  .hud-tc { left: var(--s4); right: var(--s4); transform: none; }
+  .hud-phase[data-guide="true"] { margin-top: 28px; white-space: normal; text-align: center; font-size: var(--fs-13); }
+  .hud-feed { top: 150px; max-width: calc(100vw - 32px); font-size: var(--fs-13); }
+  .room:has(.touch:not([hidden])) .hud-hints { left: var(--s4); right: var(--s4); bottom: max(188px, calc(var(--safe-b) + 186px)); }
+  .moment.reveal.hider .reveal-card { position: relative; width: calc(100% - 16px); padding: var(--s3) var(--s4); }
+  .moment.reveal.hider svg.big { position: absolute; width: 26px; height: 26px; }
+  .moment.reveal.hider .reveal-title { font-size: var(--fs-22); padding-left: 36px; }
+  .moment.reveal.hider .reveal-text p { font-size: var(--fs-13); }
+  .moment.reveal.hider .reveal-keys { gap: 5px var(--s3); }
+}
+
 /* Development stats overlay (rebuild-on-babylon 3.5). */
 .dev-stats { position: fixed; z-index: 50; left: max(var(--s2), var(--safe-l)); bottom: max(var(--s2), var(--safe-b)); display: flex; align-items: center; gap: var(--s2); padding: 2px var(--s2); border-radius: var(--r-sm); background: var(--plate); color: var(--paper); font: 500 var(--fs-13) / 1.2 var(--font); pointer-events: auto; }
 .dev-stats button { min-height: 32px; font-size: var(--fs-13); }
@@ -244,4 +288,4 @@
 .name-labels { position: absolute; inset: 0; pointer-events: none; z-index: 9; overflow: hidden; }
 .name-label { position: absolute; left: 0; top: 0; padding: 2px 8px; border-radius: var(--r-sm); background: var(--plate); color: var(--paper); font: 600 var(--fs-13) / 1.3 var(--font); white-space: nowrap; will-change: transform; }
 /* The safe-area insets, read by the floating joystick to stay clear of the edges. */
-.touch { padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
+.touch { padding: var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l); }

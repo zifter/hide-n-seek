@@ -21,6 +21,7 @@ import { joinForm } from "./ui/screens/join";
 import { settingsSheet } from "./ui/screens/settings";
 import { titleScreen } from "./ui/screens/title";
 import { soloOf, soloPanel } from "./ui/solo";
+import { upright } from "./ui/turn-phone";
 
 export interface AppDeps {
   /** The engine and the room, loading behind the menus; rejects if the code cannot be loaded (asking again retries). */
@@ -280,7 +281,7 @@ export class App {
             if ("error" in res) return apiError(res.error);
             if (left) return null;
             const color = Number(stored(COLOR_KEY));
-            this.enter(game, res.code, { name: stored(NAME_KEY) || t("solo.defaultName"), color: Number.isInteger(color) && color >= 0 && color < PALETTE.length ? color : 0, ticket: res.hostTicket, ready: game.world.map.id });
+            this.enter(game, res.code, { name: stored(NAME_KEY) || t("solo.defaultName"), color: Number.isInteger(color) && color >= 0 && color < PALETTE.length ? color : 0, ticket: res.hostTicket, ...(upright(this.touchMode) ? {} : { ready: game.world.map.id }) });
             return null;
           },
           back: () => this.d.router.back() || this.title(),

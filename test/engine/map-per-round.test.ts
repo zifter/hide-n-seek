@@ -65,6 +65,27 @@ describe("a start while somebody is still loading", () => {
     expect(view(e)).toMatchObject({ phase: "hiding", map: "a", starting: false });
   });
 
+  it("waits longer for one person alone with bots, and no longer than for friends once somebody joins", () => {
+    const alone = () => {
+      const e = room();
+      const host = join(e, "c1", "Ann", 0, T0, { ticket: "ticket" })!;
+      e.message(host, { t: "settings", bots: 1 }, T0);
+      e.message(host, { t: "start" }, T0);
+      return { e, host };
+    };
+    const { e, host } = alone();
+    e.advance(T0 + ROUND.loadWaitAloneMs - 1);
+    expect(view(e)).toMatchObject({ phase: "lobby", starting: true });
+    // A phone that is turned upright again takes its word back.
+    e.message(host, { t: "ready", map: "" }, T0 + ROUND.loadWaitAloneMs - 1);
+    expect(view(e).starting).toBe(true);
+    e.advance(T0 + ROUND.loadWaitAloneMs);
+    expect(view(e).phase).toBe("hiding");
+    const { e: f } = alone();
+    join(f, "c2", "Bob", 1, T0 + 20_000);
+    expect(f.nextDeadline()).toBe(T0 + 20_000 + ROUND.loadWaitMs);
+  });
+
   it("goes ahead after the limit", () => {
     const { e, host } = pair();
     e.message(host, { t: "start" }, T0);
