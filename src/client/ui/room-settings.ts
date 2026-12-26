@@ -98,8 +98,8 @@ export function resetButton(changed: boolean, reset: () => void, disabled = fals
   return h("button", { type: "button", class: "quiet reset", disabled: disabled || !changed, "data-focus": "rules-reset", onclick: reset, text: t("room.reset") });
 }
 
-/** Everything the room plays by. Without `fold` the rules are all open. `bots`: how many the host has asked for just now. */
-export function roomSettings(room: RoomView, selfId: string, botsAvailable: boolean, send: (msg: ClientMsg) => void, fold: Fold | null = null, bots: number | null = null): HTMLElement {
+/** Everything the room plays by. Without `fold` the rules are all open. `bots`: how many the host has asked for at this moment. */
+export function roomSettings(room: RoomView, selfId: string, botsAvailable: boolean, send: (msg: ClientMsg) => void, fold: Fold | null = null, bots?: () => number): HTMLElement {
   const isHost = room.players.find((p) => p.id === selfId)?.host ?? false;
   const { mode, rules } = room.settings;
   const infection = infectionOn() && mode === "infection" && room.players.filter((p) => p.connected).length >= INFECTION.minPlayers;

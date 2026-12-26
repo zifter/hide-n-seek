@@ -4,7 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BOTS, PALETTE } from "../../src/shared/constants";
 import { CLOSE, type ClientMsg, type ResultLine } from "../../src/shared/protocol";
-import { BOT_COUNT_MS } from "../../src/client/game/bot-count";
+import { BOT_ANSWER_MS, BOT_COUNT_MS } from "../../src/client/game/bot-count";
 import type { LookupResult } from "../../src/client/net/api";
 import { setLang } from "../../src/client/ui/i18n";
 import { codeFromText, friendsScreen } from "../../src/client/ui/screens/friends";
@@ -49,7 +49,15 @@ function hosting(friends = 0) {
     }
   };
   const asked = () => h!.socket.sent.flatMap((m: ClientMsg) => (m.t === "settings" ? [m.bots] : []));
-  return { e: e as RoomEngine, go, asked };
+  /** A press by a hand: the click comes to the button that was under it when it went down, if that is still there. */
+  const press = (focus: string, held = 80) => {
+    const b = find(focus);
+    b.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    go(held);
+    window.dispatchEvent(new Event("pointerup"));
+    if (b.isConnected) b.click();
+  };
+  return { e: e as RoomEngine, me, go, asked, press };
 }
 const shown = () => document.querySelector(".stepper .count")!.textContent;
 
@@ -102,6 +110,114 @@ describe("the number of bots", () => {
     go(200);
     expect([find("bots-plus") === button, document.querySelector(".players")!.textContent!.includes("Late"), shown()]).toEqual([false, true, "1 bot"]);
   });
+});
+
+describe("the number of bots and the start", () => {
+  it("plus and minus back to the number the room has: the start goes ahead at once", () => {
+    const { e, go, press } = hosting(1);
+    press("bots-plus");
+    go(500);
+    expect(e.bots()).toHaveLength(1);
+    press("bots-plus");
+    go(100);
+    press("bots-minus");
+    go(100);
+    press("start");
+    go(200);
+    expect([e.state.phase, e.bots().length]).toEqual(["hiding", 1]);
+  });
+
+  it("presses that follow each other faster than the screen is drawn again all count, and each shows", () => {
+    const { e, go, press } = hosting(1);
+    const seen = Array.from({ length: 5 }, () => (press("bots-plus", 100), go(50), shown()));
+    expect(seen).toEqual(["1 bot", "2 bots", "3 bots", "4 bots", "5 bots"]);
+    press("bots-minus", 100);
+    go(50);
+    press("start");
+    go(BOT_COUNT_MS + 200);
+    expect([e.state.phase, e.bots().length]).toEqual(["hiding", 4]);
+  });
+
+  it("no round without the bot that is shown: refused for the minute, the number goes back and the start with it", () => {
+    const { e, go, press } = hosting(1);
+    for (let i = 0; i < 10; i++) {
+      press(i % 2 ? "bots-minus" : "bots-plus");
+      go(2150);
+    }
+    expect([e.bots().length, e.state.rosterChanges!.length]).toEqual([0, 10]);
+    press("bots-plus");
+    go(200);
+    expect(shown()).toBe("1 bot");
+    press("start");
+    go(BOT_COUNT_MS + 200);
+    expect([e.state.phase, shown(), find("start").disabled]).toEqual(["lobby", "0 bots", false]);
+    expect(document.body.textContent).toContain("The last change of the bots did not go through");
+    press("start");
+    go(200);
+    expect([e.state.phase, e.bots().length]).toEqual(["hiding", 0]);
+  });
+
+  it("a room that does not answer at all does not hold the start for ever", () => {
+    const { e, go, press } = hosting(1);
+    const message = e.message.bind(e);
+    e.message = (id, m, now) => (m.t === "settings" ? undefined : message(id, m, now));
+    press("bots-plus");
+    press("start");
+    go(100);
+    expect(find("start").disabled).toBe(true);
+    go(BOT_ANSWER_MS + 200);
+    expect([e.state.phase, shown(), find("start").disabled]).toEqual(["lobby", "0 bots", false]);
+  });
+
+  it("shows how many the round will have when a friend has left a full room", () => {
+    const { e, go, press } = hosting(1);
+    for (let i = 0; i < 8; i++) press("bots-plus");
+    go(BOT_COUNT_MS + 200);
+    const late = join(e, "late", "Late", 5, Date.now())!;
+    go(100);
+    expect([shown(), e.bots().length]).toEqual(["7 bots", 7]);
+    e.disconnect(e.player(late)!.conn!, Date.now(), true);
+    go(100);
+    const said = shown();
+    press("start");
+    go(200);
+    expect(`${e.bots().length} bots`).toBe(said);
+  });
+
+  it("any mix of presses and pauses: the round gets what was shown at the start, or the number goes back first", () => {
+    let seed = 7;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    let [begun, back] = [0, 0];
+    for (let game = 0; game < 24; game++) {
+      const { e, go, press } = hosting(1);
+      const presses = 3 + Math.floor(rnd() * 14);
+      const slow = rnd() < 0.5;
+      for (let i = 0; i < presses; i++) {
+        const b = rnd() < 0.55 ? "bots-plus" : "bots-minus";
+        if (!find(b).disabled) press(b, 50 * Math.floor(rnd() * 5));
+        go(50 * Math.floor(rnd() * (slow ? 50 : 5)));
+      }
+      const said = shown();
+      press("start", 50);
+      go(100);
+      const told = () => document.body.textContent!.includes("did not go through");
+      for (let ms = 0; ms < 12_000 && e.state.phase === "lobby" && !told(); ms += 50) go(50);
+      if (e.state.phase === "lobby") {
+        expect([find("start").disabled, shown()], `game ${game}`).toEqual([false, e.bots().length === 1 ? "1 bot" : `${e.bots().length} bots`]);
+        // Only the ten changes a minute are a reason.
+        expect(e.state.rosterChanges, `game ${game}`).toHaveLength(10);
+        back++;
+      } else {
+        expect(e.bots().length === 1 ? "1 bot" : `${e.bots().length} bots`, `game ${game}`).toBe(said);
+        begun++;
+      }
+      h!.dispose();
+      h = null;
+      vi.useRealTimers();
+      document.body.replaceChildren();
+    }
+    expect([begun > 20, begun + back]).toEqual([true, 24]);
+  }, 20_000);
 });
 
 describe("the lobby", () => {
@@ -212,7 +328,7 @@ describe("the colour in the join form", () => {
 
   it("friends without a colour of their own are not all offered the same", () => {
     const random = vi.spyOn(Math, "random");
-    const offered = [0, 0.5, 0.99].map((r) => (random.mockReturnValue(r), form([0]).root.querySelectorAll(".swatch.on")[0]!.getAttribute("aria-label")));
+    const offered = [0, 0.5, 0.99].map((r) => (random.mockReturnValue(r), form([]).root.querySelectorAll(".swatch.on")[0]!.getAttribute("aria-label")));
     expect(new Set(offered).size).toBe(3);
     expect(offered[2]).toContain(String(PALETTE.length));
   });

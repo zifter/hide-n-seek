@@ -19,8 +19,10 @@ export interface LobbyHandlers {
   /** The rules of the round in the settings are open. */
   fold: Fold;
   /** The number of bots I have asked for just now, and whether the start waits for them. */
-  bots?: number | null;
+  bots?: () => number;
   waits?: boolean;
+  /** The room did not take that number: it is back to what it was. */
+  botsBack?: boolean;
 }
 
 /** So many players stand one below the other; more take two columns, so that the list never gets longer. */
@@ -90,8 +92,9 @@ export function renderLobby(root: HTMLElement, room: RoomView, selfId: string, b
         h(
           "div",
           { class: "lobby-said" },
-          reason ? h("p", { class: "caption", id: "lobby-reason", text: reason }) : null,
-          isHost && botsAvailable && players < ROOM.recommendedPlayers ? h("p", { class: "caption", text: t("bots.offer") }) : null,
+          handlers.botsBack ? h("p", { class: "caption", role: "status", text: t("bots.notTaken") }) : null,
+          reason && !(handlers.botsBack && canStart) ? h("p", { class: "caption", id: "lobby-reason", text: reason }) : null,
+          isHost && botsAvailable && !handlers.botsBack && players < ROOM.recommendedPlayers ? h("p", { class: "caption", text: t("bots.offer") }) : null,
         ),
         isHost
           ? h("button", { type: "button", class: "primary big", disabled: !canStart || starting, "data-focus": "start", onclick: handlers.start, "aria-describedby": reason ? "lobby-reason" : undefined, text: t(starting ? "lobby.art" : "lobby.start") })

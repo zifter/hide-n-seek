@@ -254,7 +254,9 @@ export class GameSession {
   private catSwungAt = -Infinity;
   private copied = false;
   /** The host's number of bots on its way to the room. */
-  private readonly botCount = new BotCount((m) => (m.t === "settings" ? this.socket.send(m) : this.pass(m)), () => !!this.room && !this.inRound());
+  private readonly botCount = new BotCount((m) => (m.t === "settings" ? this.socket.send(m) : this.pass(m)), () => !!this.room && !this.inRound(), () => ((this.botsBack = true), this.renderScreen()));
+  /** The room did not take the number of bots: said beside the start until the host presses something. */
+  private botsBack = false;
   /** Since when a finger or a mouse button is down on the lobby or the results, and whether they are drawn again after it. */
   private pressedAt = -Infinity;
   private drawLater = false;
@@ -399,6 +401,7 @@ export class GameSession {
   }
 
   private send(m: ClientMsg): void {
+    if (m.t === "settings" || m.t === "start" || m.t === "next") this.botsBack = false;
     // The number of bots goes its own way (bot-count.ts), and a round begins with them.
     if (m.t === "settings" && m.bots !== undefined) {
       this.botCount.ask(m.bots);
@@ -1110,8 +1113,9 @@ export class GameSession {
           },
           share: typeof navigator.share === "function" ? () => void navigator.share({ title: t("app.title"), url: `${location.origin}/${room.code}` }).catch(() => {}) : undefined,
           send: (m) => this.send(m),
-          bots: this.botCount.wanted,
+          bots: () => this.botCount.now,
           waits: this.botCount.waits,
+        botsBack: this.botsBack,
           fold: {
             open: this.rulesOpen,
             toggle: () => {
@@ -1127,8 +1131,9 @@ export class GameSession {
         next: () => this.send({ t: "next" }),
         lobby: () => this.send({ t: "toLobby" }),
         send: (m) => this.send(m),
-        bots: this.botCount.wanted,
+        bots: () => this.botCount.now,
         waits: this.botCount.waits,
+        botsBack: this.botsBack,
         changeSettings: room.settings.solo && this.ctx.changeSolo ? () => this.changeSolo(room) : undefined,
         purse: this.purse,
         shopError: this.shopError,

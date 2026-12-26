@@ -38,8 +38,10 @@ export interface ResultsHandlers {
   lobby(): void;
   send(msg: ClientMsg): void;
   /** The number of bots I have asked for just now, and whether my Next waits for them. */
-  bots?: number | null;
+  bots?: () => number;
   waits?: boolean;
+  /** The room did not take that number: it is back to what it was. */
+  botsBack?: boolean;
   /** Solo rooms: reopen the solo panel; its confirm sends the settings and the next round. */
   changeSettings?(): void;
   /** My coins and my shop; null in a room without them. */
@@ -149,7 +151,7 @@ export function renderResults(root: HTMLElement, room: RoomView, selfId: string,
   const buttons = h(
     "div",
     { class: "results-buttons" },
-    enough ? auto : h("p", { class: "caption auto-next", text: t("lobby.needTwo") }),
+    handlers.botsBack ? h("p", { class: "caption", role: "status", text: t("bots.notTaken") }) : enough ? auto : h("p", { class: "caption auto-next", text: t("lobby.needTwo") }),
     h("span", { class: "grow" }),
     isHost && !solo ? h("button", { type: "button", class: "secondary big", onclick: handlers.lobby, text: t("results.toLobby") }) : null,
     isHost && solo && handlers.changeSettings ? h("button", { type: "button", class: "secondary big", disabled: room.starting, onclick: handlers.changeSettings, text: t("solo.change") }) : null,

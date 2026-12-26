@@ -154,7 +154,7 @@ export class Marks {
     const px = middle ? height / 2 / (middle.z * tan) : 0;
     const carrier = seenMe ? [plate(seenMe, CARRIER.w * px, CARRIER.h * px)] : [];
     // The nearest first: the others make way for it, and where there is no room it is the one that stays.
-    const order = [...marks].sort((a, b) => rank(a) - rank(b) || a.distance - b.distance);
+    const order = [...marks].sort((a, b) => a.distance - b.distance);
     order.forEach((m, i) => {
       let e = this.els.get(m.id);
       if (!e) {
@@ -192,6 +192,3 @@ export class Marks {
     });
   }
 }
-
-/** Who is placed first: the cage and a mouse that is held, then what is nearest; the holes farther on come last. */
-const rank = (m: Mark): number => (m.kind === "cage" || m.kind === "trap" || m.kind === "tangled" ? 0 : m.kind !== "hole" || m.strong ? 1 : 2);

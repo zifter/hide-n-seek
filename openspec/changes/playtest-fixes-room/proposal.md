@@ -13,7 +13,7 @@ that was caught and freed "never caught", and two bots had the same name.
 - **Leaving on purpose counts at once**, in both modes and for every role. A lost connection, a reload and a
   closed tab keep the 30 s.
 - **Bots + and −**: every press counts and shows at once, the buttons stay under the finger, and a start
-  waits for the number. The limits of the server stay as they are.
+  waits for the number shown; if the room does not take it, the number goes back and a line says so. The limits of the server stay as they are.
 - **Links**: punctuation and spaces behind the code are dropped. An unknown address shows the game's title with
   a message, still with status 404.
 - **Room code**: typing or pasting after a wrong code replaces it.

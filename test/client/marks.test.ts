@@ -50,6 +50,14 @@ describe("marks of any kind", () => {
     expect(a!.box.x).toBeCloseTo(400, 0);
   });
 
+  it("the nearest comes first, whatever kind it is", () => {
+    const [near] = finds([3]);
+    const cage: Mark = { ...near!, id: "cage", kind: "cage", distance: 12 };
+    const alone = draw([near!], 1280, 720, false)[0]!;
+    const [echo, far] = draw([near!, cage], 1280, 720, false);
+    expect([echo!.box, echo!.z > far!.z]).toEqual([alone.box, true]);
+  });
+
   it("where there is no room the nearest one stays", () => {
     // Everything but one place is taken.
     const around: Around = { plates: [{ x: 500, y: 150, w: 780, h: 300 }], left: 0, right: 0 };

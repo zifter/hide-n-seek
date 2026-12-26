@@ -43,7 +43,7 @@ function store(key: string, value: string): void {
 export function joinForm(root: HTMLElement, opts: JoinFormOptions): { setError(msg: string, taken?: number[]): void; destroy(): void } {
   let name = stored(NAME_KEY);
   let taken = new Set(opts.lookup.takenColors);
-  const last = Number(stored(COLOR_KEY));
+  const last = Number(stored(COLOR_KEY) || NaN);
   const free = () => PALETTE.map((_, i) => i).filter((i) => !taken.has(i));
   /** Any free one: friends who open the link together should not all be offered the same. */
   const anyFree = () => free()[Math.floor(Math.random() * free().length)] ?? -1;
