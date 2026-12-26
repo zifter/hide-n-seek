@@ -12,6 +12,7 @@ export const en = {
   "start.join": "Join",
   "start.notFound": "No room with that code. Check it",
   "start.badCode": "A code is 4 letters, no O or I",
+  "start.noPage": "There is nothing at this address. Start here",
   "start.creating": "Creating a room…",
 
   "join.title": "Room {code}",
@@ -109,6 +110,7 @@ export const en = {
   "results.caughtAt": "caught at {s}",
   "results.forfeitedAt": "left at {s}",
   "results.survived": "never caught",
+  "results.freed": "caught, then rescued",
   "results.cheeseCount": "cheese ×{n}",
   "results.next": "Next",
   "results.waiting": "Waiting for the others",

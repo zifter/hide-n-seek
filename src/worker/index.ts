@@ -1,6 +1,6 @@
 import { ROOM } from "../shared/constants";
 import { parseChoice, parseSolo } from "../shared/protocol";
-import { DEEP_LINK_PATH, generateRoomCode, normalizeRoomCode } from "../shared/roomCode";
+import { deepLinkLetters, generateRoomCode, normalizeRoomCode } from "../shared/roomCode";
 import type { Env } from "./env";
 import { originAllowed } from "./origin";
 import { randomToken } from "./room";
@@ -17,6 +17,14 @@ const json = (body: unknown, status = 200) =>
 
 /** A 404 may be a file of a build that is still being rolled out: nobody may keep the answer. */
 const notFound = () => new Response("Not found", { status: 404, headers: { "Cache-Control": "no-store" } });
+
+/** The client entry, for an address that is not a file. */
+async function clientEntry(request: Request, env: Env, status?: number): Promise<Response> {
+  const res = await env.ASSETS.fetch(new Request(new URL("/", request.url), request));
+  const headers = new Headers(res.headers);
+  headers.set("Cache-Control", status ? "no-store" : "no-cache");
+  return new Response(res.body, { status: status ?? res.status, headers });
+}
 
 /** Creates a room (spec game-hosting): `{ solo? }`, or `{ mode?, rules? }` for friends, in, `{ code, hostTicket }` out. */
 async function createRoom(request: Request, env: Env): Promise<Response> {
@@ -79,12 +87,11 @@ export default {
       return env.ROOMS.get(env.ROOMS.idFromName(code)).fetch(request);
     }
 
-    if (DEEP_LINK_PATH.test(path) && (request.method === "GET" || request.method === "HEAD")) {
-      // Room deep link: serve the client entry; the client reads the code from the path.
-      const res = await env.ASSETS.fetch(new Request(new URL("/", url), request));
-      const headers = new Headers(res.headers);
-      headers.set("Cache-Control", "no-cache");
-      return new Response(res.body, { status: res.status, headers });
+    if (request.method === "GET" || request.method === "HEAD") {
+      // Room deep link: the client reads the code from the path.
+      if (deepLinkLetters(path)) return clientEntry(request, env);
+      // Somebody who opened an unknown address sees the game, which says so; a file that is missing stays a plain 404.
+      if (request.headers.get("Accept")?.includes("text/html")) return clientEntry(request, env, 404);
     }
     return notFound();
   },

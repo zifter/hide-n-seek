@@ -118,12 +118,12 @@ export class Room extends DurableObject<Env> {
     await this.flush(now);
   }
 
-  override async webSocketClose(ws: WebSocket): Promise<void> {
+  override async webSocketClose(ws: WebSocket, code?: number): Promise<void> {
     const att = ws.deserializeAttachment() as Attachment | null;
     if (!att || !this.engine) return;
     const now = Date.now();
     this.rate.delete(att.conn);
-    this.engine.disconnect(att.conn, now);
+    this.engine.disconnect(att.conn, now, code === CLOSE.left);
     await this.flush(now);
   }
 

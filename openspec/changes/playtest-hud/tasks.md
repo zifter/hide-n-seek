@@ -7,3 +7,5 @@
   1100x650 and four phone sizes in both languages.
 - [x] 5 The cat that was not seen. Looked for a cause in the code and compared two screens with the server's positions for
   five minutes of Infection: not reproduced, nothing changed.
+- [x] 6 Together with `playtest-fixes-room`: a waiting start ends with the last person, the lobby and the results with the
+  line at 390x664 and 760x350. Verify: `map-per-round.test.ts`, `leaving.test.ts`; both screens as host and guest.

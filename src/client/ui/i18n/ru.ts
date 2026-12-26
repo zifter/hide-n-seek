@@ -13,6 +13,7 @@ export const ru: Record<MessageKey, string> = {
   "start.join": "Войти",
   "start.notFound": "Такой комнаты нет. Проверь код",
   "start.badCode": "В коде 4 латинские буквы, без O и I",
+  "start.noPage": "По этому адресу ничего нет. Начни отсюда",
   "start.creating": "Создаём комнату…",
 
   "join.title": "Комната {code}",
@@ -110,6 +111,7 @@ export const ru: Record<MessageKey, string> = {
   "results.caughtAt": "в сачке на {s}",
   "results.forfeitedAt": "вне игры с {s}",
   "results.survived": "не поймали",
+  "results.freed": "поймали, но спасли",
   "results.cheeseCount": "сыр ×{n}",
   "results.next": "Дальше",
   "results.waiting": "Ждём остальных",

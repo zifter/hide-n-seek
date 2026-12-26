@@ -1,6 +1,7 @@
 import { env, runInDurableObject, SELF } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import { PROTOCOL_VERSION, NET, ROUND } from "../../src/shared/constants";
+import { CLOSE } from "../../src/shared/protocol";
 import type { Room } from "../../src/worker/room";
 import { connect, createRoom, joinAs, lookup, ORIGIN } from "./helpers";
 
@@ -61,6 +62,18 @@ describe("rooms over WebSockets (spec game-rooms)", () => {
     const c = await connect(code);
     c.send({ t: "join", v: PROTOCOL_VERSION, name: "Late", color: 10 });
     expect(await c.waitFor((m) => m.t === "error")).toEqual({ t: "error", code: "full" });
+  });
+
+  it("who leaves for good is gone at once, who only loses the connection is not", async () => {
+    const { code, hostTicket } = await createRoom();
+    const host = await joinAs(code, "Host", 1, { ticket: hostTicket });
+    const [gone, lost] = [await joinAs(code, "Gone", 2), await joinAs(code, "Lost", 3)];
+    gone.c.ws.close(CLOSE.left, "left");
+    await host.c.waitFor((m) => m.t === "notice" && m.code === "left" && m.params?.name === "Gone");
+    expect(await lookup(code)).toMatchObject({ playerCount: 2, takenColors: [1, 3] });
+    lost.c.ws.close(1000, "bye");
+    await host.c.waitFor((m) => m.t === "room" && m.room.players.some((p) => p.name === "Lost" && !p.connected));
+    expect(await lookup(code)).toMatchObject({ playerCount: 2, takenColors: [1, 3] });
   });
 
   it("a socket joins once: a second join on it is ignored", async () => {

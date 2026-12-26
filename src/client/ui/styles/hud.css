@@ -113,7 +113,10 @@
 .room:has(.turn-phone:not([hidden])) .tbtn-pause { pointer-events: auto; }
 .turn-strip { position: absolute; left: 0; right: 0; bottom: 0; z-index: 24; display: flex; align-items: center; justify-content: center; gap: var(--s2); padding: var(--s2) var(--s4) max(var(--s2), var(--safe-b)); background: var(--ink-900); border-top: 1px solid var(--line); font: 500 var(--fs-13) / 1.3 var(--font); }
 .turn-strip svg.i { flex: none; width: 24px; height: 24px; color: var(--cheese); }
-.room:has(.turn-strip:not([hidden])) .panel-layer { bottom: calc(41px + max(0px, var(--safe-b) - var(--s2))); padding-bottom: var(--s4); }
+/* What stands at the bottom of the lobby and the results stands on the line; the line has the safe area. */
+.room:has(.turn-strip:not([hidden])) { --strip: calc(41px + max(0px, env(safe-area-inset-bottom, 0px) - var(--s2))); }
+.room:has(.turn-strip:not([hidden])) .panel-layer { --safe-b: 0px; bottom: var(--strip); }
+.room:has(.turn-strip:not([hidden])) .results-buttons { bottom: var(--strip); padding-bottom: var(--s3); }
 .hud-fps, .hud-stats { position: absolute; left: max(var(--edge), var(--safe-l)); font: 11px / 1.3 ui-monospace, Menlo, monospace; background: var(--plate); color: var(--paper-2); padding: 2px 6px; border-radius: var(--r-sm); text-shadow: none; }
 .hud-fps { bottom: 210px; }
 .hud-stats { bottom: 186px; }

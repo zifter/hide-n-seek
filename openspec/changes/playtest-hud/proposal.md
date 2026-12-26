@@ -30,4 +30,7 @@ A cat that one play tester could not see for some seconds: no cause was found.
 
 Client: `marks.ts`, `around.ts` (new), `turn-phone.ts` (new), `moments.ts`, `view.ts`, `hud.css`, `touch.ts`, a few
 places of `session.ts`. Server: how long a start waits for one person alone. No message changes: an empty map id in
-`ready` takes the word back, which the server already understands. The protocol version stays.
+`ready` takes the word back, which the server already understands. This change leaves the protocol version as it is.
+
+It stands on `playtest-fixes-room`, where leaving a room counts at once: a start that waited for a person who is gone for
+good ends with them, and the buttons of the results stand on the line that asks to turn the phone.

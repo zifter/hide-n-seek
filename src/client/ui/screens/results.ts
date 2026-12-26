@@ -37,6 +37,9 @@ export interface ResultsHandlers {
   next(): void;
   lobby(): void;
   send(msg: ClientMsg): void;
+  /** The number of bots I have asked for just now, and whether my Next waits for them. */
+  bots?: number | null;
+  waits?: boolean;
   /** Solo rooms: reopen the solo panel; its confirm sends the settings and the next round. */
   changeSettings?(): void;
   /** My coins and my shop; null in a room without them. */
@@ -69,6 +72,7 @@ function fateText(e: ResultLine, r?: Results): string {
   if (e.turned) return t("results.turnedAt", { n: e.turned.n, s: clock(e.caughtAt ?? 0), name: lineName(r?.lines.find((l) => l.id === e.turned!.by)) });
   if (e.forfeited) return t("results.forfeitedAt", { s: clock(e.caughtAt ?? 0) });
   if (e.caughtAt !== null) return t("results.caughtAt", { s: clock(e.caughtAt) });
+  if (e.freed) return t("results.freed");
   return t("results.survived");
 }
 
@@ -93,13 +97,13 @@ export function renderResults(root: HTMLElement, room: RoomView, selfId: string,
   for (const e of lines) {
     // Who it was comes from the result line itself: players who left are no longer in the roster.
     const p = room.players.find((x) => x.id === e.id);
-    const statusIcon: IconName = e.role === "seeker" ? "cat" : e.forfeited ? "leave" : e.caughtAt !== null ? "net" : "hole";
+    const statusIcon: IconName = e.role === "seeker" ? "cat" : e.forfeited ? "leave" : e.caughtAt !== null ? "net" : e.freed ? "cage" : "hole";
     board.append(
       h(
         "li",
         { class: e.id === selfId ? "me" : "" },
         h("span", { class: "dot", style: `background:${colorHex(PALETTE[e.color] ?? 0xffffff)}` }),
-        h("span", { class: "pname", text: lineName(e) }, e.botName ? icon("bot", "i bot-mark", t("bot.badge")) : null, p && top > 0 && p.score === top ? h("span", { class: "mark", text: t("lobby.leader") }) : null, e.won ? h("span", { class: "mark won", text: t("results.won") }) : null),
+        h("span", { class: "pname" }, h("span", { class: "pname-text", text: lineName(e), title: lineName(e) }), e.botName ? icon("bot", "i bot-mark", t("bot.badge")) : null, p && top > 0 && p.score === top ? h("span", { class: "mark", text: t("lobby.leader") }) : null, e.won ? h("span", { class: "mark won", text: t("results.won") }) : null),
         h("span", { class: "status" }, icon(statusIcon), h("span", { text: statusText(e, r) })),
         h("span", { class: "pts", text: `+${e.round}` }),
         h("span", { class: "total", text: String(p?.score ?? e.total) }),
@@ -119,7 +123,7 @@ export function renderResults(root: HTMLElement, room: RoomView, selfId: string,
   const people = room.players.filter((p) => !p.bot && p.connected);
   // Alone with bots the solo sheet has them all; a friend who joins makes it a room like any other.
   const solo = room.settings.solo && people.length < 2;
-  const settings = solo ? null : roomSettings(room, selfId, botsAvailable, handlers.send);
+  const settings = solo ? null : roomSettings(room, selfId, botsAvailable, handlers.send, null, handlers.bots);
   const kinds: ResultsTab[] = ["board", ...(hiding ? (["hiding"] as const) : []), ...(shop ? (["shop"] as const) : []), ...(settings ? (["settings"] as const) : [])];
   const tab = handlers.tab && kinds.includes(handlers.tab) ? handlers.tab : "board";
   handlers.shown?.(tab);
@@ -131,14 +135,15 @@ export function renderResults(root: HTMLElement, room: RoomView, selfId: string,
         ...kinds.map((k) => h("button", { type: "button", role: "tab", "aria-selected": String(k === tab), class: `tab-${k}${k === tab ? " on" : ""}`, "data-focus": `tab-${k}`, "aria-label": t(`results.tab.${k}`), onclick: () => handlers.onTab?.(k) }, k === "settings" ? icon("settings") : null, h("span", { text: t(`results.tab.${k}`) }))),
       )
     : null;
+  const starting = room.starting || !!handlers.waits;
   const ready = people.filter((p) => p.next).length;
   const mine = people.some((p) => p.id === selfId && p.next);
   const enough = room.players.filter((p) => p.connected).length >= ROOM.minPlayersToStart;
-  const count = people.length > 1 && !room.starting;
+  const count = people.length > 1 && !starting;
   const next = h(
     "button",
-    { type: "button", class: "primary big next", disabled: room.starting || mine || !enough, "data-focus": "next", "aria-label": count ? `${t(mine ? "results.waiting" : "results.next")}. ${t("results.ready", { n: ready, of: people.length })}` : undefined, onclick: handlers.next },
-    h("span", { text: t(room.starting ? "lobby.art" : mine ? "results.waiting" : "results.next") }),
+    { type: "button", class: "primary big next", disabled: starting || mine || !enough, "data-focus": "next", "aria-label": count ? `${t(mine ? "results.waiting" : "results.next")}. ${t("results.ready", { n: ready, of: people.length })}` : undefined, onclick: handlers.next },
+    h("span", { text: t(starting ? "lobby.art" : mine ? "results.waiting" : "results.next") }),
     count ? h("span", { class: "num ready", text: `${ready}/${people.length}` }) : null,
   );
   const buttons = h(
