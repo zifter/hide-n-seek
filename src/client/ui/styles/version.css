@@ -1,7 +1,7 @@
 /* Build label and the "new version" prompt (build-version-refresh). */
 .build-label {
   position: fixed;
-  right: max(8px, env(safe-area-inset-right));
+  right: max(8px, var(--safe-r));
   bottom: max(6px, env(safe-area-inset-bottom));
   z-index: 40;
   font: 500 11px/1 ui-monospace, SFMono-Regular, Menlo, monospace;

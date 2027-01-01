@@ -68,11 +68,12 @@
   --target-main: 56px;
   --edge: 24px;
 
-  /* Safe areas: every edge placement uses these, so tests can simulate a notch (D15). */
+  /* Safe areas: every edge placement uses these, so tests can simulate a notch (D15).
+     At the sides with the strip that a bar of the browser covers (ui/page-area.ts). */
   --safe-t: env(safe-area-inset-top, 0px);
-  --safe-r: env(safe-area-inset-right, 0px);
+  --safe-r: max(env(safe-area-inset-right, 0px), var(--covered-r, 0px));
   --safe-b: env(safe-area-inset-bottom, 0px);
-  --safe-l: env(safe-area-inset-left, 0px);
+  --safe-l: max(env(safe-area-inset-left, 0px), var(--covered-l, 0px));
 
   /* Motion (D7): opacity and short moves; the press is the only scale. */
   --dur-press: 90ms;
